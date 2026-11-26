@@ -42,6 +42,32 @@ def test_achieved_camera_view_rejects_measured_occlusion():
     assert planner._visible(target, np.eye(4), cKDTree(target)).all()
 
 
+def test_batched_visibility_matches_scalar_rays_and_frontier_direction():
+    planner = object.__new__(SeeViewPlanner)
+    planner.intrinsics = np.array([100., 100., 60., 30., 120., 60.])
+    rng = np.random.default_rng(23)
+    pose = np.eye(4)
+    pose[:3, 3] = [.2, -.3, .4]
+    offsets = rng.uniform([-.14, -.06, .25], [.14, .06, .72], size=(240, 3))
+    points = pose[:3, 3]+offsets
+    normals = np.tile([0., 0., 1.], (len(points), 1))
+    normals[::7] *= -1
+    directions = points-pose[:3, 3]
+    obstacles = pose[:3, 3]+np.r_[(directions[::13]*.6), [[.04, .05, .22]]]
+    tree = cKDTree(obstacles)
+    expected = []
+    for direction, normal in zip(directions, normals):
+        depth = direction[2]
+        u, v = direction[:2]/depth*100.+[60., 30.]
+        distance = np.linalg.norm(direction)
+        ray = pose[:3, 3]+np.arange(.02, max(.02, distance-.02), .006)[:, None]*direction/distance
+        expected.append(.16 < depth < .8 and 4. <= u < 116. and 4. <= v < 56.
+                        and (direction/distance)@normal > .15
+                        and not np.any(tree.query(ray)[0] < .006))
+    assert 64 < sum(expected) < len(points)
+    np.testing.assert_array_equal(planner._visible(points, pose, tree, normals=normals), expected)
+
+
 def test_missing_native_library_is_explicit(tmp_path):
     with pytest.raises(RuntimeError, match='absent'):
         SeeBackend(library=tmp_path/'missing.so')

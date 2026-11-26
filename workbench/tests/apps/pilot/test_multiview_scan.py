@@ -1,5 +1,6 @@
 """Geometry and identity regressions for a static-object multi-view scan."""
 from pathlib import Path
+import json
 
 import numpy as np
 import pytest
@@ -9,6 +10,29 @@ from scipy.spatial.transform import Rotation
 from elesim_pilot.vision.multiview import ScanMap, register_overlap, voxel_points, ViewPlanner, refine_joint_scan, transform
 from elesim_pilot.vision.partial_cloud import ArmCameraModel
 from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
+from elesim_pilot.vision.perception_bridge.hand_eye import camera_world_transform
+
+
+@pytest.mark.parametrize('alter_axis', [False, True])
+def test_camera_fk_matches_the_model_chain_after_base_relocation(tmp_path, alter_axis):
+    root = Path(__file__).resolve().parents[4]/'payload/data'
+    description = json.loads((root/'models/arm/default.json').read_text())
+    if alter_axis:
+        description['context']['fk_joint_chain'][5]['axis_parent'] = [0., 0., 1.]
+    path = tmp_path/'arm.json'
+    path.write_text(json.dumps(description))
+    model = ArmCameraModel(path, root/'calibration/cameras/zed_mini.hand_eye.json')
+    assert (model._camera_fk is None) == alter_axis
+    qs = np.vstack((model.lower, model.upper, np.zeros(4),
+                    np.random.default_rng(41).uniform(model.lower, model.upper, size=(64, 4))))
+    base = np.eye(4)
+    base[:3, :3] = Rotation.from_euler('xyz', [.1, -.2, .7]).as_matrix()
+    base[:3, 3] = [.7, -.3, .4]
+    for transform in (np.eye(4), base):
+        model.context['base_world_T'] = transform
+        for q in qs:
+            expected = camera_world_transform(model.context, q, model.mount, parent_frame=model.parent_frame)
+            np.testing.assert_allclose(model.camera_pose(q), expected, atol=2e-14, rtol=0.)
 
 
 def test_view_candidates_respect_operating_cap_and_a_locked_joint():

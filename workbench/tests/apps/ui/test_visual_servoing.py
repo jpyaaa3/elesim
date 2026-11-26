@@ -412,3 +412,56 @@ def test_mobile_task_start_is_explicit_and_plan_does_not_execute(ready):
     assert c.perform('start_mobile')
     assert names(cache)==['plan_mobile_manipulation','start_mobile_manipulation']
     assert not c.mobile_plan
+
+
+def test_mobile_requires_matching_sim_boot_for_plan_and_start(ready):
+    c, _, cache, session=ready
+    session.active_sim_boot_id='boot-other'
+    assert not c.perform('plan_mobile') and 'same Sim boot' in c.error
+    assert not cache.requests
+    session.active_sim_boot_id='boot-a'
+    assert c.perform('plan_mobile')
+    complete(cache,value={'plan_id':'mobile-a'})
+    session.active_sim_boot_id='boot-other'
+    assert not c.perform('start_mobile') and not c.mobile_plan
+    assert names(cache)==['plan_mobile_manipulation']
+
+
+def test_stop_during_mobile_scan_uses_only_the_parent_cancel(ready):
+    c, _, cache, _=ready
+    cache.services['mobile_manipulation']={'active':True,'phase':'scan'}
+    cache.services['object_scan'].update(active=True)
+    c.stop()
+    assert names(cache)==['cancel_mobile_manipulation']
+
+
+def test_scan_cancel_button_uses_the_parent_while_mobile_is_scanning(ready):
+    c, _, cache, _=ready
+    cache.services['mobile_manipulation']={'active':True,'phase':'scan'}
+    cache.services['object_scan'].update(active=True)
+    assert c.perform('cancel_scan')
+    assert names(cache)==['cancel_mobile_manipulation']
+
+
+def test_mobile_start_pending_can_be_cancelled_before_snapshot_arrives(ready):
+    c, _, cache, _=ready
+    assert c.perform('plan_mobile')
+    complete(cache,value={'plan_id':'mobile-a'})
+    assert c.perform('start_mobile')
+    c.stop()
+    assert names(cache)==['plan_mobile_manipulation','start_mobile_manipulation','cancel_mobile_manipulation']
+
+
+def test_reconstruction_tab_draws_mesh_preview_before_scene_publication(monkeypatch):
+    from types import SimpleNamespace
+    from elesim_ui.panels import visual_servoing as panel
+
+    calls=[]
+    for name in ('_title','_progress','_next'):
+        monkeypatch.setattr(panel,name,lambda *args:None)
+    monkeypatch.setattr(panel.imgui,'text_wrapped',lambda *args:None)
+    monkeypatch.setattr(panel.imgui,'tree_node',lambda *args:False)
+    monkeypatch.setattr(panel,'draw_reconstruction_preview',lambda c, scan, **kwargs:calls.append(scan))
+    scan={'geometry_preview':[{'id':'target','vertices':[[0,0,0]],'triangles':[[0,0,0]]}]}
+    panel._reconstruction(SimpleNamespace(),SimpleNamespace(mock_object=None,reconstructed=False,scan=scan))
+    assert calls==[scan]

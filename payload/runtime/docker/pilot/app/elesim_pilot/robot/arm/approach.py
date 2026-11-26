@@ -6,7 +6,7 @@ class JointApproach:
     rates=np.array([.005,.04,.04,.04])
     tolerance=np.array([.001,.015,.015,.015])
 
-    def __init__(self,start,goal,*,tolerance=None):
+    def __init__(self,start,goal,*,tolerance=None,rates=None):
         self.start=np.array(start,dtype=float,copy=True)
         self.goal=np.array(goal,dtype=float,copy=True)
         if (self.start.shape!=(4,) or self.goal.shape!=(4,)
@@ -16,7 +16,10 @@ class JointApproach:
         if self.tolerance.shape!=(4,) or not np.isfinite(self.tolerance).all() or np.any(self.tolerance<=0):
             raise ValueError('invalid arm approach tolerance')
         self.delta=self.goal-self.start
-        self.duration=max(.1,float(np.max(abs(self.delta)/self.rates)))
+        rates=np.asarray(self.rates if rates is None else rates,float)
+        if rates.shape!=(4,) or not np.isfinite(rates).all() or np.any(rates<=0):
+            raise ValueError('invalid arm approach rates')
+        self.duration=max(.1,float(np.max(abs(self.delta)/rates)))
         self.fraction=0.;self.command=self.start.copy()
 
     def step(self,actual,dt):

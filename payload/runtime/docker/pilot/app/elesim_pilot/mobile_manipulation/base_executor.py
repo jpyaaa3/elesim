@@ -2,45 +2,71 @@
 import numpy as np
 from .contracts import angle
 
+# Leave reserve inside the Sim stance limits of 50 mm and 0.1 rad.
+_TRIM_DISTANCE = .045
+_TRIM_YAW = .085
+_WALK_COMMAND_FLOOR = .055
+
+
+class ParkingMiss(RuntimeError):
+    """The body has stopped outside the range of planted adjustment."""
+
 
 class BaseExecutor:
     def __init__(self,settings,clock):self.s=settings;self.clock=clock;self.active=False
-    def start(self,goal,current_pose,map_revision):
+    def start(self,goal,current_pose,map_revision,*,park=False,camera_alignment=False):
         if self.active:raise RuntimeError('base motion already active')
         self.goal=goal;self.index=1 if len(goal.path)>1 else 0
         self.started=self.clock();self.last_progress=self.started;self.best=float('inf')
         self.settled=None;self.map_revision=map_revision;self.active=True
         self.stage='approach';self.precise=False;self.settle_pose=None
+        self.grasp=self.goal.report.get('kind')=='grasp'
+        self.parking=park or self.grasp
+        self.camera_alignment=camera_alignment and park and self.goal.report.get("kind")=="observation"
+        self.repositioned=False
+        self.trim_interrupted=False
+        direction=self.goal.path[-1,:2]-self.goal.path[max(0,len(self.goal.path)-2),:2]
+        length=np.linalg.norm(direction)
+        self.approach_axis=direction/length if length>1e-9 else None
     def _close(self,delta,*,precise):
         close=np.linalg.norm(delta[:2])<self.s.base_position_tolerance_m and abs(delta[2])<self.s.base_yaw_tolerance_rad
-        if precise and self.goal.report.get('kind')=='grasp':
+        if precise and self.grasp:
             combined=np.linalg.norm(delta[:2])+self.goal.report['target_reach_m']*abs(delta[2])
             close=close and combined<=self.s.arrival_error_m
         return close
-    def step(self,pose,linear_speed,angular_speed,segment_free,*,posture_ready):
+
+    def _held_still(self,now,pose,quiet):
+        if not quiet:
+            self.settled=self.settle_pose=None
+            return False
+        if (self.settle_pose is None or now<self.settled or np.linalg.norm(pose[:2]-self.settle_pose[:2])>.002
+                or abs(angle(pose[2]-self.settle_pose[2]))>np.deg2rad(.25)):
+            self.settled=now;self.settle_pose=pose.copy()
+        return now-self.settled>=self.s.settle_s
+
+    def step(self,pose,linear_speed,angular_speed,segment_free,*,posture_ready,
+             body_velocity=None,measurement_time=None):
         if not self.active:return np.zeros(3),True
         now=self.clock();pose=np.asarray(pose,float)
+        settled_at=now if measurement_time is None else float(measurement_time)
         if now-self.started>self.s.base_timeout_s:raise RuntimeError('base approach timeout')
         next_pose=self.goal.path[self.index]
         delta=next_pose-pose;delta[2]=angle(delta[2])
+        if self.parking and self.index==len(self.goal.path)-1:
+            return self._park(now,settled_at,pose,next_pose,delta,linear_speed,angular_speed,
+                              segment_free,posture_ready,body_velocity)
         close=self._close(delta,precise=self.precise and self.index==len(self.goal.path)-1)
         if self.stage=='leveling':
             # Zero velocity lets Sim finish landing, then level through leg
             # position control. Do not restart walking during that transition.
-            if posture_ready and linear_speed<.01 and angular_speed<.05:
-                change=pose-self.settle_pose if self.settle_pose is not None else np.zeros(3)
-                if (self.settle_pose is None or np.linalg.norm(change[:2])>.002
-                        or abs(angle(change[2]))>np.deg2rad(.25)):
-                    self.settled=now;self.settle_pose=pose.copy()
-                if now-self.settled>=self.s.settle_s:
-                    # Leveling may shift the body. Check the settled pose;
-                    # only then permit a new, swept-checked position correction.
-                    if self._close(delta,precise=True):
-                        self.active=False;self.stage='completed';return np.zeros(3),True
-                    self.stage='approach';self.precise=True
-                    self.best=float('inf');self.last_progress=now
-                    self.settled=None;self.settle_pose=None
-            else:self.settled=None;self.settle_pose=None
+            if self._held_still(settled_at,pose,posture_ready and linear_speed<.01 and angular_speed<.05):
+                # Leveling may shift the body. Check the settled pose before
+                # permitting a new, swept-checked position correction.
+                if self._close(delta,precise=True):
+                    self.active=False;self.stage='completed';return np.zeros(3),True
+                self.stage='approach';self.precise=True
+                self.best=float('inf');self.last_progress=now
+                self.settled=self.settle_pose=None
             return np.zeros(3),False
         if close:
             if self.index<len(self.goal.path)-1:
@@ -59,4 +85,138 @@ class BaseExecutor:
         v=body*.8;norm=np.linalg.norm(v)
         if norm>self.s.base_speed_mps:v*=self.s.base_speed_mps/norm
         return np.r_[v,np.clip(delta[2]*.8,-self.s.yaw_speed_radps,self.s.yaw_speed_radps)],False
+
+    def _park(self,now,settled_at,pose,goal,delta,speed,angular_speed,segment_free,standing,body_velocity):
+        stopped=standing and speed<.01 and angular_speed<.05
+        distance=np.linalg.norm(delta[:2]);turn=abs(delta[2])
+        arrived=self._close(delta,precise=True)
+        trim_reachable=distance<=_TRIM_DISTANCE and turn<=_TRIM_YAW
+        # The short correction is capped at 60 mm/s. Leave it enough room
+        # to recover the reach lost during the stand transition.
+        brake_radius=.018 if self.repositioned else (.035 if self.grasp else .04)
+        c,s=np.cos(pose[2]),np.sin(pose[2])
+        world_to_body=np.array([[c,s],[-s,c]])
+        can_align_camera = self.camera_alignment and distance<=.12 and turn<=.26
+        if self.stage == 'turn_before_translation':
+            pivot = np.r_[pose[:2], goal[2]]
+            if not segment_free(pose, pivot) or not segment_free(pivot, goal):
+                raise RuntimeError('grasp parking turn or following translation no longer observed free')
+            if turn > _TRIM_YAW:
+                if turn < self.best-.001:
+                    self.best = turn
+                    self.last_progress = now
+                if now-self.last_progress > 10.:
+                    raise ParkingMiss('grasp parking turn made no measured progress')
+                rate = min(self.s.yaw_speed_radps, max(_WALK_COMMAND_FLOOR, .8*turn))
+                return np.array([0., 0., np.sign(delta[2])*rate]), False
+            if not segment_free(pose, goal):
+                raise ParkingMiss('grasp parking translation blocked after turn')
+            self.approach_axis = delta[:2]/distance if distance>1e-9 else None
+            self.best = float('inf')
+            self.last_progress = now
+            self.stage = 'approach'
+        if self.stage in {'approach','reposition'}:
+            axis=self.approach_axis
+            if axis is None and distance>brake_radius:
+                axis=delta[:2]/distance
+            forward=float(axis@delta[:2]) if axis is not None else 0.
+            lateral=delta[:2]-forward*axis if axis is not None else delta[:2]
+            # The walking controller can coast through a support transition.
+            # Only velocity toward the goal advances the longitudinal brake.
+            velocity_world=(world_to_body.T @ np.asarray(body_velocity)[:2]
+                            if body_velocity is not None else None)
+            forward_speed=max(0.,float(velocity_world@axis)) if velocity_world is not None and axis is not None else speed
+            # The controller now freezes new swings at brake entry. A swing's
+            # velocity spike is not sustained over the entire settling phase.
+            brake_distance=(.01 if self.repositioned else .02)+min(.025,.18*forward_speed)
+            # Check a short continuation of the measured motion as well as
+            # the nominal route. Stop feeding velocity if it leads off it.
+            coast=pose.copy()
+            if velocity_world is not None:
+                coast[:2]+=.30*velocity_world
+            coast_blocked=(velocity_world is not None and np.linalg.norm(coast[:2]-pose[:2])>.001
+                           and not segment_free(pose,coast))
+            inside_brake_radius=distance<=brake_radius and turn<=_TRIM_YAW
+            near_along_path=(axis is not None and forward<=brake_distance
+                and np.linalg.norm(lateral)<=.03 and turn<=_TRIM_YAW)
+            # After overshooting, brake before solving camera alignment from
+            # the actual stationary body. The arm still has to reach the SEE pose.
+            passed_camera_stop = can_align_camera and axis is not None and forward <= 0.
+            if (stopped and trim_reachable) or inside_brake_radius or coast_blocked or near_along_path or passed_camera_stop:
+                self.stage='braking'
+            else:
+                if not segment_free(pose,goal):
+                    pivot = np.r_[pose[:2], goal[2]]
+                    if (self.grasp and turn > _TRIM_YAW and segment_free(pose, pivot)
+                            and segment_free(pivot, goal)):
+                        self.stage = 'turn_before_translation'
+                        self.best = float('inf')
+                        self.last_progress = now
+                        return np.zeros(3), False
+                    raise RuntimeError('base path no longer observed free')
+                error=distance+.2*turn
+                if error<self.best-.0002:self.best=error;self.last_progress=now
+                if now-self.last_progress>10.:raise RuntimeError('parking made no measured progress')
+                speed_limit=min(.06,self.s.base_speed_mps) if self.repositioned else self.s.base_speed_mps
+                velocity=np.zeros(2)
+                if axis is not None and distance>brake_radius:
+                    along=np.clip(.8*forward,min(_WALK_COMMAND_FLOOR,speed_limit),speed_limit) if forward>brake_distance else 0.
+                    # A weak lateral command can leave the settled stance
+                    # outside trim reach even when forward braking is accurate.
+                    # Correct measured cross-track motion throughout approach.
+                    side=1.4*lateral
+                    if velocity_world is not None:
+                        side-=.20*(velocity_world-(velocity_world@axis)*axis)
+                    side*=min(1.,.055/max(np.linalg.norm(side),1e-9))
+                    velocity=along*axis+side
+                velocity*=min(1.,speed_limit/max(np.linalg.norm(velocity),1e-9))
+                yaw_limit=min(.04 if self.grasp else .12,self.s.yaw_speed_radps)
+                yaw_speed=np.clip(.8*delta[2],-yaw_limit,yaw_limit)
+                if turn>_TRIM_YAW and np.linalg.norm(velocity)<_WALK_COMMAND_FLOOR:
+                    # A pure turn outside planted reach must take a real step.
+                    yaw_floor=min(_WALK_COMMAND_FLOOR,self.s.yaw_speed_radps)
+                    yaw_speed=np.sign(delta[2])*max(yaw_floor,abs(yaw_speed))
+                return np.r_[world_to_body@velocity,yaw_speed],False
+        if self.stage=='braking':
+            if can_align_camera:
+                if not segment_free(pose,pose):
+                    raise RuntimeError('parked footprint no longer observed free')
+                if self._held_still(settled_at,pose,stopped):
+                    self.active=False;self.stage='completed'
+                    return np.zeros(3),True
+                return np.zeros(3),False
+            if not stopped:return np.zeros(3),False
+            if not segment_free(pose,pose if arrived else goal):
+                raise RuntimeError('base path no longer observed free after braking')
+            if not trim_reachable:
+                if self.repositioned or distance>.12 or turn>.26:
+                    raise ParkingMiss('parking stopped outside planted trim reach')
+                self.repositioned=True
+                self.approach_axis=delta[:2]/distance if distance>1e-9 else None
+                self.best=float('inf');self.last_progress=now
+                self.stage='reposition'
+                return np.zeros(3),False
+            self.stage='trim'
+        if not standing:
+            # A planted correction can exhaust the leg workspace. Brake and
+            # measure the next settled stance before issuing another command.
+            if self.trim_interrupted or not segment_free(pose, pose):
+                raise ParkingMiss('parking trim left standing posture')
+            self.trim_interrupted = True
+            self.settled = self.settle_pose = None
+            self.stage = 'braking'
+            return np.zeros(3), False
+        if arrived:
+            if not segment_free(pose,pose):
+                raise RuntimeError('parked footprint no longer observed free')
+            if self._held_still(settled_at,pose,stopped):
+                self.active=False;self.stage='completed'
+                return np.zeros(3),True
+            return np.zeros(3),False
+        self.settled=self.settle_pose=None
+        if not segment_free(pose,goal):raise RuntimeError('base path no longer observed free')
+        velocity=.7*(world_to_body@delta[:2])
+        velocity*=min(1.,min(.025,self.s.base_speed_mps)/max(.7*distance,1e-9))
+        yaw_limit=min(.025,self.s.yaw_speed_radps)
+        return np.r_[velocity,np.clip(.7*delta[2],-yaw_limit,yaw_limit)],False
     def cancel(self):self.active=False;self.stage='cancelled';return np.zeros(3)

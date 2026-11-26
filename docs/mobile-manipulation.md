@@ -3,55 +3,137 @@
 The experimental workflow targets one stationary upright 100 mm cylinder on a
 flat Sim floor. The operator starts at measured Home with virtual torque ON and
 open claws. The configured operator Home offsets are accepted for the initial
-view; transport checks every arm segment back to the policy's exact canonical
-Home before walking or replaying a learned path. It has no whole-building search
-or general SLAM claim.
+view. SEE scanning selects camera goals jointly over planar base and arm motion.
+Transport to the grasp placement checks every arm segment back to the policy's
+canonical Home. The local task starts after a first target detection.
 
 In Visual Servoing, place `cylinder_100mm.obj`; its red physical representation
 matches the installed single-instance HSV profile. Selecting it hides the legacy
 red calibration sphere so the detector sees one task target. Open Action and use
 **Plan mobile task**, then **Start mobile task**. Planning performs preflight;
 start authorizes the automatic observation/placement/scan/hug sequence. Stop
-workflow cancels the parent and stops its base/arm child. Only a matching Sim
-boot and motion lease may execute. No Robot motion is admitted.
+workflow cancels the parent and stops its base/arm child. Plan and Start
+require the viewer and control endpoint to match the same running Sim boot.
+Execution requires that boot's motion lease.
+
+The D100 Sim workflow assumes a level floor inside its bounded local map.
+Unmeasured floor inside that window supplies walking support. Measured obstacles
+still block the swept footprint, and arm collision certificates remain required.
+Flat-floor planning rejects footprints outside the map window and keeps
+searching within it. Dedicated floor camera views are reserved for the
+measured-floor mode.
+
+The final grasp and moving SEE approaches use measured braking and planted
+trim. Measured lateral offset and velocity steer the walk toward the final
+path before it brakes. Pilot brakes using a 20 mm allowance plus up to 25 mm based on velocity
+along the approach. It also brakes when the swept footprint is blocked
+along the next 0.30 s of measured planar velocity. At brake entry the Go2
+JAX MPPI controller discards the propulsive warm start, solves for zero
+velocity on the current support, finishes any swing and waits for loaded support
+before switching to leg position control. Small strides use less swing
+clearance on the flat floor. At requested planar speeds up to 0.12 m/s,
+Sim delays the next liftoff when measured speed exceeds both 0.125 m/s
+and twice the request. The existing support recovery slows the body
+before the next step. Sim confirms the actual body posture and
+support before reporting stand. It may make one planted leveling correction.
+Pilot checks the sweep before issuing any further correction. If the
+settled error exceeds 45 mm or 0.085 rad, one short, swept-checked walking
+correction may establish a new stance before trim. The measured stance itself
+must remain clear and stationary until handoff. Losing stand during trim
+aborts the motion. After a quiet, supported park, Sim holds the measured
+body pose through bounded leg inverse kinematics. The small pose corrections
+use all four measured contacts and stop on new base intent. They leave the
+measured body and solver-coordinate limits for hug playback in force.
 
 ## Execution
 
 1. Acquire stationary RGB-D; use a finite arm-search budget if absent. A known
    D100 prior may localize a partial first view for observation planning only.
-2. Choose a base pose with at least three feasible camera views. Unknown terrain
-   is not assumed free; bounded downward looks can acquire floor coverage.
-3. Return through checked arm segments to Home; follow an observed-free base
-   path, including rotation sweeps and the transport-arm projection.
-   If a direct arm return is blocked, try retracting the linear axis to the
-   requested goal before folding; both segments need the same continuous
-   collision certificates. Checked history prefixes remain the fallback.
-4. Aim and run the existing multi-view scan with the body stationary. A partial
-   vertical ROI is allowed. Separate measured and completion points remain saved.
-   If a small standing shift reaches the original 2 mm / 0.25-degree capture
-   limit, acquisition stops. With at least two already accepted views, the
-   mobile task may finish reconstruction from those earlier frames, explicitly
-   reporting `base_pose_budget_reached`. No frame beyond the capture limit is
-   admitted and larger body jumps remain failures. All final fit, arrival,
-   model, tracking and physical-hold checks still apply after reacquisition.
-5. Fit the axis/diameter from **observed** points. Completion never certifies
-   object diameter or position error. Capture provenance survives model latency.
+2. Start one SEE acquisition session at the measured pose. Accepted target
+   frames in a common world frame produce frontier camera proposals. Solve each
+   next view over base X/Y/yaw and the four arm coordinates. A fixed-base solution
+   competes with coupled solutions on visible frontiers per nominal travel and
+   Home-return time. Each local step bounds translation to +/-250 mm per world
+   axis and yaw to +/-30 degrees relative to the measured base. These are local
+   optimization bounds. Intermediate poses along each optimized base/arm proposal
+   are also candidates when an endpoint loses the target from view. Each candidate
+   still requires the same field-of-view, visibility and motion certificates.
+   When framing eliminates candidates, a bounded second pass includes the
+   observed region's extents in the camera objective and uses the same checks.
+   The bounded certification budget includes fixed and moving candidates, whose
+   results compete on the same objective. This workflow bypasses the former
+   object-centred ring.
+3. Check self-collision along the joint segment and project a conservative union
+   of all intermediate arm shapes plus body/leg envelope onto the measured floor.
+   Joint-motion bounds enclose the gaps between sampled shapes and include joint
+   tracking uncertainty. Every base path segment checks this entire footprint against floor support
+   and measured obstacles, allowing base and arm to progress concurrently at their
+   measured-feedback rates. Their targets share one latest-only motion sample.
+   Mobile view planning reserves a 25 mm body-height change and a 6-degree
+   attitude change based on D100 walking observations. Live floor checks
+   enlarge the projection for actual measured deviations and record the
+   footprint and unsafe cells when the current stance fails the sweep check.
+   Missing unblocked floor requests an actual bounded downward look inside the
+   same scan session. These looks share `search_limit` with later grasp mapping.
+4. Stop, level and settle before each RGB-D capture. Mobile LiveScan uses the
+   same source-matched arm/body history as mobile motion. A fresh coherent
+   pair remains usable while the latest unmatched sample waits for its peer.
+   Capture-time body feedback supplies the arm-base transform and the pose
+   used to exclude Go2 from the map. The original stationary capture
+   guard applies relative to the newly reached view. Accepted frames remain in
+   one ScanMap across base moves. Fixed-base shared bend-offset fitting is
+   disabled for mobile sessions. Measured per-frame transforms and overlap
+   registration supply placement. Recompute the next whole-body view after each
+   observation. The default is `scan_view_policy: see`. Exhausted/infeasible SEE
+   proposals can use a certified fixed-base information view in the same session.
+   With `information`, the existing coarse observation-placement workflow remains
+   available. Standalone Object Scan retains its stationary-base contract.
+
+   General-object reconstruction first ranks fixed-base and mobile views against
+   height bands of the measured surface. It prefers new viewing directions and
+   room in the image beyond a clipped edge, relative to estimated travel time.
+   Only shortlisted trajectories receive continuous collision checks. The ranking
+   is updated after each accepted capture. Scan artifacts record selection,
+   relocation, settling and fusion times along with each capture's new voxels.
+   Measured samples and predicted geometry remain separate in the scene bundle.
+   If the live sweep intersects a blocked cell, Pilot sends zero base velocity
+   and holds the last admitted joint target. With at least two accepted
+   observations the general scan can publish a partial reconstruction with
+   `mobile_sweep_blocked` and the original capture provenance.
+5. Fit the axis and diameter from **observed** points from at least two
+   registered views. Accepted scan frames with source-matched, capture-time
+   body feedback contribute measured floor and obstacle evidence to the same
+   local map. Fresh fused observations with two mapped views go directly to
+   grasp planning. The existing reacquisition step covers stale observations
+   or insufficient floor feedback. The fit retains the latest fused view's
+   timestamp and captured body pose through completion. Generated points stay
+   in the scene artifact. The parent waits for the scan worker and motion hold
+   to finish before consuming the result or starting another scan.
 6. Sample the analytic q triangle, forward-project to XY and reject sampled
    neighbourhoods that leave its supported branch. For each surviving relative
    placement, derive body yaw/position candidates and check local paths.
-   An unobserved approach requests bounded floor looks and then reacquires the
-   target; it never marks that approach free or repeats a completed scan merely
-   because a floor look hid the object. Observation preparation reuses the
-   scan's 12,000-pose candidate set, including its cooperative scheduling.
-7. Transport Home, move, and reacquire. If the final pose hides the cylinder,
+   Check straight approaches at 15-degree yaw intervals first. If none pass,
+   try the intervening headings before searching for detours. The solver
+   samples a finer triangle when the coarse grid finds no supported
+   neighbourhood. Detours must connect to the exact goal pose and may be
+   cancelled during search. In measured-floor mode, missing evidence can
+   request a bounded camera view followed by reacquisition. SEE floor
+   recovery reuses its 1,024 FK seeds.
+   Information-placement preparation caches 12,000 poses cooperatively.
+7. Transport Home, move, and reacquire. A fresh independent cylinder fit can
+   reuse the earlier observed surface when the fitted centres and diameters
+   agree and both surfaces pass the residual gate. Their combined coverage
+   can reduce the position allowance. If the final pose hides the cylinder,
    allow a handoff only when the last observation's age plus motion-drift
    allowance fits the sampled solver neighbourhood. Otherwise observe again.
-8. Recheck measured Home and model hash, then let Sim replay the timed command
-   sequence in simulation time. Keepalive expiry, a route/scene change or
-   control failure stops execution. The parent requires independent contact
-   evaluation to label the task successful. The 20 s path length is a deadline:
-   a fresh five-second loaded-hold result ends the task early, with an explicit
-   cancellation of the remaining generic command samples.
+8. Recheck measured Home, stationary posture, the prepared solver frame and
+   model hash, then let Sim replay the timed sequence in simulation time.
+   Keepalive starts after Sim acknowledges the exact execution ID. Keepalive
+   expiry, a route/scene change or a control failure stops execution.
+   A five-second loaded-hold result must match the current execution and tick.
+   If the result arrives before the 20 s path deadline, Pilot cancels the
+   remaining commands and waits for Sim to confirm the stop before reporting
+   success.
 
 The uncertainty radius is a conservative engineering allowance. The 16 boundary
 probes plus centre are a sampled check, not proof of an entire continuous disk.
@@ -69,6 +151,32 @@ admission, not path-certificate limits or the fixed Home target.
 Coarse distance bounds are refined against the requested uncertainty threshold;
 ordinary and reserved-endpoint queries use separate cache entries. An inconclusive
 ordinary lower bound must not reject an otherwise valid reserved endpoint.
+For floor-view candidates, the original global reserved endpoint test remains the
+first pass. Original direct, simple, history and joint-search routes are tried
+before considering extra candidates. If they fail, candidates with a clear
+observed-surface gate but an inconclusive self gate may subdivide the same
+double-tracking joint box. Every sub-box needs the original sphere-pair margin, and boxes extending
+beyond joint limits, unresolved boxes, cancellation and budget exhaustion reject
+the candidate. The second pass is bounded by 512 boxes per candidate and 12 s
+overall; a fresh-base endpoint recheck has a separate 2 s limit. The original
+30 s / 1,024-edge joint-search budget is shared by both candidate groups. The original
+continuous arm-path and observed-surface certificates remain mandatory.
+With at most six unknown cells in the requested footprint, floor-view scoring
+counts cells whose four corners lie within the central 90% of the image (5%
+border per side), and prioritizes their count before travel cost. The broader
+search still ranks projected cell centres by coverage adjusted for travel cost. The continuous fallback covers the cell extents and rechecks the same
+image border at the live base. This predicts visibility, not unoccluded depth;
+only actual floor witnesses mark cells free. After the ordinary observation
+budget, another request requires a measured decrease in unknown cells for the
+same goal XY. Both parent and shared scan/grasp reservation enforce an absolute
+cap of twice `search_limit`; no progress or the cap terminates with failure.
+Collision margins, endpoint certificates, unknown-cell safety and path gates
+are unchanged by this observation policy.
+Pilot logs emit `MOBILE_FLOOR_SEARCH` with up to 4,096 unknown XY cells and
+`MOBILE_FLOOR_CANDIDATE` for each examined candidate, including q, rank,
+self-pair and observed-surface margins, subdivision outcome, and path outcome.
+The truncation flag distinguishes a partial cell list. These logs are diagnostics,
+not DDS commands, scene truth or physical collision certificates.
 Floor-cell grouping keeps the same first measured depth pixel in each cell,
 using stable numeric-key sorting so a large structured sort cannot monopolize
 Python's GIL. After all direct floor-view routes fail, the planner tries an
@@ -141,9 +249,9 @@ gates. It otherwise continues to the existing maximum of twelve views. This
 optional task condition does not assert hidden-surface completeness; AdaPoinTr,
 mesh validation, final observed-only fitting and independent hold checks remain.
 C-band placement distinguishes measured obstacles from unknown floor. Occupied
-goals are discarded; extra views are requested only for unblocked unknown goals
-or missing route coverage. A known obstacle at the current transport footprint
-is an explicit failure, never a request to clear it through more observations.
+goals are discarded. In measured-floor mode, unblocked unknown goals or missing
+route coverage can trigger extra views. A known obstacle at the current transport
+footprint is an explicit failure.
 When the target is hidden and that unblocked floor request still has unknown
 cells, another actual floor view can start without first returning to the target
 viewpoint. Each view consumes the same floor budget. This neither marks the
@@ -151,12 +259,12 @@ target visible nor refreshes its timestamp. Once coverage clears, ordinary targe
 recovery and fresh planning resume before any base motion. Known blocked goals
 cannot continue this loop, fresh planning discards the old request, and final
 grasp reacquisition retains its existing target/robustness gates.
-Base route planning additionally checks measured floor around every sampled
+Base route planning additionally checks floor support around every sampled
 footprint, including the starting stance. The padding is the existing base
 position tolerance plus `2 R sin(yaw_tolerance / 2)`, where R is the transport
-footprint's maximum radius. Missing starting clearance requests a floor view
-there before selecting a destination. These extra cells require actual depth
-observations; the declared occupied starting stance is not enlarged. Live base
+footprint's maximum radius. In measured-floor mode, missing starting clearance
+requests an actual depth observation. In flat-floor mode, the padded starting
+footprint must fit inside the map. Live base
 checks still use the measured pose and original footprint. Arrival, freshness,
 collision and physical hold limits remain unchanged.
 Grasp placement separately reserves 4 mm for solver-XY drift during execution.

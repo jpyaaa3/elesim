@@ -1,12 +1,13 @@
 """Sim ports for the mobile workflow. Inference never sends actuator commands."""
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+import json
 import time
 import uuid
 from pathlib import Path
 import numpy as np
 import yaml
 from scipy.spatial.transform import Rotation
-from scipy.spatial import cKDTree
 
 from elesim_pilot.reconstruction.hug import HugModel
 from elesim_pilot.reconstruction.models import load_model
@@ -14,20 +15,29 @@ from elesim_pilot.reconstruction.contracts import Measurement,Task
 from elesim_pilot.reconstruction.scan_collision import ScanCollision
 from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
 from elesim_pilot.robot.arm.approach import JointApproach
-from elesim_pilot.robot.arm.iklib.kinematics import _forward_link_tf,base_world_transform_from_context
+from elesim_pilot.robot.arm.iklib.kinematics import (
+    _forward_link_tf,base_world_transform_from_context,with_base_world_transform,
+)
 from elesim_pilot.vision.partial_cloud import ArmCameraModel,SensorObservation,reconstruct_view
 from elesim_pilot.vision.multiview import ViewPlanner
 from elesim_pilot.vision.perception.sim_rendered_camera import SimCameraTimeout,SimRenderedCamera
 from .contracts import Settings,TargetEstimate,planar,angle
 from .feedback import Feedback
 from .target_track import TargetTrack
-from .local_map import LocalMap,transport_footprint,floor_cell_points
+from .local_map import LocalMap,transport_footprint,integrate_observed_depth
 from .base_planner import BasePlanner,FloorObservationRequired,body_frame,solver_xy
 from .base_executor import BaseExecutor
 
 
 class ArmPathBlocked(RuntimeError):
     """The current collision model rejected a complete arm segment."""
+
+
+@dataclass(frozen=True)
+class PreparedHug:
+    row: dict
+    target: TargetEstimate
+    body: np.ndarray
 
 
 class SimPorts:
@@ -41,8 +51,14 @@ class SimPorts:
         self.last_command=None;self.stopped=False;self._summary={};self._latest={}
         self.last_target_q=None;self.mapping_views=[];self.mapping_intrinsics=None
         self.mapping_margin_m=0.
-        self.floor_attempts=0
+        self.floor_attempts=0;self._floor_progress=None
+        self.reconstruction_only=False
     def route(self):return self.scan.route()
+    def scan_feedback(self,source):
+        snapshot=self.feedback.snapshot(source)
+        joint,body=snapshot['joint'],snapshot['base']
+        base=self.service._go2_arm_mount.arm_base_world_transform(body['pos'],body['rpy'])
+        return dict(joint,identity=source,wall=joint['stamp']),body,base
     def context(self):
         s=self.simulation_status()
         if s is None:raise RuntimeError('no live Sim scene')
@@ -53,29 +69,38 @@ class SimPorts:
         if identity!=route[:2]:return
         if identity!=self.feedback.source:self._latest.clear()
         self.feedback.accept(payload,identity);self._latest.update(payload)
-    def preflight(self,target_id):
+    def preflight(self,target_id,*,reconstruction_views=None):
         from elesim_protocol.scene_artifact import identifier
         identifier(target_id)
         if self.operation and self.operation.get('future') and not self.operation['future'].done():
             raise RuntimeError('previous mobile worker is still stopping')
         descriptor=next(d for d in self.connection.endpoints if d.get('endpoint_id')==self.route()[0])
-        if 'simulation.timed_arm.v1' not in descriptor.get('capabilities',()):
+        if reconstruction_views is None and 'simulation.timed_arm.v1' not in descriptor.get('capabilities',()):
             raise RuntimeError('Update Sim: simulation.timed_arm.v1 required')
         if getattr(self.service,'_go2_arm_mount',None) is None:raise RuntimeError('mobile task needs a mounted Go2 arm')
-        scan_status=self.scan.status()
+        scan_status=(self.scan.status(paired_feedback=self.scan_feedback)
+            if reconstruction_views is not None or self.s.scan_view_policy=='see' else self.scan.status())
         if not scan_status['can_start']:
             raise RuntimeError(scan_status['blocked_reason'] or 'stop competing arm workflows')
         self.guard()
-        self.model=HugModel(self.model_root);self.model.validate_robot(self.scan.model_dir/'arm.urdf')
-        self.model.validate_physics(self._latest.get('physics_profile'))
         snapshot=self.feedback.snapshot(self.route()[:2]);q=snapshot['joint']['q']
-        self._require_home_start(q)
+        self.reconstruction_only=reconstruction_views is not None
+        self.model=None
+        if self.reconstruction_only:
+            if type(reconstruction_views) is not int or not 2<=reconstruction_views<=24:
+                raise ValueError('scan view budget must be 2..24')
+            self.reconstruction_views=reconstruction_views
+            self.reconstruction_start_q=q.copy()
+        else:
+            self.model=HugModel(self.model_root);self.model.validate_robot(self.scan.model_dir/'arm.urdf')
+            self.model.validate_physics(self._latest.get('physics_profile'))
+            self._require_home_start(q)
         self.target_id=target_id;self.stopped=False
         self.grid=None;self.track=None;self.history=[];self.last_observation_base=None
         self.scan_source=None;self._summary={};self.operation=None;self.last_frame_seq=-1
         self.last_target_q=None;self.mapping_views=[];self.mapping_intrinsics=None
         self.mapping_margin_m=0.
-        self.floor_attempts=0
+        self.floor_attempts=0;self._floor_progress=None
         if hasattr(self,'mapping_goal_xy'):del self.mapping_goal_xy
         if hasattr(self,'mapping_goal_pose'):del self.mapping_goal_pose
         if hasattr(self,'mapping_goal_footprint'):del self.mapping_goal_footprint
@@ -113,50 +138,57 @@ class SimPorts:
         self.connection.send_workflow_motion(dict(command='target',source='mobile_manipulation',**body),self.route())
     def _initialize(self):
         if self.grid is not None:return
-        host=self.connection.state_sink.get_state();context=self.service._ik_context_for_host(host)
-        self.base=base_world_transform_from_context(context)
+        snap=self.feedback.snapshot(self.route()[:2]);b=snap['base'];body=self._measured_body(snap)
+        self.base=self.service._go2_arm_mount.arm_base_world_transform(b['pos'],b['rpy'])
+        context=with_base_world_transform(self.service._ik_context_for_host(),self.base)
         self.arm=ArmSelfCollision(self.scan.model_dir,joint_uncertainty=[.001,.015,.015,.015])
         self.collision=ScanCollision(self.arm,self.base,reserve_tracking=True)
         self.camera_model=ArmCameraModel(self.scan.model_dir.parents[1]/'arm/default.json',self.scan.hand_eye,
             base_world_transform=self.base)
-        snap=self.feedback.snapshot(self.route()[:2]);b=snap['base'];body=self._measured_body(snap)
         node_pos,node_rot=_forward_link_tf(context,[0.,0.,0.,0.])['node0']
         node=np.eye(4);node[:3,3]=node_pos;node[:3,:3]=node_rot
         self.node_in_body=np.linalg.inv(body)@node;self.arm_in_body=np.linalg.inv(body)@self.base
         map_resolution=.01
-        self.grid=LocalMap(resolution=map_resolution,origin_xy=b['pos'][:2]-map_resolution/2)
-        self.track=TargetTrack(self.target_id,self.s.min_position_error_m)
+        # This workflow is restricted to the flat D100 Sim profile.
+        self.grid=LocalMap(resolution=map_resolution,origin_xy=b['pos'][:2]-map_resolution/2,
+                           assume_flat_floor=True)
+        self.grid.recenter(b['pos'][:2])
+        self.track=None if self.reconstruction_only else TargetTrack(self.target_id,self.s.min_position_error_m)
         # Conservative 3D spheres projected with the actual transport posture,
         # plus GO2 body/leg sweep envelope from this flat-floor task profile.
-        home=np.asarray(self.model.meta['home']);centers=self.collision._centers(home)
+        home=(self.reconstruction_start_q if self.reconstruction_only else np.asarray(self.model.meta['home']))
+        centers=self.collision._centers(home)
         centers=(centers-b['pos'])@body[:3,:3]
         radii=self.collision._radii
         spacing=self.grid.resolution/2
         self.footprint=transport_footprint(centers,radii,spacing=spacing)
-        self.planner=BasePlanner(self.model,self.grid,self.footprint,self.node_in_body,b['pos'][2],self.s)
-        self.planner.roll_pitch=b['rpy'][:2].copy()
-        # The occupied starting stance is the only unobserved seed: the flat
-        # Sim profile has just verified stationary measured standing support.
+        if not self.reconstruction_only:
+            self.planner=BasePlanner(self.model,self.grid,self.footprint,self.node_in_body,b['pos'][2],self.s)
+            self.planner.roll_pitch=b['rpy'][:2].copy()
         start=snap['joint']['q'].copy()
-        occupied=transport_footprint((self.collision._centers(start)-b['pos'])@body[:3,:3],radii,spacing=spacing)
-        t=planar(snap['pose']);seed=occupied@t[:2,:2].T+t[:2,3]
-        self.grid.free.update(self.grid.cell(p) for p in seed)
         self.last_command=start.copy();self.history=[start.copy()]
     def _measured_body(self,snapshot):
         b=snapshot['base']
         return body_frame(snapshot['pose'],b['pos'][2],b['rpy'][:2])
+    def _captured_body(self,arm_base):
+        body=arm_base @ np.linalg.inv(self.arm_in_body)
+        return dict(pos=body[:3,3],rpy=Rotation.from_matrix(body[:3,:3]).as_euler('xyz'))
     def _grasp_goal(self):
+        generation=self.generation
+        def cancelled():return self.stopped or generation!=self.generation
         snapshot=self.feedback.snapshot(self.route()[:2])
         self.planner.body_z=snapshot['base']['pos'][2]
         self.planner.roll_pitch=snapshot['base']['rpy'][:2].copy()
         self._summary['map_current']=self.grid.footprint_status(snapshot['pose'],self.footprint,
             margin_m=self.planner.clearance_m)
-        try:return dict(goal=self.planner.grasp(self.track.estimate,snapshot['pose']))
+        try:return dict(goal=self.planner.grasp(self.track.estimate,snapshot['pose'],cancelled=cancelled))
         except FloorObservationRequired as exc:
             return self._mapping_required(exc)
         finally:
             self._summary['grasp_planning']=dict(self.planner.last_grasp_report)
     def _mapping_required(self,exc):
+        if self.grid.assume_flat_floor:
+            raise RuntimeError('active floor observation is disabled in the flat-floor workflow') from exc
         self.mapping_goal_xy=exc.pose[:2].copy();self.mapping_goal_pose=exc.pose.copy()
         self.mapping_margin_m=self.planner.clearance_m
         self._summary.update(planning_reason=str(exc),mapping_goal_xy=self.mapping_goal_xy.tolist(),
@@ -203,7 +235,7 @@ class SimPorts:
             return Measurement(sensor,base_world_transform=base),pose,base
         raise RuntimeError('no fresh stationary RGB-D capture')
     def _missing_target(self,*,allow_mapping):
-        if allow_mapping and hasattr(self,'mapping_goal_pose'):
+        if allow_mapping and hasattr(self,'mapping_goal_pose') and not self.grid.assume_flat_floor:
             status=self.grid.footprint_status(self.mapping_goal_pose,self.footprint,
                 margin_m=getattr(self,'mapping_margin_m',0.))
             self._summary['map_goal']=status
@@ -212,39 +244,15 @@ class SimPorts:
         return dict(visible=False)
     def _map_scene(self,measurement,pose,base,body):
         self.mapping_intrinsics=measurement.sensor.intrinsics
-        # Map every observed surface, removing the arm's own conservative volume.
-        self.collision.base=base.copy()
-        full=reconstruct_view(measurement.sensor,np.ones(measurement.sensor.depth_raw.shape,bool),pose,max_points=6000).points_before
-        centers=self.collision._centers(measurement.sensor.encoder_q)
-        position=body['pos']
-        rotation=Rotation.from_euler('xyz',body['rpy']).as_matrix()
-        goal_xy=getattr(self,'mapping_goal_xy',position[:2])
-        self.grid.recenter((position[:2]+goal_xy)/2)
-        def exclude_robot(points):
-            kept=[]
-            for start in range(0,len(points),256):
-                block=points[start:start+256]
-                gaps=np.linalg.norm(block[:,None]-centers[None],axis=2)-self.collision._radii
-                kept.append(block[np.all(gaps>.015,axis=1)])
-            environment=np.concatenate(kept) if kept else np.empty((0,3))
-            body_local=(environment-position)@rotation
-            self_body=(abs(body_local[:,0])<.4)&(abs(body_local[:,1])<.27)&(body_local[:,2]>-.4)&(body_local[:,2]<.25)
-            return environment[~self_body]
-        environment=exclude_robot(full)
-        self.collision.cloud.add(environment)
-        fused=self.collision.cloud.points()
-        self.collision.tree=cKDTree(fused) if len(fused) else None
-        floor=exclude_robot(floor_cell_points(measurement.sensor,pose,
-            resolution=self.grid.resolution,max_cells=self.grid.max_cells,cell_window=self.grid.window,
-            origin_xy=self.grid.origin))
-        self.grid.observe(np.concatenate([environment,floor]))
-        self._summary['floor_cells_in_capture']=len(floor)
+        base_xy=body['pos'][:2]
+        goal_xy=getattr(self,'mapping_goal_xy',base_xy)
+        self._summary['floor_cells_in_capture']=integrate_observed_depth(
+            self.grid,self.collision,measurement,pose,base,body,(base_xy+goal_xy)/2)
 
     def _map_target(self,points):
         # The broad self-body mask must never erase an identified nearby
         # target from the collision map along with the robot's own surfaces.
-        self.collision.cloud.add(points)
-        self.collision.tree=cKDTree(self.collision.cloud.points())
+        self.collision.add_observed(points)
         self.grid.observe(points)
 
     def _map_scan_observation(self,op,measurement,pose,target_points,*,scene_mapped=False):
@@ -252,13 +260,17 @@ class SimPorts:
         source=(sensor.source_id,sensor.source_boot_id,sensor.calibration_id)
         if self.stopped or self.operation is not op:
             raise RuntimeError('mobile scan observation cancelled')
+        if self.reconstruction_only and self.scan_source is None and source[:2]==op['grant'].route[:2]:
+            self.scan_source=source
         if source!=self.scan_source or source[:2]!=op['grant'].route[:2]:
             raise RuntimeError('mobile scan source/calibration changed')
         if sensor.seq<=self.last_frame_seq:
             raise RuntimeError('replayed mobile scan observation')
         self.last_frame_seq=sensor.seq
         self.last_target_q=np.array(sensor.encoder_q,float)
-        if not scene_mapped:
+        if scene_mapped:
+            body=self._captured_body(measurement.base_world_transform)
+        else:
             try:
                 body=self.feedback.associate(sensor,source[:2])
             except RuntimeError as exc:
@@ -269,6 +281,7 @@ class SimPorts:
             self._map_scene(measurement,pose,measurement.base_world_transform,body)
         self._map_target(target_points)
         op['mapped_scan_views']+=1
+        op['capture_bases'][sensor.seq]=np.r_[body['pos'][:2],body['rpy'][2]]
 
     def _observe(self,allow_prediction=False):
         generation=self.generation
@@ -277,8 +290,11 @@ class SimPorts:
         config=yaml.safe_load(self.scan.models_path.read_text())
         segmenter=load_model('segmenter',config['models']['segmenter'],self.scan.models_path.parent).implementation
         masks=segmenter.segment(measurement,Task('mobile',self.target_id))
-        self._map_scene(measurement,pose,base,self.feedback.snapshot(self.route()[:2])['base'])
-        if not masks:
+        if self.stopped or generation!=self.generation:raise RuntimeError('observation cancelled')
+        body=self._captured_body(base)
+        self._map_scene(measurement,pose,base,body)
+        mask=next((item.mask for item in masks if item.object_id==self.target_id),None)
+        if mask is None:
             missing=self._missing_target(allow_mapping=not allow_prediction)
             if missing.get('needs_mapping'):return missing
             if allow_prediction and self.track.estimate is not None and self.last_observation_base is not None:
@@ -288,7 +304,7 @@ class SimPorts:
                 if self.clock()-self.track.estimate.stamp<=self.s.target_age_s:
                     report=self.planner.robust_solution(self.track.estimate,snap['pose'],err+self.s.hug_drift_error_m,self._measured_body(snap))
                     if report is not None:
-                        self._summary.update(predicted_target=True,target_error_m=err)
+                        self._summary.update(predicted_target=True,target_error_m=err,reused_target_views=False)
                         self.predicted_error=err;return dict(visible=True,predicted=True)
             if (not allow_prediction and self.track.estimate is not None
                     and self.clock()-self.track.estimate.stamp<=self.s.target_age_s):
@@ -297,13 +313,14 @@ class SimPorts:
                 # but never passes the stricter final grasp handoff above.
                 return dict(visible=True,observation_only=True)
             return missing
-        cloud=reconstruct_view(measurement.sensor,masks[0].mask,pose).points_before
+        cloud=reconstruct_view(measurement.sensor,mask,pose).points_before
         if len(cloud)<60:
             return self._missing_target(allow_mapping=not allow_prediction)
         self._map_target(cloud)
         try:
             latest=self.feedback.snapshot(self.route()[:2])['joint']
-            estimate=self.track.update(cloud,stamp=latest['received']-max(0.,latest['stamp']-measurement.sensor.ts),source=self.scan_source)
+            estimate=self.track.update(cloud,stamp=latest['received']-max(0.,latest['stamp']-measurement.sensor.ts),
+                source=self.scan_source,reuse_previous=allow_prediction)
         except ValueError as exc:
             if self.track.estimate is not None:
                 self._summary['observation_reason']=str(exc)
@@ -319,11 +336,12 @@ class SimPorts:
                 self.clock(),1,self.scan_source,cloud)
             self.track.estimate=estimate
             self._summary['diameter_prior_only']=True
-        self.last_observation_base=self.feedback.snapshot(self.route()[:2])['pose'].copy()
+        self.last_observation_base=np.r_[body['pos'][:2],body['rpy'][2]]
         self.last_target_q=np.array(measurement.sensor.encoder_q,float)
         self.predicted_error=estimate.error_m
         self._summary.update(target_world_m=estimate.origin.tolist(),diameter_mm=estimate.diameter*1000,
-            target_error_m=estimate.error_m,predicted_target=False,observed_points=len(cloud))
+            target_error_m=estimate.error_m,predicted_target=False,observed_points=len(cloud),
+            reused_target_views=self.track.reused_views)
         return dict(visible=True)
     def _observation_goal(self):
         generation=self.generation
@@ -384,6 +402,8 @@ class SimPorts:
         except FloorObservationRequired as exc:result=self._mapping_required(exc)
         except ValueError as exc:
             self._summary['planning_reason']=str(exc)
+            if self.grid.assume_flat_floor:
+                raise
             result=dict(needs_mapping=True)
         self._summary['observation_planning']=diagnostics
         return result
@@ -393,7 +413,8 @@ class SimPorts:
             _ARM_BASE_POSITION_TOLERANCE_M,_ARM_BASE_ANGLE_TOLERANCE_RAD)
         intr=getattr(self,'mapping_intrinsics',None)
         if intr is None or not len(probes):return None
-        low,high=np.min(probes[:,:2],axis=0),np.max(probes[:,:2],axis=0)
+        half=self.grid.resolution*.5
+        low,high=np.min(probes[:,:2],axis=0)-half,np.max(probes[:,:2],axis=0)+half
         # A camera frustum is convex. Covering this rectangle also covers
         # every requested floor point without an unbounded constraint array.
         points=np.array([[x,y,0.] for x in (low[0],high[0]) for y in (low[1],high[1])])
@@ -435,7 +456,7 @@ class SimPorts:
         try:require_stable_arm_base(reference_base,self.collision.base);stable=True
         except RuntimeError:stable=False
         endpoint=bool(self.collision.configuration_free(q));view=bool(admissible(q,pose))
-        frustum=float(np.min(frustum_clearances(pose,points,intrinsic,padding_fraction=0.)))
+        frustum=float(np.min(frustum_clearances(pose,points,intrinsic,padding_fraction=.05)))
         margin=float(np.min(self.collision.configuration_margins(q)))
         report.update(base_position_delta_m=position_delta,base_rotation_delta_rad=angle_delta,
             base_stable=stable,endpoint_admitted=endpoint,view_admitted=view,
@@ -475,6 +496,12 @@ class SimPorts:
                 unknown=self.grid.cell_centers(missing);focus=True
         probes=np.column_stack([unknown,np.zeros(len(unknown))])
         intr=getattr(self,'mapping_intrinsics',None)
+        # Keep the proven exploration order until only a small gap remains.
+        targeted=focus and len(probes)<=6
+        offsets=np.zeros((1,3))
+        if targeted:
+            offsets=np.array([[-1,-1,0],[-1,1,0],[1,-1,0],[1,1,0]])*self.grid.resolution*.5
+        cell_points=probes[:,None,:]+offsets
         candidates=[]
         for i,q in enumerate(qs):
             if i%16==0:time.sleep(.001)
@@ -488,84 +515,183 @@ class SimPorts:
             floor=t[:3,3]-direction*(t[2,3]/direction[2])
             distance=np.linalg.norm(floor[:2]-base[:2,3])
             if not .25<distance<1.2:continue
-            local=(probes-t[:3,3])@t[:3,:3]
-            normalized=local[:,:2]/np.maximum(local[:,2:3],1e-9)
-            visible=(local[:,2]>.1)&(local[:,2]<2.)
+            # Certify visibility of the whole map cell, with an image border
+            # for arrival/calibration variation, rather than its centre alone.
+            local=(cell_points-t[:3,3])@t[:3,:3]
+            normalized=local[:,:,:2]/np.maximum(local[:,:,2:3],1e-9)
+            visible=(local[:,:,2]>.1)&(local[:,:,2]<2.)
             if intr is None:
-                visible&=np.all(abs(normalized)<[.65,.45],axis=1)
+                visible&=np.all(abs(normalized)<([.60,.40] if targeted else [.65,.45]),axis=2)
             else:
                 uv=normalized*[intr.fx,intr.fy]+[intr.cx,intr.cy]
-                visible&=np.all((uv>=[0,0])&(uv<[intr.width,intr.height]),axis=1)
+                size=np.array([intr.width,intr.height])
+                border=size*.05 if targeted else np.zeros(2)
+                visible&=np.all((uv>=border)&(uv<size-border),axis=2)
+            visible=np.all(visible,axis=1)
             if not np.any(visible):continue
             duration=np.max(abs(q-current)/[.005,.04,.04,.04])
             score=float(visible.sum())/(1.+duration*.03)
-            candidates.append((score,q,t))
-        candidates.sort(key=lambda row:-row[0])
+            candidates.append((score,q,t,i,int(visible.sum())))
+        candidates.sort(key=lambda row: (-row[4] if targeted else 0,-row[0]))
         self._summary['floor_search']=dict(cached=cached,sampled=len(qs),
             goal_footprint_focus=focus,unknown_probes=len(probes),candidates=len(candidates),blocked_paths=0,
-            arrival_rejections=0,detour_attempts=0)
-        detours=[]
-        for _,q,t in candidates:
+            arrival_rejections=0,detour_attempts=0,targeted_coverage=targeted)
+        audit=dict(job_id=getattr(self.scan,'_job_id',''),attempt=index,candidates=len(candidates),
+            unknown_probes=len(probes),unknown_xy_m=probes[:4096,:2].tolist(),
+            unknown_xy_truncated=len(probes)>4096,base_world_transform=base.tolist(),
+            current_q=current.tolist(),previous_views=[p.tolist() for p in self.mapping_views])
+        print('MOBILE_FLOOR_SEARCH '+json.dumps(audit,separators=(',',':'),allow_nan=False),flush=True)
+        generation=getattr(self,'generation',0)
+        cancelled=lambda:getattr(self,'stopped',False) or getattr(self,'generation',0)!=generation
+        def log_candidate(row,rank,stage,outcome,endpoint,**extra):
+            score,q,_,candidate_index,visible=row
+            record=dict(job_id=getattr(self.scan,'_job_id',''),attempt=index,rank=rank,
+                candidate_index=candidate_index,q=q.tolist(),score=score,visible_cells=visible,
+                stage=stage,outcome=outcome,endpoint=endpoint,**extra)
+            print('MOBILE_FLOOR_CANDIDATE '+json.dumps(record,separators=(',',':'),allow_nan=False),flush=True)
+        def live_endpoint(q):
+            # _arm_prepare/_return_prepare refresh the measured base. Recheck
+            # both the unchanged scene gate and the full reserved self box.
+            return self.collision.floor_endpoint(q,refine=True,max_boxes=512,
+                deadline=time.monotonic()+2.,cancelled=cancelled)
+        joint_budget=dict(seconds=30.,checks=1024)
+        def try_detours(detours):
+            if not detours:return None
+            goals=detours[:64]
+            # Preserve the original direct/simple/history/search order for
+            # ordinary admissions before adding any refined endpoint roots.
+            for q,t,rank,row in goals:
+                time.sleep(.001)
+                self._summary['floor_search']['detour_attempts']+=1
+                try:result=self._return_prepare(q,use_history=False)
+                except ArmPathBlocked as exc:
+                    log_candidate(row,rank,'detour','rejected_detour',None,path_reason=str(exc))
+                    continue
+                endpoint=live_endpoint(q)
+                if not endpoint['accepted']:
+                    log_candidate(row,rank,'live_recheck','rejected_endpoint',endpoint)
+                    continue
+                self._summary['floor_search']['path_strategy']=self._summary['arm_return']['strategy']
+                log_candidate(row,rank,'detour','selected_detour',endpoint)
+                self.mapping_views.append(t.copy());return result
+            q,t,rank,row=detours[0]
+            self._summary['floor_search']['detour_attempts']+=1
+            try:result=self._return_prepare(q)
+            except ArmPathBlocked as exc:
+                self._summary['floor_search']['last_rejection']=str(exc)
+                log_candidate(row,rank,'history','rejected_detour',None,path_reason=str(exc))
+            else:
+                endpoint=live_endpoint(q)
+                if endpoint['accepted']:
+                    self._summary['floor_search']['path_strategy']=self._summary['arm_return']['strategy']
+                    log_candidate(row,rank,'history','selected_detour',endpoint)
+                    self.mapping_views.append(t.copy());return result
+                log_candidate(row,rank,'live_recheck','rejected_endpoint',endpoint)
+            if joint_budget['seconds']<=0 or joint_budget['checks']<1:
+                for _,_,rank,row in goals:
+                    log_candidate(row,rank,'joint_search','not_run_budget_exhausted',None)
+                return None
+            from elesim_pilot.robot.arm.joint_path import connect_joint_path
+            retracted=current.copy()
+            retracted[0]=min(current[0],self.arm.bounds[0,0]+self.arm.uncertainty[0])
+            began=time.monotonic()
+            path,report=connect_joint_path(current,[q for q,t,_,_ in goals],self.arm.bounds,
+                self.collision.certify_segment,samples=qs,seeds=[retracted,*self.history[:1]],
+                cancelled=cancelled,max_seconds=joint_budget['seconds'],max_checks=joint_budget['checks'])
+            joint_budget['seconds']=max(0.,joint_budget['seconds']-max(
+                time.monotonic()-began,report.get('elapsed_s',0.)))
+            joint_budget['checks']=max(0,joint_budget['checks']-report.get('edge_checks',0))
+            self._summary['floor_search']['joint_search']=report
+            if path is None:
+                for _,_,rank,row in goals:
+                    log_candidate(row,rank,'joint_search','not_found_within_budget',None,
+                        search_status=report.get('status','unknown'))
+                return None
+            # Search uses a stationary snapshot: recertify against live state.
+            result=self._arm_prepare(path[1:])
+            endpoint=live_endpoint(path[-1])
+            if not endpoint['accepted']:
+                raise ArmPathBlocked('floor observation endpoint lost its tracking reserve')
+            self._summary['floor_search']['path_strategy']='certified_joint_search'
+            _,_,rank,row=goals[report['goal_index']]
+            log_candidate(row,rank,'joint_search','selected_detour',endpoint)
+            self.mapping_views.append(goals[report['goal_index']][1].copy());return result
+        detours=[];pending=[]
+        for rank,row in enumerate(candidates,1):
+            _,q,t,_,_=row
             time.sleep(.001)
-            if not self.collision.configuration_free(q):
+            endpoint=self.collision.floor_endpoint(q)
+            if not endpoint['accepted']:
                 self._summary['floor_search']['arrival_rejections']+=1
+                if endpoint['reason']=='self_margin':pending.append((rank,row))
+                log_candidate(row,rank,'fast','rejected_endpoint',endpoint)
                 continue
             try:result=self._arm_prepare([q])
             except ArmPathBlocked as exc:
                 self._summary['floor_search']['blocked_paths']+=1
                 self._summary['floor_search']['last_rejection']=str(exc)
-                detours.append((q,t))
+                detours.append((q,t,rank,row))
+                log_candidate(row,rank,'fast','rejected_direct_path',endpoint,path_reason=str(exc))
+                continue
+            endpoint=live_endpoint(q)
+            if not endpoint['accepted']:
+                self._summary['floor_search']['arrival_rejections']+=1
+                log_candidate(row,rank,'live_recheck','rejected_endpoint',endpoint)
                 continue
             self._summary['floor_search']['path_strategy']='direct'
+            log_candidate(row,rank,'fast','selected_direct',endpoint)
             self.mapping_views.append(t.copy());return result
-        # A straight joint interpolation can sweep through the object even
-        # when both views are clear. Prefer every direct candidate before
-        # reusing the bounded, fully re-certified return/history routes.
-        if detours:
-            goals=detours[:64]
-            # A high-scoring view may need a long history replay, while a
-            # later view has a short certified retract/transform/extend path.
-            # Compare the simple routes within the existing goal-root set
-            # before committing to the first view's history.
-            for q,t in goals:
-                time.sleep(.001)
-                self._summary['floor_search']['detour_attempts']+=1
-                try:result=self._return_prepare(q,use_history=False)
-                except ArmPathBlocked:continue
-                self._summary['floor_search']['path_strategy']=self._summary['arm_return']['strategy']
-                self.mapping_views.append(t.copy());return result
-            q,t=detours[0]
-            self._summary['floor_search']['detour_attempts']+=1
-            try:result=self._return_prepare(q)
+        result=try_detours(detours)
+        if result is not None:return result
+        # The ordinary admission and all its bounded path options come first.
+        # Only inconclusive self-separation tests with clear observed surfaces
+        # may spend this bounded second-pass budget; no margin is reduced.
+        deadline=time.monotonic()+12.
+        refined_detours=[]
+        for rank,row in pending:
+            if cancelled():raise InterruptedError('floor endpoint refinement cancelled')
+            _,q,t,_,_=row
+            endpoint=self.collision.floor_endpoint(q,refine=True,max_boxes=512,
+                                                   deadline=deadline,cancelled=cancelled)
+            if not endpoint['accepted']:
+                log_candidate(row,rank,'subdivision','rejected_endpoint',endpoint)
+                continue
+            self._summary['floor_search']['arrival_rejections']-=1
+            try:result=self._arm_prepare([q])
             except ArmPathBlocked as exc:
+                self._summary['floor_search']['blocked_paths']+=1
                 self._summary['floor_search']['last_rejection']=str(exc)
-            else:
-                self._summary['floor_search']['path_strategy']=self._summary['arm_return']['strategy']
-                self.mapping_views.append(t.copy());return result
-            from elesim_pilot.robot.arm.joint_path import connect_joint_path
-            generation=self.generation
-            retracted=current.copy()
-            retracted[0]=min(current[0],self.arm.bounds[0,0]+self.arm.uncertainty[0])
-            path,report=connect_joint_path(current,[q for q,t in goals],self.arm.bounds,
-                self.collision.certify_segment,samples=qs,seeds=[retracted,*self.history[:1]],
-                cancelled=lambda:self.stopped or self.generation!=generation)
-            self._summary['floor_search']['joint_search']=report
-            if path is not None:
-                # The search used a stationary planning snapshot. Certify the
-                # entire proposal again from fresh feedback and the live base.
-                result=self._arm_prepare(path[1:])
-                if not self.collision.configuration_free(path[-1]):
-                    raise ArmPathBlocked('floor observation endpoint lost its tracking reserve')
-                self._summary['floor_search']['path_strategy']='certified_joint_search'
-                self.mapping_views.append(goals[report['goal_index']][1].copy());return result
-        if not detours:
+                refined_detours.append((q,t,rank,row))
+                log_candidate(row,rank,'subdivision','rejected_direct_path',endpoint,path_reason=str(exc))
+                continue
+            endpoint=live_endpoint(q)
+            if not endpoint['accepted']:
+                log_candidate(row,rank,'live_recheck','rejected_endpoint',endpoint)
+                self._summary['floor_search']['arrival_rejections']+=1
+                continue
+            self._summary['floor_search']['path_strategy']='direct'
+            log_candidate(row,rank,'subdivision','selected_direct',endpoint)
+            self.mapping_views.append(t.copy());return result
+        result=try_detours(refined_detours)
+        if result is not None:return result
+        if targeted or (not detours and not refined_detours):
             result=self._refine_floor_prepare(current,probes,model,candidates)
             if result is not None:return result
         raise RuntimeError('floor observation arm paths are blocked' if candidates
             else 'no downward camera pose for local floor mapping')
     def reserve_floor_view(self):
-        if self.floor_attempts>=self.s.search_limit:
+        if self.grid.assume_flat_floor:
+            raise RuntimeError('active floor observation is disabled in the flat-floor workflow')
+        remaining=self._summary.get('map_goal',{}).get('unknown_cells')
+        goal=self._summary.get('mapping_goal_xy')
+        previous=getattr(self,'_floor_progress',None)
+        progress=(isinstance(remaining,int) and remaining>0 and goal is not None
+            and previous is not None and previous[0]==tuple(goal) and remaining<previous[1])
+        if (self.floor_attempts>=2*self.s.search_limit or
+                (self.floor_attempts>=self.s.search_limit and not progress)):
             raise RuntimeError('floor observation budget exhausted')
+        if isinstance(remaining,int) and goal is not None:
+            self._floor_progress=(tuple(goal),remaining)
         self.floor_attempts+=1
         self._summary['mapping_attempts']=self.floor_attempts
         return self.floor_attempts
@@ -629,7 +755,7 @@ class SimPorts:
             for field in ('mapping_goal_pose','mapping_goal_xy','mapping_goal_footprint'):
                 if hasattr(self,field):delattr(self,field)
         if phase in {'acquire','reacquire','post_scan_acquire','plan_observation','plan_grasp',
-                'transport','search','aim_observation','map_search','check_grasp'}:
+                'transport','search','aim_observation','map_search','check_grasp','prepare_scan'}:
             op['hold_q']=self.feedback.snapshot(self.route()[:2])['joint']['q'].copy()
         if phase in {'acquire','reacquire','post_scan_acquire'}:op['future']=self.pool.submit(self._observe,phase=='reacquire')
         elif phase=='plan_observation':op['future']=self.pool.submit(self._observation_goal)
@@ -666,52 +792,127 @@ class SimPorts:
             if snap['base'].get('locomotion_stage','unknown')=='unknown':
                 raise RuntimeError('Update Sim: measured Go2 locomotion stage required')
             op['executor'].start(args['goal'],snap['pose'],self.grid.revision)
+        elif phase=='prepare_scan':
+            op['future']=self.pool.submit(self._initialize_scan)
         elif phase=='scan':
             op['mapped_scan_views']=0
+            op['capture_bases']={}
             mobility=None
-            if self.s.scan_view_policy=='see':
+            if self.reconstruction_only or self.s.scan_view_policy=='see':
                 from .scan_motion import ScanMotion
                 mobility=ScanMotion(self,op)
-            status=self.scan.start(self.target_id,self.s.max_views,roi_height_m=self.s.scan_roi_height_m,
+            general=self.reconstruction_only
+            status=self.scan.start(self.target_id,self.reconstruction_views if general else self.s.max_views,
+                roi_height_m=None if general else self.s.scan_roi_height_m,
                 retain_lease=True,tracking_uncertainty=[.001,.015,.015,.015],
-                finish_drift_bounds=(self.s.hug_body_position_tolerance_m,self.s.hug_body_rotation_tolerance_rad),
-                finish_when=self._scan_observation_ready,view_policy=self.s.scan_view_policy,
-                return_q=self.model.meta['home'],scene_points=self.collision.cloud.points(),
+                finish_drift_bounds=None if general else (self.s.hug_body_position_tolerance_m,self.s.hug_body_rotation_tolerance_rad),
+                finish_when=None if general else self._scan_observation_ready,
+                view_policy='see' if general else self.s.scan_view_policy,
+                return_q=self.reconstruction_start_q if general else self.model.meta['home'],
+                scene_points=self.collision.cloud.points(),
                 on_observation=lambda *capture:self._map_scan_observation(op,*capture,
-                    scene_mapped=mobility is not None),mobility=mobility)
+                    scene_mapped=mobility is not None),mobility=mobility,general_object=general)
             op['scan_job_id']=status['job_id']
         elif phase=='check_grasp':op['future']=self.pool.submit(self._check_grasp)
         elif phase=='hug':
-            self.model.validate_robot(self.scan.model_dir/'arm.urdf')
-            self.model.validate_physics(self._latest.get('physics_profile'))
-            row=self._selected_hug;commands=self.model.commands(row);ident=uuid.uuid4().hex
-            self._send(grant,ownership,timed_arm=dict(id=ident,operation='start',dt_s=self.model.meta['dt_s'],q=commands.tolist()))
-            op['timed_id']=ident
-            self.hug_execution_id=ident
-            self.hug_final_tick=len(commands)-1
-            self.hug_evaluation_tick=self.hug_final_tick
-            op['body_pose']=self.feedback.snapshot(self.route()[:2])['pose'].copy()
-            op['body_frame']=self._measured_body(self.feedback.snapshot(self.route()[:2]))
-            op['target']=self.track.estimate
-            op['solver_xy']=solver_xy(op['target'],op['body_frame']@self.node_in_body,self.planner.offset)
+            self._start_hug(op,args['prepared'])
         elif phase=='verify':
-            report=self._latest.get('manipulation_evaluation',{})
-            valid=(report.get('id')==self.hug_execution_id
-                and report.get('tick',-1)>=getattr(self,'hug_evaluation_tick',self.hug_final_tick))
-            op['result']=dict(verified=valid and report.get('success') is True,
-                evaluated_failure=valid and report.get('success') is not True,
-                reason='' if valid and report.get('success') else 'Physical five-second hold was not verified',
-                evidence=report if valid else {})
+            op['result']=args['result']
+            self._summary['hold_evaluation']=op['result']['evidence']
         else:raise RuntimeError('unknown mobile operation')
         return op
+
+    def _initialize_scan(self):
+        self._initialize()
+        return {}
+
+    def _stationary_at_home(self,snap):
+        body=snap['base']
+        return (body['locomotion_stage']=='stand'
+            and np.linalg.norm(body['velocity'])<.01 and np.linalg.norm(body['angular'])<.05
+            and np.max(abs(body['rpy'][:2]))<=self.s.standing_tilt_tolerance_rad
+            and np.all(abs(snap['joint']['q']-self.model.meta['home'])<=[.001,.015,.015,.015]))
+
     def _check_grasp(self):
         snap=self.feedback.snapshot(self.route()[:2]);target=self.track.estimate
         if target is None or self.clock()-target.stamp>self.s.target_age_s:return dict(accepted=False)
-        if np.any(abs(snap['joint']['q']-self.model.meta['home'])>[.001,.015,.015,.015]):return dict(accepted=False)
-        row=self.planner.robust_solution(target,snap['pose'],getattr(self,'predicted_error',target.error_m)+self.s.hug_drift_error_m,self._measured_body(snap))
+        if not self._stationary_at_home(snap):return dict(accepted=False)
+        body=self._measured_body(snap)
+        allowance=getattr(self,'predicted_error',target.error_m)+self.s.hug_drift_error_m
+        row=self.planner.robust_solution(target,snap['pose'],allowance,body)
         if row is None:return dict(accepted=False)
-        self._selected_hug=row;self._summary.update(solver_xy_mm=row['xy_mm'],q_deg=row['q_deg'],weights=row['weights'])
-        return dict(accepted=True)
+        self._summary.update(solver_xy_mm=row['xy_mm'],q_deg=row['q_deg'],weights=row['weights'])
+        return dict(accepted=True,prepared=PreparedHug(row,target,body))
+
+    def _start_hug(self,op,prepared):
+        self.model.validate_robot(self.scan.model_dir/'arm.urdf')
+        self.model.validate_physics(self._latest.get('physics_profile'))
+        commands=self.model.commands(prepared.row)
+        snap=self.feedback.snapshot(self.route()[:2])
+        if (prepared.target is not self.track.estimate
+                or self.clock()-prepared.target.stamp>self.s.target_age_s
+                or not self._stationary_at_home(snap)):
+            raise RuntimeError('measured grasp handoff changed after preparation')
+        op.update(body_frame=prepared.body,target=prepared.target,
+                  solver_xy=np.asarray(prepared.row['xy_mm']),final_tick=len(commands)-1)
+        self._check_hug_body(op,snap)
+        op['timed_id']=uuid.uuid4().hex
+        self._send_timed(op,'start',dt_s=self.model.meta['dt_s'],q=commands.tolist())
+        op['sent_at']=self.last_send
+
+    def _send_timed(self,op,operation,**body):
+        self._send(op['grant'],op['ownership'],timed_arm=dict(id=op['timed_id'],operation=operation,**body))
+        self.last_send=self.clock()
+
+    def _check_hug_body(self,op,snap):
+        measured=self._measured_body(snap);initial=op['body_frame']
+        movement=np.linalg.norm(measured[:3,3]-initial[:3,3])
+        turn=Rotation.from_matrix(initial[:3,:3].T@measured[:3,:3]).magnitude()
+        xy=solver_xy(op['target'],measured@self.node_in_body,self.planner.offset)
+        drift=float(np.linalg.norm(xy-op['solver_xy'])/1000)
+        self._summary.update(hug_solver_drift_m=drift,hug_body_translation_m=float(movement),
+                             hug_body_rotation_rad=float(turn))
+        if movement>self.s.hug_body_position_tolerance_m or turn>self.s.hug_body_rotation_tolerance_rad:
+            raise RuntimeError('body moved beyond the stationary hug allowance')
+        if drift>self.s.hug_drift_error_m:
+            raise RuntimeError('body used the reserved solver-coordinate drift allowance')
+
+    def _poll_hug(self,op,snap,now):
+        self._check_hug_body(op,snap)
+        report=self._latest.get('timed_arm',{})
+        if report.get('id')!=op['timed_id']:
+            # KEEP_LAST=1 can discard the start if a keepalive follows it
+            # before Sim accepts it. Wait for a source-matched acknowledgement.
+            if now-op['sent_at']>1.:
+                raise RuntimeError('timed arm start was not acknowledged')
+            return None
+        state=report['state']
+        if state=='completed' and report['tick']!=op['final_tick']:
+            raise RuntimeError('timed arm completed at an unexpected tick')
+        hold=op.get('verified_hold')
+        if state=='cancelled' and (hold is None or report.get('reason')!='operator_cancelled'):
+            raise RuntimeError('timed arm: '+report.get('reason','cancelled'))
+        if hold is None and state in {'executing','completed'}:
+            evidence=self._latest.get('manipulation_evaluation',{})
+            matching=(evidence.get('id')==op['timed_id'] and evidence.get('tick')==report['tick'])
+            if matching and evidence.get('success') is True and evidence.get('hold_s',0.)>=5.:
+                hold=op['verified_hold']=dict(evidence)
+                self._summary['verified_hold_tick']=report['tick']
+                if state=='executing':
+                    self._send_timed(op,'cancel')
+                    return None
+            elif state=='completed':
+                finished=op.setdefault('finished_at',now)
+                if matching or now-finished>1.:
+                    return dict(verified=False,evaluated_failure=matching,
+                        reason='Physical five-second hold was not verified',evidence=dict(evidence) if matching else {})
+        if hold is not None and state in {'completed','cancelled'}:
+            return dict(verified=True,evaluated_failure=False,reason='',evidence=hold)
+        if state in {'pending','executing'} and now-self.last_send>.1:
+            # Keep the timed grant until Sim proves it stopped. Subsequent
+            # ordinary motion must not overwrite the cancel.
+            self._send_timed(op,'cancel' if hold is not None else 'keepalive')
+        return None
     @staticmethod
     def _scan_quality(estimate):
         return estimate.error_m<=.012 and abs(estimate.diameter-.1)<=.002
@@ -750,17 +951,19 @@ class SimPorts:
             summary['reason']=str(exc)
             return dict(quality_ok=False)
         self.last_frame_seq=max(self.last_frame_seq,observation['seq'])
-        self.last_observation_base=snap['pose'].copy()
+        self.last_observation_base=op['capture_bases'].get(observation['seq'])
         self.predicted_error=estimate.error_m
         self._summary.update(target_world_m=estimate.origin.tolist(),diameter_mm=estimate.diameter*1000,
-            target_error_m=estimate.error_m,predicted_target=False,observed_points=len(points))
+            target_error_m=estimate.error_m,predicted_target=False,observed_points=len(points),
+            reused_target_views=False)
         self._summary.pop('diameter_prior_only',None)
         ready=self._scan_quality(estimate)
         # Inference can outlast the target age allowance. In that case the
         # existing post-scan reacquisition remains the next operation.
         fresh=self.clock()-stamp<=self.s.target_age_s
         summary.update(fresh=fresh,quality_ok=ready)
-        return dict(quality_ok=ready,mapped_scan=ready and fresh and op['mapped_scan_views']>=2)
+        return dict(quality_ok=ready,mapped_scan=ready and fresh and op['mapped_scan_views']>=2
+                    and self.last_observation_base is not None)
 
     def poll(self,op):
         if op is not self.operation:raise RuntimeError('stale mobile operation')
@@ -798,16 +1001,20 @@ class SimPorts:
             else:op['stable']=None
         elif phase.startswith('move_'):
             def segment_free(a,b):
-                free=self.grid.segment_free(a,b,self.footprint)
-                if not free:
+                hit=self.grid.first_unsafe_pose(a,b,self.footprint)
+                if hit is not None:
                     self._summary['base_path_check']=dict(pose=np.asarray(a).tolist(),
+                        goal=np.asarray(b).tolist(),first_unsafe_pose=hit.tolist(),
+                        first_unsafe=self.grid.footprint_status(hit,self.footprint),
                         current=self.grid.footprint_status(a,self.footprint),
                         next=self.grid.footprint_status(b,self.footprint))
-                return free
+                return hit is None
             b=snap['base'];stage=b.get('locomotion_stage','unknown')
+            self._summary.pop('base_path_check',None)
             velocity,done=op['executor'].step(snap['pose'],np.linalg.norm(b['velocity']),np.linalg.norm(b['angular']),
                 segment_free,posture_ready=(stage=='stand'
-                    and np.max(abs(b['rpy'][:2]))<=self.s.standing_tilt_tolerance_rad))
+                    and np.max(abs(b['rpy'][:2]))<=self.s.standing_tilt_tolerance_rad),
+                body_velocity=b['velocity'],measurement_time=snap['joint'].get('sim_time'))
             self._summary['base_execution']=dict(stage=op['executor'].stage,
                 locomotion_stage=stage,roll_pitch_rad=b['rpy'][:2].tolist())
             home=np.array(self.model.meta['home'])
@@ -822,43 +1029,17 @@ class SimPorts:
             status=self.scan.status()
             if status['job_id']!=op['scan_job_id']:raise RuntimeError('scan job changed')
             if status['active']:return None
+            if self.scan.finalizing:
+                if now-op.setdefault('finalizing_since',now)>10.:
+                    raise RuntimeError('scan did not release its worker and motion hold')
+                return None
             if status['phase']!='completed':raise RuntimeError(status.get('reason','scan failed'))
+            if self.reconstruction_only:
+                return dict(reconstruction_complete=True)
             op['hold_q']=snap['joint']['q'].copy()
             op['future']=self.pool.submit(self._finish_scan,op,status)
         elif phase=='hug':
-            measured=self._measured_body(snap);initial=op['body_frame']
-            movement=measured[:3,3]-initial[:3,3]
-            turn=Rotation.from_matrix(initial[:3,:3].T@measured[:3,:3]).magnitude()
-            if (np.linalg.norm(movement)>self.s.hug_body_position_tolerance_m
-                    or turn>self.s.hug_body_rotation_tolerance_rad):
-                raise RuntimeError('body moved beyond the stationary hug allowance')
-            xy=solver_xy(op['target'],measured@self.node_in_body,self.planner.offset)
-            drift=float(np.linalg.norm(xy-op['solver_xy'])/1000)
-            if drift>self.s.hug_drift_error_m:raise RuntimeError('body used the reserved solver-coordinate drift allowance')
-            self._summary['hug_solver_drift_m']=drift
-            report=self._latest.get('timed_arm',{})
-            evidence=self._latest.get('manipulation_evaluation',{})
-            # Twenty seconds is a deadline, not an instruction to keep running
-            # after the independent five-second loaded hold has succeeded.
-            # Never use an old success from another path or an earlier tick.
-            if (report.get('id')==op['timed_id'] and report.get('state') in {'executing','completed'}
-                    and evidence.get('id')==op['timed_id'] and evidence.get('tick',-1)==report.get('tick')
-                    and evidence.get('success') is True and evidence.get('hold_s',0.)>=5.):
-                self.hug_evaluation_tick=report['tick']
-                self._summary['verified_hold_tick']=report['tick']
-                self._send(grant,ownership,timed_arm=dict(id=op['timed_id'],operation='cancel'))
-                return dict()
-            if now-self.last_send>.1:
-                self._send(grant,ownership,timed_arm=dict(id=op['timed_id'],operation='keepalive'));self.last_send=now
-            if report.get('id')==op['timed_id']:
-                if report['state']=='cancelled':raise RuntimeError('timed arm: '+report.get('reason','cancelled'))
-                if report['state']=='completed':
-                    evidence=self._latest.get('manipulation_evaluation',{})
-                    if evidence.get('id')==op['timed_id'] and evidence.get('tick',-1)>=report['tick']:
-                        return dict()
-                    if 'finished_at' not in op:op['finished_at']=now
-                    if now-op['finished_at']>1.:
-                        return dict()
+            return self._poll_hug(op,snap,now)
         return None
     def _hold(self,op,q):
         if self.clock()-self.last_send<.08:return

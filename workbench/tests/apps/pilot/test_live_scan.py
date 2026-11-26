@@ -101,6 +101,9 @@ def test_mobile_scan_reanchors_after_commanded_motion_and_uses_capture_base(rig)
         steps=0
         measurements=0
         walking=False
+        def paired_feedback(self,source):
+            assert source==('sim','boot')
+            return rig.scan._feedback, dict(velocity=rig.host.go2_vel,angular=np.zeros(3)), base.copy()
         def tick(self):
             self.last_send=rig.now[0]
             if self.walking:
@@ -149,6 +152,45 @@ def test_mobile_tick_authority_does_not_allow_captures_while_walking(rig):
     assert rig.scan._checked_feedback(stationary=False)
     with pytest.raises(RuntimeError,match='stationary'):
         rig.scan._checked_feedback()
+
+
+def test_mobile_scan_uses_fresh_coherent_pair_when_latest_arm_arrives_first(rig):
+    from elesim_pilot.mobile_manipulation.feedback import Feedback
+    from elesim_pilot.mobile_manipulation.runtime import SimPorts
+
+    source=('sim','boot')
+    ports=SimPorts.__new__(SimPorts)
+    ports.feedback=Feedback(lambda:rig.now[0])
+    measured_base=np.eye(4)
+    measured_base[0,3]=.12
+    rig.service._go2_arm_mount=NS(arm_base_world_transform=lambda *args:measured_base)
+    ports.service=rig.service
+    rig.host.go2_base_pos=[.12,0,0]
+    rig.host.go2_base_rpy=[0,0,0]
+    rig.host.go2_base_timestamp_s=1010.
+    ports.feedback.accept(dict(go2_base_pos=[.12,0,0],go2_base_rpy=[0,0,0],
+                               go2_base_timestamp_s=1010.),source)
+    def arm(stamp,mono,q):
+        payload=dict(q_source='simulated',q=q,measurement_time_s=stamp,
+                     measurement_monotonic_s=mono,sim_time_s=mono)
+        ports.feedback.accept(payload,source)
+        rig.scan.accept_telemetry(payload,source_id=source[0],source_boot_id=source[1])
+    arm(1010.,10.,[0,0,0,0])
+    rig.now[0]+=.25
+    arm(1010.25,10.25,[-.01,0,0,0])
+    with pytest.raises(RuntimeError,match='fresh measured Sim base pose'):
+        rig.scan._checked_feedback()
+    assert rig.scan.status(paired_feedback=ports.scan_feedback)['can_start']
+    feedback,base,_=rig.scan._checked_feedback(paired_feedback=ports.scan_feedback)
+    np.testing.assert_array_equal(feedback['q'],np.zeros(4))
+    np.testing.assert_array_equal(base,measured_base)
+    rig.now[0]+=.26
+    with pytest.raises(RuntimeError,match='stale arm/base feedback'):
+        rig.scan._checked_feedback(paired_feedback=ports.scan_feedback)
+    ports.feedback.accept(dict(go2_base_pos=[0,0,0],go2_base_rpy=[0,0,0],
+                               go2_base_timestamp_s=1010.5),('sim','different-boot'))
+    with pytest.raises(RuntimeError,match='missing source-matched'):
+        rig.scan._checked_feedback(paired_feedback=ports.scan_feedback)
 
 
 def test_failed_mobile_stop_still_attempts_route_cleanup(rig):

@@ -137,7 +137,9 @@ class ServoingController:
         if action == 'cancel_scan':
             if self.pending == 'cancel_scan':
                 return 'Scan cancellation is already pending.'
-            return '' if v.scan.get('active') or self.pending == 'scan' else 'No scan to cancel.'
+            mobile=self.service.session.service_value('mobile_manipulation',{})
+            active=mobile.get('active') and mobile.get('reconstruction_only')
+            return '' if v.scan.get('active') or active or self.pending == 'scan' else 'No scan to cancel.'
         if self.pending:
             return 'Waiting for '+self.pending.replace('_', ' ')+' acknowledgement.'
         if action == 'resume_sim':
@@ -208,6 +210,14 @@ class ServoingController:
             return ''
         if action in ('plan_mobile', 'start_mobile'):
             if v.role != 'sim':return 'Mobile observation and hug currently require Sim.'
+            reason = self._sim_reason()
+            if reason:
+                return reason
+            if (self.session.active_sim_id != v.endpoint
+                    or self.session.active_sim_boot_id != self._descriptor().get('instance_id')):
+                return 'Camera session and control endpoint must refer to the same Sim boot.'
+            if v.sim_status.paused:
+                return 'Resume Sim before running the mobile task.'
             if action == 'start_mobile' and (not self.mobile_plan.get('plan_id') or self._mobile_context != self._context(geometry=True)):
                 return 'Prepare a fresh mobile task first.'
             return ''
@@ -230,6 +240,8 @@ class ServoingController:
         if self.solution and self._solution_context != self._context(geometry=True):
             self.solution = {}
             self.notice = 'Context changed; compute a fresh reference hug solution.'
+        if self.mobile_plan and self._mobile_context != self._context(geometry=True):
+            self.mobile_plan = {}
         pending = self._pending
         if pending is None:
             return
@@ -280,6 +292,8 @@ class ServoingController:
         if pending['action'] == 'plan_mobile':
             self.mobile_plan = dict(value) if isinstance(value, dict) else {}
             self._mobile_context = pending['context']
+            if not self.mobile_plan.get('plan_id'):
+                self.error = 'Pilot returned no mobile plan.'
         if pending['action'] == 'plan_reconstructed_hug':
             self.hug_plan = dict(value) if isinstance(value, dict) else {}
             self._hug_context = pending['scan_key']
@@ -323,8 +337,12 @@ class ServoingController:
                 self.service.reconstructed_hug_async(method,*args,**callbacks)
                 if action == 'execute_reconstructed_hug':self.hug_plan = {}
             elif action in ('scan', 'cancel_scan'):
-                name, args = ('start_object_scan', (self.target_id.strip(),self.max_views)) if action == 'scan' else ('cancel_object_scan', ())
-                self.service.object_scan_async(name,*args,**callbacks)
+                if (action == 'cancel_scan'
+                        and self.service.session.service_value('mobile_manipulation',{}).get('active')):
+                    self.service.mobile_manipulation_async('cancel_mobile_manipulation',**callbacks)
+                else:
+                    name, args = ('start_object_scan', (self.target_id.strip(),self.max_views)) if action == 'scan' else ('cancel_object_scan', ())
+                    self.service.object_scan_async(name,*args,**callbacks)
                 self.step = 1
             elif action in ('compute_hug','execute_hug','wrap'):
                 method = dict(compute_hug='compute_mock_hug',execute_hug='execute_mock_hug',wrap='start_wrap_grasp')[action]
@@ -360,12 +378,14 @@ class ServoingController:
         """Best-effort explicit stops remain reachable despite stale preflight."""
         v = self.view()
         operations = []
-        if self.service.session.service_value('mobile_manipulation', {}).get('active'):
+        mobile = (self.pending == 'start_mobile'
+                  or self.service.session.service_value('mobile_manipulation', {}).get('active'))
+        if mobile:
             operations.append(lambda: self.service.mobile_manipulation_async('cancel_mobile_manipulation',
                 on_result=lambda _:None,on_error=lambda error:setattr(self,'error',str(error))))
         paused_hug = False
         stopped_ik = False
-        if v.scan.get('active') or self.pending == 'scan':
+        if not mobile and (v.scan.get('active') or self.pending == 'scan'):
             operations.append(lambda: self.service.object_scan_async('cancel_object_scan',
                 on_result=lambda _: None,on_error=lambda error: setattr(self,'error',str(error))))
         if self.service.session.service_value('arm_trajectory', {}).get('active'):

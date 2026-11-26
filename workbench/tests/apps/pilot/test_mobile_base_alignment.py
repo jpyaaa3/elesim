@@ -39,12 +39,12 @@ def test_normal_walking_tilt_is_not_a_task_failure_but_controller_fault_is(fault
 def test_stop_waits_for_leveling_without_reissuing_walk_during_body_shift():
     e,now=executor()
     v,done=step(e,[.006,0,0],speed=.08)
-    assert not v.any() and not done and e.stage=='leveling'
+    assert not v.any() and not done and e.stage=='braking'
     # Measured pose moves while the legs level the body. No new base motion
     # may compete with that position-control transition.
     now[0]=2.
     v,done=step(e,[.02,0,0],ready=False,free=False)
-    assert not v.any() and not done and e.stage=='leveling'
+    assert not v.any() and not done and e.stage=='braking'
     now[0]=3.;step(e,[.002,0,0],ready=True)
     now[0]=3.6;v,done=step(e,[.002,0,0],ready=True)
     assert not v.any() and done and e.stage=='completed'
@@ -53,15 +53,17 @@ def test_stop_waits_for_leveling_without_reissuing_walk_during_body_shift():
 @pytest.mark.parametrize('pose',[[.006,0,0],[0,0,.01]])
 def test_after_leveling_actual_grasp_error_still_requires_a_checked_correction(pose):
     e,now=executor()
-    step(e,pose);step(e,pose,ready=True)
-    now[0]=.6;v,done=step(e,pose,ready=True)
-    assert not done and not v.any() and e.stage=='approach'
+    step(e,pose)
+    # A stopped pose within ordinary walking tolerance still needs a
+    # swept-checked planted trim when the grasp tolerance is tighter.
     with pytest.raises(RuntimeError,match='no longer observed free'):
         step(e,pose,ready=True,free=False)
     v,done=step(e,pose,ready=True)
-    assert v.any() and not done
-    # A correction is not success until another stop and leveling/settling.
-    step(e,[.001,0,0]);now[0]=1.;step(e,[.001,0,0],ready=True)
+    assert v.any() and not done and e.stage=='trim'
+    # A correction is not success until another measured stop and settling.
+    assert not step(e,[.001,0,0],ready=True,speed=.018)[1]
+    now[0]=1.
+    assert not step(e,[.001,0,0],ready=True)[1]
     now[0]=1.6
     assert step(e,[.001,0,0],ready=True)[1]
 
@@ -81,6 +83,31 @@ def test_settling_requires_a_stable_measured_position():
     assert not step(e,[.0025,0,0],ready=True)[1]
     now[0]=1.
     assert step(e,[.0025,0,0],ready=True)[1]
+
+
+def test_reaching_the_goal_cannot_bypass_actual_footprint_check():
+    e,now=executor()
+    step(e,[0,0,0],ready=True)
+    now[0]=.6
+    with pytest.raises(RuntimeError,match='parked footprint'):
+        step(e,[0,0,0],ready=True,free=False)
+
+
+def test_existing_stance_can_trim_without_a_walk_when_inside_its_workspace():
+    e,_=executor()
+    velocity, done=step(e,[.042,0,0],ready=True)
+    assert not done and e.stage=='trim' and velocity[0]==pytest.approx(-.025)
+
+
+def test_parking_dwell_does_not_advance_if_sim_measurements_stop_advancing():
+    e,wall=executor()
+    def measured(seconds):
+        return e.step([0.,0.,0.],0.,0.,lambda *a:True,posture_ready=True,
+                      measurement_time=seconds)[1]
+    assert not measured(3.)
+    wall[0]=5.
+    assert not measured(3.)
+    assert measured(3.51)
 
 
 @pytest.mark.parametrize('stage,tilt,ready',[
@@ -112,3 +139,36 @@ def test_missing_stage_cannot_reuse_a_preceding_standing_claim():
     payload.pop('go2_locomotion_stage')
     feedback.accept(payload,('sim','boot'))
     assert feedback.snapshot(('sim','boot'))['base']['locomotion_stage']=='unknown'
+
+
+def test_blocked_diagonal_grasp_uses_two_independently_checked_legs():
+    e, _ = executor()
+    a = np.array([.387807, -.191181, -.509155])
+    b = np.array([.442426, -.167523, .058466])
+    e.goal.path[0] = b
+    e.approach_axis = (b[:2]-a[:2])/np.linalg.norm(b[:2]-a[:2])
+    pivot = np.r_[a[:2], b[2]]
+    segments = []
+    def clear(start, end):
+        segments.append((start.copy(), end.copy()))
+        return not (np.allclose(start, a) and np.allclose(end, b))
+    cmd, done = e.step(a, .02, 0., clear, posture_ready=False)
+    assert not done and not cmd.any() and e.stage == 'turn_before_translation'
+    np.testing.assert_allclose(segments[-2:], [[a, pivot], [pivot, b]])
+    cmd, done = e.step(a, 0., 0., clear, posture_ready=True)
+    assert not done and np.array_equal(cmd[:2], [0., 0.]) and cmd[2] > 0.
+    with pytest.raises(RuntimeError, match='no longer observed free'):
+        e.step(a, 0., 0., lambda *_:False, posture_ready=True)
+    cmd, done = e.step(pivot, 0., 0., clear, posture_ready=True)
+    assert not done and e.stage == 'approach' and np.linalg.norm(cmd[:2]) > 0.
+
+
+def test_interrupted_planted_trim_rechecks_settled_stance_once():
+    e, _ = executor()
+    step(e,[.03,0,0],ready=True)
+    cmd,done=step(e,[.028,0,0],ready=False)
+    assert not cmd.any() and not done and e.stage=='braking'
+    cmd,done=step(e,[.025,0,0],ready=True)
+    assert cmd[0]<0 and not done and e.stage=='trim'
+    with pytest.raises(RuntimeError,match='left standing posture'):
+        step(e,[.024,0,0],ready=False)

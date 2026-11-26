@@ -28,7 +28,7 @@ def scene_publication(manifest, output_root, sim_id, sim_boot_id):
         sim_id=str(sim_id), sim_boot_id=str(sim_boot_id))
 
 
-def export_result(result, destination):
+def export_result(result, destination, *, grasp_sections=None):
     destination = Path(destination).expanduser().absolute()
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("scene bundles are immutable; use a new output directory")
@@ -56,6 +56,15 @@ def export_result(result, destination):
                 "observed_points": len(cloud.observed), "predicted_points": len(item.shape.predicted)})
         manifest = {"schema_version": 1, "scene_id": result.task.scene_id,
             "frame_id": result.task.frame_id, "units": "m", "objects": objects, "provenance": result.provenance}
+        if grasp_sections is not None:
+            if (grasp_sections['target_id'] != result.task.target_id
+                    or grasp_sections['frame_id'] != result.task.frame_id):
+                raise ValueError('grasp section changed target or frame')
+            name = 'grasp_sections.json'
+            payload = (json.dumps(grasp_sections, allow_nan=False, separators=(',',':'))+'\n').encode()
+            (root/name).write_bytes(payload)
+            manifest['provenance'] = {**result.provenance,'grasp_sections':{
+                'file':name,'sha256':hashlib.sha256(payload).hexdigest()}}
         (root / "scene.json").write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n")
         validated = SceneArtifact.load(root / "scene.json", expected_frame=result.task.frame_id)
         if result.plan is not None:

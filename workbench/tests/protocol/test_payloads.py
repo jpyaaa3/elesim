@@ -113,7 +113,11 @@ def test_operator_state_surface_does_not_publish_arbitrary_attributes() -> None:
 
 def test_completed_scan_publication_is_an_optional_v1_operator_status_value():
     result = {'phase':'completed', 'scene_reference':'job/scene/scene.json',
-        'scene_revision':'a'*64, 'sim_id':'sim-a', 'sim_boot_id':'boot-a'}
+        'scene_revision':'a'*64, 'sim_id':'sim-a', 'sim_boot_id':'boot-a',
+        'geometry_preview':[
+            {'id':'first','vertices':[[0,0,0],[1,0,0],[0,1,0]],'triangles':[[0,1,2]]},
+            {'id':'second','points':[[0,0,1]]},
+        ]}
     snapshot = OperatorViewSnapshot.from_payload({'schema_version':1, 'state':{},
         'service':{'object_scan':result}})
     assert snapshot.to_payload()['service']['object_scan'] == result

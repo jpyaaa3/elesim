@@ -50,8 +50,22 @@ Active object scan is an additive protocol-v6 / operator-view-schema-1 extension
 `start_object_scan(target_id, max_views)` and `cancel_object_scan()` operate on a
 Pilot-owned, Sim-only session. Optional `view_snapshot.service.object_scan` reports
 phase, observation counts, directional coverage proxy, stop reason and local
-artifact paths. No pixels, mesh files or executable model paths are sent in an
-operator intent. Older Pilots reject the unknown calls. Existing leased canonical
+artifact paths. The same intent starts general object reconstruction and may
+use leased base motion on a Go2 mount. Optional `scan_profile` identifies
+`general-object`. Planner names and the last used observation's source and time
+are optional data in that same status envelope. Optional `geometry_preview`
+contains up to 16 display instances in scan coordinates (metres). Each has
+`id` and either up to 192 XYZ `points` or up to 384 XYZ `vertices` and 384
+indexed `triangles`. Each accepted capture can append measured samples to an
+instance while preserving the already published points and the display budget.
+The producer replaces the points of each finished instance with its preview
+mesh.
+Optional `grasp_sections` in a completed general-object status carries a
+uniform-volume center estimate and up to two preview contours of 48 world
+points each. The full section data is linked by digest in scene provenance.
+Older UIs ignore optional fields and older Pilots omit them. The protocol
+and view schema versions stay at 6 and 1. No pixels, mesh files or executable
+model paths are sent in an operator intent. Existing leased canonical
 `target.q` commands drive the Sim arm; target endpoint/boot/lease and Sim epoch are
 pinned, and Robot targets are rejected. Scan cancellation never redirects motion.
 Sim joint feedback adds source `measurement_time_s` and
@@ -477,6 +491,11 @@ and `cancel_mobile_manipulation()`. `plan` performs preflight only; an explicit
 `start` authorizes the bounded parent workflow to choose observation and grasp
 base goals. Optional `service.mobile_manipulation` reports phase, event history,
 estimate allowances and base-goal path. Old clients may ignore this status.
+Mobile SEE acquisition uses that same parent arm/base grant and the existing
+atomic `q` plus `go2_vel` target sample. Optional `active_view` status reports the
+current camera goal's base pose, arm target, measured progress and map revision.
+Capture-time base transforms remain internal reconstruction inputs. Protocol v6,
+operator-view schema 1 and topic/QoS permissions continue to apply.
 
 A capable Sim advertises `simulation.timed_arm.v1`. Existing leased `target`
 motion commands may contain exclusive `timed_arm` data: `id`, `operation`

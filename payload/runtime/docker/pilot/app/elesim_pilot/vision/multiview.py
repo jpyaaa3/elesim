@@ -184,13 +184,14 @@ class ScanMap:
 class ViewPlanner:
     """Reachable FK view proposals from observations, without mesh/truth access."""
     def __init__(self, camera_model, *, collision_checker, candidates=12000, seed=41, policy='information', cancelled=lambda: False,
-                 operating_bounds=None, roi_height_m=None):
+                 operating_bounds=None, roi_height_m=None, partial_views=False):
         if not 100 <= candidates <= 30_000:
             raise ValueError('invalid view candidate budget')
         self.model = camera_model
         if roi_height_m is not None and not .05 <= roi_height_m <= .5:
             raise ValueError('invalid observation ROI height')
         self.roi_height_m = roi_height_m
+        self.partial_views = partial_views
         if (collision_checker.source_hashes['arm_model.json'] != camera_model.model_digest
                 or not np.allclose(collision_checker.bounds,np.column_stack([camera_model.lower,camera_model.upper]))):
             raise ValueError('camera and collision model disagree')
@@ -221,7 +222,7 @@ class ViewPlanner:
         self.surface_directions=np.column_stack([np.sqrt(1-z*z)*np.cos(azimuth),np.sqrt(1-z*z)*np.sin(azimuth),z])
 
     def choose(self, observed_base, current_q, accepted_poses, attempted_q, *,
-               cancelled=lambda: False, can_return=None):
+               cancelled=lambda: False, can_return=None, max_certificates=None):
         points = _points(observed_base)
         if len(points) < 3 or not accepted_poses:
             return None
@@ -242,6 +243,10 @@ class ViewPlanner:
         angle = np.degrees(np.arccos(np.clip(direction @ seen.T, -1, 1)))
         novelty = angle.min(axis=1)
         usable &= (novelty >= (8. if self.policy=='information' else 4.)) & (novelty <= 42.)
+        if self.partial_views:
+            forward=np.array([pose[:3,2] for pose in accepted_poses])
+            new_aim=np.all(self.poses[:,:3,2]@forward.T<np.cos(np.deg2rad(7)),axis=1)
+            usable=(novelty>=8.) | new_aim
         span = np.maximum(self.operating_bounds[:, 1]-self.operating_bounds[:, 0], 1e-9)
         tried = np.asarray(attempted_q)
         for q in tried:
@@ -252,10 +257,14 @@ class ViewPlanner:
                             for y in np.percentile(points, [2,98], axis=0)[:,1]
                             for z in np.percentile(points, [2,98], axis=0)[:,2]])
         candidate_ids = np.nonzero(usable)[0]
+        samples=points[np.linspace(0,len(points)-1,min(96,len(points)),dtype=int)] if self.partial_views else corners
         for j in candidate_ids:
-            p = (corners-origin[j]) @ self.poses[j, :3, :3]
+            p = (samples-origin[j]) @ self.poses[j, :3, :3]
             uv = np.abs(p[:, :2])/np.maximum(p[:, 2:3], 1e-6)
-            if np.any(p[:, 2] < .10) or np.any(uv[:, 0] > .73) or np.any(uv[:, 1] > .54):
+            framed=(p[:,2]>=.10)&(uv[:,0]<=.73)&(uv[:,1]<=.54)
+            if self.partial_views:
+                usable[j]=np.count_nonzero(framed&(p[:,2]<=.8))>=min(len(samples),max(3,len(samples)//10))
+            elif not np.all(framed):
                 usable[j] = False
         ids = np.nonzero(usable)[0]
         self.last_search={'geometric_candidates':len(ids),'unsafe_endpoints':0,'unsafe_paths':0,'policy':self.policy}
@@ -272,7 +281,8 @@ class ViewPlanner:
             score=100*gain+.15*novelty-3*motion-2*np.linalg.norm(normalized,axis=1)
         else:
             score=novelty-8*motion-5*np.linalg.norm(normalized,axis=1)
-        for chosen in ids[np.argsort(-score[ids])]:
+        ranked=ids[np.argsort(-score[ids])]
+        for chosen in ranked[:max_certificates]:
             if cancelled():
                 raise InterruptedError('view planning cancelled')
             if not self.collision_checker.configuration_free(self.q[chosen]):

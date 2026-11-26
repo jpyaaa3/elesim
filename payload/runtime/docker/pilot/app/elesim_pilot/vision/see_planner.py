@@ -19,6 +19,7 @@ class SeeViewPlanner(ViewPlanner):
         kwargs.setdefault('candidates', 1024)
         super().__init__(*args, **kwargs)
         self.policy = 'see'
+        self.limit_frontiers_to_roi = True
         self.first_q = None
         self.fallback = fallback
         self.information = None
@@ -43,24 +44,36 @@ class SeeViewPlanner(ViewPlanner):
         self.intrinsics = np.array([intrinsics.fx, intrinsics.fy, intrinsics.cx,
                                    intrinsics.cy, intrinsics.width, intrinsics.height])
 
-    def _visible(self, points, pose, blockers, *, cancelled=lambda: False):
-        local = (points-pose[:3, 3]) @ pose[:3, :3]
+    def _visible(self, points, pose, blockers, *, normals=None, cancelled=lambda: False):
+        origin = pose[:3, 3]
+        directions = points-origin
+        local = directions @ pose[:3, :3]
         fx, fy, cx, cy, width, height = self.intrinsics
         uv = local[:, :2]/np.maximum(local[:, 2:3], 1e-9)*[fx, fy]+[cx, cy]
         visible = ((local[:, 2] > .16) & (local[:, 2] < .8) &
                    (uv[:, 0] >= 4) & (uv[:, 0] < width-4) &
                    (uv[:, 1] >= 4) & (uv[:, 1] < height-4))
-        for i in np.flatnonzero(visible):
+        if normals is not None:
+            unit = directions/np.maximum(np.linalg.norm(directions, axis=1)[:, None], 1e-9)
+            visible &= np.sum(unit*normals, axis=1) > .15
+        indices = np.flatnonzero(visible)
+        for start in range(0, len(indices), 64):
             if cancelled():
                 raise InterruptedError('SEE visibility cancelled')
-            direction = points[i]-pose[:3, 3]
-            distance = np.linalg.norm(direction)
-            ray = pose[:3, 3]+np.arange(.02, max(.02, distance-.02), .006)[:, None]*direction/distance
-            if len(ray) and np.any(blockers.query(ray)[0] < .006):
-                visible[i] = False
+            batch = indices[start:start+64]
+            rays = []
+            for i in batch:
+                direction = directions[i]
+                distance = np.linalg.norm(direction)
+                steps = np.arange(.02, max(.02, distance-.02), .006)
+                rays.append(origin+steps[:, None]*direction/distance)
+            lengths = [len(ray) for ray in rays]
+            # Retain the scalar ray samples and obstacle threshold exactly.
+            hits = blockers.query(np.concatenate(rays), distance_upper_bound=.006)[0] < .006
+            visible[batch[np.repeat(np.arange(len(batch)), lengths)[hits]]] = False
         return visible
 
-    def _contains_extent(self, points, pose):
+    def _extent_corners(self, points):
         points = np.asarray(points, float)
         if self.roi_height_m is not None:
             center = np.mean(np.percentile(points[:, 2], [5, 95]))
@@ -68,13 +81,24 @@ class SeeViewPlanner(ViewPlanner):
             if len(roi) >= 3:
                 points = roi
         lo, hi = np.percentile(points, [2, 98], axis=0)
-        corners = np.array([[x, y, z] for x in (lo[0], hi[0])
-                            for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+        return np.array([[x, y, z] for x in (lo[0], hi[0])
+                         for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+
+    def _contains_extent(self, points, pose):
+        corners = self._extent_corners(points)
         local = (corners-pose[:3, 3]) @ pose[:3, :3]
         fx, fy, cx, cy, width, height = self.intrinsics
         uv = local[:, :2]/np.maximum(local[:, 2:3], 1e-9)*[fx, fy]+[cx, cy]
         return bool(np.all((local[:, 2] > .1) & (local[:, 2] < .8)) and
                     np.all((uv >= [4, 4]) & (uv < [width-4, height-4])))
+
+    def _contains_overlap(self, points, pose):
+        samples=points[np.linspace(0,len(points)-1,min(96,len(points)),dtype=int)]
+        local=(samples-pose[:3,3])@pose[:3,:3]
+        fx,fy,cx,cy,width,height=self.intrinsics
+        uv=local[:,:2]/np.maximum(local[:,2:3],1e-9)*[fx,fy]+[cx,cy]
+        visible=(local[:,2]>.1)&(local[:,2]<.8)&np.all((uv>=[4,4])&(uv<[width-4,height-4]),axis=1)
+        return int(visible.sum())>=min(len(samples),max(3,len(samples)//10))
 
     def _return(self, q):
         # The first observation is a usable bridge to the parent's recorded
@@ -102,7 +126,7 @@ class SeeViewPlanner(ViewPlanner):
         if self.information is None:
             self.information = ViewPlanner(self.model, collision_checker=self.collision_checker,
                 operating_bounds=self.operating_bounds, roi_height_m=self.roi_height_m,
-                cancelled=cancelled)
+                partial_views=self.partial_views,cancelled=cancelled)
         choice = self.information.choose(observed_base, current_q, accepted_poses, attempted_q,
             cancelled=cancelled, can_return=lambda q: self._return(q) is not None)
         self.last_search['fallback'] = dict(self.information.last_search)
@@ -123,7 +147,7 @@ class SeeViewPlanner(ViewPlanner):
         if proposals.ndim != 2 or proposals.shape[1] != 9 or not np.isfinite(proposals).all():
             raise ValueError('invalid SEE proposals')
         center = np.mean(np.percentile(observed_base, [5, 95], axis=0), axis=0)
-        if self.roi_height_m is not None:
+        if self.roi_height_m is not None and self.limit_frontiers_to_roi:
             proposals = proposals[abs(proposals[:, 8]-center[2]) <= self.roi_height_m/2]
         self.last_search['roi_proposals'] = len(proposals)
         if not len(proposals):
@@ -204,16 +228,18 @@ class SeeViewPlanner(ViewPlanner):
             direction = pose[:3, 3]-center
             direction /= max(np.linalg.norm(direction), 1e-9)
             novelty = np.degrees(np.arccos(np.clip(seen@direction, -1, 1))).min()
-            if not 8. <= novelty <= 42.:
+            fresh_aim = self.partial_views and all(pose[:3,2]@old[:3,2]<np.cos(np.deg2rad(7))
+                                                   for old in accepted_poses)
+            if not (fresh_aim or 8.<=novelty<=(180. if self.partial_views else 42.)):
                 self.last_search['novelty_rejections'] += 1
                 continue
-            if not self._contains_extent(observed_base, pose):
+            framed = (self._contains_overlap(observed_base,pose) if self.partial_views
+                      else self._contains_extent(observed_base,pose))
+            if not framed:
                 self.last_search['extent_rejections'] += 1
                 continue
-            visible = self._visible(targets, pose, tree, cancelled=cancelled)
-            toward = targets-pose[:3, 3]
-            toward /= np.maximum(np.linalg.norm(toward, axis=1)[:, None], 1e-9)
-            visible &= np.sum(toward*proposals[:, 3:6], axis=1) > .15
+            visible = self._visible(targets, pose, tree, normals=proposals[:, 3:6],
+                                    cancelled=cancelled)
             if not visible.any():
                 self.last_search['visibility_rejections'] += 1
                 continue

@@ -197,6 +197,7 @@ def _torque_config(**overrides):
 
 
 def _init_contact_state(controller, elapsed_s=0.0):
+    controller._braking_supported_since = None
     controller._joint_gravity = np.zeros(12)
     controller._base_velocity_world = np.zeros(3)
     controller._contact_gait = ContactGatedGait()
@@ -459,7 +460,7 @@ def test_swing_uses_velocity_reference_without_stance_damping_or_old_torque():
     phase = (.32 * 2.5 + np.array([0., .5, .5, 0.])) % 1.
     feet, velocities = zip(*(swing_foot_reference(
         np.clip((p - .6) / .4, 0, 1), c._swing_starts[i], c._touchdowns[i], duration_s=.16,
-        touchdown_depth_m=.008,
+        height_m=.053,touchdown_depth_m=.008,
     ) for i, p in enumerate(phase)))
     # Perfect tracking offsets the remaining passive .1 joint damping. A
     # stale 90-Nm support filter or the 100-Nm stance damping must not leak in.
@@ -603,13 +604,14 @@ def test_idle_clears_previous_gait_force_and_rearms_torque_mode(moving,monkeypat
     monkeypatch.setattr(PyMpcGenesisController,'_in_place_pose',lambda self,nominal:nominal.copy())
     controller = PyMpcGenesisController.__new__(PyMpcGenesisController)
     _init_contact_state(controller)
-    controller._solver = SimpleNamespace(backend='jax_mppi')
+    controller._solver = SimpleNamespace(backend='jax_mppi', reset=lambda:None)
     controller._metrics = None
     controller._contact_diagnostics = None
     controller._dt = 0.02
     controller._sim_time = 1.0
     controller._walk_started_s = 0.0
     controller._faulted = False
+    controller._settling = False
     controller._cmd = Go2Command()
     controller._config = SimpleNamespace(
         command_idle_threshold=0.05, gait_hz=2.5, gait_duty=0.6
@@ -652,6 +654,7 @@ def test_idle_clears_previous_gait_force_and_rearms_torque_mode(moving,monkeypat
         control_dofs_position=record_controlled_pose,
         control_dofs_force=lambda *_args, **_kwargs: None,
     )
+    controller._as_force_tensor=np.asarray
     if moving:
         controller._bridge.last_dq[1] = .2
         controller.step()
@@ -659,7 +662,9 @@ def test_idle_clears_previous_gait_force_and_rearms_torque_mode(moving,monkeypat
         assert controller._pose_stage == "walk"
         assert calls == []
         return
-    controller.step()
+    for _ in range(8):
+        controller.step()
+        if controller._pose_stage=='to_stand':break
     assert calls == ["stand", "position"]
     assert controller._step_i == 0
     assert not controller._active

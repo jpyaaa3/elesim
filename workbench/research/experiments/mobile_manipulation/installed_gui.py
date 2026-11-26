@@ -12,6 +12,116 @@ import os
 import time
 
 
+class LiveObserver:
+    """Project the current Pilot preview onto the live fixed observer stream."""
+
+    def __init__(self, session, calibration):
+        import numpy as np
+
+        self.session = session
+        self.eye = np.asarray(calibration[:3], dtype=float)
+        forward = np.asarray(calibration[3:6], dtype=float) - self.eye
+        if np.hypot(*forward[:2]) < 1e-9 or not 0 < calibration[6] < 180:
+            raise ValueError('invalid fixed observer calibration')
+        forward /= np.linalg.norm(forward)
+        right = np.cross(forward, [0., 0., 1.])
+        right /= np.linalg.norm(right)
+        self.rotation = np.column_stack((right, np.cross(forward, right), forward))
+        self.focal_scale = .5 / np.tan(np.deg2rad(calibration[6])/2)
+        self.geometry = []
+        self.revision = 0
+        self.key = self.layer = None
+
+    def __getattr__(self, name):
+        return getattr(self.session, name)
+
+    def set_geometry(self, geometry):
+        if geometry != self.geometry:
+            self.geometry = geometry
+            self.revision += 1
+
+    def frame_version(self, stream):
+        version = self.session.frame_version(stream)
+        if stream == 'observer' and version is not None:
+            return version, self.revision
+        return version
+
+    def send_command(self, command, arguments=None):
+        if command in {'orbit', 'pan', 'zoom'}:
+            return None
+        return self.session.send_command(command, arguments)
+
+    def frame(self, stream):
+        image = self.session.frame(stream)
+        if stream != 'observer' or image is None or not self.geometry:
+            return image
+        key = (self.revision, image.shape)
+        if key != self.key:
+            self.layer = self._rasterize(image.shape)
+            self.key = key
+        y, x, colors, opacity = self.layer
+        result = image.copy()
+        result[y, x] = image[y, x]*(1-opacity) + colors*opacity
+        return result
+
+    def _rasterize(self, shape):
+        import numpy as np
+
+        height, width = shape[:2]
+        rgb = np.zeros(shape, dtype=np.uint8)
+        alpha = np.zeros(shape[:2], dtype=np.float32)
+        center = np.array([(width-1)/2, (height-1)/2])
+        for instance in self.geometry:
+            is_mesh = 'triangles' in instance
+            points = np.asarray(instance['vertices' if is_mesh else 'points'], dtype=float)
+            if not len(points):
+                continue
+            camera = (points-self.eye) @ self.rotation
+            depth = camera[:, 2]
+            valid = depth > .02
+            pixels = np.zeros((len(points), 2))
+            pixels[valid] = (camera[valid, :2]/depth[valid, None]
+                             * (height*self.focal_scale) + center)
+            if is_mesh:
+                faces = np.asarray(instance['triangles'])
+                faces = faces[valid[faces].all(axis=1)]
+                for face in faces[np.argsort(-depth[faces].mean(axis=1))]:
+                    triangle = pixels[face]
+                    normal = np.cross(points[face[1]]-points[face[0]], points[face[2]]-points[face[0]])
+                    norm = np.linalg.norm(normal)
+                    if norm > 0:
+                        shade = .55 + .45*abs(normal @ self.rotation[:, 2])/norm
+                        self._paint_triangle(rgb, alpha, triangle, np.array([247, 175, 87])*shade)
+            else:
+                x, y = np.rint(pixels[valid]).astype(int).T
+                for dx, dy in ((0,0), (1,0), (-1,0), (0,1), (0,-1)):
+                    u, v = x+dx, y+dy
+                    inside = (u>=0) & (v>=0) & (u<width) & (v<height)
+                    row, col = v[inside], u[inside]
+                    rgb[row, col], alpha[row, col] = (255, 238, 48), .62
+        y, x = np.nonzero(alpha)
+        return y, x, rgb[y, x], alpha[y, x, None]
+
+    @staticmethod
+    def _paint_triangle(rgb, alpha, triangle, color):
+        import numpy as np
+
+        height, width = alpha.shape
+        lo = np.maximum(np.ceil(triangle.min(axis=0)).astype(int), 0)
+        hi = np.minimum(np.floor(triangle.max(axis=0)).astype(int), (width-1, height-1))
+        if np.any(lo>hi):
+            return
+        x, y = np.meshgrid(np.arange(lo[0], hi[0]+1), np.arange(lo[1], hi[1]+1))
+        inside = np.ones(x.shape, dtype=bool)
+        edges = np.roll(triangle, -1, axis=0)-triangle
+        winding = np.sign(edges[0, 0]*edges[1, 1]-edges[0, 1]*edges[1, 0])
+        if not winding:
+            return
+        for (vx, vy), (dx, dy) in zip(triangle, edges):
+            inside &= winding*(dx*(y-vy)-dy*(x-vx)) >= 0
+        rgb[y[inside], x[inside]], alpha[y[inside], x[inside]] = color, .46
+
+
 class InstalledGui:
     def __init__(self, service, sim, output, *, backend='glfw'):
         if backend not in {'glfw', 'egl'}:
@@ -119,8 +229,8 @@ class InstalledGui:
         self.frames += 1
         self.last_frame = now
 
-    def click(self, action, tick):
-        self.controller.step = 0 if action == 'spawn' else 3
+    def click(self, action, refresh):
+        self.controller.step = {'spawn':0,'scan':1}.get(action,3)
         for _ in range(3):
             self.draw(force=True)
         if action not in self.buttons:
@@ -131,14 +241,27 @@ class InstalledGui:
         if not (0 <= point[0] < self.width and 0 <= point[1] < self.height):
             raise RuntimeError('Installed UI button is outside the viewport: ' + action)
         self.screenshot('before-' + action)
-        self.io.mouse_pos = point
-        self.draw(force=True)
-        self.io.mouse_down[0] = True
-        self.draw(force=True)
-        self.io.mouse_down[0] = False
-        self.draw(force=True)
-        tick()
-        self.clicks.append(dict(action=action, position=list(point), wall=time.time()))
+        serial = self.controller._serial
+        attempt = dict(action=action, position=list(point), wall=time.time())
+        refresh()
+        attempt['before_press'] = self.controller.reason(action)
+        if not attempt['before_press']:
+            self.io.mouse_pos = point
+            self.draw(force=True)
+            # Admission and the layout can change while a DDS response is
+            # arriving. Press only while the original action is under the mouse.
+            rect = self.buttons.get(action)
+            if rect is not None and all(a <= p < b for a, p, b in zip(rect[0], point, rect[1])):
+                try:
+                    self.io.mouse_down[0] = True
+                    self.draw(force=True)
+                    refresh()
+                    attempt['before_release'] = self.controller.reason(action)
+                finally:
+                    self.io.mouse_down[0] = False
+                self.draw(force=True)
+        attempt['submitted'] = self.controller._serial != serial
+        self.clicks.append(attempt)
         self.screenshot('clicked-' + action)
 
     def screenshot(self, name):

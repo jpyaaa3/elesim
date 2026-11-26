@@ -70,8 +70,8 @@ class Pipeline:
         self.voxel_m = voxel_m
 
     @classmethod
-    def from_config(cls, path, **kwargs):
-        models, corrections = load_models(path)
+    def from_config(cls, path, *, general_object=False, **kwargs):
+        models, corrections = load_models(path,general_object=general_object)
         return cls(models, corrections, **kwargs)
 
     def diagnostics(self):
@@ -104,7 +104,11 @@ class Pipeline:
             pose = call_model(correction, "correct", measurement, pose, task, **callbacks)
         if not isinstance(pose, Pose) or pose.frame_id != task.frame_id:
             raise ValueError("pose model changed scene frame")
-        instances = call_model(self.models["segmenter"], "segment", measurement, task, **callbacks)
+        segmenter = self.models["segmenter"]
+        if callable(getattr(segmenter.implementation,'segment_with_pose',None)):
+            instances = call_model(segmenter,'segment_with_pose',measurement,pose,task,**callbacks)
+        else:
+            instances = call_model(segmenter,"segment",measurement,task,**callbacks)
         if not isinstance(instances, (tuple, list)) or len(instances) > 16:
             raise ValueError("segmenter must return at most 16 instances")
         seen, occupied = set(), np.zeros(measurement.sensor.depth_raw.shape, dtype=bool)
@@ -117,7 +121,7 @@ class Pipeline:
             occupied |= instance.mask
         return measurement, pose, tuple(instances)
 
-    def finish(self, clouds, task, sensor, *, views, extra_provenance=None, **callbacks):
+    def finish(self, clouds, task, sensor, *, views, extra_provenance=None, on_mesh=None, **callbacks):
         clouds = tuple(clouds)
         ids = {cloud.object_id for cloud in clouds}
         if len(ids) != len(clouds) or not 1 <= len(ids) <= 16:
@@ -132,6 +136,8 @@ class Pipeline:
             shape = CompletedObject(cloud, predicted)
             mesh = call_model(self.models["mesher"], "mesh", shape, task, **callbacks)
             objects.append(SceneObject(shape, mesh))
+            if on_mesh is not None:
+                on_mesh(mesh)
         objects = tuple(objects)
         source = (sensor.source_id, sensor.source_boot_id, sensor.calibration_id)
         plan = None

@@ -51,6 +51,11 @@ class LiveScan:
     def active(self):
         return self._phase not in {'idle', 'completed', 'cancelled', 'failed'}
 
+    @property
+    def finalizing(self):
+        with self._condition:
+            return self._release_pending or (self._worker is not None and self._worker.is_alive())
+
     def route(self):
         c = self.connection
         descriptor = next((d for d in c.endpoints if d.get('endpoint_id') == c.active_target), {})
@@ -77,10 +82,13 @@ class LiveScan:
             self._feedback = dict(identity=identity, q=q.copy(), wall=float(wall), mono=float(mono),
                                   received=self.clock(),sim_time=payload.get('sim_time_s'))
 
-    def _checked_feedback(self, *, stationary=True):
+    def _checked_feedback(self, *, stationary=True, paired_feedback=None):
         route = self.route()
-        with self._condition:
-            feedback = self._feedback
+        if paired_feedback is None:
+            with self._condition:
+                feedback = self._feedback
+        else:
+            feedback, body, base = paired_feedback(route[:2])
         if (feedback is None or feedback['identity'] != route[:2]
                 or self.clock()-feedback['received'] > .5):
             raise RuntimeError('fresh Sim joint measurements with source timestamps required (<=500 ms)')
@@ -92,16 +100,19 @@ class LiveScan:
             raise RuntimeError(host.safety_fault or host.reply_reason or 'Sim disconnected/rejected command')
         if not host.torque_enabled or host.claw_closed is not False:
             raise RuntimeError('turn Sim torque ON and open claws before scanning')
+        velocity = host.go2_base_lin_vel_body if paired_feedback is None else body['velocity']
+        angular = host.go2_base_ang_vel if paired_feedback is None else body['angular']
         if stationary and (max(abs(v) for v in host.go2_vel) > 1e-4
-                or (host.go2_base_lin_vel_body is not None and np.linalg.norm(host.go2_base_lin_vel_body) > .01)
-                or (host.go2_base_ang_vel is not None and np.linalg.norm(host.go2_base_ang_vel) > .05)):
+                or (velocity is not None and np.linalg.norm(velocity) > .01)
+                or (angular is not None and np.linalg.norm(angular) > .05)):
             raise RuntimeError('scan requires a stationary arm base')
-        if getattr(self.service, '_go2_arm_mount', None) is not None:
-            if (host.go2_base_pos is None or host.go2_base_rpy is None
-                    or abs(feedback['wall']-host.go2_base_timestamp_s) > .2):
-                raise RuntimeError('fresh measured Sim base pose required')
-        context = self.service._ik_context_for_host(host)
-        base = base_world_transform_from_context(context)
+        if paired_feedback is None:
+            if getattr(self.service, '_go2_arm_mount', None) is not None:
+                if (host.go2_base_pos is None or host.go2_base_rpy is None
+                        or abs(feedback['wall']-host.go2_base_timestamp_s) > .2):
+                    raise RuntimeError('fresh measured Sim base pose required')
+            context = self.service._ik_context_for_host(host)
+            base = base_world_transform_from_context(context)
         status = self.simulation_status()
         if status is None or status.paused:
             raise RuntimeError('running Sim session status required; resume before scanning')
@@ -113,11 +124,12 @@ class LiveScan:
                 or s.pick_e2e_running() or s.wrap_grasp_running() or self.state.ik_running
                 or s.sim_reset_in_progress)
 
-    def status(self):
+    def status(self, *, paired_feedback=None):
         blocked = ''
         if not self.active:
             try:
-                self._checked_feedback()
+                if paired_feedback is None:self._checked_feedback()
+                else:self._checked_feedback(paired_feedback=paired_feedback)
                 if self._busy():
                     raise RuntimeError('stop other arm workflows before scanning')
                 if self._worker is not None and self._worker.is_alive():
@@ -135,12 +147,18 @@ class LiveScan:
 
     def start(self, target_id='target', max_views=12, *, roi_height_m=None, retain_lease=False,
               tracking_uncertainty=None,finish_drift_bounds=None,finish_when=None,
-              on_observation=None, view_policy=None, return_q=None, scene_points=None, mobility=None):
-        if self.active or (self._worker is not None and self._worker.is_alive()) or self._release_pending:
+              on_observation=None, view_policy=None, return_q=None, scene_points=None, mobility=None,
+              general_object=False):
+        if self.active or self.finalizing:
             raise RuntimeError('scan session already active or stopping')
         if self._busy():
             raise RuntimeError('stop other arm workflows before scanning')
-        feedback, base, status = self._checked_feedback()
+        def checked_feedback():
+            if mobility is None:
+                return self._checked_feedback()
+            return self._checked_feedback(paired_feedback=mobility.paired_feedback)
+
+        feedback, base, status = checked_feedback()
         mapping = self.connection.mapping
         bounds = np.array([linear_effective_q_bounds(mapping),
             [mapping.roll_q_min_rad, mapping.roll_q_max_rad],
@@ -184,6 +202,8 @@ class LiveScan:
         self._job_id, self._route, self._base, self._epoch = job_id, route, base.copy(), status.epoch
         self._phase, self._reason = 'preparing', ''
         self._progress, self._result = {'view_policy': policy}, {}
+        if general_object:
+            self._progress['scan_profile'] = 'general-object'
         self._last_q, self._last_send, self._started = feedback['q'].copy(), self.clock(), self.clock()
         self._motion = None
         self._bounds = bounds
@@ -202,13 +222,19 @@ class LiveScan:
                     self._progress.update({k: event[k] for k in ('stage', 'view', 'views', 'accepted_views',
                         'observed_points', 'coverage', 'stop_reason') if k in event})
 
+        def preview(objects):
+            with self._condition:
+                if not cancelled():
+                    self._progress['geometry_preview'] = objects
+
         def worker():
             camera = None
             pipeline = None
             try:
                 progress({'stage': 'loading_models'})
                 if self.engine_factory is None:
-                    pipeline = Pipeline.from_config(self.models_path, mapping=self.connection.mapping)
+                    pipeline = Pipeline.from_config(self.models_path, mapping=self.connection.mapping,
+                                                    general_object=general_object)
                     model = ArmCameraModel(self.model_dir.parents[1]/'arm/default.json', self.hand_eye,
                         base_world_transform=base)
                     arm = ArmSelfCollision(self.model_dir, joint_uncertainty=self._tracking_uncertainty)
@@ -221,11 +247,13 @@ class LiveScan:
                         planner = mobility.make_planner(model, **options)
                     elif policy == 'see':
                         from elesim_pilot.vision.see_planner import SeeViewPlanner
-                        planner = SeeViewPlanner(model, return_q=return_q, fallback=True, **options)
+                        planner = SeeViewPlanner(model, return_q=return_q, fallback=True,
+                                                 partial_views=general_object, **options)
                     else:
                         planner = ViewPlanner(model, **options)
                     pipeline.prepare(cancelled=cancelled, progress=progress)
-                    engine = ActiveScan(pipeline, model, planner, max_views=max_views)
+                    engine = ActiveScan(pipeline, model, planner, max_views=max_views,
+                                        general_object=general_object)
                 else:
                     engine = self.engine_factory(max_views, cancelled)
                 if cancelled():
@@ -241,7 +269,7 @@ class LiveScan:
                     nonlocal last_seq, calibration, settled_goal, settled_wall
                     if not certificate.get('accepted'):
                         raise ValueError('uncertified scan motion')
-                    feedback, current_base, _ = self._checked_feedback()
+                    feedback, current_base, _ = checked_feedback()
                     self._check_capture_base(current_base)
                     if self._capture_finish_reason:raise AcquisitionLimit(self._capture_finish_reason)
                     if mobility is not None:
@@ -261,7 +289,7 @@ class LiveScan:
                             raise ValueError('scan RGB-D source boot changed')
                         if calibration is not None and frame.calibration_id != calibration:
                             raise ValueError('camera calibration changed during scan')
-                        current_feedback, current_base, _ = self._checked_feedback()
+                        current_feedback, current_base, _ = checked_feedback()
                         self._check_capture_base(current_base)
                         if self._capture_finish_reason:raise AcquisitionLimit(self._capture_finish_reason)
                         if (frame.seq <= last_seq or frame.ts < settled_wall
@@ -287,6 +315,7 @@ class LiveScan:
                     raise TimeoutError('no fresh coherent RGB-D after measured scan settling')
 
                 run_options=dict(cancelled=cancelled,progress=progress)
+                if self.engine_factory is None:run_options['on_preview'] = preview
                 if finish_when is not None:run_options['finish_when']=finish_when
                 if on_observation is not None:run_options['on_observation']=on_observation
                 if mobility is not None:
@@ -295,7 +324,7 @@ class LiveScan:
                         # Every deliberate relocation starts a new stationary
                         # capture anchor. Uncommanded movement while capturing
                         # still uses the original stability limit.
-                        _, moved_base, _ = self._checked_feedback()
+                        _, moved_base, _ = checked_feedback()
                         self._base = moved_base.copy()
                         return q
                     run_options['relocate'] = relocate
@@ -310,7 +339,7 @@ class LiveScan:
                         self._result = {key: report[key] for key in ('scene_manifest', 'stop_reason',
                             'accepted_views', 'observed_points', 'predicted_points', 'model_execution',
                             'coverage', 'needs_more_observation', 'last_observation',
-                            'selected_view_policies') if key in report}
+                            'selected_view_policies', 'grasp_sections') if key in report}
                         self._result.update(publication)
                         self._result['return_q_path'] = ([mobility.last_q.tolist()] if mobility is not None else
                             [feedback['q'].tolist()] + [v['q'] for v in report.get('views', [])])
@@ -407,7 +436,8 @@ class LiveScan:
             try:
                 now = self.clock()
                 feedback, base, status = (self._checked_feedback() if self._mobility is None else
-                                           self._checked_feedback(stationary=False))
+                                           self._checked_feedback(stationary=False,
+                                               paired_feedback=self._mobility.paired_feedback))
                 if self.route() != self._route or status.epoch != self._epoch:
                     raise RuntimeError('scan target boot/lease or simulation epoch changed')
                 if self._mobility is not None:

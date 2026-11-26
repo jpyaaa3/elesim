@@ -42,7 +42,7 @@ class BasePlanner:
         self.model,self.grid,self.footprint=model,grid,footprint
         self.node_in_body=np.asarray(node_in_body,float);self.body_z=body_z;self.s=settings
         self.offset=model.meta.get('solver_origin_offset_mm',144.5)
-        self.rows=None
+        self.rows={}
         self.roll_pitch=(0.,0.)
         radius=0. if footprint is None else float(np.max(np.linalg.norm(footprint,axis=1)))
         # An actual tracking error must fit measured floor around the route,
@@ -63,40 +63,94 @@ class BasePlanner:
         if not self.grid.footprint_free(current_pose,self.footprint,margin_m=self.clearance_m):
             if self.grid.footprint_status(current_pose,self.footprint,margin_m=self.clearance_m)['blocked_cells']:
                 raise ValueError('current transport footprint intersects an observed obstacle')
+            if self.grid.assume_flat_floor:
+                raise ValueError('current transport footprint extends outside the flat-floor map')
             raise FloorObservationRequired(current_pose)
-    def grasp(self,target,current_pose):
+    def _interior(self,error,resolution,cancelled):
+        if resolution not in self.rows:
+            self.rows[resolution]=self.model.sample_triangle(resolution)
+        probes=inflated_errors(error*1000)
+        rows=self.rows[resolution]
+        if not rows:return []
+        batch=np.concatenate([np.asarray(row['xy_mm'])+probes for row in rows])
+        solutions=[]
+        for begin in range(0,len(batch),4000):
+            if cancelled():raise InterruptedError('grasp planning cancelled')
+            solutions.extend(self.model.solve_many(batch[begin:begin+4000]))
+        if len(solutions)!=len(batch):raise RuntimeError('grasp solver changed the sample count')
+        interior=[]
+        for i,row in enumerate(rows):
+            neighbourhood=solutions[i*len(probes):(i+1)*len(probes)]
+            if any(r is None for r in neighbourhood):continue
+            if len({(r['feature'],r['root']) for r in neighbourhood})==1:
+                interior.append(row)
+        return interior
+
+    def grasp(self,target,current_pose,*,cancelled=lambda:False):
         self.last_grasp_report=dict(stage='checking_start',blocked_goals=0,unknown_goals=0,
             observed_goals=0,route_rejections=0)
         if abs(target.diameter-.1)>.002:raise ValueError('diameter outside D100 profile')
         self._require_current_clearance(current_pose)
-        if self.rows is None:self.rows=self.model.sample_triangle(20)
         error=target.error_m+self.s.arrival_error_m+self.s.hug_drift_error_m
         # Reject narrow/boundary targets once in a single solver batch, before
         # expanding each target into many possible body yaws.
-        probes=inflated_errors(error*1000)
-        batch=np.concatenate([np.asarray(row['xy_mm'])+probes for row in self.rows])
-        solutions=[]
-        for begin in range(0,len(batch),4000):solutions.extend(self.model.solve_many(batch[begin:begin+4000]))
-        interior=[]
-        for i,row in enumerate(self.rows):
-            neighbourhood=solutions[i*len(probes):(i+1)*len(probes)]
-            if all(r is not None for r in neighbourhood) and len({(r['feature'],r['root']) for r in neighbourhood})==1:
-                interior.append(row)
+        resolution=20
+        interior=self._interior(error,resolution,cancelled)
+        if not interior:
+            resolution=60
+            interior=self._interior(error,resolution,cancelled)
+        self.last_grasp_report['triangle_resolution']=resolution
         if not interior:raise ValueError('no supported C-band interior at measured-error allowance')
         self.last_grasp_report.update(stage='checking_goals',interior_targets=len(interior))
+        coarse_yaws=current_pose[2]+np.arange(-12,12)*np.pi/12
+        possible,unobserved=self._grasp_candidates(target,current_pose,interior,coarse_yaws,cancelled)
+        goal=self._route_grasp(target,current_pose,possible,direct=True,cancelled=cancelled)
+        if goal is not None:return goal
+        # Try the gaps in the angular grid before launching detour searches.
+        # A few degrees can change which occupied cells overlap the footprint.
+        refined,missing=self._grasp_candidates(target,current_pose,interior,coarse_yaws+np.pi/24,cancelled)
+        goal=self._route_grasp(target,current_pose,refined,direct=True,cancelled=cancelled)
+        if goal is not None:return goal
+        possible.extend(refined)
+        unobserved.extend(missing)
+        ranked=sorted(possible,key=lambda row:row[0])[:48]
+        goal=self._route_grasp(target,current_pose,ranked,direct=False,cancelled=cancelled)
+        if goal is not None:return goal
+        if self.grid.assume_flat_floor:
+            self.last_grasp_report['stage']='no_flat_floor_route'
+            raise ValueError('no collision-free route to a supported C-band goal inside the flat-floor map')
+        for cost,pose in ranked:
+            if cancelled():raise InterruptedError('grasp planning cancelled')
+            gap=self.grid.first_unsafe_pose(current_pose,pose,self.footprint,margin_m=self.clearance_m)
+            if gap is None:continue
+            status=self.grid.footprint_status(gap,self.footprint,margin_m=self.clearance_m)
+            if status['unknown_cells'] and not status['blocked_cells']:
+                unobserved.append((cost,gap))
+        if unobserved:
+            self.last_grasp_report['stage']='needs_actual_floor'
+            closest=min(unobserved,key=lambda row:row[0])[1]
+            raise FloorObservationRequired(closest)
+        if possible:
+            self.last_grasp_report['stage']='no_clear_route'
+            raise ValueError('no observed-free local path to a supported C-band goal')
+        self.last_grasp_report['stage']='no_unblocked_goal'
+        raise ValueError('no reachable C-band goal with measured-error allowance')
+
+    def _grasp_candidates(self,target,current_pose,interior,yaws,cancelled):
         possible=[];unobserved=[]
         for index,row in enumerate(interior):
             if index%8==0:time.sleep(.001)
+            if cancelled():raise InterruptedError('grasp planning cancelled')
             xy=np.asarray(row['xy_mm']);local=np.array([(xy[1]-self.offset)/1000,-xy[0]/1000,0.])
-            for yaw in np.arange(current_pose[2]-np.pi,current_pose[2]+np.pi,.2617993878):
+            for yaw in yaws:
                 rotation=body_frame([0,0,yaw],self.body_z,self.roll_pitch)
                 nf=rotation@self.node_in_body
                 relative=nf[:3,:3]@local+nf[:3,3]
                 point=target.at_height(relative[2])
                 pose=np.array([*(point-relative)[:2],yaw])
                 distance=np.linalg.norm(pose[:2]-current_pose[:2]);turn=abs(angle(yaw-current_pose[2]))
-                if not self.grid.footprint_free(pose,self.footprint,margin_m=self.clearance_m):
-                    status=self.grid.footprint_status(pose,self.footprint,margin_m=self.clearance_m)
+                status=self.grid.footprint_status(pose,self.footprint,margin_m=self.clearance_m)
+                if status['blocked_cells'] or status['unknown_cells']:
                     # More floor views cannot clear a measured obstacle.
                     if status['blocked_cells']:
                         self.last_grasp_report['blocked_goals']+=1
@@ -105,15 +159,31 @@ class BasePlanner:
                         unobserved.append((distance+.2*turn,pose))
                     continue
                 # Geometric neighbourhood must have room in XY, not just q.
-                possible.append((distance+.2*turn,pose,row,distance,turn))
-        self.last_grasp_report['observed_goals']=len(possible)
-        for _,pose,row,distance,turn in sorted(possible,key=lambda x:x[0])[:48]:
+                possible.append((distance+.2*turn,pose))
+        self.last_grasp_report['observed_goals']+=len(possible)
+        return possible,unobserved
+
+    def _route_grasp(self,target,current_pose,possible,*,direct,cancelled):
+        translation_edges={}
+        revision=None
+        for _,pose in sorted(possible,key=lambda x:x[0])[:48]:
+            if cancelled():raise InterruptedError('grasp planning cancelled')
             # Arrival is followed by a fresh observation. Travel drift is
             # charged separately only when a blind final handoff is needed.
             error=target.error_m+self.s.arrival_error_m+self.s.hug_drift_error_m
             report=self.robust_solution(target,pose,error)
             if report is None:continue
-            try:path=self.grid.path(current_pose,pose,self.footprint,margin_m=self.clearance_m)
+            try:
+                if direct:
+                    if not self.grid.segment_free(current_pose,pose,self.footprint,margin_m=self.clearance_m):
+                        continue
+                    path=np.array([current_pose,pose])
+                else:
+                    if self.grid.revision!=revision:
+                        translation_edges.clear()
+                        revision=self.grid.revision
+                    path=self.grid.path(current_pose,pose,self.footprint,margin_m=self.clearance_m,
+                        cancelled=cancelled,_translation_edges=translation_edges)
             except ValueError:
                 self.last_grasp_report['route_rejections']+=1;continue
             self.last_grasp_report['stage']='path_found'
@@ -123,12 +193,7 @@ class BasePlanner:
                 target_reach_m=float(np.linalg.norm(target.origin[:2]-pose[:2])),
                 base_clearance_m=self.clearance_m,
                 robustness='16 boundary probes plus centre; not a continuous certificate'))
-        if possible or unobserved:
-            self.last_grasp_report['stage']='needs_actual_floor'
-            closest=min([(cost,pose) for cost,pose,*_ in possible]+unobserved,key=lambda row:row[0])[1]
-            raise FloorObservationRequired(closest)
-        self.last_grasp_report['stage']='no_unblocked_goal'
-        raise ValueError('no reachable C-band goal with measured-error allowance')
+        return None
     def observation(self,target,current_pose,camera_evaluator):
         self._require_current_clearance(current_pose)
         candidates=[np.asarray(current_pose,float)]

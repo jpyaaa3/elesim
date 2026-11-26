@@ -69,7 +69,7 @@ def load_model(stage, spec, root: Path) -> Model:
         "options_sha256": hashlib.sha256(json.dumps(options, sort_keys=True, allow_nan=False).encode()).hexdigest()})
 
 
-def load_models(path):
+def load_models(path, *, general_object=False):
     path = Path(path).expanduser().resolve()
     if path.stat().st_size > 128*1024:
         raise ValueError("pipeline configuration exceeds budget")
@@ -86,6 +86,10 @@ def load_models(path):
     corrections = specs.get("pose_corrections", [])
     if not isinstance(corrections, list) or len(corrections) > 4:
         raise ValueError("pose_corrections must be an ordered list of at most four models")
+    if general_object:
+        specs = {stage: specs[stage] for stage in ('pose','completion','mesher')}
+        specs['segmenter'] = {'factory':'elesim_pilot.reconstruction.foreground:FlatFloorForeground'}
+        corrections = []
     models = {stage: load_model(stage, spec, path.parent)
               for stage, spec in specs.items() if stage != "pose_corrections"}
     return models, tuple(load_model("pose_correction", spec, path.parent) for spec in corrections)

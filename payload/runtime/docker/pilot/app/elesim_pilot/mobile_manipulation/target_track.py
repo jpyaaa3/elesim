@@ -33,21 +33,56 @@ def fit_observed_cylinder(points,*,minimum_arc_rad=np.pi/3):
 class TargetTrack:
     def __init__(self,target_id='target',minimum_error=.003):
         self.target_id=target_id;self.minimum_error=minimum_error;self.estimate=None
-    def update(self,points,*,stamp,source,pose_error=.003):
+        self.reused_views=False
+
+    def _allowance(self,residual,coverage,pose_error):
+        # Limited angular support amplifies depth and camera-pose error.
+        return max(self.minimum_error,(residual+pose_error)/max(np.sin(min(coverage,np.pi)/2),.25))
+
+    @staticmethod
+    def _surface_error(points,origin,axis,diameter):
+        centers=origin[:2]+(points[:,2:3]-origin[2])*axis[:2]/axis[2]
+        radial=np.linalg.norm(points[:,:2]-centers,axis=1)
+        return np.quantile(abs(radial-diameter/2),.95)
+
+    def update(self,points,*,stamp,source,pose_error=.003,reuse_previous=False):
+        points=np.asarray(points,float)
         origin,axis,diameter,residual,coverage=fit_observed_cylinder(points)
+        error=self._allowance(residual,coverage,pose_error)
         old=self.estimate
+        self.reused_views=False
         if old is not None:
             if tuple(source)!=old.source:raise RuntimeError('target source/calibration changed')
             if stamp<=old.stamp:raise RuntimeError('replayed target observation')
             previous=old.at_height(origin[2])
             if np.linalg.norm(origin-previous)>.04+old.error_m:
                 raise RuntimeError('target identity / stationary-object assumption changed')
-        # This is an error allowance, not a calibrated probabilistic confidence.
-        # Limited angular support amplifies depth/FK residual uncertainty.
-        error=max(self.minimum_error,(residual+pose_error)/max(np.sin(min(coverage,np.pi)/2),.25))
+            # A fresh, independent sighting must agree with the old cylinder
+            # before its wider coverage can contribute to the current fit.
+            if (reuse_previous and old.error_m<=.012
+                    and abs(diameter-old.diameter)<=.002
+                    and np.linalg.norm(origin-previous)<=min(old.error_m,error)):
+                fused=self._refit(old.observed,points,pose_error,error)
+                if fused is not None:
+                    origin,axis,diameter,error,points=fused
+                    self.reused_views=True
         self.estimate=TargetEstimate(self.target_id,origin,axis,diameter,error,float(stamp),
-            1 if old is None else old.revision+1,tuple(source),np.asarray(points))
+            1 if old is None else old.revision+1,tuple(source),points)
         return self.estimate
+
+    def _refit(self,previous,current,pose_error,fresh_error):
+        count=min(len(previous),len(current),3000)
+        old=previous[np.linspace(0,len(previous)-1,count,dtype=int)]
+        new=current[np.linspace(0,len(current)-1,count,dtype=int)]
+        points=np.concatenate((old,new))
+        try:origin,axis,diameter,residual,coverage=fit_observed_cylinder(points)
+        except ValueError:return None
+        # Guard both input clouds separately so density cannot hide a mismatch.
+        errors=[self._surface_error(cloud,origin,axis,diameter) for cloud in (previous,current)]
+        if max(errors)>.004:return None
+        error=self._allowance(max(residual,*errors),coverage,pose_error)
+        if error>=fresh_error:return None
+        return origin,axis,diameter,error,points
     def error_after_motion(self,distance,rotation,settings):
         if self.estimate is None:raise RuntimeError('no target estimate')
         return self.estimate.error_m+abs(distance)*settings.drift_per_m+abs(rotation)*settings.drift_per_rad

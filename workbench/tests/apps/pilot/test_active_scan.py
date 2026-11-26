@@ -58,15 +58,40 @@ def pipeline(tmp_path):
     return Pipeline.from_config(path)
 
 
+def test_flat_scene_foreground_tracks_the_aimed_shape_from_rgbd_without_a_class():
+    from elesim_pilot.reconstruction.foreground import FlatFloorForeground
+    from elesim_pilot.vision.partial_cloud import reconstruct_view
+
+    task=Task('arbitrary','selected')
+    selector=FlatFloorForeground(options={},assets={})
+    t=np.eye(4)
+    t[:3,:3]=[[0,0,1],[-1,0,0],[0,-1,0]]
+    t[:3,3]=[0,0,.6]
+    raw=sensor(np.zeros(4),1)
+    depth=np.zeros(raw.depth_raw.shape,dtype=np.float32)
+    depth[8:24,20:38]=.6
+    depth[8:24,47:55]=.8
+    frame=replace(raw,depth_raw=depth,color_bgr=np.zeros_like(raw.color_bgr))
+    first=selector.segment_with_pose(Measurement(frame),Pose('world',t),task)[0]
+    assert first.object_id=='selected' and first.label=='object'
+    assert first.mask[10,30] and not first.mask[10,50]
+    selector.remember(reconstruct_view(frame,first.mask,t).points_before)
+    # The operator's original object remains selected once it leaves centre.
+    moved=t.copy();moved[1,3]=.06
+    frame=replace(frame,depth_raw=np.roll(depth,10,axis=1))
+    following=selector.segment_with_pose(Measurement(frame),Pose('world',moved),task)[0]
+    assert following.mask[10,42] and not following.mask[10,3]
+
+
 def test_active_acquisition_records_silhouettes_and_exports_separate_scene_objects(tmp_path):
     engine = ActiveScan(pipeline(tmp_path), CameraModel(), Planner(), max_views=3)
-    acquired, events = [], []
+    acquired, events, previews = [], [], []
     def capture(q, certificate):
         assert certificate['accepted']
         acquired.append(q.copy())
         return Measurement(sensor(q, len(acquired)))
     result, report = engine.run(capture, np.zeros(4), Task('orchard', 'apple-1'),
-        tmp_path/'scan', progress=events.append)
+        tmp_path/'scan', progress=events.append, on_preview=previews.append)
     assert len(acquired) == 3
     assert not np.array_equal(acquired[0], acquired[1])
     assert report['phase'] == 'completed' and report['stop_reason'] == 'view_budget'
@@ -84,6 +109,24 @@ def test_active_acquisition_records_silhouettes_and_exports_separate_scene_objec
     assert [o.role for o in artifact.objects] == ['target', 'obstacle']
     assert result.objects[0].shape.cloud.observed[:, 0].max() < result.objects[1].shape.cloud.observed[:, 0].min()
     assert result.objects[0].shape.predicted.shape == (1, 3)
+    initial, partial, final = previews[0], previews[-2], previews[-1]
+    assert {o['id'] for o in initial if 'points' in o} == {'apple-1', 'tree-1'}
+    capture_previews = previews[:-2]
+    assert len(capture_previews) == 3
+    for older, newer in zip(capture_previews, capture_previews[1:]):
+        for before, after in zip(older, newer):
+            assert before['id'] == after['id']
+            assert after['points'][:len(before['points'])] == before['points']
+            assert len(before['points']) < len(after['points']) <= 192
+    assert {o['id'] for o in partial if 'triangles' in o} == {'apple-1'}
+    assert {o['id'] for o in partial if 'points' in o} == {'tree-1'}
+    tree_points = next(o['points'] for o in capture_previews[-1] if o['id'] == 'tree-1')
+    assert next(o['points'] for o in partial if o['id'] == 'tree-1') == tree_points
+    assert {o['id'] for o in final if 'triangles' in o} == {'apple-1', 'tree-1'}
+    for obj in final:
+        assert 'points' not in obj
+        assert len(obj['triangles']) <= 384 and len(obj['vertices']) <= 384
+        assert np.max(obj['triangles']) < len(obj['vertices'])
 
 
 def test_mobile_scan_retains_observations_across_measured_base_relocations(tmp_path,monkeypatch):
@@ -193,6 +236,94 @@ def test_acquisition_budget_finishes_only_two_or_more_already_accepted_views(tmp
         assert report['stop_reason']=='base_pose_budget_reached'
         assert report['geometry_complete_claimed'] is False
         assert len(list((tmp_path/'scan/frames').glob('*.npz')))==2
+
+
+def test_general_scan_finishes_from_confirmed_captures_after_unsafe_relocation(tmp_path):
+    from elesim_pilot.reconstruction.scan import AcquisitionLimit
+
+    p = pipeline(tmp_path)
+    p.models['segmenter'].implementation.remember = lambda points: None
+    planner = Planner()
+    choose = planner.choose
+    planner.choose = lambda *args, **kwargs: dict(choose(*args, **kwargs), base_pose=np.zeros(3))
+    captured = []
+    moves = []
+
+    def acquire(q, certificate):
+        captured.append(q)
+        return Measurement(sensor(q, len(captured)))
+
+    def relocate(choice):
+        moves.append(choice)
+        if len(moves) == 2:
+            raise AcquisitionLimit('mobile_sweep_blocked')
+        return choice['q']
+
+    engine = ActiveScan(p, CameraModel(), planner, max_views=3, general_object=True)
+    _, report = engine.run(acquire, np.zeros(4), Task('orchard', 'apple-1'),
+                            tmp_path/'scan', relocate=relocate)
+    assert len(captured) == report['accepted_views'] == 2
+    assert report['stop_reason'] == report['views'][-1]['relocation_stop'] == 'mobile_sweep_blocked'
+    assert report['last_observation']['seq'] == 2
+    assert report['geometry_complete_claimed'] is False
+
+
+@pytest.mark.parametrize('alternative', [True, False])
+def test_general_scan_recovers_or_finishes_after_stopped_parking_miss(tmp_path, alternative):
+    from elesim_pilot.reconstruction.scan import ViewParkingMiss
+
+    p = pipeline(tmp_path)
+    p.models['segmenter'].implementation.remember = lambda points: None
+    planner = Planner()
+    choose = planner.choose
+    planner.choose = lambda *args, **kw: dict(choose(*args, **kw), base_pose=np.zeros(3))
+    planner.recover_view = lambda missed, *args, **kw: (
+        dict(missed, policy='information', recovery='alternative_stationary_view') if alternative else None)
+    frames, moves = [], []
+
+    def acquire(q, certificate):
+        frames.append(q)
+        return Measurement(sensor(q, len(frames)))
+
+    def relocate(choice):
+        moves.append(choice)
+        if len(moves) == 2:
+            raise ViewParkingMiss('stopped outside trim reach')
+        return choice['q']
+
+    engine = ActiveScan(p, CameraModel(), planner, max_views=3, general_object=True)
+    _, report = engine.run(acquire, np.zeros(4), Task('orchard', 'apple-1'),
+                           tmp_path/'scan', relocate=relocate)
+    assert report['accepted_views'] == len(frames) == (3 if alternative else 2)
+    if alternative:
+        assert report['views'][1]['parking_recovery'] == 'alternative_stationary_view'
+    else:
+        assert report['stop_reason'] == 'no_safe_view_after_parking_miss'
+
+
+@pytest.mark.parametrize('returns', [True, False])
+def test_general_scan_reacquires_without_fusing_lost_frames(tmp_path, returns):
+    p = pipeline(tmp_path)
+    p.models['segmenter'].implementation.remember = lambda points: None
+    planner = Planner(choices=10)
+    choose = planner.choose
+    planner.choose = lambda *args, **kw: dict(choose(*args, **kw), base_pose=np.zeros(3))
+    planner.recover_view = lambda missed, *args, **kw: dict(missed, recovery='same_camera_view')
+    frames = []
+
+    def acquire(q, certificate):
+        frames.append(q)
+        sample = sensor(q, len(frames))
+        if len(frames)==3 or (not returns and len(frames)>3):
+            sample.color_bgr[:, :, 1] = 0
+        return Measurement(sample)
+
+    engine = ActiveScan(p, CameraModel(), planner, max_views=5, general_object=True)
+    _, report = engine.run(acquire, np.zeros(4), Task('orchard', 'apple-1'),
+                           tmp_path/'scan', relocate=lambda choice: choice['q'])
+    assert len(frames) == 5
+    assert [v['seq'] for v in report['views']] == ([1,2,4,5] if returns else [1,2])
+    assert report['stop_reason'] == ('view_budget' if returns else 'reacquisition_budget_exhausted')
 
 
 def test_pending_calibration_collects_new_frames_before_accepting_a_view(tmp_path):

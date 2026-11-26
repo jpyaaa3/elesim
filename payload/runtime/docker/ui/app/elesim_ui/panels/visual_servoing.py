@@ -6,6 +6,7 @@ import json
 import imgui
 
 from elesim_ui.helpers import begin_disabled_ui, end_disabled_ui, scaled, section_title
+from elesim_ui.panels.reconstruction_preview import draw_reconstruction_preview
 from elesim_ui.visual_servoing import STEPS
 
 
@@ -127,9 +128,11 @@ def _progress(c, v):
 
 
 def _scan(c, v):
-    _title('Observe & reconstruct', 'Pilot runs floor correction, segmentation, active multiview scanning, completion and surface meshing with its configured model profile.')
-    imgui.text_wrapped('The instance ID names the reconstruction output. The current detector adapter selects a single object mask; this field does not select a detected instance.')
-    token = begin_disabled_ui(bool(v.scan.get('active') or c.pending))
+    _title('Observe & reconstruct', 'Aim the hand-eye camera at one isolated object in a flat-floor Sim scene.')
+    imgui.text_wrapped('Pilot explores safe viewpoints and reconstructs the selected surface. The instance ID names the output.')
+    mobile=c.service.session.service_value('mobile_manipulation',{})
+    active=v.scan.get('active') or (mobile.get('active') and mobile.get('reconstruction_only'))
+    token = begin_disabled_ui(bool(active or c.pending))
     try:
         changed, value = imgui.input_text('Instance ID##vs-target',c.target_id,65)
         if changed:
@@ -139,12 +142,13 @@ def _scan(c, v):
             c.max_views = value
     finally:
         end_disabled_ui(token)
-    if v.scan.get('active') or c.pending in ('scan','cancel_scan'):
+    if active or c.pending in ('scan','cancel_scan'):
         _action(c,'Cancel scan','cancel_scan',primary=True)
     else:
-        _action(c,'Start scan & reconstruction','scan',primary=True,explain=True)
+        _action(c,'Reconstruct object','scan',primary=True,explain=True)
     imgui.spacing()
     _progress(c,v)
+    draw_reconstruction_preview(c,v.scan)
     if v.reconstructed:
         _next(c,2,'Review reconstruction >')
     if v.role == 'robot':
@@ -157,10 +161,29 @@ def _reconstruction(c, v):
         imgui.text_wrapped('For reconstructed hug, keep the original physical cylinder. Continue to Action without applying a duplicate fixed scene mesh. Return the arm to Home before preparing the path.')
     if not v.reconstructed:
         imgui.text_wrapped('No completed reconstruction is available from Pilot.')
-        _progress(c,v)
+    _progress(c,v)
+    section = None
+    sections = v.scan.get('grasp_sections',{})
+    if v.reconstructed and sections:
+        imgui.text('Grasp section')
+        _,c.strategy=imgui.combo('Section type##vs-section',c.strategy,['Gripper','Arm embrace'])
+        mode = 'pinch' if c.strategy==0 else 'embrace'
+        section=sections.get('candidates',{}).get(mode)
+        if section:
+            imgui.text_wrapped('Plane through the estimated uniform-density center.')
+            support=section['observed_support']*100
+            imgui.text(f'Measured support near contour  {support:.0f}%')
+            if mode=='pinch':
+                imgui.text(f'Required jaw span  {section["jaw_span_m"]*1000:.1f} mm')
+                imgui.text(f'Measured contacts  {section["observed_contacts"]}/2')
+            else:
+                imgui.text(f'Area-equivalent diameter  {section["equivalent_diameter_m"]*1000:.1f} mm')
+        else:
+            imgui.text_wrapped(sections.get('reason') or 'No section found for this grasp type.')
+    draw_reconstruction_preview(c,v.scan,section=section)
+    if not v.reconstructed:
         _next(c,1,'Return to observation >')
     else:
-        _progress(c,v)
         if v.scan.get('needs_more_observation'):
             imgui.text_colored('More observation requested', *_AMBER)
             imgui.text_wrapped('Completion adds a hypothesis; it does not verify hidden surfaces.')
@@ -207,6 +230,11 @@ def _actions(c, v):
         imgui.text_wrapped('Mobile: '+str(mobile.get('phase','idle')))
         if mobile.get('reason'):imgui.text_wrapped(str(mobile['reason']))
         if mobile.get('target_error_m') is not None:imgui.text(f"Target position allowance: {mobile['target_error_m']*1000:.1f} mm")
+        hold = mobile.get('hold_evaluation') or {}
+        seconds = hold.get('hold_s')
+        if (mobile.get('phase') == 'completed' and hold.get('success') is True
+                and isinstance(seconds, (int,float)) and seconds >= 5.):
+            imgui.text_colored(f'Sim physical hold verified for {seconds:.1f} s', *_GREEN)
     imgui.separator()
     imgui.text('Reconstructed cylinder / interpolated C-hug')
     imgui.text_wrapped('100 mm upright cylinder, Sim only. Fit the reconstructed mesh, solve q3/q4 and blend three learned paths. Start at Home.')

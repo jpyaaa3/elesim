@@ -85,6 +85,54 @@ class ScanCollision:
         extra=self._tracking_margin if self.reserve_tracking else 0.
         return bool(np.all(self._gaps(q)>extra))
 
+    def floor_endpoint(self,q,*,refine=False,max_boxes=512,deadline=None,cancelled=lambda:False):
+        """Inspect a floor-view endpoint and optionally refine only its self test.
+
+        Observed-surface separation and the complete path certificate remain
+        unchanged. The returned diagnostics are local data, not a motion grant.
+        """
+        scale=2. if self.reserve_tracking else 1.
+        gaps=self.arm.pair_clearances(q,uncertainty_scale=scale)
+        required=self.arm._scaled_required_gap(scale)
+        pair=int(np.argmin(gaps-required))
+        self_ok=bool(np.all(gaps>required))
+        report=dict(accepted=False,reason='self_margin',self_fast_accepted=self_ok,
+                    self_pair=list(self.arm.pairs[pair]),self_gap_m=float(gaps[pair]),
+                    self_required_m=float(required[pair]),
+                    self_margin_m=float(gaps[pair]-required[pair]),
+                    environment_margin_m=None,environment_link=None,
+                    environment_point_m=None,refinement=None)
+        environment_ok=True
+        if self.tree is not None:
+            centers=self._centers(q)
+            distances,nearest=self.tree.query(centers)
+            raw=distances-self._radii
+            required_environment=self.margin_m+scale*self._tracking_margin
+            margins=raw-required_environment
+            sphere=int(np.argmin(margins))
+            link=int(np.searchsorted(np.cumsum([len(self.arm.radii[name]) for name in self.arm.names]),
+                                     sphere,side='right'))
+            environment_ok=bool(np.all(margins>0))
+            report.update(environment_margin_m=float(margins[sphere]),
+                          environment_gap_m=float(raw[sphere]),
+                          environment_required_m=float(required_environment[sphere]),
+                          environment_link=self.arm.names[link],
+                          environment_point_m=self.tree.data[int(nearest[sphere])].tolist())
+        if not environment_ok:
+            report['reason']='observed_surface_margin'
+            return report
+        if not self_ok and refine:
+            certificate=self.arm.certify_uncertainty_box(q,uncertainty_scale=scale,max_boxes=max_boxes,
+                                                        deadline=deadline,cancelled=cancelled)
+            report['refinement']=certificate
+            if certificate['accepted']:
+                report.update(accepted=True,reason='self_box_certified')
+            else:
+                report['reason']='self_'+certificate['reason']
+            return report
+        if self_ok:report.update(accepted=True,reason='fast_admission')
+        return report
+
     def configuration_margins(self,q,*,base_position_error_m=0.,base_angle_error_rad=0.):
         """Expose the same signed admission margins for continuous IK."""
         position=float(base_position_error_m);angle=float(base_angle_error_rad)
@@ -100,8 +148,9 @@ class ScanCollision:
             environment-=position+2*reach*np.sin(angle/2)
         return np.r_[own,environment]
 
-    def certify_segment(self, start, goal, *, max_checks=512):
-        own = self.arm.certify_segment(start, goal)
+    def certify_segment(self, start, goal, *, max_checks=512, self_max_checks=None):
+        budget = {} if self_max_checks is None else {'max_checks': self_max_checks}
+        own = self.arm.certify_segment(start, goal, **budget)
         if not own['accepted']:
             return own
         if self.tree is None:

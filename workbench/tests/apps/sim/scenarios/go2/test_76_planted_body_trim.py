@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 from elesim_sim.robot.go2.pympc_controller import planted_body_joint_target
+from elesim_sim.robot.go2.planted_stance import PlantedStanceHold
 from elesim_sim.robot.go2.foot_workspace import foot_position_body
 from elesim_sim.robot.go2.locomotion.kinematics import GO2_STAND_Q,GO2_LEG_JOINTS
 from elesim_sim.robot.go2.locomotion.types import Go2Command
@@ -32,6 +33,7 @@ def test_small_intent_finishes_landing_then_uses_leg_control_without_restarting_
     c,calls=walking();c._command_shaper.set_target(Go2Command(vx=.02))
     c._kin.stand_q=np.zeros(12)
     c._contact_gait.confirmed[:]=True;c._contact_gait.load[:]=1.;c._contact_gait.blocked=False
+    c._contact_gait.contact_age[:]=.04
     trimmed=[];c._trim_standing_body=lambda:trimmed.append(True) or True
     for _ in range(100):c._step()
     assert c.locomotion_stage=='stand' and trimmed
@@ -54,3 +56,44 @@ def test_trim_integrates_once_in_a_fixed_anchor_frame_and_stops_at_workspace_bou
         if not c._trim_standing_body():break
     else:raise AssertionError('unbounded planted-body shift')
     assert np.linalg.norm(c._stand_trim_displacement[:2])<=.05
+
+
+def test_held_body_corrects_pose_at_bounded_rate_without_moving_the_foot_references():
+    nominal=np.array([GO2_STAND_Q[n] for n in GO2_LEG_JOINTS])
+    hold=PlantedStanceHold(nominal,np.zeros(3),Rotation.identity())
+    lower,upper=np.full((4,3),-np.pi),np.full((4,3),np.pi)
+    measured=Rotation.from_euler('xyz',[.01,.02,0.])
+    q=hold.update(np.array([.006,0.,-.003]),measured,.05,lower,upper)
+    assert not np.allclose(q,nominal)
+    assert hold.shift[0]<0. and hold.shift[2]>0. and hold.turn[1]<0.
+    assert np.linalg.norm(hold.shift)<=.018*.05+1e-12
+    assert np.linalg.norm(hold.turn)<=.08*.05+1e-12
+    for _ in range(50):
+        q=hold.update(np.array([.006,0.,-.003]),measured,.05,lower,upper)
+    assert np.linalg.norm(hold.shift)<=.006+1e-12
+    assert np.linalg.norm(hold.turn)<=.025+1e-12
+    relative_feet=np.array([foot_position_body(i,a) for i,a in enumerate(q.reshape(4,3))])
+    np.testing.assert_allclose(relative_feet @ Rotation.from_rotvec(hold.turn).as_matrix().T
+                               + hold.shift, hold.feet,atol=1e-10)
+
+
+def test_body_hold_arms_only_at_rest_on_measured_support():
+    c,_=walking()
+    c._stance_hold_enabled=True;c._stance_hold=None;c._stance_hold_sample=None
+    c._state_reader=None
+    c._foot_lower=np.full((4,3),-np.pi);c._foot_upper=np.full((4,3),np.pi)
+    nominal=np.array([GO2_STAND_Q[n] for n in GO2_LEG_JOINTS])
+    base=np.r_[np.zeros(3),[0.,0.,0.,1.],nominal]
+    dq=np.zeros(18);normal=np.array([20.,0.,20.,20.])
+    c._bridge.read_pin_q_dq=lambda **kw:(base,dq)
+    c._normal_contact_forces=lambda **kw:normal
+    np.testing.assert_array_equal(c._hold_standing_body(nominal),nominal)
+    assert c._stance_hold is None
+    normal[1]=20.;dq[0]=.1;c._sim_time+=.05
+    c._hold_standing_body(nominal)
+    assert c._stance_hold is None
+    dq[0]=0.;c._sim_time+=.05
+    c._hold_standing_body(nominal)
+    assert c._stance_hold is not None
+    base[0]=.002;c._sim_time+=.05
+    assert not np.allclose(c._hold_standing_body(nominal),nominal)

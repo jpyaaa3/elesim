@@ -8,7 +8,6 @@ from scipy.spatial import cKDTree
 
 from elesim_pilot.robot.arm.approach import JointApproach
 from elesim_pilot.vision.see_planner import SeeViewPlanner
-from elesim_pilot.vision.multiview import ViewPlanner
 from elesim_pilot.reconstruction.scan_collision import ScanCollision
 from .base_planner import body_frame, FloorObservationRequired
 from .contracts import BaseGoal, angle
@@ -33,6 +32,18 @@ def _certification_candidates(ranked, current):
     return stationary[:fixed_count]+moving[:moving_count]
 
 
+def _framing_residual(corners, camera, intrinsics):
+    """Penalize camera-space excursions beyond the task ROI frustum."""
+    fx, fy, cx, cy, width, height = intrinsics
+    local = (corners-camera[:3, 3]) @ camera[:3, :3]
+    z = local[:, 2:3]
+    low = np.array([(4.-cx)/fx, (4.-cy)/fy])
+    high = np.array([(width-4.-cx)/fx, (height-4.-cy)/fy])
+    outside = np.maximum(z*low-local[:, :2], local[:, :2]-z*high)
+    return np.r_[np.maximum(outside, 0.).ravel(), np.maximum(.10-z[:, 0], 0.),
+                 np.maximum(z[:, 0]-.80, 0.)]
+
+
 @dataclass(frozen=True)
 class ViewMotion:
     base: BaseGoal
@@ -53,7 +64,14 @@ class MobileSeePlanner(SeeViewPlanner):
 
     def __init__(self, model, ports, mobility, **options):
         options['collision_checker'] = ports.collision
-        super().__init__(model, fallback=False, return_q=ports.model.meta['home'], **options)
+        self.general_object = getattr(ports,'reconstruction_only',False)
+        return_q = ports.reconstruction_start_q if self.general_object else ports.model.meta['home']
+        super().__init__(model, fallback=False, return_q=return_q,
+                         partial_views=self.general_object, **options)
+        # SEE may aim at any measured target frontier when the grasp ROI
+        # still fits in the resulting image.
+        self.limit_frontiers_to_roi = not ports.grid.assume_flat_floor
+        self.transport_postures = []
         self.ports, self.mobility = ports, mobility
         self.local_poses = np.linalg.inv(self.collision_checker.base)[None] @ self.poses
 
@@ -72,7 +90,7 @@ class MobileSeePlanner(SeeViewPlanner):
         local = np.linalg.inv(self.collision_checker.base) @ self.model.camera_pose(q)
         return base @ local
 
-    def motion(self, base_pose, q, snapshot, *, cancelled):
+    def motion(self, base_pose, q, snapshot, *, cancelled, direct_only=False):
         """Certify all arm shapes independently of base/arm execution timing.
 
         Intermediate joint shapes are enclosed by sphere-motion bounds before
@@ -80,28 +98,37 @@ class MobileSeePlanner(SeeViewPlanner):
         concurrent, feedback-paced base and arm movement, including either
         actuator finishing first.
         """
+        self.last_motion_rejection = None
         p = self.ports
         start_q = snapshot['joint']['q']
         current = snapshot['pose']
         moved = np.linalg.norm(base_pose[:2]-current[:2]) > 1e-6 or abs(angle(base_pose[2]-current[2])) > 1e-6
         checker = ScanCollision(p.arm, self.collision_checker.base, reserve_tracking=True)
         checker.cloud, checker.tree = p.collision.cloud, p.collision.tree
-        own = checker.arm.certify_segment(start_q, q)
-        if not own['accepted']:
+        if direct_only and not checker.arm.configuration_free(q,uncertainty_scale=2.):
+            self.last_motion_rejection = 'self_collision_endpoint'
             return None
+        budget = {'max_checks':96} if direct_only else {}
         if not moved:
-            certificate = checker.certify_segment(start_q, q)
+            limit = {'self_max_checks': 96} if direct_only else {}
+            certificate = checker.certify_segment(start_q, q, **budget, **limit)
             if not certificate['accepted']:
+                self.last_motion_rejection = certificate.get('reason') or 'arm_segment'
                 return None
             path = current[None].copy()
             footprint = p.footprint
             base_time = 0.
             reach = 0.
         else:
+            own = checker.arm.certify_segment(start_q, q, **budget)
+            if not own['accepted']:
+                self.last_motion_rejection = own.get('reason') or 'self_collision_segment'
+                return None
             delta = abs(np.asarray(q)-start_q)
             displacement = checker._lipschitz @ delta
             count = max(1, int(np.ceil(float(displacement.max())/.01)))
             if count > 128:
+                self.last_motion_rejection = 'swept_sample_budget'
                 return None
             inverse_body = np.linalg.inv(p._measured_body(snapshot))
             centers = np.concatenate([checker._centers(start_q+(q-start_q)*f)
@@ -115,21 +142,41 @@ class MobileSeePlanner(SeeViewPlanner):
             footprint = transport_footprint(centers, radii, spacing=p.grid.resolution/2)
             radius = float(np.max(np.linalg.norm(footprint, axis=1)))
             margin = p.s.base_position_tolerance_m+2*radius*np.sin(p.s.base_yaw_tolerance_rad/2)
+            # Reserve the body-height and attitude changes observed during
+            # D100 gait transitions, measured from the body's rotation centre.
+            # The live sweep still uses the actual measured deviation.
+            mount_radius = float(np.linalg.norm(p.arm_in_body[:3,3]))
+            margin += .025 + 2*(reach+mount_radius)*np.sin(np.deg2rad(6)/2)
             for position in (current, base_pose):
                 status = p.grid.footprint_status(position, footprint, margin_m=margin)
                 if status['blocked_cells']:
+                    self.last_motion_rejection = 'blocked_footprint'
                     return None
                 if status['unknown_cells']:
+                    if p.grid.assume_flat_floor:
+                        self.last_motion_rejection = 'unknown_footprint'
+                        return None
                     raise FloorObservationRequired(position,footprint=footprint,margin_m=margin)
             try:
-                path = p.grid.path(current, base_pose, footprint, margin_m=margin, max_expansions=512)
+                if direct_only:
+                    if not p.grid.segment_free(current,base_pose,footprint,margin_m=margin):
+                        self.last_motion_rejection = 'blocked_swept_path'
+                        return None
+                    path = np.stack((current,base_pose))
+                else:
+                    path = p.grid.path(current, base_pose, footprint, margin_m=margin, max_expansions=512,
+                                       cancelled=cancelled)
             except ValueError:
+                if p.grid.assume_flat_floor:
+                    self.last_motion_rejection = 'flat_floor_path'
+                    return None
                 difference=base_pose-current;difference[2]=angle(difference[2])
                 for fraction in np.linspace(0.,1.,17):
                     position=current+difference*fraction
                     status=p.grid.footprint_status(position,footprint,margin_m=margin)
                     if status['unknown_cells'] and not status['blocked_cells']:
                         raise FloorObservationRequired(position,footprint=footprint,margin_m=margin)
+                self.last_motion_rejection = 'no_floor_path'
                 return None
             if cancelled():
                 raise InterruptedError('mobile SEE path cancelled')
@@ -137,15 +184,21 @@ class MobileSeePlanner(SeeViewPlanner):
             difference[:, 2] = angle(difference[:, 2])
             base_time = float(np.sum(np.maximum(np.linalg.norm(difference[:, :2], axis=1)/p.s.base_speed_mps,
                                                abs(difference[:, 2])/p.s.yaw_speed_radps)))
-            certificate = {**own, 'environment_scope': 'observed_swept_floor',
-                           'swept_joint_samples': count+1, 'map_revision': p.grid.revision}
+            floor_scope = ('assumed_flat_floor_with_observed_obstacles'
+                           if p.grid.assume_flat_floor else 'observed_swept_floor')
+            certificate = {**own, 'environment_scope': floor_scope,
+                           'swept_joint_samples': count+1, 'map_revision': p.grid.revision,
+                           'swept_margin_m': margin}
         goal_base = body_frame(base_pose, snapshot['base']['pos'][2], snapshot['base']['rpy'][:2]) @ p.arm_in_body
         checker.base = goal_base
         if not checker.configuration_free(q):
+            self.last_motion_rejection = 'collision_at_goal'
             return None
-        if not checker.certify_segment(q, self.return_q)['accepted']:
+        if not getattr(self,'general_object',False) and not checker.certify_segment(q, self.return_q)['accepted']:
+            self.last_motion_rejection = 'return_segment'
             return None
-        arm_time = float(np.max(abs(q-start_q)/JointApproach.rates))
+        rates = getattr(getattr(self,'mobility',None),'rates',JointApproach.rates)
+        arm_time = float(np.max(abs(q-start_q)/rates))
         goal = BaseGoal(base_pose, path, q, dict(kind='observation'))
         return ViewMotion(goal, start_q.copy(), footprint, certificate,
                           self.collision_checker.base.copy(), max(base_time, arm_time),reach)
@@ -153,50 +206,235 @@ class MobileSeePlanner(SeeViewPlanner):
     def choose(self, observed_base, current_q, accepted_poses, attempted_q, *, cancelled=lambda: False):
         proposals = self.frontiers(observed_base, cancelled=cancelled)
         if proposals is None:
-            return self._information_view(observed_base, accepted_poses, cancelled=cancelled)
+            return None
         while True:
             snapshot = self.ports.feedback.snapshot(self.ports.route()[:2])
             self.update_base(snapshot)
+            self.last_search.pop('initial_search', None)
             choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
                                                    cancelled=cancelled)
+            if (not self.general_object and choice is None and missing is None
+                    and self.last_search.get('extent_rejections',0)):
+                initial = self.last_search.copy()
+                choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
+                                                       cancelled=cancelled, keep_extent=True)
+                self.last_search['initial_search'] = initial
             if choice is not None:
                 return choice
             if missing is None:
-                return self._information_view(observed_base, accepted_poses, cancelled=cancelled)
+                return None
             # Floor recovery preserves this scan's accepted measurements and
             # SEE frontiers. It neither changes the target nor restarts a scan.
             self.mobility.observe_floor(missing, cancelled=cancelled)
 
-    def _information_view(self, observed, accepted, *, cancelled):
+    def recover_view(self, missed, observed, accepted, *, cancelled):
         snapshot = self.ports.feedback.snapshot(self.ports.route()[:2])
         self.update_base(snapshot)
-        if self.information is None:
-            self.information = ViewPlanner(self.model, collision_checker=self.collision_checker,
-                candidates=1024, operating_bounds=self.operating_bounds, roi_height_m=self.roi_height_m,
-                cancelled=cancelled)
-        self.information.poses = self.poses
-        self.information.q = self.q
-        choice = self.information.choose(observed, snapshot['joint']['q'], accepted, [], cancelled=cancelled,
-            can_return=lambda q: self.collision_checker.certify_segment(q, self.return_q)['accepted'])
-        self.last_search['fallback'] = self.information.last_search.copy()
-        if choice is None:
+        proposals = self.frontiers(observed, cancelled=cancelled)
+        if proposals is None:
             return None
-        motion = self.motion(snapshot['pose'], choice['q'], snapshot, cancelled=cancelled)
-        if motion is None:
-            return None
-        return {**choice, 'policy': 'information', 'base_pose': snapshot['pose'].copy(), 'motion': motion}
+        choice, _ = self._choose_mobile(proposals, observed, snapshot, accepted,
+                                        cancelled=cancelled, stationary_only=True)
+        if choice is not None:
+            choice['recovery'] = 'stationary_see_view'
+        return choice
 
-    def _choose_mobile(self, proposals, observed, snapshot, accepted, *, cancelled):
+    def _parked_candidates(self, proposals, snapshot, cancelled):
+        """Rank all SEE poses by fixed-base FK, then refine the closest fits."""
+        current_q = snapshot['joint']['q']
+        seeds = []
+        for index, prop in enumerate(proposals):
+            ray = prop[3:6]/max(np.linalg.norm(prop[3:6]), 1e-9)
+            cost = np.sum(((self.poses[:,:3,3]-prop[:3])/.01)**2,axis=1)
+            cost += np.sum(((self.poses[:,:3,2]-ray)/np.deg2rad(4))**2,axis=1)
+            k = int(cost.argmin())
+            seeds.append((cost[k],index,k,ray))
+        result = []
+        for _,index,k,ray in sorted(seeds,key=lambda item:item[0])[:48]:
+            def residual(q):
+                if cancelled():
+                    raise InterruptedError('stationary SEE alignment cancelled')
+                cam = self.model.camera_pose(q)
+                return np.r_[(cam[:3,3]-proposals[index,:3])/.01,
+                             (cam[:3,2]-ray)/(2*np.sin(np.deg2rad(2)))]
+            for seed in (self.q[k],current_q):
+                q = self._bounded_fit(residual,seed,*self.operating_bounds.T)
+                r = residual(q)
+                distance, aim = np.linalg.norm(r.reshape(2,3),axis=1)
+                if max(distance,aim)<=1.:
+                    degrees = np.rad2deg(2*np.arcsin(aim*np.sin(np.deg2rad(2))))
+                    result.append((snapshot['pose'].copy(),q,index,.01*distance,degrees))
+                    break
+        return result
+
+    def _reach_candidates(self, proposals, snapshot, cancelled, corners=None):
+        """Score every upstream pose against the cached FK samples, allowing planar motion."""
+        current = snapshot['pose']
+        q0 = snapshot['joint']['q']
+        low, high = self.operating_bounds.T
+        # This is the IK search window. Every resulting step still requires
+        # the measured map, swept footprint and arm collision certificates.
+        step_limit = .50
+        yaw_limit = np.pi/2
+        xyz = self.poses[:,:3,3]
+        axis = self.poses[:,:3,2]
+        offset = xyz[:,:2]-current[:2]
+        azimuth = np.arctan2(axis[:,1],axis[:,0])
+        # Rotating the base rotates both the optical axis and camera offset.
+        # Match optical azimuth analytically, then solve for the translation.
+        # Rank seeds from all sides of the observed surface before refining.
+        ranked = []
+        for index, proposal in enumerate(proposals):
+            if cancelled():
+                raise InterruptedError('SEE reach screening cancelled')
+            pos = proposal[:3]
+            ray = proposal[3:6]/max(np.linalg.norm(proposal[3:6]),1e-9)
+            yaw = np.clip(angle(np.arctan2(ray[1],ray[0])-azimuth),-yaw_limit,yaw_limit)
+            c,s = np.cos(yaw),np.sin(yaw)
+            dx = pos[0]-current[0]-c*offset[:,0]+s*offset[:,1]
+            dy = pos[1]-current[1]-s*offset[:,0]-c*offset[:,1]
+            cost = ((xyz[:,2]-pos[2])/.01)**2
+            cost += ((c*axis[:,0]-s*axis[:,1]-ray[0])**2+
+                     (s*axis[:,0]+c*axis[:,1]-ray[1])**2+(axis[:,2]-ray[2])**2)/np.deg2rad(4)**2
+            cost += (np.maximum(abs(dx)-step_limit,0)**2+np.maximum(abs(dy)-step_limit,0)**2)/.01**2
+            cost += (dx*dx+dy*dy)/step_limit**2+(yaw/yaw_limit)**2
+            # Avoid advancing the body into the observed frontier while the
+            # camera is reaching it. This orders seeds; admission is geometric.
+            gap = np.hypot(current[0]+dx-proposal[6],current[1]+dy-proposal[7])
+            cost += (np.maximum(0.,.90-gap)/.08)**2
+            k = int(cost.argmin())
+            ranked.append((cost[k],index,k,yaw[k],ray))
+        candidates = []
+        for _,index,k,yaw,ray in sorted(ranked,key=lambda r:r[0])[:48]:
+            desired = proposals[index,:3]
+            def evaluate(v):
+                base = current.copy()
+                base[2] += v[-1]
+                cam = self.camera_at(base,v[:4],snapshot)
+                shift = np.clip(desired[:2]-cam[:2,3],-step_limit,step_limit)
+                cam[:2,3] += shift
+                base[:2] += shift
+                return cam,base
+            def residual(v):
+                if cancelled():
+                    raise InterruptedError('SEE reach refinement cancelled')
+                cam,base = evaluate(v)
+                fit = np.r_[(cam[:3,3]-desired)/.01,(cam[:3,2]-ray)/np.deg2rad(4),
+                             .25*(base[:2]-current[:2])/step_limit,.25*v[-1]/yaw_limit,
+                             .1*(v[:4]-self.q[k])/np.maximum(high-low,1e-6),
+                             max(0.,.90-np.linalg.norm(base[:2]-proposals[index,6:8]))/.12]
+                if corners is not None:
+                    fit = np.r_[fit, _framing_residual(corners, cam, self.intrinsics)/.01]
+                return fit
+            for start in (np.r_[self.q[k],yaw],np.r_[q0,0.]):
+                v = self._bounded_fit(residual,start,np.r_[low,-yaw_limit],np.r_[high,yaw_limit])
+                cam,base = evaluate(v)
+                distance = float(np.linalg.norm(cam[:3,3]-desired))
+                error = float(np.degrees(np.arccos(np.clip(cam[:3,2]@ray,-1.,1.))))
+                if distance<=.01 and error<=4.:
+                    candidates.append((base,v[:4],index,distance,error))
+        return candidates
+
+    @staticmethod
+    def _bounded_fit(residual,start,low,high):
+        v = np.clip(start,low,high)
+        active = high-low>1e-9
+        def unpack(x):
+            full = v.copy()
+            full[active] = x
+            return full
+        if not active.any():
+            return v
+        result = least_squares(lambda x: residual(unpack(x)),v[active],
+                               bounds=(low[active],high[active]),max_nfev=40)
+        return unpack(result.x)
+
+    def set_transport_postures(self, measured):
+        self.transport_postures = [np.asarray(q, float).copy() for q in measured]
+
+    def _transport_seeds(self,snapshot,cancelled):
+        """Find compact poses reachable in place from this measured posture."""
+        current = snapshot['joint']['q']
+        body = self.ports._measured_body(snapshot)
+        arm = self.collision_checker
+        ranked = []
+        # Use the same FK sampling as the view solver. A compact wrist alone
+        # can hide a protruding elbow, so measure the entire sphere envelope.
+        for q in self.q[::4]:
+            if cancelled():
+                raise InterruptedError('transport posture search cancelled')
+            centers = (arm._centers(q)-body[:3,3]) @ body[:3,:3]
+            radius = np.max(np.linalg.norm(centers[:,:2],axis=1)+arm._radii)
+            ranked.append((radius,q))
+        seeds = []
+        for _, q in sorted(ranked,key=lambda item:item[0]):
+            if any(np.max(np.abs(q-old))<.25 for old in seeds):
+                continue
+            if self.motion(snapshot['pose'],q,snapshot,cancelled=cancelled) is not None:
+                seeds.append(q)
+                if len(seeds)==3:
+                    break
+        return seeds
+
+    def _via_capture_posture(self, base, q, snapshot, cancelled):
+        # Even on the first capture we can prepare part or all of the final
+        # arm motion in place before walking. All three legs are certified.
+        start = snapshot['joint']['q']
+        neutral = self.operating_bounds.mean(axis=1)
+        postures = [*reversed(self.transport_postures), *getattr(self,'compact_postures',()),
+                    (start+neutral)/2, (start+q)/2, q]
+        for transport in postures:
+            if cancelled():
+                raise InterruptedError('capture posture search cancelled')
+            if np.all(abs(transport-snapshot['joint']['q']) <= JointApproach.tolerance):
+                continue
+            prepare = self.motion(snapshot['pose'], transport, snapshot, cancelled=cancelled)
+            if prepare is None:
+                continue
+            folded = dict(snapshot, joint=dict(snapshot['joint'], q=transport))
+            stages = self._walk_then_arm(base, q, folded, cancelled)
+            if stages is not None:
+                walk, align_s = stages
+                return walk, prepare.travel_s + align_s, transport.copy()
+        return None
+
+    def _walk_then_arm(self,base,q,snapshot,cancelled):
+        walk = self.motion(base,snapshot['joint']['q'],snapshot,cancelled=cancelled)
+        if walk is None or len(walk.base.path)<2:
+            return None
+        parked = dict(snapshot,pose=base,base=dict(snapshot['base'],
+            pos=np.r_[base[:2],snapshot['base']['pos'][2]],
+            rpy=np.r_[snapshot['base']['rpy'][:2],base[2]]))
+        try:
+            self.update_base(parked)
+            arm = self.motion(base,q,parked,cancelled=cancelled)
+        finally:
+            self.update_base(snapshot)
+        if arm is not None:
+            return walk,arm.travel_s
+        return None
+
+    def _choose_mobile(self, proposals, observed, snapshot, accepted, *, cancelled, keep_extent=False, stationary_only=False):
         p = self.ports
         current, current_q = snapshot['pose'], snapshot['joint']['q']
         lower, upper = self.operating_bounds.T
         center = np.mean(np.percentile(observed, [5, 95], axis=0), axis=0)
+        corners = self._extent_corners(observed) if keep_extent else None
         blockers = np.concatenate([observed, p.collision.cloud.points()])
         tree = cKDTree(blockers)
         seen = np.array([pose[:3, 3]-center for pose in accepted])
         seen /= np.maximum(np.linalg.norm(seen, axis=1)[:, None], 1e-9)
-        order = np.argsort(np.linalg.norm(proposals[:, :3]-self.model.camera_pose(current_q)[:3, 3], axis=1))[:16]
+        nearest = np.argsort(np.linalg.norm(proposals[:, :3]-self.model.camera_pose(current_q)[:3, 3], axis=1))
+        # Both Sim tasks can use the coupled transport search in the bounded
+        # flat-floor map. Task-specific framing and return checks apply below.
+        wide_search = self.general_object or p.grid.assume_flat_floor
         candidates = []
+        order = nearest[:16]
+        if wide_search:
+            candidates = self._parked_candidates(proposals,snapshot,cancelled)
+            if not stationary_only:
+                candidates.extend(self._reach_candidates(proposals,snapshot,cancelled,corners))
+            order = []
         started = time.monotonic()
         evaluations = 0
         for index in order:
@@ -204,12 +442,16 @@ class MobileSeePlanner(SeeViewPlanner):
                 raise InterruptedError('mobile SEE IK cancelled')
             if time.monotonic()-started > 5.:
                 break
-            desired, _, frontier = np.split(proposals[index], 3)
+            desired, view_vector, _ = np.split(proposals[index], 3)
+            length = np.linalg.norm(view_vector)
+            if length < 1e-9:
+                continue
+            aim_direction = view_vector/length
             seed_cost = np.linalg.norm(self.poses[:, :3, 3]-desired, axis=1)
             for seed in (current_q, self.q[np.argmin(seed_cost)]):
                 # Fixed-base and coupled solutions compete on the same SEE
                 # score, with no separate observation-position stage.
-                for moving in (False, True):
+                for moving in ((False,) if stationary_only else (False, True)):
                     start = np.r_[np.zeros(3), seed]
                     low = np.r_[[-.25, -.25, -np.pi/6], lower]
                     high = np.r_[[.25, .25, np.pi/6], upper]
@@ -229,71 +471,119 @@ class MobileSeePlanner(SeeViewPlanner):
                             time.sleep(.001)
                         base_pose, q = unpack(value)
                         camera = self.camera_at(base_pose, q, snapshot)
-                        ray = frontier-camera[:3, 3]
-                        ray /= max(np.linalg.norm(ray), 1e-9)
-                        return np.r_[(camera[:3, 3]-desired)/.15,
-                                     2*(camera[:3, 2]-ray), .08*(base_pose-current)]
+                        aim = np.r_[(camera[:3, 3]-desired)/.15,
+                                    2*(camera[:3, 2]-aim_direction), .08*(base_pose-current)]
+                        if corners is None:
+                            return aim
+                        return np.r_[aim, 12.*_framing_residual(corners, camera, self.intrinsics)]
                     value = start[active]
                     if active.any():
                         value = least_squares(residual, value,
                             bounds=(low[active], high[active]), max_nfev=24).x
                     base_pose, q = unpack(value)
-                    # An optimized frontier endpoint can aim at one edge of
-                    # the object and lose the rest of the task ROI. Retain
-                    # reachable intermediate base/arm configurations too;
-                    # each still passes the same FOV, visibility, floor and
-                    # continuous collision checks before motion is admitted.
-                    delta = base_pose-current
-                    delta[2] = angle(delta[2])
-                    for fraction in (.25, .5, .75, 1.):
-                        middle_base = current+fraction*delta
-                        middle_q = current_q+fraction*(q-current_q)
-                        if not any(np.linalg.norm(middle_base-old[0])<.005 and
-                                   np.max(abs(middle_q-old[1]))<.01 for old in candidates):
-                            candidates.append((middle_base, middle_q))
+                    pose = self.camera_at(base_pose, q, snapshot)
+                    position_error = float(np.linalg.norm(pose[:3,3]-desired))
+                    aim_error = float(np.rad2deg(np.arccos(np.clip(pose[:3,2] @ aim_direction, -1., 1.))))
+                    if position_error > .01 or aim_error > 4.:
+                        continue
+                    candidates.append((base_pose, q, index, position_error, aim_error))
         best, missing = None, None
         self.last_search.update(mobile_candidates=len(candidates), unknown_floor=0,
-                                rejected_views=0, rejected_paths=0)
+                                rejected_views=0, rejected_paths=0, extent_rejections=0,
+                                novelty_rejections=0, frontier_rejections=0,
+                                extent_in_objective=keep_extent)
+        self.last_search.pop('certificate_budget_exhausted', None)
         ranked = []
-        for base_pose, q in candidates:
+        seen_solutions = set()
+        for base_pose, q, index, position_error, aim_error in candidates:
             if cancelled():
                 raise InterruptedError('mobile SEE ranking cancelled')
             pose = self.camera_at(base_pose, q, snapshot)
+            key = (int(index), tuple(base_pose.round(6)), tuple(q.round(6)))
+            if key in seen_solutions:
+                continue
+            seen_solutions.add(key)
             direction = pose[:3, 3]-center
             direction /= max(np.linalg.norm(direction), 1e-9)
             novelty = np.degrees(np.arccos(np.clip(seen @ direction, -1., 1.))).min()
-            if not 8. <= novelty <= 42. or not self._contains_extent(observed, pose):
+            fresh_aim = self.general_object and all(pose[:3,2]@old[:3,2]<np.cos(np.deg2rad(7))
+                                                    for old in accepted)
+            # A wide SEE baseline can still see the same measured surface.
+            # Use line-of-sight overlap to screen it. The scan map separately
+            # registers the actual capture before it can count toward handoff.
+            overlap_ok = False
+            if wide_search and not self.general_object and novelty > 42.:
+                sample = observed[np.linspace(0, len(observed)-1, min(96, len(observed)), dtype=int)]
+                overlap_ok = self._visible(sample, pose, tree, cancelled=cancelled).mean() >= .2
+            if not (fresh_aim or overlap_ok or 8. <= novelty <= (180. if self.general_object else 42.)):
+                self.last_search['novelty_rejections'] += 1
+                self.last_search['rejected_views'] += 1
+                continue
+            framed = (self._contains_overlap(observed,pose) if self.general_object
+                      else self._contains_extent(observed,pose))
+            if not framed:
+                self.last_search['extent_rejections'] += 1
                 self.last_search['rejected_views'] += 1
                 continue
             if any(np.linalg.norm(pose[:3, 3]-old[:3, 3])<.01 and
                    pose[:3, 2] @ old[:3, 2] > np.cos(np.deg2rad(4)) for old in self.mobility.attempted):
                 continue
-            visible = self._visible(proposals[:, 6:9], pose, tree, cancelled=cancelled)
-            toward = proposals[:, 6:9]-pose[:3, 3]
-            toward /= np.maximum(np.linalg.norm(toward, axis=1)[:, None], 1e-9)
-            visible &= np.sum(toward*proposals[:, 3:6], axis=1) > .15
+            visible = self._visible(proposals[:, 6:9], pose, tree, normals=proposals[:, 3:6],
+                                    cancelled=cancelled)
             count = int(visible.sum())
-            if not count:
+            if not visible[index]:
+                self.last_search['frontier_rejections'] += 1
                 continue
             arm_time = float(np.max(abs(q-current_q)/JointApproach.rates))
             base_time = max(np.linalg.norm(base_pose[:2]-current[:2])/p.s.base_speed_mps,
                             abs(angle(base_pose[2]-current[2]))/p.s.yaw_speed_radps)
             back_time = float(np.max(abs(q-self.return_q)/JointApproach.rates))
             score = count/(1.+max(arm_time, base_time)+back_time+p.s.settle_s)
-            ranked.append((score, base_pose, q, pose, count, back_time))
+            ranked.append((score, base_pose, q, pose, count, back_time, index, position_error, aim_error))
         # Expensive swept geometry is bounded; within either motion category,
         # candidates are score ordered and cannot beat a better certified bound.
+        self.last_search['ranked_views'] = len(ranked)
+        if wide_search and ranked and not stationary_only:
+            self.compact_postures = self._transport_seeds(snapshot,cancelled)
+        ordered = _certification_candidates(ranked,current)
+        if wide_search:
+            # Nearby SEE frontiers often induce the same parking maneuver.
+            # Try different base/arm branches before spending the remaining
+            # budget on closely neighboring configurations.
+            first, later, visited = [], [], set()
+            for entry in sorted(ranked,key=lambda row:-row[0]):
+                key = tuple(np.rint(np.r_[entry[1]-current,entry[2]]/
+                                     [.06,.06,.15,.04,.30,.16,.16]).astype(int))
+                (later if key in visited else first).append(entry)
+                visited.add(key)
+            ordered = first+later
         certified_at = time.monotonic()
-        for upper_score, base_pose, q, pose, count, back_time in _certification_candidates(ranked, current):
+        for upper_score, base_pose, q, pose, count, back_time, index, position_error, aim_error in ordered:
             if cancelled():
                 raise InterruptedError('mobile SEE certification cancelled')
-            if time.monotonic()-certified_at > 5.:
+            if time.monotonic()-certified_at > (35. if wide_search and best is None else 5.):
                 self.last_search['certificate_budget_exhausted'] = True
                 break
             if best is not None and upper_score <= best['score']:
                 continue
             try:
+                if wide_search and not self.ports.arm.configuration_free(q,uncertainty_scale=2.):
+                    self.last_search['unsafe_endpoints'] += 1
+                    continue
                 motion = self.motion(base_pose, q, snapshot, cancelled=cancelled)
+                transport_q = None
+                sequential = False
+                arm_seconds = 0.
+                if motion is None and wide_search and not stationary_only:
+                    stages = self._walk_then_arm(base_pose,q,snapshot,cancelled)
+                    if stages is not None:
+                        motion,arm_seconds = stages
+                        sequential = True
+                    else:
+                        via = self._via_capture_posture(base_pose,q,snapshot,cancelled)
+                        if via is not None:
+                            motion,arm_seconds,transport_q = via
+                            sequential = True
             except FloorObservationRequired as request:
                 self.last_search['unknown_floor'] += 1
                 if missing is None:
@@ -302,14 +592,22 @@ class MobileSeePlanner(SeeViewPlanner):
             if motion is None:
                 self.last_search['rejected_paths'] += 1
                 continue
-            score = count/(1.+motion.travel_s+back_time+p.s.settle_s)
+            score = count/(1.+motion.travel_s+arm_seconds+back_time+p.s.settle_s)
             if best is None or score > best['score']:
                 best = dict(q=q.copy(), base_pose=base_pose.copy(), pose=pose,
                             motion=motion, path_certificate=motion.certificate, score=score,
                             expected_visibility_gain=count/len(proposals), visible_frontiers=count,
-                            travel_s=motion.travel_s, return_s=back_time, policy='see')
+                            transport_q=transport_q, walk_then_arm=sequential, travel_s=motion.travel_s+arm_seconds, return_s=back_time, policy='see',
+                            see_proposal=dict(camera_xyz=proposals[index,:3].tolist(),
+                                view_vector=proposals[index,3:6].tolist(), frontier_xyz=proposals[index,6:9].tolist(),
+                                position_error_m=position_error,
+                                aim_error_deg=aim_error))
             time.sleep(.001)
         self.last_search['reason'] = 'selected' if best else 'needs_floor' if missing is not None else 'no_mobile_view'
         if best is not None:
+            self.last_search['walk_then_arm'] = best['walk_then_arm']
+            if best['transport_q'] is not None:
+                self.last_search['transport_q'] = best['transport_q'].tolist()
+            self.last_search['selected_proposal'] = best['see_proposal']
             self.last_search['selected_base_pose'] = best['base_pose'].tolist()
         return best, missing

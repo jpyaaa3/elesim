@@ -100,6 +100,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
                "additive plan/start/cancel_mobile_manipulation orchestrates Sim-only observation and placement; "
                "mobile_manipulation status distinguishes motion completion from verified hold; "
                "object_scan may include separate predicted_points and bounded model_execution diagnostics; "
+               "optional geometry_preview carries bounded per-instance display points or indexed triangles; "
                "completed scans may advertise a relative scene_reference, SHA-256 scene_revision and exact source sim_id/sim_boot_id; "
                "bundle bytes remain outside DDS and applying the result still requires a Sim-owned UI session"),
     ),

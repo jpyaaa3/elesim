@@ -23,6 +23,13 @@ def test_perfect_swing_tracking_has_no_uncommanded_damping_brake():
     np.testing.assert_allclose(actual_damping_load, 0., atol=1e-12)
 
 
+def test_flat_floor_swing_clearance_tracks_stride_within_existing_ceiling():
+    from elesim_sim.robot.go2.pympc_controller import swing_clearance_m
+    assert swing_clearance_m([0.,0.,.05],[0.,0.,.02])==pytest.approx(.018)
+    assert swing_clearance_m([0.,0.,.04],[0.,.04,.03])==pytest.approx(.032)
+    assert swing_clearance_m([0.,0.,.02],[.2,0.,.02])==pytest.approx(.06)
+
+
 def test_body_motion_is_removed_from_the_world_foot_velocity_reference():
     jacobian = np.diag([.2, .15, .1])
     body_motion = np.array([.3, -.2, .1])
@@ -126,7 +133,7 @@ def test_applied_swing_torque_damps_error_and_does_not_brake_reference_motion(ve
     c._touchdowns[:] = [.1, 0., .025]
     c._contact_gait.swing_progress[:] = .4
     position, desired = swing_foot_reference(
-        .4, c._swing_starts[0], c._touchdowns[0], duration_s=.16, touchdown_depth_m=.008,
+        .4, c._swing_starts[0], c._touchdowns[0], duration_s=.16,height_m=.053,touchdown_depth_m=.008,
     )
     body_velocity = np.array([.3, -.2, .1])
     joint_velocity = np.tile(desired-body_velocity+velocity_error, 4)

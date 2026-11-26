@@ -18,6 +18,33 @@ def test_installed_ui_probe_has_no_research_physics_or_truth_producer_dependency
     assert {f.name for f in files}=={'__init__.py','installed_ui.py','installed_gui.py'}
 
 
+def test_live_observer_replaces_the_points_without_altering_the_video_source():
+    import numpy as np
+    from workbench.research.experiments.mobile_manipulation.installed_gui import LiveObserver
+
+    video = np.full((80,100,3), 20, dtype=np.uint8)
+    session = SimpleNamespace(frame=lambda _:video, frame_version=lambda _:4)
+    view = LiveObserver(session, [0,0,0,1,0,0,50])
+    first = [1,.15,.09]
+    second = [1,-.15,-.09]
+    view.set_geometry([{'id':'target','points':[first]}])
+    only_first = view.frame('observer')
+    version = view.frame_version('observer')
+    view.set_geometry([{'id':'target','points':[first,second]}])
+    both = view.frame('observer')
+    assert (both != video).any(axis=2).sum() > (only_first != video).any(axis=2).sum()
+    assert view.frame_version('observer') != version
+
+    view.set_geometry([{'id':'target','vertices':[[1,-.03,-.03],[1,.03,-.03],[1,0,.04]],
+                        'triangles':[[0,1,2]]}])
+    mesh = view.frame('observer')
+    changed = (both != video).any(axis=2)
+    assert np.array_equal(mesh[changed], video[changed])
+    assert (mesh != video).any()
+    assert view.frame('hand_eye_preview') is video
+    assert (video == 20).all()
+
+
 def test_ui_screenshot_round_trips_rgba_and_opengl_vertical_origin(tmp_path):
     import pytest
     av=pytest.importorskip('av')
@@ -65,3 +92,30 @@ def test_required_see_and_adapointr_are_verified_from_actual_scan_status():
     fake=deepcopy(scan);fake['model_execution']['models']['completion']['backend']='passthrough'
     assert not scan_result(fake,'old',require_see=True,require_adapointr=True)[0]
     assert not scan_result(scan,'new',require_see=True,require_adapointr=True)[0]
+
+
+def test_completed_mobile_task_requires_measured_hold_evidence():
+    from workbench.research.experiments.mobile_manipulation.installed_ui import mobile_result
+
+    assert not mobile_result({'phase':'completed'})[0]
+    for seconds in (4.99, float('inf'), float('nan'), True, '5.0'):
+        assert not mobile_result({'phase':'completed','hold_evaluation':{'success':True,'hold_s':seconds}})[0]
+    assert mobile_result({'phase':'completed','hold_evaluation':{'success':True,'hold_s':5.}})==(True,'')
+
+
+def test_gui_action_retries_a_missed_click_even_after_admission_recovers():
+    from workbench.research.experiments.mobile_manipulation.installed_ui import submit_gui_action
+    controller=SimpleNamespace(_serial=0,reason=lambda action:'')
+    clicks=[]
+    def click(action, refresh):
+        refresh()
+        clicks.append({'action':action,'before_release':'Waiting for a fresh Pilot snapshot.'})
+        if len(clicks)==2:controller._serial+=1
+    gui=SimpleNamespace(click=click,clicks=clicks)
+    waits=[]
+    def wait(label, condition, timeout):
+        assert condition()
+        waits.append(label)
+    submit_gui_action('plan_mobile',controller,gui,lambda:None,wait)
+    assert controller._serial==1 and len(clicks)==2
+    assert waits==['plan_mobile available','plan_mobile available after missed click']

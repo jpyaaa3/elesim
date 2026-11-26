@@ -133,3 +133,44 @@ def test_invalid_frame_uncertainty_fails_before_geometry_queries(position,angle)
     safety=ScanCollision.__new__(ScanCollision)
     with pytest.raises(ValueError,match='arm-base uncertainty'):
         safety.configuration_margins(np.zeros(4),base_position_error_m=position,base_angle_error_rad=angle)
+
+
+def test_floor_endpoint_refines_the_same_tracking_box_after_the_fast_gate_fails():
+    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
+    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
+    arm=ArmSelfCollision(root,joint_uncertainty=[.001,.015,.015,.015])
+    safety=ScanCollision(arm,np.eye(4),reserve_tracking=True)
+    q=np.array([-.011036135354147852,-.005692828834768626,.20352681993812927,.368387267805244])
+    assert not safety.configuration_free(q)
+    fast=safety.floor_endpoint(q)
+    assert not fast['accepted'] and fast['reason']=='self_margin'
+    assert fast['self_pair']==['plate','gripper_claw_left']
+    refined=safety.floor_endpoint(q,refine=True,max_boxes=512)
+    assert refined['accepted'] and refined['reason']=='self_box_certified'
+    assert refined['refinement']['reason']=='certified'
+    assert refined['self_required_m']>refined['self_gap_m']
+
+
+def test_floor_endpoint_does_not_relax_or_skip_observed_surface_clearance(monkeypatch):
+    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
+    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
+    arm=ArmSelfCollision(root,joint_uncertainty=[.001,.015,.015,.015])
+    safety=ScanCollision(arm,np.eye(4),reserve_tracking=True)
+    q=np.array([-.011036135354147852,-.005692828834768626,.20352681993812927,.368387267805244])
+    safety.tree=cKDTree([safety._centers(q)[-1]])
+    monkeypatch.setattr(arm,'certify_uncertainty_box',lambda *a,**kw:pytest.fail('surface already rejects'))
+    result=safety.floor_endpoint(q,refine=True,max_boxes=512)
+    assert not result['accepted'] and result['reason']=='observed_surface_margin'
+    assert result['environment_margin_m']<0 and result['environment_link']
+
+
+def test_floor_endpoint_fast_result_matches_existing_admission():
+    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
+    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
+    arm=ArmSelfCollision(root,joint_uncertainty=[.001,.015,.015,.015])
+    for reserved in (False,True):
+        for obstacle in (False,True):
+            safety=ScanCollision(arm,np.eye(4),reserve_tracking=reserved)
+            if obstacle:safety.tree=cKDTree([[.5,0.,.2],[-.1,.2,.35]])
+            for q in (np.array([-.08,.4,-.2,.4]),np.zeros(4),np.array([-.12,0.,-.59,.59])):
+                assert safety.floor_endpoint(q)['accepted']==safety.configuration_free(q)

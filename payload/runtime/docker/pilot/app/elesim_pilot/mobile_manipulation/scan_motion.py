@@ -2,15 +2,46 @@
 import threading
 
 import numpy as np
-from scipy.spatial.transform import Rotation
+from scipy.optimize import minimize
 
 from elesim_pilot.arm_trajectory import require_stable_arm_base, arm_base_pose_delta
 from elesim_pilot.reconstruction.contracts import Measurement
 from elesim_pilot.reconstruction.pipeline import ObservationPending
+from elesim_pilot.reconstruction.scan import AcquisitionLimit, ViewParkingMiss
 from elesim_pilot.robot.arm.approach import JointApproach
-from .base_executor import BaseExecutor
+from .base_executor import BaseExecutor, ParkingMiss
 from .contracts import BaseGoal, planar
 from .see_planner import MobileSeePlanner, ViewMotion
+
+
+GENERAL_SCAN_RATES = np.array([.008,.065,.065,.065])
+
+
+def _camera_errors(residual):
+    return np.linalg.norm(residual.reshape(2, 3), axis=1)
+
+
+def _balance_camera_errors(residual, seed, bounds):
+    """Minimize the larger of the normalized position and aim errors."""
+    active = bounds[:, 0] < bounds[:, 1]
+    if not np.any(active):
+        return seed
+    def unpack(z):
+        q = seed.copy()
+        q[active] = z[:-1]
+        return q
+    def slack(z):
+        return z[-1] - _camera_errors(residual(unpack(z)))**2
+    initial = np.r_[seed[active], max(_camera_errors(residual(seed)))**2]
+    fit = minimize(lambda z: z[-1], initial, method='SLSQP',
+                   bounds=[*bounds[active], (0., None)],
+                   constraints=[dict(type='ineq', fun=slack)],
+                   options=dict(maxiter=64, ftol=1e-9))
+    if np.all(np.isfinite(fit.x)):
+        candidate = unpack(fit.x)
+        if max(_camera_errors(residual(candidate))) < np.sqrt(initial[-1]):
+            return candidate
+    return seed
 
 
 class ScanMotion:
@@ -24,6 +55,7 @@ class ScanMotion:
         self.attempted = []
         self.error = None
         self.bounds = ports.arm.bounds.copy()
+        self.rates = GENERAL_SCAN_RATES if getattr(ports,'reconstruction_only',False) else JointApproach.rates
 
     def make_planner(self, model, **options):
         self.planner = MobileSeePlanner(model, self.p, self, **options)
@@ -32,7 +64,10 @@ class ScanMotion:
         self.p.camera_cache = self.planner.local_poses
         return self.planner
 
-    def _wait(self, plan, cancelled):
+    def paired_feedback(self, source):
+        return self.p.scan_feedback(source)
+
+    def _wait(self, plan, cancelled, *, camera_alignment=False):
         p = self.p
         goal = np.asarray(plan.base.arm_q, float)
         if np.any(goal < self.bounds[:, 0]) or np.any(goal > self.bounds[:, 1]):
@@ -44,9 +79,9 @@ class ScanMotion:
         if np.any(abs(snapshot['joint']['q']-plan.start_q)>JointApproach.tolerance):
             raise RuntimeError('scan motion start changed during planning')
         executor = BaseExecutor(p.s, p.clock)
-        executor.start(plan.base, snapshot['pose'], p.grid.revision)
+        executor.start(plan.base, snapshot['pose'], p.grid.revision, park=True,camera_alignment=camera_alignment)
         request = dict(plan=plan, executor=executor,
-                       approach=JointApproach(plan.start_q, plan.base.arm_q),
+                       approach=JointApproach(plan.start_q, plan.base.arm_q, rates=self.rates),
                        last_sim=snapshot['joint']['sim_time'], started=p.clock(),
                        stable=None, sample=None, samples=0, result=None)
         with self.condition:
@@ -59,11 +94,15 @@ class ScanMotion:
                 if p.clock()-request['started']>180.:
                     raise TimeoutError('mobile scan view exceeded 180 seconds')
                 self.condition.wait(.1)
-            return request['result']
+            result = request['result']
+            if isinstance(result, AcquisitionLimit):
+                raise result
+            return result
 
     def relocate(self, choice, *, cancelled):
         # Rebuild the selected certificate using fresh measured joints and the
         # current map before authorizing either actuator group.
+        started = self.p.clock()
         snapshot = self.p.feedback.snapshot(self.p.route()[:2])
         actual_base = self.planner.update_base(snapshot)
         base_goal = np.asarray(choice['base_pose'])
@@ -73,11 +112,77 @@ class ScanMotion:
             # guard, then certify the arm anew in the measured frame.
             require_stable_arm_base(choice['motion'].start_arm_base, actual_base)
             base_goal = snapshot['pose'].copy()
-        plan = self.planner.motion(base_goal, np.asarray(choice['q']),
+        staged = choice.get('walk_then_arm',False)
+        if choice.get('transport_q') is not None:
+            prepare = self.planner.motion(snapshot['pose'], choice['transport_q'], snapshot,
+                                          cancelled=cancelled)
+            if prepare is None:
+                raise ViewParkingMiss('transport posture approach lost motion admission')
+            self._wait(prepare, cancelled)
+            snapshot = self.p.feedback.snapshot(self.p.route()[:2])
+            self.planner.update_base(snapshot)
+        walk_q = snapshot['joint']['q'] if staged else np.asarray(choice['q'])
+        plan = self.planner.motion(base_goal, walk_q,
                                    snapshot, cancelled=cancelled)
         if plan is None:
             raise RuntimeError('selected mobile view lost motion admission')
-        result = self._wait(plan, cancelled)
+        certified = self.p.clock()
+        result = (self._wait(plan,cancelled,camera_alignment=True) if staged else self._wait(plan,cancelled))
+        if staged:
+            parked = self.p.feedback.snapshot(self.p.route()[:2])
+            self.planner.update_base(parked)
+            proposal = choice['see_proposal']
+            desired = np.asarray(proposal['camera_xyz'])
+            ray = np.asarray(proposal['view_vector'])
+            ray = ray/np.linalg.norm(ray)
+            def residual(q):
+                if cancelled():
+                    raise InterruptedError('parked SEE alignment cancelled')
+                cam = self.planner.model.camera_pose(q)
+                return np.r_[(cam[:3,3]-desired)/.01,(cam[:3,2]-ray)/(2*np.sin(np.deg2rad(2)))]
+            for attempt in range(2):
+                q = self.planner._bounded_fit(residual, choice['q'], *self.bounds.T)
+                if max(_camera_errors(residual(q))) > 1.:
+                    q = _balance_camera_errors(residual, q, self.bounds)
+                if max(_camera_errors(residual(q))) <= 1.:
+                    break
+                if attempt:
+                    raise ViewParkingMiss('SEE pose unreachable after parking correction')
+                # At the attained yaw, a horizontal base translation directly
+                # cancels horizontal optical error. Solve height and aim with
+                # the arm, then prefer a small planted correction if available.
+                def with_translation(joints):
+                    error = residual(joints)
+                    error[:2] *= .12
+                    return error
+                shifted_q = self.planner._bounded_fit(with_translation, q, *self.bounds.T)
+                error = residual(shifted_q)
+                shift = -.01*error[:2]
+                shifted_base = parked['pose'].copy()
+                shifted_base[:2] += shift
+                correction = None
+                if (abs(error[2]) <= 1. and np.linalg.norm(error[3:]) <= 1.
+                        and 0. < np.linalg.norm(shift) <= .045):
+                    correction = self.planner.motion(shifted_base, parked['joint']['q'], parked,
+                                                     cancelled=cancelled)
+                if correction is None:
+                    correction = self.planner.motion(base_goal, parked['joint']['q'], parked,
+                                                     cancelled=cancelled)
+                if correction is None or len(correction.base.path) < 2:
+                    raise ViewParkingMiss('SEE pose unreachable and parking correction unavailable')
+                self._wait(correction, cancelled)
+                parked = self.p.feedback.snapshot(self.p.route()[:2])
+                self.planner.update_base(parked)
+            arm = self.planner.motion(parked['pose'],q,parked,cancelled=cancelled)
+            if arm is None:
+                raise ViewParkingMiss(f'parked SEE arm path not admitted: {self.planner.last_motion_rejection}')
+            result = self._wait(arm,cancelled)
+            self.planner.update_base(self.p.feedback.snapshot(self.p.route()[:2]))
+            if max(_camera_errors(residual(result['q']))) > 1.:
+                raise ViewParkingMiss('measured camera missed SEE pose')
+        choice['relocation_timing'] = dict(recertification_s=certified-started,
+            motion_s=result.get('motion_s',self.p.clock()-certified),
+            settle_s=result.get('settle_s',0.))
         self.planner.update_base(self.p.feedback.snapshot(self.p.route()[:2]))
         self.attempted.append(self.planner.model.camera_pose(result['q']))
         # History in another base frame cannot be used for an arm-only return.
@@ -124,9 +229,7 @@ class ScanMotion:
         # visible body into the persistent obstacle map.
         # This transform was constructed from the source-matched body sample
         # at acquisition. Inference may outlive the feedback history window.
-        measured_body = measurement.base_world_transform @ np.linalg.inv(self.p.arm_in_body)
-        body = dict(pos=measured_body[:3, 3],
-                    rpy=Rotation.from_matrix(measured_body[:3, :3]).as_euler('xyz'))
+        body = self.p._captured_body(measurement.base_world_transform)
         self.p._map_scene(measurement, pose, measurement.base_world_transform, body)
 
     def observe_floor(self, request, *, cancelled):
@@ -188,12 +291,39 @@ class ScanMotion:
                     # walking sway itself is not a task-failure threshold.
                     sway_margin=translation+2*plan.reach_m*np.sin(rotation/2)
                     if not p.grid.footprint_free(snapshot['pose'],plan.footprint,margin_m=sway_margin):
-                        raise RuntimeError('mobile scan sweep left observed free floor')
-                    velocity, base_done = request['executor'].step(snapshot['pose'],
-                        np.linalg.norm(body['velocity']), np.linalg.norm(body['angular']),
-                        lambda a,b: p.grid.segment_free(a,b,plan.footprint,margin_m=sway_margin),
-                        posture_ready=(body['locomotion_stage']=='stand' and
-                                       np.max(abs(body['rpy'][:2]))<=p.s.standing_tilt_tolerance_rad))
+                        p._summary['scan_sweep_failure'] = dict(
+                            pose=snapshot['pose'].tolist(), rpy=body['rpy'].tolist(),
+                            measured_margin_m=sway_margin,
+                            planned_margin_m=plan.certificate.get('swept_margin_m'),
+                            **p.grid.footprint_status(snapshot['pose'],plan.footprint,margin_m=sway_margin))
+                        if not getattr(p, 'reconstruction_only', False):
+                            raise RuntimeError('mobile scan sweep left observed free floor')
+                        # Brake and hold the last admitted joint command before
+                        # letting reconstruction use its previous captures.
+                        p._send(self.op['grant'], self.op['ownership'],
+                                q=self.last_q.tolist(), go2_vel=velocity.tolist())
+                        self.last_send = p.last_send = now
+                        request['result'] = AcquisitionLimit('mobile_sweep_blocked')
+                        self.request = None
+                        self.condition.notify_all()
+                        return
+                    try:
+                        velocity, base_done = request['executor'].step(snapshot['pose'],
+                            np.linalg.norm(body['velocity']), np.linalg.norm(body['angular']),
+                            lambda a,b: p.grid.segment_free(a,b,plan.footprint,margin_m=sway_margin),
+                            posture_ready=(body['locomotion_stage']=='stand' and
+                                           np.max(abs(body['rpy'][:2]))<=p.s.standing_tilt_tolerance_rad),
+                            body_velocity=body['velocity'],measurement_time=joint['sim_time'])
+                    except ParkingMiss as exc:
+                        if not getattr(p, 'reconstruction_only', False):
+                            raise
+                        p._send(self.op['grant'], self.op['ownership'],
+                                q=self.last_q.tolist(), go2_vel=[0., 0., 0.])
+                        self.last_send = p.last_send = now
+                        request['result'] = ViewParkingMiss(str(exc))
+                        self.request = None
+                        self.condition.notify_all()
+                        return
                 else:
                     require_stable_arm_base(plan.start_arm_base,
                         p.service._go2_arm_mount.arm_base_world_transform(body['pos'],body['rpy']))
@@ -209,7 +339,8 @@ class ScanMotion:
                     if now-request['stable']>=p.s.settle_s and request['samples']>=3:
                         base = p.service._go2_arm_mount.arm_base_world_transform(body['pos'],body['rpy'])
                         q = joint['q'].copy()
-                        result = dict(q=q.copy(),wall=joint['stamp'],base=base.copy())
+                        result = dict(q=q.copy(),wall=joint['stamp'],base=base.copy(),
+                            motion_s=request['stable']-request['started'],settle_s=now-request['stable'])
                         self.last_settled = result
                         request['result'] = result
                         self.request = None

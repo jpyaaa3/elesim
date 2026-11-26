@@ -18,6 +18,13 @@ def cylinder(center=(.4,.1),r=.05):
         for z in np.linspace(.45,.65,12) for a in np.linspace(-np.pi/2,np.pi/2,60)])
 
 
+def fake_floor_endpoint(free):
+    def evaluate(q,**kwargs):
+        accepted=bool(free(q))
+        return dict(accepted=accepted,reason='fast_admission' if accepted else 'self_margin')
+    return evaluate
+
+
 def test_operator_calibrated_home_is_admitted_without_redefining_the_policy_start():
     from elesim_protocol import SimMappingConfig
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
@@ -91,6 +98,21 @@ def test_more_than_half_circle_coverage_cannot_worsen_position_allowance():
     assert estimates[1].error_m==pytest.approx(.003)
 
 
+@pytest.mark.parametrize('shift',[0.,.008])
+def test_target_reacquisition_reuses_coverage_only_if_fresh_surface_agrees(shift):
+    source=('sim','boot','calib')
+    track=TargetTrack()
+    prior=track.update(cylinder(),stamp=1.,source=source)
+    fresh=np.array([[.4+shift+.05*np.cos(a),.1+.05*np.sin(a),z]
+        for z in np.linspace(.45,.65,12) for a in np.linspace(-.65,.65,60)])
+    standalone=TargetTrack().update(fresh,stamp=2.,source=source)
+    estimate=track.update(fresh,stamp=2.,source=source,reuse_previous=True)
+    assert estimate.stamp==2. and estimate.revision==2
+    assert track.reused_views==(shift==0.)
+    assert estimate.error_m==pytest.approx(prior.error_m if not shift else standalone.error_m)
+    np.testing.assert_allclose(estimate.at_height(.55),[.4+shift,.1,.55],atol=1e-7)
+
+
 def test_base_move_reexpresses_target_instead_of_moving_world_object():
     e=TargetTrack().update(cylinder(),stamp=1.,source=('sim','boot','calib'))
     node=np.eye(4);node[2,3]=.55
@@ -148,6 +170,23 @@ def test_footprint_diagnostics_distinguish_unknown_floor_from_obstacles():
     np.testing.assert_allclose(status['unknown_xy_m'],[[.15,.05]])
     np.testing.assert_allclose(status['blocked_xy_m'],[[.25,.05]])
     assert grid.free=={(0,0)} and not grid.footprint_free([0,0,0],footprint)
+
+
+def test_flat_sim_floor_allows_unseen_floor_but_rejects_obstacles_and_window_exit():
+    grid=LocalMap(.1,max_cells=400,assume_flat_floor=True)
+    assert not grid.footprint_free(np.zeros(3),np.zeros((1,2)))
+    grid.recenter([0,0])
+    footprint=np.zeros((1,2))
+    start=[0,0,0]
+    goal=[.5,0,0]
+    assert grid.footprint_status(goal,footprint)['unknown_cells']==0
+    assert grid.segment_free(start,goal,footprint)
+    assert not grid.free
+    grid.observe(np.array([[.25,.01,.2],[.25,.01,0.]]))
+    assert grid.footprint_status([.25,.01,0],footprint)['blocked_cells']==1
+    assert not grid.segment_free(start,goal,footprint)
+    assert grid.footprint_status([1.5,0,0],footprint)['unknown_cells']==1
+    assert not grid.segment_free(start,[1.5,0,0],footprint)
 
 
 @pytest.mark.parametrize('resolution',[.04,.01])
@@ -230,8 +269,8 @@ def test_fine_local_window_covers_both_ends_of_the_requested_transport_corridor(
     assert not grid.free and not grid.blocked and grid.max_cells==40000
 
 
-@pytest.mark.parametrize('all_blocked',[False,True])
-def test_grasp_floor_requests_never_select_an_observed_obstacle(all_blocked):
+@pytest.mark.parametrize('all_blocked,flat_floor',[(False,False),(True,False),(False,True)])
+def test_grasp_floor_requests_never_select_an_observed_obstacle(all_blocked,flat_floor):
     from elesim_pilot.mobile_manipulation.base_planner import BasePlanner,FloorObservationRequired
     row=dict(xy_mm=[0.,400.],feature='side',root=1)
     model=NS(meta={'home':np.zeros(4)},sample_triangle=lambda n:[row],
@@ -241,10 +280,14 @@ def test_grasp_floor_requests_never_select_an_observed_obstacle(all_blocked):
         return dict(blocked_cells=int(blocked),unknown_cells=int(not blocked))
     def angle_for_test(value):return (value+np.pi)%(2*np.pi)-np.pi
     grid=NS(footprint_free=lambda pose,*a,**kw:np.linalg.norm(pose[:2])<1e-9,
-        footprint_status=status)
+        footprint_status=status,assume_flat_floor=flat_floor)
     planner=BasePlanner(model,grid,np.array([[0.,0.]]),np.eye(4),.3,Settings())
     target=TargetTrack().update(cylinder((.7,.15)),stamp=1.,source=('sim','boot','calib'))
-    if all_blocked:
+    if flat_floor:
+        with pytest.raises(ValueError,match='inside the flat-floor map') as caught:
+            planner.grasp(target,np.zeros(3))
+        assert not isinstance(caught.value,FloorObservationRequired)
+    elif all_blocked:
         with pytest.raises(ValueError,match='no reachable C-band'):
             planner.grasp(target,np.zeros(3))
     else:
@@ -263,6 +306,84 @@ def test_observed_obstacle_at_the_start_cannot_be_cleared_by_floor_views(operati
     with pytest.raises(ValueError,match='observed obstacle'):
         if operation=='grasp':planner.grasp(target,np.zeros(3))
         else:planner.observation(target,np.zeros(3),lambda *a:None)
+
+
+def test_grasp_checks_midpoint_heading_before_trying_detours():
+    from elesim_pilot.mobile_manipulation.base_planner import BasePlanner
+    row=dict(xy_mm=[0.,400.],feature='side',root=1)
+    model=NS(meta={'home':np.zeros(4)},sample_triangle=lambda n:[row],
+        solve_many=lambda points:[row for _ in points])
+    start=np.zeros(3)
+    grid=NS(footprint_free=lambda pose,*a,**kw:True,revision=0,
+        footprint_status=lambda *a,**kw:dict(blocked_cells=0,unknown_cells=0))
+    swept=[]
+    def segment_free(a,b,footprint,*,margin_m):
+        swept.append(margin_m)
+        return abs(b[2]-np.pi/24)<1e-8
+    def detour(*args,**kwargs):
+        pytest.fail('a swept-clear direct midpoint route exists')
+    grid.segment_free=segment_free
+    grid.path=detour
+    planner=BasePlanner(model,grid,np.array([[.1,0.]]),np.eye(4),.3,Settings())
+    target=TargetTrack().update(cylinder((.7,.15)),stamp=1.,source=('sim','boot','calib'))
+    goal=planner.grasp(target,start)
+    assert goal.pose[2]==pytest.approx(np.pi/24)
+    np.testing.assert_array_equal(goal.path,np.stack([start,goal.pose]))
+    assert swept and all(margin==planner.clearance_m for margin in swept)
+
+
+def test_grasp_refines_the_triangle_if_the_coarse_grid_misses_supported_poses():
+    from elesim_pilot.mobile_manipulation.base_planner import BasePlanner
+    sampled=[]
+    def sample(resolution):
+        sampled.append(resolution)
+        return [dict(xy_mm=[-50.,300. if resolution==20 else 425.])]
+    def solve(points):
+        return [dict(xy_mm=p.tolist(),feature='side',root=1) if p[1]>=400. else None for p in points]
+    model=NS(meta={'home':np.zeros(4)},sample_triangle=sample,solve_many=solve)
+    grid=LocalMap(.04,assume_flat_floor=True);grid.recenter([0.,0.])
+    planner=BasePlanner(model,grid,np.array([[.1,0.]]),np.eye(4),.3,Settings())
+    target=TargetTrack().update(cylinder((.7,.15)),stamp=1.,source=('sim','boot','calib'))
+    goal=planner.grasp(target,np.zeros(3))
+    assert sampled==[20,60] and planner.last_grasp_report['triangle_resolution']==60
+    assert goal.report['xy_mm']==pytest.approx([-50.,425.])
+
+
+def test_detour_requires_an_exact_certified_connection_to_the_goal():
+    grid=LocalMap(.02,max_cells=400,assume_flat_floor=True)
+    grid.recenter([.1,0.])
+    start=np.array([.01,.01,0.]);goal=np.array([.17,.01,.2]);foot=np.array([[0.,0.]])
+    grid.blocked.add(grid.cell([.09,.01]))
+    np.testing.assert_allclose(grid.first_unsafe_pose(start,goal,foot)[:2],[.08,.01])
+    path=grid.path(start,goal,foot)
+    assert len(path)>2
+    np.testing.assert_array_equal(path[-1],goal)
+    assert all(grid.segment_free(a,b,foot) for a,b in zip(path,path[1:]))
+    with pytest.raises(InterruptedError,match='cancelled'):
+        grid.path(start,goal,foot,cancelled=lambda:True)
+
+
+def test_shared_grasp_translation_edges_preserve_detours_and_reuse_checks(monkeypatch):
+    grid=LocalMap(.02,max_cells=400,assume_flat_floor=True)
+    grid.recenter([.1,0.])
+    grid.blocked.add(grid.cell([.09,.01]))
+    start=np.array([.01,.01,0.]);foot=np.array([[0.,0.]])
+    goals=([.17,.01,.2],[.18,.014,-.1])
+    baseline=[grid.path(start,goal,foot) for goal in goals]
+    original=grid._first_unsafe_pose
+    calls=[]
+    def counted(*args):
+        calls.append(1)
+        return original(*args)
+    monkeypatch.setattr(grid,'_first_unsafe_pose',counted)
+    for goal in goals:
+        grid.path(start,goal,foot)
+    uncached=len(calls)
+    calls.clear()
+    edges={}
+    for goal,expected in zip(goals,baseline):
+        np.testing.assert_array_equal(grid.path(start,goal,foot,_translation_edges=edges),expected)
+    assert 0 < len(calls) < uncached
 
 
 def test_path_margin_requires_measured_room_for_small_tracking_errors():
@@ -316,6 +437,129 @@ def test_floor_request_targets_missing_tracking_room_without_creating_free_cells
     assert ports.grid.free==before
 
 
+def test_floor_candidate_audit_records_rejections_and_refines_before_selecting(monkeypatch,tmp_path,capsys):
+    import json
+    from scipy.stats import qmc
+    from elesim_pilot.mobile_manipulation import runtime
+    from elesim_pilot.robot.arm import joint_path
+    monkeypatch.setattr(qmc,'Halton',lambda *a,**k:NS(random=lambda n:np.array([[x,0,0,0] for x in [0,.05,.1]])))
+    class CameraModel:
+        def camera_pose(self,q):
+            pose=np.diag([1.,-1.,-1.,1.]);pose[:3,3]=[.45+q[0],0,.5];return pose
+    monkeypatch.setattr(runtime,'ArmCameraModel',lambda *a,**k:CameraModel())
+    ports=runtime.SimPorts.__new__(runtime.SimPorts)
+    ports.arm=NS(bounds=np.array([[0.,1.]]*4),uncertainty=np.array([.001,.015,.015,.015]))
+    ports.scan=NS(model_dir=tmp_path/'assembly',hand_eye=tmp_path/'eye.json',_job_id='test-job')
+    ports.service=NS(_ik_context_for_host=lambda h:dict(base_world_T=np.eye(4)))
+    ports.connection=NS(state_sink=NS(get_state=lambda:None));ports.route=lambda:('sim','boot','lease')
+    ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=np.zeros(4)),pose=np.zeros(3)))
+    ports.grid=LocalMap(.1);ports.mapping_views=[];ports._summary={};ports.generation=0;ports.stopped=False;ports.history=[]
+    refinement_calls=[]
+    def endpoint(q,*,refine=False,**kwargs):
+        if q[0]<.01:
+            if refine:refinement_calls.append(q.copy())
+            return dict(accepted=refine,reason='self_box_certified' if refine else 'self_margin',
+                        self_fast_accepted=False,environment_margin_m=.1,
+                        refinement=dict(accepted=True,reason='certified') if refine else None)
+        if q[0]<.08:
+            return dict(accepted=False,reason='observed_surface_margin',self_fast_accepted=True,
+                        environment_margin_m=-.01,environment_link='node7')
+        return dict(accepted=True,reason='fast_admission',self_fast_accepted=True,environment_margin_m=.1)
+    ports.collision=NS(base=None,floor_endpoint=endpoint,certify_segment=lambda a,b:dict(accepted=False))
+    def prepare(qs):
+        if qs[-1][0]>.08:raise runtime.ArmPathBlocked('observed_surface_collision_on_path')
+        return [np.zeros(4),*qs]
+    ports._arm_prepare=prepare
+    def blocked_return(*args,**kwargs):raise runtime.ArmPathBlocked('detour blocked')
+    ports._return_prepare=blocked_return
+    monkeypatch.setattr(joint_path,'connect_joint_path',lambda *a,**k:
+        (None,dict(status='budget_exhausted',elapsed_s=0.,edge_checks=0)))
+    path=ports._map_search_prepare(1)
+    assert path[-1][0]==pytest.approx(0.)
+    lines=capsys.readouterr().out.splitlines()
+    searches=[json.loads(line.split(' ',1)[1]) for line in lines if line.startswith('MOBILE_FLOOR_SEARCH ')]
+    assert len(searches)==1 and searches[0]['candidates']==3
+    assert len(searches[0]['unknown_xy_m'])==searches[0]['unknown_probes']
+    records=[json.loads(line.split(' ',1)[1]) for line in lines
+             if line.startswith('MOBILE_FLOOR_CANDIDATE ')]
+    fast={r['candidate_index']:r for r in records if r['stage']=='fast'}
+    refined=[r for r in records if r['stage']=='subdivision']
+    assert len(fast)==3 and set(fast)=={0,1,2}
+    assert refined[0]['candidate_index']==0 and refined[0]['outcome']=='selected_direct'
+    assert refined[0]['endpoint']['refinement']['reason']=='certified'
+    assert len(refinement_calls)==2  # recheck against the freshly measured base
+    assert fast[1]['endpoint']['reason']=='observed_surface_margin'
+    assert fast[2]['outcome']=='rejected_direct_path'
+    assert 'observed_surface_collision_on_path' in fast[2]['path_reason']
+
+
+def test_floor_fast_detour_precedes_refining_rejected_candidates(monkeypatch,tmp_path):
+    from scipy.stats import qmc
+    from elesim_pilot.mobile_manipulation import runtime
+    monkeypatch.setattr(qmc,'Halton',lambda *a,**k:NS(random=lambda n:np.array([[0.,0,0,0],[.1,0,0,0]])))
+    class CameraModel:
+        def camera_pose(self,q):
+            pose=np.diag([1.,-1.,-1.,1.]);pose[:3,3]=[.45+q[0],0,.5];return pose
+    monkeypatch.setattr(runtime,'ArmCameraModel',lambda *a,**k:CameraModel())
+    ports=runtime.SimPorts.__new__(runtime.SimPorts)
+    ports.arm=NS(bounds=np.array([[0.,1.]]*4),uncertainty=np.array([.001,.015,.015,.015]))
+    ports.scan=NS(model_dir=tmp_path/'assembly',hand_eye=tmp_path/'eye.json')
+    ports.service=NS(_ik_context_for_host=lambda h:dict(base_world_T=np.eye(4)))
+    ports.connection=NS(state_sink=NS(get_state=lambda:None));ports.route=lambda:('sim','boot','lease')
+    ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=np.zeros(4)),pose=np.zeros(3)))
+    ports.grid=LocalMap(.1);ports.mapping_views=[];ports._summary={};ports.generation=0;ports.stopped=False
+    refinements=[]
+    def endpoint(q,*,refine=False,**kwargs):
+        if q[0]<.05:
+            if refine:refinements.append(q.copy())
+            return dict(accepted=refine,reason='self_box_certified' if refine else 'self_margin')
+        return dict(accepted=True,reason='fast_admission')
+    ports.collision=NS(base=None,floor_endpoint=endpoint)
+    def blocked_direct(qs):raise runtime.ArmPathBlocked('direct path blocked')
+    ports._arm_prepare=blocked_direct
+    def return_path(goal,*,use_history=True):
+        ports._summary['arm_return']=dict(strategy='retract_transform_extend')
+        return [np.zeros(4),goal.copy()]
+    ports._return_prepare=return_path
+    path=ports._map_search_prepare(1)
+    assert path[-1][0]==pytest.approx(.1)
+    assert not refinements
+    assert ports._summary['floor_search']['path_strategy']=='retract_transform_extend'
+
+
+def test_floor_candidate_losing_its_live_reserve_is_not_selected(monkeypatch,tmp_path,capsys):
+    import json
+    from scipy.stats import qmc
+    from elesim_pilot.mobile_manipulation import runtime
+    monkeypatch.setattr(qmc,'Halton',lambda *a,**k:NS(random=lambda n:np.array([[0.,0,0,0],[.05,0,0,0]])))
+    class CameraModel:
+        def camera_pose(self,q):
+            pose=np.diag([1.,-1.,-1.,1.]);pose[:3,3]=[.45+q[0],0,.5];return pose
+    monkeypatch.setattr(runtime,'ArmCameraModel',lambda *a,**k:CameraModel())
+    ports=runtime.SimPorts.__new__(runtime.SimPorts)
+    ports.arm=NS(bounds=np.array([[0.,1.]]*4),uncertainty=np.array([.001,.015,.015,.015]))
+    ports.scan=NS(model_dir=tmp_path/'assembly',hand_eye=tmp_path/'eye.json',_job_id='test-job')
+    ports.service=NS(_ik_context_for_host=lambda h:dict(base_world_T=np.eye(4)))
+    ports.connection=NS(state_sink=NS(get_state=lambda:None));ports.route=lambda:('sim','boot','lease')
+    ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=np.zeros(4)),pose=np.zeros(3)))
+    ports.grid=LocalMap(.1);ports.mapping_views=[];ports._summary={};ports.generation=0;ports.stopped=False
+    calls={0:0,1:0}
+    def endpoint(q,*,refine=False,**kwargs):
+        i=int(q[0]>.01)
+        if not refine:return dict(accepted=False,reason='self_margin')
+        calls[i]+=1
+        if i==0 and calls[i]==2:return dict(accepted=False,reason='observed_surface_margin')
+        return dict(accepted=True,reason='self_box_certified')
+    ports.collision=NS(base=None,floor_endpoint=endpoint)
+    ports._arm_prepare=lambda qs:[np.zeros(4),*qs]
+    path=ports._map_search_prepare(1)
+    assert path[-1][0]==pytest.approx(.05)
+    records=[json.loads(line.split(' ',1)[1]) for line in capsys.readouterr().out.splitlines()
+             if line.startswith('MOBILE_FLOOR_CANDIDATE ')]
+    assert any(r['candidate_index']==0 and r['stage']=='live_recheck' and
+               r['endpoint']['reason']=='observed_surface_margin' for r in records)
+
+
 @pytest.mark.parametrize('invalid_first',[False,True])
 def test_floor_looks_choose_a_new_camera_view_after_an_unproductive_capture(monkeypatch,tmp_path,invalid_first):
     from scipy.stats import qmc
@@ -331,7 +575,8 @@ def test_floor_looks_choose_a_new_camera_view_after_an_unproductive_capture(monk
     ports.connection=NS(state_sink=NS(get_state=lambda:None));ports.route=lambda:('sim','boot','lease')
     ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=np.zeros(4)),pose=np.zeros(3)))
     ports.grid=LocalMap(.1);ports.mapping_views=[];ports._summary={};ports._arm_prepare=lambda qs:[np.zeros(4),*qs]
-    ports.collision=NS(base=None,configuration_free=lambda q:not invalid_first or q[0]>0)
+    free=lambda q:not invalid_first or q[0]>0
+    ports.collision=NS(base=None,configuration_free=free,floor_endpoint=fake_floor_endpoint(free))
     first=ports._map_search_prepare(1)[-1]
     if invalid_first:
         assert first[0]>0 and ports._summary['floor_search']['arrival_rejections']>0
@@ -353,12 +598,12 @@ def test_floor_search_reuses_cached_views_and_aims_at_missing_goal_cells(monkeyp
     ports.service=NS(_ik_context_for_host=lambda h:dict(base_world_T=np.eye(4)))
     ports.connection=NS(state_sink=NS(get_state=lambda:None));ports.route=lambda:('sim','boot','lease')
     ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=np.zeros(4)),pose=np.zeros(3)))
-    ports.camera_q=np.array([[0.,0,0,0],[.2,.15,0,0]])
+    ports.camera_q=np.array([[.23,.14,0,0],[.21,.14,0,0]])
     ports.camera_cache=np.array([model.camera_pose(q) for q in ports.camera_q])
     ports.mapping_goal_pose=np.zeros(3);ports.footprint=np.array([[.65,.15]])
     ports.mapping_intrinsics=NS(fx=500.,fy=500.,cx=50.,cy=50.,width=100,height=100)
-    ports.collision=NS(base=None,configuration_free=lambda q:True)
-    ports.grid=LocalMap(.1);ports.mapping_views=[];ports._summary={}
+    ports.collision=NS(base=None,configuration_free=lambda q:True,floor_endpoint=fake_floor_endpoint(lambda q:True))
+    ports.grid=LocalMap(.04);ports.mapping_views=[];ports._summary={}
     ports._arm_prepare=lambda qs:[np.zeros(4),*qs]
     result=ports._map_search_prepare(1)
     np.testing.assert_allclose(result[-1],ports.camera_q[1])
@@ -390,7 +635,8 @@ def test_floor_search_checks_direct_candidates_before_certified_history_detours(
         clear_history=(np.array_equal(a,b) or (np.array_equal(a,current) and np.array_equal(b,home))
             or (np.array_equal(a,home) and b[1]==0.))
         return dict(accepted=clear_direct or (route=='history' and clear_history),reason='observed_surface_collision_on_path')
-    ports.collision=NS(base=None,configuration_free=lambda q:route!='refined',certify_segment=certify)
+    free=lambda q:route!='refined'
+    ports.collision=NS(base=None,configuration_free=free,floor_endpoint=fake_floor_endpoint(free),certify_segment=certify)
     refined_calls=[]
     if route=='refined':
         def refine(current,probes,model,seeds):
@@ -443,7 +689,7 @@ def test_refined_floor_goal_still_requires_a_live_path_reserve_and_view(monkeypa
     p.collision=NS(base=np.eye(4),configuration_margins=margins,
         configuration_free=lambda q:case!='lost_reserve')
     p.mapping_intrinsics=NS(fx=500.,fy=500.,cx=320.,cy=240.,width=640,height=480)
-    p.mapping_views=[];p.generation=0;p.stopped=False;p._summary={'floor_search':{}}
+    p.mapping_views=[];p.generation=0;p.stopped=False;p._summary={'floor_search':{}};p.grid=LocalMap(.01)
     p.scan=NS(model_dir=tmp_path/'assembly',hand_eye=tmp_path/'eye.json')
     def camera_model(*a,base_world_transform,**kw):
         pose=np.diag([1.,-1.,-1.,1.]);pose[:3,3]=[.45,0.,.5]
@@ -519,6 +765,23 @@ class Ports:
         return {}
 
 
+def test_general_reconstruction_owns_scan_motion_and_ends_at_the_mesh():
+    p=Ports()
+    preflights=[]
+    p.preflight=lambda target,**kwargs:preflights.append((target,kwargs))
+    p.scan=NS(status=lambda:dict(job_id='object-scan'))
+    p.poll=lambda op:dict(reconstruction_complete=True)
+    c=Coordinator(p,clock=lambda:0.)
+    assert c.start_reconstruction('selected',6)['phase']=='prepare_scan'
+    assert preflights==[('selected',dict(reconstruction_views=6))]
+    c.tick()
+    c.ownership.require(c.grant,p.identity,'base')
+    c.guard_operator('service_call','cancel_object_scan')
+    c.tick()
+    assert c.phase=='completed' and p.calls==['prepare_scan','scan']
+    assert c.ownership.session is None
+
+
 @pytest.mark.parametrize('policy',['see','information'])
 def test_parent_cycle_uses_the_selected_observation_planner_and_is_truthful(policy):
     p=Ports();c=Coordinator(p,settings=Settings(scan_view_policy=policy),clock=lambda:0.)
@@ -558,7 +821,8 @@ def test_scan_handoff_uses_registered_observations_with_capture_age(tmp_path,vie
     ports.scan_source=('sim','boot','calib');ports.track=TargetTrack();ports.target_id='target'
     ports.stopped=False;ports.history=[];ports.last_frame_seq=1;ports.clock=lambda:100.
     ports.feedback=NS(snapshot=lambda _:dict(joint=dict(received=100.,stamp=200.),pose=np.zeros(3)))
-    op=dict(grant=NS(route=('sim','boot','lease')),mapped_scan_views=mapped)
+    capture_pose=np.array([.06,-.02,.1])
+    op=dict(grant=NS(route=('sim','boot','lease')),mapped_scan_views=mapped,capture_bases={2:capture_pose})
     ports.operation=op
     np.savez(tmp_path/'target.npz',observed=cylinder(),predicted=np.full((60,3),99.))
     status=dict(accepted_views=views,view_policy='see',stop_reason='task_observation_ready',
@@ -570,6 +834,7 @@ def test_scan_handoff_uses_registered_observations_with_capture_age(tmp_path,vie
     if views==2:
         assert ports.track.estimate.diameter==pytest.approx(.1)
         assert ports.track.estimate.stamp==100.-lag
+        np.testing.assert_array_equal(ports.last_observation_base,capture_pose)
 
 
 def test_search_after_reconstruction_resumes_post_scan_acquisition_instead_of_restarting_scan():
@@ -672,10 +937,11 @@ def test_continuing_floor_views_keeps_the_same_budget_and_cannot_start_blind_mot
     assert ('move_observation' if acquisition=='acquire' else 'move_grasp') not in ports.calls
 
 
-@pytest.mark.parametrize('status',['unknown','free','blocked'])
+@pytest.mark.parametrize('status',['unknown','free','blocked','outside_flat_map'])
 def test_missing_target_can_continue_only_a_real_unblocked_pending_floor_request(status):
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
-    p=SimPorts.__new__(SimPorts);p.grid=LocalMap(.01);p.footprint=np.array([[.005,.005]])
+    p=SimPorts.__new__(SimPorts);p.grid=LocalMap(.01,assume_flat_floor=status=='outside_flat_map')
+    p.footprint=np.array([[.005,.005]])
     p.mapping_goal_pose=np.zeros(3);p.mapping_margin_m=0.;p._summary={}
     p.track=NS(estimate=NS(stamp=1.))
     if status=='free':p.grid.observe(np.array([[.005,.005,0.]]))
@@ -722,6 +988,18 @@ def test_motion_grant_revocation_fences_old_children():
     o=Ownership();r=('sim','boot','lease');o.acquire(r);g=o.grant('scan',{'arm'})
     o.release();o.acquire(r)
     with pytest.raises(RuntimeError):o.require(g,r,'arm')
+
+
+def test_parent_cancel_intent_delivers_one_stop_and_preserves_terminal_result():
+    ports=Ports();coordinator=Coordinator(ports,clock=lambda:0.)
+    coordinator.start(coordinator.plan()['plan_id'])
+    coordinator.guard_operator('service_call','cancel_mobile_manipulation')
+    assert coordinator.active and not ports.stops
+    coordinator.cancel()
+    coordinator.cancel()
+    assert coordinator.phase=='cancelled' and ports.stops==['operator_cancelled']
+    coordinator.phase='completed'
+    assert coordinator.cancel()['phase']=='completed' and len(ports.stops)==1
 
 
 def test_parent_stop_delivery_failure_still_fences_the_old_task():
@@ -784,6 +1062,36 @@ def test_two_same_named_child_stages_cannot_reuse_a_finished_grant():
     with pytest.raises(RuntimeError):o.require(old,route,'arm')
 
 
+def test_mobile_waits_for_scan_cleanup_before_handoff_and_retry():
+    from concurrent.futures import Future
+    from elesim_pilot.mobile_manipulation.runtime import SimPorts
+
+    now=[0.]
+    ports=SimPorts.__new__(SimPorts)
+    ports.reconstruction_only=False
+    ports.clock=lambda:now[0]
+    ports.route=lambda:('sim','boot','lease')
+    q=np.zeros(4)
+    ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=q)))
+    status=dict(active=False,phase='completed',job_id='job')
+    ports.scan=NS(status=lambda:status,finalizing=True)
+    future=Future();future.set_result(dict(quality_ok=False))
+    submitted=[]
+    def submit(*args):
+        submitted.append(args)
+        return future
+    ports.pool=NS(submit=submit)
+    op=dict(phase='scan',started=0.,grant=None,ownership=None,scan_job_id='job')
+    ports.operation=op
+    assert ports.poll(op) is None and not submitted
+    now[0]=11.
+    with pytest.raises(RuntimeError,match='did not release its worker'):
+        ports.poll(op)
+    ports.scan.finalizing=False
+    assert ports.poll(op) is None and len(submitted)==1
+    assert ports.poll(op)==dict(quality_ok=False)
+
+
 def test_grasp_arrival_charges_yaw_error_at_object_distance():
     now=[0.];settings=Settings();executor=BaseExecutor(settings,lambda:now[0])
     goal=BaseGoal(np.zeros(3),np.array([[0.,0.,0.]]),np.zeros(4),dict(kind='grasp',target_reach_m=.5))
@@ -792,6 +1100,107 @@ def test_grasp_arrival_charges_yaw_error_at_object_distance():
     # 0.5 m away by 5 mm, larger than this task's 3 mm arrival allowance.
     _,done=executor.step([0,0,.01],0,0,lambda *a:True,posture_ready=True);assert not done
     now[0]=1.;_,done=executor.step([0,0,.01],0,0,lambda *a:True,posture_ready=True);assert not done
+
+
+def test_grasp_parking_brakes_then_trims_and_waits_for_held_arrival():
+    now=[0.]
+    executor=BaseExecutor(Settings(),lambda:now[0])
+    # Exercise a non-world-X final approach.
+    goal=BaseGoal(np.array([0.,.228,np.pi/2]),np.array([[0.,0.,np.pi/2],[0.,.228,np.pi/2]]),
+        np.zeros(4),dict(kind='grasp',target_reach_m=.48))
+    executor.start(goal,goal.path[0],1)
+    clear=lambda *a:True
+    def step(y,speed=0.,standing=True,check=clear):
+        return executor.step([0.,y,np.pi/2],speed,0.,check,posture_ready=standing)
+    assert step(0.)[0][0]==pytest.approx(.08)
+    assert not step(.197,.08,False)[0].any()
+    assert executor.stage=='braking'
+    assert not step(.190,.02,True)[0].any()
+    with pytest.raises(RuntimeError,match='path'):
+        step(.190,check=lambda *a:False)
+    assert step(.190)[0][0]==pytest.approx(.025)
+    velocity, done = step(.190,standing=False)
+    assert not velocity.any() and not done and executor.stage == 'braking'
+    assert not step(.227)[1]
+    now[0]=.51
+    assert step(.227)[1]
+
+
+def test_parking_repositions_once_when_stopped_outside_planted_trim_reach():
+    executor=BaseExecutor(Settings(),lambda:0.)
+    path=np.array([[0.,0.,0.],[.4,0.,0.]])
+    goal=BaseGoal(path[-1],path,np.zeros(4),dict(kind='grasp',target_reach_m=.48))
+    executor.start(goal,path[0],1)
+    def step(pose,speed=0.,standing=True,clear=lambda *a:True):
+        return executor.step(pose,speed,0.,clear,posture_ready=standing)
+    stopped_pose=[.37,-.06,0.]
+    step([.37,0.,0.],.1,False)
+    with pytest.raises(RuntimeError,match='free after braking'):
+        step(stopped_pose,clear=lambda *a:False)
+    assert not step(stopped_pose)[0].any()
+    assert executor.stage=='reposition'
+    velocity,done=step(stopped_pose)
+    assert not done and np.linalg.norm(velocity[:2])>=.055-1e-9 and velocity[1]>0
+    step([.395,-.01,0.],.1,False)
+    with pytest.raises(RuntimeError,match='outside planted trim reach'):
+        step(stopped_pose)
+
+
+def test_grasp_parking_brakes_for_blocked_measured_continuation():
+    executor=BaseExecutor(Settings(),lambda:0.)
+    path=np.array([[0.,0.,0.],[.4,0.,0.]])
+    goal=BaseGoal(path[-1],path,np.zeros(4),dict(kind='grasp',target_reach_m=.48))
+    executor.start(goal,path[0],1)
+    def clear(a,b):
+        return abs(b[1])<.02
+    velocity,done=executor.step([.27,0,0],.2,0.,clear,posture_ready=False,
+                                body_velocity=[.1,.15,0.])
+    assert not velocity.any() and not done and executor.stage=='braking'
+
+
+def test_a_short_parking_correction_keeps_walking_past_the_coarse_brake_radius():
+    executor=BaseExecutor(Settings(),lambda:0.)
+    path=np.array([[0.,0.,0.],[.4,0.,0.]])
+    goal=BaseGoal(path[-1],path,np.zeros(4),dict(kind='grasp',target_reach_m=.48))
+    executor.start(goal,path[0],1)
+    would_walk=lambda pose,stand:executor.step(pose,.05 if not stand else 0.,0.,
+        lambda *a:True,posture_ready=stand,body_velocity=[.05 if not stand else 0.,0.,0.])[0]
+    assert not would_walk([.366,0,0],False).any()
+    assert not would_walk([.343,0,0],True).any()
+    assert executor.stage=='reposition'
+    assert would_walk([.366,0,0],False)[0]>=.055
+    assert not would_walk([.383,0,0],False).any()
+    assert executor.stage=='braking'
+
+
+def test_approach_steers_back_into_trim_reach_as_cross_track_error_grows():
+    executor=BaseExecutor(Settings(),lambda:0.)
+    path=np.array([[0.,0.,np.pi/2],[0.,.4,np.pi/2]])
+    goal=BaseGoal(path[-1],path,np.zeros(4),dict(kind='grasp',target_reach_m=.48))
+    executor.start(goal,path[0],1)
+    def command(body_velocity):
+        return executor.step([.034,.354,np.pi/2],np.linalg.norm(body_velocity),0.,
+            lambda *a:True,posture_ready=False,body_velocity=body_velocity)[0]
+    standing_side=command([.03,0.,0.])
+    drifting_out=command([.03,-.05,0.])
+    coming_back=command([.03,.05,0.])
+    assert drifting_out[1]>standing_side[1]>coming_back[1]>.025
+    assert 0.<drifting_out[0] and np.linalg.norm(drifting_out[:2])<=.08+1e-9
+
+
+@pytest.mark.parametrize('body_velocity,brakes', [
+    ([.15,0.,0.],True), ([0.,.15,0.],False), ([-.15,0.,0.],False),
+])
+def test_grasp_parking_uses_the_velocity_projected_along_the_approach(body_velocity,brakes):
+    executor=BaseExecutor(Settings(),lambda:0.)
+    path=np.array([[0.,0.,np.pi/2],[0.,.4,np.pi/2]])
+    goal=BaseGoal(path[-1],path,np.zeros(4),dict(kind='grasp',target_reach_m=.48))
+    executor.start(goal,path[0],1)
+    velocity,done=executor.step([0.,.36,np.pi/2],.15,0.,lambda *a:True,
+                                posture_ready=False,body_velocity=body_velocity)
+    assert not done
+    assert (executor.stage=='braking')==brakes
+    assert (velocity[0]==0.)==brakes
 
 
 def test_combined_motion_requires_both_child_channels_before_sending():
@@ -849,14 +1258,16 @@ def test_timed_stop_sends_one_exclusive_cancel_without_overwriting_it(send_fails
 
 def test_completed_commands_with_stale_success_evidence_remain_unverified():
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
-    ports=SimPorts.__new__(SimPorts);ports.clock=lambda:0.;ports.generation=0
-    ports.hug_execution_id='path';ports.hug_final_tick=2000
-    ports._latest={'manipulation_evaluation':dict(id='path',tick=1999,success=True)}
-    owner=Ownership();owner.acquire(('sim','boot','lease'));grant=owner.grant('verify',{'arm'})
-    op=ports.begin('verify',grant,owner)
-    assert not op['result']['verified'] and not op['result']['evaluated_failure']
+    ports=SimPorts.__new__(SimPorts);ports._summary={}
+    ports._check_hug_body=lambda *a:None
+    ports._latest=dict(timed_arm=dict(id='path',state='completed',tick=2000),
+        manipulation_evaluation=dict(id='path',tick=1999,success=True,hold_s=5.))
+    op=dict(timed_id='path',final_tick=2000)
+    assert ports._poll_hug(op,None,0.) is None
+    result=ports._poll_hug(op,None,1.1)
+    assert not result['verified'] and not result['evaluated_failure']
     ports._latest['manipulation_evaluation'].update(tick=2000)
-    assert ports.begin('verify',grant,owner)['result']['verified']
+    assert ports._poll_hug(op,None,1.1)['verified']
 
 
 @pytest.mark.parametrize('stale',[False,True])
@@ -873,7 +1284,7 @@ def test_early_hold_completion_requires_fresh_evidence_and_reserved_drift(stale,
     target=NS(origin=np.array([.5,.1,.5]),axis=np.array([0.,0.,1.]))
     op=dict(phase='hug',started=0.,grant=None,ownership=None,body_frame=np.eye(4),timed_id='path',
         target=target,solver_xy=np.array([-100.,644.5]))
-    ports.operation=op;ports.hug_evaluation_tick=2000
+    ports.operation=op
     ports._latest=dict(timed_arm=dict(id='path',state='executing',tick=1015),
         manipulation_evaluation=dict(id='path',tick=1014 if stale else 1015,success=True,hold_s=5.))
     sent=[];ports._send=lambda *a,**kw:sent.append(kw)
@@ -883,10 +1294,27 @@ def test_early_hold_completion_requires_fresh_evidence_and_reserved_drift(stale,
         return
     result=ports.poll(op)
     if stale:
-        assert result is None and not sent and ports.hug_evaluation_tick==2000
+        assert result is None and not sent and 'verified_hold' not in op
     else:
-        assert result=={} and ports.hug_evaluation_tick==1015
+        assert result is None and op['verified_hold']['tick']==1015
         assert sent==[dict(timed_arm=dict(id='path',operation='cancel'))]
+        ports._latest['timed_arm'].update(state='cancelled',reason='operator_cancelled')
+        assert ports.poll(op)['verified']
+
+
+def test_timed_start_does_not_send_a_keepalive_before_acknowledgement():
+    from elesim_pilot.mobile_manipulation.runtime import SimPorts
+    ports=SimPorts.__new__(SimPorts);ports._check_hug_body=lambda *a:None
+    ports.last_send=10.;ports.clock=lambda:10.3
+    ports._latest=dict(timed_arm=dict(id='older',state='completed',tick=100))
+    sent=[];ports._send=lambda *a,**kw:sent.append(kw)
+    op=dict(timed_id='current',sent_at=10.,grant=None,ownership=None)
+    assert ports._poll_hug(op,None,10.2) is None and not sent
+    with pytest.raises(RuntimeError,match='start was not acknowledged'):
+        ports._poll_hug(op,None,11.1)
+    ports._latest['timed_arm'].update(id='current',state='pending',tick=0)
+    assert ports._poll_hug(op,None,10.3) is None
+    assert sent==[dict(timed_arm=dict(id='current',operation='keepalive'))]
 
 
 def test_floor_witnesses_keep_one_measured_point_per_cell_with_a_hard_budget():
@@ -959,6 +1387,7 @@ def test_floor_witnesses_preserve_the_first_valid_pixel_and_cell_order(empty):
 def test_floor_pixels_survive_cloud_thinning_without_inventing_free_space(
         tmp_path,monkeypatch,depth_mm,exclusion,expected_free):
     from elesim_pilot.mobile_manipulation import runtime
+    from elesim_pilot.reconstruction.scan_collision import ScanCollision
     from elesim_pilot.vision.partial_cloud import SensorObservation,VoxelCloud
     from elesim_pilot.vision.perception.depth_pose import CameraIntrinsics
     depth=np.full((480,640),2000,np.uint16)
@@ -977,8 +1406,10 @@ def test_floor_pixels_survive_cloud_thinning_without_inventing_free_space(
     center=floor if exclusion=='arm' else np.array([9.,9.,9.])
     ports.collision=NS(base=np.eye(4),cloud=VoxelCloud(voxel_m=.01,max_voxels=10000),
         _centers=lambda q:np.array([center]),_radii=np.array([.02]),tree=None)
+    ports.collision.add_observed=lambda points:ScanCollision.add_observed(ports.collision,points)
     body=np.r_[floor[:2],.3] if exclusion=='body' else np.array([0.,0.,.3])
-    ports.feedback=NS(snapshot=lambda *a:dict(base=dict(pos=body,rpy=np.zeros(3))))
+    ports.arm_in_body=np.eye(4);ports.arm_in_body[:3,3]=-body
+    ports.feedback=NS(snapshot=lambda *a:pytest.fail('map exclusion must use the capture pose'))
     ports.route=lambda:('sim','boot','lease');ports.generation=0;ports.stopped=False
     ports.grid=LocalMap();ports.track=NS(estimate=None);ports.target_id='target';ports._summary={}
     if exclusion=='occupied':ports.grid.blocked.add(ports.grid.cell(floor))
@@ -987,7 +1418,8 @@ def test_floor_pixels_survive_cloud_thinning_without_inventing_free_space(
 
 
 def test_identified_target_survives_the_broad_robot_body_mask(tmp_path,monkeypatch):
-    from elesim_pilot.mobile_manipulation import runtime
+    from elesim_pilot.mobile_manipulation import local_map, runtime
+    from elesim_pilot.reconstruction.scan_collision import ScanCollision
     from elesim_pilot.vision.partial_cloud import VoxelCloud
     ports=runtime.SimPorts.__new__(runtime.SimPorts)
     cloud=np.array([[.34+.05*np.cos(a),.1+.05*np.sin(a),.5] for a in np.linspace(0,2*np.pi,80)])
@@ -996,11 +1428,14 @@ def test_identified_target_survives_the_broad_robot_body_mask(tmp_path,monkeypat
     ports._capture=lambda:(NS(sensor=sensor),np.eye(4),np.eye(4))
     path=tmp_path/'models.yaml';path.write_text('models:\n  segmenter: {}\n')
     ports.scan=NS(models_path=path);ports.scan_source=('sim','boot','calib')
-    segmenter=NS(implementation=NS(segment=lambda *a:[NS(mask=np.ones((8,10),bool))]))
+    segmenter=NS(implementation=NS(segment=lambda *a:[NS(object_id='target',mask=np.ones((8,10),bool))]))
     monkeypatch.setattr(runtime,'load_model',lambda *a:segmenter)
     monkeypatch.setattr(runtime,'reconstruct_view',lambda *a,**kw:NS(points_before=cloud.copy()))
+    monkeypatch.setattr(local_map,'reconstruct_view',runtime.reconstruct_view)
     ports.collision=NS(base=np.eye(4),cloud=VoxelCloud(voxel_m=.01,max_voxels=1000),
         _centers=lambda q:np.array([[9.,9.,9.]]),_radii=np.array([.01]),tree=None)
+    ports.collision.add_observed=lambda points:ScanCollision.add_observed(ports.collision,points)
+    ports.arm_in_body=np.eye(4);ports.arm_in_body[2,3]=-.3
     ports.feedback=NS(snapshot=lambda *a:dict(base=dict(pos=np.array([0.,0.,.3]),rpy=np.zeros(3)),
         pose=np.zeros(3),joint=dict(received=10.,stamp=10.)))
     ports.route=lambda:('sim','boot','lease');ports.clock=lambda:10.;ports.generation=0;ports.stopped=False
@@ -1217,3 +1652,41 @@ def test_scan_floor_view_count_and_parent_cancel_share_status_without_collision(
     assert result['phase']=='cancelled' and not result['active']
     assert result['mapping_attempts']==2 and result['active_scan_floor_views']==2
     assert ports.stops==['test_cancel'] and coordinator.ownership.session is None
+
+@pytest.mark.parametrize('remaining,goal,allowed',[(1,[0.,0.],True),(2,[0.,0.],False),(1,[1.,0.],False)])
+def test_mapping_extension_requires_measured_same_goal_progress(remaining,goal,allowed):
+    p=Ports();c=Coordinator(p,settings=Settings(search_limit=2),clock=lambda:0.)
+    c.mapping_attempts=2;c._mapping_progress=((0.,0.),2)
+    p.summary=lambda:dict(map_goal=dict(unknown_cells=remaining),mapping_goal_xy=goal)
+    c._begin=lambda *a,**kw:None
+    if allowed:
+        c._request_mapping('post_scan_acquire')
+        assert c.mapping_attempts==3
+        c.mapping_attempts=4;c._mapping_progress=((0.,0.),5)
+    with pytest.raises(RuntimeError,match='no_observed_free_grasp_path'):
+        c._request_mapping('post_scan_acquire')
+    assert c.mapping_attempts==(4 if allowed else 2)
+
+
+def test_floor_reservation_extension_requires_progress_and_has_absolute_cap():
+    from elesim_pilot.mobile_manipulation.runtime import SimPorts
+    p=SimPorts.__new__(SimPorts);p.s=Settings(search_limit=2);p.floor_attempts=0;p._summary={}
+    p.grid=LocalMap()
+    for n in (6,4,2,1):
+        p._summary.update(map_goal=dict(unknown_cells=n),mapping_goal_xy=[0.,0.])
+        p.reserve_floor_view()
+    p._summary['map_goal']['unknown_cells']=0
+    with pytest.raises(RuntimeError,match='floor observation budget exhausted'):p.reserve_floor_view()
+    assert p.floor_attempts==4
+
+
+def test_flat_workflow_rejects_floor_requests_before_reserving_or_commanding_a_view():
+    from elesim_pilot.mobile_manipulation.base_planner import FloorObservationRequired
+    from elesim_pilot.mobile_manipulation.runtime import SimPorts
+    p=SimPorts.__new__(SimPorts);p.grid=LocalMap(assume_flat_floor=True)
+    p.floor_attempts=0;p._summary={}
+    with pytest.raises(RuntimeError,match='active floor observation is disabled'):
+        p._mapping_required(FloorObservationRequired([1.,0.,0.]))
+    with pytest.raises(RuntimeError,match='active floor observation is disabled'):
+        p.reserve_floor_view()
+    assert p.floor_attempts==0 and p._summary=={}

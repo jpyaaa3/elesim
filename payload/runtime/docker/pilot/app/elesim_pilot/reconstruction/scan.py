@@ -8,6 +8,7 @@ scan saturation or a frame budget.
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -19,10 +20,15 @@ from elesim_pilot.vision.partial_cloud import VoxelCloud, reconstruct_view
 from .artifacts import export_result
 from .contracts import Measurement, ObjectCloud
 from .pipeline import ObservationPending, PipelineCancelled
+from .preview import append_cloud_points, mesh_preview
 
 
 class AcquisitionLimit(RuntimeError):
     """Stop acquiring; only already accepted, coherent views may be finished."""
+
+
+class ViewParkingMiss(AcquisitionLimit):
+    """A stopped scan base can support a newly certified stationary view."""
 
 
 def save_observation(sensor, path):
@@ -36,14 +42,15 @@ def save_observation(sensor, path):
 
 
 class ActiveScan:
-    def __init__(self, pipeline, camera_model, planner, *, max_views=12):
+    def __init__(self, pipeline, camera_model, planner, *, max_views=12, general_object=False):
         if type(max_views) is not int or not 2 <= max_views <= 24:
             raise ValueError('scan view budget must be 2..24')
         self.pipeline, self.camera_model, self.planner = pipeline, camera_model, planner
+        self.general_object = general_object
         self.max_views = max_views
 
     def run(self, acquire, start_q, task, output, *, cancelled=lambda: False, progress=lambda event: None,
-            finish_when=None, on_observation=None, relocate=None, scene_observer=None):
+            finish_when=None, on_observation=None, relocate=None, scene_observer=None, on_preview=None):
         if finish_when is not None and not callable(finish_when):
             raise ValueError('scan readiness must be a callable')
         if on_observation is not None and not callable(on_observation):
@@ -62,7 +69,7 @@ class ActiveScan:
                   'view_policy': getattr(self.planner, 'policy', 'information')}
         try:
             result = self._run(acquire, start_q, task, root, report, cancelled, progress,
-                               finish_when, on_observation, relocate, scene_observer)
+                               finish_when, on_observation, relocate, scene_observer, on_preview)
             report['phase'] = 'completed'
             return result, report
         except BaseException as exc:
@@ -73,20 +80,38 @@ class ActiveScan:
             (root/'scan.json').write_text(json.dumps(report, indent=2, allow_nan=False)+'\n')
 
     def _run(self, acquire, start_q, task, root, report, cancelled, progress, finish_when,
-             on_observation, relocate, scene_observer):
+             on_observation, relocate, scene_observer, on_preview):
         mapper = ScanMap(max_views=self.max_views)
         current = np.array(start_q, dtype=float)
         attempted, accepted_poses, captures, labels = [], [], [], {}
         incremental_poses = {}
+        last_accepted_sensor = None
         identity, imu_calibration, last_seq, last_ts = None, None, -1, 0.
         fused, stalls = np.empty((0, 3)), 0
         fit = None
         stop = 'view_budget'
         # Shared bend-offset fitting assumes one fixed base. Mobile observations
         # instead retain their individual measured transforms and overlap fits.
-        nominal_fit = relocate is None
+        nominal_fit = relocate is None and not self.general_object
         segment_start = current.copy()
         callbacks = dict(cancelled=cancelled, progress=progress)
+        preview = {}
+        def preview_capture(index, clouds, world_from_camera):
+            if on_preview is None or cancelled():
+                return
+            for key, points in clouds.items():
+                published = preview.get(key, {}).get('points', [])
+                samples = append_cloud_points(transform(points, world_from_camera), published,
+                    remaining_views=self.max_views-index-1)
+                if samples:
+                    preview[key] = dict(id=key, points=samples)
+            on_preview(list(preview.values()))
+
+        def preview_mesh(mesh):
+            if on_preview is not None and not cancelled():
+                geometry=mesh_preview(mesh)
+                preview[mesh.object_id]=geometry
+                on_preview(list(preview.values()))
         def accepted_transforms():
             return (incremental_poses if fit is None else
                 {i:mapper.reference_pose@fit['camera_in_reference'][i] for i in fit['used_frames']})
@@ -99,7 +124,8 @@ class ActiveScan:
                         clouds.setdefault(key,VoxelCloud(voxel_m=self.pipeline.voxel_m)).add(transform(values,poses[i]))
             return [ObjectCloud(key,labels[key],task.role(key),task.frame_id,cloud.points())
                     for key,cloud in clouds.items()]
-        for index in range(self.max_views):
+        for attempt in range(self.max_views):
+            index = len(captures)
             if cancelled():
                 raise PipelineCancelled('scan cancelled')
             certificate = self.planner.collision_checker.certify_segment(
@@ -108,6 +134,7 @@ class ActiveScan:
                 raise ValueError('unsafe scan segment: '+certificate['reason'])
             progress({'stage': 'moving', 'view': index, 'views': self.max_views})
             measurement=None
+            capture_started=time.monotonic()
             for calibration_attempt in range(8):
                 if cancelled():
                     raise PipelineCancelled('scan cancelled during calibration')
@@ -166,6 +193,36 @@ class ActiveScan:
                 if instance.object_id == task.target_id:
                     target_mask = instance.mask
             if target_mask is None or len(points[task.target_id]) < 60:
+                if self.general_object and accepted_poses:
+                    stop='target_lost_after_observation'
+                    if relocate is not None and hasattr(self.planner,'recover_view'):
+                        failures = report.setdefault('reacquisitions', [])
+                        entry = dict(sequence=sensor.seq, attempt=attempt, outcome='exhausted',
+                                     camera_pose=pose.world_from_camera.tolist())
+                        failures.append(entry)
+                        if attempt+1 >= self.max_views or len(failures)>2:
+                            stop='reacquisition_budget_exhausted'
+                            break
+                        last = max(incremental_poses)
+                        missed = dict(q=np.asarray(captures[last][0]), pose=incremental_poses[last],
+                                      policy='reacquire',expected_visibility_gain=0.)
+                        failed_poses = [np.asarray(item['camera_pose']) for item in failures]
+                        choice = self.planner.recover_view(missed, placed, [*accepted_poses,*failed_poses],
+                                                           cancelled=cancelled)
+                        if choice is None:
+                            stop='no_safe_reacquisition_view'
+                            break
+                        try:
+                            current = np.asarray(relocate(choice),float)
+                        except AcquisitionLimit as exc:
+                            stop=str(exc)
+                            break
+                        segment_start=current.copy()
+                        entry['outcome']=choice['recovery']
+                        entry['see_proposal']=choice.get('see_proposal')
+                        stop='view_budget'
+                        continue
+                    break
                 raise ValueError('selected instance is not visible with sufficient depth; re-aim or rescan')
             # Each acquisition is recorded before any registration/model completion.
             save_observation(sensor, root/'frames'/f'{index:03d}.npz')
@@ -184,12 +241,18 @@ class ActiveScan:
                    'base_world_transform': (None if measurement.base_world_transform is None
                                             else measurement.base_world_transform.tolist()),
                    'pose_corrections': self.pipeline.diagnostics()['pose_corrections']}
+            row['capture_and_fuse_s']=time.monotonic()-capture_started
+            row['new_voxels']=result.get('new_voxels',0)
             report['views'].append(row)
             attempted.append(current.copy())
             captures.append((sensor.encoder_q, points, index))
             previous = fused
             if result['accepted']:
+                last_accepted_sensor = sensor
                 incremental_poses[index] = mapper.reference_pose@result['camera_in_reference']
+                if self.general_object:
+                    self.pipeline.models['segmenter'].implementation.remember(
+                        transform(points[task.target_id],pose.world_from_camera))
                 if on_observation is not None:
                     # Map evidence uses the measured camera pose before any
                     # target-only registration and before model completion.
@@ -226,22 +289,35 @@ class ActiveScan:
             progress({'stage': 'observed', 'view': index, 'accepted': row['accepted'],
                 'accepted_views': len(accepted_poses), 'observed_points': len(fused),
                 'coverage': report['coverage']})
+            if row['accepted']:
+                preview_capture(index, points, incremental_poses[index])
             if finish_when is not None and len(accepted_poses)>=2:
                 # Test exactly the observed cloud that would be published,
                 # before any completion model adds unobserved geometry.
-                target=next(c.observed for c in scene_clouds(accepted_transforms())
-                            if c.object_id==task.target_id)
+                clouds = scene_clouds(accepted_transforms())
+                target=next(c.observed for c in clouds if c.object_id==task.target_id)
                 if finish_when(target):
                     stop='task_observation_ready';break
-            if index == self.max_views-1:
+            if attempt == self.max_views-1:
                 break
             progress({'stage': 'choosing_view', 'view': index})
+            planning_started=time.monotonic()
             if hasattr(self.planner, 'set_observations'):
                 poses = accepted_transforms()
                 self.planner.set_observations([(captures[i][1][task.target_id], poses[i])
                     for i in sorted(poses)], sensor.intrinsics)
+            if self.general_object and hasattr(self.planner,'recover_view'):
+                offsets = np.asarray(accepted_poses)[:,:3,3]-np.mean(np.percentile(placed,[2,98],axis=0),axis=0)
+                row['observed_directions'] = np.column_stack((
+                    np.rad2deg(np.arctan2(offsets[:,1],offsets[:,0])),
+                    np.rad2deg(np.arctan2(offsets[:,2],np.linalg.norm(offsets[:,:2],axis=1))),
+                    np.linalg.norm(offsets,axis=1))).tolist()
+            if hasattr(self.planner, 'set_transport_postures'):
+                self.planner.set_transport_postures([captures[i][0] for i in sorted(accepted_transforms())
+                                                     if i < index])
             choice = self.planner.choose(placed, sensor.encoder_q, accepted_poses, attempted,
                 cancelled=cancelled)
+            row['view_planning_s']=time.monotonic()-planning_started
             row['view_search'] = dict(getattr(self.planner, 'last_search', {}))
             if choice is None:
                 stop = 'no_safe_distinct_view'
@@ -259,11 +335,35 @@ class ActiveScan:
                 # arm motion, then returns the measured, settled joints. The
                 # next acquire is stationary at that new base, not an invented
                 # joint segment from the previous base's observation.
-                current = np.asarray(relocate(choice), dtype=float)
+                row['next_base_pose'] = np.asarray(choice['base_pose'], float).tolist()
+                progress({'stage':'relocating','view':index})
+                try:
+                    try:
+                        current = np.asarray(relocate(choice), dtype=float)
+                    except ViewParkingMiss as exc:
+                        row["parking_miss_reason"] = str(exc)
+                        if not self.general_object:
+                            raise
+                        row['missed_base_pose'] = row['next_base_pose']
+                        choice = self.planner.recover_view(choice, placed, accepted_poses, cancelled=cancelled)
+                        if choice is None:
+                            raise AcquisitionLimit('no_safe_view_after_parking_miss')
+                        row.update(next_base_pose=choice['base_pose'].tolist(),
+                                   next_view_policy=choice['policy'],
+                                   next_expected_visibility_gain=float(choice['expected_visibility_gain']),
+                                   parking_recovery=choice['recovery'], recovery_proposal=choice.get('see_proposal'))
+                        current = np.asarray(relocate(choice), dtype=float)
+                except AcquisitionLimit as exc:
+                    if not self.general_object or len(accepted_poses) < 2:
+                        raise
+                    row['relocation_stop'] = str(exc)
+                    stop = str(exc)
+                    break
+                if 'relocation_timing' in choice:
+                    row['relocation_timing'] = choice['relocation_timing']
                 if current.shape != (4,) or not np.isfinite(current).all():
                     raise ValueError('invalid measured relocation result')
                 segment_start = current.copy()
-                row['next_base_pose'] = np.asarray(choice['base_pose'], float).tolist()
         if cancelled():
             raise PipelineCancelled('scan cancelled')
         # Rebuild all scene objects using one set of accepted camera transforms.
@@ -285,15 +385,25 @@ class ActiveScan:
             joint_fit=None if fit is None else {k:v for k,v in fit.items()
                 if k not in {'points', 'camera_in_reference'}})
         progress({'stage': 'reconstructing', 'stop_reason': stop})
-        result = self.pipeline.finish(final_clouds, task, sensor, views=len(captures),
+        preview_callbacks = dict(on_mesh=preview_mesh) if on_preview is not None else {}
+        final_sensor = last_accepted_sensor if self.general_object else sensor
+        result = self.pipeline.finish(final_clouds, task, final_sensor, views=len(captures),
             extra_provenance={'scan': {'stop_reason': stop, 'geometry_complete_claimed': False,
                 'coverage': report['coverage'], 'reference': 'first accepted estimated camera frame'},
-                'imu_calibration_id': imu_calibration}, **callbacks)
+                'imu_calibration_id': imu_calibration}, **callbacks, **preview_callbacks)
         report['predicted_points'] = sum(len(obj.shape.predicted) for obj in result.objects)
         report['model_execution'] = result.provenance['model_execution']
+        grasp_sections = None
+        if self.general_object:
+            from .grasp_section import grasp_section_preview, select_grasp_sections
+            progress({'stage':'selecting_section'})
+            target = next(item for item in result.objects if item.mesh.object_id == task.target_id)
+            grasp_sections = select_grasp_sections(target.mesh,target.shape.cloud.observed,
+                                                    cancelled=cancelled)
+            report['grasp_sections'] = grasp_section_preview(grasp_sections)
         if cancelled():
             raise PipelineCancelled('scan cancelled')
-        manifest = export_result(result, root/'scene')
+        manifest = export_result(result, root/'scene', grasp_sections=grasp_sections)
         if cancelled():
             raise PipelineCancelled('scan cancelled during export')
         report['scene_manifest'] = str(manifest)

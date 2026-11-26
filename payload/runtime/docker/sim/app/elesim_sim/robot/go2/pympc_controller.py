@@ -31,8 +31,9 @@ from elesim_sim.robot.go2.mpc.genesis_pin_bridge import GenesisPinBridge, synchr
 from elesim_sim.robot.go2.mpc.payload_model import ArmPayloadCompensator
 from elesim_sim.robot.go2.pympc_solver import PyMpcForceSolver, PyMpcInput, project_support_motor_limits
 from elesim_sim.robot.go2.foot_workspace import (
-    project_ground_target, reachable, stance_preserving_pose, foot_position_body, foot_angles_body,
+    project_ground_target, reachable, stance_preserving_pose, foot_position_body,
 )
+from elesim_sim.robot.go2.planted_stance import PlantedStanceHold, anchored_joint_target
 from elesim_sim.simulation.genesis.utils import to_numpy_1d
 from elesim_sim.simulation.genesis.control_state import EntityControlStateReader
 
@@ -48,6 +49,12 @@ _MIN_SUPPORT_FORCE_N = 10.0
 # Retain leading hip height and lower the trailing body reference by 1 cm.
 # This is a body reference trim, not a change to the ground/contact geometry.
 _WALK_TRAILING_CROUCH_M = .01
+
+
+def swing_clearance_m(start, touchdown) -> float:
+    """Scale flat-floor clearance with the leg's latched horizontal stride."""
+    stride = np.linalg.norm(np.asarray(touchdown)[:2]-np.asarray(start)[:2])
+    return min(.060,.018+.35*stride)
 
 
 def commanded_progress_velocity(actual_velocity, commanded_velocity):
@@ -182,24 +189,15 @@ def body_ready_for_liftoff(rpy, angular_velocity_body):
     return bool(max(abs(roll_rate), abs(pitch_rate)) <= 1.)
 
 
+def slow_step_needs_braking(command_xy, measured_xy) -> bool:
+    """Keep support through an overspeed transient before another low-speed swing."""
+    target_speed = float(np.linalg.norm(command_xy))
+    return target_speed <= .12 and np.linalg.norm(measured_xy) > max(.125, 2.*target_speed)
+
+
 def planted_body_joint_target(feet, displacement, yaw, lower, upper):
     """Move the level body relative to fixed feet using only leg references."""
-    feet=np.asarray(feet,float);displacement=np.asarray(displacement,float)
-    lower=np.asarray(lower,float);upper=np.asarray(upper,float)
-    if (feet.shape!=(4,3) or displacement.shape!=(3,) or lower.shape!=(4,3)
-            or upper.shape!=(4,3) or not all(np.isfinite(x).all() for x in
-                (feet,displacement,lower,upper)) or not np.isfinite(yaw)):
-        raise ValueError('planted body target requires finite feet, displacement, yaw and limits')
-    c,s=np.cos(yaw),np.sin(yaw)
-    rotation=np.array([[c,-s,0.],[s,c,0.],[0.,0.,1.]])
-    targets=(feet-displacement)@rotation
-    result=[]
-    for i,target in enumerate(targets):
-        q=foot_angles_body(i,target)
-        if q is None or np.any(q<lower[i]) or np.any(q>upper[i]):
-            raise ValueError('planted body target exceeds leg workspace')
-        result.extend(q)
-    return np.array(result)
+    return anchored_joint_target(feet, displacement, Rotation.from_euler('z', yaw).as_matrix(), lower, upper)
 
 
 class ContactGatedGait:
@@ -638,6 +636,9 @@ class PyMpcGenesisController:
         self._pose_transition = JointPoseTransition(float(config.pose_transition_s))
         self._pose_transition.reset(self._kin.stand_q)
         self._standing_q=self._kin.stand_q.copy()
+        self._stance_hold_enabled = False
+        self._stance_hold = None
+        self._stance_hold_sample = None
         self._pose_stage = "stand"
         self._metrics = metrics
         self._contact_diagnostics = (
@@ -676,6 +677,11 @@ class PyMpcGenesisController:
         self._ready_until = 0.0
         self._walk_started_s: float | None = None
         self._settling = False
+        self._braking_supported_since = None
+        self._brake_force_pending = False
+        self._stand_check_started = None
+        self._stand_quiet_since = None
+        self._stand_releveled = False
         self._torque_mode_active = False
         self._faulted = False
         self._fault_reason = ''
@@ -829,6 +835,9 @@ class PyMpcGenesisController:
         # across that gap or reuse the previous walking horizon.
         self._bridge.reset()
         self._stand_trim_anchor=None
+        self._stance_hold_enabled = False
+        self._braking_supported_since = None
+        self._brake_force_pending = False
         if self._payload is not None:
             self._payload.reset()
         self._solver.reset()
@@ -851,6 +860,10 @@ class PyMpcGenesisController:
 
     def _begin_stand_pose(self) -> None:
         self._stand_trim_anchor=None
+        self._brake_force_pending=False
+        self._stand_check_started = None
+        self._stand_quiet_since = None
+        self._stand_releveled = False
         current=self._current_leg_pose()
         try:self._standing_q=self._in_place_pose(self._kin.stand_q)
         except ValueError as exc:
@@ -898,6 +911,7 @@ class PyMpcGenesisController:
         except ValueError:return False
         self._stand_trim_displacement=displacement;self._stand_trim_yaw=yaw
         self._standing_q=target
+        self._stance_hold_enabled = True
         return True
 
     def _body_ready_to_stand(self) -> bool:
@@ -909,6 +923,72 @@ class PyMpcGenesisController:
         return bool(np.linalg.norm(dq[:2]) < 0.08
                     and np.linalg.norm(dq[3:6]) < 0.3
                     and np.max(np.abs(tilt)) < 0.15)
+
+    def _braking_support_stable(self) -> bool:
+        gait = self._contact_gait
+        ready = (np.all(gait.confirmed) and not gait.blocked
+                 and np.all(gait.load >= 1.-1e-9)
+                 and np.all(gait.contact_age >= .04-1e-9)
+                 and self._body_ready_to_stand())
+        if not ready:
+            self._braking_supported_since = None
+            return False
+        if self._braking_supported_since is None:
+            self._braking_supported_since = self._sim_time
+        return self._sim_time-self._braking_supported_since >= .12
+
+    def _check_stand_handoff(self) -> None:
+        """Verify posture after closed-loop support, with one planted re-level."""
+        if self._stand_check_started is None:
+            self._stand_check_started = self._sim_time
+        reader = self._state_reader
+        snapshot = reader.read() if reader is not None else None
+        q, dq = self._bridge.read_pin_q_dq(dt=self._dt, snapshot=snapshot)
+        tilt = Rotation.from_quat(q[3:7]).as_euler('xyz')[:2]
+        quiet = np.linalg.norm(dq[:3]) < .02 and np.linalg.norm(dq[3:6]) < .08
+        supported = np.all(self._normal_contact_forces(snapshot=snapshot) > 5.)
+        if quiet and supported:
+            if self._stand_quiet_since is None:
+                self._stand_quiet_since = self._sim_time
+            if self._sim_time-self._stand_quiet_since >= .12:
+                if np.max(np.abs(tilt)) <= .06:
+                    self._pose_stage = 'stand'
+                    self._stance_hold_enabled = True
+                    return
+                if not self._stand_releveled:
+                    try:
+                        self._standing_q = self._in_place_pose(self._kin.stand_q)
+                    except ValueError as exc:
+                        self._pose_fault(q[7:19], exc)
+                        return
+                    self._stand_releveled = True
+                    self._stand_quiet_since = None
+                    self._pose_transition.begin(q[7:19], self._standing_q)
+        elif not quiet:
+            self._stand_quiet_since = None
+        if self._sim_time-self._stand_check_started > 2.:
+            self._pose_fault(q[7:19], RuntimeError('Go2 did not settle into a supported level stand'))
+
+    def _hold_standing_body(self, nominal):
+        if not getattr(self, '_stance_hold_enabled', False):
+            return nominal
+        hold = self._stance_hold
+        last = self._stance_hold_sample
+        elapsed = None if last is None else self._sim_time - last
+        if elapsed is not None and elapsed < .05 - 1e-9:
+            return nominal if hold is None else hold.command
+        self._stance_hold_sample = self._sim_time
+        reader = self._state_reader
+        snapshot = reader.read() if reader is not None else None
+        q, dq = self._bridge.read_pin_q_dq(dt=elapsed, snapshot=snapshot)
+        if not np.all(self._normal_contact_forces(snapshot=snapshot) > 5.):
+            return nominal if hold is None else hold.command
+        rotation = Rotation.from_quat(q[3:7])
+        if hold is None:
+            if np.linalg.norm(dq[:3]) < .01 and np.linalg.norm(dq[3:6]) < .05:
+                self._stance_hold = PlantedStanceHold(nominal, q[:3], rotation)
+            return nominal
+        return hold.update(q[:3], rotation, elapsed, self._foot_lower, self._foot_upper)
 
     def _gait_time(self) -> float:
         return self._contact_gait.time
@@ -923,7 +1003,9 @@ class PyMpcGenesisController:
         if self._solver.backend == 'jax_mppi':
             # The shaper starts at physical walking, so a second multiplier
             # would bypass its acceleration bound while that multiplier rises.
-            return 1.0
+            # Once braking begins, solve for rest on the confirmed contacts
+            # while the existing swing finishes at its latched touchdown.
+            return 0.0 if self._settling else 1.0
         ramp_s = max(1e-3, float(self._config.command_ramp_s))
         return smoothstep_quintic((self._sim_time - self._walk_started_s) / ramp_s)
 
@@ -974,11 +1056,19 @@ class PyMpcGenesisController:
         self._ready_until = 0.0
         self._walk_started_s = None
         self._settling = False
+        self._braking_supported_since = None
+        self._brake_force_pending = False
+        self._stand_check_started = None
+        self._stand_quiet_since = None
+        self._stand_releveled = False
         self._torque_mode_active = False
         self._pose_stage = "stand"
         self._stand_trim_anchor=None;self._trim_since=None;self._trim_needs_step=False
         self._pose_transition.reset(self._kin.stand_q)
         self._standing_q=self._kin.stand_q.copy()
+        self._stance_hold_enabled = False
+        self._stance_hold = None
+        self._stance_hold_sample = None
         if hasattr(self,'_prepared_q'):del self._prepared_q
         self._faulted = False
         self._fault_reason = ''
@@ -1096,6 +1186,11 @@ class PyMpcGenesisController:
         ref_rpy[2] += horizon_t * yaw_rate
         ref_angular_velocity = np.array((0.0, 0.0, yaw_rate))
         # Actual support feedback is required even with CSV diagnostics off.
+        base_velocity_world = rot_m @ dq[:3]
+        liftoff_ready = True
+        if self._solver.backend == 'jax_mppi':
+            liftoff_ready = (body_ready_for_liftoff(rpy, dq[3:6])
+                and not slow_step_needs_braking(cmd_world[:2], base_velocity_world[:2]))
         contacts = self._contact_gait.update(
             self._normal_contact_forces(**state_args), dt=self._dt,
             gait_hz=float(self._config.gait_hz),
@@ -1105,8 +1200,7 @@ class PyMpcGenesisController:
             settling=self._balance_only(),
             foot_heights=feet[:, 2],
             support_handover=self._solver.backend == 'jax_mppi',
-            liftoff_ready=(body_ready_for_liftoff(rpy, dq[3:6])
-                           if self._solver.backend == 'jax_mppi' else True),
+            liftoff_ready=liftoff_ready,
         )
         if self._contact_gait.blocked:
             cmd_world = np.zeros(3)
@@ -1125,7 +1219,6 @@ class PyMpcGenesisController:
                 yaw_rate = 0.0
             ref_angular_velocity = rot_m.T @ np.array((0.0, 0.0, yaw_rate))
         stance_duration_s = float(self._config.gait_duty / self._config.gait_hz)
-        base_velocity_world = rot_m @ dq[:3]
         self._base_velocity_world = base_velocity_world.copy()
         swing_previous = self._swing_previous_contacts(contacts[:, 0])
         liftoff = (contacts[:, 0] == 0) & (swing_previous == 1)
@@ -1201,7 +1294,7 @@ class PyMpcGenesisController:
         return self._walking_reference(sample), feet, foot_vel, jacobians, dq[6:18]
 
     def _walking_reference(self, sample: PyMpcInput) -> PyMpcInput:
-        if self._solver.backend != 'jax_mppi':
+        if self._solver.backend != 'jax_mppi' or self._settling:
             return sample
         sample = trailing_crouch_reference(sample, command_vx=float(self._cmd.vx),
                                            crouch_m=_WALK_TRAILING_CROUCH_M)
@@ -1252,7 +1345,8 @@ class PyMpcGenesisController:
 
     def _force_solve_due(self, contacts) -> bool:
         return bool(np.any(contacts)) and (
-            self._step_i % self._solve_stride == 0
+            getattr(self,'_brake_force_pending',False)
+            or self._step_i % self._solve_stride == 0
             or not np.array_equal(contacts, self._last_contacts)
         )
 
@@ -1271,7 +1365,8 @@ class PyMpcGenesisController:
         )
         swing_previous = self._swing_previous_contacts(contacts)
         support_changed = not np.array_equal(contacts, self._last_contacts)
-        fresh_distribution = support_changed or (self._solver.backend == 'jax_mppi' and self._step_i == 0)
+        fresh_distribution = support_changed or (self._solver.backend == 'jax_mppi'
+            and (self._step_i == 0 or getattr(self,'_brake_force_pending',False)))
         # A force solution is valid only for the support set it was solved for.
         # In particular a newly grounded foot must not reuse its swing zero.
         if not np.any(contacts):
@@ -1291,6 +1386,7 @@ class PyMpcGenesisController:
                 solver_sample = replace(sample, support_torque_maps=maps,
                     support_torque_offsets=offsets, support_torque_limits=limits)
             self._force_requested = self._solver.solve(solver_sample)
+            self._brake_force_pending = False
             alpha = float(np.clip(self._config.force_filter_alpha, 0.05, 1.0))
             history = self._forces
             if self._solver.backend == 'jax_mppi' and not fresh_distribution:
@@ -1392,9 +1488,12 @@ class PyMpcGenesisController:
                         _SWING_TOUCHDOWN_DEPTH_M * vx*vx / max(vx*vx + vy*vy, 1e-12)
                     )
                 progress = self._contact_gait.swing_progress[i]
+                height = (swing_clearance_m(self._swing_starts[i],self._touchdowns[i])
+                          if self._solver.backend == 'jax_mppi' else .060)
                 target, desired_vel = swing_foot_reference(
                     progress, self._swing_starts[i], self._touchdowns[i],
                     duration_s=(1.0 - duty) / float(self._config.gait_hz),
+                    height_m=height,
                     phase_rate=float(self._contact_gait._swinging[i]),
                     touchdown_depth_m=self._touchdown_depths[i],
                 )
@@ -1603,6 +1702,9 @@ class PyMpcGenesisController:
                 gait_duty=float(self._config.gait_duty),
             )
         target_idle = self._command_shaper.target.is_idle(idle_threshold)
+        if not target_idle:
+            self._stance_hold = None
+            self._stance_hold_sample = None
         # Finish small goal corrections by moving the supported body through
         # leg IK. Repeated full gait/stand transitions shift it centimetres.
         if (getattr(self,'_trim_needs_step',False) and self._pose_stage=='walk'
@@ -1623,12 +1725,16 @@ class PyMpcGenesisController:
             )
             return
 
-        if gpu and stop_ready and self._pose_stage == "walk":
-            # Freeze new liftoffs now. The contact gate keeps existing swings
-            # moving and still requires their real touchdown/load evidence.
+        if gpu and (target_idle or trim_ready) and self._pose_stage == "walk":
+            # Freeze new liftoffs as braking begins. Existing swings still
+            # finish and their measured support must persist before handoff.
+            if not self._settling:
+                # The walking solution may still request propulsion. Solve
+                # and apply a fresh braking wrench on this contact set.
+                self._solver.reset()
+                self._brake_force_pending = True
             self._settling = True
-            stop_ready = (bool(np.all(self._contact_gait.confirmed))
-                          and not self._contact_gait.blocked and self._body_ready_to_stand())
+            stop_ready = stop_ready and self._braking_support_stable()
         if not gpu and stop_ready and self._pose_stage == "walk":
             stop_ready = bool(np.all(self._contact_gait.confirmed)) and not self._contact_gait.blocked
         if not gpu and stop_ready and self._pose_stage == "walk":
@@ -1638,6 +1744,8 @@ class PyMpcGenesisController:
             )[:, 0])) if self._config.gait_duty > 0.5 else stop_ready
         if not target_idle and not trim_ready:
             self._settling = False
+            self._braking_supported_since = None
+            self._brake_force_pending = False
         if not gpu and stop_ready and self._pose_stage == "walk":
             # Finish the current swing, then balance on four feet while the
             # body brakes. Continuing to trot prevents a quiet stand handoff.
@@ -1659,8 +1767,11 @@ class PyMpcGenesisController:
             return
 
         if self._pose_stage == "stand":
+            reference = getattr(self,'_standing_q',self._kin.stand_q)
+            if gpu and target_idle:
+                reference = self._hold_standing_body(reference)
             self._entity.control_dofs_position(
-                getattr(self,'_standing_q',self._kin.stand_q), dofs_idx_local=self._leg_control_dofs
+                reference, dofs_idx_local=self._leg_control_dofs
             )
             return
 
@@ -1671,7 +1782,8 @@ class PyMpcGenesisController:
                 self._pose_stage = "ready_hold"
                 self._ready_until = self._sim_time + float(self._config.ready_pose_s)
             elif done:
-                self._pose_stage = "stand"
+                if gpu:self._check_stand_handoff()
+                else:self._pose_stage = "stand"
             return
 
         if self._pose_stage == "ready_hold":

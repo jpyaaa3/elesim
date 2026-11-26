@@ -3654,11 +3654,9 @@ class SimRuntime:
                 arguments["asset_id"], arguments["position"], arguments["euler_deg"]
             )
             try:
-                if asset_id == 'cylinder_100mm':
-                    # The default red calibration target is a separate object.
-                    # Keep the single-instance scan profile unambiguous when
-                    # the operator explicitly chooses the cylinder task.
-                    a.sim_scene.set_sim_target_position(np.array([-8., -8., -8.]))
+                # An explicitly placed fixture replaces the default red
+                # calibration target for single-object scanning.
+                a.sim_scene.set_sim_target_position(np.array([-8., -8., -8.]))
                 a.sim_scene.set_mock_object_pose(
                     str(snapshot["asset_id"]),
                     tuple(snapshot["position"]),

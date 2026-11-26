@@ -1,6 +1,9 @@
-"""A bounded local flat-floor grid: unknown cells never become free by default."""
+"""A bounded local floor grid with an explicit flat Sim floor mode."""
 import heapq
 import numpy as np
+from scipy.spatial.transform import Rotation
+
+from elesim_pilot.vision.partial_cloud import reconstruct_view
 from .contracts import planar,angle
 
 
@@ -37,13 +40,47 @@ def floor_cell_points(sensor,world_from_camera,*,resolution,max_cells,floor_z=0.
     return points[keep]
 
 
+def integrate_observed_depth(grid, collision, measurement, camera_pose, base, body, center_xy):
+    """Map one measured scene and remove intersections with its captured robot pose."""
+    sensor = measurement.sensor
+    collision.base = base.copy()
+    cloud = reconstruct_view(sensor, np.ones(sensor.depth_raw.shape, bool), camera_pose,
+                             max_points=6000).points_before
+    centers = collision._centers(sensor.encoder_q)
+    position = body['pos']
+    rotation = Rotation.from_euler('xyz', body['rpy']).as_matrix()
+    grid.recenter(center_xy)
+
+    def exclude_robot(points):
+        kept = []
+        for start in range(0, len(points), 256):
+            block = points[start:start+256]
+            gaps = np.linalg.norm(block[:, None]-centers[None], axis=2)-collision._radii
+            kept.append(block[np.all(gaps > .015, axis=1)])
+        environment = np.concatenate(kept) if kept else np.empty((0, 3))
+        body_local = (environment-position) @ rotation
+        self_body = ((abs(body_local[:, 0]) < .4) & (abs(body_local[:, 1]) < .27)
+                     & (body_local[:, 2] > -.4) & (body_local[:, 2] < .25))
+        return environment[~self_body]
+
+    environment = exclude_robot(cloud)
+    collision.add_observed(environment)
+    floor = exclude_robot(floor_cell_points(sensor, camera_pose, resolution=grid.resolution,
+        max_cells=grid.max_cells, cell_window=grid.window, origin_xy=grid.origin))
+    grid.observe(np.concatenate((environment, floor)))
+    return len(floor)
+
+
 class LocalMap:
-    def __init__(self,resolution=.04,max_cells=40000,*,origin_xy=(0.,0.)):
+    def __init__(self,resolution=.04,max_cells=40000,*,origin_xy=(0.,0.),assume_flat_floor=False):
         self.resolution=resolution;self.max_cells=max_cells
         self.origin=np.array(origin_xy,float,copy=True)
         if self.origin.shape!=(2,) or not np.isfinite(self.origin).all():raise ValueError('invalid map origin')
         self.origin.setflags(write=False)
+        self.assume_flat_floor=assume_flat_floor
         self.free=set();self.blocked=set();self.revision=0;self.window=None
+    def _floor_supported(self,cell):
+        return cell in self.free or (self.assume_flat_floor and self.window is not None and self._inside(cell))
     def cell(self,xy):return tuple(np.floor((np.asarray(xy)[:2]-self.origin)/self.resolution).astype(int))
     def cell_centers(self,cells):return (np.asarray(cells).reshape(-1,2)+.5)*self.resolution+self.origin
     def recenter(self,xy):
@@ -72,7 +109,7 @@ class LocalMap:
         self.revision+=1
     def footprint_free(self,pose,footprint,*,margin_m=0.):
         cells=self._footprint_cells(pose,footprint,margin_m=margin_m)
-        return all(c in self.free and c not in self.blocked for c in cells)
+        return all(self._floor_supported(c) and c not in self.blocked for c in cells)
     def _footprint_cells(self,pose,footprint,*,margin_m=0.):
         t=planar(pose);local=np.asarray(footprint,float)
         points=local@t[:2,:2].T+t[:2,3]
@@ -95,76 +132,113 @@ class LocalMap:
     def footprint_status(self,pose,footprint,*,margin_m=0.):
         cells=self._footprint_cells(pose,footprint,margin_m=margin_m)
         blocked=[c for c in cells if c in self.blocked]
-        unknown=[c for c in cells if c not in self.free and c not in self.blocked]
+        unknown=[c for c in cells if not self._floor_supported(c) and c not in self.blocked]
         return dict(total_cells=len(cells),unknown_cells=len(unknown),blocked_cells=len(blocked),
             unknown_xy_m=self.cell_centers(unknown[:16]).tolist(),
             blocked_xy_m=self.cell_centers(blocked[:16]).tolist())
-    def segment_free(self,a,b,footprint,*,margin_m=0.):
-        a,b=np.asarray(a,float),np.asarray(b,float);d=b-a;d[2]=angle(d[2])
-        n=max(1,int(np.ceil(max(np.linalg.norm(d[:2])/(self.resolution/2),abs(d[2])/.05))))
-        samples=np.linspace(0,1,n+1)
-        if not self.free:
-            return all(self.footprint_free(a+d*t,footprint,margin_m=margin_m) for t in samples)
-        cells=np.array(tuple(self.free),dtype=np.int64)
-        origin=cells.min(axis=0);shape=cells.max(axis=0)-origin+1
-        # Generic sparse maps can span arbitrarily distant islands. Keep the
-        # original sparse query rather than allocating their bounding box.
-        if int(shape[0])*int(shape[1])>4*self.max_cells:
-            return all(self.footprint_free(a+d*t,footprint,margin_m=margin_m) for t in samples)
-        unsafe=np.ones(tuple(shape),dtype=np.int32);relative=cells-origin
-        unsafe[relative[:,0],relative[:,1]]=0
+    def _unsafe_integral(self):
+        """Index a map snapshot for the sampled inclusive rectangle checks."""
+        if self.assume_flat_floor and self.window is not None:
+            origin,high=self.window
+            shape=high-origin
+            unsafe=np.zeros(tuple(shape),dtype=np.int32)
+        elif self.assume_flat_floor or not self.free:
+            return None
+        else:
+            cells=np.array(tuple(self.free),dtype=np.int64)
+            origin=cells.min(axis=0);shape=cells.max(axis=0)-origin+1
+            # Sparse observations can span distant islands.
+            if int(shape[0])*int(shape[1])>4*self.max_cells:
+                return None
+            unsafe=np.ones(tuple(shape),dtype=np.int32)
+            relative=cells-origin
+            unsafe[relative[:,0],relative[:,1]]=0
         if self.blocked:
             blocked=np.array(tuple(self.blocked),dtype=np.int64)-origin
             blocked=blocked[np.all((blocked>=0)&(blocked<shape),axis=1)]
             unsafe[blocked[:,0],blocked[:,1]]=1
         summed=np.zeros(tuple(shape+1),dtype=np.int32)
         summed[1:,1:]=unsafe.cumsum(axis=0,dtype=np.int32).cumsum(axis=1,dtype=np.int32)
+        return origin,shape,summed
+
+    def _first_unsafe_pose(self,a,b,footprint,margin_m,index):
+        a,b=np.asarray(a,float),np.asarray(b,float);d=b-a;d[2]=angle(d[2])
+        n=max(1,int(np.ceil(max(np.linalg.norm(d[:2])/(self.resolution/2),abs(d[2])/.05))))
+        samples=a+np.linspace(0,1,n+1)[:,None]*d
+        if index is None:
+            return next((pose for pose in samples if not self.footprint_free(
+                pose,footprint,margin_m=margin_m)),None)
+        origin,shape,summed=index
         local=np.asarray(footprint,float)
         if not np.isfinite(margin_m) or margin_m<0:raise ValueError('invalid footprint margin')
-        for fraction in samples:
-            t=planar(a+d*fraction);points=local@t[:2,:2].T+t[:2,3]
+        for pose in samples:
+            t=planar(pose);points=local@t[:2,:2].T+t[:2,3]
             low=np.floor((points-self.origin-margin_m)/self.resolution).astype(int)
             high=np.floor((points-self.origin+margin_m)/self.resolution).astype(int)
             if not len(low):raise ValueError('empty transport footprint')
             extent=high.max(axis=0)-low.min(axis=0)+2
             if np.prod(extent)>4*self.max_cells:raise ValueError('transport footprint raster budget exceeded')
             low-=origin;high-=origin
-            if np.any(low<0) or np.any(high>=shape):return False
+            if np.any(low<0) or np.any(high>=shape):return pose
             # Every original sample contributes this exact inclusive cell
             # rectangle. Its union is free iff each rectangle has zero unsafe
             # cells; summed areas avoid rebuilding that union at every pose.
             upper=high+1
             count=(summed[upper[:,0],upper[:,1]]-summed[low[:,0],upper[:,1]]
                 -summed[upper[:,0],low[:,1]]+summed[low[:,0],low[:,1]])
-            if np.any(count):return False
-        return True
-    def path(self,start,goal,footprint,*,max_expansions=6000,margin_m=0.):
+            if np.any(count):return pose
+        return None
+
+    def first_unsafe_pose(self,a,b,footprint,*,margin_m=0.):
+        return self._first_unsafe_pose(a,b,footprint,margin_m,self._unsafe_integral())
+
+    def segment_free(self,a,b,footprint,*,margin_m=0.):
+        return self.first_unsafe_pose(a,b,footprint,margin_m=margin_m) is None
+
+    def path(self,start,goal,footprint,*,max_expansions=6000,margin_m=0.,cancelled=lambda:False,
+             _translation_edges=None):
         start,goal=np.asarray(start,float),np.asarray(goal,float)
-        if self.segment_free(start,goal,footprint,margin_m=margin_m):return np.array([start,goal])
-        # Translation at start yaw followed by an explicitly checked final turn.
-        # Holonomic GO2 can translate sideways; each segment is still swept.
+        index=self._unsafe_integral()
+        def clear(a,b):
+            return self._first_unsafe_pose(a,b,footprint,margin_m,index) is None
+        if cancelled():raise InterruptedError('base path cancelled')
+        if clear(start,goal):return np.array([start,goal])
+        # Translate at start yaw. An exact clear connection to the final
+        # pose, including its turn, is part of the search goal.
         if not self.footprint_free(start,footprint,margin_m=margin_m):raise ValueError('current footprint not observed free')
         first,last=self.cell(start),self.cell(goal)
-        queue=[(0.,first)];cost={first:0.};parent={};expanded=0
+        poses={first:start}
+        queue=[(0.,0,first)];cost={first:0};parent={};expanded=0
         while queue and expanded<max_expansions:
-            _,c=heapq.heappop(queue);expanded+=1
-            if c==last:break
+            _,steps,c=heapq.heappop(queue)
+            if steps!=cost[c]:continue
+            if expanded%32==0 and cancelled():raise InterruptedError('base path cancelled')
+            expanded+=1
+            before=poses[c]
+            if abs(c[0]-last[0])+abs(c[1]-last[1])<=1 and clear(before,goal):
+                cells=[c]
+                while cells[-1]!=first:cells.append(parent[cells[-1]])
+                return np.array([poses[cell] for cell in reversed(cells)]+[goal])
+            new=steps+1
             for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
                 nxt=(c[0]+dx,c[1]+dy)
-                p=np.r_[self.cell_centers([nxt])[0],start[2]]
-                before=start if c==first else np.r_[self.cell_centers([c])[0],start[2]]
-                if not self.segment_free(before,p,footprint,margin_m=margin_m):continue
-                new=cost[c]+1
                 if new>=cost.get(nxt,float('inf')):continue
+                p=np.r_[self.cell_centers([nxt])[0],start[2]]
+                if _translation_edges is None:
+                    admitted=clear(before,p)
+                else:
+                    # Sibling grasp candidates have different goals but the
+                    # same source pose, footprint, margin and map revision.
+                    edge=(c,nxt)
+                    admitted=_translation_edges.get(edge)
+                    if admitted is None:
+                        admitted=clear(before,p)
+                        if len(_translation_edges)<60_000:_translation_edges[edge]=admitted
+                if not admitted:continue
+                poses[nxt]=p
                 cost[nxt]=new;parent[nxt]=c
-                heapq.heappush(queue,(new+np.linalg.norm(np.array(nxt)-last),nxt))
-        if last not in cost:raise ValueError('no observed-free local base path')
-        cells=[last]
-        while cells[-1]!=first:cells.append(parent[cells[-1]])
-        path=[start]+[np.r_[self.cell_centers([c])[0],start[2]] for c in cells[::-1][1:]]+[goal]
-        if not all(self.segment_free(a,b,footprint,margin_m=margin_m) for a,b in zip(path,path[1:])):
-            raise ValueError('final approach or turn blocked')
-        return np.asarray(path)
+                heapq.heappush(queue,(new+np.linalg.norm(np.array(nxt)-last),new,nxt))
+        raise ValueError('no observed-free local base path')
 
 
 def rectangular_footprint(bounds,spacing=.02,padding=.03):
@@ -179,17 +253,40 @@ def transport_footprint(centers, radii, body_bounds=((- .38,.38),(-.25,.25)),spa
     """Union of filled sphere projections and body, retaining concave gaps."""
     centers=np.asarray(centers,float);radii=np.asarray(radii,float)
     if centers.ndim!=2 or centers.shape[1]!=3 or radii.shape!=(len(centers),):raise ValueError('invalid transport spheres')
-    chunks=[rectangular_footprint(body_bounds,spacing,padding)]
-    for center,radius in zip(centers,radii):
+    body=np.rint(rectangular_footprint(body_bounds,spacing,padding)/spacing).astype(int)
+    if not len(centers):
+        return np.unique(body,axis=0)*spacing
+    xy=centers[:,:2]
+    bounds=radii[:,None]+padding
+    low=np.minimum(body.min(axis=0),np.floor(((xy-bounds).min(axis=0))/spacing).astype(int)-1)
+    high=np.maximum(body.max(axis=0),np.ceil(((xy+bounds).max(axis=0))/spacing).astype(int)+1)
+    shape=tuple(high-low+1)
+    dense=np.zeros(shape,bool) if int(shape[0])*int(shape[1])<=4_000_000 else None
+    sparse=set() if dense is None else None
+
+    def mark(cells):
+        if dense is not None:
+            i,j=(cells-low).T
+            dense[i,j]=True
+        else:
+            sparse.update(map(tuple,np.unique(cells,axis=0)))
+
+    mark(body)
+    ordered=np.argsort(radii,kind='stable')
+    unique,counts=np.unique(radii,return_counts=True)
+    groups=np.split(xy[ordered],np.cumsum(counts)[:-1])
+    for radius,group in zip(unique,groups):
         r=radius+padding
         axis=np.arange(-r,r+spacing*.5,spacing)
-        xy=np.array(np.meshgrid(axis,axis)).reshape(2,-1).T
-        chunks.append(xy[np.linalg.norm(xy,axis=1)<=r]+center[:2])
-    # Structured-record unique holds the GIL during sorting: a full arm sweep
-    # blocked live feedback for 80 seconds. Numeric lexsort preserves exactly
-    # the same rounded cells and order while allowing control threads to run.
-    cells=np.round(np.concatenate(chunks)/spacing).astype(int)
-    order=np.lexsort((cells[:,1],cells[:,0]))
-    ordered=cells[order]
-    first=np.r_[True,np.any(ordered[1:]!=ordered[:-1],axis=1)]
-    return ordered[first]*spacing
+        disk=np.array(np.meshgrid(axis,axis)).reshape(2,-1).T
+        disk=disk[np.linalg.norm(disk,axis=1)<=r]
+        if not len(disk):
+            continue
+        # Preserve the former world-coordinate rounding, including its
+        # half-cell ties. Batch repeated disks and mark the union directly.
+        batch=max(1,262_144//len(disk))
+        for start in range(0,len(group),batch):
+            cells=np.rint((group[start:start+batch,None,:]+disk)/spacing).astype(int)
+            mark(cells.reshape(-1,2))
+    occupied=(np.argwhere(dense)+low if dense is not None else np.asarray(sorted(sparse)))
+    return occupied*spacing

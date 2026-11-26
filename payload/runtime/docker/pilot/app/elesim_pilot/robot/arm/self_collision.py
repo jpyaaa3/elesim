@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import time
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -133,6 +134,53 @@ class ArmSelfCollision:
     def configuration_free(self,q,*,uncertainty_scale=1.):
         required=self._scaled_required_gap(uncertainty_scale)
         return bool(np.all(self.pair_clearances(q,uncertainty_scale=uncertainty_scale)>required))
+
+    def certify_uncertainty_box(self,q,*,uncertainty_scale=1.,max_boxes=512,
+                                deadline=None,cancelled=lambda:False):
+        """Certify the whole joint-error box with unchanged pair and margin bounds.
+
+        The ordinary global Lipschitz test is faster but can be inconclusive.
+        Subdividing the same error box gives tighter sufficient bounds; a box
+        that cannot be proved within the budget is always rejected.
+        """
+        q=self._q(q)
+        scale=float(uncertainty_scale)
+        if (not np.isfinite(scale) or scale<1. or isinstance(max_boxes,bool)
+                or not isinstance(max_boxes,int) or max_boxes<1
+                or (deadline is not None and not np.isfinite(deadline))):
+            raise ValueError('invalid uncertainty-box certificate budget')
+        extent=scale*self.uncertainty
+        low,high=q-extent,q+extent
+        if np.any(low<self.bounds[:,0]) or np.any(high>self.bounds[:,1]):
+            return dict(accepted=False,reason='uncertainty_outside_joint_limits',checked=0)
+        pending=[(low,high)];checked=leaves=0;minimum=float('inf')
+        numerical_guard=1e-9
+        while pending:
+            if cancelled():raise InterruptedError('uncertainty-box certificate cancelled')
+            if checked>=max_boxes or (deadline is not None and time.monotonic()>=deadline):
+                return dict(accepted=False,reason='budget_exhausted',checked=checked,
+                            leaves=leaves,remaining=len(pending))
+            if checked%8==0:time.sleep(.001)  # Keep fresh DDS feedback schedulable.
+            left,right=pending.pop();center=(left+right)*.5;half=(right-left)*.5
+            gaps=self.pair_clearances(center,uncertainty_scale=1.)
+            surplus=gaps-self.margin_m-self.pair_lipschitz@half-numerical_guard
+            checked+=1
+            if np.all(surplus>0):
+                leaves+=1;minimum=min(minimum,float(surplus.min()));continue
+            pair=int(np.argmin(gaps))
+            if gaps[pair]<=self.margin_m+numerical_guard:
+                return dict(accepted=False,reason='margin_witness',checked=checked,
+                            witness_q=center.tolist(),pair=list(self.pairs[pair]),
+                            witness_gap_m=float(gaps[pair]))
+            pair=int(np.argmin(surplus))
+            axis=int(np.argmax(self.pair_lipschitz[pair]*half))
+            if half[axis]<1e-12:
+                return dict(accepted=False,reason='unresolved',checked=checked,remaining=len(pending)+1)
+            left_high,right_low=right.copy(),left.copy()
+            left_high[axis]=right_low[axis]=center[axis]
+            pending.extend(((left.copy(),left_high),(right_low,right.copy())))
+        return dict(accepted=True,reason='certified',checked=checked,leaves=leaves,
+                    minimum_surplus_m=minimum)
 
     def certify_segment(self,start,goal,*,max_checks=4096):
         """Certify the continuous straight joint segment, including uncertainty.

@@ -93,9 +93,14 @@ class _ControlFacade:
     def start_object_scan(self, target_id='target', max_views=12):
         if self._object_scan is None:
             raise RuntimeError('object scan is not initialized')
-        return self._object_scan.start(target_id, max_views)
+        if self._mobile is not None and getattr(self._service,'_go2_arm_mount',None) is not None:
+            return self._mobile.start_reconstruction(target_id,max_views)
+        return self._object_scan.start(target_id,max_views,view_policy='see',general_object=True)
 
     def cancel_object_scan(self):
+        if self._mobile is not None and self._mobile.active and self._mobile.reconstruction_only:
+            self._mobile.cancel()
+            return self._object_scan.status()
         return self._object_scan.cancel()
 
     def plan_reconstructed_hug(self, target_id='target'):

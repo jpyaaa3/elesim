@@ -31,7 +31,7 @@ class ArmCameraModel:
     """
 
     def __init__(self, model_path, hand_eye_path, *, base_world_transform=None):
-        from .perception_bridge.hand_eye import load_hand_eye_transform
+        from .perception_bridge.hand_eye import RepeatedBendCameraFK, load_hand_eye_transform
 
         model_bytes = Path(model_path).read_bytes()
         self.model_digest = hashlib.sha256(model_bytes).hexdigest()
@@ -49,6 +49,7 @@ class ArmCameraModel:
             raise ValueError("invalid arm joint limits")
         self.mount, meta = load_hand_eye_transform(hand_eye_path)
         self.parent_frame = meta["parent_frame"]
+        self._camera_fk = RepeatedBendCameraFK.from_context(self.context, self.parent_frame)
 
     def camera_pose(self, q):
         from .perception_bridge.hand_eye import camera_world_transform
@@ -57,6 +58,8 @@ class ArmCameraModel:
         if (q.shape != (4,) or not np.all(np.isfinite(q))
                 or np.any(q < self.lower-1e-9) or np.any(q > self.upper+1e-9)):
             raise ValueError("arm replay exceeds joint limits")
+        if self._camera_fk is not None:
+            return self._camera_fk.camera_pose(self.context, q, self.mount)
         return camera_world_transform(self.context, q, self.mount, parent_frame=self.parent_frame)
 
 
