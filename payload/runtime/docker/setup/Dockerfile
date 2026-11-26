@@ -9,7 +9,8 @@ COPY --from=docker_cli /usr/local/libexec/docker/cli-plugins/docker-compose \
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN apt-get update && \
+RUN sed -i -E 's|https?://security\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list && \
+    apt-get update && \
     apt-get install -y --no-install-recommends \
       python3-colcon-common-extensions python3-pip python-is-python3 \
       iproute2 \
