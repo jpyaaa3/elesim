@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -43,6 +44,7 @@ def test_installed_reconstruction_example_retains_hashes_and_rebinds_data(tmp_pa
         after = result["models"]["pose"]["assets"][name]
         assert after["path"] == "/opt/elesim/data/" + before["path"][11:]
         assert after["sha256"] == before["sha256"]
+        assert after["sha256"] == hashlib.sha256((source / before["path"]).read_bytes()).hexdigest()
     assert result["models"]["segmenter"] == original["models"]["segmenter"]
 
 

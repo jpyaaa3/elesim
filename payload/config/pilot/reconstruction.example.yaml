@@ -12,7 +12,7 @@ models:
     assets:
       arm:
         path: ../../data/models/arm/default.json
-        sha256: 02a440f7ad8a0037d18c8cfd306d32af081fdb645ee3fb90250bdc5f9d6bd13a
+        sha256: 37b5e478b7d04e96f6f0f7e8cd5ada4da883b37aa64880816f64608f8b4280f4
       hand_eye:
         path: ../../data/calibration/cameras/zed_mini.hand_eye.json
         sha256: 4cfba6124c6ab1287932ffc75f057ab2f1f1f3c808ab0b0b2b05a4dbbaf5579d
