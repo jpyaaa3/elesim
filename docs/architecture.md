@@ -662,6 +662,13 @@ only front-edge/corner alignment is adopted, without stretching or replacing
 the mesh. Its rear extension and full swept-volume collision clearance remain
 unverified. Existing installs/release pins are not rewritten automatically.
 
+The new1111 housing envelope includes the 175 mm shell and 26 mm rear cover.
+Its front face is 41 mm behind the first bend axis. The roll axis is 103 mm
+above the plate datum and the housing spans 60 mm on each side. Both profiles
+use two 118 mm rails on the translating housing with recessed channels in the
+fixed plate. The channel profile approximates the STEP section at its front
+edge. The simplified plate retains its existing rear structure and overall length.
+
 `payload/data/models/assemblies/zed-mini/assets`가 ZED Mini의 canonical builder input이며,
 `payload/data/models/assemblies/zed-mini`는 ZED Mini 기본 프로파일의 assets와 생성된
 blueprint/URDF를 함께 담는 self-contained runtime bundle이다.

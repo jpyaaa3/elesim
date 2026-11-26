@@ -5,16 +5,17 @@
   },
   "mass": 0.18,
   "com": [
-    -0.125,
+    -0.1003259266,
     0.0,
-    0.090106019
+    0.0755201876
   ],
   "inertia": {
-    "ixx": 0.01223240688,
-    "iyy": 0.02393378256,
-    "izz": 0.01954862436,
+    "ixx": 0.0005532501197,
+    "iyy": 0.0009592448537,
+    "izz": 0.000805293249,
     "ixy": 0.0,
-    "ixz": 0.0,
-    "iyz": 0.0
-  }
+    "ixz": 2.4722654e-06,
+    "iyz": -0.0
+  },
+  "inertia_note": "Uniform density at the declared mass, using the updated geometry."
 }

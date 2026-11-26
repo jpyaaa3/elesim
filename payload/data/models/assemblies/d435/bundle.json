@@ -1,10 +1,10 @@
 {
   "build": {
     "format_version": 1,
-    "source_assets_sha256": "5cefe84ef88f6ee7c3176d086804ca1940806f83118d3b51d14dabc4e0dca714",
+    "source_assets_sha256": "f53f466b35bf6759cf532bda23dcd27cfa12b6e1b0af7e45d6ffe94b6ffd6c01",
     "use_go2": true
   },
-  "bundle_id": "9c657f29650271aa888d149624bb661e984b85f3bb054cef0d51942839cea223",
+  "bundle_id": "bf7d40d7cfadbfeb54d091d7df5a1c7648054eef2479b9eade3e049a48cf241e",
   "bundle_type": "elesim.sim-model",
   "entrypoints": {
     "arm_urdf": "arm.urdf",
@@ -13,16 +13,16 @@
   },
   "files": {
     "arm.physics-open.urdf": {
-      "sha256": "6912e49ea8401ccd29cea853714e991792fa45b360634bd087ad6f459646d1d4",
-      "size": 14527
+      "sha256": "cdd9dda0e86bf81b2dadae3e42f519f9f14b9f0ef8bd632ef08d83d9a15d7f4d",
+      "size": 14629
     },
     "arm.physics.urdf": {
-      "sha256": "2708f6f566d0e5c518cd4eebd4eb0f8c3505953751e58d4e4a4e8e379f7ba7b4",
-      "size": 14792
+      "sha256": "13013e986c033090a3d4b653e0a858db16e5ed4e9ce4a8e536a927997af7e64f",
+      "size": 14894
     },
     "arm.urdf": {
-      "sha256": "e314b8b31ef3415fa5f93b3b324ae1a295393929a89e5770927db47ad93c66a4",
-      "size": 14246
+      "sha256": "3beb2d44e8e76fc9ab6112a162f5499c2ce4fc94c733f574035388cc87fa0f2f",
+      "size": 14348
     },
     "assets/camera/camera_frame.json": {
       "sha256": "7d347b795114e87af2ee4cbe7217a19e032554c70e7ce65dd2cfba9a3045ff10",
@@ -109,16 +109,16 @@
       "size": 274
     },
     "assets/housing/housing_frame.json": {
-      "sha256": "acabfd40bcb586c697aa53caeebc5a04c7fbbcb8a95000d3d5bac62edd67c07d",
+      "sha256": "52a95e5082773ba869fc3f8f13afe47fdde98c09838e4a635a7b09a102a680b0",
       "size": 241
     },
     "assets/housing/housing_mesh.obj": {
-      "sha256": "72e74010fdb32f0ebe1655ac46dbfb30e44e7820f2aed5fd35afe9785a5153f6",
-      "size": 32046
+      "sha256": "eccb75c5979f167e0d1f16ddd80d31a515bb89d05f0ed8da1c054781c4d9f559",
+      "size": 5676
     },
     "assets/housing/housing_physics.json": {
-      "sha256": "75c3d470da65ea78e1ca5a35f2eb311ca12584dbb7cd57fc29b089dd9cc8eaac",
-      "size": 269
+      "sha256": "be610f802ba8e7455c6de6016a6830aaeafdb2761128e7bbf2a3af2e45631bda",
+      "size": 381
     },
     "assets/node/node_frame.json": {
       "sha256": "4fd395de8107fee83075bcc413d86a738150694374674c2286aed7587ce4955d",
@@ -149,40 +149,40 @@
       "size": 152
     },
     "assets/plate/plate_mesh.obj": {
-      "sha256": "77cdc669b8c35c235db6edb951a12a01ce706f379ed5a73ad97ae687a4acea67",
-      "size": 167125
+      "sha256": "1c3453d8160a462218a8b9ce6e0d1c3c58d33d0a9a5ff22e3b1f15d5580ad1d3",
+      "size": 58576
     },
     "assets/plate/plate_physics.json": {
-      "sha256": "ee407ae9cf619aa55c34283d182f6d5a4f958761cdd9e1d29f0b245c9d94e8cf",
-      "size": 262
+      "sha256": "451ac1c2f709ea8ac7646c0591dc006bd4fd4d6878707b5c9bc07a26bf85712f",
+      "size": 406
     },
     "assets/wedge/wedge_frame.json": {
-      "sha256": "777e212c7d3dda3a5371c71e022b40ccb0c6aa635e074b9f39f7d8bf718e70c3",
+      "sha256": "b22b4883930d247cff146f1f4eeaaad091cc7173fd4237ed7a58687b21691045",
       "size": 240
     },
     "assets/wedge/wedge_mesh.obj": {
-      "sha256": "b466e42154e2ae890b41094e5738412187fbcf352fb634706418286f7f09889d",
-      "size": 552
+      "sha256": "c9e69f7897c51b2c175d0f20e11fcd54de643cb043b05a26beef1059b811224a",
+      "size": 529
     },
     "assets/wedge/wedge_physics.json": {
-      "sha256": "955c9ffeef39d7b499a09eedcde687465ab82e4bce3b2e23cd5d769c40641d57",
-      "size": 272
+      "sha256": "7705f2188aa2e7dc6f7328767adbf4328941385f6d144704c761b9541220fc3e",
+      "size": 359
     },
     "blueprint.json": {
-      "sha256": "2a508ef9e7f1642b1b83f804ed63fbf649987500ef844a263d80b0f0f4457b0e",
-      "size": 14415
+      "sha256": "1b5f94d4b06fb0808486e70e02178da807e2bb8272f6cd2d9ed666b5492107a4",
+      "size": 14428
     },
     "robot.physics-open.urdf": {
-      "sha256": "2cf8f1d404336fe3dafc2513adb53f10e875c0fb5cde693117a6339b64499f36",
-      "size": 34878
+      "sha256": "4f2514a1df44621673e9dd01a500039f7e18a246d273ba0de0b905454969beb6",
+      "size": 34980
     },
     "robot.physics.urdf": {
-      "sha256": "b96b87574ec73cc85361fef3c6c54c47c69f07ebff3c70c5aeba948d7369bcaf",
-      "size": 35143
+      "sha256": "2d4b7544223274b4d13fa80d63e813ddbb12dd32c483b8319bebeacc973dd9ad",
+      "size": 35245
     },
     "robot.urdf": {
-      "sha256": "ba8cb3d8eeea9f38d11735b13f0d2d715c9de399cce1100d7913a03df759257e",
-      "size": 34613
+      "sha256": "a6737a8b1c90d80894e797b72fed3a686d62e38f45d583056be0f3007783c269",
+      "size": 34715
     }
   },
   "physics": {

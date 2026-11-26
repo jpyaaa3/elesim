@@ -26,12 +26,12 @@
     ]
   ],
   "sources": {
-    "arm.urdf": "1cfdfdfe180170da6457253acf680b71e31ab3104cfc21a54c37e050adaf2005",
+    "arm.urdf": "2c1047bd2274b7b6f0d4b2f413e3db75a467dba38ad29a9f60164e6cb82bd56d",
     "robot_config.yaml": "9ea504a19c2579c368f1ef11a39eb82b5a1e4a274d9bfb8f7f4381ecc1987e68",
-    "arm_model.json": "02a440f7ad8a0037d18c8cfd306d32af081fdb645ee3fb90250bdc5f9d6bd13a",
-    "assets/plate/plate_mesh.obj": "77cdc669b8c35c235db6edb951a12a01ce706f379ed5a73ad97ae687a4acea67",
-    "assets/housing/housing_mesh.obj": "72e74010fdb32f0ebe1655ac46dbfb30e44e7820f2aed5fd35afe9785a5153f6",
-    "assets/wedge/wedge_mesh.obj": "b466e42154e2ae890b41094e5738412187fbcf352fb634706418286f7f09889d",
+    "arm_model.json": "37b5e478b7d04e96f6f0f7e8cd5ada4da883b37aa64880816f64608f8b4280f4",
+    "assets/plate/plate_mesh.obj": "1c3453d8160a462218a8b9ce6e0d1c3c58d33d0a9a5ff22e3b1f15d5580ad1d3",
+    "assets/housing/housing_mesh.obj": "eccb75c5979f167e0d1f16ddd80d31a515bb89d05f0ed8da1c054781c4d9f559",
+    "assets/wedge/wedge_mesh.obj": "c9e69f7897c51b2c175d0f20e11fcd54de643cb043b05a26beef1059b811224a",
     "assets/node/node_mesh.obj": "05a412f156ed8c5261d41fa31c9e8ff36d7cc9512139c8f47ab6e81d658c669a",
     "assets/node_end/node_end_mesh.obj": "b2362cfa1872f04ce988bc2b688f08dc1826c4c7b1a9d126d58d0dc3b228ce65",
     "assets/gripper_base/gripper_base_mesh.obj": "597581d382eb8f9df2783949f4c9c18c468227cc8162679ec55fa523abf63668",
@@ -68,17 +68,17 @@
     {
       "parent": "housing",
       "child": "node0",
-      "min_gap_m": 0.016627809334007277
+      "min_gap_m": 0.029627809334007278
     },
     {
       "parent": "wedge",
       "child": "node1",
-      "min_gap_m": 0.010678070312660836
+      "min_gap_m": 0.010678070312660846
     },
     {
       "parent": "housing",
       "child": "node1",
-      "min_gap_m": 0.03867807031266084
+      "min_gap_m": 0.05167807031266085
     },
     {
       "parent": "node0",
@@ -88,12 +88,12 @@
     {
       "parent": "wedge",
       "child": "node2",
-      "min_gap_m": 0.010678070312660836
+      "min_gap_m": 0.010678070312660846
     },
     {
       "parent": "housing",
       "child": "node2",
-      "min_gap_m": 0.03867807031266084
+      "min_gap_m": 0.05167807031266085
     },
     {
       "parent": "node1",
@@ -108,7 +108,7 @@
     {
       "parent": "housing",
       "child": "node3",
-      "min_gap_m": 0.016324964719991814
+      "min_gap_m": 0.029324964719991825
     },
     {
       "parent": "node2",
@@ -176,36 +176,14 @@
       "min_gap_m": 0.022139192073856492
     }
   ],
-  "sphere_count": 1005,
+  "sphere_count": 863,
   "grasp_offset_local": [
     0.12300000000000007,
     -0.012,
     0.020919999999999994
   ],
   "artifacts": {
-    "arm.urdf": "9aa6aef5046ff720109226a41759197b59db0d5fc2e6cc5aff9e8db3448d8299",
-    "robot.yml": "dd0f353fbf2f3196798872e416c8e2965c2e0b7948fdbefee26c241a5cd4d458"
-  },
-  "bounds_update": {
-    "previous_linear_bounds": [
-      -0.23,
-      0.0
-    ],
-    "previous_sources": {
-      "arm.urdf": "84a8e9955ddd0d2dda292304c2ba1d457036dfd81c62698e24c471ce82175a29",
-      "arm_model.json": "033f7fbec380d705d82b34f6ef9a419dcb05ea5b0bdaf927de9460da2482a1f3",
-      "robot_config.yaml": "d651e44dc55dc85995ef69916fc3ba0555b7f81de1afdb02548e1985b099388d"
-    },
-    "collision_geometry_reused": true,
-    "proof": "unchanged geometry/FK/velocity; linear interval subset"
-  },
-  "housing_center_correction": {
-    "translation_m": [
-      0,
-      -0.0015,
-      0
-    ],
-    "method": "Rigid translation of housing mesh and enclosing collision spheres. X-separation bounds unchanged.",
-    "cad_reference": "062222.stp: side planes +/-65 mm around roll axis; axis height 155 mm"
+    "arm.urdf": "70e3d71928884b9580af880c706328f0b6985d55a5e0aa895511d5d8e419d996",
+    "robot.yml": "8ed256b5397f4feb0f7bc698895786cd0d30fe3a70ea12c903c47dbfec5c2f05"
   }
 }

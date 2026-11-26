@@ -1,4 +1,4 @@
-"""CAD regression: 130 mm housing is centered on the roll axis at height 155 mm."""
+"""CAD regression: new1111 housing is centered on the roll axis 103 mm above the plate."""
 import hashlib
 import json
 from pathlib import Path
@@ -15,16 +15,20 @@ class HousingCenterTests(unittest.TestCase):
             base=ROOT/'payload/data/models/assemblies'/profile
             vertices=np.array([[float(x) for x in line.split()[1:4]] for line in
                 (base/'assets/housing/housing_mesh.obj').read_text().splitlines() if line.startswith('v ')])
-            np.testing.assert_allclose([vertices[:,1].min(),vertices[:,1].max()],[-.065,.065],atol=1e-12)
-            arc=vertices[vertices[:,2]>.15501,1:]
-            np.testing.assert_allclose(np.linalg.norm(arc-[0,.155],axis=1),.065,atol=1e-6)
+            np.testing.assert_allclose([vertices[:,1].min(),vertices[:,1].max()],[-.060,.060],atol=1e-12)
+            np.testing.assert_allclose([vertices[:,0].min(), vertices[:,0].max(), vertices[:,2].min()],
+                                       [-.201, 0, -.0069], atol=1e-12)
+            arc=vertices[vertices[:,2]>.10301,1:]
+            np.testing.assert_allclose(np.linalg.norm(arc-[0,.103],axis=1),.060,atol=1e-6)
             physics=json.loads((base/'assets/housing/housing_physics.json').read_text())
             self.assertEqual(physics['com'][1],0)
             for name in ('arm.urdf','robot.urdf'):
                 tree=ET.parse(base/name)
                 self.assertEqual(float(tree.find(".//link[@name='housing']/inertial/origin").get('xyz').split()[1]),0)
+                bend = tree.find(".//joint[@name='j_wedge_node0']/origin")
+                np.testing.assert_allclose(np.fromstring(bend.get('xyz'), sep=' '), [.041, 0, 0])
                 axis=tree.find(".//joint[@name='j_housing_wedge']/origin")
-                np.testing.assert_allclose(np.fromstring(axis.get('xyz'),sep=' '),[0,0,.155],atol=1e-12)
+                np.testing.assert_allclose(np.fromstring(axis.get('xyz'),sep=' '),[0,0,.103],atol=1e-12)
 
     def test_planning_sources_and_sphere_coverage(self):
         base=ROOT/'payload/data/models/assemblies/zed-mini';plan=ROOT/'payload/data/models/planning/zed-mini'

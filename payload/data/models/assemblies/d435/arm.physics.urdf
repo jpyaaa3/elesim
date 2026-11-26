@@ -1,9 +1,9 @@
 <robot name="Robot">
   <link name="plate">
     <inertial>
-      <origin xyz="0 0 0" rpy="0 0 0" />
+      <origin xyz="-0.373837121 4.39164e-05 0.018880287" rpy="0 0 0" />
       <mass value="0.15" />
-      <inertia ixx="0.0750208333" ixy="0" ixz="0" iyy="0.300020833" iyz="0" izz="0.375" />
+      <inertia ixx="0.000477207732" ixy="2.284968e-07" ixz="0.000506239783" iyy="0.00401171684" iyz="7.44641e-08" izz="0.0040802197" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -20,9 +20,9 @@
   </link>
   <link name="housing">
     <inertial>
-      <origin xyz="-0.125 0 0.090106019" rpy="0 0 0" />
+      <origin xyz="-0.100325927 0 0.0755201876" rpy="0 0 0" />
       <mass value="0.18" />
-      <inertia ixx="0.0122324069" ixy="0" ixz="0" iyy="0.0239337826" iyz="0" izz="0.0195486244" />
+      <inertia ixx="0.00055325012" ixy="0" ixz="2.4722654e-06" iyy="0.000959244854" iyz="-0" izz="0.000805293249" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -39,9 +39,9 @@
   </link>
   <link name="wedge">
     <inertial>
-      <origin xyz="0.0109546951 0 0" rpy="0 0 0" />
+      <origin xyz="0.0160408036 0 0" rpy="0 0 0" />
       <mass value="0.01" />
-      <inertia ixx="0.000113860054" ixy="0" ixz="0" iyy="5.38263296e-05" iyz="0" izz="6.90329423e-05" />
+      <inertia ixx="1.13860054e-05" ixy="-0" ixz="-0" iyy="5.8974479e-06" iyz="-0" izz="7.4181092e-06" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -331,7 +331,7 @@
   <joint name="j_housing_wedge" type="revolute">
     <parent link="housing" />
     <child link="wedge" />
-    <origin xyz="0 0 0.155" rpy="0 0 0" />
+    <origin xyz="0 0 0.103" rpy="0 0 0" />
     <axis xyz="1 0 0" />
     <limit lower="-1.5707963267948966" upper="1.5707963267948966" effort="200" velocity="3" />
     <dynamics damping="0.12" friction="0.06" />
@@ -339,7 +339,7 @@
   <joint name="j_wedge_node0" type="revolute">
     <parent link="wedge" />
     <child link="node0" />
-    <origin xyz="0.028 0 0" rpy="0 0 0" />
+    <origin xyz="0.041 0 0" rpy="0 0 0" />
     <axis xyz="0 1 0" />
     <limit lower="-0.62831853071795862" upper="0.62831853071795862" effort="200" velocity="3" />
     <dynamics damping="0.12" friction="0.06" />

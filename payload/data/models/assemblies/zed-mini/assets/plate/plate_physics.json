@@ -5,17 +5,17 @@
   },
   "mass": 0.15,
   "com": [
-    -0.307764717,
-    8.4744e-05,
-    0.016626409
+    -0.3738371215,
+    4.39164e-05,
+    0.018880287
   ],
   "inertia": {
-    "ixx": 0.0005096254066,
-    "iyy": 0.003383362676,
-    "izz": 0.003509202154,
-    "ixy": -2.528823814e-06,
-    "ixz": 0.0003795704673,
-    "iyz": -2.260431485e-07
+    "ixx": 0.0004772077319,
+    "iyy": 0.004011716839,
+    "izz": 0.0040802196994,
+    "ixy": 2.284968e-07,
+    "ixz": 0.0005062397826,
+    "iyz": 7.44641e-08
   },
-  "inertia_note": "Recomputed from the collision mesh at the declared mass. The previous values were based on an obsolete oversized plate estimate and diverged the contact solver."
+  "inertia_note": "Uniform density at the declared mass, using the updated geometry."
 }
