@@ -171,3 +171,31 @@ def test_position_handoff_waits_for_measured_level_not_just_finished_joint_blend
     c._sim_time+=.13
     check()
     assert c._pose_stage=='stand'
+
+
+def test_quiet_tripod_can_lower_unloaded_foot_but_cannot_report_stand():
+    from elesim_sim.robot.go2.pympc_controller import PyMpcGenesisController
+    c, _ = walking()
+    c._pose_stage = 'to_stand'
+    c._state_reader = c._stand_check_started = c._stand_quiet_since = None
+    c._stand_releveled = False
+    c._bridge.read_pin_q_dq = lambda **_: (c._bridge.last_q, np.zeros(18))
+    loads = np.array([30., 30., 0., 30.])
+    c._normal_contact_forces = lambda **_: loads
+    c._kin.stand_q = np.zeros(12)
+    seen = []
+    def level(_, *, support):
+        seen.append(support.tolist())
+        return np.zeros(12)
+    c._in_place_pose = level
+    check = lambda: PyMpcGenesisController._check_stand_handoff(c)
+    check()
+    c._sim_time += .13
+    check()
+    assert seen == [[True, True, False, True]] and c._pose_stage == 'to_stand'
+    loads[2] = 30.
+    check()
+    assert c._pose_stage == 'to_stand'
+    c._sim_time += .13
+    check()
+    assert c._pose_stage == 'stand'

@@ -97,6 +97,17 @@ class BaseExecutor:
         c,s=np.cos(pose[2]),np.sin(pose[2])
         world_to_body=np.array([[c,s],[-s,c]])
         can_align_camera = self.camera_alignment and distance<=.12 and turn<=.26
+        # A simultaneous grasp approach caps yaw at 0.04 rad/s. When the
+        # translation would finish first, align in the observed free space
+        # at the start, before the housing gets close to the target.
+        if (self.grasp and self.stage == 'approach' and turn > _TRIM_YAW
+                and turn*min(.055, self.s.base_speed_mps) > distance*min(.04, self.s.yaw_speed_radps)):
+            pivot = np.r_[pose[:2], goal[2]]
+            if segment_free(pose, pivot) and segment_free(pivot, goal):
+                self.stage = 'turn_before_translation'
+                self.best = float('inf')
+                self.last_progress = now
+                return np.zeros(3), False
         if self.stage == 'turn_before_translation':
             pivot = np.r_[pose[:2], goal[2]]
             if not segment_free(pose, pivot) or not segment_free(pivot, goal):

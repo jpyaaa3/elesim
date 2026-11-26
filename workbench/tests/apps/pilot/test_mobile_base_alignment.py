@@ -172,3 +172,13 @@ def test_interrupted_planted_trim_rechecks_settled_stance_once():
     assert cmd[0]<0 and not done and e.stage=='trim'
     with pytest.raises(RuntimeError,match='left standing posture'):
         step(e,[.024,0,0],ready=False)
+
+
+def test_recorded_long_grasp_approach_aligns_before_travel():
+    e, _ = executor()
+    start = [.0493, .3063, .8380]
+    e.goal.path[0] = [.41195, -.03531, -.20917]
+    cmd, done = step(e, start, ready=True)
+    assert not done and not cmd.any() and e.stage == 'turn_before_translation'
+    cmd, done = step(e, start, ready=True)
+    assert np.array_equal(cmd[:2], [0., 0.]) and cmd[2] < 0.

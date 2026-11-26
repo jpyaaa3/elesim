@@ -35,7 +35,7 @@ def foot_angles_body(leg, position):
     return np.array([hip, thigh, calf])
 
 
-def stance_preserving_pose(current,nominal,base_rotation,lower,upper):
+def stance_preserving_pose(current,nominal,base_rotation,lower,upper,*,support=None):
     """Reach nominal height and level attitude with planted feet unchanged in XY.
 
     Only joint references change. No root pose, contact, gains or limits are
@@ -54,6 +54,13 @@ def stance_preserving_pose(current,nominal,base_rotation,lower,upper):
     cosine,sine=np.cos(yaw),np.sin(yaw)
     level=np.array([[cosine,-sine,0.],[sine,cosine,0.],[0.,0.,1.]])
     world_feet=feet@rotation.T
+    if support is not None:
+        support = np.asarray(support, dtype=bool)
+        if support.shape != (4,) or support.sum() < 3:
+            raise ValueError('leveling requires at least three supporting feet')
+        # During a quiet tripod stop the raised foot must reach the observed
+        # support surface. Preserving its airborne height perpetuates the tilt.
+        world_feet[~support, 2] = np.median(world_feet[support, 2])
     reference_world=reference@level.T
     drop=float(np.median(reference_world[:,2]-world_feet[:,2]))
     targets=(world_feet+np.array([0.,0.,drop]))@level

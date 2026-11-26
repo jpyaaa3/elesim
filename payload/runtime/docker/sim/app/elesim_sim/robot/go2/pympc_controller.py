@@ -818,11 +818,11 @@ class PyMpcGenesisController:
             return current
         return np.asarray(self._kin.stand_q, dtype=float).copy()
 
-    def _in_place_pose(self,nominal):
+    def _in_place_pose(self,nominal,*,support=None):
         quat=to_numpy_1d(self._entity.get_quat())
         rotation=Rotation.from_quat(quat[[1,2,3,0]]).as_matrix()
         return stance_preserving_pose(self._current_leg_pose(),nominal,
-            rotation,self._foot_lower,self._foot_upper)
+            rotation,self._foot_lower,self._foot_upper,support=support)
 
     def _pose_fault(self,current,exc):
         self._faulted=True;self._fault_reason=str(exc)
@@ -946,28 +946,34 @@ class PyMpcGenesisController:
         q, dq = self._bridge.read_pin_q_dq(dt=self._dt, snapshot=snapshot)
         tilt = Rotation.from_quat(q[3:7]).as_euler('xyz')[:2]
         quiet = np.linalg.norm(dq[:3]) < .02 and np.linalg.norm(dq[3:6]) < .08
-        supported = np.all(self._normal_contact_forces(snapshot=snapshot) > 5.)
-        if quiet and supported:
+        loads = self._normal_contact_forces(snapshot=snapshot)
+        support = loads > 5.
+        support_mask = tuple(support)
+        if support_mask != getattr(self, '_stand_support_mask', None):
+            self._stand_quiet_since = None
+            self._stand_support_mask = support_mask
+        if quiet and np.count_nonzero(support) >= 3:
             if self._stand_quiet_since is None:
                 self._stand_quiet_since = self._sim_time
             if self._sim_time-self._stand_quiet_since >= .12:
-                if np.max(np.abs(tilt)) <= .06:
+                if support.all() and np.max(np.abs(tilt)) <= .06:
                     self._pose_stage = 'stand'
                     self._stance_hold_enabled = True
                     return
                 if not self._stand_releveled:
                     try:
-                        self._standing_q = self._in_place_pose(self._kin.stand_q)
+                        self._standing_q = (self._in_place_pose(self._kin.stand_q) if support.all()
+                                            else self._in_place_pose(self._kin.stand_q, support=support))
                     except ValueError as exc:
                         self._pose_fault(q[7:19], exc)
                         return
                     self._stand_releveled = True
                     self._stand_quiet_since = None
                     self._pose_transition.begin(q[7:19], self._standing_q)
-        elif not quiet:
+        else:
             self._stand_quiet_since = None
         if self._sim_time-self._stand_check_started > 2.:
-            self._pose_fault(q[7:19], RuntimeError('Go2 did not settle into a supported level stand'))
+            self._pose_fault(q[7:19], RuntimeError(f'Go2 did not settle into a supported level stand: tilt={tilt.round(3)}, loads={loads.round(1)}, quiet={quiet}, releveled={self._stand_releveled}'))
 
     def _hold_standing_body(self, nominal):
         if not getattr(self, '_stance_hold_enabled', False):
