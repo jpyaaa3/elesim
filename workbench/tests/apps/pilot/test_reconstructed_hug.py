@@ -1,5 +1,6 @@
 """Reconstruction -> solver -> three-anchor command interpolation contracts."""
 import json
+import hashlib
 from pathlib import Path
 import shutil
 import numpy as np
@@ -52,6 +53,15 @@ def test_changed_model_is_rejected(tmp_path):
     shutil.copytree(MODEL,tmp_path/'m')
     with (tmp_path/'m/kernel.js').open('a') as f:f.write('// changed')
     with pytest.raises(ValueError,match='checksum'):HugModel(tmp_path/'m')
+
+
+def test_packaged_hug_accepts_the_shipped_planning_and_physics_models():
+    assets = ROOT / 'payload/data/models'
+    model = HugModel(MODEL)
+    model.validate_robot(assets / 'planning/zed-mini/arm.urdf')
+    physics = assets / 'assemblies/zed-mini/robot.physics.urdf'
+    model.validate_physics(dict(model.meta['required_physics'], mirroring=False,
+                                model_sha256=hashlib.sha256(physics.read_bytes()).hexdigest()))
 
 
 def test_physics_contract_rejects_kinematic_or_mirroring_sim():

@@ -31,3 +31,12 @@ replays passed the three anchors and one selected interior placement on
 2026-11-15; full mobile RGB-D/DDS acceptance remains separate.
 This package remains explicitly `sim-experimental`: sampled study results are
 not a certificate for the entire triangle or for reconstructed-geometry errors.
+
+The current model contract targets the new1111 ZED Mini assembly. The NPZ
+commands and mapper kernel are identical to those used in the original study.
+Placement uses solver XY relative to the current robot's node0. The historical
+`object_xyz_m` in each anchor describes its training fixture.
+GPU2 replay on 2026-11-26 reached a five-second loaded hold for the three
+anchors and one interior point (weights 0.15, 0.35, 0.50), both at the current
+node0-based placement and 13 mm farther back. Fixed-open anchor 0 also passed
+in both placements. These tests started from settled Home with a free base.
