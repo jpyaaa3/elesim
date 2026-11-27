@@ -7,7 +7,7 @@ from scipy.optimize import minimize
 from elesim_pilot.arm_trajectory import ArmBaseMoved, require_stable_arm_base, arm_base_pose_delta
 from elesim_pilot.reconstruction.contracts import Measurement
 from elesim_pilot.reconstruction.pipeline import ObservationPending
-from elesim_pilot.reconstruction.scan import AcquisitionLimit, ViewParkingMiss
+from elesim_pilot.reconstruction.scan import AcquisitionLimit, ParkedOpticalMiss, ViewParkingMiss
 from elesim_pilot.robot.arm.approach import JointApproach
 from .base_executor import BaseExecutor, ParkingMiss
 from .contracts import BaseGoal, planar
@@ -238,7 +238,7 @@ class ScanMotion:
                 miss = (f'parked SEE fit missed by {10*distance:.3f} mm, '
                         f'{np.degrees(2*np.arcsin(np.clip(aim*np.sin(np.deg2rad(2)), 0., 1.))):.3f} deg')
                 if len(choice['motion'].base.path) == 1 or not optical_trim_available:
-                    raise ViewParkingMiss(miss)
+                    raise ParkedOpticalMiss(miss)
                 # At the attained yaw, a horizontal base translation directly
                 # cancels horizontal optical error. Solve height and aim with
                 # the arm, then prefer a small planted correction if available.
@@ -252,6 +252,12 @@ class ScanMotion:
                 shifted_base = parked['pose'].copy()
                 shifted_base[:2] += shift
                 correction = None
+                check = dict(shift_mm=float(1000*np.linalg.norm(shift)),
+                             projected_position_error_mm=float(10*abs(error[2])),
+                             aim_error_deg=float(np.degrees(2*np.arcsin(np.clip(
+                                 np.linalg.norm(error[3:])*np.sin(np.deg2rad(2)), 0., 1.)))),
+                             path_checked=False)
+                choice.setdefault('trim_checks', []).append(check)
                 if (abs(error[2]) <= 1. and np.linalg.norm(error[3:]) <= 1.
                         and 0. < np.linalg.norm(shift) <= .045):
                     # Admit the optical trim only if the projected parked arm
@@ -259,6 +265,8 @@ class ScanMotion:
                     before = self.p.clock()
                     stages = self.planner._walk_then_arm(shifted_base, shifted_q, parked, cancelled)
                     timing['certificate_s'] += self.p.clock() - before
+                    check.update(path_checked=True, admitted=stages is not None,
+                                 rejection=getattr(self.planner, 'last_motion_rejection', None))
                     if stages is not None:
                         correction, _ = stages
                         optical_trim_available = False
@@ -270,7 +278,7 @@ class ScanMotion:
                     correction = certify(base_goal, parked['joint']['q'], parked,
                                          cancelled=cancelled)
                 if correction is None or len(correction.base.path) < 2:
-                    raise ViewParkingMiss(miss + '; no admitted parking correction')
+                    raise ParkedOpticalMiss(miss + '; no admitted parking correction')
                 optical_stage = 'nominal_reposition' if optical_trim_available else 'optical_trim'
                 execute(correction, 'parking_correction_s')
                 parked = self.p.feedback.snapshot(self.p.route()[:2])

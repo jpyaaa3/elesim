@@ -301,6 +301,42 @@ def test_general_scan_recovers_or_finishes_after_stopped_parking_miss(tmp_path, 
         assert report['stop_reason'] == 'no_safe_view_after_parking_miss'
 
 
+@pytest.mark.parametrize('alternative', [True, False])
+def test_task_scan_reselects_once_after_exhausted_parked_optical_fit(tmp_path, alternative):
+    from elesim_pilot.reconstruction.scan import AcquisitionLimit, ParkedOpticalMiss
+
+    planner = Planner()
+    choose = planner.choose
+    planner.choose = lambda *a, **kw: dict(choose(*a, **kw), policy='see', base_pose=np.zeros(3))
+    planner.recover_view = lambda missed, *a, **kw: (
+        dict(missed, recovery='stationary_see_view', see_proposal={'camera_xyz': [1, 2, 3]})
+        if alternative else None)
+    moves = []
+    frames = []
+
+    def relocate(choice):
+        moves.append(choice)
+        if len(moves) == 1:
+            choice['trim_checks'] = [dict(path_checked=False)]
+            raise ParkedOpticalMiss('optical fit outside tolerance')
+        return choice['q']
+
+    def acquire(q, certificate):
+        frames.append(q)
+        return Measurement(sensor(q, len(frames)))
+
+    engine = ActiveScan(pipeline(tmp_path), CameraModel(), planner, max_views=2)
+    if not alternative:
+        with pytest.raises(AcquisitionLimit, match='no_safe_view'):
+            engine.run(acquire, np.zeros(4), Task('orchard','apple-1'), tmp_path/'scan', relocate=relocate)
+        assert len(frames) == len(moves) == 1
+        return
+    _, report = engine.run(acquire, np.zeros(4), Task('orchard','apple-1'), tmp_path/'scan', relocate=relocate)
+    assert report['views'][0]['parking_recovery'] == 'stationary_see_view'
+    assert report['views'][0]['missed_trim_checks'] == [dict(path_checked=False)]
+    assert len(frames) == len(moves) == 2
+
+
 @pytest.mark.parametrize('returns', [True, False])
 def test_general_scan_reacquires_without_fusing_lost_frames(tmp_path, returns):
     p = pipeline(tmp_path)

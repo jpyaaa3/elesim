@@ -31,6 +31,10 @@ class ViewParkingMiss(AcquisitionLimit):
     """A stopped scan base can support a newly certified stationary view."""
 
 
+class ParkedOpticalMiss(ViewParkingMiss):
+    """All admitted corrections for this SEE proposal have been exhausted at rest."""
+
+
 def save_observation(sensor, path):
     np.savez_compressed(path, schema_version=1, color_bgr=sensor.color_bgr,
         depth_raw=sensor.depth_raw, depth_scale=sensor.depth_scale,
@@ -342,12 +346,15 @@ class ActiveScan:
                         current = np.asarray(relocate(choice), dtype=float)
                     except ViewParkingMiss as exc:
                         row["parking_miss_reason"] = str(exc)
-                        if not self.general_object:
+                        if not self.general_object and not isinstance(exc, ParkedOpticalMiss):
                             raise
+                        row['missed_optical_trace'] = choice.get('optical_trace', [])
+                        row['missed_trim_checks'] = choice.get('trim_checks', [])
                         row['missed_base_pose'] = row['next_base_pose']
                         choice = self.planner.recover_view(choice, placed, accepted_poses, cancelled=cancelled)
                         if choice is None:
                             raise AcquisitionLimit('no_safe_view_after_parking_miss')
+                        row['recovery_search'] = dict(getattr(self.planner, 'last_search', {}))
                         row.update(next_base_pose=choice['base_pose'].tolist(),
                                    next_view_policy=choice['policy'],
                                    next_expected_visibility_gain=float(choice['expected_visibility_gain']),
@@ -360,6 +367,8 @@ class ActiveScan:
                     stop = str(exc)
                     break
                 finally:
+                    if choice and 'trim_checks' in choice:
+                        row['trim_checks'] = choice['trim_checks']
                     if choice and 'optical_trace' in choice:
                         row['optical_trace'] = choice['optical_trace']
                 if 'relocation_timing' in choice:
