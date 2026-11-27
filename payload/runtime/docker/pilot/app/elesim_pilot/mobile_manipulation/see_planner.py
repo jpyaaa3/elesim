@@ -14,6 +14,27 @@ from .contracts import BaseGoal, angle
 from .local_map import transport_footprint
 
 
+class _IKDeadline(Exception):
+    pass
+
+
+@dataclass
+class _IKBudget:
+    deadline: float
+    limit: int
+    calls: int = 0
+    exhausted: bool = False
+
+    def available(self):
+        self.exhausted = self.calls >= self.limit or time.monotonic() >= self.deadline
+        return not self.exhausted
+
+    def check_time(self):
+        if time.monotonic() >= self.deadline:
+            self.exhausted = True
+            raise _IKDeadline
+
+
 def _certification_candidates(ranked, current):
     """Budget checks across both fixed and moving views, keeping one score."""
     stationary, moving = [], []
@@ -89,6 +110,15 @@ class MobileSeePlanner(SeeViewPlanner):
         base = body_frame(pose, snapshot['base']['pos'][2], snapshot['base']['rpy'][:2]) @ p.arm_in_body
         local = np.linalg.inv(self.collision_checker.base) @ self.model.camera_pose(q)
         return base @ local
+
+    def _arm_seconds(self, start, goal):
+        rates = getattr(getattr(self, 'mobility', None), 'rates', JointApproach.rates)
+        times = np.abs(goal - start) / rates
+        # D100 Sim telemetry measured outward slide travel at about 1.7 mm/s.
+        # Only the forecast changes. Motor commands retain their configured rates.
+        if not getattr(self, 'general_object', False) and goal[0] > start[0]:
+            times[0] = max(times[0], (goal[0] - start[0]) / .0017)
+        return float(times.max())
 
     def motion(self, base_pose, q, snapshot, *, cancelled, direct_only=False):
         """Certify all arm shapes independently of base/arm execution timing.
@@ -197,8 +227,7 @@ class MobileSeePlanner(SeeViewPlanner):
         if not getattr(self,'general_object',False) and not checker.certify_segment(q, self.return_q)['accepted']:
             self.last_motion_rejection = 'return_segment'
             return None
-        rates = getattr(getattr(self,'mobility',None),'rates',JointApproach.rates)
-        arm_time = float(np.max(abs(q-start_q)/rates))
+        arm_time = self._arm_seconds(start_q, q)
         goal = BaseGoal(base_pose, path, q, dict(kind='observation'))
         return ViewMotion(goal, start_q.copy(), footprint, certificate,
                           self.collision_checker.base.copy(), max(base_time, arm_time),reach)
@@ -217,7 +246,8 @@ class MobileSeePlanner(SeeViewPlanner):
                     and self.last_search.get('extent_rejections',0)):
                 initial = self.last_search.copy()
                 choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
-                                                       cancelled=cancelled, keep_extent=True)
+                                                       cancelled=cancelled, keep_extent=True,
+                                                       ik_seconds=max(0., 5. - initial.get('ik_s', 0.)))
                 self.last_search['initial_search'] = initial
             if choice is not None:
                 return choice
@@ -239,11 +269,15 @@ class MobileSeePlanner(SeeViewPlanner):
             choice['recovery'] = 'stationary_see_view'
         return choice
 
-    def _parked_candidates(self, proposals, snapshot, cancelled):
+    def _parked_candidates(self, proposals, snapshot, cancelled, budget=None):
         """Rank all SEE poses by fixed-base FK, then refine the closest fits."""
         current_q = snapshot['joint']['q']
         seeds = []
         for index, prop in enumerate(proposals):
+            if cancelled():
+                raise InterruptedError('stationary SEE screening cancelled')
+            if budget is not None and not budget.available():
+                return []
             ray = prop[3:6]/max(np.linalg.norm(prop[3:6]), 1e-9)
             cost = np.sum(((self.poses[:,:3,3]-prop[:3])/.01)**2,axis=1)
             cost += np.sum(((self.poses[:,:3,2]-ray)/np.deg2rad(4))**2,axis=1)
@@ -254,12 +288,22 @@ class MobileSeePlanner(SeeViewPlanner):
             def residual(q):
                 if cancelled():
                     raise InterruptedError('stationary SEE alignment cancelled')
+                if budget is not None:
+                    budget.check_time()
                 cam = self.model.camera_pose(q)
                 return np.r_[(cam[:3,3]-proposals[index,:3])/.01,
                              (cam[:3,2]-ray)/(2*np.sin(np.deg2rad(2)))]
             for seed in (self.q[k],current_q):
-                q = self._bounded_fit(residual,seed,*self.operating_bounds.T)
-                r = residual(q)
+                if budget is not None:
+                    if not budget.available():
+                        return result
+                    if np.any(np.ptp(self.operating_bounds, axis=1) > 1e-9):
+                        budget.calls += 1
+                try:
+                    q = self._bounded_fit(residual,seed,*self.operating_bounds.T)
+                    r = residual(q)
+                except _IKDeadline:
+                    return result
                 distance, aim = np.linalg.norm(r.reshape(2,3),axis=1)
                 if max(distance,aim)<=1.:
                     degrees = np.rad2deg(2*np.arcsin(aim*np.sin(np.deg2rad(2))))
@@ -267,7 +311,7 @@ class MobileSeePlanner(SeeViewPlanner):
                     break
         return result
 
-    def _reach_candidates(self, proposals, snapshot, cancelled, corners=None):
+    def _reach_candidates(self, proposals, snapshot, cancelled, corners=None, budget=None):
         """Score every upstream pose against the cached FK samples, allowing planar motion."""
         current = snapshot['pose']
         q0 = snapshot['joint']['q']
@@ -287,6 +331,8 @@ class MobileSeePlanner(SeeViewPlanner):
         for index, proposal in enumerate(proposals):
             if cancelled():
                 raise InterruptedError('SEE reach screening cancelled')
+            if budget is not None and not budget.available():
+                return []
             pos = proposal[:3]
             ray = proposal[3:6]/max(np.linalg.norm(proposal[3:6]),1e-9)
             yaw = np.clip(angle(np.arctan2(ray[1],ray[0])-azimuth),-yaw_limit,yaw_limit)
@@ -318,6 +364,8 @@ class MobileSeePlanner(SeeViewPlanner):
             def residual(v):
                 if cancelled():
                     raise InterruptedError('SEE reach refinement cancelled')
+                if budget is not None:
+                    budget.check_time()
                 cam,base = evaluate(v)
                 fit = np.r_[(cam[:3,3]-desired)/.01,(cam[:3,2]-ray)/np.deg2rad(4),
                              .25*(base[:2]-current[:2])/step_limit,.25*v[-1]/yaw_limit,
@@ -327,7 +375,14 @@ class MobileSeePlanner(SeeViewPlanner):
                     fit = np.r_[fit, _framing_residual(corners, cam, self.intrinsics)/.01]
                 return fit
             for start in (np.r_[self.q[k],yaw],np.r_[q0,0.]):
-                v = self._bounded_fit(residual,start,np.r_[low,-yaw_limit],np.r_[high,yaw_limit])
+                if budget is not None:
+                    if not budget.available():
+                        return candidates
+                    budget.calls += 1
+                try:
+                    v = self._bounded_fit(residual,start,np.r_[low,-yaw_limit],np.r_[high,yaw_limit])
+                except _IKDeadline:
+                    return candidates
                 cam,base = evaluate(v)
                 distance = float(np.linalg.norm(cam[:3,3]-desired))
                 error = float(np.degrees(np.arccos(np.clip(cam[:3,2]@ray,-1.,1.))))
@@ -414,7 +469,7 @@ class MobileSeePlanner(SeeViewPlanner):
             return walk,arm.travel_s
         return None
 
-    def _choose_mobile(self, proposals, observed, snapshot, accepted, *, cancelled, keep_extent=False, stationary_only=False):
+    def _choose_mobile(self, proposals, observed, snapshot, accepted, *, cancelled, keep_extent=False, stationary_only=False, ik_seconds=5.):
         p = self.ports
         current, current_q = snapshot['pose'], snapshot['joint']['q']
         lower, upper = self.operating_bounds.T
@@ -430,17 +485,22 @@ class MobileSeePlanner(SeeViewPlanner):
         wide_search = self.general_object or p.grid.assume_flat_floor
         candidates = []
         order = nearest[:16]
-        if wide_search:
-            candidates = self._parked_candidates(proposals,snapshot,cancelled)
-            if not stationary_only:
-                candidates.extend(self._reach_candidates(proposals,snapshot,cancelled,corners))
-            order = []
         started = time.monotonic()
+        parked_budget = _IKBudget(started + (ik_seconds if stationary_only else .25 * ik_seconds), 48 if stationary_only else 24)
+        moving_budget = _IKBudget(started + ik_seconds, 64)
+        if wide_search and ik_seconds <= 0.:
+            order = []
+        elif wide_search:
+            candidates = self._parked_candidates(proposals,snapshot,cancelled,parked_budget)
+            if not stationary_only:
+                candidates.extend(self._reach_candidates(proposals,snapshot,cancelled,corners,moving_budget))
+            order = []
         evaluations = 0
+        narrow_calls = 0
         for index in order:
             if cancelled():
                 raise InterruptedError('mobile SEE IK cancelled')
-            if time.monotonic()-started > 5.:
+            if time.monotonic() >= moving_budget.deadline:
                 break
             desired, view_vector, _ = np.split(proposals[index], 3)
             length = np.linalg.norm(view_vector)
@@ -466,6 +526,7 @@ class MobileSeePlanner(SeeViewPlanner):
                         nonlocal evaluations
                         if cancelled():
                             raise InterruptedError('mobile SEE IK cancelled')
+                        moving_budget.check_time()
                         evaluations += 1
                         if evaluations % 16 == 0:
                             time.sleep(.001)
@@ -478,8 +539,14 @@ class MobileSeePlanner(SeeViewPlanner):
                         return np.r_[aim, 12.*_framing_residual(corners, camera, self.intrinsics)]
                     value = start[active]
                     if active.any():
-                        value = least_squares(residual, value,
-                            bounds=(low[active], high[active]), max_nfev=24).x
+                        if time.monotonic() >= moving_budget.deadline:
+                            break
+                        narrow_calls += 1
+                        try:
+                            value = least_squares(residual, value,
+                                bounds=(low[active], high[active]), max_nfev=24).x
+                        except _IKDeadline:
+                            break
                     base_pose, q = unpack(value)
                     pose = self.camera_at(base_pose, q, snapshot)
                     position_error = float(np.linalg.norm(pose[:3,3]-desired))
@@ -487,12 +554,18 @@ class MobileSeePlanner(SeeViewPlanner):
                     if position_error > .01 or aim_error > 4.:
                         continue
                     candidates.append((base_pose, q, index, position_error, aim_error))
+        self.last_search.update(ik_s=time.monotonic()-started,
+                                ik_calls=parked_budget.calls+moving_budget.calls+narrow_calls,
+                                parked_ik_calls=parked_budget.calls, coupled_ik_calls=moving_budget.calls,
+                                narrow_ik_calls=narrow_calls,
+                                ik_budget_exhausted=parked_budget.exhausted or moving_budget.exhausted)
         best, missing = None, None
         self.last_search.update(mobile_candidates=len(candidates), unknown_floor=0,
                                 rejected_views=0, rejected_paths=0, extent_rejections=0,
                                 novelty_rejections=0, frontier_rejections=0,
                                 extent_in_objective=keep_extent)
         self.last_search.pop('certificate_budget_exhausted', None)
+        ranking_start = time.monotonic()
         ranked = []
         seen_solutions = set()
         for base_pose, q, index, position_error, aim_error in candidates:
@@ -534,15 +607,17 @@ class MobileSeePlanner(SeeViewPlanner):
             if not visible[index]:
                 self.last_search['frontier_rejections'] += 1
                 continue
-            arm_time = float(np.max(abs(q-current_q)/JointApproach.rates))
+            arm_time = self._arm_seconds(current_q, q)
             base_time = max(np.linalg.norm(base_pose[:2]-current[:2])/p.s.base_speed_mps,
                             abs(angle(base_pose[2]-current[2]))/p.s.yaw_speed_radps)
-            back_time = float(np.max(abs(q-self.return_q)/JointApproach.rates))
+            back_time = self._arm_seconds(q, self.return_q)
             score = count/(1.+max(arm_time, base_time)+back_time+p.s.settle_s)
             ranked.append((score, base_pose, q, pose, count, back_time, index, position_error, aim_error))
         # Expensive swept geometry is bounded; within either motion category,
         # candidates are score ordered and cannot beat a better certified bound.
         self.last_search['ranked_views'] = len(ranked)
+        self.last_search['ranking_s'] = time.monotonic() - ranking_start
+        preparation_start = time.monotonic()
         if wide_search and ranked and not stationary_only:
             self.compact_postures = self._transport_seeds(snapshot,cancelled)
         ordered = _certification_candidates(ranked,current)
@@ -558,6 +633,8 @@ class MobileSeePlanner(SeeViewPlanner):
                 visited.add(key)
             ordered = first+later
         certified_at = time.monotonic()
+        self.last_search['certificate_preparation_s'] = certified_at - preparation_start
+        self.last_search['certificate_candidates'] = 0
         for upper_score, base_pose, q, pose, count, back_time, index, position_error, aim_error in ordered:
             if cancelled():
                 raise InterruptedError('mobile SEE certification cancelled')
@@ -566,6 +643,7 @@ class MobileSeePlanner(SeeViewPlanner):
                 break
             if best is not None and upper_score <= best['score']:
                 continue
+            self.last_search['certificate_candidates'] += 1
             try:
                 if wide_search and not self.ports.arm.configuration_free(q,uncertainty_scale=2.):
                     self.last_search['unsafe_endpoints'] += 1
@@ -603,11 +681,14 @@ class MobileSeePlanner(SeeViewPlanner):
                                 position_error_m=position_error,
                                 aim_error_deg=aim_error))
             time.sleep(.001)
+        self.last_search['certification_s'] = time.monotonic() - certified_at
         self.last_search['reason'] = 'selected' if best else 'needs_floor' if missing is not None else 'no_mobile_view'
         if best is not None:
             self.last_search['walk_then_arm'] = best['walk_then_arm']
             if best['transport_q'] is not None:
                 self.last_search['transport_q'] = best['transport_q'].tolist()
+            self.last_search.update(selected_score=best['score'], travel_s=best['travel_s'],
+                                    return_s=best['return_s'], visible_frontiers=best['visible_frontiers'])
             self.last_search['selected_proposal'] = best['see_proposal']
             self.last_search['selected_base_pose'] = best['base_pose'].tolist()
         return best, missing

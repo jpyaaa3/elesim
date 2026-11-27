@@ -44,6 +44,29 @@ def _balance_camera_errors(residual, seed, bounds):
     return seed
 
 
+def _optical_residual(proposal, camera, cancelled):
+    position = np.asarray(proposal['camera_xyz'])
+    ray = np.asarray(proposal['view_vector'])
+    ray = ray / np.linalg.norm(ray)
+    def evaluate(q):
+        if cancelled():
+            raise InterruptedError('SEE alignment cancelled')
+        pose = camera(q)
+        return np.r_[(pose[:3, 3] - position) / .01,
+                     (pose[:3, 2] - ray) / (2*np.sin(np.deg2rad(2)))]
+    return evaluate
+
+
+def _align_camera(planner, residual, seed, bounds):
+    seed_error = max(_camera_errors(residual(seed)))
+    if seed_error < 1e-6:
+        return seed
+    q = planner._bounded_fit(residual, seed, *bounds.T)
+    if max(_camera_errors(residual(q))) > 1.:
+        q = _balance_camera_errors(residual, q, bounds)
+    return q if max(_camera_errors(residual(q))) < seed_error else seed
+
+
 class ScanMotion:
     def __init__(self, ports, operation):
         self.p, self.op = ports, operation
@@ -67,7 +90,7 @@ class ScanMotion:
     def paired_feedback(self, source):
         return self.p.scan_feedback(source)
 
-    def _wait(self, plan, cancelled, *, camera_alignment=False):
+    def _wait(self, plan, cancelled, *, camera_alignment=False, refit=None, timing=None):
         for attempt in range(4):
             try:
                 return self._wait_certified(plan, cancelled, camera_alignment=camera_alignment)
@@ -76,10 +99,16 @@ class ScanMotion:
                     raise InterruptedError(self.error or 'mobile scan cancelled')
                 if attempt == 3:
                     raise
+                replan_start = self.p.clock()
                 snapshot = self.p.feedback.snapshot(self.p.route()[:2])
                 self.planner.update_base(snapshot)
                 destination = snapshot['pose'] if len(plan.base.path) == 1 else plan.base.pose
-                plan = self.planner.motion(destination, plan.base.arm_q, snapshot, cancelled=cancelled)
+                goal = plan.base.arm_q
+                if refit is not None:
+                    goal = refit(destination, snapshot, goal)
+                plan = self.planner.motion(destination, goal, snapshot, cancelled=cancelled)
+                if timing is not None:
+                    timing['retry_planning_s'] += self.p.clock() - replan_start
                 if plan is None:
                     raise ViewParkingMiss(f'arm base moved and new path is blocked: {self.planner.last_motion_rejection}')
                 self.p._summary['scan_arm_replans'] = self.p._summary.get('scan_arm_replans', 0) + 1
@@ -130,40 +159,63 @@ class ScanMotion:
             # The new motion below certifies from this measured snapshot.
             base_goal = snapshot['pose'].copy()
         staged = choice.get('walk_then_arm',False)
+        proposal = choice.get('see_proposal')
+        timing = dict(motion_s=0., settle_s=0., retry_planning_s=0.)
+        def certify(*args, **kwargs):
+            before = self.p.clock()
+            plan = self.planner.motion(*args, **kwargs)
+            timing['certificate_s'] = timing.get('certificate_s', 0.) + self.p.clock() - before
+            return plan
+
+        def execute(leg, phase, **kwargs):
+            before = self.p.clock()
+            previous = timing['retry_planning_s']
+            outcome = self._wait(leg, cancelled, timing=timing, **kwargs)
+            elapsed = self.p.clock() - before - (timing['retry_planning_s'] - previous)
+            settle = outcome.get('settle_s', 0.)
+            timing[phase] = timing.get(phase, 0.) + elapsed
+            timing['motion_s'] += elapsed - settle
+            timing['settle_s'] += settle
+            return outcome
+
+        def refit(destination, state, seed):
+            camera = self.planner.model.camera_pose
+            if not np.array_equal(destination, state['pose']):
+                camera = lambda q: self.planner.camera_at(destination, q, state)
+            residual = _optical_residual(proposal, camera, cancelled)
+            q = _align_camera(self.planner, residual, seed, self.bounds)
+            if max(_camera_errors(residual(q))) > 1.:
+                raise ViewParkingMiss('SEE world pose unreachable after base movement')
+            return q
+
         if choice.get('transport_q') is not None:
-            prepare = self.planner.motion(snapshot['pose'], choice['transport_q'], snapshot,
+            prepare = certify(snapshot['pose'], choice['transport_q'], snapshot,
                                           cancelled=cancelled)
             if prepare is None:
                 raise ViewParkingMiss('transport posture approach lost motion admission')
-            self._wait(prepare, cancelled)
+            execute(prepare, 'prepare_s')
             snapshot = self.p.feedback.snapshot(self.p.route()[:2])
             self.planner.update_base(snapshot)
         walk_q = snapshot['joint']['q'] if staged else np.asarray(choice['q'])
-        plan = self.planner.motion(base_goal, walk_q,
+        if proposal is not None and not staged:
+            walk_q = refit(base_goal, snapshot, walk_q)
+        plan = certify(base_goal, walk_q,
                                    snapshot, cancelled=cancelled)
         if plan is None:
             raise RuntimeError('selected mobile view lost motion admission')
-        certified = self.p.clock()
-        result = (self._wait(plan,cancelled,camera_alignment=True) if staged else self._wait(plan,cancelled))
-        if staged:
-            parked = self.p.feedback.snapshot(self.p.route()[:2])
-            self.planner.update_base(parked)
-            proposal = choice['see_proposal']
-            desired = np.asarray(proposal['camera_xyz'])
-            ray = np.asarray(proposal['view_vector'])
-            ray = ray/np.linalg.norm(ray)
-            def residual(q):
-                if cancelled():
-                    raise InterruptedError('parked SEE alignment cancelled')
-                cam = self.planner.model.camera_pose(q)
-                return np.r_[(cam[:3,3]-desired)/.01,(cam[:3,2]-ray)/(2*np.sin(np.deg2rad(2)))]
+        execute(plan, 'walk_or_coupled_s', camera_alignment=staged,
+                         refit=refit if proposal is not None and not staged else None)
+        parked = self.p.feedback.snapshot(self.p.route()[:2])
+        self.planner.update_base(parked)
+        missed = proposal is not None and max(_camera_errors(
+            _optical_residual(proposal, self.planner.model.camera_pose, cancelled)(parked['joint']['q']))) > 1.
+        if staged or missed:
+            residual = _optical_residual(proposal, self.planner.model.camera_pose, cancelled)
             for attempt in range(2):
-                q = self.planner._bounded_fit(residual, choice['q'], *self.bounds.T)
-                if max(_camera_errors(residual(q))) > 1.:
-                    q = _balance_camera_errors(residual, q, self.bounds)
+                q = _align_camera(self.planner, residual, choice['q'], self.bounds)
                 if max(_camera_errors(residual(q))) <= 1.:
                     break
-                if attempt:
+                if attempt or len(choice['motion'].base.path) == 1:
                     raise ViewParkingMiss('SEE pose unreachable after parking correction')
                 # At the attained yaw, a horizontal base translation directly
                 # cancels horizontal optical error. Solve height and aim with
@@ -180,31 +232,35 @@ class ScanMotion:
                 correction = None
                 if (abs(error[2]) <= 1. and np.linalg.norm(error[3:]) <= 1.
                         and 0. < np.linalg.norm(shift) <= .045):
-                    correction = self.planner.motion(shifted_base, parked['joint']['q'], parked,
+                    correction = certify(shifted_base, parked['joint']['q'], parked,
                                                      cancelled=cancelled)
                 if correction is None:
-                    correction = self.planner.motion(base_goal, parked['joint']['q'], parked,
+                    correction = certify(base_goal, parked['joint']['q'], parked,
                                                      cancelled=cancelled)
                 if correction is None or len(correction.base.path) < 2:
                     raise ViewParkingMiss('SEE pose unreachable and parking correction unavailable')
-                self._wait(correction, cancelled)
+                execute(correction, 'parking_correction_s')
                 parked = self.p.feedback.snapshot(self.p.route()[:2])
                 self.planner.update_base(parked)
-            arm = self.planner.motion(parked['pose'],q,parked,cancelled=cancelled)
+            arm = certify(parked['pose'],q,parked,cancelled=cancelled)
             if arm is None:
                 raise ViewParkingMiss(f'parked SEE arm path not admitted: {self.planner.last_motion_rejection}')
-            result = self._wait(arm,cancelled)
-            self.planner.update_base(self.p.feedback.snapshot(self.p.route()[:2]))
-            if max(_camera_errors(residual(result['q']))) > 1.:
-                raise ViewParkingMiss('measured camera missed SEE pose')
-        choice['relocation_timing'] = dict(recertification_s=certified-started,
-            motion_s=result.get('motion_s',self.p.clock()-certified),
-            settle_s=result.get('settle_s',0.))
-        self.planner.update_base(self.p.feedback.snapshot(self.p.route()[:2]))
-        self.attempted.append(self.planner.model.camera_pose(result['q']))
+            execute(arm, 'parked_arm_s', refit=refit)
+        measured = self.p.feedback.snapshot(self.p.route()[:2])
+        self.planner.update_base(measured)
+        camera = self.planner.model.camera_pose
+        q = measured['joint']['q']
+        if proposal is not None and max(_camera_errors(_optical_residual(proposal, camera, cancelled)(q))) > 1.:
+            raise ViewParkingMiss('measured camera missed SEE world pose')
+        timing['total_s'] = self.p.clock() - started
+        timing['recertification_s'] = timing['certificate_s'] + timing['retry_planning_s']
+        timing['alignment_and_feedback_s'] = (timing['total_s'] - timing['recertification_s']
+                                              - timing['motion_s'] - timing['settle_s'])
+        choice['relocation_timing'] = timing
+        self.attempted.append(camera(q))
         # History in another base frame cannot be used for an arm-only return.
-        self.p.history = [result['q'].copy()]
-        return result['q']
+        self.p.history = [q.copy()]
+        return q
 
     def settle(self, goal, *, cancelled):
         snapshot = self.p.feedback.snapshot(self.p.route()[:2])

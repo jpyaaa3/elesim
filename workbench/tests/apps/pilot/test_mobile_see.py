@@ -364,7 +364,7 @@ def test_floor_recovery_replans_with_new_joints_and_retains_frontiers():
 def test_mobile_see_retries_framing_before_falling_back_to_information():
     p,_=ports();view,points=planner(p)
     attempts=[]
-    def choose(proposals,observed,snap,accepted,*,cancelled,keep_extent=False):
+    def choose(proposals,observed,snap,accepted,*,cancelled,keep_extent=False,ik_seconds=5.):
         attempts.append((proposals,keep_extent))
         view.last_search['extent_rejections']=0 if keep_extent else 3
         return ({'policy':'see'} if keep_extent else None),None
@@ -555,7 +555,7 @@ def test_fixed_base_view_recertifies_measured_drift_without_requesting_a_walk(dr
     p.grid.free.clear()  # A fixed-base arm view does not authorize any walk.
     snapshot['pose'][0]=drift;snapshot['base']['pos'][0]=drift
     recorded=[]
-    def finish(plan,cancelled):
+    def finish(plan,cancelled,**kwargs):
         recorded.append(plan)
         return dict(q=plan.base.arm_q.copy())
     motion._wait=finish
@@ -574,7 +574,7 @@ def test_coupled_view_keeps_its_planned_base_goal_during_recertification():
     choice=dict(base_pose=target.copy(),q=q,motion=initial)
     snapshot['pose'][0]=.00001;snapshot['base']['pos'][0]=.00001
     recorded=[]
-    def finish(plan,cancelled):
+    def finish(plan,cancelled,**kwargs):
         recorded.append(plan)
         return dict(q=plan.base.arm_q.copy())
     motion._wait=finish
@@ -696,7 +696,8 @@ def test_measured_parking_miss_rechecks_correction_before_arm_alignment():
     pose=np.zeros(3)
     def snapshot(route):
         return dict(pose=pose.copy(),joint=dict(q=q.copy()))
-    p=NS(clock=lambda:0.,route=lambda:('sim','boot'),feedback=NS(snapshot=snapshot))
+    now = [0.]
+    p=NS(clock=lambda:now[0],route=lambda:('sim','boot'),feedback=NS(snapshot=snapshot))
     motion=ScanMotion.__new__(ScanMotion)
     motion.p=p
     motion.bounds=np.zeros((4,2))
@@ -706,21 +707,26 @@ def test_measured_parking_miss_rechecks_correction_before_arm_alignment():
         result[0,3]=pose[0]
         return result
     def certify(goal,arm,state,*,cancelled):
+        now[0] += .25
         return NS(base=NS(path=[state['pose'],goal] if not np.array_equal(goal,state['pose']) else [goal],
                           pose=goal),start=state['pose'].copy())
     motion.planner=NS(update_base=lambda state:None,model=NS(camera_pose=camera),
                       motion=certify,_bounded_fit=MobileSeePlanner._bounded_fit)
     legs=[]
-    def wait(plan,cancelled,*,camera_alignment=False):
+    def wait(plan,cancelled,*,camera_alignment=False,**kwargs):
         legs.append((plan.start.copy(),camera_alignment))
         pose[:] = [.17,0,0] if camera_alignment else plan.base.pose
-        return dict(q=q)
+        now[0] += 3.
+        return dict(q=q, settle_s=.5)
     motion._wait=wait
     choice=dict(base_pose=target_base,motion=certify(target_base,q,snapshot(None),cancelled=None),
                 walk_then_arm=True,q=q,see_proposal=dict(camera_xyz=[.2,0,0],view_vector=[0,0,1]))
     motion.relocate(choice,cancelled=lambda:False)
     assert [align for _,align in legs]==[True,False,False]
     np.testing.assert_allclose([v[0] for v,_ in legs],[0,.17,.2])
+    timing = choice['relocation_timing']
+    assert timing['motion_s'] == 7.5 and timing['settle_s'] == 1.5
+    assert timing['recertification_s'] == .75 and timing['total_s'] == 9.75
 
 
 def test_stationary_arm_replans_from_measured_base_after_two_mm_drift():
@@ -746,3 +752,59 @@ def test_stationary_arm_replans_from_measured_base_after_two_mm_drift():
     np.testing.assert_allclose(seen[1].start_q,snapshot['joint']['q'])
     np.testing.assert_allclose(seen[1].base.arm_q,target)
     assert p._summary['scan_arm_replans']==1
+
+
+@pytest.mark.parametrize('blocked', [False, True])
+def test_optical_replan_retains_world_position_and_direction(blocked):
+    from elesim_pilot.arm_trajectory import require_stable_arm_base
+    from elesim_pilot.reconstruction.scan import ViewParkingMiss
+
+    p, snapshot = ports()
+    p.clock = lambda: 1.
+    p._summary = {}
+    scan = ScanMotion(p, {})
+    view, _ = planner(p)
+    scan.planner = view
+    seed = np.array([.002, .16, 0., 0.])
+    camera = view.model.camera_pose(seed)
+    plan = view.motion(snapshot['pose'], seed, snapshot, cancelled=lambda: False)
+    choice = dict(base_pose=snapshot['pose'].copy(), q=seed, motion=plan,
+                  see_proposal=dict(camera_xyz=camera[:3, 3], view_vector=camera[:3, 2]))
+    attempts = []
+
+    def execute(plan, cancelled, *, camera_alignment):
+        attempts.append(plan)
+        if len(attempts) == 1:
+            snapshot['pose'][0] = snapshot['base']['pos'][0] = .003
+            snapshot['base']['rpy'][1] = .12
+            if blocked:
+                view.motion = lambda *args, **kw: None
+        actual = p.service._go2_arm_mount.arm_base_world_transform(
+            snapshot['base']['pos'], snapshot['base']['rpy'])
+        require_stable_arm_base(plan.start_arm_base, actual)
+        snapshot['joint']['q'] = plan.base.arm_q.copy()
+        return dict(q=plan.base.arm_q.copy(), settle_s=0.)
+
+    scan._wait_certified = execute
+    if blocked:
+        with pytest.raises(ViewParkingMiss, match='blocked'):
+            scan.relocate(choice, cancelled=lambda: False)
+        assert len(attempts) == 1 and not scan.attempted
+        return
+    q = scan.relocate(choice, cancelled=lambda: False)
+    actual = view.model.camera_pose(q)
+    assert len(attempts) == 2 and all(leg.certificate['accepted'] for leg in attempts)
+    assert np.linalg.norm(actual[:3, 3]-camera[:3, 3]) < .001
+    np.testing.assert_allclose(actual[:3, 2], camera[:3, 2], atol=.001)
+    assert abs(q[1]-seed[1]) > .1
+
+
+def test_scoring_uses_task_rates_and_direction_of_travel():
+    p, _ = ports()
+    view, _ = planner(p)
+    start, end = np.zeros(4), np.array([.0017, 0., 0., 0.])
+    assert view._arm_seconds(start, end) == pytest.approx(1.)
+    assert view._arm_seconds(end, start) == pytest.approx(.0017/.005)
+    view.general_object = True
+    view.mobility.rates = np.array([.008, .065, .065, .065])
+    assert view._arm_seconds(start, end) == pytest.approx(.0017/.008)
