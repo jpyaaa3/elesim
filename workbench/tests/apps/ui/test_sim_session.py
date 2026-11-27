@@ -987,3 +987,18 @@ def test_ghost_tracks_ready_cancel_execute_and_new_sim_session():
     session._session_id='new'
     session.sync_arm_ghost(ready);assert session._commands.take().session_id=='new'
     session.close()
+
+
+def test_reset_receipt_survives_display_commands_only_within_its_session():
+    session=new_session()
+    session._active_sim_id='sim-a'
+    session._session_id='session-a'
+    for seq,command in enumerate(('reset','reset_view'),1):
+        result=SimulationResultPayload(request_id=str(seq),session_id='session-a',
+                                       command=command,ok=True,reason='')
+        session._handle_result(make_envelope('simulation_result','sim-a',target_id='ui-a',
+                                             payload=result.to_payload(),lease_id='session-a',seq=seq))
+    assert session.last_reset_result.request_id=='1'
+    assert session.snapshot.last_result.request_id=='2'
+    session._clear_session_locked()
+    assert session.last_reset_result is None

@@ -343,12 +343,35 @@ def main():
         if descriptor.get('role')!='sim' or sim.active_sim_id!=cfg.sim_id:
             raise RuntimeError('installed evaluation refuses non-Sim motion targets')
         if a.reset_sim:
-            previous_epoch=sim.status.epoch;reset_id=sim.send_command('reset')
+            reset_session = reset_id = None
+            previous_epoch = None
+            report['reset_requests'] = []
             def reset_done():
-                result=sim.snapshot.last_result
-                if result is None or result.request_id!=reset_id:return False
-                if not result.ok:raise RuntimeError('Sim reset: '+result.reason)
-                return sim.status.epoch>previous_epoch
+                nonlocal reset_session, reset_id, previous_epoch
+                state = sim.snapshot
+                if (not state.session_id or state.active_sim_id != cfg.sim_id or state.status is None
+                        or set(state.connected_streams) != set(SIMULATION_STREAMS)):
+                    return False
+                if state.session_id != reset_session:
+                    # The old lease cannot submit commands to its successor.
+                    # This is an isolated episode before any task is started.
+                    if len(report['reset_requests']) >= 3:
+                        raise RuntimeError('Sim session repeatedly replaced during reset')
+                    previous_epoch = state.status.epoch
+                    reset_id = sim.send_command('reset')
+                    if not reset_id:
+                        return False
+                    reset_session = state.session_id
+                    report['reset_requests'].append(dict(request_id=reset_id, before_epoch=previous_epoch))
+                result = sim.last_reset_result
+                if result is None or result.session_id != reset_session or result.request_id != reset_id:
+                    return False
+                if not result.ok:
+                    raise RuntimeError('Sim reset: '+result.reason)
+                if state.status.epoch <= previous_epoch:
+                    return False
+                report['reset_requests'][-1]['after_epoch'] = state.status.epoch
+                return True
             wait('independent Sim episode reset',reset_done,30.)
         if sim.status.paused:
             sim.send_command('resume');wait('Sim resumed',lambda:not sim.status.paused,15.)

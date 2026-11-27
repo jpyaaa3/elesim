@@ -117,6 +117,7 @@ class UiSimSession:
         self._last_ik_target = None
         self._last_arm_ghost = None
         self._sent_messages: dict[str, tuple[str, str]] = {}
+        self._last_reset_result: Optional[SimulationResultPayload] = None
         self._last_result: Optional[SimulationResultPayload] = None
         self._last_error = ""
         self._last_error_log = ""
@@ -165,6 +166,11 @@ class UiSimSession:
     def status(self) -> Optional[SimulationStatusPayload]:
         with self._lock:
             return self._status
+
+    @property
+    def last_reset_result(self) -> Optional[SimulationResultPayload]:
+        with self._lock:
+            return self._last_reset_result
 
     @property
     def last_error(self) -> str:
@@ -961,6 +967,8 @@ class UiSimSession:
             self._commands.complete(result.request_id)
             self._forget_sent_request_locked("command", result.request_id)
             self._last_result = result
+            if result.command == "reset":
+                self._last_reset_result = result
             failure = (
                 result.reason or f"{result.command} failed"
                 if not result.ok
@@ -1000,6 +1008,7 @@ class UiSimSession:
             self._clear_session_locked()
 
     def _clear_session_locked(self) -> None:
+        self._last_reset_result = None
         self._active_sim_id = ""
         self._active_sim_boot_id = ""
         self._session_id = ""

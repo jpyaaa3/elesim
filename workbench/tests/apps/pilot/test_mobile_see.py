@@ -545,8 +545,8 @@ def test_see_parent_grants_the_same_scan_both_motion_channels():
     assert p.calls==['acquire','scan']
 
 
-@pytest.mark.parametrize('drift,allowed',[(.00001,True),(.003,False)])
-def test_fixed_base_view_does_not_turn_pose_jitter_into_a_walking_request(drift,allowed):
+@pytest.mark.parametrize('drift',[.00001,.003])
+def test_fixed_base_view_recertifies_measured_drift_without_requesting_a_walk(drift):
     p,snapshot=ports();p.clock=lambda:1.
     motion=ScanMotion(p,dict(grant=None,ownership=None))
     view,_=planner(p);motion.planner=view
@@ -559,12 +559,9 @@ def test_fixed_base_view_does_not_turn_pose_jitter_into_a_walking_request(drift,
         recorded.append(plan)
         return dict(q=plan.base.arm_q.copy())
     motion._wait=finish
-    if not allowed:
-        with pytest.raises(RuntimeError,match='arm base moved'):
-            motion.relocate(choice,cancelled=lambda:False)
-        assert not recorded
-        return
     motion.relocate(choice,cancelled=lambda:False)
+    assert recorded[0] is not initial and recorded[0].certificate['accepted']
+    assert recorded[0].start_arm_base[0,3]==pytest.approx(drift)
     assert len(recorded[0].base.path)==1
     np.testing.assert_array_equal(recorded[0].base.pose,snapshot['pose'])
 
@@ -724,3 +721,28 @@ def test_measured_parking_miss_rechecks_correction_before_arm_alignment():
     motion.relocate(choice,cancelled=lambda:False)
     assert [align for _,align in legs]==[True,False,False]
     np.testing.assert_allclose([v[0] for v,_ in legs],[0,.17,.2])
+
+
+def test_stationary_arm_replans_from_measured_base_after_two_mm_drift():
+    from elesim_pilot.arm_trajectory import require_stable_arm_base
+    p,snapshot=ports()
+    p.clock=lambda:1.
+    p._summary={}
+    motion=ScanMotion(p,{})
+    motion.planner,_=planner(p)
+    target=np.array([0.,.12,0.,0.])
+    plan=motion.planner.motion(snapshot['pose'],target,snapshot,cancelled=lambda:False)
+    snapshot['base']['pos'][0]=snapshot['pose'][0]=.00201
+    snapshot['joint']['q'][1]=.04
+    seen=[]
+    def execute(certified, cancelled, *, camera_alignment):
+        seen.append(certified)
+        actual=p.service._go2_arm_mount.arm_base_world_transform(snapshot['base']['pos'],snapshot['base']['rpy'])
+        require_stable_arm_base(certified.start_arm_base,actual)
+        return 'done'
+    motion._wait_certified=execute
+    assert motion._wait(plan,lambda:False)=='done'
+    assert len(seen)==2 and seen[1].certificate['accepted']
+    np.testing.assert_allclose(seen[1].start_q,snapshot['joint']['q'])
+    np.testing.assert_allclose(seen[1].base.arm_q,target)
+    assert p._summary['scan_arm_replans']==1

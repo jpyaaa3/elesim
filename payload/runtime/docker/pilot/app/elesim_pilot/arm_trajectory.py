@@ -141,12 +141,16 @@ def arm_base_pose_delta(reference, current):
     return position_m, angle_rad
 
 
+class ArmBaseMoved(RuntimeError):
+    """A valid plan no longer starts in the measured arm-base frame."""
+
+
 def require_stable_arm_base(reference, current):
     """Reject meaningful base motion while tolerating measured pose jitter."""
     position_m, angle_rad = arm_base_pose_delta(reference, current)
     if (position_m > _ARM_BASE_POSITION_TOLERANCE_M
             or angle_rad > _ARM_BASE_ANGLE_TOLERANCE_RAD):
-        raise RuntimeError(
+        raise ArmBaseMoved(
             "arm base moved; replan "
             f"(translation {position_m * 1000:.2f} mm / "
             f"{_ARM_BASE_POSITION_TOLERANCE_M * 1000:.2f} mm, "

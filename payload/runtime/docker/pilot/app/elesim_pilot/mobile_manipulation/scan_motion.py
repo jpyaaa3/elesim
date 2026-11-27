@@ -4,7 +4,7 @@ import threading
 import numpy as np
 from scipy.optimize import minimize
 
-from elesim_pilot.arm_trajectory import require_stable_arm_base, arm_base_pose_delta
+from elesim_pilot.arm_trajectory import ArmBaseMoved, require_stable_arm_base, arm_base_pose_delta
 from elesim_pilot.reconstruction.contracts import Measurement
 from elesim_pilot.reconstruction.pipeline import ObservationPending
 from elesim_pilot.reconstruction.scan import AcquisitionLimit, ViewParkingMiss
@@ -68,6 +68,23 @@ class ScanMotion:
         return self.p.scan_feedback(source)
 
     def _wait(self, plan, cancelled, *, camera_alignment=False):
+        for attempt in range(4):
+            try:
+                return self._wait_certified(plan, cancelled, camera_alignment=camera_alignment)
+            except ArmBaseMoved:
+                if cancelled() or self.error:
+                    raise InterruptedError(self.error or 'mobile scan cancelled')
+                if attempt == 3:
+                    raise
+                snapshot = self.p.feedback.snapshot(self.p.route()[:2])
+                self.planner.update_base(snapshot)
+                destination = snapshot['pose'] if len(plan.base.path) == 1 else plan.base.pose
+                plan = self.planner.motion(destination, plan.base.arm_q, snapshot, cancelled=cancelled)
+                if plan is None:
+                    raise ViewParkingMiss(f'arm base moved and new path is blocked: {self.planner.last_motion_rejection}')
+                self.p._summary['scan_arm_replans'] = self.p._summary.get('scan_arm_replans', 0) + 1
+
+    def _wait_certified(self, plan, cancelled, *, camera_alignment):
         p = self.p
         goal = np.asarray(plan.base.arm_q, float)
         if np.any(goal < self.bounds[:, 0]) or np.any(goal > self.bounds[:, 1]):
@@ -95,7 +112,7 @@ class ScanMotion:
                     raise TimeoutError('mobile scan view exceeded 180 seconds')
                 self.condition.wait(.1)
             result = request['result']
-            if isinstance(result, AcquisitionLimit):
+            if isinstance(result, (AcquisitionLimit, ArmBaseMoved)):
                 raise result
             return result
 
@@ -104,13 +121,13 @@ class ScanMotion:
         # current map before authorizing either actuator group.
         started = self.p.clock()
         snapshot = self.p.feedback.snapshot(self.p.route()[:2])
-        actual_base = self.planner.update_base(snapshot)
+        self.planner.update_base(snapshot)
         base_goal = np.asarray(choice['base_pose'])
         if len(choice['motion'].base.path) == 1:
             # A stationary view means hold the body, not walk back to a stale
             # micrometre-level pose estimate. Keep the existing capture drift
             # guard, then certify the arm anew in the measured frame.
-            require_stable_arm_base(choice['motion'].start_arm_base, actual_base)
+            # The new motion below certifies from this measured snapshot.
             base_goal = snapshot['pose'].copy()
         staged = choice.get('walk_then_arm',False)
         if choice.get('transport_q') is not None:
@@ -195,8 +212,12 @@ class ScanMotion:
                 np.all(abs(snapshot['joint']['q']-goal)<=JointApproach.tolerance)):
             base = self.p.service._go2_arm_mount.arm_base_world_transform(
                 snapshot['base']['pos'], snapshot['base']['rpy'])
-            require_stable_arm_base(self.last_settled['base'], base)
-            return self.last_settled['wall']
+            try:
+                require_stable_arm_base(self.last_settled['base'], base)
+            except ArmBaseMoved:
+                self.last_settled = None
+            else:
+                return self.last_settled['wall']
         self.planner.update_base(snapshot)
         certificate = self.p.collision.certify_segment(snapshot['joint']['q'], goal)
         if not certificate['accepted']:
@@ -325,8 +346,20 @@ class ScanMotion:
                         self.condition.notify_all()
                         return
                 else:
-                    require_stable_arm_base(plan.start_arm_base,
-                        p.service._go2_arm_mount.arm_base_world_transform(body['pos'],body['rpy']))
+                    try:
+                        require_stable_arm_base(plan.start_arm_base,
+                            p.service._go2_arm_mount.arm_base_world_transform(body['pos'],body['rpy']))
+                    except ArmBaseMoved as exc:
+                        # Discard the proposed step before sending it. Hold the
+                        # measured joints while the worker obtains a new plan.
+                        self.last_q = joint['q'].copy()
+                        p._send(self.op['grant'], self.op['ownership'], q=self.last_q.tolist(),
+                                go2_vel=[0., 0., 0.])
+                        self.last_send = p.last_send = now
+                        request['result'] = exc
+                        self.request = None
+                        self.condition.notify_all()
+                        return
                     base_done = (np.linalg.norm(body['velocity'])<.01 and
                                  np.linalg.norm(body['angular'])<.05 and body['locomotion_stage']=='stand')
                 close = np.all(abs(joint['q']-plan.base.arm_q)<=JointApproach.tolerance)
