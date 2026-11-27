@@ -87,6 +87,14 @@ class MobileSeePlanner(SeeViewPlanner):
         options['collision_checker'] = ports.collision
         self.general_object = getattr(ports,'reconstruction_only',False)
         return_q = ports.reconstruction_start_q if self.general_object else ports.model.meta['home']
+        if not self.general_object:
+            # D100 settled roll undershot its command by up to 0.067 degrees.
+            # Reserve travel only at the calibrated negative stop, for IK goals.
+            bounds = options.get('operating_bounds')
+            bounds = np.column_stack((model.lower, model.upper)) if bounds is None else np.array(bounds, dtype=float)
+            if bounds[1, 0] < bounds[1, 1]:
+                bounds[1, 0] = max(bounds[1, 0], model.lower[1] + np.deg2rad(.15))
+            options['operating_bounds'] = bounds
         super().__init__(model, fallback=False, return_q=return_q,
                          partial_views=self.general_object, **options)
         # SEE may aim at any measured target frontier when the grasp ROI
@@ -512,7 +520,7 @@ class MobileSeePlanner(SeeViewPlanner):
                 # Fixed-base and coupled solutions compete on the same SEE
                 # score, with no separate observation-position stage.
                 for moving in ((False,) if stationary_only else (False, True)):
-                    start = np.r_[np.zeros(3), seed]
+                    start = np.r_[np.zeros(3), np.clip(seed, lower, upper)]
                     low = np.r_[[-.25, -.25, -np.pi/6], lower]
                     high = np.r_[[.25, .25, np.pi/6], upper]
                     active = high-low > 1e-9

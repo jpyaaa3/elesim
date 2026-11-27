@@ -58,6 +58,7 @@ def _optical_residual(proposal, camera, cancelled):
 
 
 def _align_camera(planner, residual, seed, bounds):
+    seed = np.clip(seed, *bounds.T)
     seed_error = max(_camera_errors(residual(seed)))
     if seed_error < 1e-6:
         return seed
@@ -81,8 +82,9 @@ class ScanMotion:
         self.rates = GENERAL_SCAN_RATES if getattr(ports,'reconstruction_only',False) else JointApproach.rates
 
     def make_planner(self, model, **options):
+        configured_bounds = options.get('operating_bounds')
         self.planner = MobileSeePlanner(model, self.p, self, **options)
-        self.bounds = self.planner.operating_bounds.copy()
+        self.bounds = self.p.arm.bounds.copy() if configured_bounds is None else np.asarray(configured_bounds).copy()
         self.p.camera_q = self.planner.q
         self.p.camera_cache = self.planner.local_poses
         return self.planner
@@ -160,6 +162,7 @@ class ScanMotion:
             base_goal = snapshot['pose'].copy()
         staged = choice.get('walk_then_arm',False)
         proposal = choice.get('see_proposal')
+        goal_bounds = getattr(self.planner, 'operating_bounds', self.bounds)
         optical_trace = []
         if proposal is not None:
             choice['optical_trace'] = optical_trace
@@ -195,7 +198,7 @@ class ScanMotion:
             if not np.array_equal(destination, state['pose']):
                 camera = lambda q: self.planner.camera_at(destination, q, state)
             residual = _optical_residual(proposal, camera, cancelled)
-            q = _align_camera(self.planner, residual, seed, self.bounds)
+            q = _align_camera(self.planner, residual, seed, goal_bounds)
             if max(_camera_errors(residual(q))) > 1.:
                 raise ViewParkingMiss('SEE world pose unreachable after base movement')
             return q
@@ -228,7 +231,7 @@ class ScanMotion:
             nominal_retry_available = True
             optical_trim_available = True
             while True:
-                q = _align_camera(self.planner, residual, seed, self.bounds)
+                q = _align_camera(self.planner, residual, seed, goal_bounds)
                 if max(_camera_errors(residual(q))) <= 1.:
                     break
                 distance, aim = _camera_errors(residual(q))
@@ -243,7 +246,7 @@ class ScanMotion:
                     error = residual(joints)
                     error[:2] *= .12
                     return error
-                shifted_q = self.planner._bounded_fit(with_translation, q, *self.bounds.T)
+                shifted_q = self.planner._bounded_fit(with_translation, q, *goal_bounds.T)
                 error = residual(shifted_q)
                 shift = -.01*error[:2]
                 shifted_base = parked['pose'].copy()
