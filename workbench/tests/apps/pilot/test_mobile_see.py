@@ -710,7 +710,7 @@ def test_measured_parking_miss_rechecks_correction_before_arm_alignment(coarse_m
     def certify(goal,arm,state,*,cancelled):
         now[0] += .25
         return NS(base=NS(path=[state['pose'],goal] if not np.array_equal(goal,state['pose']) else [goal],
-                          pose=goal),start=state['pose'].copy())
+                          pose=goal),start=state['pose'].copy(),certificate={'accepted':True})
     motion.planner=NS(update_base=lambda state:None,model=NS(camera_pose=camera),
                       motion=certify,_bounded_fit=MobileSeePlanner._bounded_fit)
     motion.planner._walk_then_arm = lambda goal, joints, state, cancelled: None if blocked_trim else (

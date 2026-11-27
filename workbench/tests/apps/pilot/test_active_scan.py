@@ -302,8 +302,9 @@ def test_general_scan_recovers_or_finishes_after_stopped_parking_miss(tmp_path, 
 
 
 @pytest.mark.parametrize('alternative', [True, False])
-def test_task_scan_reselects_once_after_exhausted_parked_optical_fit(tmp_path, alternative):
-    from elesim_pilot.reconstruction.scan import AcquisitionLimit, ParkedOpticalMiss
+@pytest.mark.parametrize('return_miss', [True, False])
+def test_task_scan_reselects_once_after_parked_miss(tmp_path, alternative, return_miss):
+    from elesim_pilot.reconstruction.scan import AcquisitionLimit, ParkedOpticalMiss, ParkedReturnMiss
 
     planner = Planner()
     choose = planner.choose
@@ -318,6 +319,8 @@ def test_task_scan_reselects_once_after_exhausted_parked_optical_fit(tmp_path, a
         moves.append(choice)
         if len(moves) == 1:
             choice['trim_checks'] = [dict(path_checked=False)]
+            if return_miss:
+                raise ParkedReturnMiss('return_segment')
             raise ParkedOpticalMiss('optical fit outside tolerance')
         return choice['q']
 

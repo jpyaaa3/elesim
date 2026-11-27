@@ -128,7 +128,7 @@ class MobileSeePlanner(SeeViewPlanner):
             times[0] = max(times[0], (goal[0] - start[0]) / .0017)
         return float(times.max())
 
-    def motion(self, base_pose, q, snapshot, *, cancelled, direct_only=False):
+    def motion(self, base_pose, q, snapshot, *, cancelled, direct_only=False, return_via=None):
         """Certify all arm shapes independently of base/arm execution timing.
 
         Intermediate joint shapes are enclosed by sphere-motion bounds before
@@ -233,8 +233,12 @@ class MobileSeePlanner(SeeViewPlanner):
             self.last_motion_rejection = 'collision_at_goal'
             return None
         if not getattr(self,'general_object',False) and not checker.certify_segment(q, self.return_q)['accepted']:
-            self.last_motion_rejection = 'return_segment'
-            return None
+            if (moved or return_via is None or not checker.configuration_free(return_via)
+                    or not checker.certify_segment(q, return_via)['accepted']
+                    or not checker.certify_segment(return_via, self.return_q)['accepted']):
+                self.last_motion_rejection = 'return_segment'
+                return None
+            certificate = {**certificate, 'return_via': np.asarray(return_via).tolist()}
         arm_time = self._arm_seconds(start_q, q)
         goal = BaseGoal(base_pose, path, q, dict(kind='observation'))
         return ViewMotion(goal, start_q.copy(), footprint, certificate,
@@ -271,8 +275,15 @@ class MobileSeePlanner(SeeViewPlanner):
         proposals = self.frontiers(observed, cancelled=cancelled)
         if proposals is None:
             return None
+        original = missed.get('see_proposal')
+        if original is not None:
+            pose = np.r_[original['camera_xyz'], original['view_vector']]
+            proposals = proposals[~np.all(np.isclose(proposals[:, :6], pose, rtol=0., atol=1e-6), axis=1)]
+            if not len(proposals):
+                return None
         choice, _ = self._choose_mobile(proposals, observed, snapshot, accepted,
-                                        cancelled=cancelled, stationary_only=True)
+                                        cancelled=cancelled, stationary_only=True,
+                                        single_candidate=missed.get('parked_rejection') == 'return_segment')
         if choice is not None:
             choice['recovery'] = 'stationary_see_view'
         return choice
@@ -477,7 +488,7 @@ class MobileSeePlanner(SeeViewPlanner):
             return walk,arm.travel_s
         return None
 
-    def _choose_mobile(self, proposals, observed, snapshot, accepted, *, cancelled, keep_extent=False, stationary_only=False, ik_seconds=5.):
+    def _choose_mobile(self, proposals, observed, snapshot, accepted, *, cancelled, keep_extent=False, stationary_only=False, ik_seconds=5., single_candidate=False):
         p = self.ports
         current, current_q = snapshot['pose'], snapshot['joint']['q']
         lower, upper = self.operating_bounds.T
@@ -640,6 +651,8 @@ class MobileSeePlanner(SeeViewPlanner):
                 (later if key in visited else first).append(entry)
                 visited.add(key)
             ordered = first+later
+        if single_candidate:
+            ordered = sorted(ranked, key=lambda entry: -entry[0])[:1]
         certified_at = time.monotonic()
         self.last_search['certificate_preparation_s'] = certified_at - preparation_start
         self.last_search['certificate_candidates'] = 0
@@ -656,7 +669,8 @@ class MobileSeePlanner(SeeViewPlanner):
                 if wide_search and not self.ports.arm.configuration_free(q,uncertainty_scale=2.):
                     self.last_search['unsafe_endpoints'] += 1
                     continue
-                motion = self.motion(base_pose, q, snapshot, cancelled=cancelled)
+                options = {'return_via': current_q} if single_candidate else {}
+                motion = self.motion(base_pose, q, snapshot, cancelled=cancelled, **options)
                 transport_q = None
                 sequential = False
                 arm_seconds = 0.
@@ -677,6 +691,10 @@ class MobileSeePlanner(SeeViewPlanner):
                 continue
             if motion is None:
                 self.last_search['rejected_paths'] += 1
+                if stationary_only:
+                    reasons = self.last_search.setdefault('stationary_path_rejections', {})
+                    reason = self.last_motion_rejection or 'uncertified'
+                    reasons[reason] = reasons.get(reason, 0) + 1
                 continue
             score = count/(1.+motion.travel_s+arm_seconds+back_time+p.s.settle_s)
             if best is None or score > best['score']:

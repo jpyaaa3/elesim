@@ -47,7 +47,7 @@ class SimPorts:
         self.s=settings or Settings();self.clock=clock;self.feedback=Feedback(clock)
         self.pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='mobile-plan')
         self.camera=None;self.model=None;self.grid=None;self.track=None;self.last_send=0.;self.operation=None
-        self.generation=0;self.history=[];self.last_observation_base=None;self.scan_source=None
+        self.generation=0;self.history=[];self.scan_return_via=None;self.last_observation_base=None;self.scan_source=None
         self.last_command=None;self.stopped=False;self._summary={};self._latest={}
         self.last_target_q=None;self.mapping_views=[];self.mapping_intrinsics=None
         self.mapping_margin_m=0.
@@ -96,7 +96,7 @@ class SimPorts:
             self.model.validate_physics(self._latest.get('physics_profile'))
             self._require_home_start(q)
         self.target_id=target_id;self.stopped=False
-        self.grid=None;self.track=None;self.history=[];self.last_observation_base=None
+        self.grid=None;self.track=None;self.history=[];self.scan_return_via=None;self.last_observation_base=None
         self.scan_source=None;self._summary={};self.operation=None;self.last_frame_seq=-1
         self.last_target_q=None;self.mapping_views=[];self.mapping_intrinsics=None
         self.mapping_margin_m=0.
@@ -705,11 +705,13 @@ class SimPorts:
             report=self.collision.certify_segment(a,b)
             if not report['accepted']:raise ArmPathBlocked('arm transport/search path blocked: '+report.get('reason','collision'))
         return points
-    def _return_prepare(self,goal,*,use_history=True):
+    def _return_prepare(self,goal,*,use_history=True,scan_return_via=None):
         began=time.monotonic()
         history=list(reversed(self.history))
         current=self.feedback.snapshot(self.route()[:2])['joint']['q'].copy()
         def candidates():
+            if scan_return_via is not None:
+                yield 'parked_capture_posture',[scan_return_via,goal]
             yield 'direct',[goal]
             # Try the smaller retraction first. If changing shape while
             # extending still sweeps an obstacle, keep BOTH endpoint shapes
@@ -767,7 +769,9 @@ class SimPorts:
                 op['future']=self.pool.submit(self._map_search_prepare,index)
                 return op
             if phase=='transport':
-                op['future']=self.pool.submit(self._return_prepare,np.array(self.model.meta['home']))
+                op['future']=self.pool.submit(self._return_prepare,np.array(self.model.meta['home']),
+                    scan_return_via=self.scan_return_via)
+                self.scan_return_via=None
                 return op
             elif phase=='aim_observation':waypoints=[args['goal'].report['camera_q']]
             else:

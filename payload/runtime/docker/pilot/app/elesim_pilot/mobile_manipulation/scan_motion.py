@@ -7,7 +7,7 @@ from scipy.optimize import minimize
 from elesim_pilot.arm_trajectory import ArmBaseMoved, require_stable_arm_base, arm_base_pose_delta
 from elesim_pilot.reconstruction.contracts import Measurement
 from elesim_pilot.reconstruction.pipeline import ObservationPending
-from elesim_pilot.reconstruction.scan import AcquisitionLimit, ParkedOpticalMiss, ViewParkingMiss
+from elesim_pilot.reconstruction.scan import AcquisitionLimit, ParkedOpticalMiss, ParkedReturnMiss, ViewParkingMiss
 from elesim_pilot.robot.arm.approach import JointApproach
 from .base_executor import BaseExecutor, ParkingMiss
 from .contracts import BaseGoal, planar
@@ -108,7 +108,9 @@ class ScanMotion:
                 goal = plan.base.arm_q
                 if refit is not None:
                     goal = refit(destination, snapshot, goal)
-                plan = self.planner.motion(destination, goal, snapshot, cancelled=cancelled)
+                via = plan.certificate.get('return_via')
+                plan = self.planner.motion(destination, goal, snapshot, cancelled=cancelled,
+                    **({'return_via': via} if via is not None else {}))
                 if timing is not None:
                     timing['retry_planning_s'] += self.p.clock() - replan_start
                 if plan is None:
@@ -178,6 +180,9 @@ class ScanMotion:
         timing = dict(motion_s=0., settle_s=0., retry_planning_s=0.)
         def certify(*args, **kwargs):
             before = self.p.clock()
+            via = choice['motion'].certificate.get('return_via')
+            if via is not None:
+                kwargs['return_via'] = via
             plan = self.planner.motion(*args, **kwargs)
             timing['certificate_s'] = timing.get('certificate_s', 0.) + self.p.clock() - before
             return plan
@@ -286,7 +291,11 @@ class ScanMotion:
                 record_optics(optical_stage, parked)
             arm = certify(parked['pose'],q,parked,cancelled=cancelled)
             if arm is None:
-                raise ViewParkingMiss(f'parked SEE arm path not admitted: {self.planner.last_motion_rejection}')
+                reason = self.planner.last_motion_rejection
+                if reason == 'return_segment':
+                    choice['parked_rejection'] = reason
+                    raise ParkedReturnMiss('parked SEE arm path not admitted: return_segment')
+                raise ViewParkingMiss(f'parked SEE arm path not admitted: {reason}')
             execute(arm, 'parked_arm_s', refit=refit)
         measured = self.p.feedback.snapshot(self.p.route()[:2])
         self.planner.update_base(measured)
@@ -303,6 +312,7 @@ class ScanMotion:
         choice['relocation_timing'] = timing
         self.attempted.append(camera(q))
         # History in another base frame cannot be used for an arm-only return.
+        self.p.scan_return_via = choice['motion'].certificate.get('return_via')
         self.p.history = [q.copy()]
         return q
 
