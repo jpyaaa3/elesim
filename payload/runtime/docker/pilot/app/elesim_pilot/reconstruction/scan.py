@@ -359,6 +359,9 @@ class ActiveScan:
                     row['relocation_stop'] = str(exc)
                     stop = str(exc)
                     break
+                finally:
+                    if choice and 'optical_trace' in choice:
+                        row['optical_trace'] = choice['optical_trace']
                 if 'relocation_timing' in choice:
                     row['relocation_timing'] = choice['relocation_timing']
                 if current.shape != (4,) or not np.isfinite(current).all():

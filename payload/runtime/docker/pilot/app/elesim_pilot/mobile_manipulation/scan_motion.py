@@ -160,6 +160,18 @@ class ScanMotion:
             base_goal = snapshot['pose'].copy()
         staged = choice.get('walk_then_arm',False)
         proposal = choice.get('see_proposal')
+        optical_trace = []
+        if proposal is not None:
+            choice['optical_trace'] = optical_trace
+
+        def record_optics(stage, state):
+            pose = self.planner.model.camera_pose(state['joint']['q'])
+            ray = np.asarray(proposal['view_vector'])
+            optical_trace.append(dict(stage=stage, base_pose=state['pose'].tolist(),
+                camera_xyz=pose[:3, 3].tolist(), view_vector=pose[:3, 2].tolist(),
+                position_error_mm=float(1000*np.linalg.norm(pose[:3, 3]-proposal['camera_xyz'])),
+                aim_error_deg=float(np.degrees(np.arccos(np.clip(pose[:3, 2] @ ray/np.linalg.norm(ray), -1., 1.))))))
+
         timing = dict(motion_s=0., settle_s=0., retry_planning_s=0.)
         def certify(*args, **kwargs):
             before = self.p.clock()
@@ -210,13 +222,20 @@ class ScanMotion:
         missed = proposal is not None and max(_camera_errors(
             _optical_residual(proposal, self.planner.model.camera_pose, cancelled)(parked['joint']['q']))) > 1.
         if staged or missed:
+            record_optics('parked', parked)
             residual = _optical_residual(proposal, self.planner.model.camera_pose, cancelled)
-            for attempt in range(2):
-                q = _align_camera(self.planner, residual, choice['q'], self.bounds)
+            seed = choice['q']
+            nominal_retry_available = True
+            optical_trim_available = True
+            while True:
+                q = _align_camera(self.planner, residual, seed, self.bounds)
                 if max(_camera_errors(residual(q))) <= 1.:
                     break
-                if attempt or len(choice['motion'].base.path) == 1:
-                    raise ViewParkingMiss('SEE pose unreachable after parking correction')
+                distance, aim = _camera_errors(residual(q))
+                miss = (f'parked SEE fit missed by {10*distance:.3f} mm, '
+                        f'{np.degrees(2*np.arcsin(np.clip(aim*np.sin(np.deg2rad(2)), 0., 1.))):.3f} deg')
+                if len(choice['motion'].base.path) == 1 or not optical_trim_available:
+                    raise ViewParkingMiss(miss)
                 # At the attained yaw, a horizontal base translation directly
                 # cancels horizontal optical error. Solve height and aim with
                 # the arm, then prefer a small planted correction if available.
@@ -232,16 +251,28 @@ class ScanMotion:
                 correction = None
                 if (abs(error[2]) <= 1. and np.linalg.norm(error[3:]) <= 1.
                         and 0. < np.linalg.norm(shift) <= .045):
-                    correction = certify(shifted_base, parked['joint']['q'], parked,
-                                                     cancelled=cancelled)
-                if correction is None:
+                    # Admit the optical trim only if the projected parked arm
+                    # path is also free. Arrival is remeasured before arm motion.
+                    before = self.p.clock()
+                    stages = self.planner._walk_then_arm(shifted_base, shifted_q, parked, cancelled)
+                    timing['certificate_s'] += self.p.clock() - before
+                    if stages is not None:
+                        correction, _ = stages
+                        optical_trim_available = False
+                        seed = shifted_q
+                if correction is None and nominal_retry_available:
+                    # A coarse stop can require the original walk first. That
+                    # walk does not consume the one optical trim from its endpoint.
+                    nominal_retry_available = False
                     correction = certify(base_goal, parked['joint']['q'], parked,
-                                                     cancelled=cancelled)
+                                         cancelled=cancelled)
                 if correction is None or len(correction.base.path) < 2:
-                    raise ViewParkingMiss('SEE pose unreachable and parking correction unavailable')
+                    raise ViewParkingMiss(miss + '; no admitted parking correction')
+                optical_stage = 'nominal_reposition' if optical_trim_available else 'optical_trim'
                 execute(correction, 'parking_correction_s')
                 parked = self.p.feedback.snapshot(self.p.route()[:2])
                 self.planner.update_base(parked)
+                record_optics(optical_stage, parked)
             arm = certify(parked['pose'],q,parked,cancelled=cancelled)
             if arm is None:
                 raise ViewParkingMiss(f'parked SEE arm path not admitted: {self.planner.last_motion_rejection}')
@@ -250,8 +281,10 @@ class ScanMotion:
         self.planner.update_base(measured)
         camera = self.planner.model.camera_pose
         q = measured['joint']['q']
-        if proposal is not None and max(_camera_errors(_optical_residual(proposal, camera, cancelled)(q))) > 1.:
-            raise ViewParkingMiss('measured camera missed SEE world pose')
+        if proposal is not None:
+            record_optics('arm_settled', measured)
+            if max(_camera_errors(_optical_residual(proposal, camera, cancelled)(q))) > 1.:
+                raise ViewParkingMiss('measured camera missed SEE world pose')
         timing['total_s'] = self.p.clock() - started
         timing['recertification_s'] = timing['certificate_s'] + timing['retry_planning_s']
         timing['alignment_and_feedback_s'] = (timing['total_s'] - timing['recertification_s']

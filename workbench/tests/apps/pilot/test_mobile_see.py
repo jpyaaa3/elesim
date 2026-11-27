@@ -690,7 +690,8 @@ def test_transport_posture_is_recertified_before_walking(monkeypatch, use_histor
     assert view._via_capture_posture(goal, target, state, lambda: False) is None
 
 
-def test_measured_parking_miss_rechecks_correction_before_arm_alignment():
+@pytest.mark.parametrize(('coarse_miss','blocked_trim'), [(False,False), (True,False), (True,True)])
+def test_measured_parking_miss_rechecks_correction_before_arm_alignment(coarse_miss, blocked_trim):
     target_base=np.array([.2,0.,0.])
     q=np.zeros(4)
     pose=np.zeros(3)
@@ -712,21 +713,34 @@ def test_measured_parking_miss_rechecks_correction_before_arm_alignment():
                           pose=goal),start=state['pose'].copy())
     motion.planner=NS(update_base=lambda state:None,model=NS(camera_pose=camera),
                       motion=certify,_bounded_fit=MobileSeePlanner._bounded_fit)
+    motion.planner._walk_then_arm = lambda goal, joints, state, cancelled: None if blocked_trim else (
+        certify(goal,joints,state,cancelled=cancelled), 0.)
     legs=[]
     def wait(plan,cancelled,*,camera_alignment=False,**kwargs):
         legs.append((plan.start.copy(),camera_alignment))
-        pose[:] = [.17,0,0] if camera_alignment else plan.base.pose
+        if camera_alignment:
+            pose[:] = [.10 if coarse_miss else .17,0,0]
+        elif coarse_miss and len(legs) == 2:
+            pose[:] = [.18,0,0]
+        else:
+            pose[:] = plan.base.pose
         now[0] += 3.
         return dict(q=q, settle_s=.5)
     motion._wait=wait
     choice=dict(base_pose=target_base,motion=certify(target_base,q,snapshot(None),cancelled=None),
                 walk_then_arm=True,q=q,see_proposal=dict(camera_xyz=[.2,0,0],view_vector=[0,0,1]))
+    if blocked_trim:
+        from elesim_pilot.reconstruction.scan import ViewParkingMiss
+        with pytest.raises(ViewParkingMiss, match='no admitted parking correction'):
+            motion.relocate(choice, cancelled=lambda:False)
+        assert len(legs) == 2 and not motion.attempted
+        return
     motion.relocate(choice,cancelled=lambda:False)
-    assert [align for _,align in legs]==[True,False,False]
-    np.testing.assert_allclose([v[0] for v,_ in legs],[0,.17,.2])
+    assert [align for _,align in legs] == [True] + [False]*(3 if coarse_miss else 2)
+    np.testing.assert_allclose([v[0] for v,_ in legs],[0,.1,.18,.2] if coarse_miss else [0,.17,.2])
     timing = choice['relocation_timing']
-    assert timing['motion_s'] == 7.5 and timing['settle_s'] == 1.5
-    assert timing['recertification_s'] == .75 and timing['total_s'] == 9.75
+    assert timing['motion_s'] == 2.5*len(legs) and timing['settle_s'] == .5*len(legs)
+    assert timing['recertification_s'] == .25*len(legs) and timing['total_s'] == 3.25*len(legs)
 
 
 def test_stationary_arm_replans_from_measured_base_after_two_mm_drift():
