@@ -30,7 +30,7 @@ def shared(settings):
     from .policy import OBSERVATIONS
     return dict(model_sha256=asset_digest(),code_sha256=digest(),versions=VERSIONS,settings=settings,
         control_mode='pipeline-linear-budget-four-dof-v2',reset_contract='reverse-full-state-home-debited-v3',
-        reward_contract='bounded-milestones-lift90-v5+bounded-command-variation-v1+linear200-end0-v1',
+        reward_contract='bounded-milestones-lift90-v5+bounded-command-variation-v1+linear133mm-end0-v2',
         linear_motion_contract=contract(),observation_names=list(OBSERVATIONS),
         command_convention='linear m, roll rad, bends per-node rad; public q3/q4 = 5*bend')
 

@@ -19,6 +19,10 @@ def main():
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--config',type=Path,default=Path('payload/config/sim/config.yaml'))
     p.add_argument('--data-root',type=Path,default=Path('payload/data'))
+    p.add_argument('--test-walking-home-hold', action='store_true',
+        help='walk at 0.1 m/s and apply the six-step 180 N body pulse before placing the object')
+    p.add_argument('--contact-replay', choices=('hug', 'swept', 'instant', 'measured'), default='hug')
+    p.add_argument('--measured-root', type=Path, help='successful anchor-{i}/trace.json and report.json')
     p.add_argument('--steps',type=int,default=40)
     p.add_argument('--locomotion',choices=('configured','raibert'),default='configured')
     selection=p.add_mutually_exclusive_group()
@@ -27,11 +31,17 @@ def main():
     selection.add_argument('--all-anchors',action='store_true')
     selection.add_argument('--fixture',type=Path,help='analytic placement JSON from the planning probe')
     selection.add_argument('--suite-fixture',type=Path,help='three active anchors, fixed-open anchor 0 and this interior fixture')
+    selection.add_argument('--contact-pair',type=Path,help='replay one fixture with and without robot/object contact')
     p.add_argument('--base',choices=('fixed','free'),default='free')
     p.add_argument('--fixed-open-claws',action='store_true')
     p.add_argument('--video',action='store_true')
+    p.add_argument('--object-away',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args();a.output.mkdir(parents=True,exist_ok=False)
-    if a.all_anchors or a.anchors or a.suite_fixture:
+    if a.contact_replay == 'measured' and (a.measured_root is None or not (
+            a.all_anchors or a.anchors or a.anchor is not None)):
+        p.error('measured replay requires an anchor selection and --measured-root')
+    if a.object_away and a.fixture is None:p.error('--object-away needs --fixture')
+    if a.all_anchors or a.anchors or a.suite_fixture or a.contact_pair:
         reports=[];indices=a.anchors or [0,1,2]
         if len(indices)!=len(set(indices)):p.error('duplicate anchor')
         requested=[(f'anchor-{i}',['--anchor',str(i)]) for i in indices]
@@ -41,22 +51,32 @@ def main():
                 ('active-anchor-1',['--anchor','1']),('active-anchor-2',['--anchor','2']),
                 ('fixed-open-anchor-0',['--anchor','0','--fixed-open-claws']),
                 ('selected-interior',['--fixture',str(a.suite_fixture)])]
+        if a.contact_pair:
+            requested=[('present',['--fixture',str(a.contact_pair)]),
+                       ('away',['--fixture',str(a.contact_pair),'--object-away'])]
         for name,selection_args in requested:
             command=[sys.executable,'-m','workbench.research.experiments.mobile_manipulation',
                 '--output',str(a.output/name),'--config',str(a.config),
                 '--base',a.base,'--locomotion',a.locomotion,*selection_args]
             command+=['--data-root',str(a.data_root)]
+            command.extend(['--contact-replay', a.contact_replay])
+            if a.measured_root:command.extend(['--measured-root', str(a.measured_root)])
             if a.fixed_open_claws:command.append('--fixed-open-claws')
             if a.video:command.append('--video')
+            if a.test_walking_home_hold:command.append('--test-walking-home-hold')
             with (a.output/(name+'.log')).open('w') as log:
                 result=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,timeout=600)
             path=a.output/name/'report.json'
             report=json.loads(path.read_text()) if path.is_file() else dict(accepted=False,error='no child report')
             reports.append(dict(report,name=name,exit_code=result.returncode))
-            (a.output/'report.json').write_text(json.dumps(dict(anchors=reports,complete=len(reports)==len(requested),
-                accepted=len(reports)==len(requested) and all(r['accepted'] for r in reports)),indent=2)+'\n')
+            complete=len(reports)==len(requested)
+            passed=complete and (all(r.get('replay_completed') or r.get('completed_hold') for r in reports)
+                                 if a.contact_pair else all(r['accepted'] for r in reports))
+            (a.output/'report.json').write_text(json.dumps(dict(anchors=reports,complete=complete,
+                accepted=passed,acceptance_scope='paired replay completion' if a.contact_pair else 'physical hold'),
+                indent=2)+'\n')
             print(name,'accepted',report['accepted'],flush=True)
-        return 0 if all(r['accepted'] for r in reports) else 1
+        return 0 if passed else 1
     from elesim_sim.config import load_app_config
     from elesim_sim.runtime import GenesisApp,RuntimePrep,AssetProcessor
     from elesim_sim.control_state import SimulationStateSource
@@ -105,9 +125,41 @@ def main():
         begin=np.array([actual.linear_m,actual.roll_rad,actual.theta1_rad,actual.theta2_rad])
         goal=np.array(meta['home'])
         n=int(np.ceil(max(abs(goal-begin)/[.02,.15,.15,.15])/.01))
+        # Start all three counterfactuals from the same preparation method.
+        def prepare(q):
+            if cfg.arm_control_mode == 'ideal':
+                scene.mover.set_4dof_instant(q.linear_m, q.roll_rad, q.theta1_rad, q.theta2_rad)
+            else:
+                scene.apply_sim_q(q)
         for fraction in np.linspace(0,1,n+1):
-            scene.apply_sim_q(SimQ(*(begin+(goal-begin)*fraction)));scene.step()
-        for _ in range(100):scene.apply_sim_q(SimQ(*goal));scene.step()
+            prepare(SimQ(*(begin+(goal-begin)*fraction)));scene.step()
+        for _ in range(100):prepare(SimQ(*goal));scene.step()
+        if a.test_walking_home_hold:
+            import torch
+            device = scene.go2_entity.get_pos().device
+            force = torch.tensor([[180., 0., 0.]], device=device)
+            links = torch.tensor([scene.go2_entity.links[0].idx], device=device, dtype=torch.int32)
+            peak = np.zeros(4)
+            pulse_ticks = 0
+            scene.go2.set_planar_velocity(.1, 0., 0.)
+            for tick in range(240):
+                if tick >= 100 and scene.go2.locomotion_stage == 'walk' and pulse_ticks < 6:
+                    scene.scene.sim.rigid_solver.apply_links_external_wrench(force=force, links_idx=links, local=False)
+                    pulse_ticks += 1
+                scene.step()  # No fresh arm command throughout the walk or pulse.
+                measured = scene.mover.measured_4dof_q()
+                peak = np.maximum(peak, abs(np.array([measured.linear_m, measured.roll_rad,
+                    measured.theta1_rad, measured.theta2_rad]) - goal))
+            report['walking_home_hold'] = dict(pulse_ticks=pulse_ticks, peak_abs_error=peak.tolist())
+            if pulse_ticks != 6 or np.max(peak) > 1e-6:
+                raise RuntimeError(f'walking Home hold failed: {report["walking_home_hold"]}')
+            scene.go2.set_planar_velocity(0., 0., 0.)
+            for _ in range(300):
+                scene.step()
+                if scene.go2.locomotion_stage == 'stand':
+                    break
+            if scene.go2.locomotion_stage != 'stand':
+                raise RuntimeError('Go2 did not return to stand after the disturbance')
         fixture=[.65,.15,.55]
         if case is not None:
             from elesim_sim.simulation.model_frames import neutral_frame
@@ -118,7 +170,8 @@ def main():
             node=body@neutral_frame(urdf,'node0');x,y=case['xy_mm']
             point=node@np.array([(y-meta.get('solver_origin_offset_mm',144.5))/1000,-x/1000,0.,1.])
             fixture=[float(point[0]),float(point[1]),.55]
-        entity.set_pos(fixture);entity.zero_all_dofs_velocity()
+        if not a.object_away:
+            entity.set_pos(fixture);entity.zero_all_dofs_velocity()
         report['fixture_start_world_m']=fixture
         report['placement']='solver XY at measured settled body; upright on floor'
         if case is not None:report['solver_case']=dict(xy_mm=case['xy_mm'],weights=weights.tolist(),q_deg=case['q_deg'])
@@ -128,6 +181,8 @@ def main():
         report['physics']=dict(dt=b.sim_param.dt,substeps=b.sim_param.substeps,
             arm_control=cfg.arm_control_mode,arm_friction=cfg.arm_friction,floor_friction=cfg.floor_friction)
         report['body_start_m']=scene.go2_entity.get_pos().detach().cpu().numpy().reshape(-1).tolist() if scene.go2_entity is not None else None
+        report['object_away']=a.object_away
+        report['initial_object_m']=entity.get_pos().detach().cpu().numpy().reshape(-1).tolist()
         # Check that RGB-D replica geometry and encoder metadata describe the
         # same measured state, rather than mixing commanded and actual joints.
         scene.camera_joint_names=tuple(scene.mover.joint_names)
@@ -142,9 +197,63 @@ def main():
         if case is not None:
             with np.load(model_root/'anchors.npz',allow_pickle=False) as d:path=np.tensordot(weights,d['commands'],axes=1)
             path=np.concatenate((path,np.repeat(path[-1:],2001-len(path),axis=0))).tolist()
-        state.apply_command(dict(command='target',timed_arm=dict(id='probe',operation='start',dt_s=.01,q=path)))
+        report['command_sha256']=hashlib.sha256(np.asarray(path,dtype='<f8').tobytes()).hexdigest()
+        if case is not None:
+            from elesim_sim.simulation.model_frames import neutral_frame
+            report['node0_in_body']=neutral_frame(urdf,'node0').tolist()
+        measured_path = None
+        if a.contact_replay == 'measured':
+            origin = a.measured_root / f'anchor-{a.anchor}'
+            old = json.loads((origin/'report.json').read_text())
+            if not old['completed_hold'] or old['command_sha256'] != report['command_sha256']:
+                raise ValueError('measured reference requires the matching successful NPZ')
+            history = json.loads((origin/'trace.json').read_text())
+            # Row i+1 contains the measurement after command i.
+            measured_path = [row['actual'] for row in history[1:]]
+            if not measured_path:
+                raise ValueError('empty measured trajectory')
+            report['measured_samples'] = len(measured_path)
+        report['contact_replay'] = a.contact_replay if cfg.arm_control_mode == 'ideal' else cfg.arm_control_mode
+        max_reference_clip = np.zeros(4)
+        contact_history = []
+        robot_links={link.idx for link in scene.mover.entity.links}
+        object_links={link.idx for link in entity.links}
+        first_contact_tick=None
+        state.apply_command(dict(command='target',timed_arm=dict(id='probe',operation='start_hug' if case is not None and a.contact_replay=='hug' else 'start',dt_s=.01,q=path)))
         max_error=np.zeros(4);max_command_lag=np.zeros(4);trace=[];completed_hold=False
         if a.video:camera['report'].start_recording(save_to_filename=str((a.output/'replay.mp4').resolve()),fps=20)
+        def sample_contacts():
+            nonlocal first_contact_tick
+            def arr(x):
+                return x.detach().cpu().numpy()
+            contacts = entity.get_contacts(exclude_self_contact=False, is_padded=True)
+            la, lb = (arr(contacts[k]).reshape(-1) for k in ('link_a','link_b'))
+            valid = arr(contacts['valid_mask']).reshape(-1)
+            mask = valid & (np.isin(la, list(robot_links)) & np.isin(lb, list(object_links)) |
+                            np.isin(lb, list(robot_links)) & np.isin(la, list(object_links)))
+            pairs = np.flatnonzero(mask)
+            if len(pairs):
+                penetration = arr(contacts['penetration']).reshape(-1)
+                j = pairs[np.argmax(penetration[pairs])]
+                point = arr(contacts['position']).reshape(-1,3)[j]
+                normal = arr(contacts['normal']).reshape(-1,3)[j]
+                velocities = []
+                for idx in (la[j], lb[j]):
+                    e = scene.mover.entity if idx in robot_links else entity
+                    index = [int(idx - e.links[0].idx)]
+                    pos = arr(e.get_links_pos(index)).reshape(3)
+                    v = arr(e.get_links_vel(index)).reshape(3)
+                    w = arr(e.get_links_ang(index)).reshape(3)
+                    velocities.append(v + np.cross(w, point-pos))
+                speed = float(np.dot(velocities[0]-velocities[1], normal))
+                contact_history.append(dict(tick=i, depth_mm=float(penetration[j])*1000,
+                    abs_normal_speed_after_solve_m_s=abs(speed), link_a=int(la[j]),link_b=int(lb[j])))
+                if first_contact_tick is None and np.max(np.linalg.norm(
+                        arr(contacts['force_a']).reshape(-1,3)[pairs],axis=1)) > 1e-4:
+                    first_contact_tick=i
+            actual=scene.mover.measured_4dof_q()
+            state.sample_manipulation_evaluation(scene.mover.entity,entity,[actual.linear_m,actual.roll_rad,actual.theta1_rad,actual.theta2_rad],.01)
+        scene.sample_solved_contacts = sample_contacts
         for i in range(len(path)):
             state.apply_command(dict(command='target',timed_arm=dict(id='probe',operation='keepalive')))
             actual=scene.mover.measured_4dof_q()
@@ -158,16 +267,24 @@ def main():
                 body_quat=body.get_quat().detach().cpu().numpy().reshape(-1).tolist() if body is not None else None,
                 object_pos=entity.get_pos().detach().cpu().numpy().reshape(-1).tolist(),
                 evaluation=state.manipulation_evaluation_status()))
-            state.advance_sim_time(i*.01,actual,.01)
+            state.advance_sim_time(i*.01,actual,.01,begin_hug=scene.mover.begin_hug)
             if state.timed_arm_status()['state']=='cancelled':break
-            scene.apply_sim_q(state.estimate_q())
+            reference = state.estimate_q()
+            if measured_path is not None:
+                reference = SimQ(*measured_path[min(i,len(measured_path)-1)])
+            if a.contact_replay == 'instant':
+                scene.mover.set_4dof_instant(reference.linear_m,reference.roll_rad,reference.theta1_rad,reference.theta2_rad)
+            else:
+                scene.apply_sim_q(reference)
             applied=scene.mover.current_4dof_q();desired=state.estimate_q()
+            max_reference_clip = np.maximum(max_reference_clip, abs(np.array([
+                reference.linear_m - applied.linear_m, reference.roll_rad - applied.roll_rad,
+                reference.theta1_rad - applied.theta1_rad, reference.theta2_rad - applied.theta2_rad])))
             max_command_lag=np.maximum(max_command_lag,np.abs(
                 np.array([applied.linear_m,applied.roll_rad,applied.theta1_rad,applied.theta2_rad])-
                 np.array([desired.linear_m,desired.roll_rad,desired.theta1_rad,desired.theta2_rad])))
             scene.step()
             actual=scene.mover.measured_4dof_q()
-            state.sample_manipulation_evaluation(scene.mover.entity,entity,[actual.linear_m,actual.roll_rad,actual.theta1_rad,actual.theta2_rad],.01)
             # Genesis records at its simulation-time fps cadence from step().
             evaluation=state.manipulation_evaluation_status()
             if i%500==0:print('tick',i,'evaluation',evaluation,flush=True)
@@ -182,6 +299,8 @@ def main():
             max_tracking_error=max_error.tolist(),last_measured_q=[actual.linear_m,actual.roll_rad,actual.theta1_rad,actual.theta2_rad],
             last_command_q=command_vector.tolist())
         report['completed_hold']=completed_hold
+        report['first_robot_object_contact_tick']=first_contact_tick
+        report['maximum_reference_projection'] = max_reference_clip.tolist()
         report['maximum_command_limiter_lag']=max_command_lag.tolist()
         report['accepted']=report['replay_completed'] if case is None else completed_hold
         report['completion']=('verified_five_second_hold' if completed_hold else
@@ -194,6 +313,7 @@ def main():
     finally:
         report['elapsed_s']=time.time()-report['started']
         (a.output/'report.json').write_text(json.dumps(report,indent=2)+'\n')
+        if 'contact_history' in locals():(a.output/'contacts.json').write_text(json.dumps(contact_history)+'\n')
         if 'trace' in locals():(a.output/'trace.json').write_text(json.dumps(trace)+'\n')
     print(json.dumps(report,indent=2))
     return 0 if report['accepted'] else 1

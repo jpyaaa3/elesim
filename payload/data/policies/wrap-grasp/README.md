@@ -7,9 +7,9 @@ these data files without importing Sim training/export code.
 
 The manifest specifies 16 observations, five actions, four load channels and a
 trained linear range of -0.230..0 m. It remains unchanged. Pilot intersects its
-waypoint limits with the configured hardware mapping, now -260/1500..0 m
-(1.5 degrees/mm, 260-degree cap), without rescaling actions or observations.
-An out-of-range policy home is rejected. Narrowing the range does not establish
+waypoint limits with the configured hardware mapping, now -260/2000..0 m
+(2 degrees/mm, 260-degree cap), without rescaling actions or observations.
+The oct27 Home is −165.6 mm, outside the current 130 mm stroke. Pilot rejects it. Narrowing the range does not establish
 policy performance under physical load.
 
 [wrap_grasp.yaml](../../../config/pilot/wrap_grasp.yaml) supplies the separate

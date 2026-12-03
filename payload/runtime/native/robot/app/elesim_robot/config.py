@@ -10,6 +10,7 @@ from typing import Any, Mapping
 import yaml
 
 from elesim_protocol import DdsRuntimeSettings, SimMappingConfig, LINEAR_U_MAX_DEG
+from elesim_protocol.arm_speed import ArmSpeedProfile
 from elesim_robot.go2.config import Go2HardwareConfig
 
 
@@ -27,19 +28,19 @@ class HardwareConfig:
     claw_contact_load_permille: int = 250
     claw_contact_stall_s: float = 0.05
     claw_stall_position_ticks: int = 3
-    profile_vel_linear: int = 240
+    profile_vel_linear: int = ArmSpeedProfile.profile_vel_linear
     profile_acc_linear: int = 10
-    profile_vel_roll: int = 240
+    profile_vel_roll: int = ArmSpeedProfile.profile_vel_roll
     profile_acc_roll: int = 10
-    profile_vel_seg1: int = 60
+    profile_vel_seg1: int = ArmSpeedProfile.profile_vel_seg1
     profile_acc_seg1: int = 6
-    profile_vel_seg2: int = 60
+    profile_vel_seg2: int = ArmSpeedProfile.profile_vel_seg2
     profile_acc_seg2: int = 6
     profile_vel_claw: int = 20
     profile_acc_claw: int = 5
-    max_linear_m_s: float = 0.20
-    max_roll_rad_s: float = 3.5
-    max_bend_rad_s: float = 1.0
+    max_linear_m_s: float = ArmSpeedProfile.max_linear_m_s
+    max_roll_rad_s: float = ArmSpeedProfile.max_roll_rad_s
+    max_bend_rad_s: float = ArmSpeedProfile.max_bend_rad_s
     claw_open_deg: float = 340.0
     claw_closed_deg: float = 230.0
 

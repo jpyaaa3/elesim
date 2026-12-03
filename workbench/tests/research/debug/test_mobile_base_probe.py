@@ -5,6 +5,21 @@ from elesim_pilot.mobile_manipulation.contracts import Settings
 from workbench.research.debug.profile_mobile_base import make_executor
 
 
+def test_recorded_parking_registers_real_motion_to_map_and_keeps_occupied_cells(tmp_path):
+    from workbench.research.debug.profile_mobile_base import RecordedParkingScene
+    path=np.array([[.1,.2,np.pi/2],[.1,.4,np.pi/2]])
+    geom=tmp_path/'geometry.npz'
+    np.savez(geom,path=path,home_q=np.zeros(4),resolution=.1,max_cells=100,
+        origin=[-.05,-.05],assume_flat_floor=True,window=[[0,0],[10,10]],
+        free=[],blocked=[[1,5]],footprint=[[0.,0.]])
+    replay=RecordedParkingScene(geom)
+    np.testing.assert_allclose(replay.pose(np.array([12.,-3.,0.])),path[0])
+    np.testing.assert_allclose(replay.pose(np.array([12.2,-3.,0.])),path[1])
+    assert not replay.clear(path[1],np.array([.1,.6,np.pi/2]))
+    with pytest.raises(ValueError,match='fails planner clearance'):
+        replay.verified_pivot(dict(grasp_pivot_pose=[.1,.6,np.pi/2],base_clearance_m=.01))
+
+
 @pytest.mark.parametrize('pose',[[0.,0.,0.],[.22,.01,.001],[.222,.01,0.],[.22,.01,.02],[0.,0.,3.14]])
 def test_isolated_probe_uses_the_actual_walk_stop_level_executor(pose):
     settings=Settings();goal=np.array([.222,.01,0.]);reach=.5
@@ -12,8 +27,12 @@ def test_isolated_probe_uses_the_actual_walk_stop_level_executor(pose):
     assert isinstance(probe,BaseExecutor)
     command,done=probe.step(pose,0.,0.,lambda *a:True,posture_ready=False)
     assert not done and np.isfinite(command).all()
-    if np.linalg.norm(goal[:2]-pose[:2])<settings.base_position_tolerance_m and abs(pose[2])<settings.base_yaw_tolerance_rad:
-        assert probe.stage=='leveling' and not command.any()
+    if np.linalg.norm(goal[:2]-pose[:2])<=.035 and abs(pose[2])<=.085:
+        assert probe.stage=='braking' and not command.any()
+    elif abs(pose[2])>np.pi/2:
+        assert probe.stage=='turn_before_translation'
+        command,done=probe.step(pose,0.,0.,lambda *a:True,posture_ready=False)
+        assert not done and not command[:2].any() and command[2]<0
     else:assert probe.stage=='approach' and command.any()
 
 

@@ -160,3 +160,59 @@ def test_runtime_rejects_static_arrays_selected_by_genesis_environment(monkeypat
         camera_execution='async_process'))
     with pytest.raises(ValueError, match='dynamic arrays'):
         apply_scene_command(NS(app=app), NS(command='clear_scene'))
+
+
+def test_runtime_rebuild_reapplies_scene_contact_materials(monkeypatch, tmp_path):
+    from dataclasses import dataclass
+
+    from elesim_sim.simulation import runtime_scene_edit
+
+    @dataclass
+    class Config:
+        scene_import_root: str = str(tmp_path)
+        scene_manifest: str = ""
+        genesis_performance_mode: bool = False
+        camera_execution: str = "async_process"
+        floor_friction: float = .02
+        arm_friction: float = .35
+        build_dir: str = "."
+        arm_urdf_name: str = "arm.urdf"
+
+    class Plane:
+        pass
+
+    configured = {}
+    floor = NS(desc=NS(morphs=[Plane()]), links=[NS(idx=0)],
+               set_friction=lambda value: configured.update(floor=value))
+    robot = NS(name="robot", desc=NS(morphs=[]), links=[
+        NS(name=name, set_friction=lambda value, name=name: configured.update({name: value}))
+        for name in ("housing", "FL_foot")
+    ])
+    monkeypatch.setitem(sys.modules, "genesis", NS(use_ndarray=True, morphs=NS(Plane=Plane)))
+    monkeypatch.setattr(runtime_scene_edit, "_stop_cameras", lambda scene: None)
+    monkeypatch.setattr(runtime_scene_edit, "_start_cameras", lambda *args: None)
+
+    def replace(artifact, *, rebind, cameras, **kwargs):
+        rebind()
+        cameras(artifact, {})
+        return {}, 0.
+
+    scene = NS(
+        scene_rebuilder=NS(replace=replace, last_timings=dict(physics_s=0., cameras_s=0.)),
+        scene=NS(entities=[robot, floor], get_entity=lambda name: robot),
+        mover=NS(entity=robot, current_4dof_q=lambda: None, rebind_entity=lambda entity: None),
+        go2_entity=None, sim_target_entity=None, mock_object_entities={},
+        camera_render_worker=None,
+    )
+    app = NS(sim_scene=scene, cfg=Config(), operator_mailbox=None, imported_scene=None,
+             imported_scene_entities={}, state_source=None, runtime_ready_event=None,
+             markers=NS(), go2_locomotion_config=NS(mpc_physical_friction=.8))
+
+    class Ghost:
+        def __init__(self, path):
+            pass
+
+    runtime = NS(app=app, _publish_simulation_status=lambda **kwargs: None,
+                 _ik_marker=NS(), _arm_ghost=Ghost("arm.urdf"))
+    runtime_scene_edit.apply_scene_command(runtime, NS(command="clear_scene"))
+    assert configured == {"housing": .35, "FL_foot": .8, "floor": .02}

@@ -251,6 +251,7 @@ def test_dds_receive_caps_one_pump_pass() -> None:
 def _callback_burst_node(events,*,expire_ready_generator=False):
     class NoReady(RuntimeError):pass
     node=object.__new__(DdsPeerNode);node._closed=False;node._executor_timeout_errors=(NoReady,)
+    node._ready_handler = None
     node._inbox=deque();node._inbox_lock=threading.Lock();pending=deque(events);waits=[];expired=[False]
     class Handler:
         def __init__(self,value):self.value=value
@@ -275,6 +276,39 @@ def test_dds_pump_drains_ready_arm_base_pairs_after_a_control_pause():
     node,pending,waits=_callback_burst_node(events)
     assert list(node.receive(timeout_ms=10))==events[1:]
     assert not pending and waits==[.01,0.,0.,0.,0.,0.,0.]
+
+
+def test_waiting_for_dds_activity_stages_only_one_task_without_running_it():
+    events = [('first', 'sim'), ('second', 'sim')]
+    node, pending, waits = _callback_burst_node(events)
+    assert node.wait_for_activity(timeout_s=.02)
+    assert node.wait_for_activity(timeout_s=.02)
+    assert list(pending) == events[1:] and not node._inbox and waits == [.02]
+    assert list(node.receive()) == events
+
+
+def test_received_envelope_with_verified_carrier_boot_is_reused():
+    from elesim_protocol import PROTOCOL_VERSION
+
+    bus = _Bus()
+    sender = PeerClient(EndpointDescriptor("robot", "robot"), node_factory=bus.factory)
+    receiver = PeerClient(EndpointDescriptor("sim", "sim"), node_factory=bus.factory)
+    node = object.__new__(DdsPeerNode)
+    node.identity = receiver.node.identity
+    node.clock = lambda: 1.
+    node.directory = SimpleNamespace(resolve=lambda endpoint_id, now: bus.nodes[endpoint_id])
+    node._enqueue_inbox = receiver.node.queue.append
+    wire = SimpleNamespace(type="telemetry", version=PROTOCOL_VERSION, source_id="robot",
+                           source_boot_id=sender.node.identity.boot_id, target_id="sim",
+                           target_boot_id=node.identity.boot_id, trace_json="{}", payload_json="{}",
+                           seq=1, timestamp=SimpleNamespace(sec=1, nanosec=0), message_id="a", lease_id="")
+    node._on_envelope(wire, motion=False)
+    message, identity = receiver.node.queue[0]
+    assert message.source_boot_id == identity.boot_id == sender.node.identity.boot_id
+    assert _messages(receiver)[0] is message
+    node.inject_local(message, identity)
+    assert not receiver.node.queue[0][0].source_boot_id
+    assert _messages(receiver)[0].source_boot_id == identity.boot_id
 
 
 def test_dds_callback_burst_keeps_the_same_bounded_work_per_pump():
@@ -741,14 +775,32 @@ def test_second_pilot_cannot_take_busy_target() -> None:
 
 
 @pytest.mark.parametrize('role,capable,accepted',[('robot',True,False),('sim',False,False),('sim',True,True)])
-def test_timed_arm_is_capability_gated_and_never_authorized_on_robot(role,capable,accepted):
+@pytest.mark.parametrize('capability,body', [
+    ('simulation.timed_arm.v1', dict(timed_arm=dict(id='path-a',operation='start',dt_s=.01,q=[[0.,0.,0.,0.]]*2))),
+    ('arm.linear-velocity.v1', dict(q=[0.,0.,0.,0.],linear_velocity_m_s=.003)),
+])
+def test_sim_only_motion_is_capability_gated_and_never_authorized_on_robot(role,capable,accepted,capability,body):
     bus=_Bus()
     pilot=PeerClient(EndpointDescriptor('pilot-a','pilot'),node_factory=bus.factory)
-    caps=('motion.arm','simulation.timed_arm.v1') if capable else ('motion.arm',)
+    caps=('motion.arm',capability) if capable else ('motion.arm',)
     target=PeerClient(EndpointDescriptor('target-a',role,caps),node_factory=bus.factory)
     pilot.send('select_target',payload={'target_id':'target-a'})
     lease=_messages(target)[0].lease_id;_messages(pilot)
-    pilot.send('motion_command',target_id='target-a',lease_id=lease,payload=dict(command='target',
-        timed_arm=dict(id='path-a',operation='start',dt_s=.01,q=[[0.,0.,0.,0.]]*2)))
+    pilot.send('motion_command',target_id='target-a',lease_id=lease,payload=dict(command='target',**body))
     messages=_messages(target)
     assert any(m.message_type=='motion_command' for m in messages)==accepted
+
+
+@pytest.mark.parametrize('operation,capability', [('start_home','simulation.timed_home.v1'), ('start_hug','simulation.timed_hug.v1')])
+@pytest.mark.parametrize('accepted', [False, True])
+def test_specialized_timed_start_requires_its_own_sim_capability(operation,capability,accepted):
+    extra=(capability,) if accepted else ()
+    bus=_Bus()
+    pilot=PeerClient(EndpointDescriptor('pilot-a','pilot'),node_factory=bus.factory)
+    sim=PeerClient(EndpointDescriptor('sim-a','sim',('motion.arm','simulation.timed_arm.v1',*extra)),node_factory=bus.factory)
+    pilot.send('select_target',payload={'target_id':'sim-a'})
+    lease=_messages(sim)[0].lease_id
+    _messages(pilot)
+    pilot.send('motion_command',target_id='sim-a',lease_id=lease,payload=dict(command='target',
+               timed_arm=dict(id='home',operation=operation,dt_s=.01,q=[[0.,0.,0.,0.]]*2)))
+    assert any(m.message_type=='motion_command' for m in _messages(sim))==accepted

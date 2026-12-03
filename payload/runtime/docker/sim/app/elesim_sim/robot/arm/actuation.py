@@ -33,15 +33,48 @@ def configure_position_gains(entity, dofs, linear_dof, gains=PositionGains()):
 
 
 class PositionActuator:
-    def __init__(self,entity,dofs,linear_dof,gains=PositionGains()):
+    def __init__(self,entity,dofs,linear_dof,gains=PositionGains(), *, roll_dof=None):
         self.entity=entity;self.dofs=list(dofs);self.linear_dof=linear_dof;self.gains=gains
+        slider = linear_dof if isinstance(linear_dof, int) else linear_dof[0]
+        self.roll_index = self.dofs.index(roll_dof) if roll_dof is not None else None
+        self.slider_index = self.dofs.index(slider)
+        self.transport_hold = False
         configure_position_gains(entity,self.dofs,linear_dof,gains)
 
-    def command(self,target):
+    def set_transport_hold(self, active: bool):
+        if active == self.transport_hold:
+            return
+        # Increase rail stiffness during foot exchanges. Scale damping with
+        # the square root of stiffness to preserve the slide damping ratio.
+        rail = [self.dofs[self.slider_index]]
+        self.entity.set_dofs_kp([self.gains.linear_kp * (4 if active else 1)], dofs_idx_local=rail)
+        self.entity.set_dofs_kv([self.gains.linear_kv * (2 if active else 1)], dofs_idx_local=rail)
+        self.transport_hold = active
+
+    def command(self, target, *, linear_velocity_m_s=0.0, roll_velocity_rad_s=0.0):
         q=np.asarray(target,float)
         if q.shape!=(len(self.dofs),) or not np.isfinite(q).all():
             raise ValueError('invalid arm position target')
+        axes = []
+        if linear_velocity_m_s:
+            axes.append((self.slider_index, linear_velocity_m_s, .001, self.gains.linear_kp/self.gains.linear_kv))
+        if roll_velocity_rad_s and self.roll_index is not None:
+            axes.append((self.roll_index, roll_velocity_rad_s, .015, self.gains.kp/self.gains.kv))
+        if axes:
+            actual = self.entity.get_dofs_position(dofs_idx_local=[self.dofs[i] for i, *_ in axes])
+            velocities = np.zeros_like(q)
+            for measured, (index, requested, tolerance, ratio) in zip(actual, axes):
+                error = q[index] - measured.item()
+                if error * requested > 0 and abs(error) <= tolerance:
+                    velocities[index] = math.copysign(min(abs(requested), abs(error)*ratio), error)
+            if velocities.any():
+                self.entity.control_dofs_position_velocity(q, velocities, dofs_idx_local=self.dofs)
+                return
         self.entity.control_dofs_position(q,dofs_idx_local=self.dofs)
+
+    def command_trajectory(self, target, velocity):
+        """Track the locally admitted position and its bounded derivative."""
+        self.entity.control_dofs_position_velocity(target, velocity, dofs_idx_local=self.dofs)
 
     def disable(self):
         self.entity.control_dofs_force(np.zeros(len(self.dofs)),dofs_idx_local=self.dofs)

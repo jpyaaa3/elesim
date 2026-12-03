@@ -170,32 +170,41 @@ class CuRoboPlanner:
         return {"position": state.ee_position[0].detach().cpu().tolist(),
                 "quaternion_wxyz": state.ee_quaternion[0].detach().cpu().tolist()}
 
-    def _validate_target_sphere(self, robot_spheres, center) -> float:
-        """Reject any modeled robot sphere entering the target's 10 mm radius."""
+    def _sphere_center_tensor(self, center):
         center = np.asarray(center, dtype=float)
         if center.shape != (3,) or not np.isfinite(center).all():
             raise CuRoboError("target object center must contain three finite coordinates")
-        center_tensor = self.tensor_args.to_device(center).reshape(1, 1, 1, 3)
-        clearance = (
-            (robot_spheres[..., :3] - center_tensor).norm(dim=-1)
-            - robot_spheres[..., 3]
-            - _TARGET_OBJECT_RADIUS_M
-        )
-        minimum = float(clearance.min().item())
-        if minimum <= _TARGET_CLEARANCE_MARGIN_M:
+        return self.tensor_args.to_device(center).reshape(1, 1, 1, 3)
+
+    @staticmethod
+    def _target_gap(spheres, center):
+        return ((spheres[..., :3] - center).norm(dim=-1)
+                - spheres[..., 3] - _TARGET_OBJECT_RADIUS_M).amin()
+
+    @staticmethod
+    def _require_target_gap(minimum):
+        if not np.isfinite(minimum) or minimum <= _TARGET_CLEARANCE_MARGIN_M:
             raise CuRoboError(
                 "robot body/gripper enters the 20 mm target sphere "
                 f"(minimum modeled clearance {minimum * 1000:.1f} mm; "
                 f"required {_TARGET_CLEARANCE_MARGIN_M * 1000:.1f} mm)"
             )
-        return minimum
+
+    def see_segments(self, starts, goals, artifacts, uncertainty, margin, cover_claw_travel):
+        from .see_segment_cuda import SegmentBatch
+        if artifacts != self.metadata['artifacts']:
+            raise ValueError("SEE model differs from resident model")
+        key = tuple(uncertainty), margin, cover_claw_travel
+        if key != getattr(self, '_see_model_key', None):
+            self._see_segments = SegmentBatch(self.model_dir, uncertainty, margin, cover_claw_travel)
+            self._see_model_key = key
+        return self._see_segments.certify(starts, goals)
 
     def validate_configuration(self, q, *, target_sphere_center=None) -> None:
         q = self._q(q)
         self.validate_path(q.reshape(1, 4), target_sphere_center=target_sphere_center)
 
     def validate_path(self, positions, *, target_sphere_center=None) -> None:
-        from curobo.types.state import JointState
         positions = np.asarray(positions, dtype=float)
         if positions.ndim != 2 or positions.shape[1] != 4 or not 1 <= len(positions) <= 20000:
             raise CuRoboError("path must have 1..20000 four-axis waypoints")
@@ -203,28 +212,36 @@ class CuRoboPlanner:
             raise CuRoboError("path contains nonfinite joint values")
         if np.any(positions < self.bounds[:, 0] - 1e-7) or np.any(positions > self.bounds[:, 1] + 1e-7):
             raise CuRoboError("path exceeds the model's operating limits")
+        ordered = self.tensor_args.to_device(positions[:, self._order]).contiguous()
+        self._validate_device_collisions(ordered, target_sphere_center)
+
+    def _validate_device_collisions(self, ordered, target_sphere_center):
+        import torch
+        from curobo.types.state import JointState
+
+        center = None if target_sphere_center is None else self._sphere_center_tensor(target_sphere_center)
         with self._lock:
-            # v0.7.8 check_start_state temporarily toggles costs and can return
-            # early with self-collision disabled. Query constraints directly.
-            for index in range(0, len(positions), 256):
-                chunk = self.tensor_args.to_device(positions[index:index + 256, self._order]).contiguous()
-                # These are poses, not control actions. rollout_constraint
-                # integrates from its stored start state and can interpret a
-                # static pose as an instantaneous velocity/acceleration jump.
+            # Check static poses, without the optimizer's derivative costs.
+            # Retain only scalar reductions across chunks: cuRobo reuses buffers.
+            summaries = []
+            for chunk in ordered.split(256):
                 state = self._validator.compute_kinematics(
                     JointState.from_position(chunk.unsqueeze(0), joint_names=self.motion.kinematics.joint_names))
-                if target_sphere_center is not None:
-                    self._validate_target_sphere(state.robot_spheres, target_sphere_center)
-                # Joint bounds were checked above. Static poses must not be
-                # subjected to the optimizer's derivative/null-space costs.
-                world_cost = self._validator.primitive_collision_constraint.forward(state.robot_spheres, env_query_idx=None)
-                self_cost = self._validator.robot_self_collision_constraint.forward(state.robot_spheres)
-                valid = (world_cost.isfinite().all() & self_cost.isfinite().all() &
-                         (world_cost == 0).all() & (self_cost == 0).all())
-                if not bool(valid.item()):
-                    costs = dict(world=float(world_cost.max().item()),
-                                 self_collision=float(self_cost.max().item()))
-                    raise CuRoboError(f"configuration violates joint or collision constraints: {costs}")
+                spheres = state.robot_spheres
+                world = self._validator.primitive_collision_constraint.forward(spheres, env_query_idx=None)
+                self_cost = self._validator.robot_self_collision_constraint.forward(spheres)
+                # Zero alone is admissible. abs().amax() retains NaN, infinity and either sign.
+                summary = [world.abs().amax(), self_cost.abs().amax()]
+                if center is not None:
+                    summary.append(self._target_gap(spheres, center))
+                summaries.append(torch.stack(summary))
+            checks = torch.stack(summaries).detach().cpu().numpy()
+        for row in checks:
+            if center is not None:
+                self._require_target_gap(float(row[2]))
+            if np.any(row[:2] != 0):
+                raise CuRoboError(f"configuration violates joint or collision constraints: "
+                                  f"world={row[0]}, self_collision={row[1]}")
 
     def plan_joint(self, start, goal, *, target_sphere_center=None) -> JointTrajectory:
         from curobo.types.state import JointState
@@ -282,14 +299,7 @@ class CuRoboPlanner:
         if not details["success"]:
             raise CuRoboError("cuRobo planning failed: " + json.dumps(details, sort_keys=True))
         plan = result.get_interpolated_plan()
-        actual_names = list(plan.joint_names)
-        if set(actual_names) != set(self.joint_names):
-            raise CuRoboError("trajectory joint names do not match the four-axis model")
-        positions = plan.position.detach().cpu().numpy()
-        positions = positions[:, [actual_names.index(name) for name in self.joint_names]]
-        if not 2 <= len(positions) <= 20000:
-            raise CuRoboError("invalid or oversized trajectory")
-        self.validate_path(positions, target_sphere_center=target_sphere_center)
+        positions = self._checked_plan_positions(plan, target_sphere_center)
         if not np.allclose(positions[0], left, atol=1e-4) or not np.allclose(positions[-1], right, atol=1e-3):
             raise CuRoboError("trajectory endpoints do not match the request")
         dt = float(result.interpolation_dt)
@@ -299,6 +309,26 @@ class CuRoboPlanner:
         if np.any(velocity > np.asarray(self.metadata["max_velocity"]) * 1.05 + 1e-5):
             raise CuRoboError("trajectory exceeds configured Robot velocity limits")
         return JointTrajectory(tuple(tuple(map(float, q)) for q in positions), dt)
+
+    def _checked_plan_positions(self, plan, target_sphere_center):
+        import torch
+        names = list(plan.joint_names)
+        if len(names) != 4 or set(names) != set(self.joint_names):
+            raise CuRoboError("trajectory joint names do not match the four-axis model")
+        path = plan.position.detach()
+        if path.ndim != 2 or path.shape[1] != 4 or not 2 <= len(path) <= 20000:
+            raise CuRoboError("invalid or oversized trajectory")
+        canonical = path if names == list(self.joint_names) else path[:, [names.index(j) for j in self.joint_names]]
+        # Compare in float64, matching the CPU validator at the 1e-7 limit boundary.
+        precise = canonical.double()
+        bounds = torch.as_tensor(self.bounds, device=path.device, dtype=torch.float64)
+        if not bool((precise.isfinite() & (precise >= bounds[:, 0] - 1e-7)
+                     & (precise <= bounds[:, 1] + 1e-7)).all().item()):
+            raise CuRoboError("path contains nonfinite joint values or exceeds the model's operating limits")
+        validator_names = list(self.motion.kinematics.joint_names)
+        ordered = path if names == validator_names else path[:, [names.index(j) for j in validator_names]]
+        self._validate_device_collisions(ordered.contiguous(), target_sphere_center)
+        return canonical.cpu().numpy()
 
     def plan_to_target(self, start, object_center, *, progress=None):
         """Place the open-claw grasp centre at the 20 mm object's centre.

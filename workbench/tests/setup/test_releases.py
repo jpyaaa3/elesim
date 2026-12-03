@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 
@@ -19,6 +20,20 @@ from elesim_setup.releases import (
 INSTALL = "01234567-89ab-cdef-0123-456789abcdef"
 REVISION = "git-" + "a" * 40
 FINGERPRINT = "b" * 64
+
+
+def test_runtime_digest_retains_published_format_across_read_chunks(tmp_path) -> None:
+    entries = {"foo/ü.bin": b"data" * (300 * 1024), "foo/a.cfg": b"", "z": b"a"}
+    for name, content in entries.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    expected = hashlib.sha256()
+    for name, content in sorted(entries.items()):
+        name_bytes = name.encode("utf-8")
+        expected.update(len(name_bytes).to_bytes(8, "big") + name_bytes)
+        expected.update(len(content).to_bytes(8, "big") + content)
+    assert runtime_data_digest(tmp_path) == expected.hexdigest()
 
 
 def manifest() -> ReleaseManifest:

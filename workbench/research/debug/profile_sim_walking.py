@@ -162,6 +162,47 @@ def advance_controlled_step(scene, command, arm_q, *, clock=time.perf_counter):
                 physics=stepped-held, total=stepped-started)
 
 
+class ShortParkingProbe:
+    """Brake before the goal, then correct from a measured standing pose."""
+
+    def __init__(self, braking_margin=.04):
+        self.stage = "approach"
+        self.stable_since = None
+        self.braking_margin = braking_margin
+
+    def command(self, t, error, yaw, speed, yaw_speed, standing, limit):
+        import numpy as np
+
+        stopped = standing and speed < .01 and yaw_speed < .05
+        if self.stage == "approach":
+            if error[0] > self.braking_margin + min(.05, .18 * speed):
+                forward = np.clip(error[0] * .8, .055, limit)
+                lateral = np.clip(error[1] * .35, -.02, .02)
+                c, s = np.cos(yaw), np.sin(yaw)
+                return c*forward+s*lateral, -s*forward+c*lateral, np.clip(-.5*yaw, -.04, .04)
+            self.stage = "braking"
+
+        if self.stage == "braking" and stopped:
+            self.stage = "trim"
+        if self.stage == "trim":
+            if not standing:
+                self.stage = "trim_exhausted"
+            elif np.linalg.norm(error) + .48*abs(yaw) <= .003:
+                if stopped and self.stable_since is not None and t-self.stable_since >= .5:
+                    self.stage = "parked"
+                elif stopped and self.stable_since is None:
+                    self.stable_since = t
+                elif not stopped:
+                    self.stable_since = None
+            else:
+                self.stable_since = None
+                c, s = np.cos(yaw), np.sin(yaw)
+                velocity = np.array([[c, s], [-s, c]]) @ error * .7
+                velocity *= min(1., .025/max(np.linalg.norm(velocity), 1e-9))
+                return *velocity, np.clip(-.7*yaw, -.025, .025)
+        return 0., 0., 0.
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config")
@@ -192,6 +233,10 @@ def main() -> None:
                         help="diagnostic: retain bounded current velocity during contact wait")
     parser.add_argument("--cameras", action="store_true", help="include both async render workers")
     parser.add_argument("--arm-motion", action="store_true", help="small bounded arm bend oscillations")
+    parser.add_argument("--arm-q", nargs=4, type=float, metavar=("LINEAR_M", "ROLL_RAD", "SEG1_RAD", "SEG2_RAD"),
+                        help="hold the supplied physical joint coordinates instead of the startup pose")
+    parser.add_argument("--parking-distance", type=float, default=0., metavar="METRES")
+    parser.add_argument("--parking-braking-margin", type=float, default=.04, metavar="METRES")
     parser.add_argument("--keep-target", action="store_true")
     parser.add_argument("--scene-manifest", type=Path,
                         help="import a verified scene artifact into physics and both camera replicas")
@@ -205,13 +250,15 @@ def main() -> None:
     from elesim_sim.runtime import AssetProcessor, GenesisApp, RuntimePrep, load_app_config
     from elesim_sim.simulation.genesis.utils import to_numpy_1d
     from elesim_sim.vision.frame_hub import FrameHub
-    from elesim_protocol import default_start_sim_q
+    from elesim_protocol import SimQ, default_start_sim_q
 
     if (not np.isfinite([*args.command, args.duration, args.settle, args.stop]).all()
             or args.duration <= 0 or min(args.settle, args.stop) < 0 or args.repeat < 1 or args.cycles < 1):
         parser.error("finite commands, positive duration/repeat and nonnegative settle/stop required")
     if args.dt is not None and (not np.isfinite(args.dt) or args.dt <= 0):
         parser.error("dt must be finite and positive")
+    if args.arm_q is not None and not np.isfinite(args.arm_q).all():
+        parser.error("arm-q must contain finite coordinates")
     if not np.isfinite(args.sample_period) or args.sample_period <= 0:
         parser.error("sample period must be finite and positive")
     if not np.isfinite(args.trailing_crouch) or not 0. <= args.trailing_crouch <= .03:
@@ -225,6 +272,13 @@ def main() -> None:
             not np.isfinite(args.stance_progress_compensation)
             or not 0. <= args.stance_progress_compensation <= 1.):
         parser.error("stance progress compensation must be in 0..1")
+    if not 0 <= args.parking_distance <= .5:
+        parser.error("parking distance must be in 0..0.5 m")
+    if not 0 < args.parking_braking_margin <= .1:
+        parser.error("parking braking margin must be in (0, 0.1] m")
+    if args.parking_distance and (args.cycles != 1 or args.command[0] < .055
+                                  or any(args.command[1:])):
+        parser.error("parking requires one cycle and a forward command of at least 0.055 m/s")
     bundle = load_app_config(args.config, mode="remote")
     try:
         params = override_physics(bundle.sim_param, dt=args.dt, substeps=args.substeps)
@@ -411,6 +465,8 @@ def main() -> None:
                           if controller._solver.backend == 'jax_mppi' else 0.),
                       locomotion_config=asdict(locomotion),
                       arm_motion=args.arm_motion,
+                      arm_q=args.arm_q, parking_distance_m=args.parking_distance,
+                      parking_braking_margin_m=args.parking_braking_margin,
                       arm_hold_every_step=True,
                       step_timing_scope="command+arm_hold+physics+camera_dispatch",
                       camera_target_hz=[cfg.sim_camera_max_hz, cfg.sim_observer_camera_max_hz] if args.cameras else None))
@@ -429,7 +485,10 @@ def main() -> None:
                 frame_ages = {name: [] for name in streams}
                 command_start = None
                 command_end = None
-                arm_start = default_start_sim_q(app._proto_cfg)
+                arm_start = SimQ(*args.arm_q) if args.arm_q is not None else default_start_sim_q(app._proto_cfg)
+                parking = ShortParkingProbe(args.parking_braking_margin) if args.parking_distance else None
+                parking_base = entity.get_link("base") if parking else None
+                goal_xy = None
                 total_s = args.settle + args.cycles * (args.duration + args.stop)
                 for step in range(int(np.ceil(total_s / dt))):
                     t = step * dt
@@ -443,8 +502,20 @@ def main() -> None:
                             theta1_rad=arm_start.theta1_rad + .12*np.sin(2*np.pi*t/8.),
                             theta2_rad=arm_start.theta2_rad + .08*np.sin(2*np.pi*t/8.))
                     step_started = time.perf_counter()
-                    section_cost = advance_controlled_step(
-                        scene, args.command if moving else (0., 0., 0.), arm_q)
+                    command = args.command if moving else (0., 0., 0.)
+                    if parking and t >= args.settle:
+                        xy = to_numpy_1d(entity.get_pos())[:2]
+                        if goal_xy is None:
+                            goal_xy = xy + [args.parking_distance, 0.]
+                        if moving:
+                            quat = to_numpy_1d(entity.get_quat())
+                            yaw = Rotation.from_quat(quat[[1, 2, 3, 0]]).as_euler("xyz")[2]
+                            velocity = to_numpy_1d(parking_base.get_vel())
+                            angular = to_numpy_1d(parking_base.get_ang())
+                            command = parking.command(t, goal_xy-xy, yaw,
+                                np.linalg.norm(velocity[:2]), abs(angular[2]),
+                                controller._pose_stage == "stand", args.command[0])
+                    section_cost = advance_controlled_step(scene, command, arm_q)
                     for name in section_times:
                         section_times[name].append(section_cost[name])
                     if hub is not None:
@@ -514,6 +585,9 @@ def main() -> None:
                             contact_age=gate.contact_age.tolist(),
                             swing_progress=gate.swing_progress.tolist(),
                         )
+                    if parking:
+                        row.update(parking_stage=parking.stage, command=list(command),
+                                   parking_error_m=(goal_xy-pos[:2]).tolist() if goal_xy is not None else None)
                     emit(row)
                     samples.append(row)
                     if moving:
@@ -533,6 +607,14 @@ def main() -> None:
                     cycles=args.cycles, sample_interval=dt * max(1, round(args.sample_period / dt)),
                 )
                 completed = completed and all(row['completed'] for row in cycle_stops)
+                final_error = None
+                if parking:
+                    if samples and goal_xy is not None:
+                        last = samples[-1]
+                        final_error = float(np.linalg.norm(goal_xy-last["position"][:2])
+                                            + .48*abs(last["rpy"][2]))
+                    completed = (completed and parking.stage == "parked"
+                                 and final_error is not None and final_error <= .003)
                 wall_s = time.perf_counter() - began
                 sim_elapsed_s = len(step_times) * dt
                 if hub is not None:
@@ -550,6 +632,8 @@ def main() -> None:
                           whole_loop_scope="includes diagnostic state reads and JSON writes; excludes scene startup/reset",
                           commanded_progress_ok=progress_ok,
                           cycle_stops=cycle_stops,
+                          parking_stage=parking.stage if parking else None,
+                          parking_error_m=final_error,
                           wall_s=wall_s, displacement=displacement,
                           rendered_fps={name: frame_counts[name]/wall_s for name in streams} if hub else None,
                           capture_to_observation_ms_p95={name: float(np.percentile(frame_ages[name], 95)*1000)

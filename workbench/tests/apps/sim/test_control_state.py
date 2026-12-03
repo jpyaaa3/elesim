@@ -39,6 +39,25 @@ def test_legacy_u_is_rejected_at_sim_boundary() -> None:
         state.apply_target({"command": "target", "u": {"linear": 20.0}})
 
 
+@pytest.mark.parametrize("bad_field", [
+    {"target_dir": [1.0, 2.0]},
+    {"claw_closed": "closed"},
+    {"debug_markers": {}},
+    {"go2_sport_pose": ""},
+    {"go2_obstacles_avoid_enable": "enabled"},
+])
+def test_invalid_target_does_not_apply_any_part_of_the_command(bad_field) -> None:
+    state = SimulationStateSource(SimMappingConfig())
+    state.apply_robot_telemetry({"q": [-.12, .02, .3, -.3]})
+    before = state.estimate_q()
+    with pytest.raises(ValueError):
+        state.apply_target(dict(command="target", q=[-.1, 0., 0., 0.],
+                                go2_vel=[.2, 0., 0.], **bad_field))
+    assert state.estimate_q() == before
+    assert state.go2_vel() == (0., 0., 0.)
+    assert state.robot_mirror_active
+
+
 def test_lease_revocation_stops_mobile_base_without_resetting_arm() -> None:
     state = SimulationStateSource(SimMappingConfig())
     state.apply_target({"command": "target", "q": [-0.1, 0.2, 0.3, -0.3], "go2_vel": [0.2, 0.0, 0.0]})
@@ -56,6 +75,14 @@ def test_sim_reset_atomically_stops_mobile_base_before_reset_is_applied() -> Non
 
     assert state.sim_reset_seq() == 1
     assert state.go2_vel() == (0.0, 0.0, 0.0)
+
+
+def test_mirroring_discards_old_sim_motion_before_returning_to_local_control() -> None:
+    state = SimulationStateSource(SimMappingConfig())
+    state.apply_target({"command": "target", "go2_vel": [0.2, -0.1, 0.3]})
+    state.apply_robot_telemetry({"q": [-.12, 0., .3, -.3]})
+    state.seed_estimate_q(state.estimate_q())
+    assert state.go2_vel() == (0., 0., 0.)
 
 
 def test_mock_hug_waypoint_is_identity_checked_before_q_is_applied() -> None:
@@ -107,3 +134,34 @@ def test_stale_mock_hug_waypoint_cannot_move_the_arm() -> None:
             }
         )
     assert state.estimate_q() == before
+
+
+@pytest.mark.parametrize('fence', ['expiry', 'hold', 'estop', 'torque_off', 'sim_reset',
+                                   'revoke', 'mirror', 'seed', 'scene_rebuild'])
+def test_linear_velocity_is_scoped_to_one_fresh_arm_reference(fence):
+    clock = [1.0]
+    state = SimulationStateSource(SimMappingConfig(), clock=lambda: clock[0], linear_velocity_enabled=True)
+    q = [-.1, .2, .3, -.3]
+    command = dict(command='target', q=q, linear_velocity_m_s=-.005)
+    with pytest.raises(ValueError):
+        state.apply_target(command)
+    state.apply_command({'command': 'torque_on'})
+    state.apply_target(command)
+    assert state.arm_reference() == (state.estimate_q(), -.005)
+    if fence == 'expiry':
+        clock[0] += .45
+        state.apply_target(dict(command='target', go2_vel=[0,0,0]))
+        clock[0] += .06
+    elif fence == 'hold':
+        state.apply_target(dict(command='target', q=q))
+    elif fence == 'revoke':
+        state.revoke_control()
+    elif fence == 'mirror':
+        state.apply_robot_telemetry(dict(q=q))
+    elif fence == 'seed':
+        state.seed_estimate_q(state.estimate_q())
+    elif fence == 'scene_rebuild':
+        state.hold_for_scene_rebuild(state.estimate_q())
+    else:
+        state.apply_command(dict(command=fence))
+    assert state.arm_reference() == (state.estimate_q(), 0.0)

@@ -759,6 +759,14 @@ def _canonical_arc_xy(turn: float, distance: float) -> tuple[float, float]:
     return -(1.0 - cos(angle)) / turn, sin(angle) / turn
 
 
+def _canonical_arc_samples(turns: Array, distance: float) -> tuple[Array, Array]:
+    straight = abs(turns) < 1.0e-12
+    angle = turns * distance
+    x = np.divide(np.cos(angle) - 1.0, turns, out=np.zeros_like(turns), where=~straight)
+    y = np.divide(np.sin(angle), turns, out=np.full_like(turns, distance), where=~straight)
+    return x, y
+
+
 def _contact_geometry_xy(
     turn1: float, turn2: float, a: float, second: float, mode: str
 ) -> tuple[float, float, float, float, float]:
@@ -872,14 +880,42 @@ def _root_candidates(
     roots: list[tuple[float, int]] = []
     low, high = turn_range
     scan = np.linspace(max(-pi, low), min(pi, high), settings.turn_samples)
+    if mode == "arc2" and second <= 1.0e-12:
+        return ()
+    start_x, start_y = _canonical_arc_samples(scan, a)
+    end_x, end_y = _canonical_arc_samples(scan, 1.0)
+    cos1, sin1 = np.cos(scan), np.sin(scan)
+    chord_angle = local_angle + pi / 2.0 + a * scan - pair.first.tangent
+    chord_sin, chord_cos = np.sin(chord_angle), np.cos(chord_angle)
     for winding in winding_values:
-        values = np.asarray([residual(float(value), winding) for value in scan])
-        for i, value in enumerate(values):
-            if np.isfinite(value) and abs(value) <= 1.0e-7:
+        # Only the initial fixed grid runs in NumPy. Root polishing and
+        # exact contact validation continue to use the scalar geometry.
+        turn2 = delta + winding * pi - (1.0 - a) * scan
+        if mode == "arc2":
+            turn2 /= second
+        valid = abs(turn2) <= pi + 1.0e-10
+        if not valid.any():
+            continue
+        local_x, local_y = _canonical_arc_samples(turn2, second if mode == "arc2" else 1.0)
+        dx = end_x + cos1 * local_x - sin1 * local_y
+        dy = end_y + sin1 * local_x + cos1 * local_y
+        if mode == "stick":
+            dx -= second * np.sin(scan + turn2)
+            dy += second * np.cos(scan + turn2)
+        dx -= start_x
+        dy -= start_y
+        length = np.sqrt(dx * dx + dy * dy)
+        finite = valid & (length > 1.0e-12)
+        values = np.divide(dx * chord_sin - dy * chord_cos, length,
+                           out=np.full_like(scan, np.nan), where=finite)
+        magnitude = abs(values)
+        hits = finite & (magnitude <= 1.0e-7)
+        crossings = np.zeros(len(scan), dtype=bool)
+        crossings[1:] = finite[:-1] & finite[1:] & (values[:-1] * values[1:] < 0.0)
+        for i in np.flatnonzero(hits | crossings):
+            if hits[i]:
                 roots.append((float(scan[i]), int(winding)))
-            if i == 0 or not np.isfinite(values[i - 1]) or not np.isfinite(value):
-                continue
-            if values[i - 1] * value < 0.0:
+            if crossings[i]:
                 try:
                     root = brentq(
                         lambda angle: residual(float(angle), winding),
@@ -891,11 +927,10 @@ def _root_candidates(
                     roots.append((float(root), int(winding)))
                 except (ValueError, RuntimeError):
                     pass
-        for i in range(1, len(scan) - 1):
-            if not np.isfinite(values[i - 1 : i + 2]).all():
-                continue
-            if abs(values[i]) > 1.0e-3 or abs(values[i]) > min(abs(values[i - 1]), abs(values[i + 1])):
-                continue
+        tangent = (finite[:-2] & finite[1:-1] & finite[2:]
+                   & (magnitude[1:-1] <= 1.0e-3)
+                   & (magnitude[1:-1] <= np.minimum(magnitude[:-2], magnitude[2:])))
+        for i in np.flatnonzero(tangent) + 1:
             solved = minimize_scalar(
                 lambda angle: abs(residual(float(angle), winding)),
                 bounds=(float(scan[i - 1]), float(scan[i + 1])),
@@ -1229,6 +1264,8 @@ def solve_target(
     settings: Settings = Settings(),
     progress: Progress | None = None,
     cancel=None,
+    *,
+    length_range: tuple[float, float] | None = None,
 ) -> tuple[Solution, ...]:
     """Fit a fixed-size target by choosing arc length and rigid pose."""
     settings = settings.checked()
@@ -1279,6 +1316,8 @@ def solve_target(
     def inspect(candidate: Candidate, pair: _Pair):
         nonlocal exact_checks, roots_found
         if stop_requested():
+            return
+        if length_range is not None and not length_range[0] <= candidate.length <= length_range[1]:
             return
         key = _candidate_key(candidate)
         if key in tested:

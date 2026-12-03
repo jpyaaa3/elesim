@@ -99,11 +99,33 @@ class ConnectionJob:
     topology_updated: bool = False
     runtime_options: dict[str, object] | None = None
 
-    def snapshot(self) -> dict[str, object]:
+    _generation: str = field(default_factory=lambda: secrets.token_hex(8), init=False, repr=False)
+    _first_log: int = field(default=0, init=False, repr=False)
+
+    def append_log(self, message: str) -> None:
+        self.logs.append(message)
+        excess = len(self.logs) - _MAX_JOB_LOGS
+        if excess > 0:
+            del self.logs[:excess]
+            self._first_log += excess
+
+    def snapshot(self, cursor: str | None = None) -> dict[str, object]:
+        # A new job and a client that fell behind the ring both need a full window.
+        end = self._first_log + len(self.logs)
+        start = None
+        if cursor and len(cursor) <= 48:
+            generation, _, offset = cursor.partition(".")
+            if generation == self._generation and offset.isascii() and offset.isdigit():
+                index = int(offset)
+                if self._first_log <= index <= end:
+                    start = index - self._first_log
         return {
             "status": self.status,
             "action": self.action,
-            "logs": list(self.logs),
+            "logs": self.logs[start:],
+            "log_cursor": f"{self._generation}.{end}",
+            "log_reset": start is None,
+            "log_count": len(self.logs),
             "error": self.error,
             "started_at": self.started_at,
             "finished_at": self.finished_at,
@@ -647,9 +669,9 @@ class ConnectionManagerApplication:
             self.job.status = "cancelling"
             return self.job.snapshot()
 
-    def job_snapshot(self) -> dict[str, object]:
+    def job_snapshot(self, cursor: str | None = None) -> dict[str, object]:
         with self._job_lock:
-            return self.job.snapshot()
+            return self.job.snapshot(cursor)
 
     def runtime_hosts(self) -> dict[str, object]:
         topology = self.load_topology(required=False)
@@ -703,11 +725,9 @@ class ConnectionManagerApplication:
                 self.job.action = "stop"
                 self.job.error = ""
                 self.job.interaction = None
-                self.job.logs.append(
+                self.job.append_log(
                     "Runtime stop requested; waiting for the active operation to roll back."
                 )
-                if len(self.job.logs) > _MAX_JOB_LOGS:
-                    del self.job.logs[: len(self.job.logs) - _MAX_JOB_LOGS]
                 return self.job.snapshot()
 
             topology = self.load_topology(required=True)
@@ -772,9 +792,7 @@ class ConnectionManagerApplication:
                 return
             safe = self._safe_status_text(message)
             with self._job_lock:
-                self.job.logs.append(safe)
-                if len(self.job.logs) > _MAX_JOB_LOGS:
-                    del self.job.logs[: len(self.job.logs) - _MAX_JOB_LOGS]
+                self.job.append_log(safe)
             # Mirror bounded, redacted job lines in the terminal that launched
             # the manager, so a long remote build never looks idle.
             print(f"[connection-manager] {safe}", flush=True)
@@ -824,11 +842,9 @@ class ConnectionManagerApplication:
                 self.job.started_at = time.time()
                 self.job.finished_at = None
                 if error:
-                    self.job.logs.append(
+                    self.job.append_log(
                         f"{action} ended before runtime stop: {error}"
                     )
-                    if len(self.job.logs) > _MAX_JOB_LOGS:
-                        del self.job.logs[: len(self.job.logs) - _MAX_JOB_LOGS]
                 run_pending_stop = True
             else:
                 self.job.status = outcome
@@ -926,6 +942,10 @@ class ConnectionManagerRequestHandler(BaseHTTPRequestHandler):
                 "/api/runtime/hosts": self.server.application.runtime_hosts,
             }
             function = routes.get(parsed.path)
+            if parsed.path == "/api/job":
+                cursor = urllib.parse.parse_qs(parsed.query).get("cursor", [None])[0]
+                if cursor is not None:
+                    function = lambda: self.server.application.job_snapshot(cursor)
             if parsed.path in {"/api/runtime", "/api/status"}:
                 host = urllib.parse.parse_qs(parsed.query).get("host", [None])[0]
                 if host is not None:

@@ -104,9 +104,14 @@ CATALOG = (
         {'base':'free','fixed_open_claws':False,'locomotion':'configured','video':False,'compare_claws':False},
         {'clock':'simulation','physics':True,'dds':False,'cameras':False,'hardware':False,
          'truth':'declared analytic fixture; no RGB-D or mobile perception acceptance'}),
+    Recipe('mobile-hug-contact-pair','sim-performance','Replay the same physical hug with the object present and away',
+        ('config','data','fixture'),{'video':False},
+        {'clock':'simulation','physics':True,'dds':False,'cameras':False,'hardware':False,
+         'truth':'isolated paired replay from settled standing; no live task acceptance'}),
     Recipe("walking-core", "walking", "Production locomotion, progress and repeated stop gates",
            ("config", "data"), {"duration": 30., "repeat": 5, "cycles": 3,
-           "command": [.8, 0., 0.]},
+           "command": [.8, 0., 0.], "arm_q": None, "parking_distance": 0.,
+           "parking_braking_margin": .04},
            {"clock": "simulation", "physics": True, "mppi": True, "dds": False,
             "webrtc": False, "cameras": False, "arm": "hold", "hardware": False}),
     Recipe("walking-gaze", "walking", "DDS walking/gaze scenarios, isolated simulation only",
@@ -170,11 +175,16 @@ def _parameters(recipe: Recipe, values: dict) -> dict:
             if (not isinstance(value, list) or len(value) != 3 or
                     any(type(v) not in (float, int) or not math.isfinite(v) for v in value)):
                 raise ValueError("command must be three finite numbers")
+        elif name == "arm_q":
+            import math
+            if value is not None and (not isinstance(value, list) or len(value) != 4
+                    or any(type(v) not in (float, int) or not math.isfinite(v) for v in value)):
+                raise ValueError("arm_q must be null or four finite physical coordinates")
         elif isinstance(default, (float, int)):
             import math
             if (type(value) not in (int, float) or not math.isfinite(value) or
                     (type(default) is int and type(value) is not int) or
-                    (value < 0 if name == "seed" else value <= 0)):
+                    (value < 0 if name in ("seed", "parking_distance") else value <= 0)):
                 raise ValueError(f"invalid numeric parameter: {name}={value}")
     for name, lower, upper in (("poses", 4, 128), ("error_seeds", 1, 4),
                                ("max_views", 4, 24), ("candidates", 100, 30000)):
@@ -196,7 +206,14 @@ def build(name: str, inputs: dict[str, str], parameters: dict | None = None) -> 
         stages.append(Stage(label, module, tuple(map(str, args)), **kwargs))
 
     result, gate = "evaluation.json", "accepted"
-    if name in {'mobile-hug','mobile-hug-case'}:
+    if name=='mobile-hug-contact-pair':
+        stage('probe',EXPERIMENTS+'mobile_manipulation.__main__',
+              ['--config','{config}','--data-root','{data}','--output','{run}/probe/run',
+               '--base','free','--contact-pair','{fixture}',*(['--video'] if p['video'] else [])],
+              role='sim',inputs=recipe.inputs,
+              gpu=True,writes=('probe',),timeout_s=1250)
+        result='probe/run/report.json'
+    elif name in {'mobile-hug','mobile-hug-case'}:
         args=['--config','{config}','--data-root','{data}','--output','{run}/probe/run',
               '--base',p['base'],'--locomotion',p['locomotion']]
         args+=([('--suite-fixture' if p['compare_claws'] else '--fixture'),'{fixture}']
@@ -214,6 +231,11 @@ def build(name: str, inputs: dict[str, str], parameters: dict | None = None) -> 
             args += ["--cameras"]
         if p.get("arm_motion"):
             args += ["--arm-motion"]
+        if p.get("arm_q") is not None:
+            args += ["--arm-q", *p["arm_q"]]
+        if p.get("parking_distance"):
+            args += ["--parking-distance", p["parking_distance"],
+                     "--parking-braking-margin", p["parking_braking_margin"]]
         stage("probe", "workbench.research.debug.profile_sim_walking", args, role="sim",
               inputs=recipe.inputs, gpu=True, writes=("probe",), timeout_s=7200)
         result, gate = "probe/walking.jsonl", "walking" if name == "walking-core" else "performance"

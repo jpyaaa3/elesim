@@ -111,15 +111,14 @@ class RobotRuntime:
             self._raise_failures("robot runtime close", failures)
 
     def grant_lease(self, pilot_id: str, lease_id: str) -> None:
-        self.stop_motion()
-        self._imu_model_selection_id = ""
+        self.revoke_lease()
         self.pilot_id = str(pilot_id)
         self.active_lease = str(lease_id)
-        self.last_seq = -1
 
     def revoke_lease(self) -> None:
-        self.stop_motion()
+        # Motion admission must be revoked even if a device rejects its stop.
         self._clear_lease()
+        self.stop_motion()
 
     def _clear_lease(self) -> None:
         self.pilot_id = ""
@@ -343,7 +342,8 @@ class RobotRuntime:
         if command == "estop":
             self.emergency_stop()
             return True, "estop"
-        if envelope.lease_id != self.active_lease or envelope.source_id != self.pilot_id:
+        if (not self.active_lease or not self.pilot_id
+                or envelope.lease_id != self.active_lease or envelope.source_id != self.pilot_id):
             return False, "lease_mismatch"
         if envelope.seq <= self.last_seq:
             return False, "stale_sequence"
@@ -352,6 +352,8 @@ class RobotRuntime:
             return False, "mock_hug_is_simulation_only"
         if 'timed_arm' in payload:
             return False, 'timed_arm_is_simulation_only'
+        if 'linear_velocity_m_s' in payload:
+            return False, 'linear_velocity_is_simulation_only'
         if self.safety_fault and command not in {
             "torque_off", "clear_fault", "reboot_faulted_motor",
         }:
@@ -466,6 +468,18 @@ class RobotRuntime:
         if "claw_closed" in payload and not isinstance(payload["claw_closed"], bool):
             return False, "bad_claw_state"
 
+        pose = None
+        obstacles_avoid = None
+        if self.go2 is not None:
+            if "go2_sport_pose" in payload:
+                pose = str(payload["go2_sport_pose"]).strip()
+                if not pose:
+                    return False, "bad_go2_sport_pose"
+            if "go2_obstacles_avoid_enable" in payload:
+                obstacles_avoid = payload["go2_obstacles_avoid_enable"]
+                if not isinstance(obstacles_avoid, bool):
+                    return False, "bad_go2_obstacles_state"
+
         if q is not None and self.hw is not None:
             if getattr(self.hw, "native_safety", False) is True:
                 self.hw.command_q(
@@ -484,16 +498,10 @@ class RobotRuntime:
                 self.hardware_config.claw_closed_deg
                 if payload["claw_closed"] else self.hardware_config.claw_open_deg
             )
-        if "go2_sport_pose" in payload and self.go2 is not None:
-            pose = str(payload["go2_sport_pose"]).strip()
-            if not pose:
-                return False, "bad_go2_sport_pose"
+        if pose is not None:
             self.go2.call_sport_pose(pose)
-        if "go2_obstacles_avoid_enable" in payload and self.go2 is not None:
-            enabled = payload["go2_obstacles_avoid_enable"]
-            if not isinstance(enabled, bool):
-                return False, "bad_go2_obstacles_state"
-            self.go2.set_obstacles_avoid(enabled)
+        if obstacles_avoid is not None:
+            self.go2.set_obstacles_avoid(obstacles_avoid)
         if velocity is not None:
             self._command_go2_velocity(velocity)
 

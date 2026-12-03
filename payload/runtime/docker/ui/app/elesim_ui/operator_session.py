@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 import uuid
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
@@ -17,6 +17,7 @@ from elesim_protocol import (
     OPERATOR_OPERATIONS,
     OperatorViewSnapshot,
     PeerClient,
+    ProtocolError,
     current_trace_context,
     decode_value,
     encode_value,
@@ -98,7 +99,7 @@ class OperatorSession:
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._requests: dict[str, _Request] = {}
-        self._outbox: deque[str] = deque()
+        self._outbox: OrderedDict[str, None] = OrderedDict()
         self._message_to_request: dict[str, str] = {}
         self._callbacks: deque[tuple[Callable[[Any], None], Any]] = deque()
         self._state: dict[str, Any] = {}
@@ -217,17 +218,15 @@ class OperatorSession:
                 }
                 for prior_id in cancelled_ids:
                     prior = self._requests.pop(prior_id, None)
+                    self._outbox.pop(prior_id, None)
                     if prior is not None and prior.on_error is not None:
                         self._enqueue_callback(prior.on_error, "preempted by simulation respawn")
-                if cancelled_ids:
-                    self._outbox = deque(
-                        prior_id for prior_id in self._outbox if prior_id not in cancelled_ids
-                    )
             key = self._coalesce_key(request)
             if key is not None:
                 for prior_id, prior in tuple(self._requests.items()):
                     if prior.sent_at is None and self._coalesce_key(prior) == key:
                         self._requests.pop(prior_id, None)
+                        self._outbox.pop(prior_id, None)
             if len(self._requests) >= self.max_pending:
                 message = f"operator request queue is full ({self.max_pending})"
                 self._record_error(message)
@@ -235,10 +234,9 @@ class OperatorSession:
                     self._enqueue_callback(on_error, message)
                 return request.request_id
             self._requests[request.request_id] = request
+            self._outbox[request.request_id] = None
             if is_reset:
-                self._outbox.appendleft(request.request_id)
-            else:
-                self._outbox.append(request.request_id)
+                self._outbox.move_to_end(request.request_id, last=False)
         return request.request_id
 
     @staticmethod
@@ -320,20 +318,24 @@ class OperatorSession:
             with self._lock:
                 if not self._outbox:
                     return
-                request_id = self._outbox.popleft()
+                request_id, _ = self._outbox.popitem(last=False)
                 request = self._requests.get(request_id)
             if request is None or request.sent_at is not None:
                 continue
-            payload = {
-                "request_id": request.request_id,
-                "operation": request.operation,
-                "name": request.name,
-                "args": [encode_value(value) for value in request.args],
-                "kwargs": {
-                    str(key): encode_value(value)
-                    for key, value in request.kwargs.items()
-                },
-            }
+            try:
+                payload = {
+                    "request_id": request.request_id,
+                    "operation": request.operation,
+                    "name": request.name,
+                    "args": [encode_value(value) for value in request.args],
+                    "kwargs": {
+                        str(key): encode_value(value)
+                        for key, value in request.kwargs.items()
+                    },
+                }
+            except ProtocolError as exc:
+                self._complete(request_id, ok=False, error=str(exc), now=now)
+                continue
             try:
                 with sampled_span(
                     "elesim_ui.operator_session.OperatorSession._flush_outbox",
@@ -358,7 +360,8 @@ class OperatorSession:
                 with self._lock:
                     live = self._requests.get(request_id)
                     if live is not None and live.sent_at is None:
-                        self._outbox.appendleft(request_id)
+                        self._outbox[request_id] = None
+                        self._outbox.move_to_end(request_id, last=False)
                 raise
             with self._lock:
                 live = self._requests.get(request_id)
@@ -370,10 +373,16 @@ class OperatorSession:
     def _handle_message(self, message: Any, *, now: float) -> None:
         payload = dict(message.payload or {})
         if message.message_type == "operator_result":
+            request_id = str(payload.get("request_id", ""))
+            try:
+                result = decode_value(payload.get("result"))
+            except (TypeError, ValueError) as exc:
+                self._complete(request_id, ok=False, error=f"operator response invalid: {exc}", now=now)
+                return
             self._complete(
-                str(payload.get("request_id", "")),
+                request_id,
                 ok=bool(payload.get("ok", False)),
-                result=decode_value(payload.get("result")),
+                result=result,
                 error=str(payload.get("error", "operator request failed")),
                 now=now,
             )
@@ -402,6 +411,7 @@ class OperatorSession:
             request = self._requests.pop(request_id, None)
             if request is None:
                 return
+            self._outbox.pop(request_id, None)
             if request.message_id:
                 self._message_to_request.pop(request.message_id, None)
             if request_id == self._snapshot_request_id:

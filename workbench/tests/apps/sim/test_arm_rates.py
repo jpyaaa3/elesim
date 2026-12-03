@@ -1,12 +1,36 @@
-from __future__ import annotations
+from dataclasses import replace
 
 import pytest
 
 from elesim_protocol import SimMappingConfig
-from elesim_sim.robot.arm.rates import estimate_ideal_sim_rates
+from elesim_sim.config import SimParam
+from elesim_sim.robot.arm.rates import command_rates
 
 
-def test_ideal_rates_match_existing_hardware_profile_convention() -> None:
-    roll, bend = estimate_ideal_sim_rates(SimMappingConfig())
-    assert roll == pytest.approx(2.8787, rel=1e-3)
-    assert bend == pytest.approx(0.2879, rel=1e-3)
+def test_default_position_mode_limits_match_robot_registers():
+    linear, roll, seg1, seg2 = command_rates(SimParam(), SimMappingConfig())
+    assert linear == pytest.approx(.16488)
+    assert roll == pytest.approx(2.8778, rel=.001)
+    assert seg1 == seg2 == pytest.approx(.28778, rel=.001)
+
+
+def test_independent_motor_profiles_and_lower_sim_cap():
+    params = replace(SimParam(), profile_vel_seg2=30, roll_rate=.7)
+    _, roll, seg1, seg2 = command_rates(params, SimMappingConfig())
+    assert roll == .7
+    assert seg2 == pytest.approx(seg1 / 2)
+
+
+def test_yaml_loads_independent_seg2_profile(tmp_path):
+    from elesim_sim.config import load_app_config
+
+    path = tmp_path / "config.yaml"
+    path.write_text("schema_version: 1\nrobot:\n  arm:\n    speed:\n      profile_vel_seg2: 30\n")
+    bundle = load_app_config(str(path))
+    _, _, seg1, seg2 = command_rates(bundle.sim_param, bundle.mapping_config)
+    assert seg2 == pytest.approx(seg1 / 2)
+
+
+def test_sub_register_software_limit_still_caps_the_joint_command():
+    params = replace(SimParam(), max_linear_m_s=.0001)
+    assert command_rates(params, SimMappingConfig())[0] == params.max_linear_m_s

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 import elesim_protocol.messages as proto
+from elesim_protocol.arm_speed import ArmSpeedProfile
 
 from elesim_sim.robot.arm.joint_defs import JointLimit
 from elesim_sim.robot.go2.locomotion.config import Go2LocomotionConfig
@@ -24,7 +25,7 @@ DEFAULT_BUILD_DIR = str(_default_build_dir())
 
 
 @dataclass(frozen=True)
-class SimParam:
+class SimParam(ArmSpeedProfile):
     dt: float = 0.01
     substeps: int = 1
     realtime: bool = True
@@ -60,7 +61,7 @@ class SimConfig:
     floor: bool = True
     use_hardware: bool = False
     use_go2: bool = False
-    arm_control_mode: str = 'position'
+    arm_control_mode: str = 'ideal'
     arm_kp: float = 200.
     arm_kv: float = 20.
     arm_linear_kp: float = 2000.
@@ -87,6 +88,7 @@ class SimConfig:
     sim_camera_fov_deg: float = 60.0
 
     sim_observer_camera_enable: bool = True
+    # Accepted for installed legacy YAML. Observer pixels use the WebRTC encoder.
     sim_observer_camera_jpeg: bool = True
     sim_observer_camera_jpeg_quality: int = 85
     sim_observer_camera_max_hz: float = 30.0

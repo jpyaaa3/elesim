@@ -2,32 +2,53 @@
 import numpy as np
 from .criteria import admission_good,violations,error,Tracker,REASONS,EVALUATION_POLICY
 from .prepare import save
-from .motion_budget import exceeded
 
 
 def sample(env):
     import torch
-    def a(x):return x.detach().cpu().numpy().copy()
-    robot=env.scene.robot;obj=env.scene.object
-    raw=obj.get_contacts(exclude_self_contact=False,is_padded=True)
-    ids=torch.tensor([link.idx for link in robot.links],device=env.device)
+    robot, obj = env.scene.robot, env.scene.object
+    raw = obj.get_contacts(exclude_self_contact=False, is_padded=True)
+    ids = env.robot_link_ids
     valid=raw['valid_mask'].to(env.device)
     pair=valid&(torch.isin(raw['link_a'].to(env.device).long(),ids)|torch.isin(raw['link_b'].to(env.device).long(),ids))
     force=raw['force_a'].to(env.device).norm(dim=-1)
     penetration=raw['penetration'].to(env.device)
-    if not torch.isfinite(force[valid]).all() or not torch.isfinite(penetration[valid]).all():
-        raise RuntimeError('Invalid contact data')
+    finite_contacts = (~valid | (torch.isfinite(force) & torch.isfinite(penetration))).all(dim=1)
     def maximum(value):
         return torch.where(pair,value,torch.zeros_like(value)).amax(1) if value.shape[1] else torch.zeros(env.num_envs,device=env.device)
-    qd=robot.get_dofs_velocity(dofs_idx_local=env.dofs)
-    actual_vel=torch.stack((qd[:,0],qd[:,1],qd[:,2:7].mean(1),qd[:,7:12].mean(1)),dim=1)
-    result=dict(actual=a(env.actual()),actual_vel=a(actual_vel),
-        joint_q=a(robot.get_dofs_position()),joint_qd=a(robot.get_dofs_velocity()),
-        object_pos=a(obj.get_pos()),object_quat=a(obj.get_quat()),object_vel=a(obj.get_vel()),object_ang=a(obj.get_ang()),
-        touch=a(env.last_touch),floor=a(env.last_floor),fault=a(env.fault),wrong=a(env.last_wrong_face),
-        contact_force=a(maximum(force)),contact_penetration=a(maximum(penetration)))
-    if any(not np.isfinite(v).all() for v in result.values()):raise RuntimeError('Nonfinite physics state')
+    joint_q = robot.get_dofs_position()
+    joint_qd = robot.get_dofs_velocity()
+    tensors = dict(actual=env.actual(joint_q[:, env.dofs]), actual_vel=env.actual(joint_qd[:, env.dofs]),
+                   joint_q=joint_q, joint_qd=joint_qd, object_pos=obj.get_pos(),
+                   object_quat=obj.get_quat(), object_vel=obj.get_vel(), object_ang=obj.get_ang(),
+                   touch=env.last_touch, floor=env.last_floor, fault=env.fault,
+                   wrong=env.last_wrong_face, contact_force=maximum(force),
+                   contact_penetration=maximum(penetration), finite_contacts=finite_contacts)
+    result = _host_snapshot(tensors, env.num_envs)
+    if not result.pop('finite_contacts').all():
+        raise RuntimeError('Invalid contact data')
+    if any(not np.isfinite(v).all() for v in result.values()):
+        raise RuntimeError('Nonfinite physics state')
     return result
+
+
+def _host_snapshot(tensors, lanes):
+    """Collect a stable, independent snapshot while preserving each archive dtype."""
+    import torch
+    by_dtype = {}
+    for name, tensor in tensors.items():
+        by_dtype.setdefault((tensor.device, tensor.dtype), []).append((name, tensor))
+    result = {}
+    for fields in by_dtype.values():
+        flat = [tensor.reshape(lanes, -1) for _, tensor in fields]
+        # cat also gives CPU backends independent storage for the archive.
+        batch = torch.cat(flat, dim=1).detach().cpu().numpy()
+        offset = 0
+        for (name, tensor), column in zip(fields, flat):
+            end = offset + column.shape[1]
+            result[name] = batch[:, offset:end].reshape(tuple(tensor.shape))
+            offset = end
+    return {name: result[name] for name in tensors}
 
 
 def restore_leg_hold(env, ids=None):
@@ -73,8 +94,12 @@ def admit(env,directory):
     lower,upper,rate=arrays(env);dt=env.s['dt']
     count=np.zeros(env.num_envs,int);bad=np.zeros(env.num_envs,bool)
     frames=[sample(env)];frames[0]['violation_mask']=np.zeros((env.num_envs,len(REASONS)),bool);masks=[];peak_xy=np.zeros(env.num_envs);peak_tilt=peak_xy.copy()
+    issued = command
+    if getattr(env, 'device', None) is not None:
+        import torch
+        issued = torch.as_tensor(command, device=env.device, dtype=torch.float32)
     for _ in range(round(1/dt)):
-        s=tick(env,command);mask,xy,angle=violations(s,command,command,lower,upper,rate,env.case['object_xyz_m'])
+        s=tick(env,issued);mask,xy,angle=violations(s,command,command,lower,upper,rate,env.case['object_xyz_m'])
         bad|=mask.any(-1);peak_xy=np.maximum(peak_xy,xy);peak_tilt=np.maximum(peak_tilt,angle)
         good=admission_good(s,goal)&~bad;count=np.where(good,count+1,0)
         s['violation_mask']=mask;frames.append(s);masks.append(mask)
@@ -89,6 +114,38 @@ def admit(env,directory):
     archive(directory/'states.npz',frames,[command]*len(frames),[np.ones(env.num_envs,bool)]*len(frames),
         dict(dt=dt,case=env.case,simulation_context=env.experiment['simulation_context'],phase='admission'))
     return passed.all()
+
+
+def _path_commands(paths, active, device):
+    """Stage command blocks once. A retired lane holds its last issued command."""
+    previous = paths[:, 0]
+    lane_mask = frozen = None
+    prior_active = active.copy()
+    if device is not None:
+        import torch
+    # Up to 1 MiB of staged FP32 commands, including large populations.
+    block_size = max(1, min(256, (1 << 20) // (len(paths) * 4 * 4)))
+    for start in range(1, paths.shape[1], block_size):
+        block = paths[:, start:start + block_size]
+        if device is not None:
+            staged = torch.as_tensor(np.ascontiguousarray(block.transpose(1, 0, 2), dtype=np.float32),
+                                     device=device)
+        for i in range(block.shape[1]):
+            planned = block[:, i]
+            if active.all():
+                command = planned
+                issued = staged[i] if device is not None else command
+            else:
+                command = np.where(active[:, None], planned, previous)
+                issued = command
+                if device is not None:
+                    if lane_mask is None or not np.array_equal(active, prior_active):
+                        prior_active = active.copy()
+                        lane_mask = torch.tensor(active[:, None], device=device)
+                        frozen = torch.tensor(previous, dtype=torch.float32, device=device)
+                    issued = torch.where(lane_mask, staged[i], frozen)
+            yield command, issued
+            previous = command
 
 
 def evaluate(env,paths,directory,reset_state,baseline=None):
@@ -106,13 +163,10 @@ def evaluate(env,paths,directory,reset_state,baseline=None):
     tracker=Tracker(n,error(initial['actual'],home),env.s['dt'])
     frames=[initial];commands=[paths[:,0].copy()];active=[tracker.active.copy()]
     previous=paths[:,0].copy()
-    for i in range(1,paths.shape[1]):
-        command=np.where(tracker.active[:,None],paths[:,i],previous)
-        s=tick(env,command)
-        s['violation_mask']=violations(s,command,previous,lower,upper,rate,env.case['object_xyz_m'])[0]
+    device = getattr(env, 'device', None)
+    for command, issued in _path_commands(paths, tracker.active, device):
+        s=tick(env,issued)
         valid=tracker.update(s,command,previous,home,lower,upper,rate,env.case['object_xyz_m'])
-        s['violation_mask'][:,-4]=tracker.reasons[:,-4]
-        s['violation_mask'][:,-3:]=exceeded(tracker.travel)
         frames.append(s);commands.append(command.copy());active.append(valid);previous=command.copy()
         if not tracker.active.any():break
     reports=tracker.reports();save(directory/'report.json',dict(candidates=reports))

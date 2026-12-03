@@ -33,7 +33,7 @@ def test_recorded_coarse_false_rejection_certifies_without_weakening_uncertainty
 
 
 def test_unsafe_configuration_has_a_witness_not_an_acceptance(arm):
-    q = candidate(arm, 16)
+    q = np.array([-.07276929,.23563665,.45083299,-.14086215])
     result = arm.certify_uncertainty_box(q, uncertainty_scale=2., max_boxes=512)
     assert not result['accepted'] and result['reason'] == 'margin_witness'
     assert np.min(arm.pair_clearances(np.asarray(result['witness_q']))) <= arm.margin_m

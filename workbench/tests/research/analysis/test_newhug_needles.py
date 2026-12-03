@@ -56,7 +56,7 @@ def test_needles_are_go2_positions_and_not_first_hinge_positions():
     s = m.NeedleSettings()
     c = candidate(heading=.7)
     n = m.make_needle(c, s, 'a')
-    assert np.linalg.norm(np.diff(n['segment_xy_m'], axis=0)) == pytest.approx(260/1500)
+    assert np.linalg.norm(np.diff(n['segment_xy_m'], axis=0)) == pytest.approx(260/2000)
     forward = np.array([math.cos(.7), math.sin(.7)])
     for t in np.linspace(0, 1, 11):
         park = (1-t)*np.array(n['segment_xy_m'][0])+t*np.array(n['segment_xy_m'][1])
@@ -161,7 +161,7 @@ def test_exact_circle_clearance_detects_penetration_hidden_by_polygon_approximat
 def test_different_radii_survive_band_gathering_without_forcing_one_parking_point():
     s = m.NeedleSettings()
     a = m.make_needle(candidate(base=(.2, .3)), s, 'a')
-    b = m.make_needle(candidate(base=(.2, .31)), s, 'b')
+    b = m.make_needle(candidate(base=(.1, .26)), s, 'b')
     outlier = m.make_needle(candidate(base=(3., 3.)), s, 'outlier')
     g = m.gather_needles(map_with([a, b, outlier]))
     assert g['outside_band'] == 1

@@ -37,6 +37,7 @@ from elesim_protocol import (
 )
 
 from .control_state import SimulationStateSource
+from elesim_protocol.payloads import LINEAR_VELOCITY_CAPABILITY
 from elesim_protocol.tracing import current_trace_context, message_span
 from .simulation.operator_control import (
     SimulationOperatorCommand,
@@ -872,8 +873,10 @@ class SimEndpoint:
             CAPABILITY_MOTION_ARM,
             CAPABILITY_MOTION_GO2,
             CAPABILITY_SIM_MOCK_HUG,
-            'simulation.timed_arm.v1',
+            'simulation.timed_arm.v1', 'simulation.timed_home.v1', 'simulation.timed_hug.v1',
         ]
+        if self.state.linear_velocity_enabled:
+            capabilities.append(LINEAR_VELOCITY_CAPABILITY)
         capabilities.append(CAPABILITY_ROBOT_STATE_MIRROR)
         capabilities.append(CAPABILITY_PRESENTATION_TARGET)
         if self.scene_rebuild_enabled:

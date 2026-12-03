@@ -158,6 +158,7 @@ class SharedRgbdMailbox:
         *,
         width: int,
         height: int,
+        with_depth: bool = True,
     ) -> "SharedRgbdMailbox":
         width_i = int(width)
         height_i = int(height)
@@ -167,7 +168,7 @@ class SharedRgbdMailbox:
             width=width_i,
             height=height_i,
             color=context.RawArray("B", width_i * height_i * 3),
-            depth=context.RawArray("H", width_i * height_i),
+            depth=context.RawArray("H", width_i * height_i) if with_depth else None,
             lock=context.Lock(),
             sequence=context.Value("Q", 0),
             captured_at=context.Value("d", 0.0),
@@ -184,41 +185,42 @@ class SharedRgbdMailbox:
     def publish(
         self,
         color: np.ndarray,
-        depth: np.ndarray,
+        depth: Optional[np.ndarray],
         *,
         captured_at: float,
     ) -> int:
         color_arr = np.asarray(color)
-        depth_arr = np.asarray(depth)
         if color_arr.dtype != np.uint8 or color_arr.shape != self.color_shape:
             raise ValueError(
                 f"RGB mailbox requires uint8 {self.color_shape}, "
                 f"got {color_arr.dtype} {tuple(color_arr.shape)}"
             )
-        if depth_arr.dtype != np.uint16 or depth_arr.shape != self.depth_shape:
-            raise ValueError(
-                f"depth mailbox requires uint16 {self.depth_shape}, "
-                f"got {depth_arr.dtype} {tuple(depth_arr.shape)}"
-            )
-        color_arr = np.ascontiguousarray(color_arr)
-        depth_arr = np.ascontiguousarray(depth_arr)
+        if self._depth is not None:
+            depth_arr = np.asarray(depth)
+            if depth_arr.dtype != np.uint16 or depth_arr.shape != self.depth_shape:
+                raise ValueError(
+                    f"depth mailbox requires uint16 {self.depth_shape}, "
+                    f"got {depth_arr.dtype} {tuple(depth_arr.shape)}"
+                )
         with self._lock:
             color_target = np.frombuffer(self._color, dtype=np.uint8).reshape(self.color_shape)
-            depth_target = np.frombuffer(self._depth, dtype=np.uint16).reshape(self.depth_shape)
             np.copyto(color_target, color_arr, casting="no")
-            np.copyto(depth_target, depth_arr, casting="no")
+            if self._depth is not None:
+                depth_target = np.frombuffer(self._depth, dtype=np.uint16).reshape(self.depth_shape)
+                np.copyto(depth_target, depth_arr, casting="no")
             self._sequence.value += 1
             self._captured_at.value = float(captured_at)
             return int(self._sequence.value)
 
-    def latest(self) -> tuple[Optional[np.ndarray], Optional[np.ndarray], int, float]:
+    def latest(self, expected_sequence: Optional[int] = None) -> tuple[Optional[np.ndarray], Optional[np.ndarray], int, float]:
         with self._lock:
             sequence = int(self._sequence.value)
             captured_at = float(self._captured_at.value)
-            if sequence <= 0:
-                return None, None, 0, captured_at
+            if sequence <= 0 or (expected_sequence is not None and sequence != expected_sequence):
+                return None, None, sequence, captured_at
             color = np.frombuffer(self._color, dtype=np.uint8).reshape(self.color_shape).copy()
-            depth = np.frombuffer(self._depth, dtype=np.uint16).reshape(self.depth_shape).copy()
+            depth = (np.frombuffer(self._depth, dtype=np.uint16).reshape(self.depth_shape).copy()
+                     if self._depth is not None else np.broadcast_to(np.uint16(0), self.depth_shape))
         return color, depth, sequence, captured_at
 
 
@@ -726,7 +728,7 @@ def _camera_render_process_main(
                     render_ms = 1000.0 * max(0.0, time.perf_counter() - started)
                     sequence = mailbox.publish(
                         np.asarray(frame.color_bgr, dtype=np.uint8),
-                        np.asarray(frame.depth_raw, dtype=np.uint16),
+                        None if stream == "observer" else np.asarray(frame.depth_raw, dtype=np.uint16),
                         captured_at=float(frame.ts),
                     )
                     _put_latest_frame_result(
@@ -863,6 +865,7 @@ class CameraRenderWorker:
                 self._context,
                 width=int(size[0]),
                 height=int(size[1]),
+                with_depth=name != "observer",
             )
             for name, size in streams.items()
         }
@@ -1326,7 +1329,7 @@ class CameraRenderWorker:
             current_epoch = int(self._epoch)
         if message_epoch < current_epoch:
             return
-        color, depth, sequence, captured_at = mailbox.latest()
+        color, depth, sequence, captured_at = mailbox.latest(expected_sequence=expected)
         if color is None or depth is None or sequence != expected:
             # A newer frame overwrote this metadata before the receiver
             # copied it.  The next notification represents the latest slot;

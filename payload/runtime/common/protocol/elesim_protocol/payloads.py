@@ -18,6 +18,8 @@ from .operator import OPERATOR_OPERATIONS, OPERATOR_VIEW_SCHEMA_VERSION
 
 
 SIMULATION_SCHEMA_VERSION = 1
+LINEAR_VELOCITY_CAPABILITY = "arm.linear-velocity.v1"
+MAX_LINEAR_VELOCITY_M_S = 0.005
 SIMULATION_STREAMS = frozenset({"observer", "hand_eye_preview"})
 SIMULATION_COMMANDS = frozenset(
     {
@@ -342,6 +344,7 @@ class MotionCommandRequest:
     go2_velocity: Optional[tuple[float, float, float]]
     raw: dict[str, Any]
     mock_hug: Optional[MockHugExecutionRequest] = None
+    linear_velocity_m_s: Optional[float] = None
 
     @classmethod
     def from_payload(cls, payload: object) -> "MotionCommandRequest":
@@ -370,6 +373,15 @@ class MotionCommandRequest:
                 name="go2 velocity",
             )
             velocity = (values[0], values[1], values[2])
+        linear_velocity = None
+        if "linear_velocity_m_s" in raw:
+            if command != "target" or q is None or any(
+                key in raw for key in ("timed_arm", "mock_hug", "go2_vel", "claw_closed")
+            ):
+                raise ProtocolError("linear_velocity_m_s requires an arm-only q target")
+            linear_velocity = _finite(raw["linear_velocity_m_s"], name="linear_velocity_m_s")
+            if abs(linear_velocity) > MAX_LINEAR_VELOCITY_M_S:
+                raise ProtocolError("linear_velocity_m_s exceeds the ±0.005 m/s limit")
         mock_hug = None
         if 'timed_arm' in raw:
             if command != 'target' or any(k in raw for k in ('q', 'go2_vel', 'mock_hug')):
@@ -383,7 +395,8 @@ class MotionCommandRequest:
             if command != "target" or q is None:
                 raise ProtocolError("mock_hug requires a target motion command with q")
             mock_hug = MockHugExecutionRequest.from_payload(raw["mock_hug"])
-        return cls(command=command, q=q, go2_velocity=velocity, mock_hug=mock_hug, raw=raw)
+        return cls(command=command, q=q, go2_velocity=velocity, mock_hug=mock_hug,
+                   linear_velocity_m_s=linear_velocity, raw=raw)
 
 
 @dataclass(frozen=True)

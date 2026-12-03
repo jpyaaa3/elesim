@@ -1,9 +1,9 @@
 #!/bin/sh
-# Container-only cuRobo build for Orin; no GPU or device is opened during build.
+# Container-only cuRobo build; no GPU or device is opened during build.
 set -eu
-export CUDA_HOME=/usr/local/cuda-12.6
+export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda-12.6}"
 export PATH="$CUDA_HOME/bin:$PATH"
-export TORCH_CUDA_ARCH_LIST=8.7
+export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-8.7}"
 export MAX_JOBS="${MAX_JOBS:-2}"
 export SETUPTOOLS_SCM_PRETEND_VERSION=0.7.8+elesim.1
 export SETUPTOOLS_USE_DISTUTILS=stdlib

@@ -91,8 +91,8 @@ class ZedMiniCamera:
         ):
             if error != sl.ERROR_CODE.SUCCESS:
                 raise RuntimeError(f"ZED Mini stereo RGB-D retrieval failed: {error}")
-        color = np.ascontiguousarray(self._image.get_data()[..., :3]).copy()
-        right_color = np.ascontiguousarray(self._right_image.get_data()[..., :3]).copy()
+        color = self._image.get_data()[..., :3].copy(order="C")
+        right_color = self._right_image.get_data()[..., :3].copy(order="C")
         millimeters = np.asarray(self._depth.get_data())
         valid = np.isfinite(millimeters) & (millimeters > 0) & (millimeters <= 65535)
         depth = np.where(valid, np.rint(millimeters), 0).astype(np.uint16)

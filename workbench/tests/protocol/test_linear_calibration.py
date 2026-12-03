@@ -1,4 +1,4 @@
-"""Keep the physical 1.5 degree/mm calibration independent of the motor cap."""
+"""Keep the physical 2 degree/mm calibration independent of the motor cap."""
 
 import pytest
 
@@ -7,7 +7,7 @@ from elesim_protocol.messages import (
 )
 
 @pytest.mark.parametrize("degrees, millimetres", [
-    (0.0, 0.0), (1.5, 1.0), (150.0, 100.0), (259.0, 259/1.5), (260.0, 260/1.5),
+    (0.0, 0.0), (2.0, 1.0), (200.0, 100.0), (259.0, 259/2), (260.0, 260/2),
 ])
 def test_physical_linear_travel(degrees, millimetres):
     config = SimMappingConfig()
@@ -18,5 +18,5 @@ def test_physical_linear_travel(degrees, millimetres):
 
 def test_motor_cap_does_not_expand_to_full_rack_length():
     q = control_u_to_sim_q(ControlU(360.0, 180.0, 180.0, 180.0), SimMappingConfig())
-    assert q.linear_m == pytest.approx(-260 / 1500)
+    assert q.linear_m == pytest.approx(-260 / 2000)
     assert abs(q.linear_m) < 0.29531

@@ -2,6 +2,8 @@
 import math
 
 CAPABILITY = 'simulation.timed_arm.v1'
+HUG_CAPABILITY = "simulation.timed_hug.v1"
+HOME_CAPABILITY = "simulation.timed_home.v1"
 MAX_SAMPLES = 2401
 
 
@@ -12,8 +14,8 @@ def validate(raw):
     if not isinstance(ident,str) or not 1<=len(ident)<=64 or not ident.replace('-','').isalnum():
         raise ValueError('invalid timed arm id')
     op=raw.get('operation')
-    if op not in {'start','keepalive','cancel'}:raise ValueError('invalid timed arm operation')
-    if op!='start':
+    if op not in {'start','start_home','start_hug','keepalive','cancel'}:raise ValueError('invalid timed arm operation')
+    if op not in {'start','start_home','start_hug'}:
         if set(raw)!={'id','operation'}:raise ValueError('timed arm heartbeat has extra fields')
         return dict(raw)
     dt=raw.get('dt_s');q=raw.get('q')

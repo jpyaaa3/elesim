@@ -11,6 +11,7 @@ from elesim_protocol import SimMappingConfig, linear_effective_q_bounds
 from elesim_protocol.scene_artifact import identifier
 from elesim_pilot.vision.floor_calibration import camera_transform
 from elesim_pilot.vision.partial_cloud import SensorObservation
+from elesim_pilot.vision.perception.depth_pose import CameraIntrinsics
 
 
 MODEL_API_VERSION = 1
@@ -43,25 +44,45 @@ class ImuSample:
         object.__setattr__(self, "rpy_rad", tuple(float(value) for value in rpy))
 
 
+def _immutable_buffer(value):
+    if value.flags.writeable or not value.flags.c_contiguous:
+        return False
+    while isinstance(value, np.ndarray):
+        value = value.base
+    return isinstance(value, bytes)
+
+
 @dataclass(frozen=True)
 class Measurement:
     sensor: SensorObservation
     imu: ImuSample | None = None
     base_world_transform: np.ndarray | None = None
 
+    _validated: bool = field(default=False, init=False, repr=False, compare=False)
+
     def validated(self) -> "Measurement":
         s = self.sensor
         width, height = s.intrinsics.width, s.intrinsics.height
-        if not (type(width) is int and type(height) is int and 0 < width*height <= 4_194_304):
+        if not (type(width) is int and type(height) is int and min(width, height) > 0
+                and width*height <= 4_194_304):
             raise ValueError("invalid sensor dimensions")
         if s.color_bgr.dtype != np.uint8 or s.depth_raw.dtype not in (np.uint16, np.float32):
             raise ValueError("invalid RGB-D dtypes")
-        color = array(s.color_bgr, shape=(height, width, 3), dtype=np.uint8)
+        if s.color_bgr.shape != (height, width, 3):
+            raise ValueError("color dimensions do not match intrinsics")
         # Invalid depth pixels remain permitted; deprojection excludes them.
-        depth = np.array(s.depth_raw, copy=True)
-        if depth.shape != (height, width):
+        if s.depth_raw.shape != (height, width):
             raise ValueError("depth dimensions do not match intrinsics")
-        depth.setflags(write=False)
+        if self._validated:
+            # Read-only ndarray data are immutable but their shape metadata can
+            # still be reassigned by a consumer. Check the headers on each handoff.
+            if self.base_world_transform is not None and (
+                    self.base_world_transform.shape != (4, 4) or self.base_world_transform.dtype != float):
+                raise ValueError("invalid base transform header")
+            # deepcopy/pickle can restore the validation flag on new, writable buffers.
+            if (_immutable_buffer(s.color_bgr) and _immutable_buffer(s.depth_raw)
+                    and (self.base_world_transform is None or _immutable_buffer(self.base_world_transform))):
+                return self
         if (type(s.seq) is not int or s.seq < 0 or not np.isfinite(s.ts) or s.ts <= 0
                 or not np.isfinite(s.depth_scale) or s.depth_scale <= 0
                 or any(not isinstance(value, str) or not 1 <= len(value) <= 128
@@ -76,9 +97,18 @@ class Measurement:
             raise ValueError("IMU source boot or freshness does not match observation")
         base = None if self.base_world_transform is None else array(
             camera_transform(self.base_world_transform), shape=(4, 4))
-        return Measurement(SensorObservation(color, depth, float(s.depth_scale), s.intrinsics, s.seq,
+        # Immutable backing prevents a second consumer from enabling writes.
+        color = np.frombuffer(s.color_bgr.tobytes(), s.color_bgr.dtype).reshape(s.color_bgr.shape)
+        depth = np.frombuffer(s.depth_raw.tobytes(), s.depth_raw.dtype).reshape(s.depth_raw.shape)
+        if base is not None:
+            base = np.frombuffer(base.tobytes(), base.dtype).reshape(base.shape)
+        intrinsics = CameraIntrinsics(float(s.intrinsics.fx), float(s.intrinsics.fy),
+            float(s.intrinsics.cx), float(s.intrinsics.cy), width, height)
+        snapshot = Measurement(SensorObservation(color, depth, float(s.depth_scale), intrinsics, s.seq,
             float(s.ts), s.source_id, s.source_boot_id, s.calibration_id,
             tuple(float(value) for value in s.encoder_q)), self.imu, base)
+        object.__setattr__(snapshot, "_validated", True)
+        return snapshot
 
 
 @dataclass(frozen=True)

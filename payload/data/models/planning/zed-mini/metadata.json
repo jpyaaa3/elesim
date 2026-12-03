@@ -9,7 +9,7 @@
   ],
   "q_bounds": [
     [
-      -0.17333333333333334,
+      -0.13,
       0.0
     ],
     [
@@ -26,9 +26,9 @@
     ]
   ],
   "sources": {
-    "arm.urdf": "2c1047bd2274b7b6f0d4b2f413e3db75a467dba38ad29a9f60164e6cb82bd56d",
-    "robot_config.yaml": "9ea504a19c2579c368f1ef11a39eb82b5a1e4a274d9bfb8f7f4381ecc1987e68",
-    "arm_model.json": "37b5e478b7d04e96f6f0f7e8cd5ada4da883b37aa64880816f64608f8b4280f4",
+    "arm.urdf": "ed3e892ee74a0186539380543d6a25a36b5d7c842a2de1c954f26da11e651862",
+    "robot_config.yaml": "14996bf6869b23f84dfdafe50e8a5598c2e5cb99c67d947a639f047baa9d8f16",
+    "arm_model.json": "fd15586a6a7a65e82fc969ccec578aad9684c7d9b29d481df2d8df59cbd7589f",
     "assets/plate/plate_mesh.obj": "1c3453d8160a462218a8b9ce6e0d1c3c58d33d0a9a5ff22e3b1f15d5580ad1d3",
     "assets/housing/housing_mesh.obj": "eccb75c5979f167e0d1f16ddd80d31a515bb89d05f0ed8da1c054781c4d9f559",
     "assets/wedge/wedge_mesh.obj": "c9e69f7897c51b2c175d0f20e11fcd54de643cb043b05a26beef1059b811224a",
@@ -183,7 +183,7 @@
     0.020919999999999994
   ],
   "artifacts": {
-    "arm.urdf": "70e3d71928884b9580af880c706328f0b6985d55a5e0aa895511d5d8e419d996",
+    "arm.urdf": "fdbd3d99b056878c568fd7592b1dccdd11c34a0f3fc6768b56bdf4ba56a34648",
     "robot.yml": "8ed256b5397f4feb0f7bc698895786cd0d30fe3a70ea12c903c47dbfec5c2f05"
   }
 }

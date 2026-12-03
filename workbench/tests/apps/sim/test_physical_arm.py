@@ -69,3 +69,55 @@ def test_contact_faults_allow_only_admissible_contact_pairs(a,b,expected):
         force_a=np.array([[1.,0.,0.]]),normal=np.array([[1.,0.,0.]]),position=np.zeros((1,3)))
     assert bool(arm_contact_faults(raw,roles,objects,[])) is expected
     if a==1 and b==2:assert not arm_contact_faults(raw,roles,objects,[(1,2)])
+
+
+def test_velocity_reference_only_assists_slider_toward_current_setpoint():
+    from unittest.mock import Mock
+    entity = Mock()
+    # Slider DOF isn't first in command vector; claws also use the linear PD gains.
+    actuator = PositionActuator(entity, [6, 3, 5, 7], [3, 5, 7])
+    target = [.1, -.1, 0., .01]
+    def reference(actual):
+        entity.get_dofs_position.return_value = np.array([actual])
+        actuator.command(target, linear_velocity_m_s=-.005)
+        entity.get_dofs_position.assert_called_with(dofs_idx_local=[3])
+    reference(-.0992)
+    q, velocity = entity.control_dofs_position_velocity.call_args.args
+    np.testing.assert_allclose(q, target)
+    np.testing.assert_allclose(velocity, [0., -.005, 0., 0.])
+    reference(-.0999)
+    np.testing.assert_allclose(entity.control_dofs_position_velocity.call_args.args[1], [0., -.001, 0., 0.])
+    for actual in [-.1, -.1001, -.098]:
+        reference(actual)
+    assert entity.control_dofs_position_velocity.call_count == 2
+    assert entity.control_dofs_position.call_count == 3
+    actuator.command(target)
+    assert entity.get_dofs_position.call_count == 5
+
+
+def test_roll_feedforward_uses_roll_dof_and_tapers_at_current_target():
+    from unittest.mock import Mock
+    entity = Mock()
+    actuator = PositionActuator(entity, [4, 7, 3], 7, roll_dof=4)
+    entity.get_dofs_position.return_value = np.array([.0, .091])
+    actuator.command([.1, .0005, .02], linear_velocity_m_s=.01, roll_velocity_rad_s=.7)
+    entity.get_dofs_position.assert_called_once_with(dofs_idx_local=[7, 4])
+    np.testing.assert_allclose(entity.control_dofs_position_velocity.call_args.args[1], [.09, .005, 0.])
+    for actual in [.12, .081, .1]:
+        entity.get_dofs_position.return_value = np.array([actual])
+        actuator.command([.1, .0005, .02], roll_velocity_rad_s=.7)
+    assert entity.control_dofs_position.call_count == 3
+
+
+def test_transport_hold_only_changes_slider_gains_on_stage_transitions():
+    writes = []
+    def setter(name):
+        return lambda gains, dofs_idx_local: writes.append((name, list(gains), dofs_idx_local))
+    entity = NS(set_dofs_kp=setter('kp'), set_dofs_kv=setter('kv'),
+                set_dofs_force_range=lambda *args, **kwargs: None)
+    actuator = PositionActuator(entity, [6, 3, 5, 7], [3, 5, 7])
+    writes.clear()
+    for active in (False, True, True, False):
+        actuator.set_transport_hold(active)
+    assert writes == [('kp', [8000.], [3]), ('kv', [400.], [3]),
+                      ('kp', [2000.], [3]), ('kv', [200.], [3])]

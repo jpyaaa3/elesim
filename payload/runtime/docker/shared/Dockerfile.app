@@ -138,6 +138,13 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         cuda-nvcc-12-6=12.6.68-1 cuda-libraries-dev-12-6=12.6.11-1 && \
       /bin/sh /tmp/elesim/install_curobo.sh && \
       rm -rf /var/lib/apt/lists/*; \
+    elif [ "$ROLE:$TARGETARCH:$COMPUTE_MODE" = pilot:amd64:cuda ]; then \
+      curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb -o /tmp/cuda-keyring.deb && \
+      echo 'd93190d50b98ad4699ff40f4f7af50f16a76dac3bb8da1eaaf366d47898ff8df  /tmp/cuda-keyring.deb' | sha256sum -c - && \
+      dpkg -i /tmp/cuda-keyring.deb && apt-get update && \
+      apt-get install -y --no-install-recommends cuda-nvcc-13-0 cuda-cudart-dev-13-0 cuda-cccl-13-0 && \
+      CUDA_HOME=/usr/local/cuda-13.0 TORCH_CUDA_ARCH_LIST='7.5;8.0;8.6;8.9;9.0;12.0+PTX' sh /tmp/elesim/install_curobo.sh && \
+      rm -rf /var/lib/apt/lists/*; \
     fi
 
 # BuildKit has no GPU. Check the CUDA user-space linkage and CPU extension now;

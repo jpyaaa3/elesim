@@ -553,7 +553,7 @@ class ObserverCamera(ObserverViewState):
                 timing_sink=timing_sink,
             )
         else:
-            depth_mm = np.zeros((target_h, target_w), dtype=np.uint16)
+            depth_mm = None
 
         color_bgr, depth_mm = resize_cpu_if_needed(
             color_bgr,

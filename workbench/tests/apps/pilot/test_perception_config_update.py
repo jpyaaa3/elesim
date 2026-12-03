@@ -48,3 +48,31 @@ def test_ui_perception_patch_preserves_controller_only_tracking_fields() -> None
     assert service._perception_cfg.target_label == "sim_sphere"
     assert service._perception_cfg.track_lost_frames == 37
     assert service._perception_cfg.track_csrt_psr_threshold == 0.123
+
+
+def test_yolo_single_target_only_expands_ranked_matching_masks(monkeypatch):
+    from types import SimpleNamespace
+    import numpy as np
+    from elesim_pilot.vision.perception import yolo_detector as yolo
+
+    class Boxes:
+        data = np.array([[0, 0, 3, 3, 93, .95, 0],
+                         [0, 0, 3, 3, 22, .85, 1],
+                         [0, 0, 3, 3, 17, .85, 1],
+                         [0, 0, 3, 3, 42, .70, 1]])
+        def __len__(self):
+            return len(self.data)
+
+    detector = yolo.YoloDetector.__new__(yolo.YoloDetector)
+    detector._conf, detector._min_area, detector._mask_threshold = .2, 4, .5
+    detector._target_label = 'target'
+    detector._predict_raw = lambda _: [SimpleNamespace(boxes=Boxes(), names={0: 'Other', 1: 'Target'})]
+    extracted = []
+    def mask(result, index, height, width, **_kwargs):
+        extracted.append(index)
+        return np.full((height, width), index != 1, np.uint8)
+    monkeypatch.setattr(yolo, '_extract_seg_mask', mask)
+    image = np.zeros((4, 4, 3), np.uint8)
+    assert detector.detect(image).confidence == .85
+    assert extracted == [1, 2]
+    assert [row.confidence for row in detector.list_detections(image)] == [.95, .85, .70]

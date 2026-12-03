@@ -135,13 +135,6 @@ def _text_value(value: object, *, color: tuple[float, float, float] | None = Non
         imgui.text_colored(_blank(value), float(color[0]), float(color[1]), float(color[2]))
 
 
-def _readonly_text_value(value: object, identifier: str) -> None:
-    text = _blank(value)
-    width_getter = getattr(imgui, "get_content_region_available_width", None)
-    field_w = max(_scaled_px(80.0), float(width_getter()) if callable(width_getter) else _scaled_px(220.0))
-    _readonly_text_box(text, identifier, field_w)
-
-
 def _readonly_text_box(
     value: object,
     identifier: str,

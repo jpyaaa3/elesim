@@ -1,12 +1,13 @@
 """PPO-only linear travel accounting, in canonical motor-position degrees."""
 import numpy as np
-from elesim_protocol.messages import SimMappingConfig
+from elesim_protocol.hug_linear import TRAVEL_BUDGET_M, END_TOLERANCE_M
+from elesim_protocol.messages import SimMappingConfig, LINEAR_DEGREES_PER_MM
 from workbench.research.experiments.hug_c.metrics import HoldTracker
 
-LIMIT_DEG = 200.
-HOME_DEG = 180.
+LIMIT_DEG = TRAVEL_BUDGET_M * 1000 * LINEAR_DEGREES_PER_MM
+HOME_DEG = 120 * LINEAR_DEGREES_PER_MM
 TARGET_DEG = 0.
-TOLERANCE_DEG = 3.
+TOLERANCE_DEG = END_TOLERANCE_M * 1000 * LINEAR_DEGREES_PER_MM
 EPS_DEG = 1e-4
 _mapping = SimMappingConfig()
 _scale = ((_mapping.linear_u_max-_mapping.linear_u_min)
@@ -33,7 +34,7 @@ def validate_resets(linear_m):
     u=motor_position(np.asarray(linear_m,float))
     required=abs(u-HOME_DEG)+abs(u-TARGET_DEG)
     if not np.isfinite(u).all() or np.any(required>LIMIT_DEG+EPS_DEG):
-        raise ValueError('Reset cannot reach linear 0 within Home-debited 200-degree budget')
+        raise ValueError('Reset cannot reach linear 0 within Home-debited linear budget')
 
 
 def at_target(actual_m,command_m):
@@ -45,9 +46,9 @@ def check_trajectory(commands):
     u=motor_position(np.asarray(commands)[:,0])
     spent=abs(u[0]-HOME_DEG)+np.abs(np.diff(u)).sum()
     if spent>LIMIT_DEG+EPS_DEG:
-        raise ValueError('Linear cumulative travel exceeds 200 motor degrees')
+        raise ValueError('Linear cumulative travel exceeds the motor travel budget')
     if abs(u[-1]-TARGET_DEG)>TOLERANCE_DEG+EPS_DEG:
-        raise ValueError('Final linear position is not within 3 motor degrees of 0')
+        raise ValueError('Final linear position is not within tolerance of 0')
     return float(spent)
 
 

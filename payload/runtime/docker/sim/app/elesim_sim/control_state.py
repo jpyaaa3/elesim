@@ -10,6 +10,7 @@ from numbers import Real
 from typing import Any, Mapping, Optional
 
 import numpy as np
+from elesim_protocol.hug_linear import TRAVEL_BUDGET_M
 
 from elesim_protocol import MotionCommandRequest, SimMappingConfig, SimQ, default_start_sim_q
 
@@ -37,11 +38,15 @@ class SimulationStateSource:
         *,
         clock=time.monotonic,
         mock_object_state: Any = None,
+        linear_velocity_enabled: bool = False,
     ) -> None:
         self.mapping = mapping
         self.clock = clock
         self._lock = threading.RLock()
         self._q = default_start_sim_q(mapping)
+        self.linear_velocity_enabled = linear_velocity_enabled
+        self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
+        self._linear_velocity_deadline = 0.0
         self._ik_target: Optional[np.ndarray] = None
         self._ik_direction: Optional[np.ndarray] = None
         self._claw_closed = False
@@ -62,6 +67,8 @@ class SimulationStateSource:
         self._robot_mirror_active = False
         self._timed_arm = None
         self._timed_report = dict(state='idle')
+        self._hug_servo_active = False
+        self._home_evaluation = False
         self._hold_evaluation = None
         self._hold_report = {}
         self._hold_sample_key = None
@@ -90,6 +97,7 @@ class SimulationStateSource:
         if command == "sim_reset":
             with self._lock:
                 self._cancel_timed('scene_reset')
+                self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
                 # Fence the previous command before the Genesis loop observes
                 # the reset sequence, so the first post-reset MPC step starts
                 # with neutral locomotion input.
@@ -104,6 +112,7 @@ class SimulationStateSource:
         if command in {"torque_off", "estop"}:
             with self._lock:
                 self._cancel_timed(command)
+                self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
                 self._torque_enabled = False
                 self._go2_velocity = (0.0, 0.0, 0.0)
             return command
@@ -112,12 +121,33 @@ class SimulationStateSource:
     def apply_target(self, payload: Mapping[str, Any]) -> None:
         parsed = MotionCommandRequest.from_payload(payload)
         body = parsed.raw
+        vectors = {
+            key: np.asarray(_vector(body[key], 3, name=key), dtype=float)
+            for key in ("target", "target_dir", "sim_target") if key in body
+        }
+        for key in ("claw_closed", "go2_obstacles_avoid_enable"):
+            if key in body and not isinstance(body[key], bool):
+                raise ValueError(f"{key} must be boolean")
+        markers = None
+        if "debug_markers" in body:
+            if not isinstance(body["debug_markers"], list):
+                raise ValueError("debug_markers must be a list")
+            markers = [dict(marker) for marker in body["debug_markers"] if isinstance(marker, Mapping)]
+        pose = None
+        if "go2_sport_pose" in body:
+            pose = str(body["go2_sport_pose"]).strip().lower()
+            if not pose:
+                raise ValueError("go2_sport_pose must not be empty")
         with self._lock:
             if 'timed_arm' in body:
                 self._accept_timed(body['timed_arm'])
+                self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
                 self._last_update_at = self.clock()
                 return
-            self._robot_mirror_active = False
+            velocity = parsed.linear_velocity_m_s
+            if velocity is not None and (not self.linear_velocity_enabled or not self._torque_enabled
+                                         or self._robot_mirror_active):
+                raise ValueError('linear velocity needs an active simulated position actuator')
             if self._timed_arm is not None:
                 raise ValueError('timed arm owns motion; cancel it first')
             if parsed.mock_hug is not None:
@@ -129,49 +159,35 @@ class SimulationStateSource:
                     parsed.mock_hug.object_sha256,
                     parsed.mock_hug.final_q,
                 )
+            self._robot_mirror_active = False
             if parsed.q is not None:
                 self._q = SimQ(*parsed.q)
+                self._linear_velocity_m_s = velocity or 0.0
+                self._linear_velocity_deadline = self.clock() + 0.5
             if parsed.go2_velocity is not None:
                 self._go2_velocity = tuple(parsed.go2_velocity)
-            if "target" in body:
-                self._ik_target = np.asarray(_vector(body["target"], 3, name="target"), dtype=float)
-            if "target_dir" in body:
-                self._ik_direction = np.asarray(
-                    _vector(body["target_dir"], 3, name="target_dir"),
-                    dtype=float,
-                )
+            if "target" in vectors:
+                self._ik_target = vectors["target"]
+            if "target_dir" in vectors:
+                self._ik_direction = vectors["target_dir"]
             if "claw_closed" in body:
-                if not isinstance(body["claw_closed"], bool):
-                    raise ValueError("claw_closed must be boolean")
                 self._claw_closed = body["claw_closed"]
-            if "sim_target" in body:
-                self._sim_target = np.asarray(
-                    _vector(body["sim_target"], 3, name="sim_target"),
-                    dtype=float,
-                )
-            if "debug_markers" in body:
-                if not isinstance(body["debug_markers"], list):
-                    raise ValueError("debug_markers must be a list")
-                self._debug_markers = [
-                    dict(marker) for marker in body["debug_markers"] if isinstance(marker, Mapping)
-                ]
-            if "go2_sport_pose" in body:
-                pose = str(body["go2_sport_pose"]).strip().lower()
-                if not pose:
-                    raise ValueError("go2_sport_pose must not be empty")
+            if "sim_target" in vectors:
+                self._sim_target = vectors["sim_target"]
+            if markers is not None:
+                self._debug_markers = markers
+            if pose is not None:
                 self._go2_sport_pose = pose
                 self._go2_sport_pose_seq += 1
             if "go2_obstacles_avoid_enable" in body:
-                enabled = body["go2_obstacles_avoid_enable"]
-                if not isinstance(enabled, bool):
-                    raise ValueError("go2_obstacles_avoid_enable must be boolean")
-                self._obstacles_avoid_enabled = enabled
+                self._obstacles_avoid_enabled = body["go2_obstacles_avoid_enable"]
                 self._obstacles_avoid_seq += 1
             self._last_update_at = self.clock()
 
     def revoke_control(self) -> None:
         with self._lock:
             self._cancel_timed('lease_revoked')
+            self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
             self._robot_mirror_active = False
             self._go2_velocity = (0.0, 0.0, 0.0)
             if (
@@ -184,23 +200,46 @@ class SimulationStateSource:
         with self._lock:
             return self._q
 
-    def _cancel_timed(self, reason):
-        if self._timed_arm is not None:
+    def arm_reference(self) -> tuple[SimQ, float]:
+        q, linear, _ = self.arm_motion_reference()
+        return q, linear
+
+    def arm_motion_reference(self) -> tuple[SimQ, float, float]:
+        q, linear, roll, _ = self.physics_arm_reference()
+        return q, linear, roll
+
+    def physics_arm_reference(self):
+        """Read position and its matching velocity under the same lease lock."""
+        with self._lock:
+            if self.clock() >= self._linear_velocity_deadline:
+                self._linear_velocity_m_s = 0.
+                self._roll_velocity_rad_s = 0.
+            timed_velocity = None
+            if self._timed_arm is not None and self.clock() < self._linear_velocity_deadline:
+                timed_velocity = self._timed_arm.get('velocity')
+            return self._q, self._linear_velocity_m_s, self._roll_velocity_rad_s, timed_velocity
+
+    def _cancel_timed(self, reason, *, invalidate_completed=False):
+        if self._timed_arm is not None or (
+            invalidate_completed and self._timed_report.get("state") == "completed"
+        ):
+            self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
             self._timed_report.update(state='cancelled', reason=reason)
+            self._hold_evaluation = None
         self._timed_arm = None
 
     def _accept_timed(self, raw):
         from elesim_protocol.timed_arm import validate
         raw = validate(raw)
-        if raw['operation'] != 'start':
+        if raw['operation'] not in {'start','start_home','start_hug'}:
             if self._timed_report.get('id') != raw['id']:
                 raise ValueError('timed arm id mismatch')
             if raw['operation'] == 'cancel':self._cancel_timed('operator_cancelled')
             elif self._timed_arm is not None:self._timed_arm['heartbeat'] = self.clock()
             return
         if self._timed_arm is not None:raise ValueError('timed arm already active')
-        if self._physics_profile.get('arm_control_mode')!='position' or self._robot_mirror_active:
-            raise ValueError('timed arm requires physical position actuators without Robot mirroring')
+        if self._physics_profile.get('arm_control_mode') not in {'position', 'ideal'} or self._robot_mirror_active:
+            raise ValueError('timed arm requires an ideal or position actuator without Robot mirroring')
         if not self._torque_enabled or self._claw_closed or any(abs(v)>1e-6 for v in self._go2_velocity):
             raise ValueError('timed arm requires torque, open claws and stationary base command')
         m = self.mapping
@@ -213,16 +252,17 @@ class SimulationStateSource:
         slew=np.minimum(SUPPORTED_SLEW,self._physics_profile.get('command_slew_per_s',SUPPORTED_SLEW))
         if np.any(abs(np.diff(q,axis=0))>slew*raw['dt_s']+1e-6):
             raise ValueError('timed arm exceeds supported actuator slew')
-        if np.abs(np.diff(q[:,0])).sum()*1500>200+1e-5:
+        if np.abs(np.diff(q[:,0])).sum()>TRAVEL_BUDGET_M+1e-9:
             raise ValueError('timed arm exceeds linear motor travel budget')
         self._timed_serial += 1
+        self._home_evaluation = raw['operation'] == 'start_home'
         self._hold_evaluation = None
         self._hold_report = {}
         self._hold_sample_key = None
         self._timed_arm=dict(raw,started=None,heartbeat=self.clock(),commands=q)
         self._timed_report=dict(id=raw['id'],state='pending',tick=0,duration_s=(len(q)-1)*raw['dt_s'])
 
-    def advance_sim_time(self, sim_time_s, measured_q, physics_dt):
+    def advance_sim_time(self, sim_time_s, measured_q, physics_dt, *, begin_hug=None):
         """Called before physics commands, never from the DDS thread."""
         with self._lock:
             task=self._timed_arm
@@ -234,7 +274,8 @@ class SimulationStateSource:
             actual=np.array([measured_q.linear_m,measured_q.roll_rad,measured_q.theta1_rad,measured_q.theta2_rad])
             if not np.isfinite(actual).all() or not math.isfinite(sim_time_s):
                 self._cancel_timed('invalid_physics_feedback');return
-            if task['started'] is None:
+            first_sample = task['started'] is None
+            if first_sample:
                 if np.any(abs(actual-task['commands'][0])>[.001,.015,.015,.015]):
                     self._cancel_timed('start_not_measured_home');self._q=measured_q;return
                 task['started']=sim_time_s
@@ -242,6 +283,55 @@ class SimulationStateSource:
             index=int(round(elapsed/task['dt_s']))
             if index<self._timed_report['tick']:
                 self._cancel_timed('simulation_clock_reset');self._q=measured_q;return
+            if task['operation']=='start_home':
+                previous=task.get('clock_index',0)
+                if index < previous or index > previous+1:
+                    self._cancel_timed('simulation_clock_jump');self._q=measured_q;return
+                task['clock_index']=index
+                current=self._timed_report['tick']
+                tol=np.array([.001,.015,.015,.015])
+                if np.any(abs(actual-task['commands'][current])>tol):
+                    self._cancel_timed('home_tracking_error');self._q=measured_q;return
+                candidate=min(current+int(index>previous),len(task['commands'])-1)
+                blocked = abs(actual-task['commands'][candidate]) > tol*.95
+                if not blocked.any():
+                    current = candidate
+                elif candidate > current:
+                    task['blocked_ticks'] = task.get('blocked_ticks', 0) + 1
+                    task.setdefault('axis_blocks', np.zeros(4, dtype=int))[:] += blocked
+                    if blocked[1]:
+                        key = 'roll_only' if np.count_nonzero(blocked) == 1 else 'roll_and_other'
+                        task[key] = task.get(key, 0) + 1
+                self._q=SimQ(*task['commands'][current])
+                self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
+                if self.linear_velocity_enabled and 0 < current < len(task['commands'])-1:
+                    slope = (task['commands'][current] - task['commands'][current-1]) / physics_dt
+                    # Brake for a hold or reversal. The next admitted position
+                    # bounds the velocity and the final sample always holds.
+                    following = (task['commands'][current+1] - task['commands'][current]) / physics_dt
+                    remaining_steps = len(task['commands']) - 1 - current
+                    taper = min(1., remaining_steps * physics_dt / .05)
+                    velocity = np.sign(slope) * np.minimum(abs(slope), abs(following))
+                    velocity *= (slope * following > 0) * taper
+                    # A different joint can hold the shared clock on the
+                    # next tick. Leave braking room on axes already leading.
+                    lag = (task['commands'][current] - actual) * np.sign(slope) / tol
+                    velocity *= np.clip(.35 + lag, 0., 1.)
+                    if blocked.any():
+                        velocity = np.sign(slope) * np.minimum(
+                            abs(velocity), np.maximum(lag, 0.) * tol / .05)
+                    task['velocity'] = tuple(velocity)
+                    self._linear_velocity_m_s = float(velocity[0])
+                    self._roll_velocity_rad_s = float(velocity[1])
+                    self._linear_velocity_deadline = self.clock() + .5
+                self._timed_report.update(state='executing',tick=current)
+                if current==len(task['commands'])-1:
+                    print(f"[sim] Home {task['id']} blocked_ticks={task.get('blocked_ticks',0)} "
+                          f"roll_only={task.get('roll_only',0)} roll_and_other={task.get('roll_and_other',0)} "
+                          f"axis_blocks={list(map(int, task.get('axis_blocks',(0,0,0,0))))}",
+                          flush=True)
+                    self._timed_report['state']='completed';self._timed_arm=None
+                return
             if index>self._timed_report['tick']+1:
                 self._cancel_timed('simulation_clock_jump');self._q=measured_q;return
             index=min(index,len(task['commands'])-1)
@@ -249,9 +339,19 @@ class SimulationStateSource:
                 self._timed_report['tracking_error']=dict(actual=actual.tolist(),command=[
                     self._q.linear_m,self._q.roll_rad,self._q.theta1_rad,self._q.theta2_rad])
                 self._cancel_timed('tracking_error');self._q=measured_q;return
+            if first_sample and task['operation'] == 'start_hug' and self._physics_profile['arm_control_mode'] == 'ideal':
+                if begin_hug is None:
+                    self._cancel_timed('hug_actuator_unavailable')
+                    return
+                begin_hug()
+                self._hug_servo_active = True
             self._q=SimQ(*task['commands'][index]);self._timed_report.update(state='executing',tick=index)
             if index==len(task['commands'])-1:
                 self._timed_report['state']='completed';self._timed_arm=None
+
+    def finish_hug_servo(self):
+        with self._lock:
+            self._hug_servo_active = False
 
     def timed_arm_status(self):
         with self._lock:return dict(self._timed_report)
@@ -259,12 +359,18 @@ class SimulationStateSource:
     def timed_arm_active(self):
         with self._lock:return self._timed_arm is not None
 
-    def manipulation_evaluation_due(self):
+    def manipulation_evaluation_due(self, *, object_present=True):
         with self._lock:
-            return (self._timed_report.get('state') in {'executing','completed'}
-                and (self._timed_serial,self._timed_report['tick'])!=self._hold_sample_key)
+            if self._timed_report.get('state') not in {'executing', 'completed'}:
+                return False
+            key = self._timed_serial, self._timed_report['tick']
+            if not object_present:
+                # A cylinder added later cannot provide evidence for an earlier tick.
+                self._hold_sample_key = key
+                return False
+            return key != self._hold_sample_key
 
-    def sample_manipulation_evaluation(self, robot, obj, actual, dt):
+    def sample_manipulation_evaluation(self, robot, obj, actual, dt, measured_joints=None):
         """Physics-only evidence; exposes no object pose to the controller."""
         with self._lock:
             report = dict(self._timed_report)
@@ -278,21 +384,32 @@ class SimulationStateSource:
                 self._hold_evaluation=HoldEvaluation()
                 self._hold_evaluation.reset(report['id'])
             evaluation=self._hold_evaluation
-        try:result=evaluation.sample(robot,obj,actual,command,dt)
+            home = self._home_evaluation
+            # Contact forces are sampled before the ideal joints are restored.
+            # A stop holds the pose that will be present at the step boundary.
+            stop_pose = self._q if (self._physics_profile.get('arm_control_mode') == 'ideal' and not self._hug_servo_active) else SimQ(*actual)
+        try:
+            if home:
+                result = evaluation.sample_home(robot, obj, measured_joints)
+            else:
+                result = evaluation.sample(robot, obj, actual, command, dt, measured_joints)
         except Exception as exc:
             with self._lock:
-                if key[0]==self._timed_serial:
+                if (key == (self._timed_serial, self._timed_report.get('tick'))
+                        and self._timed_report.get('state') in {'executing', 'completed'}):
                     self._hold_report=dict(id=report['id'],tick=report['tick'],success=False,error=str(exc)[:256])
-                    self._cancel_timed('physical_evaluation_failed');self._q=SimQ(*actual)
+                    self._cancel_timed('physical_evaluation_failed');self._q=stop_pose
             return
         result['tick']=report['tick']
         with self._lock:
             if (key!=(self._timed_serial,self._timed_report.get('tick'))
                     or self._timed_report.get('state') not in {'executing','completed'}):return
             self._hold_report=result
+            if self._timed_report['state'] == 'completed':
+                self._hold_evaluation = None
             if result.get('forbidden') and self._timed_arm is not None:
                 self._cancel_timed('physical_contact_fault' if result.get('physical_fault') else 'forbidden_object_contact')
-                self._q=SimQ(*actual)
+                self._q=stop_pose
 
     def manipulation_evaluation_status(self):
         with self._lock:return dict(self._hold_report)
@@ -300,13 +417,18 @@ class SimulationStateSource:
     def seed_estimate_q(self, q: SimQ) -> None:
         with self._lock:
             self._robot_mirror_active = False
+            self._hug_servo_active = False
             self._q = q
+            self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
 
     def hold_for_scene_rebuild(self, q: SimQ) -> None:
         with self._lock:
+            self._cancel_timed("scene_rebuild", invalidate_completed=True)
+            self._hold_evaluation = None
             self._go2_velocity = (0.0, 0.0, 0.0)
             if not self._robot_mirror_active:
                 self._q = q
+            self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
 
     def ik_target_xyz(self) -> Optional[np.ndarray]:
         with self._lock:
@@ -362,8 +484,12 @@ class SimulationStateSource:
             value = payload.get(key, go2.get(nested))
             optional[key] = None if value is None else tuple(_vector(value, length, name=key))
         with self._lock:
+            self._hug_servo_active = False
+            self._cancel_timed("robot_mirror", invalidate_completed=True)
             self._q = SimQ(*q)
             self._robot_mirror_active = True
+            self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
+            self._go2_velocity = (0.0, 0.0, 0.0)
             if claw_closed is not None:
                 self._claw_closed = claw_closed
             self._go2_base_pos = optional["go2_base_pos"]

@@ -588,13 +588,6 @@ class SimView:
         if abs(wheel) > 1e-6:
             self.session.send_command("zoom", {"delta": _genesis_scroll_zoom_delta(wheel)})
 
-    @staticmethod
-    def _tooltip(text: str) -> None:
-        if bool(getattr(imgui, "is_item_hovered", lambda: False)()):
-            setter = getattr(imgui, "set_tooltip", None)
-            if setter is not None:
-                setter(str(text))
-
     def close(self) -> None:
         if GL is None:
             self._textures.clear()

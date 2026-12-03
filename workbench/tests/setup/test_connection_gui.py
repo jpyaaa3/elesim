@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from elesim_connections.connection_gui import (
+    ConnectionJob,
     ConnectionManagerApplication,
     ConnectionManagerServer,
     connection_manager_web_root,
@@ -1478,3 +1479,25 @@ def test_http_boundary_rejects_bodies_over_one_mibibyte(tmp_path: Path) -> None:
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_job_log_cursor_handles_idle_tail_truncation_and_replacement(monkeypatch):
+    from elesim_connections import connection_gui
+    monkeypatch.setattr(connection_gui, "_MAX_JOB_LOGS", 2)
+    job = ConnectionJob(logs=["first"])
+    first = job.snapshot()
+    assert first["logs"] == ["first"] and first["log_reset"]
+    cursor = first["log_cursor"]
+    idle = job.snapshot(cursor)
+    assert idle["logs"] == [] and not idle["log_reset"]
+    job.append_log("second")
+    job.append_log("third")
+    delta = job.snapshot(cursor)
+    assert delta["logs"] == ["second", "third"] and not delta["log_reset"]
+    job.append_log("fourth")
+    stale = job.snapshot(cursor)
+    assert stale["logs"] == ["third", "fourth"] and stale["log_reset"]
+    job.error = "stop"
+    assert job.snapshot(stale["log_cursor"])["error"] == "stop"
+    replacement = ConnectionJob(logs=["new"]).snapshot(stale["log_cursor"])
+    assert replacement["log_reset"] and replacement["logs"] == ["new"]

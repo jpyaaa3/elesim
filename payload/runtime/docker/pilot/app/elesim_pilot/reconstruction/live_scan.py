@@ -49,7 +49,7 @@ class LiveScan:
 
     @property
     def active(self):
-        return self._phase not in {'idle', 'completed', 'cancelled', 'failed'}
+        return self._phase not in {'idle', 'completed', 'observation_incomplete', 'cancelled', 'failed'}
 
     @property
     def finalizing(self):
@@ -148,7 +148,7 @@ class LiveScan:
     def start(self, target_id='target', max_views=12, *, roi_height_m=None, retain_lease=False,
               tracking_uncertainty=None,finish_drift_bounds=None,finish_when=None,
               on_observation=None, view_policy=None, return_q=None, scene_points=None, mobility=None,
-              general_object=False):
+              general_object=False, minimum_fused_views=1):
         if self.active or self.finalizing:
             raise RuntimeError('scan session already active or stopping')
         if self._busy():
@@ -251,9 +251,10 @@ class LiveScan:
                                                  partial_views=general_object, **options)
                     else:
                         planner = ViewPlanner(model, **options)
-                    pipeline.prepare(cancelled=cancelled, progress=progress)
                     engine = ActiveScan(pipeline, model, planner, max_views=max_views,
-                                        general_object=general_object)
+                                        general_object=general_object, minimum_fused_views=minimum_fused_views)
+                    stages = ('pose', 'segmenter') if minimum_fused_views > 1 else None
+                    pipeline.prepare(stages=stages, cancelled=cancelled, progress=progress)
                 else:
                     engine = self.engine_factory(max_views, cancelled)
                 if cancelled():
@@ -334,12 +335,13 @@ class LiveScan:
                     if report.get('scene_manifest') else {})
                 with self._condition:
                     if not cancelled():
-                        self._phase = 'completed'
-                        self._progress['stage'] = 'completed'
+                        self._phase = ('observation_incomplete' if report.get('phase') == 'observation_incomplete'
+                                       else 'completed')
+                        self._progress['stage'] = self._phase
                         self._result = {key: report[key] for key in ('scene_manifest', 'stop_reason',
                             'accepted_views', 'observed_points', 'predicted_points', 'model_execution',
                             'coverage', 'needs_more_observation', 'last_observation',
-                            'selected_view_policies', 'grasp_sections') if key in report}
+                            'selected_view_policies', 'grasp_sections', 'required_fused_views') if key in report}
                         self._result.update(publication)
                         self._result['return_q_path'] = ([mobility.last_q.tolist()] if mobility is not None else
                             [feedback['q'].tolist()] + [v['q'] for v in report.get('views', [])])

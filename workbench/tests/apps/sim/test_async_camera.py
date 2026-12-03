@@ -1052,3 +1052,45 @@ def test_real_async_camera_workers_keep_hand_eye_and_observer_live() -> None:
             assert int(np.count_nonzero(first != latest)) > 0, (stream, diagnostics)
     finally:
         worker.close()
+
+
+def test_observer_mailbox_skips_depth_and_drops_overwritten_pixels(monkeypatch):
+    mailbox = SharedRgbdMailbox.create(mp.get_context("fork"), width=4, height=3, with_depth=False)
+    assert mailbox._depth is None
+    mailbox.publish(np.zeros((3, 4, 3), np.uint8), None, captured_at=4.)
+    color, depth, seq, stamp = mailbox.latest(expected_sequence=1)
+    assert color.shape == (3, 4, 3) and seq == 1 and stamp == 4.
+    assert depth.shape == (3, 4) and depth.strides == (0, 0) and not depth.any()
+
+    def unexpected_copy(*args, **kwargs):
+        raise AssertionError("a stale notification accessed shared pixels")
+
+    monkeypatch.setattr(np, "frombuffer", unexpected_copy)
+    assert mailbox.latest(expected_sequence=0) == (None, None, 1, 4.)
+
+
+def test_measured_camera_snapshots_share_one_encoder_sample_with_arm_feedback():
+    from types import SimpleNamespace as NS
+    from elesim_protocol import SimQ
+
+    names = ("linear", "roll", "bend")
+    requests, lookups = [], []
+
+    def get_joint(name):
+        lookups.append(name)
+        return NS(dofs_idx_local=names.index(name))
+
+    def get_dofs_position(*, dofs_idx_local):
+        requests.append(dofs_idx_local)
+        return np.array([-.07, .2, -.3])[dofs_idx_local]
+
+    entity = NS(get_joint=get_joint, get_dofs_position=get_dofs_position,
+                get_pos=lambda: np.zeros(3), get_quat=lambda: np.array([1., 0., 0., 0.]))
+    mover = NS(entity=entity, joint_names=names,
+               four_dof_q=lambda values: SimQ(*values, values[-1]))
+    scene = SimScene(mover=mover, go2_entity=entity, camera_joint_names=("roll",))
+    for i in range(2):
+        snapshot = scene._camera_state_snapshot(arm_q=(0., 0., 0., 0.), sim_time_s=float(i))
+        assert snapshot.robot_joint_positions == (.2,)
+        assert snapshot.arm_q == (-.07, .2, -.3, -.3)
+    assert lookups == ["roll", "linear", "bend"] and len(requests) == 2

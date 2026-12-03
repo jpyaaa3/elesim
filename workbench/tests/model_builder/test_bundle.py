@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import tempfile
@@ -32,6 +33,21 @@ def _referenced_paths(bundle: Path) -> list[Path]:
 
 
 class SimBundleTests(unittest.TestCase):
+    def test_estimated_zed_upper_assembly_mass(self) -> None:
+        assembly = ASSETS.parent
+        bare = ET.parse(ASSETS / "go2/go2.urdf")
+        bare_names = {link.get("name") for link in bare.findall("link")}
+        for name in ("arm", "robot"):
+            for variant in ("", ".physics", ".physics-open"):
+                path = assembly / f"{name}{variant}.urdf"
+                with self.subTest(path=path):
+                    links = ET.parse(path).findall("link")
+                    upper = [link for link in links if link.get("name") not in bare_names]
+                    plate = next(link for link in upper if link.get("name") == "plate")
+                    self.assertEqual(float(plate.find("inertial/mass").get("value")), 2.3329)
+                    self.assertAlmostEqual(sum(float(link.find("inertial/mass").get("value"))
+                                               for link in upper), 4.5, places=6)
+
     def test_bundle_is_self_contained_after_copy(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -45,6 +61,10 @@ class SimBundleTests(unittest.TestCase):
 
             metadata = validate_bundle(detached)
 
+            source_hashes = {p.relative_to(ASSETS).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                             for p in ASSETS.rglob("*") if p.is_file()}
+            fingerprint = json.dumps(source_hashes, sort_keys=True, separators=(",", ":")).encode()
+            self.assertEqual(metadata["build"]["source_assets_sha256"], hashlib.sha256(fingerprint).hexdigest())
             self.assertEqual(metadata["schema_version"], 1)
             self.assertEqual(metadata["bundle_type"], "elesim.sim-model")
             self.assertEqual(
@@ -88,6 +108,51 @@ class SimBundleTests(unittest.TestCase):
 
             self.assertEqual(rebuilt.resolve(), bundle.resolve())
             validate_bundle(rebuilt)
+
+    def test_bundle_rejects_identical_payload_outside_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bundle = Path(td) / "bundle"
+            shutil.copytree(ROOT / "payload/data/models/assemblies/zed-mini", bundle)
+            mesh = bundle / "assets/node/node_mesh.obj"
+            outside = Path(td) / "mesh.obj"
+            mesh.rename(outside)
+            mesh.symlink_to(outside)
+            with self.assertRaisesRegex(BundleIntegrityError, "symlink in model bundle"):
+                validate_bundle(bundle)
+
+    def test_bundle_rejects_output_nested_under_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            assets = Path(td)
+            with self.assertRaisesRegex(ValueError, "inside its asset root"):
+                build_sim_bundle(asset_root=assets, output_dir=assets / "generated" / "bundle")
+            self.assertFalse((assets / "generated").exists())
+
+    def test_physics_bounds_use_joint_names_after_urdf_reordering(self) -> None:
+        from types import SimpleNamespace
+        from elesim_protocol import SimMappingConfig
+        from elesim_model_builder.physics import export_physics_urdf
+
+        source = ROOT / "payload/data/models/assemblies/zed-mini/arm.urdf"
+        tree = ET.parse(source)
+        root = tree.getroot()
+        joint = root.find("joint[@name='j_node8_node9']")
+        root.remove(joint)
+        root.insert(0, joint)
+        defaults = SimMappingConfig()
+        mapping = SimpleNamespace(
+            linear_q_min_m=defaults.linear_q_min_m, linear_q_max_m=defaults.linear_q_max_m,
+            roll_q_min_rad=defaults.roll_q_min_rad, roll_q_max_rad=defaults.roll_q_max_rad,
+            seg1_q_min_rad=-.2, seg1_q_max_rad=.2, seg2_q_min_rad=-.4, seg2_q_max_rad=.4,
+        )
+        with tempfile.TemporaryDirectory() as td:
+            reordered = Path(td) / "source.urdf"
+            output = Path(td) / "physics.urdf"
+            tree.write(reordered)
+            export_physics_urdf(reordered, output, mapping=mapping)
+            physics = ET.parse(output)
+        for name, bound in (("j_wedge_node0", .2), ("j_node8_node9", .4)):
+            limit = physics.find(f"joint[@name='{name}']/limit")
+            self.assertAlmostEqual(float(limit.attrib["upper"]), bound)
 
     def test_tampered_asset_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as td:

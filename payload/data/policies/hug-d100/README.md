@@ -33,10 +33,18 @@ This package remains explicitly `sim-experimental`: sampled study results are
 not a certificate for the entire triangle or for reconstructed-geometry errors.
 
 The current model contract targets the new1111 ZED Mini assembly. The NPZ
-commands and mapper kernel are identical to those used in the original study.
+retains every original waypoint. Timing is extended at the common 100 Hz tick
+by inserting linear midpoints in the same intervals across all three anchors.
+Each 120 mm linear motion uses 240 motor degrees with the 2°/mm calibration.
 Placement uses solver XY relative to the current robot's node0. The historical
 `object_xyz_m` in each anchor describes its training fixture.
 GPU2 replay on 2026-11-26 reached a five-second loaded hold for the three
 anchors and one interior point (weights 0.15, 0.35, 0.50), both at the current
 node0-based placement and 13 mm farther back. Fixed-open anchor 0 also passed
 in both placements. These tests started from settled Home with a free base.
+
+The retimed anchors completed a 5.00 s loaded hold each on GPU2 from settled
+Home on 2026-11-29. Maximum slip during the hold in anchor order was 8.98,
+4.31 and 0.40 mm. This run covered the three vertices.
+
+The 4.5 kg upper assembly, including its 2.3329 kg plate, was tested with the same NPZ on GPU2 on 2026-11-30. All three anchors held for 5.00 s, with maximum slip of 2.84, 5.84 and 0.36 mm in anchor order.

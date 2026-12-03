@@ -6,6 +6,13 @@ limits and deadman. Genesis remains the simulation/training engine. No DDS
 contract changes are required. Importing Pilot or using its native backend
 does not import cuRobo, torch or CUDA through this adapter.
 
+Pilot starts its isolated CUDA worker during startup when cuRobo is installed,
+a world file is configured and CUDA is enabled. The child loads the model and
+runs MotionGen warmup while Pilot continues DDS startup. The worker logs
+`[pilot] cuRobo planner ready` when warmup finishes. Planning requests reuse
+the instance for the same model/world digest. Startup warmup issues no robot
+commands. Position IK has a separate initialization on first use.
+
 ## Environment
 
 The tested target is Jetson Orin, JetPack R36.5, CUDA 12.6 and the existing
@@ -54,7 +61,7 @@ installation or its DDS/security setup.
 - A mesh-independent URDF with exactly four independent axes. The remaining
   eight bend joints mimic their section's master with multiplier 1. Per-node
   angle is preserved, rather than dividing it by five again.
-- The same Linear operating bounds `[-0.17333333333333334, 0]` m, roll and bend limits as the
+- The same Linear operating bounds `[-0.13, 0]` m, roll and bend limits as the
   generated Pilot IK model. Velocity caps come from Robot's shipped YAML.
 - Collision spheres generated from the collision meshes and origins in the
   existing Genesis arm URDF. Body meshes use filled 30 mm voxels enclosed by
@@ -210,8 +217,23 @@ There is no catch-up jump or unchecked interpolation fallback.
 Other operator changes and background motion are blocked during planning and
 execution. Model/world edits require a fresh plan. An empty world is labelled
 `20 mm target + self collision; no other world obstacles` in the UI; surrounding objects, GO2 and cables are
-not automatically covered. Home, sliders and existing workflows retain their
-ordinary behavior outside this explicit operation.
+not automatically covered.
+
+The Home button checks the direct sweep from measured joints to Home (physical
+roll zero). If that sweep is blocked and both endpoints are clear, Pilot asks
+its resident cuRobo worker for a joint-space path. Before sending the first setpoint, Pilot
+tests shortcut sweeps against the manual guard and the configured world
+cuboids. For this planning snapshot, an accepted manual joint box also covers
+any original sweep contained in it, including its outstanding target. All
+remaining original sweeps receive individual checks. This planning cache ends before motion. Each shortcut still receives a separate world check. When a world sweep is
+inconclusive, Pilot tries a shorter span using the retained original waypoints.
+During motion Pilot prechecks one upcoming sweep from the current waypoint’s arrival region. On fresh measured arrival it reuses that result only if the measured joints, outstanding target and mount geometry are covered. The floor check reserves an additional millimetre to bound changes in base height and tilt. A cache miss triggers the usual check from the measured joints before publishing. Other world geometry retains the original
+waypoints. Pilot retains every original waypoint until Home completes. When a
+shortcut fails rechecking from measured joints, Pilot halves the span using
+original indices and checks again on the next control tick. Failure at the
+adjacent point stops the return. Pilot sends a command as soon as measured
+arrival and clearance permit it. The planner sampling interval adds no dwell.
+Installations without a resident worker use the CPU detour search.
 
 The CPU/real-DDS integration probe uses separate fixture Robot/Pilot/UI
 processes and no hardware:
@@ -280,7 +302,7 @@ After operator Torque-OFF confirmation, mode 4→3 changed raw 6139→2043 while
 Homing Offset remained 0 and Torque remained OFF. No encoder zero/EEPROM offset
 or motion command was written. The original posture discrepancy remains
 unproven; mode restoration is not acceptance of physical pose/FK calibration.
-That historical mode correction retained the then-current Linear mapping. The current mapping is the October 28 decision below; Ghost, gripper and speed behavior are retained.
+That historical mode correction retained the then-current Linear mapping. The current mapping is the November 29 calibration below; Ghost, gripper and speed behavior are retained.
 
 
 Planning from measured endpoints allows only a small seed projection at the
@@ -305,8 +327,8 @@ all original waypoints. Previewing does not change collision geometry, measured
 Robot/Sim posture, hand-eye images, or verify a live obstacle map.
 
 
-Linear calibration update (2026-10-28): **1.5° = 1 mm, max 260°**, or
-`q in [-260/1500, 0]` m. This replaces the previous 259°/230 mm mapping and field
+Linear calibration update (2026-11-29): **2° = 1 mm, max 260°**, or
+`q in [-260/2000, 0]` m. This replaces the previous 259°/230 mm mapping and field
 199° cap. Configuration, IK and planning artifacts must be deployed together.
 The exported oct27 policy/manifest remain byte-identical; the Pilot runner
 intersects its output limits with deployment limits without coordinate scaling.

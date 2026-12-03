@@ -37,6 +37,12 @@ def _patch_file(path: Path, original: str, patched: str, replacements) -> None:
 
 
 def patch(source: Path) -> None:
+    # CUDA 13 declares the global scalar lerp in its own headers.
+    _patch_file(source / "src/curobo/curobolib/cpp/helper_math.h",
+                "6520a4fb82705d44abdfc23e3155f986dfbef06f517545d910ca3366f21be214",
+                "70b7fc8864601a6f7431553223377fc8e24cc9708f9846973c514a036e652804", [
+        (b"float lerp(float a, float b, float t)", b"float curobo_lerp(float a, float b, float t)"),
+    ])
     _patch_file(source / RELATIVE_PATH, ORIGINAL_SHA256, PATCHED_SHA256, [
         (b"        max_checks_per_thread = 512\n        thread_loc =",
          b"        max_checks_per_thread = 16384\n        thread_loc ="),

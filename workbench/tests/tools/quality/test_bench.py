@@ -55,6 +55,14 @@ def test_failed_evidence_round_trip_is_verified_and_tampering_rejected(tmp_path)
     run(plan, source)
     archive = tmp_path / "failed.zip"
     record = pack(source, archive)
+    (source / "stray-link").symlink_to(tmp_path / "missing")
+    with pytest.raises(ValueError, match="archive symlinks"):
+        pack(source, tmp_path / "partial.zip")
+    assert not (tmp_path / "partial.zip").exists()
+    (source / "stray-link").unlink()
+    with pytest.raises(FileExistsError):
+        pack(source, archive)
+    assert digest(archive) == record["sha256"]
     destination = tmp_path / "collected"
     result = subprocess.run([sys.executable, "-m", "workbench.tools.bench", "collect", str(archive),
                              "--sha256", record["sha256"], "--output", str(destination)],
@@ -74,6 +82,32 @@ def test_collection_rejects_path_traversal_before_creating_destination(tmp_path)
         unpack(archive, tmp_path / "result", digest(archive))
     assert not (tmp_path / "outside").exists()
     assert not (tmp_path / "result").exists()
+
+
+def test_collection_never_publishes_unverified_run(tmp_path):
+    archive = tmp_path / "invalid.zip"
+    with zipfile.ZipFile(archive, "w") as out:
+        out.writestr("manifest.json", "{}")
+    destination = tmp_path / "result"
+    with pytest.raises(ValueError, match="unsupported benchmark manifest"):
+        unpack(archive, destination, digest(archive))
+    assert not destination.exists()
+
+
+def test_final_evaluator_crash_is_incomplete_even_with_rejected_result(tmp_path, monkeypatch):
+    from workbench.tools.bench import runner
+
+    def crash(stages, plan, destination, fingerprints, executor):
+        result = destination / "work" / plan.result
+        result.parent.mkdir(parents=True, exist_ok=True)
+        result.write_text('{"accepted": false}')
+        return [{"name": stages[-1].name, "exit_code": -9}]
+
+    monkeypatch.setattr(runner, "_run_group", crash)
+    plan = build("multiview-compare", comparison_inputs(tmp_path))
+    manifest = run(plan, tmp_path / "run")
+    assert exit_code(manifest) == 2
+    assert "crashed" in manifest["error"]
 
 
 def test_preflight_failure_is_incomplete_with_no_worker_started(tmp_path):

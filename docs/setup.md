@@ -277,12 +277,16 @@ checkout을 생성·갱신·소유하지 않는다. `pilot`/`sim`/`ui` 컨테이
 
 ```bash
 elesim-instance <system> up
-elesim-dev            # developer profile 시작 후 Compose exec
+elesim-dev            # 현재 개발 컨테이너에 접속
 elesim-dev runtime-parity  # role별 release를 격리 검증
 ```
 
 반복해서 `docker compose run --rm` 개발 컨테이너를 만들지 않는다. attachment는
 source checkout을 ownership deletion boundary로 삼지 않는다.
+실행 중인 dev 컨테이너의 실제 이미지 빌드 지문과 Compose 서비스 설정이 설치본과
+일치하면 바로 `exec`한다. 같은 컨테이너가 정지 상태이면 다시 시작한다.
+설정이 바뀌었거나 컨테이너가 없으면 일치하는 설치 소유 이미지를 우선 재사용하고,
+빌드 지문이 맞는 이미지가 없을 때 빌드한다.
 
 `runtime-parity`는 dev의 통합 editable 환경을 그대로 신뢰하지 않고, 네 역할의
 immutable release context를 다시 생성한 뒤 isolated wheel/import/config/model
@@ -429,7 +433,9 @@ release pin, security generation, credentials, model cache와 logs는 보존하�
 `elesim-update`는 source/Dockerfile 결함을 고치는 재빌드 경계이지 자동
 restart가 아니다. 성공한 scoped update는 현재 설치의 이전 이미지 중 어느
 instance나 container도 참조하지 않는 이미지만 ownership 조건 아래 정리한다.
-개발 attachment의 `elesim/dev` 이미지와 이름 예약은 자동 정리에서 제외한다.
+현재 Compose 태그와 실행·정지 컨테이너가 참조하는 dev 이미지는 보존한다.
+설치 소유권과 빌드 지문이 확인된 미참조 구형 dev 이미지는 정리 대상에 포함한다.
+개발 이미지의 이름 예약은 이후 같은 빌드 입력에 재사용한다.
 Legacy update도 확인된 이전 non-dev 이미지 ID만 정리하며, 전체 dangling image를
 훑지 않는다. `--purge`나 down은 image layer를
 지우거나 foreign resource를 prune하지 않는다.
@@ -506,13 +512,20 @@ scoped update/release 및 `elesim-instance <system> up` 뒤에는 미참조 구�
 같은 image ID에 여러 구버전 이름이 붙어 있어도 참조 없는 소유 태그는 별도로
 회수한다. ID로 생성한 container는 해당 이미지의 태그 하나를 유지하며, 생성
 참조를 확인할 수 없으면 그 이미지의 모든 태그를 보존한다. 외부 별칭/registry
-digest와 개발 이미지·이름 예약은 자동 정리하지 않는다.
+digest가 붙은 이미지는 보존한다. dev 이미지는 현재 설치 또는 컨테이너 참조가
+하나라도 있으면 모든 태그를 보존한다.
 설치 lock 아래 Engine ID·install UUID·project·fingerprint와 소유 목록을 확인하고
 검증된 exact 태그를 `docker image rm` (force 없이)으로 제거한다. 이미지가
 미참조일 때만 마지막 태그와 이미지 자체를 제거한다. 삭제 직전 image metadata와
 container 참조를 다시 확인한다. 미완료 registry나
 transaction lease, 소유권 불일치가 있으면 삭제하지 않고 실패를 보고한다.
 BuildKit cache·다른 설치·upstream image는 정리하지 않는다.
+설치본의 `bin/`에서 다음 명령으로 삭제나 카탈로그 갱신 없이 후보를 확인할 수 있다.
+
+```bash
+PYTHONPATH=../maintenance python3 -B -S -m elesim_setup.image_cleanup --prefix "$(cd .. && pwd)" --dry-run
+```
+
 이는 다른 설치를 만드는 것이 아니라, 기존 instance의 릴리스 pin을 유지하는
 버전 보관이다. release name이 바뀌어도 동일한 image ID와 공통 Docker 레이어를
 재사용할 수 있다. Repository 이름만 같은 항목을 중복 설치로 판단하거나

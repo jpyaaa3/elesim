@@ -50,8 +50,8 @@ arm:
 mapping:
   linear_u_max: 260.0
   linear_u_limit: 260.0
-  # Physical calibration: 1.5 motor degrees/mm, capped at 260 degrees.
-  linear_q_min_m: -0.17333333333333334
+  # Physical calibration: 2 motor degrees/mm, capped at 260 degrees.
+  linear_q_min_m: -0.13
   linear_q_max_m: 0.0
   roll_q_min_rad: -1.5707963267948966
   roll_q_max_rad: 1.5707963267948966

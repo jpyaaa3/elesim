@@ -146,7 +146,9 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         qos="best-effort-motion-depth-1", authority="target owner motion lease",
         notes=(
             "validated MotionCommandRequest; estop remains local-safe; "
-            "additive timed_arm on target commands is Sim-only behind simulation.timed_arm.v1; "
+            "optional linear_velocity_m_s on an arm-only q target requires Sim capability "
+            "arm.linear-velocity.v1 and is bounded to +/-0.005 m/s; "
+            "start_hug requires simulation.timed_hug.v1; start_home requires simulation.timed_home.v1; additive timed_arm on target commands is Sim-only behind simulation.timed_arm.v1; "
             "<=2401 q4 samples, <=24s, start/keepalive/cancel fenced by id and existing lease; "
             "optional mock_hug final-target identity is stale-fenced by Sim; "
             "set_imu_model uses schema-v1 model descriptor and Robot telemetry confirmation; "

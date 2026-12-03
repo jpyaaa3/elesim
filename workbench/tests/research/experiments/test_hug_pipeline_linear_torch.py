@@ -45,7 +45,7 @@ class LinearAdapterTests(unittest.TestCase):
         observed=[]
         def tick(core,command):observed.append(core.fault.clone());core.mapper.waypoint=command.clone()
         with patch.object(HugEnv,'tick',tick):
-            q=env.mapper.waypoint.clone();q[1,0]=-21/1500
+            q=env.mapper.waypoint.clone();q[1,0]=-.014
             env.tick(q)
             q[1,0]=0;env.tick(q)
         self.assertEqual(observed[0].tolist(),[False,True,False,False])
@@ -60,14 +60,14 @@ class LinearAdapterTests(unittest.TestCase):
         def restore(bank,bins,ids):
             bank.env.mapper.waypoint[ids,0]=torch.tensor([0.,-.06])
         with patch.object(ResetBank,'restore',restore):bank.restore([0,1],torch.tensor([1,3]))
-        np.testing.assert_allclose(env.linear_budget.spent.numpy(),[0,180,0,90],atol=1e-4)
+        np.testing.assert_allclose(env.linear_budget.spent.numpy(),[0,240,0,120],atol=1e-4)
         self.assertTrue(torch.all(env.velocity==.75))
 
     def test_observation_contains_post_reset_remaining_budget(self):
         import torch
         from tensordict import TensorDict
         from workbench.research.experiments.hug_c.environment import HugEnv
-        env=self.env();env.mapper.waypoint[:,0]=torch.tensor([-.12,0.,-.06,-190/1500])
+        env=self.env();env.mapper.waypoint[:,0]=torch.tensor([-.12,0.,-.06,-(.12+1/150)])
         env.reset_linear_history()
         def observations(core):return TensorDict({'policy':torch.zeros((4,20))},batch_size=[4])
         with patch.object(HugEnv,'get_observations',observations):obs=env.get_observations()['policy']
@@ -86,7 +86,7 @@ class LinearAdapterTests(unittest.TestCase):
         with TemporaryDirectory() as d,patch.object(ResetBank,'__init__',build):
             LinearResetBank(env,{'pool_ticks':[0,1]}, {'command':np.array([[0.,0,0,0],[-.12,0,0,0]])},d)
         self.assertEqual(states,[False]);self.assertTrue(env.linear_enforced)
-        self.assertTrue(torch.allclose(env.linear_budget.spent,torch.full((4,),180.,dtype=torch.float64)))
+        self.assertTrue(torch.allclose(env.linear_budget.spent,torch.full((4,),240.,dtype=torch.float64)))
 
 
 if __name__=='__main__':unittest.main()

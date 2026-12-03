@@ -47,6 +47,7 @@ def test_perf_logger_writes_camera_substage_metrics(tmp_path) -> None:
         logger.observe("go2_mpc_solve", 0.003)
         logger.observe("go2_bridge_sync", 0.004)
         logger.observe("unknown", 0.003)
+        logger.section("observer_snapshot", time.perf_counter() - 0.001)
         logger.section("camera", time.perf_counter() - 0.004)
         logger.mark_step(True, 0.02)
         logger.mark_step(False, 0.02)
@@ -66,6 +67,9 @@ def test_perf_logger_writes_camera_substage_metrics(tmp_path) -> None:
     assert row["camera_depth_convert_avg_ms"] == "0.0"
     assert float(row["go2_mpc_solve_avg_ms"]) > 0.0
     assert float(row["go2_bridge_sync_avg_ms"]) > 0.0
+    assert int(row["observer_snapshot_events"]) == 1
+    assert float(row["observer_snapshot_avg_ms"]) > 0
+    assert int(row["hand_eye_snapshot_events"]) == 0
     assert row["steps"] == "1"
     assert row["skipped_steps"] == "1"
     assert float(row["step_hz"]) > 0.0

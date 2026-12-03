@@ -86,7 +86,7 @@ def train(args):
 
 def evaluate(args):
     import torch
-    from workbench.research.experiments.hug_c.policy import NumpyPolicy
+    from workbench.research.experiments.hug_c.policy import NumpyPolicy, RolloutActor
     from workbench.research.experiments.hug_interpolation.video import record_video
     plan,path=load_plan(args.plan)
     policy=NumpyPolicy(args.plan/'initial-policy.npz' if args.initial else args.policy)
@@ -95,6 +95,7 @@ def evaluate(args):
         or policy.metadata.get('forward_reference_sha256')!=plan['reference_path_sha256']):raise ValueError('Home policy context mismatch')
     args.output.mkdir(parents=True,exist_ok=False);env=create_env(args,plan,path,args.output)
     env.auto_reset=False;env.set_mode(args.start,args.bin);summaries=[]
+    actor = RolloutActor(policy, env.device, args.num_envs)
     with torch.inference_mode():
         for repetition in range(args.repetitions):
             obs,_=env.reset();active=torch.ones(args.num_envs,dtype=torch.bool,device=env.device)
@@ -105,8 +106,10 @@ def evaluate(args):
             video=args.output/f'replay-{repetition+1}.mp4' if args.video else None
             with record_video(env.core,video):
                 for _ in range(env.max_episode_length):
-                    action=torch.as_tensor(policy(obs['policy'].cpu().numpy()),device=env.device,dtype=torch.float32);action[~active]=0
-                    observations.append(obs['policy'].cpu().numpy().copy());actions.append(action.cpu().numpy().copy());masks.append(active.cpu().numpy().copy())
+                    action, observation, saved_action, valid = actor.step(obs['policy'], active)
+                    observations.append(observation)
+                    actions.append(saved_action)
+                    masks.append(valid)
                     before=env.smooth.spent.clone();obs,reward,done,_=env.step(action)
                     costs.append((env.smooth.spent-before).cpu().numpy().copy());returns+=reward*active
                     spent[:]=env.smooth.spent

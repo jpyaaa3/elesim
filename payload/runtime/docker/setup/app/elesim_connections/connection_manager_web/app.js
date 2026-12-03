@@ -34,6 +34,7 @@ let dropPlaceholder = null;
 let dragScrollFrame = null;
 let dragScrollSpeed = 0;
 let pollTimer = null;
+let jobPollInFlight = false;
 let runtimePollTimer = null;
 let runtimeOptionsLocked = false;
 let gpuInheritAvailable = null;
@@ -1559,13 +1560,25 @@ function setJobRunning(running) {
 }
 
 async function pollJob() {
+  // A slow reply must finish before another poll can change workflow state.
+  if (jobPollInFlight) return;
+  jobPollInFlight = true;
   try {
-    const job = await api("/api/job");
+    const log = byId("job-log");
+    const cursor = log.dataset.cursor;
+    const job = await api(cursor ? `/api/job?cursor=${encodeURIComponent(cursor)}` : "/api/job");
     const wasRunning = ["running", "cancelling"].includes(byId("job-status").dataset.status);
     const key = `job.${job.status}`;
     byId("job-status").dataset.status = job.status;
     byId("job-status").textContent = `${t(key)}${job.action ? ` - ${t(`action.${job.action}`)}` : ""}`;
-    byId("job-log").textContent = [...job.logs, job.error].filter(Boolean).join("\n");
+    if (job.log_reset !== false || job.logs.length || log.dataset.error !== (job.error || "")) {
+      log.jobLines = job.log_reset === false
+        ? (log.jobLines || []).concat(job.logs).slice(-job.log_count)
+        : job.logs;
+      log.dataset.error = job.error || "";
+      log.textContent = [...log.jobLines, job.error].filter(Boolean).join("\n");
+    }
+    if (job.log_cursor) log.dataset.cursor = job.log_cursor;
     const running = ["running", "cancelling"].includes(job.status);
     if (running) renderRuntimeJobStatus(job);
     else if (wasRunning) {
@@ -1632,6 +1645,8 @@ async function pollJob() {
     pollTimer = null;
     setJobRunning(false);
     showError(error);
+  } finally {
+    jobPollInFlight = false;
   }
 }
 

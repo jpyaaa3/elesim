@@ -71,7 +71,7 @@ class ObjectGeometry:
 
 
 SCALE=np.array([50.,45.,90.,90.])
-LOWER=np.array([-173.333333333, -90.,-180.,-180.])
+LOWER=np.array([-130, -90.,-180.,-180.])
 UPPER=np.array([0.,90.,180.,180.])
 
 
@@ -127,7 +127,7 @@ def first_segment_components(geometry,start,goal,*,fine=False):
     Connectivity also needs edge/whole-robot and dynamic verification.
     """
     from scipy.ndimage import label
-    linear=np.unique(np.r_[-173.333333333,np.arange(-170.,1,5 if fine else 10),start[0],goal[0]])
+    linear=np.unique(np.r_[-130,np.arange(-130.,1,5 if fine else 10),start[0],goal[0]])
     roll=np.unique(np.r_[np.arange(-90.,91,5 if fine else 10),-89.75,-89.5,-89.,-88.,88.,89.,89.5,89.75,start[1],goal[1]])
     q3=np.unique(np.r_[np.arange(-180.,181,2.5 if fine else 5),-2.,-1.,-.5,-.25,.25,.5,1.,2.,start[2],goal[2]])
     free=np.zeros((len(linear),len(roll),len(q3)),bool);began=time.monotonic()

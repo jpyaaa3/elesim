@@ -84,6 +84,22 @@ def test_motor_fault_reboot_uses_existing_v6_motion_command_shape() -> None:
     assert command.go2_velocity is None
 
 
+def test_linear_velocity_requires_a_bounded_arm_only_target() -> None:
+    target = {"command": "target", "q": [-0.1, 0.0, 0.1, -0.1]}
+    assert MotionCommandRequest.from_payload(target).linear_velocity_m_s is None
+    for velocity in (-0.005, 0.0, 0.005):
+        parsed = MotionCommandRequest.from_payload({**target, "linear_velocity_m_s": velocity})
+        assert parsed.linear_velocity_m_s == velocity
+    for invalid in (None, True, "0.002", math.nan, math.inf, -0.0051, 0.0051):
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**target, "linear_velocity_m_s": invalid})
+    for other in ({"command": "torque_on"}, {"command": "target"}, {**target, "mock_hug": {}},
+                  {**target, "timed_arm": {}}, {**target, "go2_vel": [0, 0, 0]},
+                  {**target, "claw_closed": False}):
+        with pytest.raises(ProtocolError, match="arm-only"):
+            MotionCommandRequest.from_payload({**other, "linear_velocity_m_s": 0.001})
+
+
 def test_telemetry_q_is_a_canonical_four_vector() -> None:
     assert TelemetryPayload.from_payload({"q": [-0.1, 0.0, 0.1, -0.1]}).q == (
         -0.1,

@@ -153,11 +153,11 @@
   "source_study": "hug-linear200-interpolation-v2-20261114",
   "command_convention": "linear_m,roll_rad,bend1_per_node_rad,bend2_per_node_rad",
   "files": {
-    "anchors.npz": "2ba4e0b050b8cdcaa59a726e69bbb2cc56c7065662442378f6aedcbd6b4ae591",
+    "anchors.npz": "25e1ae2f6375cf9293096467b3dbfda42fb83e2de54d527f335b4e7012864d38",
     "kernel.js": "e6712cd27802e75e76c5d850548136ab3ee581d3cd61f985ba3f3c58b80fbcd9"
   },
   "lower": [
-    -0.17333333333333334,
+    -0.13,
     -1.5707963267948966,
     -0.6283185307179586,
     -0.6283185307179586
@@ -171,12 +171,13 @@
   "max_step": [
     0.0005,
     0.01,
-    0.003,
-    0.003
+    0.0028776988706882512,
+    0.0028776988706882512
   ],
-  "planning_urdf_sha256": "70e3d71928884b9580af880c706328f0b6985d55a5e0aa895511d5d8e419d996",
+  "planning_urdf_sha256": "fdbd3d99b056878c568fd7592b1dccdd11c34a0f3fc6768b56bdf4ba56a34648",
   "solver_origin_offset_mm": 144.5,
   "nodes_per_segment": 5,
+  "allow_ideal_arm": true,
   "required_physics": {
     "schema_version": 1,
     "arm_control_mode": "position",
@@ -184,7 +185,7 @@
     "substeps": 4,
     "body_mode": "free",
     "genesis_version": "1.4.5",
-    "model_sha256": "7c52bfd4f03bdaee7ec3264afcb27734f403e7db2b2b25c80a6ad7df6eef49e4",
+    "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
     "gains": {
       "kp": 200.0,
       "kv": 20.0,
@@ -211,8 +212,8 @@
     "command_slew_per_s": [
       0.05,
       1.0,
-      0.3,
-      0.3
+      0.2877698870688251,
+      0.2877698870688251
     ]
   }
 }

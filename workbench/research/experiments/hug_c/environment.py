@@ -102,6 +102,7 @@ class HugEnv:
         self.drop_armed=torch.zeros_like(self.fault)
         self.macro_wrong=torch.zeros(n_envs,device=self.device);self.macro_drops=torch.zeros_like(self.macro_wrong)
         self.record=None;self.record_env_indices=None;self.tick_monitor=None
+        self.robot_link_ids = self._indices([link.idx for link in self.scene.robot.links])
         names=self.scene.links.name_by_index
         self.proximal=self._indices([k for k,n in names.items() if n in {f'node{i}' for i in range(5)}])
         self.distal=self._indices([k for k,n in names.items() if n in {f'node{i}' for i in range(5,10)} or n.startswith('gripper')])
@@ -184,8 +185,9 @@ class HugEnv:
                 if np.linalg.norm(pos[link.idx_local]-expected)>.002:raise RuntimeError(f'Home FK mismatch: {link.name}')
 
 
-    def actual(self):
-        q=self.scene.robot.get_dofs_position(dofs_idx_local=self.dofs)
+    def actual(self, q=None):
+        if q is None:
+            q = self.scene.robot.get_dofs_position(dofs_idx_local=self.dofs)
         return torch.stack((q[:,0],q[:,1],q[:,2:7].mean(1),q[:,7:12].mean(1)),dim=1)
 
 
@@ -206,11 +208,7 @@ class HugEnv:
 
     def contacts(self):
         raw=self.scene.robot.get_contacts(exclude_self_contact=False,is_padded=True)
-        valid=raw['valid_mask'].to(self.device)
-        if valid.shape[-1]==0:return torch.zeros_like(self.last_touch),torch.zeros_like(self.fault),torch.zeros_like(self.fault)
-        a,b=raw['link_a'].to(self.device).long(),raw['link_b'].to(self.device).long()
-        force=raw['force_a'].to(self.device).norm(dim=-1);active=valid&(force>1e-4)
-        def pair(l,r):return (torch.isin(a,l)&torch.isin(b,r))|(torch.isin(b,l)&torch.isin(a,r))
+        if raw['valid_mask'].shape[-1]==0:return torch.zeros_like(self.last_touch),torch.zeros_like(self.fault),torch.zeros_like(self.fault)
         from .contacts import object_contact_faces
         touch,wrong=object_contact_faces(raw,self.scene.robot.get_links_pos(),self.scene.robot.get_links_quat(),
             self.contact_local,self.contact_axes,self.contact_roles,self.contact_objects,self.s,torch)
@@ -261,7 +259,7 @@ class HugEnv:
         if not torch.isfinite(pos).all() or not torch.isfinite(raw).all() or not torch.isfinite(self.scene.object.get_quat()).all():raise RuntimeError('Nonfinite C-hug physics')
         bad|=(pos-self.origin).norm(dim=1)>1.
         self.fault|=bad
-        actual=self.actual();c_shape=(actual[:,2]<0)&(actual[:,3]<0)
+        actual=self.actual(raw);c_shape=(actual[:,2]<0)&(actual[:,3]<0)
         grasp=(touch[:,0]>0)&(touch[:,1]>0)&c_shape&~self.fault&~wrong
         self.grasp_ticks=torch.where(grasp,self.grasp_ticks+1,torch.zeros_like(self.grasp_ticks))
         confirmed=self.grasp_ticks>=round(self.s['grasp_confirm_s']/self.s['dt'])

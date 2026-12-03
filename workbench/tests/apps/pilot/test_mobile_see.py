@@ -1,4 +1,5 @@
 """Coupled SEE placement, swept motion and measured-control regressions."""
+import concurrent.futures
 import threading
 import time
 import json
@@ -65,6 +66,24 @@ def planner(p):
     return result,points
 
 
+def test_walk_forecast_preserves_measured_stance_and_learns_parked_tilt():
+    p, state = ports()
+    p.grid.assume_flat_floor = True
+    p.s = Settings(parked_body_height_m=.319)
+    see, _ = planner(p)
+    pose = np.array([.1, -.2, .4])
+    state['base']['pos'][2] = .295
+    predicted = see._parked_snapshot(pose, state, True)
+    measured = see._parked_snapshot(pose, state, False)
+    np.testing.assert_allclose(predicted['base']['pos'], [.1, -.2, .319])
+    np.testing.assert_allclose(measured['base']['pos'], [.1, -.2, .295])
+    predicted['base']['rpy'][:2] = [.01, -.02]
+    see.remember_walk_stance(predicted)
+    predicted['base']['rpy'][0] = 0.
+    np.testing.assert_allclose(see._parked_snapshot(pose, state, True)['base']['rpy'], [.01, -.02, .4])
+    np.testing.assert_array_equal(state['base']['rpy'], np.zeros(3))
+
+
 @pytest.mark.parametrize('reachable', [True, False])
 def test_parking_miss_rechecks_camera_at_measured_stationary_base(reachable):
     p, snapshot = ports()
@@ -80,6 +99,45 @@ def test_parking_miss_rechecks_camera_at_measured_stationary_base(reachable):
         assert choice['recovery'] == 'stationary_see_view'
         assert len(choice['motion'].base.path) == 1
         np.testing.assert_allclose(choice['see_proposal']['camera_xyz'],desired)
+    else:
+        assert choice is None
+
+
+@pytest.mark.parametrize('miss, reachable, expected',
+    [('nominal_parking_space','walking',['stationary','framed','planted','walking']),
+     ('no_planted_optical_fit',None,['stationary','framed','planted']),
+     ('no_planted_optical_fit','planted',['stationary','framed','planted']),
+     ('planted_workspace_used','walking',['stationary','framed','walking']),
+     ('planted_workspace_used','framed',['stationary','framed']),('return_segment',None,['stationary'])])
+def test_parking_recovery_tries_stance_before_full_gait_and_preserves_search_records(miss, reachable, expected):
+    p, state = ports()
+    view, points = planner(p)
+    original = [.1,0.,0.]
+    alternate = [.2,0.,0.]
+    view.backend.propose=lambda *a, **kw: np.array([[*pos, 0.,0.,1., .2,0.,.4]
+                                                    for pos in (original,alternate)])
+    calls=[]
+    def search(proposals, observed, snapshot, accepted, **options):
+        np.testing.assert_array_equal(proposals[:, :3], [alternate])
+        stage = ('framed' if options.get('framed_stationary') else 'stationary' if options.get('stationary_only')
+                 else 'planted' if options.get('planted_only') else 'walking')
+        calls.append(stage)
+        if stage=='walking':
+            assert options['require_step']==(miss=='planted_workspace_used')
+        if miss=='return_segment':
+            assert options['single_candidate']
+        view.last_search.update(reason='searched',calls=len(calls))
+        return ({} if stage==reachable else None),None
+    view._choose_mobile=search
+    choice=view.recover_view(dict(see_proposal=dict(camera_xyz=original,view_vector=[0.,0.,1.]),
+                                  parked_rejection=miss),points,[np.eye(4)],cancelled=lambda:False)
+    assert calls==expected
+    recorded = json.loads(json.dumps(view.last_search))
+    if len(calls)>1:
+        assert recorded['fast_stationary']['calls']==1
+    if reachable:
+        assert choice['recovery']=={'framed':'stationary_see_view','planted':'planted_see_view',
+                                    'walking':'mobile_see_view_after_parking_miss'}[reachable]
     else:
         assert choice is None
 
@@ -364,9 +422,10 @@ def test_floor_recovery_replans_with_new_joints_and_retains_frontiers():
 def test_mobile_see_retries_framing_before_falling_back_to_information():
     p,_=ports();view,points=planner(p)
     attempts=[]
-    def choose(proposals,observed,snap,accepted,*,cancelled,keep_extent=False,ik_seconds=5.):
+    def choose(proposals,observed,snap,accepted,*,cancelled,keep_extent=False,skip_indices=(),ik_seconds=5.):
         attempts.append((proposals,keep_extent))
         view.last_search['extent_rejections']=0 if keep_extent else 3
+        view.last_search['ik_s']=5.1
         return ({'policy':'see'} if keep_extent else None),None
     view._choose_mobile=choose
     view._information_view=lambda *a,**kw:pytest.fail('framing fixed SEE selection')
@@ -374,6 +433,64 @@ def test_mobile_see_retries_framing_before_falling_back_to_information():
     assert [keep_extent for _,keep_extent in attempts]==[False,True]
     assert attempts[0][0] is attempts[1][0]
     assert view.last_search['initial_search']['extent_rejections']==3
+
+
+def test_walk_forecast_retries_same_frontier_in_wider_window():
+    p, snapshot = ports()
+    p.grid.assume_flat_floor = True
+    p.s = Settings(parked_body_height_m=.319)
+    view, points = planner(p)
+    proposals = np.zeros((2, 9))
+    view.frontiers = lambda *args, **kwargs: proposals
+    windows = []
+
+    def search(offered, *args, step_limit=.50, skip_indices=(), **kwargs):
+        assert offered is proposals
+        assert not skip_indices
+        windows.append(step_limit)
+        view.last_search.update(refined_proposals=[0], ik_budget_exhausted=True, ik_s=5.)
+        return ({'policy': 'see'} if step_limit == .50 else None), None
+
+    view._choose_mobile = search
+    assert view.choose(points, snapshot['joint']['q'], [np.eye(4)], []) == {'policy': 'see'}
+    assert windows == pytest.approx([.26, .50])
+
+
+def test_mobile_retry_keeps_full_frontier_cloud_and_excludes_refined_indices():
+    p,snapshot=ports();view,points=planner(p)
+    frontiers=np.zeros((5,9))
+    view.frontiers=lambda *a,**kw:frontiers
+    calls=[]
+    def search(proposals,*args,**options):
+        assert proposals is frontiers
+        calls.append(options)
+        view.last_search.update(refined_proposals=[1,3],ik_budget_exhausted=True,ik_s=5.2)
+        return None,None
+    view._choose_mobile=search
+    assert view.choose(points,snapshot['joint']['q'],[np.eye(4)],[]) is None
+    assert len(calls)==2 and calls[1]['skip_indices']=={1,3}
+
+
+@pytest.mark.parametrize('spent,expected_retry', [(3.25, 1.75), (5., None)])
+def test_fully_refined_frontiers_only_refit_framing_with_unused_budget(spent, expected_retry):
+    p, snapshot = ports()
+    view, points = planner(p)
+    view.frontiers = lambda *args, **kwargs: np.zeros((1, 9))
+    passes = []
+
+    def search(proposals, *args, **options):
+        passes.append(options)
+        view.last_search.update(refined_proposals=[0], extent_rejections=1, ik_s=spent)
+        return None, None
+
+    view._choose_mobile = search
+    assert view.choose(points, snapshot['joint']['q'], [np.eye(4)], []) is None
+    if expected_retry is None:
+        assert len(passes) == 1
+    else:
+        assert len(passes) == 2
+        assert passes[1]['keep_extent'] and not passes[1]['skip_indices']
+        assert passes[1]['ik_seconds'] == expected_retry
 
 
 def test_framing_residual_flags_frustum_sides_and_measured_depth_range():
@@ -384,7 +501,8 @@ def test_framing_residual_flags_frustum_sides_and_measured_depth_range():
     assert np.count_nonzero(_framing_residual(outside,np.eye(4),intrinsics))==3
 
 
-def test_mobile_motion_sends_both_actuator_groups_only_from_control_ticks():
+@pytest.mark.parametrize('roll_lag', [0., .0098])
+def test_mobile_motion_sends_both_actuator_groups_only_from_control_ticks(roll_lag):
     p,snapshot=ports();now=[1.];sent=[]
     p.clock=lambda:now[0];p._summary={};p.stopped=False
     ownership=Ownership();ownership.acquire(p.route());grant=ownership.grant('scan',{'arm','base'})
@@ -411,6 +529,7 @@ def test_mobile_motion_sends_both_actuator_groups_only_from_control_ticks():
         motion.tick()
         if sent:
             snapshot['joint']['q']=np.array(sent[-1][1]['q'])
+            snapshot['joint']['q'][1] -= roll_lag
             velocity=np.array(sent[-1][1]['go2_vel'])
             snapshot['pose'][:2]+=velocity[:2]*.05
             snapshot['base']['pos'][:2]=snapshot['pose'][:2]
@@ -421,6 +540,8 @@ def test_mobile_motion_sends_both_actuator_groups_only_from_control_ticks():
     worker.join(2.)
     assert not failure,failure
     assert result and not worker.is_alive()
+    assert motion.last_q == pytest.approx(q)
+    assert result[0]['q'][1] == pytest.approx(q[1] - roll_lag)
     assert {thread for thread,_ in sent}=={tick_thread}
     assert any(row['go2_vel'][0]>0 and row['q'][1]>0 for _,row in sent)
     assert sent[-1][1]['go2_vel']==[0.,0.,0.]
@@ -652,8 +773,38 @@ def test_camera_walk_brakes_after_passing_goal_with_lateral_and_yaw_error():
     assert not velocity.any() and not done
 
 
+def test_planted_camera_trim_solves_small_coupled_pose_and_cannot_start_gait_on_drift():
+    from elesim_pilot.mobile_manipulation.base_executor import ParkingMiss
+    from elesim_pilot.mobile_manipulation.see_optics import _planted_camera_trim
+    parked = np.zeros(3)
+    def camera_at(body, joints, state):
+        pose = np.eye(4)
+        pose[:3, 2] = [np.cos(body[2]), np.sin(body[2]), 0.]
+        pose[:2, 3] = body[:2]
+        return pose
+    planner = NS(camera_at=camera_at, _bounded_fit=MobileSeePlanner._bounded_fit)
+    yaw = np.deg2rad(4.4)
+    proposal = dict(camera_xyz=[.03, 0., 0.], view_vector=[np.cos(yaw), np.sin(yaw), 0.])
+    goal, q, errors = _planted_camera_trim(planner, proposal, {'pose':parked},
+                                           np.zeros(4),np.zeros((4,2)),lambda:False)
+    assert max(np.linalg.norm(errors.reshape(2,3),axis=1)) < 1.e-5
+    executor = BaseExecutor(Settings(), lambda:0.)
+    executor.start(BaseGoal(goal, np.stack([parked,goal]), q, dict(kind='observation',planted_only=True)),
+                   parked,0,park=True)
+    velocity, done = executor.step(parked,0.,0.,lambda a,b:True,posture_ready=True)
+    assert not done and 0. < np.linalg.norm(velocity[:2]) <= .025 and abs(velocity[2]) <= .025
+    slipped=np.array([-.02,0.,0.])
+    def stopped_at(pose,t,standing):
+        return executor.step(pose,0.,0.,lambda a,b:True,posture_ready=standing,measurement_time=t)
+    for pose,t,standing in [(slipped,.1,False),(slipped,.4,False),(parked,.7,False),(parked,1.1,False)]:
+        velocity,done=stopped_at(pose,t,standing)
+        assert not velocity.any() and not done and executor.stage=='stopping_planted_trim'
+    with pytest.raises(ParkingMiss,match='standing reach'):
+        stopped_at(parked,1.21,False)
+
+
 def test_parked_camera_can_trade_position_margin_for_aim_with_locked_joint():
-    from elesim_pilot.mobile_manipulation.scan_motion import _balance_camera_errors
+    from elesim_pilot.mobile_manipulation.see_optics import _balance_camera_errors
     def residual(q):
         return np.array([2*q[0],0,0,1.4-q[0],0,0])
     bounds=np.array([[0.,1.],[.2,.2]])
@@ -690,8 +841,10 @@ def test_transport_posture_is_recertified_before_walking(monkeypatch, use_histor
     assert view._via_capture_posture(goal, target, state, lambda: False) is None
 
 
-@pytest.mark.parametrize(('coarse_miss','blocked_trim'), [(False,False), (True,False), (True,True)])
-def test_measured_parking_miss_rechecks_correction_before_arm_alignment(coarse_miss, blocked_trim):
+@pytest.mark.parametrize(('coarse_miss','blocked_trim','slipped'), [
+    (False,False,False),(True,False,False),(True,True,False),(False,False,True)])
+def test_measured_parking_miss_rechecks_correction_before_arm_alignment(coarse_miss, blocked_trim,slipped):
+    from elesim_pilot.mobile_manipulation.scan_motion import _PlantedCameraStopped
     target_base=np.array([.2,0.,0.])
     q=np.zeros(4)
     pose=np.zeros(3)
@@ -710,9 +863,15 @@ def test_measured_parking_miss_rechecks_correction_before_arm_alignment(coarse_m
     def certify(goal,arm,state,*,cancelled):
         now[0] += .25
         return NS(base=NS(path=[state['pose'],goal] if not np.array_equal(goal,state['pose']) else [goal],
-                          pose=goal),start=state['pose'].copy(),certificate={'accepted':True})
+                          pose=goal,report={}),start=state['pose'].copy(),certificate={'accepted':True})
     motion.planner=NS(update_base=lambda state:None,model=NS(camera_pose=camera),
                       motion=certify,_bounded_fit=MobileSeePlanner._bounded_fit)
+    def camera_at(base,joints,state):
+        result = camera(joints)
+        result[:2,3] = base[:2]
+        return result
+    motion.planner.camera_at = camera_at
+    motion.planner.nominal_parking_space = lambda walk, state: True
     motion.planner._walk_then_arm = lambda goal, joints, state, cancelled: None if blocked_trim else (
         certify(goal,joints,state,cancelled=cancelled), 0.)
     legs=[]
@@ -720,6 +879,9 @@ def test_measured_parking_miss_rechecks_correction_before_arm_alignment(coarse_m
         legs.append((plan.start.copy(),camera_alignment))
         if camera_alignment:
             pose[:] = [.10 if coarse_miss else .17,0,0]
+        elif slipped and plan.base.report.get('planted_only'):
+            pose[:]=[.145,0,0]
+            raise _PlantedCameraStopped('planted camera correction left standing reach')
         elif coarse_miss and len(legs) == 2:
             pose[:] = [.18,0,0]
         else:
@@ -729,6 +891,13 @@ def test_measured_parking_miss_rechecks_correction_before_arm_alignment(coarse_m
     motion._wait=wait
     choice=dict(base_pose=target_base,motion=certify(target_base,q,snapshot(None),cancelled=None),
                 walk_then_arm=True,q=q,see_proposal=dict(camera_xyz=[.2,0,0],view_vector=[0,0,1]))
+    if slipped:
+        with pytest.raises(_PlantedCameraStopped):
+            motion.relocate(choice,cancelled=lambda:False)
+        assert choice['parked_rejection']=='planted_workspace_used'
+        stopped=choice['optical_trace'][-1]
+        assert stopped['stage']=='planted_trim_stopped' and stopped['base_pose']==[.145,0.,0.]
+        return
     if blocked_trim:
         from elesim_pilot.reconstruction.scan import ViewParkingMiss
         with pytest.raises(ViewParkingMiss, match='no admitted parking correction'):
@@ -822,3 +991,343 @@ def test_scoring_uses_task_rates_and_direction_of_travel():
     view.general_object = True
     view.mobility.rates = np.array([.008, .065, .065, .065])
     assert view._arm_seconds(start, end) == pytest.approx(.0017/.008)
+
+
+def test_search_cache_is_scoped_to_surface_base_and_search():
+    from elesim_pilot.mobile_manipulation.see_collision_cache import SearchCollisionCache
+
+    p, snapshot = ports()
+    view, _ = planner(p)
+    q = snapshot['joint']['q']
+    base = snapshot['pose']
+
+    def certify():
+        return view.motion(base, q, snapshot, cancelled=lambda: False)
+
+    with SearchCollisionCache.scope(view) as cache:
+        admitted = certify()
+        assert admitted is not None and certify() is admitted
+        with pytest.raises(InterruptedError):
+            view.motion(base, q, snapshot, cancelled=lambda: True)
+        p.grid.revision += 1
+        assert certify() is not admitted
+        p.collision.add_observed([[0., 0., .15]])
+        assert certify() is None
+        assert view.last_motion_rejection == 'observed_surface_collision'
+        assert certify() is None
+        assert view.last_motion_rejection == 'observed_surface_collision'
+        # Even submillimetre changes must not reuse a certificate in another frame.
+        p.collision.base[0, 3] += .0001
+        assert certify() is None and len(cache.routes) == 4
+    assert SearchCollisionCache.current(view) is None
+    assert certify() is None
+
+
+def test_grasp_parking_forecast_accounts_for_turn_and_translation():
+    from elesim_pilot.mobile_manipulation.base_planner import GraspPreview
+
+    # The nearer XY target needs a separate half turn. The farther target is
+    # straight ahead, with an equivalent heading across the +/-pi seam.
+    goals = np.array([[-.25, 0., 0.], [-.32, 0., -np.pi]])
+    preview = GraspPreview(goals, Settings())
+    duration, selected = preview.nearest(np.array([0., 0., np.pi]))
+    np.testing.assert_array_equal(selected, goals[1])
+    assert duration == pytest.approx(.32 / Settings().base_speed_mps)
+
+
+@pytest.mark.parametrize('tracks', [True, False])
+def test_final_see_check_compensates_static_joint_bias_once_and_remeasures(tracks):
+    from elesim_pilot.reconstruction.scan import ParkedOpticalMiss
+
+    p, state = ports()
+    p.clock = lambda: 1.
+    scan = ScanMotion(p, {})
+    view, _ = planner(p)
+    scan.planner = view
+    target = np.zeros(4)
+    # A constrained fit already spends 9.98 mm of the position tolerance.
+    def camera(q):
+        result = np.eye(4)
+        result[:2, 3] = [q[0], .00998]
+        return result
+    view.model.camera_pose = camera
+    plan = view.motion(state['pose'], target, state, cancelled=lambda: False)
+    choice = dict(base_pose=state['pose'], q=target, motion=plan, walk_then_arm=True,
+                  see_proposal=dict(camera_xyz=[0., 0., 0.], view_vector=[0., 0., 1.]))
+    sent = []
+    def finish(plan, cancelled, **kwargs):
+        assert plan.certificate['accepted']
+        scan.last_q = plan.base.arm_q.copy()
+        sent.append(scan.last_q)
+        state['joint']['q'][0] = scan.last_q[0]-.0009 if tracks else -.0009
+        return dict(q=state['joint']['q'].copy())
+    scan._wait = finish
+    if tracks:
+        scan.relocate(choice, cancelled=lambda: False)
+        assert choice['optical_trace'][-1]['position_error_mm'] < 10.
+    else:
+        with pytest.raises(ParkedOpticalMiss, match='measured camera'):
+            scan.relocate(choice, cancelled=lambda: False)
+        assert not scan.attempted
+    assert len(sent) == 3 and sent[-1][0] == pytest.approx(.0009, abs=1e-6)
+
+
+@pytest.mark.parametrize('stage,capable,assisted', [('stand', True, True), ('walk', True, False), ('stand', False, False)])
+def test_parked_scan_uses_arm_only_velocity_reference(stage, capable, assisted):
+    from elesim_protocol.payloads import MotionCommandRequest
+    p, snapshot = ports()
+    sent = []
+    p.clock = lambda: snapshot['joint']['sim_time']
+    p._latest = dict(physics_profile=dict(command_slew_per_s=[.05, 1., .28777, .28777]))
+    p.return_linear_assist = capable
+    p._summary = {}
+    p.stopped = False
+    p._send = lambda *args, **fields: sent.append(fields)
+    snapshot['base']['locomotion_stage'] = stage
+    motion = ScanMotion(p, dict(grant=None, ownership=None))
+    goal = BaseGoal(np.zeros(3), np.zeros((1, 3)), np.array([.004, .2, 0., 0.]), {})
+    plan = ViewMotion(goal, np.zeros(4), p.footprint, dict(accepted=True), np.eye(4), 0.)
+    with concurrent.futures.ThreadPoolExecutor(1) as executor:
+        future = executor.submit(motion._wait, plan, lambda: False)
+        try:
+            deadline = time.monotonic() + 2
+            while motion.request is None and time.monotonic() < deadline:
+                time.sleep(.001)
+            assert motion.request is not None
+            assert motion.request['approach'].duration == pytest.approx(.2)
+            snapshot['joint']['sim_time'] += .05
+            motion.tick()
+            parsed = MotionCommandRequest.from_payload(dict(command='target', **sent[-1]))
+            if assisted:
+                assert 0 < parsed.linear_velocity_m_s <= .005 and parsed.go2_velocity is None
+            else:
+                assert parsed.linear_velocity_m_s is None and parsed.go2_velocity == (0., 0., 0.)
+        finally:
+            motion.cancel('done')
+        with pytest.raises(InterruptedError):
+            future.result(timeout=2)
+
+
+@pytest.mark.parametrize('wide_home', [True, False])
+def test_home_search_in_both_windows_precedes_any_alternate(wide_home):
+    p, snapshot = ports()
+    p.grid.assume_flat_floor = True
+    p.s = Settings(parked_body_height_m=.319)
+    view, points = planner(p)
+    view.frontiers = lambda *a, **kw: np.zeros((2, 9))
+    calls = []
+
+    def search(*args, alternatives, step_limit=.50, **kw):
+        calls.append(('home', step_limit))
+        if step_limit == .50 and wide_home:
+            return {'policy': 'see'}, None
+        view.last_search.update(certificate_candidates=2, home_rejections={'return_segment': 2},
+                                certification_s=.2, walk_search_limit_m=step_limit)
+
+        def fallback(*, transport_mode):
+            calls.append((transport_mode, step_limit))
+            return {'policy': 'see'}, None
+
+        alternatives.append((fallback, view.last_search.copy()))
+        return None, None
+
+    view._choose_mobile = search
+    assert view.choose(points, snapshot['joint']['q'], [np.eye(4)], [])['policy'] == 'see'
+    expected = [('home', .26), ('home', .50)]
+    assert calls == (expected if wide_home else expected + [('alternate', .26)])
+
+
+def test_transport_batch_seeds_only_self_certificates_for_the_exact_segment():
+    from elesim_pilot.mobile_manipulation.see_collision_cache import SearchCollisionCache
+    p, state = ports()
+    view, _ = planner(p)
+    goals = np.array([[0., roll, 0., 0.] for roll in [-.6, -.3, 0., .3, .6]])
+    view.q = np.repeat(goals, 4, axis=0)
+    view.last_search = {}
+    def batch(starts, ends, arm):
+        return [dict(accepted=min(a[1], b[1]) >= -.2) for a,b in zip(starts,ends)], 0, False
+    p.see_segments = batch
+    environment_checked = []
+    p.arm.certify_segment = lambda *args, **kw: pytest.fail('certified segment checked again')
+    with SearchCollisionCache.scope(view) as cache:
+        def route(base, goal, snapshot, **options):
+            if not cache.arm.certify_segment(snapshot['joint']['q'], goal)['accepted']:
+                return None
+            environment_checked.append(goal[1])
+            return object() if goal[1] > .1 else None
+        view.motion = route
+        selected = view._transport_seeds(state, lambda: False)
+        assert [q[1] for q in selected] == [.3,.6]
+        assert environment_checked == [0.,.3,.6]
+        assert view.last_search['transport_batch']['rejected'] == 4
+        with pytest.raises(pytest.fail.Exception):
+            cache.arm.certify_segment(goals[0], goals[-1], max_checks=4)
+
+
+@pytest.mark.parametrize('measured_roll,expected_roll', [(.001,.001), (.4,0.)])
+def test_blocked_home_walk_still_certifies_stationary_view(measured_roll, expected_roll):
+    p, state = ports()
+    p.grid.assume_flat_floor = True
+    view, points = planner(p)
+    state['joint']['q'][1] = measured_roll
+    capture = np.array([0.,.2,0.,0.])
+    calls = []
+
+    def free(q, *, uncertainty_scale):
+        assert uncertainty_scale == 2.
+        calls.append(q[1])
+        return np.array_equal(q,capture)
+
+    p.arm.configuration_free = free
+    proposals = np.zeros((2,9))
+    view.frontiers = lambda *args, **kwargs: proposals
+    def search(*args, **kwargs):
+        view.last_search.update(unsafe_endpoints=0,rejected_paths=0)
+        ranked = [(score,base,capture,np.eye(4),1,.1,idx,0.,0.)
+                  for score,base,idx in [(2.,np.array([.1,0.,0.]),0),(1.,state['pose'],1)]]
+        return view._certify_ranked(ranked,proposals,state,lambda:False,wide_search=True,
+            stationary_only=False,planted_only=False,single_candidate=False,forecast=False,
+            step_limit=.26,transport_mode='home')
+
+    view._choose_mobile = search
+    view._walk_then_arm = lambda *a,**kw: pytest.fail('known blocked walk should never be planned')
+    def stationary_motion(base,q,snapshot,**kw):
+        np.testing.assert_array_equal(base,state['pose'])
+        np.testing.assert_array_equal(q,capture)
+        return NS(certificate={'accepted':True},travel_s=.1)
+    view.motion = stationary_motion
+    choice = view.choose(points,state['joint']['q'],[np.eye(4)],[])
+    assert calls == [expected_roll,.2]
+    assert view.last_search['home_rejections'] == {'home_walk_self_margin':1}
+    np.testing.assert_array_equal(choice['base_pose'],state['pose'])
+
+
+@pytest.mark.parametrize('winner', ['stationary','near','wide'])
+def test_blocked_home_defers_wide_moving_ik_until_near_transport_fails(winner):
+    p, state = ports()
+    p.grid.assume_flat_floor = True
+    p.s = Settings(parked_body_height_m=.319)
+    p.arm.configuration_free = lambda *args, **kw: False
+    view, points = planner(p)
+    view.frontiers = lambda *a, **kw: np.zeros((2,9))
+    calls = []
+    def search(*args, alternatives, step_limit=.50, stationary_only=False, **kw):
+        stage = 'stationary' if stationary_only else ('near' if step_limit==.26 else 'wide')
+        calls.append(stage)
+        view.last_search.update(parked_ik_calls=1, coupled_ik_calls=int(not stationary_only),
+            ranked_views=1, ik_s=.1, certification_s=.1, home_rejections={}, certificate_candidates=1)
+        if stationary_only:
+            return ({'policy':'see'} if winner==stage else None), None
+        def alternate(*, transport_mode):
+            calls.append(stage+'-B')
+            return ({'policy':'see'} if winner==stage else None), None
+        alternatives.append((alternate,view.last_search.copy()))
+        return None,None
+    view._choose_mobile = search
+    assert view.choose(points,state['joint']['q'],[np.eye(4)],[])['policy']=='see'
+    order = ['near','stationary','near-B','wide','wide-B']
+    assert calls == order[:{'stationary':2,'near':3,'wide':5}[winner]]
+    assert view.last_search['wide_walk_search_used'] == (winner=='wide')
+
+
+def test_camera_motion_fraction_caps_cruise_and_reports_actual_command():
+    from elesim_pilot.robot.arm.approach import stationary_arm_fractions
+    from elesim_pilot.robot.arm.approach import JointApproach
+    p, snapshot = ports()
+    p.clock = time.monotonic
+    sent = []
+    p._send = lambda *args, **fields: sent.append(fields['timed_arm'])
+    p._latest = {}
+    motion = ScanMotion(p, dict(grant=None, ownership=None))
+    fractions = stationary_arm_fractions(166, .01)
+    speeds = np.diff(fractions)
+    assert fractions[0] == 0 and fractions[-1] == 1
+    assert np.all(speeds >= 0) and max(speeds) <= .5/166 + 1e-12
+    assert max(speeds[0], speeds[-1]) < .1 * max(speeds)
+    start = snapshot['joint']['q']
+    goal = start + [.004, .02, .01, -.01]
+    req = dict(approach=JointApproach(start, goal), timed=dict(
+        id='scan', dt=.01, count=len(speeds), fractions=fractions))
+    motion._advance_parked(req, snapshot['joint'], snapshot['base'], True, 0.)
+    path = sent[0]['q']
+    p._latest = dict(timed_arm=dict(id='scan', state='executing', tick=5))
+    measured = motion._advance_parked(req, snapshot['joint'], snapshot['base'], True, .05)
+    np.testing.assert_allclose(measured, path[5])
+    np.testing.assert_array_equal(path[-1], goal)
+
+
+def test_parked_camera_advances_only_from_same_local_execution_and_measured_settle():
+    from elesim_pilot.robot.arm.approach import JointApproach
+    p, snapshot = ports()
+    p.clock = time.monotonic
+    sent = []
+    p._send = lambda *args, **fields: sent.append(fields['timed_arm'])
+    p._latest = {'timed_arm': {'id': 'previous', 'state': 'completed', 'tick': 20}}
+    motion = ScanMotion(p, dict(grant=None, ownership=None))
+    start = snapshot['joint']['q']
+    goal = start + [.004, .02, .01, -.01]
+    req = dict(approach=JointApproach(start, goal), timed=dict(id='scan', dt=.01, count=20))
+    def advance(now, settled=True):
+        return motion._advance_parked(req, snapshot['joint'], snapshot['base'], settled, now)
+    np.testing.assert_array_equal(advance(0, False), start)
+    assert not sent
+    advance(.1)
+    np.testing.assert_allclose(sent[0]['q'], np.linspace(start, goal, 21))
+    assert sent[0]['operation'] == 'start_home'
+    np.testing.assert_array_equal(advance(.15), start)
+    p._latest['timed_arm'] = dict(id='scan', state='executing', tick=10)
+    np.testing.assert_allclose(advance(.25), (start+goal)/2)
+    assert sent[-1] == dict(id='scan', operation='keepalive')
+    p._latest['timed_arm'].update(state='completed', tick=20)
+    np.testing.assert_allclose(advance(.31), goal)
+    assert 'timed_id' not in motion.op
+
+@pytest.mark.parametrize('stop_state', ['operator_cancelled', 'home_tracking_error', 'unconfirmed'])
+def test_camera_speed_trip_holds_until_measured_settle_before_replanning(stop_state):
+    from elesim_pilot.arm_trajectory import ArmBaseMoved
+    from elesim_pilot.robot.arm.approach import JointApproach
+    p, snapshot = ports()
+    now = [1.]
+    p.clock = lambda: now[0]
+    p._summary = {}
+    sent = []
+    p._send = lambda *args, **kw: sent.append(kw)
+    p._latest = dict(timed_arm=dict(id='scan', state='executing', tick=1))
+    motion = ScanMotion(p, dict(grant=None, ownership=None, timed_id='scan'))
+    motion.planner, _ = planner(p)
+    goal = [.001, .2, 0., 0.]
+    plan = motion.planner.motion(snapshot['pose'], goal, snapshot, cancelled=lambda: False)
+    req = dict(plan=plan, timed=dict(id='scan', dt=.01, count=210, sent=1., heartbeat=1.),
+               approach=JointApproach(snapshot['joint']['q'], goal), last_sim=1., result=None)
+    motion.request = req
+    def tick():
+        now[0] += .06
+        snapshot['joint'].update(sim_time=now[0], mono=now[0])
+        motion.tick()
+    # Last body sample from the failed installed run.
+    snapshot['base']['velocity'][0] = .0113
+    snapshot['base']['angular'][2] = .0155
+    tick()
+    tick()
+    assert sent == [dict(timed_arm=dict(id='scan', operation='cancel'))]
+    if stop_state == 'unconfirmed':
+        with pytest.raises(TimeoutError, match='stop was not confirmed'):
+            for _ in range(20): tick()
+        assert req['result'] is None
+        return
+    p._latest['timed_arm'].update(state='cancelled', reason=stop_state)
+    if stop_state == 'home_tracking_error':
+        with pytest.raises(RuntimeError, match=stop_state): tick()
+        assert req['result'] is None
+        return
+    snapshot['joint']['q'][1] = .008
+    tick()
+    assert sent[-1] == dict(q=[0., .008, 0., 0.], go2_vel=[0., 0., 0.])
+    snapshot['base']['velocity'][0] = 0.
+    for _ in range(6): tick()
+    snapshot['base']['pos'][0] = .0021
+    for _ in range(6): tick()
+    assert req['result'] is None
+    for _ in range(4): tick()
+    assert isinstance(req['result'], ArmBaseMoved) and motion.request is None
+    assert all(v == sent[1] for v in sent[1:])

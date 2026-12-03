@@ -29,7 +29,7 @@ def pilot(tmp_path):
 
 def test_real_home_and_total_bend_conversion(tmp_path):
     exp=cfg.configure(pilot(tmp_path));home=exp['home']
-    assert home['ui_controls']==dict(u_linear=180.,u_roll=180.,u_s1=10.,u_s2=10.)
+    assert home['ui_controls']==dict(u_linear=240.,u_roll=180.,u_s1=10.,u_s2=10.)
     np.testing.assert_allclose(home['command'],[-.12,0,np.deg2rad(-34),np.deg2rad(34)],atol=1e-10)
     np.testing.assert_allclose(home['total_deg'],[-170,170],atol=1e-10)
     c=exp['cases'][0]
@@ -380,3 +380,33 @@ def test_old_scripted_schema_and_context_action_changes_are_rejected(tmp_path):
     exp['schema_version']=cfg.EXPERIMENT_VERSION;exp['simulation_context']['action_names']=['q3','q4']
     p.write_text(json.dumps(exp))
     with pytest.raises(ValueError,match='changed'):cfg.load_experiment(p)
+
+
+@pytest.mark.parametrize(('lanes', 'device'), [(1, 'cpu'), (3, 'cpu'), (3, 'cuda')])
+def test_rollout_actor_preserves_npz_action_and_pre_step_samples(lanes, device):
+    torch = pytest.importorskip('torch')
+    from workbench.research.experiments.hug_c.policy import NumpyPolicy, RolloutActor
+    rng = np.random.default_rng(13)
+    policy = object.__new__(NumpyPolicy)
+    n = len(cfg.OBSERVATIONS)
+    policy.mean = rng.normal(size=n).astype(np.float32)
+    policy.std = rng.uniform(.5, 2, size=n).astype(np.float32)
+    policy.eps = 1e-8
+    policy.layers = [(rng.normal(size=(h, w)).astype(np.float32), rng.normal(size=h).astype(np.float32))
+                     for w, h in [(n, 8), (8, 4)]]
+    observation = torch.from_numpy(rng.normal(size=(lanes, n)).astype(np.float32))
+    active = torch.arange(lanes) % 2 == 0
+    expected = policy(observation.numpy())
+    expected[~active.numpy()] = 0
+    if device == 'cuda' and not torch.cuda.is_available():
+        pytest.skip("CUDA is not available for device actor parity")
+    observation, active = observation.to(device), active.to(device)
+    actor = RolloutActor(policy, device, lanes)
+    assert bool(actor.layers) == (lanes > 1 and torch.get_float32_matmul_precision() == 'highest')
+    action, saved_obs, saved_action, valid = actor.step(observation, active)
+    np.testing.assert_allclose(action.cpu().numpy(), expected, atol=1e-5)
+    action.zero_()
+    observation.fill_(float('nan'))
+    active.fill_(False)
+    assert np.isfinite(saved_obs).all() and valid[0]
+    np.testing.assert_allclose(saved_action, expected, atol=1e-5)

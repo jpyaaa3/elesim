@@ -408,6 +408,23 @@ def test_completed_status_merges_progress_with_final_report(rig):
     assert status['stop_reason'] == 'view_budget'
 
 
+def test_short_observation_finishes_child_without_a_scene_and_can_be_retried(rig):
+    class ShortObservation:
+        def run(self, *_args, **kwargs):
+            return None, dict(phase='observation_incomplete', accepted_views=1, required_fused_views=2,
+                              stop_reason='no_safe_distinct_view', predicted_points=0)
+    rig.scan.engine_factory = lambda *_: ShortObservation()
+    jobs = []
+    for _ in range(2):
+        jobs.append(rig.scan.start(max_views=2, minimum_fused_views=2, retain_lease=True)['job_id'])
+        rig.pump(lambda: not rig.scan.active and not rig.scan.finalizing)
+        status = rig.scan.status()
+        assert status['phase'] == 'observation_incomplete' and not status['active']
+        assert status['required_fused_views'] == 2 and status['predicted_points'] == 0
+        assert 'scene_manifest' not in status and 'scene_reference' not in status
+    assert len(set(jobs)) == 2 and rig.released == []
+
+
 def test_repeated_calibration_captures_do_not_restart_the_same_motion(rig):
     settled = []
     original = rig.scan._move_and_wait

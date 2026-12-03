@@ -30,7 +30,7 @@ def test_real_view_planner_acquires_multiple_sensor_only_silhouettes(tmp_path, d
     model_dir = ROOT/'payload/data/models/planning/zed-mini'
     model = ArmCameraModel(ROOT/'payload/data/models/arm/default.json',
         ROOT/'payload/data/calibration/cameras/zed_mini.hand_eye.json', base_world_transform=base)
-    initial = np.array([-.132063, .382158, -.33934, .558898])
+    initial = np.array([-.12, .382158, -.33934, .558898])
     initial_pose = model.camera_pose(initial)
     center = initial_pose[:3, 3]+initial_pose[:3, :3]@np.array([0., 0., distance_m])
     radius = .045

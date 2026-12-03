@@ -1,14 +1,15 @@
 """Optional developer tooling attached to the canonical runtime installation.
 
 This module deliberately owns no installer, Compose project, state file,
-manager, or uninstall boundary. It only prepares the development image and
-returns one profile-scoped service for ``ContainerInstaller``.
+manager, or uninstall boundary. It prepares the development image, its
+profile-scoped service and the command for entering that service.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 from pathlib import Path
 from typing import Mapping
@@ -211,8 +212,99 @@ def developer_service(
     return service
 
 
+def developer_wrapper(
+    *,
+    guard: str,
+    compose_command: str,
+    compose_directory: Path,
+    container: str,
+    image: str,
+    install_uuid: str,
+    fingerprint: str,
+    image_project: str | None,
+) -> str:
+    """Enter the installed dev attachment, reconciling it only when needed."""
+
+    def label(key: str) -> str:
+        return '{{with index .Config.Labels "' + key + '"}}{{.}}{{end}}'
+
+    image_metadata = "|".join((
+        label(DOCKER_INSTALL_UUID_LABEL), label("com.docker.compose.project"),
+        label("com.docker.compose.service"), label(DOCKER_BUILD_FINGERPRINT_LABEL),
+    ))
+    container_metadata = "|".join((
+        label(DOCKER_INSTALL_UUID_LABEL), label("com.docker.compose.service"),
+        label("com.docker.compose.project"), "{{.State.Status}}", "{{.Config.Image}}",
+        label("com.docker.compose.config-hash"), label(DOCKER_BUILD_FINGERPRINT_LABEL),
+    ))
+    return (
+        "#!/usr/bin/env bash\nset -euo pipefail\n"
+        + guard
+        + f"dev_compose=({compose_command})\n"
+        + f"dev_container={shlex.quote(container)}\n"
+        + f"dev_tag={shlex.quote(image)}\n"
+        + f"dev_owner={shlex.quote(install_uuid)}\n"
+        + f"dev_project={shlex.quote(image_project or '')}\n"
+        + f"dev_fingerprint={shlex.quote(fingerprint)}\n"
+        + f"image_format={shlex.quote(image_metadata)}\n"
+        + f"container_format={shlex.quote(container_metadata)}\n"
+        + """(
+  # Serialize concurrent first attachments. Never hold the lock across the user's shell.
+  flock -x 9
+  recreate=()
+  container_id="$(docker container ls -aq --no-trunc --filter "name=^/${dev_container}$")"
+  if [[ -n $container_id ]]; then
+    metadata="$(docker container inspect --format "$container_format" "$container_id")"
+    IFS='|' read -r owner service project state image_ref config_hash actual_fingerprint <<< "$metadata"
+    if [[ $owner != "$dev_owner" || $service != dev || ( -n $dev_project && $project != "$dev_project" ) ]]; then
+      printf 'Developer container ownership mismatch: %s\\n' "$dev_container" >&2
+      exit 73
+    fi
+    case $state in
+      running|exited|created) ;;
+      *) printf 'Cannot attach to developer container in state %s: %s\\n' "$state" "$dev_container" >&2; exit 75 ;;
+    esac
+    # The generated service never overrides the build fingerprint label. Docker
+    # copies it from the image at creation, even if the original index later disappears.
+    if [[ $image_ref == "$dev_tag" && $actual_fingerprint == "$dev_fingerprint" && -n $config_hash ]]; then
+      desired="$("${dev_compose[@]}" --profile developer config --hash dev)"
+      if [[ $desired == "dev $config_hash" ]]; then
+        if [[ $state != running ]]; then docker container start "$container_id" >/dev/null; fi
+        exit 0
+      fi
+    fi
+    # A stale or unprovable attachment must not survive Compose's own ID check.
+    recreate=(--force-recreate)
+  fi
+  tag_id="$(docker image ls --quiet --no-trunc "$dev_tag")"
+  if [[ -n $tag_id ]]; then
+    metadata="$(docker image inspect --format "$image_format" "$tag_id")"
+    IFS='|' read -r owner project service actual_fingerprint <<< "$metadata"
+    if [[ $owner != "$dev_owner" || ( -n $dev_project && $project != "$dev_project" ) || ( -n $service && $service != dev ) ]]; then
+      printf 'Developer image ownership mismatch: %s\\n' "$dev_tag" >&2
+      exit 73
+    fi
+    if [[ $actual_fingerprint == "$dev_fingerprint" ]]; then
+      "${dev_compose[@]}" --profile developer up "${recreate[@]}" -d --no-build dev
+      exit 0
+    fi
+  fi
+  "${dev_compose[@]}" --profile developer up "${recreate[@]}" -d --build dev
+"""
+        + f") 9<{shlex.quote(str(compose_directory))}\n"
+        + """if [[ ${1:-} == runtime-parity ]]; then
+  shift
+  exec "${dev_compose[@]}" exec dev /usr/local/bin/elesim-dev-env --runtime-parity "$@"
+fi
+if [[ $# -eq 0 ]]; then set -- bash; fi
+exec "${dev_compose[@]}" exec dev /usr/local/bin/elesim-dev-env "$@"
+"""
+    )
+
+
 __all__ = [
     "developer_service",
+    "developer_wrapper",
     "resolve_developer_username",
     "validate_developer_workspace",
     "write_developer_context",

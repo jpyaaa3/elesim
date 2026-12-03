@@ -465,3 +465,38 @@ def test_reconstruction_tab_draws_mesh_preview_before_scene_publication(monkeypa
     scan={'geometry_preview':[{'id':'target','vertices':[[0,0,0]],'triangles':[[0,0,0]]}]}
     panel._reconstruction(SimpleNamespace(),SimpleNamespace(mock_object=None,reconstructed=False,scan=scan))
     assert calls==[scan]
+
+
+def test_preview_projection_survives_equivalent_snapshots_and_tracks_view_and_mesh(monkeypatch):
+    from copy import deepcopy
+    from elesim_ui.panels import reconstruction_preview as preview
+
+    width = [400.]
+    gui = NS(text=lambda *_: None, text_colored=lambda *_: None,
+             get_content_region_available_width=lambda: width[0],
+             get_cursor_screen_pos=lambda: (0., 0.), invisible_button=lambda *_: None,
+             is_item_active=lambda: False, get_style=lambda: NS(alpha=1.),
+             get_window_draw_list=lambda: None)
+    monkeypatch.setattr(preview, 'imgui', gui)
+    for name in ('_draw_rect_filled', '_draw_triangle_filled', '_draw_circle_filled'):
+        monkeypatch.setattr(preview, name, lambda *_: None)
+    monkeypatch.setattr(preview, '_color_u32', lambda *rgba: rgba)
+    monkeypatch.setattr(preview, 'scaled', lambda panel, value: value)
+    c = NS(panel=None)
+    points = [[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]]
+    scan = {'job_id': 'same-job', 'geometry_preview': [{'id': 'target', 'points': points}]}
+    preview.draw_reconstruction_preview(c, scan)
+    first = c._preview_cache.projection
+    preview.draw_reconstruction_preview(c, deepcopy(scan))
+    assert c._preview_cache.projection is first
+    width[0] = 320.
+    preview.draw_reconstruction_preview(c, scan)
+    resized = c._preview_cache.projection
+    assert resized is not first
+    c._preview_angles[0] += .1
+    preview.draw_reconstruction_preview(c, scan)
+    assert c._preview_cache.projection is not resized
+    scan['geometry_preview'] = [{'id': 'target', 'vertices': points, 'triangles': [[0, 1, 2]]}]
+    preview.draw_reconstruction_preview(c, scan)
+    primitives = c._preview_cache.projection[-1]
+    assert len(primitives) == 1 and primitives[0][1]

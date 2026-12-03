@@ -108,6 +108,13 @@ class LocalMap:
         if len(self.free|self.blocked)>self.max_cells:raise RuntimeError('local map budget exceeded')
         self.revision+=1
     def footprint_free(self,pose,footprint,*,margin_m=0.):
+        index = self._unsafe_integral()
+        if index is not None and self._clear_boxes(np.array([pose]), self._local_box(footprint),
+                                                   margin_m, index)[0]:
+            return True
+        return self._cell_union_free(pose, footprint, margin_m)
+
+    def _cell_union_free(self, pose, footprint, margin_m):
         cells=self._footprint_cells(pose,footprint,margin_m=margin_m)
         return all(self._floor_supported(c) and c not in self.blocked for c in cells)
     def _footprint_cells(self,pose,footprint,*,margin_m=0.):
@@ -133,7 +140,12 @@ class LocalMap:
         cells=self._footprint_cells(pose,footprint,margin_m=margin_m)
         blocked=[c for c in cells if c in self.blocked]
         unknown=[c for c in cells if not self._floor_supported(c) and c not in self.blocked]
-        return dict(total_cells=len(cells),unknown_cells=len(unknown),blocked_cells=len(blocked),
+        # _footprint_cells is in raster order. Keep the first rejection across
+        # both categories, in addition to their existing world-space samples.
+        first = min(blocked[:1] + unknown[:1], default=None)
+        first_unsafe = None if first is None else dict(cell=list(map(int, first)),
+            reason='blocked' if first in self.blocked else 'unknown', xy_m=self.cell_centers([first])[0].tolist())
+        return dict(first_unsafe=first_unsafe,total_cells=len(cells),unknown_cells=len(unknown),blocked_cells=len(blocked),
             unknown_xy_m=self.cell_centers(unknown[:16]).tolist(),
             blocked_xy_m=self.cell_centers(blocked[:16]).tolist())
     def _unsafe_integral(self):
@@ -161,17 +173,65 @@ class LocalMap:
         summed[1:,1:]=unsafe.cumsum(axis=0,dtype=np.int32).cumsum(axis=1,dtype=np.int32)
         return origin,shape,summed
 
-    def _first_unsafe_pose(self,a,b,footprint,margin_m,index):
+    @staticmethod
+    def _local_box(footprint):
+        points = np.asarray(footprint, float)
+        if not len(points):
+            raise ValueError('empty transport footprint')
+        low, high = points.min(axis=0), points.max(axis=0)
+        return np.array([low, [low[0], high[1]], high, [high[0], low[1]]])
+
+    def _clear_boxes(self, samples, corners, margin, index):
+        """A clear enclosing rectangle proves its entire sampled footprint free."""
+        if not np.isfinite(margin) or margin < 0.:
+            raise ValueError('invalid footprint margin')
+        if samples.ndim != 2 or samples.shape[1] != 3 or not np.isfinite(samples).all():
+            raise ValueError('invalid finite vector')
+        origin, shape, summed = index
+        yaw = samples[:, 2]
+        c, s = np.cos(yaw)[:, None], np.sin(yaw)[:, None]
+        x = samples[:, 0, None] + c*corners[:, 0] - s*corners[:, 1]
+        y = samples[:, 1, None] + s*corners[:, 0] + c*corners[:, 1]
+        low = np.column_stack((x.min(axis=1), y.min(axis=1)))
+        high = np.column_stack((x.max(axis=1), y.max(axis=1)))
+        # Expand by one cell for roundoff at grid boundaries. An inconclusive
+        # box falls back to the original individual point/margin rectangles.
+        low = np.floor((low-self.origin-margin)/self.resolution).astype(int)-origin-1
+        upper = np.floor((high-self.origin+margin)/self.resolution).astype(int)-origin+2
+        inside = np.all((low >= 0) & (upper <= shape), axis=1)
+        inside &= np.prod(upper-low+1, axis=1) <= 4*self.max_cells
+        i, j = low[inside].T
+        k, l = upper[inside].T
+        clear = np.zeros(len(samples), dtype=bool)
+        clear[inside] = (summed[k,l]-summed[i,l]-summed[k,j]+summed[i,j]) == 0
+        return clear
+
+    def sweep_checker(self, footprint, *, margin_m=0.):
+        """Share the current map index and footprint bounds during one control tick."""
+        revision = self.revision
+        index = self._unsafe_integral()
+        corners = self._local_box(footprint) if index is not None else None
+
+        def clear(a, b):
+            if self.revision != revision:
+                return False
+            failed = self._first_unsafe_pose(a, b, footprint, margin_m, index, corners)
+            return failed is None and self.revision == revision
+        return clear
+
+    def _first_unsafe_pose(self,a,b,footprint,margin_m,index,corners=None):
         a,b=np.asarray(a,float),np.asarray(b,float);d=b-a;d[2]=angle(d[2])
         n=max(1,int(np.ceil(max(np.linalg.norm(d[:2])/(self.resolution/2),abs(d[2])/.05))))
         samples=a+np.linspace(0,1,n+1)[:,None]*d
         if index is None:
-            return next((pose for pose in samples if not self.footprint_free(
-                pose,footprint,margin_m=margin_m)),None)
+            return next((pose for pose in samples if not self._cell_union_free(
+                pose,footprint,margin_m)),None)
         origin,shape,summed=index
         local=np.asarray(footprint,float)
         if not np.isfinite(margin_m) or margin_m<0:raise ValueError('invalid footprint margin')
-        for pose in samples:
+        if corners is None:
+            corners = self._local_box(local)
+        for pose in samples[~self._clear_boxes(samples, corners, margin_m, index)]:
             t=planar(pose);points=local@t[:2,:2].T+t[:2,3]
             low=np.floor((points-self.origin-margin_m)/self.resolution).astype(int)
             high=np.floor((points-self.origin+margin_m)/self.resolution).astype(int)

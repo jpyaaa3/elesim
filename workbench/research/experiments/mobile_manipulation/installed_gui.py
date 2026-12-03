@@ -213,6 +213,8 @@ class InstalledGui:
             if '##vs-' in label and imgui.is_item_visible():
                 lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
                 self.buttons[label.split('##vs-', 1)[1]] = (tuple(lo), tuple(hi))
+            if label == 'Home' and imgui.is_item_visible():
+                self.buttons['home'] = tuple(imgui.get_item_rect_min()), tuple(imgui.get_item_rect_max())
             return pressed
 
         imgui.button = observe_button
@@ -228,6 +230,21 @@ class InstalledGui:
             imgui.button = original
         self.frames += 1
         self.last_frame = now
+
+    def click_home(self):
+        self.panel._workspace_tab_request = 'Manual'
+        for _ in range(4):
+            self.draw(force=True)
+        lo, hi = self.buttons['home']
+        self.io.mouse_pos = tuple((a+b)/2 for a,b in zip(lo,hi))
+        self.draw(force=True)
+        self.io.mouse_down[0] = True
+        self.draw(force=True)
+        self.io.mouse_down[0] = False
+        clicked_at = time.monotonic()
+        self.draw(force=True)
+        self.screenshot('clicked-home')
+        return clicked_at
 
     def click(self, action, refresh):
         self.controller.step = {'spawn':0,'scan':1}.get(action,3)

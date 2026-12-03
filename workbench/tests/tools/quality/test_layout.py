@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
+import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -70,13 +72,20 @@ def test_repository_only_material_has_one_workbench_boundary() -> None:
 
     central_tests = ROOT / "workbench/tests"
     non_test_tool = ROOT / "workbench/tools/quality/test_gui.py"
+    # Include newly written source files, but leave ignored run evidence,
+    # generated release trees, and copied historical repositories out.
+    paths = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
+    )
+    test_sources = sorted({
+        ROOT / os.fsdecode(raw) for raw in paths.split(b"\0")
+        if raw and Path(os.fsdecode(raw)).match("test_*.py")
+    })
     stray_tests = tuple(
         path
-        for path in ROOT.rglob("test_*.py")
-        if not path.is_relative_to(central_tests)
+        for path in test_sources
+        if path.exists()
+        and not path.is_relative_to(central_tests)
         and path != non_test_tool
-        and ".git" not in path.parts
-        and ".elesim" not in path.parts
-        and "dist" not in path.parts
     )
     assert stray_tests == ()

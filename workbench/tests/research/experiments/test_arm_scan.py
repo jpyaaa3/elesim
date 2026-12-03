@@ -37,7 +37,7 @@ def test_fixture_renderer_provides_depth_for_a_real_urdf_camera_pose():
 
 
 def test_observation_request_capture_and_coherent_fusion_end_to_end(tmp_path):
-    from elesim_pilot.vision.partial_cloud import ArmCameraModel, SensorObservation
+    from elesim_pilot.vision.partial_cloud import ArmCameraModel, SensorObservation, VoxelCloud
     from elesim_pilot.vision.perception.depth_pose import CameraIntrinsics
     from elesim_pilot.vision.multiview import transform
     from workbench.research.experiments.arm_scan import scan_episode
@@ -69,7 +69,9 @@ def test_observation_request_capture_and_coherent_fusion_end_to_end(tmp_path):
     assert result['self_collision']['all_motion_certified']
     assert not result['truth_access'] and not result['geometry_complete_claimed']
     with np.load(tmp_path/'scan/cloud.npz') as cloud:
-        assert len(cloud['fused'])>len(cloud['first'])*1.4
+        first = VoxelCloud(voxel_m=result['fusion_voxel_m'], max_voxels=50000)
+        first.add(cloud['first'])
+        assert len(cloud['fused']) > len(first.points()) * 1.4
         stats=cloud_metrics(transform(cloud['fused'],records[0]),shape)
         baseline=cloud_metrics(transform(cloud['first'],records[0]),shape)
         assert stats['recall_5mm']>baseline['recall_5mm']+.12

@@ -164,10 +164,11 @@ def test_target_sphere_clearance_accounts_for_robot_sphere_radius():
         to_device=lambda value: torch.as_tensor(value, dtype=torch.float32))
     robot_spheres = torch.tensor([[[[.025, 0., 0., .01]]]])
 
-    assert planner._validate_target_sphere(robot_spheres, [0., 0., 0.]) == pytest.approx(.005)
+    center = planner._sphere_center_tensor([0., 0., 0.])
+    assert planner._target_gap(robot_spheres, center).item() == pytest.approx(.005)
     robot_spheres[..., 0] = .02
     with pytest.raises(CuRoboError, match="robot body/gripper enters"):
-        planner._validate_target_sphere(robot_spheres, [0., 0., 0.])
+        planner._require_target_gap(planner._target_gap(robot_spheres, center).item())
 
 
 def test_object_target_finishes_between_claws_and_keeps_target_collision_enabled():
@@ -266,3 +267,26 @@ def test_position_ik_includes_target_obstacle_and_restores_world(monkeypatch, so
     assert len(worlds) == 2 and worlds[-1] is planner._world_config
     assert worlds[0]["cuboid"] == planner.world["cuboid"]
     assert "sphere" not in planner.world
+
+
+def test_planned_path_checked_in_device_order_and_returned_in_public_order():
+    torch = pytest.importorskip("torch")
+    planner = CuRoboPlanner.__new__(CuRoboPlanner)
+    planner.joint_names = ['linear', 'roll', 'bend1', 'bend2']
+    planner.bounds = np.array([[-.142, 0.], [-1., 1.], [-.6, .6], [-.6, .6]])
+    order = ['bend2', 'linear', 'bend1', 'roll']
+    planner.motion = SimpleNamespace(kinematics=SimpleNamespace(joint_names=order))
+    position = torch.tensor([[.1, -.12, .2, -.3], [.3, -.11, .1, -.4]])
+    plan = SimpleNamespace(position=position, joint_names=order)
+    checked = []
+    def validate(tensor, center):
+        assert tensor.data_ptr() == position.data_ptr()
+        checked.append(center)
+    planner._validate_device_collisions = validate
+    public = planner._checked_plan_positions(plan, None)
+    np.testing.assert_array_equal(public, position[:, [1, 3, 2, 0]].numpy())
+    assert checked == [None]
+    position[1, 1] = .001
+    with pytest.raises(CuRoboError, match='operating limits'):
+        planner._checked_plan_positions(plan, None)
+    assert checked == [None]

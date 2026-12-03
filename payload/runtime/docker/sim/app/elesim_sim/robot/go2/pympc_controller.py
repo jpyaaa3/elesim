@@ -682,6 +682,9 @@ class PyMpcGenesisController:
         self._stand_check_started = None
         self._stand_quiet_since = None
         self._stand_releveled = False
+        self._trim_needs_step = False
+        self._reverse_start = False
+        self._crawl_reference_xy = None
         self._torque_mode_active = False
         self._faulted = False
         self._fault_reason = ''
@@ -834,6 +837,8 @@ class PyMpcGenesisController:
         # No samples are taken during position control. Do not differentiate
         # across that gap or reuse the previous walking horizon.
         self._bridge.reset()
+        self._reverse_start = self._command_shaper.target.vx < 0.
+        self._crawl_reference_xy = None
         self._stand_trim_anchor=None
         self._stance_hold_enabled = False
         self._braking_supported_since = None
@@ -858,6 +863,15 @@ class PyMpcGenesisController:
         self._ready_until = 0.0
         self._set_ready_actuation()
 
+    def resume_from_external_gait(self):
+        """Land from live encoders without modifying the simulated physical state."""
+        self._torque_mode_active = False
+        self._stance_hold = None
+        self._stance_hold_sample = None
+        self._stance_hold_enabled = False
+        self._bridge.reset()
+        self._begin_stand_pose()
+
     def _begin_stand_pose(self) -> None:
         self._stand_trim_anchor=None
         self._brake_force_pending=False
@@ -869,6 +883,14 @@ class PyMpcGenesisController:
         except ValueError as exc:
             self._pose_fault(current,exc)
             return
+        if self._torque_mode_active and self._solver.backend == 'jax_mppi' and self._config.stand_kp > 0.:
+            # A position servo commanded to the encoder angle supplies zero
+            # static torque. Transfer the last supported wrench into its PD
+            # reference before releasing force control.
+            preload = self._tau_hold / self._config.stand_kp
+            lower, upper = self._foot_lower.ravel(), self._foot_upper.ravel()
+            current = np.clip(current + preload, lower, upper)
+            self._standing_q = np.clip(self._standing_q + preload, lower, upper)
         self._pose_transition.begin(current, self._standing_q)
         self._pose_stage = "to_stand"
         self._active = False
@@ -896,9 +918,9 @@ class PyMpcGenesisController:
         bounded workspace exhaustion returns to normal walking for a new stance.
         """
         if getattr(self,'_stand_trim_anchor',None) is None:
-            try:level=self._in_place_pose(self._kin.stand_q)
-            except ValueError:return False
-            feet=np.array([foot_position_body(i,q) for i,q in enumerate(level.reshape(4,3))])
+            # Integrate from the loaded stand command. Re-leveling here
+            # introduces a joint step even for an infinitesimal trim.
+            feet=np.array([foot_position_body(i,q) for i,q in enumerate(self._standing_q.reshape(4,3))])
             self._stand_trim_anchor=feet
             self._stand_trim_displacement=np.zeros(3);self._stand_trim_yaw=0.
         feet=self._stand_trim_anchor
@@ -906,7 +928,20 @@ class PyMpcGenesisController:
         velocity=np.array([c*self._cmd.vx-s*self._cmd.vy,s*self._cmd.vx+c*self._cmd.vy,0.])
         displacement=self._stand_trim_displacement+self._dt*velocity
         yaw=self._stand_trim_yaw+self._dt*self._cmd.yaw_rate
-        if np.linalg.norm(displacement[:2])>.05 or abs(yaw)>.1:return False
+        # In forward trim the feet move aft relative to the heavy front
+        # payload. Leave enough stance travel for the first stepping cycle.
+        # For a loaded forward crawl, keep the first support exchange close
+        # to the initial footprint. At fine parking speeds, reserve only the
+        # travel expected during preparation and the first three gait cycles.
+        if self._cmd.vx > 0. and getattr(self, '_payload', None) is not None:
+            handoff_s = (self._config.pose_transition_s + self._config.ready_pose_s
+                         + 3. / self._config.gait_hz)
+            forward_limit = max(.015, .05 - self._cmd.vx * handoff_s)
+            if displacement[0] > forward_limit:
+                return False
+        forward_reserve = min(.025, max(0., self._cmd.vx) / self._config.gait_hz)
+        if np.linalg.norm(displacement[:2]) > .05 - forward_reserve or abs(yaw) > .1:
+            return False
         try:target=planted_body_joint_target(feet,displacement,yaw,self._foot_lower,self._foot_upper)
         except ValueError:return False
         self._stand_trim_displacement=displacement;self._stand_trim_yaw=yaw
@@ -962,14 +997,23 @@ class PyMpcGenesisController:
                     return
                 if not self._stand_releveled:
                     try:
-                        self._standing_q = (self._in_place_pose(self._kin.stand_q) if support.all()
-                                            else self._in_place_pose(self._kin.stand_q, support=support))
+                        start = q[7:19]
+                        if support.all():
+                            level = self._in_place_pose(self._kin.stand_q)
+                            # A quiet loaded PD stance already needs a motor
+                            # offset to support gravity. Keep that preload
+                            # through the correction instead of unloading it.
+                            start = self._standing_q.copy()
+                            self._standing_q = np.clip(level + (start - q[7:19]),
+                                self._foot_lower.ravel(), self._foot_upper.ravel())
+                        else:
+                            self._standing_q = self._in_place_pose(self._kin.stand_q, support=support)
                     except ValueError as exc:
                         self._pose_fault(q[7:19], exc)
                         return
                     self._stand_releveled = True
                     self._stand_quiet_since = None
-                    self._pose_transition.begin(q[7:19], self._standing_q)
+                    self._pose_transition.begin(start, self._standing_q)
         else:
             self._stand_quiet_since = None
         if self._sim_time-self._stand_check_started > 2.:
@@ -1070,6 +1114,7 @@ class PyMpcGenesisController:
         self._torque_mode_active = False
         self._pose_stage = "stand"
         self._stand_trim_anchor=None;self._trim_since=None;self._trim_needs_step=False
+        self._reverse_start = False
         self._pose_transition.reset(self._kin.stand_q)
         self._standing_q=self._kin.stand_q.copy()
         self._stance_hold_enabled = False
@@ -1099,12 +1144,22 @@ class PyMpcGenesisController:
 
     def _predict_touchdowns(self, base, yaw_rotation, velocity, desired_world,
                            command_body, yaw_rate, remaining_swing_s, stance_duration_s,
-                           *, base_rotation=None):
+                           *, base_rotation=None, com_forward=0.):
         if self._solver.backend == 'jax_mppi':
             preview_shaper = _foothold_command_preview(self._command_shaper, yaw_rate,
                 blocked=bool(getattr(getattr(self, '_contact_gait', None), 'blocked', False)))
+            offsets = self._nominal_foot_offsets_body
+            crawl = getattr(self, '_trim_needs_step', False)
+            reversing = command_body[0] < 0. and getattr(self, '_reverse_start', False)
+            if com_forward > 0. and (reversing or crawl):
+                # Bias the footprint toward the loaded COM when backing up
+                # or stepping out of an exhausted planted stance.
+                scale = 1. if crawl else min(1., -command_body[0] / .08)
+                shift = min(com_forward, .04) * scale
+                offsets = offsets.copy()
+                offsets[:, 0] += shift
             candidates, landing, end = accelerating_touchdown_candidates(
-                base, self._nominal_foot_offsets_body, yaw_rotation=yaw_rotation,
+                base, offsets, yaw_rotation=yaw_rotation,
                 velocity_world=velocity, command_shaper=preview_shaper,
                 yaw_rate=yaw_rate, remaining_swing_s=remaining_swing_s,
                 stance_duration_s=stance_duration_s,
@@ -1170,6 +1225,7 @@ class PyMpcGenesisController:
         ])
         mass = float(self._data.Ig.mass)
         inertia_body = rot_m.T @ np.asarray(self._data.Ig.inertia, dtype=float) @ rot_m
+        com_forward = float(rot_m[:, 0] @ (com - q[:3])) if self._payload is not None else 0.
         command_scale = self._command_scale()
         vx = float(self._cmd.vx) * command_scale
         vy = float(self._cmd.vy) * command_scale
@@ -1234,7 +1290,7 @@ class PyMpcGenesisController:
                 q[:3], yaw_rot,
                 base_velocity_world if self._solver.backend == 'jax_mppi' else vel,
                 cmd_world, cmd_body, yaw_rate, self._contact_gait.swing_remaining,
-                stance_duration_s, base_rotation=rot_m,
+                stance_duration_s, base_rotation=rot_m, com_forward=com_forward,
             )
             for i in np.flatnonzero(liftoff):
                 projected, feasible = stance_end_foothold(
@@ -1257,7 +1313,7 @@ class PyMpcGenesisController:
             if np.any(future_s):
                 future, future_bases, future_rotations = self._predict_touchdowns(
                     q[:3], yaw_rot, base_velocity_world, cmd_world, cmd_body,
-                    yaw_rate, future_s, stance_duration_s, base_rotation=rot_m,
+                    yaw_rate, future_s, stance_duration_s, base_rotation=rot_m, com_forward=com_forward,
                 )
                 for i in np.flatnonzero(future_s):
                     predicted_base = future_bases[i, 0]
@@ -1274,6 +1330,24 @@ class PyMpcGenesisController:
                             self._foot_lower[i], self._foot_upper[i],
                         )
                     preview[i] = projected if feasible else future[i]
+        # Track chassis progress in the world frame. The normal velocity MPC
+        # reanchors its COM target every tick, so a first-stride excursion
+        # otherwise leaves no position error for the next supported stride.
+        if (self._payload is not None and getattr(self, '_trim_needs_step', False)
+                and self._command_shaper.target.vx > 0. and not self._settling):
+            intended = (yaw_rot @ cmd_body)[:2]
+            if self._crawl_reference_xy is None:
+                self._crawl_reference_xy = q[:2].copy()
+            error = self._crawl_reference_xy + intended * self._dt - q[:2]
+            error *= min(1., .05 / max(1e-12, np.linalg.norm(error)))
+            self._crawl_reference_xy = q[:2] + error
+            if not self._contact_gait.blocked:
+                correction = 2. * error
+                correction *= min(1., np.linalg.norm(intended) / max(1e-12, np.linalg.norm(correction)))
+                cmd_world[:2] += correction
+                ref_com[:2] += horizon_t * correction
+        else:
+            self._crawl_reference_xy = None
         sample = PyMpcInput(
             com_position=com,
             com_velocity=vel,
@@ -1707,18 +1781,24 @@ class PyMpcGenesisController:
                 gait_hz=float(self._config.gait_hz),
                 gait_duty=float(self._config.gait_duty),
             )
+        if self._command_shaper.target.vx >= 0.:
+            self._reverse_start = False
         target_idle = self._command_shaper.target.is_idle(idle_threshold)
         if not target_idle:
+            if getattr(self, '_stance_hold', None) is not None:
+                self._standing_q = self._stance_hold.command.copy()
+                self._stand_trim_anchor = None
             self._stance_hold = None
             self._stance_hold_sample = None
         # Finish small goal corrections by moving the supported body through
         # leg IK. Repeated full gait/stand transitions shift it centimetres.
-        if (getattr(self,'_trim_needs_step',False) and self._pose_stage=='walk'
-                and self._contact_gait.time>1./self._config.gait_hz
-                and np.all(self._contact_gait.confirmed) and not self._contact_gait.blocked):
-            self._trim_needs_step=False
-        trim_requested=gpu and not getattr(self,'_trim_needs_step',False) and not target_idle and self._command_shaper.target.is_idle(
-            float(self._config.command_idle_threshold))
+        small_request = self._command_shaper.target.is_idle(float(self._config.command_idle_threshold))
+        # A held crawl exhausts the planted workspace once. Re-enter trim on
+        # release or after a faster approach, not after every supported stride.
+        if target_idle or not small_request:
+            self._trim_needs_step = False
+        trim_requested = (gpu and not target_idle and small_request
+                          and not getattr(self, '_trim_needs_step', False))
         if trim_requested and self._cmd.is_idle(float(self._config.command_idle_threshold)):
             if getattr(self,'_trim_since',None) is None:self._trim_since=self._sim_time
             trim_ready=self._sim_time-self._trim_since>=self._command_shaper.stop_dwell_s

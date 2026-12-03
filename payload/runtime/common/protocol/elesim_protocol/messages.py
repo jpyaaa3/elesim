@@ -41,8 +41,8 @@ PERCEPTION_READY_CONTROL_U = DEFAULT_START_CONTROL_U
 
 
 # Physical calibration and motor-angle operating limit are independent inputs.
-# 1.5 motor degrees move the stage 1 mm; 260 degrees allow 173 1/3 mm travel.
-LINEAR_DEGREES_PER_MM = 1.5
+# 2 motor degrees move the stage 1 mm; 260 degrees allow 130 mm travel.
+LINEAR_DEGREES_PER_MM = 2.0
 LINEAR_U_MAX_DEG = 260.0
 LINEAR_TRAVEL_M = LINEAR_U_MAX_DEG / LINEAR_DEGREES_PER_MM / 1000.0
 LINEAR_OPERATING_TRAVEL_M = LINEAR_TRAVEL_M

@@ -19,7 +19,7 @@ import yaml
 
 
 class ArmSelfCollision:
-    def __init__(self, model_dir, *, margin_m=.002, joint_uncertainty=None):
+    def __init__(self, model_dir, *, margin_m=.002, joint_uncertainty=None, cover_claw_travel=False):
         root = Path(model_dir)
         meta = json.loads((root/'metadata.json').read_text())
         if meta.get('schema_version') != 1:
@@ -28,6 +28,8 @@ class ArmSelfCollision:
             if hashlib.sha256((root/name).read_bytes()).hexdigest() != meta.get('artifacts', {}).get(name):
                 raise ValueError('collision model digest mismatch: '+name)
         self.model_dir = root
+        self.artifacts = meta['artifacts']
+        self.cover_claw_travel = cover_claw_travel
         self.source_hashes = meta['sources']
         self.bounds = np.asarray(meta['q_bounds'],float)
         if self.bounds.shape != (4,2) or not np.isfinite(self.bounds).all() or np.any(self.bounds[:,0]>=self.bounds[:,1]):
@@ -41,6 +43,12 @@ class ArmSelfCollision:
         self.names = list(kin['collision_link_names'])
         self.local = {n:np.array([s['center'] for s in kin['collision_spheres'][n]],float) for n in self.names}
         self.radii = {n:np.array([s['radius'] for s in kin['collision_spheres'][n]],float) for n in self.names}
+        if cover_claw_travel:
+            # The physical slides travel from the modeled open pose along
+            # local Z. The midpoint sphere encloses the whole 20 mm stroke.
+            for name, dz in (('gripper_claw_left', -.01), ('gripper_claw_right', .01)):
+                self.local[name][:, 2] += dz
+                self.radii[name] += abs(dz)
         self.sphere_count = sum(map(len,self.local.values()))
         if self.sphere_count != meta['sphere_count'] or not 0 < self.sphere_count < 1024:
             raise ValueError('invalid collision sphere budget')
@@ -87,6 +95,7 @@ class ArmSelfCollision:
                     if joint['kind']=='prismatic':reach+=float(np.max(np.abs(self.bounds[axis_index])))
         self.required_gap = self.margin_m+self.pair_lipschitz@self.uncertainty
         self._cache={}
+        self._pose_cache = None
 
     def _q(self,q):
         q=np.asarray(q,float)
@@ -95,7 +104,13 @@ class ArmSelfCollision:
         return q
 
     def link_poses(self,q):
-        q=self._q(q);poses={self.base:np.eye(4)}
+        q = self._q(q)
+        cache = self._pose_cache
+        if cache is not None:
+            key = q.tobytes()
+            if key in cache:
+                return cache[key]
+        poses = {self.base: np.eye(4)}
         for j in self.joints:
             t=j['t'].copy()
             if j['index'] is not None:
@@ -104,6 +119,10 @@ class ArmSelfCollision:
                 elif j['kind']=='prismatic':t[:3,3]+=t[:3,:3]@j['axis']*value
                 else:raise ValueError('unsupported collision joint')
             poses[j['child']]=poses[j['parent']]@t
+        if cache is not None:
+            if len(cache) >= 1024:
+                cache.clear()
+            cache[key] = poses
         return poses
 
     def _scaled_required_gap(self,uncertainty_scale):

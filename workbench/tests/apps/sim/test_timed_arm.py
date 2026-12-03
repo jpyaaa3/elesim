@@ -44,6 +44,46 @@ def test_target_cannot_overwrite_running_timed_path_or_forge_heartbeat():
     assert s.timed_arm_status()['state']=='cancelled'
 
 
+@pytest.mark.parametrize("replacement", ["scene_rebuild", "robot_mirror"])
+def test_replacing_presented_pose_cancels_certified_arm_path(replacement):
+    state, home, start, _ = rig()
+    state.apply_command(start)
+    state.advance_sim_time(0., home, .01)
+    actual = SimQ(-.11, .1, -.3, .4)
+    if replacement == "scene_rebuild":
+        state.hold_for_scene_rebuild(actual)
+    else:
+        state.apply_robot_telemetry(dict(q=[actual.linear_m, actual.roll_rad,
+                                           actual.theta1_rad, actual.theta2_rad]))
+    state.advance_sim_time(.01, home, .01)
+    assert state.timed_arm_status()["reason"] == replacement
+    assert state.estimate_q() == actual
+
+
+@pytest.mark.parametrize("completed", [False, True])
+def test_late_hold_evaluation_error_preserves_new_mirrored_pose(monkeypatch, completed):
+    from elesim_sim.simulation.hold_evaluation import HoldEvaluation
+
+    state, home, start, _ = rig()
+    state.apply_command(start)
+    state.advance_sim_time(0., home, .01)
+    if completed:
+        for t in (.01, .02):
+            state.advance_sim_time(t, state.estimate_q(), .01)
+        assert state.timed_arm_status()["state"] == "completed"
+    mirrored = [-.05, .3, -.4, .1]
+
+    def sample(*args):
+        state.apply_robot_telemetry(dict(q=mirrored))
+        raise RuntimeError("stale evaluation lost the old scene")
+
+    monkeypatch.setattr(HoldEvaluation, "sample", sample)
+    state.sample_manipulation_evaluation(None, object(), [-.12, 0., -.59, .59], .01)
+    assert state.estimate_q() == SimQ(*mirrored)
+    assert state.timed_arm_status()["reason"] == "robot_mirror"
+    assert state.manipulation_evaluation_status() == {}
+
+
 @pytest.mark.parametrize('failure', ['clock_jump', 'invalid_joint', 'invalid_clock'])
 def test_invalid_physics_state_cannot_skip_to_a_finished_path(failure):
     s,home,start,_=rig();s.apply_command(start);s.advance_sim_time(1.,home,.01)
@@ -101,7 +141,7 @@ def test_structural_contract_bounded_and_finite():
 
 def test_timed_path_refuses_nonphysical_sim_and_profile_change_cancels():
     s,_,start,_=rig();s.set_physics_profile(dict(arm_control_mode='kinematic'))
-    with pytest.raises(ValueError,match='physical position'):s.apply_command(start)
+    with pytest.raises(ValueError,match='ideal or position'):s.apply_command(start)
     s.set_physics_profile(dict(arm_control_mode='position'));s.apply_command(start)
     s.set_physics_profile(dict(arm_control_mode='position',substeps=2))
     assert s.timed_arm_status()['reason']=='physics_profile_changed'
@@ -148,3 +188,150 @@ def test_wrong_face_restarts_hold_but_physical_collision_remains_a_fault():
     h.reset('next-execution')
     for _ in range(500):result=h.update(**args)
     assert result['success'] and not result['physical_fault']
+
+
+def test_home_tube_follows_physics_clock_and_stops_on_measured_exit():
+    s,home,start,_=rig()
+    arm=start['timed_arm']
+    arm.update(operation='start_home',q=[[home.linear_m, .01*i, home.theta1_rad,home.theta2_rad] for i in range(5)])
+    s.apply_command(start)
+    for i in range(4):s.advance_sim_time(i*.01,home,.01)
+    assert s.timed_arm_status()['tick']==1
+    s.advance_sim_time(.04,s.estimate_q(),.01)
+    assert s.timed_arm_status()['tick']==2
+    s.advance_sim_time(.05,home,.01)
+    assert s.timed_arm_status()['reason']=='home_tracking_error'
+    assert s.estimate_q()==home
+
+
+def test_home_linear_assist_expires_at_hold_and_on_cancellation():
+    for cancel in (False, True):
+        state, home, start, _ = rig()
+        state.linear_velocity_enabled = True
+        start['timed_arm']['operation'] = 'start_home'
+        for i, row in enumerate(start['timed_arm']['q']):
+            row[1] = home.roll_rad + i * .003
+        state.apply_command(start)
+        state.advance_sim_time(1., home, .01)
+        state.advance_sim_time(1.01, home, .01)
+        assert state.physics_arm_reference()[3] == pytest.approx((.0009, .033, 0., 0.))
+        if cancel:
+            state.apply_command(dict(command='target', timed_arm=dict(id='test', operation='cancel')))
+        else:
+            state.advance_sim_time(1.02, state.estimate_q(), .01)
+        assert state.physics_arm_reference()[1:] == (0., 0., None)
+
+
+def test_home_counts_roll_only_and_shared_stalls_once_per_sim_tick(capsys):
+    state, home, start, _ = rig()
+    q = [home.linear_m, home.roll_rad, home.theta1_rad, home.theta2_rad]
+    path = [q.copy() for _ in range(5)]
+    for i, target in enumerate(path):
+        target[1] += .006*i
+        target[2] += .002*i
+    start['timed_arm'].update(operation='start_home', q=path)
+    state.apply_command(start)
+    state.advance_sim_time(0., home, .01)
+    state.advance_sim_time(.01, home, .01)
+    behind = path[1].copy()
+    behind[1] -= .010
+    behind[2] -= .013
+    state.advance_sim_time(.02, SimQ(*behind), .01)  # Both roll and seg1 lag.
+    state.advance_sim_time(.02, home, .01)  # A duplicate clock is not a stall.
+    state.advance_sim_time(.03, SimQ(*path[1]), .01)
+    roll_behind = path[2].copy()
+    roll_behind[1] -= .010
+    state.advance_sim_time(.04, SimQ(*roll_behind), .01)
+    state.advance_sim_time(.05, SimQ(*path[2]), .01)
+    state.advance_sim_time(.06, SimQ(*path[3]), .01)
+    assert state.timed_arm_status()['state'] == 'completed'
+    assert 'blocked_ticks=2 roll_only=1 roll_and_other=1' in capsys.readouterr().out
+
+def test_timed_velocity_tracks_all_axes_brakes_on_block_and_tapers_at_end():
+    state, home, start, _ = rig()
+    state.linear_velocity_enabled = True
+    origin = [home.linear_m, home.roll_rad, home.theta1_rad, home.theta2_rad]
+    slope = [.03, -.55, .15, -.12]
+    path = [[q + i*.01*v for q,v in zip(origin,slope)] for i in range(9)]
+    start['timed_arm'].update(operation='start_home', q=path)
+    state.apply_command(start)
+    state.advance_sim_time(0., home, .01)
+    state.advance_sim_time(.01, home, .01)
+    v = state.physics_arm_reference()[3]
+    assert v == pytest.approx([.03*.65, -.55*(.35+.0055/.015), .15*.45, -.12*.43])
+    lagged = path[1].copy()
+    lagged[0] -= .0009
+    state.advance_sim_time(.02, SimQ(*lagged), .01)
+    assert state.timed_arm_status()['tick'] == 1
+    assert state.physics_arm_reference()[3] == pytest.approx((.018, 0., 0., 0.))
+    for k in range(2,9):
+        state.advance_sim_time((k+1)*.01, SimQ(*path[k-1]), .01)
+        if k == 7:
+            assert state.physics_arm_reference()[3] == pytest.approx([.2*i for i in v])
+    assert state.physics_arm_reference()[3] is None
+
+
+@pytest.mark.parametrize("mode", ["ideal", "position"])
+@pytest.mark.parametrize("problem", ["none", "floor_contact", "joint_spread"])
+def test_home_checks_physical_safety_without_sampling_grasp_geometry(problem, mode):
+    from types import SimpleNamespace as NS
+    import numpy as np
+
+    links = [NS(name=name, idx=i, idx_local=i)
+             for i, name in enumerate(("node0", "node9", "camera", "gripper_base"))]
+    # An external floor link can have a global ID greater than the D100 entity.
+    raw = dict(valid_mask=np.array([problem == "floor_contact"]), link_a=np.array([0]),
+               link_b=np.array([37]), normal=np.array([[0., 0., 1.]]), position=np.zeros((1, 3)),
+               force_a=np.array([[0., 0., .1]]))
+    robot = NS(links=links, get_contacts=lambda **_: raw)
+    target = NS(links=[NS(idx=20)])
+    joint_names = ["j_plate_housing", "j_housing_wedge", "j_wedge_node0"] + [
+        f"j_node{i}_node{i+1}" for i in range(9)]
+    measured = dict.fromkeys(joint_names, 0.)
+    if problem == "joint_spread":
+        measured[joint_names[2]] = .07
+
+    state, home, start, _ = rig()
+    state.set_physics_profile(dict(arm_control_mode=mode))
+    start["timed_arm"]["operation"] = "start_home"
+    state.apply_command(start)
+    state.advance_sim_time(0., home, .01)
+    state.sample_manipulation_evaluation(robot, target, [home.linear_m, 0., -.58, .59], .01, measured)
+    result = state.manipulation_evaluation_status()
+    assert result["physical_fault"] == (problem != "none")
+    assert result["joint_bounds_fault"] == (problem == "joint_spread")
+    assert result["success"] is False and "hold_s" not in result
+    if problem != "none":
+        assert state.timed_arm_status()["reason"] == "physical_contact_fault"
+        assert state.estimate_q().theta1_rad == (home.theta1_rad if mode == "ideal" else -.58)
+    if problem == "floor_contact":
+        assert result["fault_contacts"][0]["links"] == ["node0", "environment"]
+
+
+def test_completed_tick_without_cylinder_cannot_acquire_evidence_from_later_spawn():
+    state, home, start, _ = rig()
+    state.apply_command(start)
+    for tick in range(3):
+        state.advance_sim_time(tick * .01, state.estimate_q(), .01)
+        assert not state.manipulation_evaluation_due(object_present=False)
+    assert state.timed_arm_status()["state"] == "completed"
+    assert not state.manipulation_evaluation_due(object_present=True)
+    state.seed_estimate_q(home)
+    state.apply_command(start)
+    state.advance_sim_time(1., home, .01)
+    assert state.manipulation_evaluation_due(object_present=True)
+
+@pytest.mark.parametrize("op,offset,calls", [
+    ("start_hug", 0., 1), ("start_hug", .01, 0),
+    ("start_home", 0., 0), ("start", 0., 0),
+])
+def test_only_admitted_hug_enters_servo_once(op, offset, calls):
+    state, home, request, _ = rig()
+    state.set_physics_profile(dict(arm_control_mode="ideal"))
+    request["timed_arm"]["operation"] = op
+    state.apply_command(request)
+    entered = []
+    measured = SimQ(home.linear_m + offset, home.roll_rad, home.theta1_rad, home.theta2_rad)
+    for t in (0., .01):
+        state.advance_sim_time(t, measured, .01, begin_hug=lambda: entered.append(True))
+    assert len(entered) == calls

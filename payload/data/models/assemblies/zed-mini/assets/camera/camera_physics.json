@@ -3,18 +3,19 @@
     "mass": "kg",
     "length": "m"
   },
-  "mass": 0.0629,
+  "mass": 0.059265473913043,
   "com": [
     -0.00225,
     0.015125,
-    0.000012
+    1.2e-05
   ],
   "inertia": {
-    "ixx": 0.0000085119,
+    "ixx": 8.020060213e-06,
     "ixy": 0.0,
     "ixz": 0.0,
-    "iyy": 0.0000858788,
+    "iyy": 8.0916498904e-05,
     "iyz": 0.0,
-    "izz": 0.0000869598
-  }
+    "izz": 8.1935035904e-05
+  },
+  "inertia_note": "Mass and inertia scaled at the existing COM by 2.1671/2.3, using the ZED Mini upper assembly mass of 4.5 kg including the 2.3329 kg plate."
 }

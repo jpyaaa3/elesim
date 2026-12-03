@@ -165,6 +165,60 @@ def test_unsent_high_rate_updates_are_coalesced_to_the_latest_value() -> None:
     assert matching[0][1]["payload"]["kwargs"] == {"value": 0.25}
 
 
+def test_coalesced_and_expired_requests_do_not_fill_disconnected_outbox() -> None:
+    clock = Clock()
+    value = session(clock)
+    endpoint = Endpoint()
+    endpoint.registered = False
+    value._last_snapshot_requested_at = clock.now
+    for index in range(value.max_pending * 2):
+        value.submit("state_set", "visual_target_scale", value=index)
+
+    assert len(value._outbox) == value.pending_count == 1
+    clock.now = 1.1
+    value.run_cycle(endpoint, now=clock.now)
+    assert len(value._outbox) == value.pending_count == 0
+
+    latest = value.submit("state_set", "visual_target_scale", value=0.25)
+    endpoint.registered = True
+    value.run_cycle(endpoint, now=clock.now)
+    assert [entry[1]["payload"]["request_id"] for entry in endpoint.sent] == [latest]
+
+
+def test_invalid_operator_payload_does_not_delay_the_next_request() -> None:
+    clock = Clock()
+    value = session(clock)
+    endpoint = Endpoint()
+    value._last_snapshot_requested_at = clock.now
+    errors = []
+    value.submit("state_set", "visual_target_scale", value=float("nan"), on_error=errors.append)
+    valid = value.submit("service_call", "torque_on")
+    value.run_cycle(endpoint, now=clock.now)
+    value.dispatch_callbacks()
+
+    assert errors and "non-finite" in errors[0]
+    assert value.pending_count == 1
+    assert [entry[1]["payload"]["request_id"] for entry in endpoint.sent] == [valid]
+
+
+def test_invalid_operator_result_retires_exact_request_and_keeps_draining() -> None:
+    clock = Clock()
+    value = session(clock)
+    endpoint = Endpoint()
+    value._last_snapshot_requested_at = clock.now
+    errors, successes = [], []
+    invalid = value.submit("service_call", "torque_on", on_error=errors.append)
+    valid = value.submit("service_call", "torque_off", on_result=successes.append)
+    value.run_cycle(endpoint, now=clock.now)
+    endpoint.inbox.extend([result(invalid, {"__type__": "SimQ", "value": {}}), result(valid, True)])
+    value.run_cycle(endpoint, now=clock.now)
+    value.dispatch_callbacks()
+
+    assert invalid not in value._requests and valid not in value._requests
+    assert errors and "response invalid" in errors[0]
+    assert successes == [True]
+
+
 def test_respawn_preempts_unsent_go2_commands_and_is_flushed_first() -> None:
     clock = Clock()
     value = session(clock)

@@ -47,6 +47,19 @@ python3 -m workbench.tools.ui_preview --interactive --scenario reconstructed
 python3 -m workbench.tools.ui_preview --output workbench/evidence/generated/servoing-preview.png --scenario scanning --stage scan --width 1366 --height 768
 ```
 
+## Go2 Home 후진 정지
+
+설치된 `elesim-dev` 셸의 저장소 루트에서 아래 명령으로 #28 후진과 채택된 정지 동작을 실행한다. 출력 경로는 실행별로 지정한다.
+
+```bash
+export PYTHONPATH="$PWD/workbench/research/analysis:$PWD/payload/runtime/docker/sim/app:$PYTHONPATH"
+export GO2_TRIAL_MODEL_DIR="$PWD/payload/data/models/assemblies/zed-mini"
+export GO2_TRIAL_SIM_CONFIG="$PWD/payload/config/sim/config.yaml"
+python3 workbench/research/experiments/go2_stop28.py workbench/evidence/generated/home-stop-run
+```
+
+기본 동작은 정면 오차가 가장 작았던 `best-heading`이다. `--case least-slip`은 발 밀림이 가장 작았던 동작, `--case all`은 채택된 다섯 출발·정지 조건을 실행한다. 기존 전수 평가 호출 형식은 `SOURCE POLICY OUT`이다.
+
 ## 유지하는 벤치
 
 | 분야 | recipe | 하는 일 |
@@ -78,6 +91,8 @@ python3 -m workbench.tools.ui_preview --output workbench/evidence/generated/serv
 | `analysis.walking_motion` | 실제 이동 방향·속도 분석 |
 | `analysis.walking_swing` | 발 궤적·스윙 추종 분석 |
 | `analysis.arm_scan_plot` | 현재 multiview 원자료의 RGB/팔 자세/통합 점군 그림 |
+| `analysis.floor_endpoint_diagnosis` | 2026-11-22 D100 실패의 부분 저장 관측으로 끝자세·자기충돌 여유를 근사 재생하고 동일 오차 범위를 분할 인증; 최종 점군·경로 보장은 아님 |
+| `experiments.see_scan` | 같은 D100 초기 RGB-D에서 고른 다음 시점을 Genesis로 촬영해 SEE와 기존 시점 선택을 비교. [실행 방법](../docs/research.md#see-두-시점-촬영-비교) |
 | `analysis.visual_tilt_plot` | 현재 시각 보정 평가 그림 |
 | `analysis.hug_diagnostics` | 현재 그리퍼 근사와 두 구간 길이를 고정하고 기존 Hug 판정·접촉·각도 여유를 오프라인 진단 |
 | `analysis.hug_diagnostic_report` | Hug 진단 JSON을 외부 의존성 없는 HTML/SVG 비교 화면으로 변환 |
@@ -155,3 +170,11 @@ explicit. See [commands and validation limits](research/experiments/hug_reverse_
 connects verified reverse GA state paths to PPO resets, with full-state restore
 checks, an adaptive frontier and nominal Home evaluation. Training is explicit.
 See [the runbook](research/experiments/hug_reverse_rl/README.md).
+
+### Home 전진 0.8 m/s 반주기 거울반복
+
+설치판 개발 환경에서 모델 경로를 지정해 실행한다. 기본값은 CTS 정지 상태 네 개에서 6주기와 정지 위상 6틱을 이어 걷고 네 발 정지를 기록한다. 설정은 `evidence/curated/planning/go2_home_forward_80.json`에 있다.
+
+```bash
+./elesim-dev env GO2_TRIAL_MODEL_DIR=payload/data/models/assemblies/zed-mini GO2_TRIAL_SIM_CONFIG=payload/config/sim/config.yaml PYTHONPATH=workbench/research/analysis:payload/runtime/docker/sim/app python3 workbench/research/experiments/go2_forward_mirror.py workbench/evidence/generated/forward-replay --cycles 30 --holdout
+```

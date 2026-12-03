@@ -26,8 +26,8 @@ Do not install Genesis/Torch into the lightweight host just to run CPU tests.
   **After reset, every action is PPO. There is no scripted Home connection,
   trajectory imitation target, or reversed-velocity assumption.**
 - PPO controls all four action channels. q3/q4 hints and bounded post-lift
-  command-variation cost are inherited. Linear use is limited to 200 motor
-  degrees, and the entire successful five-second hold requires linear 0±3
+  command-variation cost are inherited. Linear use is limited to 266⅔ motor
+  degrees, and the entire successful five-second hold requires linear 0±4
   motor degrees. Measured lift/roll and loaded contact are still required.
 - Three fresh original-Home policy successes and three command replays gate each
   anchor. Completing an update budget is not a success certificate.
@@ -162,27 +162,27 @@ or an unrelated GPU process. Operators must allocate the GPU before starting.
 
 ## Linear budget and final pose
 
-Linear motor position is `u = -1500 * linear_m`: Home is 180 degrees
+Linear motor position is `u = -2000 * linear_m`: Home is 240 degrees
 (-120 mm), and the solver/final target is 0 degrees (0 mm). Each physics
 tick charges `abs(u_command_next - u_command_previous)` after command limits.
-The 200-degree limit includes approach, lift and the entire hold. Exceeding it
+The 266⅔-degree limit includes approach, lift and the entire hold. Exceeding it
 latches a fault, suppresses positive rewards and terminates at the control-step
 boundary with the existing -30 fault penalty. Reversing direction cannot refund
 spent travel. q3/q4 acquire no new cumulative travel limit.
 
-A curriculum reset at `u_reset` starts with `abs(u_reset - 180)` already spent.
-Thus nominal Home receives 200 degrees remaining, while a solver-grasp reset at
-0 receives 20. This is a minimum-distance debit, not an imposed Home connector
+A curriculum reset at `u_reset` starts with `abs(u_reset - 240)` already spent.
+Thus nominal Home receives 266⅔ degrees remaining, while a solver-grasp reset at
+0 receives 26⅔ degrees. This is a minimum-distance debit, not an imposed Home connector
 or the reverse teacher's accumulated path length. Infeasible reset bins are
 rejected during plan preparation. Physical teacher replay builds the state bank
 without PPO budget accounting; after a snapshot is restored, its command is
 the starting reference for new travel accounting. Velocities are preserved.
 
-Both measured and commanded linear positions must stay within 3 motor degrees
+Both measured and commanded linear positions must stay within 4 motor degrees
 (2 mm) of zero throughout the five-second hold. Leaving this window resets the
 hold timer and removes the verification-time exemption. Lift progress may still
 be earned before reaching this endpoint; completed-hold and success rewards
-cannot. The remaining fraction `(200 - spent) / 200`, clipped to [0,1], is the
+cannot. The remaining fraction `(266⅔ - spent) / 266⅔`, clipped to [0,1], is the
 21st actor observation. Training, Home policy evaluation and command replay all
 use the same budget/hold environment. Interpolated commands are checked against
 the cumulative limit and final target before their physical evaluation.

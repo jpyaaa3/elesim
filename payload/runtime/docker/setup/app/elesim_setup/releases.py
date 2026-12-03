@@ -16,7 +16,7 @@ import stat
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, Mapping
+from typing import BinaryIO, Iterator, Mapping
 
 from .instance_identity import image_reference, named_image_parts
 
@@ -181,8 +181,9 @@ def _reject_symlinked_ancestors(path: Path) -> None:
             raise ValueError("release path contains a symlinked ancestor")
 
 
-def _read_regular_file(path: Path) -> bytes:
-    """Read one owned regular file without following a replaced final path."""
+@contextmanager
+def _open_regular_file(path: Path) -> Iterator[BinaryIO]:
+    """Open one singly linked regular file without following a replaced final path."""
 
     _reject_symlinked_ancestors(path)
     try:
@@ -198,10 +199,15 @@ def _read_regular_file(path: Path) -> bytes:
             raise ValueError(f"release file is not an unlinked regular file: {path}")
         with os.fdopen(fd, "rb") as stream:
             fd = -1
-            return stream.read()
+            yield stream
     finally:
         if fd != -1:
             os.close(fd)
+
+
+def _read_regular_file(path: Path) -> bytes:
+    with _open_regular_file(path) as stream:
+        return stream.read()
 
 
 def runtime_data_digest(root: Path) -> str:
@@ -211,25 +217,33 @@ def runtime_data_digest(root: Path) -> str:
     _reject_symlinked_ancestors(source)
     if source.is_symlink() or not source.is_dir():
         raise ValueError("runtime data root must be a real directory")
-    entries: list[tuple[str, bytes]] = []
+    entries: list[str] = []
     for current, directories, files in os.walk(source, followlinks=False):
         current_path = Path(current)
         for name in (*directories, *files):
             path = current_path / name
-            info = path.lstat()
-            if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            mode = path.lstat().st_mode
+            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
                 raise ValueError(f"runtime data contains an unsupported entry: {path}")
-        for name in files:
-            path = current_path / name
-            relative = path.relative_to(source).as_posix()
-            entries.append((relative, _read_regular_file(path)))
+        entries.extend((current_path / name).relative_to(source).as_posix() for name in files)
     digest = hashlib.sha256()
-    for relative, content in sorted(entries):
+    for relative in sorted(entries):
         name = relative.encode("utf-8")
         digest.update(len(name).to_bytes(8, "big"))
         digest.update(name)
-        digest.update(len(content).to_bytes(8, "big"))
-        digest.update(content)
+        path = source / relative
+        with _open_regular_file(path) as stream:
+            size = os.fstat(stream.fileno()).st_size
+            digest.update(size.to_bytes(8, "big"))
+            remaining = size
+            while remaining:
+                chunk = stream.read(min(remaining, 1024 * 1024))
+                if not chunk:
+                    raise ValueError(f"release file changed size while hashing: {path}")
+                digest.update(chunk)
+                remaining -= len(chunk)
+            if stream.read(1):
+                raise ValueError(f"release file changed size while hashing: {path}")
     return digest.hexdigest()
 
 
@@ -240,13 +254,17 @@ def _copy_runtime_data(source: Path, destination: Path) -> None:
         target = destination / relative
         for name in (*directories, *files):
             path = Path(current) / name
-            info = path.lstat()
-            if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            mode = path.lstat().st_mode
+            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
                 raise ValueError(f"runtime data contains an unsupported entry: {path}")
         for name in directories:
             (target / name).mkdir()
         for name in files:
-            (target / name).write_bytes(_read_regular_file(Path(current) / name))
+            with (
+                _open_regular_file(Path(current) / name) as src,
+                (target / name).open("xb") as dst,
+            ):
+                shutil.copyfileobj(src, dst, length=1024 * 1024)
 
 
 def _same_published_release(destination: Path, payload: bytes, digest: str) -> bool:

@@ -54,7 +54,11 @@ def load_model(stage, spec, root: Path) -> Model:
         paths[name], hashes[name] = str(path.resolve()), digest.hexdigest()
     module, name = factory.split(":")
     try:
-        implementation = getattr(importlib.import_module(module), name)(options=dict(options), assets=dict(paths))
+        constructor = getattr(importlib.import_module(module), name)
+        kwargs = dict(options=dict(options), assets=dict(paths))
+        if getattr(constructor, "accepts_verified_asset_hashes", False):
+            kwargs["verified_asset_hashes"] = dict(hashes)
+        implementation = constructor(**kwargs)
     except Exception as exc:
         raise RuntimeError(f"{stage} model factory {factory} could not load: {exc}") from exc
     api_version = getattr(implementation, "api_version", None)

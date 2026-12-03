@@ -1,31 +1,26 @@
-"""Virtual arm rates matching the configured Dynamixel profile convention."""
-
-from __future__ import annotations
-
+"""Apply Robot's software slew ceiling and Dynamixel position profile."""
 import math
 
-import elesim_protocol.messages as proto
+from elesim_protocol.arm_speed import motor_speed_limits
+
+# A Profile Velocity register unit is 0.229 rev/min, or 1.374 motor degrees/s.
+MOTOR_DEG_S_PER_UNIT = 0.229 * 6.0
 
 
-PROFILE_VELOCITY_UNIT_DEG_S = 0.229 * 6.0
-ROLL_PROFILE_VELOCITY = 240
-BEND_PROFILE_VELOCITY = 60
-
-
-def estimate_ideal_sim_rates(mapping: proto.SimMappingConfig) -> tuple[float, float]:
-    roll_u_per_s = ROLL_PROFILE_VELOCITY * PROFILE_VELOCITY_UNIT_DEG_S
-    bend_u_per_s = BEND_PROFILE_VELOCITY * PROFILE_VELOCITY_UNIT_DEG_S
-    roll_rad_per_u = (mapping.roll_q_max_rad - mapping.roll_q_min_rad) / max(
-        1e-9, mapping.roll_u_max - mapping.roll_u_min
-    )
-    bend1_rad_per_u = (mapping.seg1_q_max_rad - mapping.seg1_q_min_rad) / max(
-        1e-9, mapping.seg_u_max - mapping.seg_u_min
-    )
-    bend2_rad_per_u = (mapping.seg2_q_max_rad - mapping.seg2_q_min_rad) / max(
-        1e-9, mapping.seg_u_max - mapping.seg_u_min
-    )
-    roll_rate = abs(roll_u_per_s * roll_rad_per_u)
-    bend_rate = min(abs(bend_u_per_s * bend1_rad_per_u), abs(bend_u_per_s * bend2_rad_per_u))
-    if not math.isfinite(roll_rate) or not math.isfinite(bend_rate):
-        raise ValueError("arm mapping produced non-finite rates")
-    return float(roll_rate), float(bend_rate)
+def command_rates(params, mapping) -> tuple[float, ...]:
+    software_caps = (params.max_linear_m_s, params.max_roll_rad_s,
+                     params.max_bend_rad_s, params.max_bend_rad_s)
+    profile_units = (params.profile_vel_linear, params.profile_vel_roll,
+                     params.profile_vel_seg1, params.profile_vel_seg2)
+    sim_caps = (math.inf, params.roll_rate, params.bend_rate, params.bend_rate)
+    rates = []
+    for joint_cap, motor_cap, units, sim_cap in zip(
+        software_caps, motor_speed_limits(params, mapping), profile_units, sim_caps
+    ):
+        if type(units) is not int or units <= 0 or not sim_cap > 0:
+            raise ValueError("arm profile velocities and command rate caps must be positive")
+        # Same register rounding and lower bound as ArmController::torque_on.
+        max_units = max(1, math.floor(motor_cap / MOTOR_DEG_S_PER_UNIT))
+        motor_deg_s = min(units, max_units) * MOTOR_DEG_S_PER_UNIT
+        rates.append(min(joint_cap, sim_cap, motor_deg_s * joint_cap / motor_cap))
+    return tuple(rates)

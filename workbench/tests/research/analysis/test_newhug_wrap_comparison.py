@@ -9,12 +9,12 @@ from workbench.research.analysis.newhug_wrap_comparison import load_task, tangen
 
 def test_task_uses_current_mount_and_physical_rail_instead_of_old_training_range():
     task = load_task()
-    np.testing.assert_allclose(task.neutral_hinge_xyz_m, [.343, 0., .562], atol=1e-12)
+    np.testing.assert_allclose(task.neutral_hinge_xyz_m, [.356, 0., .510], atol=1e-12)
     assert task.radius_m == pytest.approx(.05)
     np.testing.assert_allclose(task.object_xyz_m, [.368, .16, .55])
-    np.testing.assert_allclose(task.linear_limits_m, [-260/1500, 0.])
-    np.testing.assert_allclose(task.centre(0), [-.16, .025])
-    np.testing.assert_allclose(task.centre(task.linear_limits_m[0]), [-.16, .1983333333333333])
+    np.testing.assert_allclose(task.linear_limits_m, [-260/2000, 0.])
+    np.testing.assert_allclose(task.centre(0), [-.16, .012])
+    np.testing.assert_allclose(task.centre(task.linear_limits_m[0]), [-.16, .142])
     assert task.coupled_cap_rad == pytest.approx(1.0647)
 
 

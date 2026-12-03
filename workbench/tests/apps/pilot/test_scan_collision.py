@@ -34,10 +34,9 @@ def test_view_arrival_reserves_room_for_the_next_normal_certificate():
     arm=ArmSelfCollision(root,joint_uncertainty=uncertainty)
     normal=ScanCollision(arm,np.eye(4))
     reserve=ScanCollision(arm,np.eye(4),reserve_tracking=True)
-    # Exact cached goal and measured arrival from installed run-29. Only
-    # 21.7% of the allowed error was enough to leave the reusable safe set.
-    target=np.array([-.15923274993748118,.21265288828715612,-.13868058463209948,.581926593530298])
-    measured=np.array([-.1591443568468094,.21238024532794952,-.13543402254581452,.5818884134292602])
+    # An in-range arrival perturbation can still leave the reusable safe set.
+    target=np.array([-.121519289,.933768349,-.554476656,.577216167])
+    measured=np.array([-.121721220,.931523087,-.564507819,.564787768])
     assert np.all(abs(target-measured)<uncertainty)
     assert normal.configuration_free(target)
     assert not normal.configuration_free(measured)
@@ -69,10 +68,12 @@ def test_reserved_view_does_not_reject_an_inconclusive_coarse_lower_bound():
     from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
     root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
     arm=ArmSelfCollision(root,joint_uncertainty=[.001,.015,.015,.015])
-    q=np.array([-.1582575233612705,-.42431923472756927,-.2726784451990047,.6163509940799397])
+    q=np.array([-.01995679,.70105778,-.50421117,.01301177])
     assert arm.configuration_free(q)  # Populate the ordinary broad-phase cache.
+    assert not arm.configuration_free(q,uncertainty_scale=2.)
     safety=ScanCollision(arm,np.eye(4),reserve_tracking=True)
-    assert safety.configuration_free(q)
+    assert not safety.floor_endpoint(q)['accepted']
+    assert safety.floor_endpoint(q,refine=True)['accepted']
     assert arm.configuration_free(q)
 
 

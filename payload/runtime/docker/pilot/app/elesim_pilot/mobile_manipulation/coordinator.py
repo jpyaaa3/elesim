@@ -95,7 +95,8 @@ class Coordinator:
             elif result.get('visible'):
                 if phase=='acquire':self._begin_observation()
                 elif phase=='post_scan_acquire':self._begin('plan_grasp',set())
-                else:self._begin('check_grasp',set())
+                else:self._begin('check_grasp',set(), original=self.grasp,
+                                 previous_body=self.previous_trim_body, trims=self.local_trims)
             elif phase=='reacquire':
                 self.reobservations+=1
                 if self.reobservations>self.s.max_reobservations:raise RuntimeError('final_target_reacquisition_failed')
@@ -132,10 +133,29 @@ class Coordinator:
             if result.get('needs_mapping'):
                 self._request_mapping('post_scan_acquire')
             else:
+                self.local_trims=0;self.previous_trim_body=None
                 self.grasp=result['goal'];self._begin('transport',{'arm'},purpose='grasp')
-        elif phase=='move_grasp':self._begin('reacquire',{'arm'})
+        elif phase=='move_grasp':
+            if result.get('replan_transport'):
+                self.corrections += 1
+                if self.corrections > self.s.max_corrections:
+                    raise RuntimeError('transport recovery budget exhausted')
+                self._begin('post_scan_acquire', {'arm'})
+            else:
+                self._begin('reacquire',{'arm'})
         elif phase=='check_grasp':
             if result['accepted']:self._begin('hug',{'arm'},prepared=result.get('prepared'))
+            elif result.get('trim_goal') is not None:
+                self.local_trims+=1
+                self.previous_trim_body=result['measured_body']
+                self._begin('move_grasp',{'arm','base'},goal=result['trim_goal'])
+            elif result.get('reason') == 'target_expired':
+                self.reobservations += 1
+                if self.reobservations > self.s.max_reobservations:
+                    raise RuntimeError('final_target_reacquisition_failed')
+                self._begin('reacquire', {'arm'})
+            elif result.get('reason') == 'arm_outside_home':
+                raise RuntimeError('grasp handoff outside measured Home tolerance')
             else:
                 self.corrections+=1
                 if self.corrections>self.s.max_corrections:raise RuntimeError('grasp_localization_uncertain')
@@ -158,7 +178,8 @@ class Coordinator:
         try:
             if self.route!=self.ports.route() or self.context!=self.ports.context():raise RuntimeError('mobile route/scene changed')
             if self.clock()-self.started>self.s.total_timeout_s:raise RuntimeError('mobile task timeout')
-            self.ports.guard()
+            if self.ports.guard() is False:
+                return
             self.ownership.require(self.grant,self.route,'arm')
             result=self.ports.poll(self.current)
             if result is None:return

@@ -107,6 +107,8 @@ def _solve(
         solutions = reference.solve_target(
             target,
             _reference_settings(settings, time_limit_s=time_limit_s),
+            length_range=(settings.section_length_m - settings.section_length_tolerance_m,
+                          settings.section_length_m + settings.section_length_tolerance_m),
         )
     except reference.DesignError as exc:
         raise HugGeometryError(str(exc)) from exc

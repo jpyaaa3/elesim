@@ -39,8 +39,8 @@ DEFAULT_APP_CONFIG = "payload/config/sim/config.yaml"
 #: ``home_controls`` and ``extend_arm_controls`` are the two buttons on the
 #: 4-DoF control panel.
 UI_PRESETS: dict[str, dict[str, float]] = {
-    "home": {"u_linear": 180.0, "u_roll": 180.0, "u_s1": 10.0, "u_s2": 10.0},
-    "extend_arm": {"u_linear": 15.0, "u_roll": 180.0, "u_s1": 180.0, "u_s2": 180.0},
+    "home": {"u_linear": 240.0, "u_roll": 180.0, "u_s1": 10.0, "u_s2": 10.0},
+    "extend_arm": {"u_linear": 20.0, "u_roll": 180.0, "u_s1": 180.0, "u_s2": 180.0},
 }
 
 

@@ -11,7 +11,7 @@ from workbench.research.experiments.hug_pipeline.linear import (
 from workbench.research.experiments.hug_pipeline.policy import NumpyPolicy,OBSERVATIONS,ACTIONS
 
 
-def meters(motor_deg):return -np.asarray(motor_deg,dtype=float)/1500
+def meters(motor_deg):return -np.asarray(motor_deg,dtype=float)/2000
 
 
 class LinearContractTests(unittest.TestCase):
@@ -24,17 +24,17 @@ class LinearContractTests(unittest.TestCase):
         def tick():return h.update(np.array([.03]),np.array([False]),np.ones((1,2)),q,
                                    np.array([False]),np.zeros((1,3)))
         for _ in range(300):self.assertFalse(tick()[0])
-        q[0,0]=meters(4);self.assertFalse(tick()[0]);self.assertEqual(h.count[0],0)
+        q[0,0]=meters(5);self.assertFalse(tick()[0]);self.assertEqual(h.count[0],0)
         q[0,0]=0
         for _ in range(499):self.assertFalse(tick()[0])
         self.assertTrue(tick()[0])
-        owner.mapper.waypoint[0,0]=meters(4)
+        owner.mapper.waypoint[0,0]=meters(5)
         self.assertFalse(tick()[0]);self.assertEqual(h.count[0],0)
 
     def test_budget_breach_cannot_earn_success_or_repeat_terminal_penalty(self):
         from workbench.research.experiments.hug_c.configure import DEFAULTS
         from workbench.research.experiments.hug_c.rewards import RewardLedger
-        b=LinearBudget(1);b.reset([0],meters([0]));b.advance(meters([21]))
+        b=LinearBudget(1);b.reset([0],meters([0]));b.advance(meters([28]))
         ledger=RewardLedger(1,dict(DEFAULTS));q=np.array([[0.,0.,-.2,-.3]])
         ledger.reset([0],q,q[0])
         args=dict(confirmed_grasp=np.array([True]),lift_fraction=np.ones(1),hold_fraction=np.ones(1),
@@ -48,42 +48,42 @@ class LinearContractTests(unittest.TestCase):
         self.assertEqual(reward[0],0);self.assertEqual(terms['fault'][0],0)
 
     def test_home_and_curriculum_debits_include_only_minimum_home_distance(self):
-        b=LinearBudget(5);b.reset(np.arange(5),meters([180,90,0,190,170]))
-        np.testing.assert_allclose(b.spent,[0,90,180,10,10])
-        np.testing.assert_allclose(b.remaining(),[200,110,20,190,190])
+        b=LinearBudget(5);b.reset(np.arange(5),meters([240,120,0,252,228]))
+        np.testing.assert_allclose(b.spent,[0,120,240,12,12])
+        np.testing.assert_allclose(b.remaining(),800/3-np.array([0,120,240,12,12]))
         np.testing.assert_allclose(motor_position(meters([0,180,260])),[0,180,260])
 
     def test_cumulative_roundtrip_cannot_cancel_or_recover_a_breach(self):
-        b=LinearBudget(1);b.reset([0],meters([180]))
-        for q in [0,10,0]:b.advance(meters([q]))
-        self.assertAlmostEqual(b.spent[0],200);self.assertFalse(b.exceeded[0])
+        b=LinearBudget(1);b.reset([0],meters([240]))
+        for q in [0,40/3,0]:b.advance(meters([q]))
+        self.assertAlmostEqual(b.spent[0],800/3);self.assertFalse(b.exceeded[0])
         b.advance(meters([.01]));self.assertTrue(b.exceeded[0])
         b.advance(meters([0]));self.assertTrue(b.exceeded[0]);self.assertEqual(b.remaining()[0],0)
 
     def test_midway_start_cannot_receive_a_fresh_200_degree_budget(self):
         b=LinearBudget(1);b.reset([0],meters([0]))
-        b.advance(meters([11]));b.advance(meters([0]))
-        self.assertAlmostEqual(b.spent[0],202);self.assertTrue(b.exceeded[0])
+        b.advance(meters([15]));b.advance(meters([0]))
+        self.assertAlmostEqual(b.spent[0],270);self.assertTrue(b.exceeded[0])
 
     def test_partial_reset_preserves_other_lanes_and_replaces_previous_command(self):
-        b=LinearBudget(4);b.reset(np.arange(4),meters([180]*4));b.advance(meters([170]*4))
-        b.reset([1,3],meters([0,90]));b.advance(meters([170,0,170,90]))
-        np.testing.assert_allclose(b.spent,[10,180,10,90])
+        b=LinearBudget(4);b.reset(np.arange(4),meters([240]*4));b.advance(meters([225]*4))
+        b.reset([1,3],meters([0,120]));b.advance(meters([225,0,225,120]))
+        np.testing.assert_allclose(b.spent,[15,240,15,120])
 
     def test_endpoint_requires_both_feedback_and_command(self):
-        actual=meters([0,3,3.1,0,-4]);cmd=meters([0,0,0,4,0])
+        actual=meters([0,4,4.1,0,-5]);cmd=meters([0,0,0,5,0])
         np.testing.assert_array_equal(at_target(actual,cmd),[True,True,False,False,False])
 
     def test_infeasible_teacher_bins_are_rejected(self):
-        validate_resets(meters([0,90,180,190]))
-        with self.assertRaisesRegex(ValueError,'cannot reach'):validate_resets(meters([190.1]))
+        validate_resets(meters([0,120,240,253]))
+        with self.assertRaisesRegex(ValueError,'cannot reach'):validate_resets(meters([254]))
 
     def test_trajectory_gate_checks_total_travel_and_final_position(self):
-        c=np.zeros((4,4));c[:,0]=meters([180,0,10,0])
-        self.assertAlmostEqual(check_trajectory(c),200)
-        c[:,0]=meters([180,0,11,0])
+        c=np.zeros((4,4));c[:,0]=meters([240,0,40/3,0])
+        self.assertAlmostEqual(check_trajectory(c),800/3)
+        c[:,0]=meters([240,0,15,0])
         with self.assertRaisesRegex(ValueError,'cumulative'):check_trajectory(c)
-        c[:,0]=meters([180,120,60,4])
+        c[:,0]=meters([240,120,60,5])
         with self.assertRaisesRegex(ValueError,'Final linear'):check_trajectory(c)
 
     def test_legacy_successful_paths_fail_new_linear_contract(self):

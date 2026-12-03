@@ -8,6 +8,7 @@ import hashlib
 import json
 import subprocess
 import numpy as np
+from elesim_protocol.hug_linear import TRAVEL_BUDGET_M
 from elesim_protocol.scene_artifact import SceneArtifact
 
 
@@ -25,7 +26,11 @@ def fit_cylinder(vertices):
         midpoint=(p[:,:2].min(0)+p[:,:2].max(0))/2
         side=p[np.linalg.norm(p[:,:2]-midpoint,axis=1)>.01]
     if len(side)<24:raise ValueError('Insufficient cylinder side vertices')
-    xy=side[:,:2];a=np.column_stack((2*xy,np.ones(len(xy))))
+    # The condition test measures angular coverage independently of the
+    # translation from the observed cylinder to the world origin.
+    origin=side[:,:2].mean(axis=0)
+    xy=side[:,:2]-origin
+    a=np.column_stack((2*xy,np.ones(len(xy))))
     if np.linalg.cond(a)>1e5:raise ValueError('Insufficient cylinder surface coverage')
     cx,cy,k=np.linalg.lstsq(a,np.sum(xy*xy,axis=1),rcond=None)[0]
     radius=np.sqrt(max(0,k+cx*cx+cy*cy));radial=np.linalg.norm(xy-[cx,cy],axis=1)
@@ -34,7 +39,7 @@ def fit_cylinder(vertices):
         raise ValueError('Reconstruction is not a supported 100 mm cylinder (2 mm residual / diameter tolerance)')
     angles=np.sort(np.arctan2(xy[:,1]-cy,xy[:,0]-cx));gaps=np.diff(np.r_[angles,angles[0]+2*np.pi])
     if 2*np.pi-max(gaps)<np.pi/2:raise ValueError('Cylinder fit needs at least 90 degrees of observed surface')
-    return dict(center_world_m=[float(cx),float(cy),float((low+high)/2)],
+    return dict(center_world_m=[float(origin[0]+cx),float(origin[1]+cy),float((low+high)/2)],
                 diameter_mm=float(radius*2000),height_m=float(high-low),residual_m=residual)
 
 
@@ -68,7 +73,7 @@ class HugModel:
         if (np.any(self.paths<np.asarray(m['lower'])-1e-7) or np.any(self.paths>np.asarray(m['upper'])+1e-7)
                 or np.any(abs(np.diff(self.paths,axis=1))>np.asarray(m['max_step'])+1e-6)):
             raise ValueError('Anchor path exceeds position / slew limits')
-        if np.any(abs(np.diff(self.paths[:,:,0],axis=1)).sum(1)*1500>200+1e-5):
+        if np.any(abs(np.diff(self.paths[:,:,0],axis=1)).sum(1)>TRAVEL_BUDGET_M+1e-9):
             raise ValueError('Anchor exceeds linear travel budget')
 
     def validate_robot(self, planning_urdf):
@@ -83,6 +88,8 @@ class HugModel:
             return isinstance(actual,dict) and all(
                 check(v,actual.get(k)) if isinstance(v,dict) else actual.get(k)==v
                 for k,v in wanted.items())
+        if profile.get('arm_control_mode') == 'ideal' and self.meta.get('allow_ideal_arm') is True:
+            required = dict(required, arm_control_mode='ideal')
         if not check(required,profile):raise ValueError('Sim physics differ from the hug model contract')
 
     def _kernel(self, payload, body):

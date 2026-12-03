@@ -200,19 +200,28 @@ class YoloDetector:
             device=self._device,
         )
 
-    def _detections_from_result(self, result: Any, *, h: int, w: int) -> list[DetectionResult]:
+    def iter_detections(self, color_bgr: np.ndarray, *, target_label: str = ""):
+        results = self._predict_raw(color_bgr)
+        if not results:
+            return
+        result = results[0]
+        h, w = color_bgr.shape[:2]
+        target_label = target_label.strip().lower()
         names = result.names or {}
         boxes = result.boxes
         if boxes is None or len(boxes) == 0:
-            return []
-        out: list[DetectionResult] = []
-        for i in range(len(boxes)):
-            cls_id = int(boxes.cls[i].item())
+            return
+        # Ultralytics also permits an optional track ID before [confidence, class].
+        raw = boxes.data
+        rows = raw.detach().cpu().numpy() if hasattr(raw, "detach") else np.asarray(raw)
+        for i in np.argsort(-rows[:, -2], kind="stable"):
+            row = rows[i]
+            cls_id = int(row[-1])
             label = str(names.get(cls_id, str(cls_id)))
-            conf = float(boxes.conf[i].item())
-            if conf < self._conf:
+            conf = float(row[-2])
+            if conf < self._conf or (target_label and label.strip().lower() != target_label):
                 continue
-            x1, y1, x2, y2 = boxes.xyxy[i].tolist()
+            x1, y1, x2, y2 = row[:4]
             bbox = (max(0, int(x1)), max(0, int(y1)), min(w - 1, int(x2)), min(h - 1, int(y2)))
             if bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:
                 continue
@@ -222,24 +231,10 @@ class YoloDetector:
                 mask = _bbox_mask(h, w, bbox)
             if int(np.count_nonzero(mask)) < self._min_area:
                 continue
-            out.append(DetectionResult(mask=mask, bbox_xyxy=bbox, label=label, confidence=conf, mask_kind=mask_kind))
-        out.sort(key=lambda d: float(d.confidence), reverse=True)
-        return out
+            yield DetectionResult(mask=mask, bbox_xyxy=bbox, label=label, confidence=conf, mask_kind=mask_kind)
 
     def list_detections(self, color_bgr: np.ndarray) -> list[DetectionResult]:
-        h, w = color_bgr.shape[:2]
-        results = self._predict_raw(color_bgr)
-        if not results:
-            return []
-        return self._detections_from_result(results[0], h=h, w=w)
+        return list(self.iter_detections(color_bgr))
 
     def detect(self, color_bgr: np.ndarray) -> DetectionResult | None:
-        dets = self.list_detections(color_bgr)
-        if not dets:
-            return None
-        if not self._target_label:
-            return dets[0]
-        matches = [d for d in dets if d.label.strip().lower() == self._target_label]
-        if not matches:
-            return None
-        return max(matches, key=lambda d: float(d.confidence))
+        return next(self.iter_detections(color_bgr, target_label=self._target_label), None)

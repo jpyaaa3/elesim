@@ -49,6 +49,50 @@ class NumpyPolicy:
         return x
 
 
+class RolloutActor:
+    """Run a recorded evaluation with the same actor and the same NPZ samples."""
+
+    def __init__(self, policy, device, num_envs):
+        import torch
+        self.policy = policy
+        self.device = torch.device(device)
+        self.layers = []
+        # Single-lane and nonstandard archives keep their original NumPy arithmetic.
+        arrays = [policy.mean, policy.std, *(v for layer in policy.layers for v in layer)]
+        if (num_envs > 1
+                and all(a.dtype == np.float32 for a in arrays)
+                and torch.get_float32_matmul_precision() == 'highest'):
+            self.mean = torch.as_tensor(policy.mean, device=self.device)
+            self.scale = torch.as_tensor(policy.std + policy.eps, device=self.device)
+            self.layers = [(torch.as_tensor(w, device=self.device), torch.as_tensor(b, device=self.device))
+                           for w, b in policy.layers]
+
+    def step(self, observation, active):
+        import torch
+        # These are the pre-step samples saved to rollout.npz. The environment
+        # may update CPU tensors in place as soon as its next step starts.
+        obs = observation.detach().to("cpu", copy=True).numpy()
+        valid = active.detach().to("cpu", copy=True).numpy()
+        if self.layers:
+            if obs.ndim != 2 or obs.shape[1] != len(OBSERVATIONS) or not np.isfinite(obs).all():
+                raise ValueError('Expected finite C-hug actor observations')
+            x = (observation.to(torch.float32) - self.mean) / self.scale
+            for i, (w, b) in enumerate(self.layers):
+                x = torch.nn.functional.linear(x, w, b)
+                if i + 1 < len(self.layers):
+                    x = torch.nn.functional.elu(x)
+            saved = x.detach().cpu().numpy()
+            if not np.isfinite(saved).all():
+                raise ValueError('Nonfinite policy output')
+            saved[~valid] = 0
+            action = x.masked_fill(~active[:, None], 0)
+        else:
+            saved = self.policy(obs).astype(np.float32, copy=False)
+            saved[~valid] = 0
+            action = torch.tensor(saved, device=self.device)
+        return action, obs, saved, valid
+
+
 def export_policy(policy, path, metadata):
     """Export pinned rsl_rl ELU MLP; compare NumPy with Torch before publication."""
     import torch

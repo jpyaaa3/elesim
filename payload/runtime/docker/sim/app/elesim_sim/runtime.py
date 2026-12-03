@@ -13,7 +13,7 @@ import time
 import threading
 from dataclasses import dataclass, field, replace
 from functools import cached_property
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 import xml.etree.ElementTree as ET
 from elesim_sim.shutdown import graceful_sigterm
 
@@ -35,6 +35,7 @@ from genesis.utils import geom as gs_geom
 
 import elesim_protocol.messages as proto
 from elesim_sim.config import (
+    ArmMappingConfig,
     Go2LocomotionConfig,
     JointLimit,
     SimConfig,
@@ -50,7 +51,8 @@ from elesim_sim.robot.go2.locomotion.kinematics import (
     GO2_STAND_Q,
     Go2KinematicsModel,
 )
-from elesim_sim.robot.arm.rates import estimate_ideal_sim_rates
+from elesim_sim.config.defaults import build_mapping_config
+from elesim_sim.robot.arm.rates import command_rates
 from elesim_sim.core.runtime_urdf import select_runtime_urdf
 from elesim_protocol.tracing import configure_tracing, shutdown_tracing, span
 from elesim_sim.media import FrameDispatchWorker
@@ -146,6 +148,7 @@ class PerfLogger:
         "tip_readback",
         "feedback",
         "physics",
+        "observer_pre",
         "camera",
         "pacing",
         "status",
@@ -229,6 +232,17 @@ class PerfLogger:
         "go2_mpc_torque_max_ms",
         "go2_metrics_avg_ms",
         "go2_metrics_max_ms",
+    )
+
+    # Nested elapsed times share their parent's wall time. Counts permit
+    # converting a per-capture average to its contribution per physics step.
+    _SCENE_DETAIL_NAMES = (
+        "observer_snapshot", "hand_eye_snapshot", "standing_or_walk_control",
+        "genesis_step", "contact_capture",
+    )
+    _FIELDS += ("observer_pre_avg_ms", "observer_pre_max_ms") + tuple(
+        f"{name}_{suffix}" for name in _SCENE_DETAIL_NAMES
+        for suffix in ("avg_ms", "max_ms", "events")
     )
 
     def __init__(self, *, enabled: bool, interval_s: float = 2.0, log_path: str = "") -> None:
@@ -351,12 +365,14 @@ class PerfLogger:
             f"skipped={self._skipped_steps}",
             f"cpu={process_cpu_pct:.1f}%",
         ]
-        for name in (*self._BASE_NAMES, *self._CAMERA_DETAIL_NAMES, *self._GO2_DETAIL_NAMES):
+        for name in (*self._BASE_NAMES, *self._CAMERA_DETAIL_NAMES, *self._GO2_DETAIL_NAMES, *self._SCENE_DETAIL_NAMES):
             event_count = max(1, self._events.get(name, 0))
             avg_ms = 1000.0 * self._sum.get(name, 0.0) / event_count
             max_ms = 1000.0 * self._max.get(name, 0.0)
             row[f"{name}_avg_ms"] = avg_ms
             row[f"{name}_max_ms"] = max_ms
+            if name in self._SCENE_DETAIL_NAMES:
+                row[f"{name}_events"] = self._events.get(name, 0)
             if name not in self._sum:
                 continue
             parts.append(f"{name}={avg_ms:.2f}/{max_ms:.2f}ms[n={event_count}]")
@@ -442,6 +458,9 @@ class Go2Locomotion:
         self._posture_hold: str = ""
         self._posture_transition: Optional[_Go2PostureTransition] = None
         self._obstacles_avoid_enabled: bool = False
+        self._flat_cts = None
+        self._control_dt = dt
+        self._configured_flat_cts = bool(getattr(config, "flat_cts_policy_path", ""))
         self._controller = None
         if self._mirror:
             self._last_mirror_pos: Optional[tuple[float, float, float]] = None
@@ -519,12 +538,29 @@ class Go2Locomotion:
             )
         else:
             self._controller = RaibertTrotController(entity, dt=float(dt), config=config)
+        if self._configured_flat_cts:
+            self.enable_flat_cts(config.flat_cts_policy_path)
+            self.allow_flat_travel(True)
         # The controller has just installed its initial leg pose.  Seed the
         # renderer mirror once; subsequent camera submissions never perform a
         # Genesis readback.
         self._camera_leg_q = self._read_leg_q()
 
+    def enable_flat_cts(self, path):
+        """Install the optional actor. The caller must explicitly authorize flat travel."""
+        from elesim_sim.robot.go2.flat_cts import FlatCts
+        if self._mirror or not hasattr(self._controller, 'resume_from_external_gait'):
+            raise ValueError('flat CTS requires local PyMPC')
+        self._flat_cts = FlatCts(path, self._control_dt)
+
+    def allow_flat_travel(self, allowed):
+        if self._flat_cts is None:
+            raise RuntimeError('flat CTS was not loaded')
+        self._flat_cts.enabled = bool(allowed)
+
     def rebind_entity(self, entity, arm_entity) -> None:
+        if self._flat_cts is not None:
+            self._flat_cts.clear()
         from elesim_sim.robot.go2.mpc.rebind import rebind_controller
 
         kin = Go2KinematicsModel.from_entity(entity)
@@ -533,6 +569,11 @@ class Go2Locomotion:
         self._entity, self._kin = entity, kin
         if self._controller is not None:
             rebind_controller(self._controller, entity, arm_entity)
+            if cts is not None:
+                cts.clear()
+                if was_external:
+                    self._controller.resume_from_external_gait()
+                    cts.landing = True
         elif self._mirror:
             self._last_mirror_pos = self._last_mirror_rpy = self._last_mirror_leg_q = None
         self._camera_root_pos = self._read_entity_pos()
@@ -637,6 +678,8 @@ class Go2Locomotion:
             self._controller.set_command(Go2Command())
 
     def _reset_controller_for_posture(self) -> None:
+        if getattr(self, '_flat_cts', None) is not None:
+            self._flat_cts.clear()
         self._zero_controller_command()
         if self._controller is not None and hasattr(self._controller, "reset"):
             self._controller.reset()
@@ -840,6 +883,8 @@ class Go2Locomotion:
 
     @property
     def locomotion_stage(self) -> str:
+        if getattr(self, '_flat_cts', None) is not None and self._flat_cts.active:
+            return 'walk'
         return str(getattr(self._controller, 'locomotion_stage', 'unknown'))
 
     def set_command_source(self, source: str) -> None:
@@ -854,7 +899,8 @@ class Go2Locomotion:
 
     def refresh_camera_feedback(self, position, quat_wxyz) -> None:
         """Reuse bounded telemetry readbacks while MPC kinematics are idle."""
-        if getattr(self._controller, "_torque_mode_active", True):
+        cts = getattr(self, "_flat_cts", None)
+        if not (cts and cts.active) and getattr(self._controller, "_torque_mode_active", True):
             return
         self._camera_root_pos = np.asarray(position, dtype=float).reshape(3).copy()
         self._camera_root_quat = self._normalized_quat(np.asarray(quat_wxyz, dtype=float))
@@ -867,7 +913,8 @@ class Go2Locomotion:
             name: float(value)
             for name, value in zip(GO2_LEG_JOINTS, self._camera_leg_q)
         }
-        controller = self._controller
+        cts = getattr(self, "_flat_cts", None)
+        controller = None if cts and cts.active else self._controller
         bridge = getattr(controller, "_bridge", None)
         pin_q = getattr(bridge, "last_q", None)
         if pin_q is not None and getattr(controller, "_torque_mode_active", True):
@@ -909,6 +956,9 @@ class Go2Locomotion:
         )
 
     def reset_locomotion(self) -> None:
+        if getattr(self, '_flat_cts', None) is not None:
+            self._flat_cts.clear()
+            self.allow_flat_travel(self._configured_flat_cts)
         self._posture_hold = ""
         self._posture_transition = None
         if self._controller is not None and hasattr(self._controller, "reset"):
@@ -932,6 +982,8 @@ class Go2Locomotion:
         if self._posture_transition is not None:
             self._zero_controller_command()
             return
+        if getattr(self, '_flat_cts', None) is not None:
+            self._flat_cts.command = np.array([vx, vy, wz], dtype=float)
         self._controller.set_command(Go2Command(vx=float(vx), vy=float(vy), yaw_rate=float(wz)))
 
     def step(self) -> None:
@@ -945,6 +997,9 @@ class Go2Locomotion:
         if self._controller is not None and hasattr(self._controller, "set_arm_q"):
             self._controller.set_arm_q(self._arm_q)
         if self._controller is not None:
+            cts = getattr(self, '_flat_cts', None)
+            if cts is not None and cts.drive(self._entity, self._leg_dof_idxs, self._controller):
+                return
             self._controller.step()
 
     def capture_physics_contacts(self) -> None:
@@ -1077,6 +1132,49 @@ class JointLayout:
     fk_joint_chain: List[Dict[str, object]] = field(default_factory=list)
     no_clip_pairs: List[Tuple[str, str]] = field(default_factory=list)
     arm_link_names: List[str] = field(default_factory=list)
+    fk_manifest_joints: tuple[dict, ...] = ()
+
+    def command_fk_chain(self) -> List[Dict[str, object]]:
+        """Materialize reference FK only for command-based tip queries."""
+        if self.fk_joint_chain or not self.fk_manifest_joints:
+            return self.fk_joint_chain
+        fk_chain = []
+        for j in self.fk_manifest_joints:
+            jn = str(j.get("name", "")).strip()
+            if not jn:
+                continue
+            parent = str(j.get("parent", ""))
+            child = str(j.get("child", ""))
+            jtype = str(j.get("type", "")).strip().lower()
+            anchor = j.get("anchor_root", [0.0, 0.0, 0.0])
+            axis = j.get("axis_root", [1.0, 0.0, 0.0])
+            p_parent = self.part_pose_root.get(parent, np.array([0.0, 0.0, 0.0], dtype=float))
+            q_parent = self.part_rot_root.get(parent, np.array([0.0, 0.0, 0.0, 1.0], dtype=float))
+            q_child = self.part_rot_root.get(child, np.array([0.0, 0.0, 0.0, 1.0], dtype=float))
+            origin_parent = np.array(
+                [float(anchor[0]) - float(p_parent[0]), float(anchor[1]) - float(p_parent[1]), float(anchor[2]) - float(p_parent[2])],
+                dtype=float,
+            )
+            axis_parent = np.array([float(axis[0]), float(axis[1]), float(axis[2])], dtype=float)
+            n = float(np.linalg.norm(axis_parent))
+            if n > 1e-12:
+                axis_parent /= n
+            R_parent0 = Rot.from_quat(q_parent)
+            R_child0 = Rot.from_quat(q_child)
+            R_child_rel = (R_parent0.inv() * R_child0).as_matrix()
+            fk_chain.append(
+                {
+                    "name": jn,
+                    "type": jtype,
+                    "parent": parent,
+                    "child": child,
+                    "origin_parent": origin_parent,
+                    "axis_parent": axis_parent,
+                    "child_rot_parent": R_child_rel,
+                }
+            )
+        self.fk_joint_chain = fk_chain
+        return fk_chain
 
 
 @dataclass
@@ -1286,7 +1384,7 @@ class _SimSceneKinematicsMixin:
         model: SpawnConfig,
         q_target_full: np.ndarray,
     ) -> Optional[dict[str, tuple[np.ndarray, np.ndarray]]]:
-        if self.mover is None or not layout.fk_joint_chain:
+        if self.mover is None or not layout.command_fk_chain():
             return None
         try:
             q_vals = np.asarray(q_target_full, dtype=float).reshape(-1)
@@ -1394,6 +1492,7 @@ class SimScene(_SimSceneKinematicsMixin):
     go2: Optional[Go2Locomotion] = None
     go2_entity: object = None
     walking_metrics: object = None
+    floor_link_indices: tuple = ()
     eye_camera: object = None
     hand_eye_enabled: bool = False
     camera_publisher: object = None
@@ -1412,6 +1511,8 @@ class SimScene(_SimSceneKinematicsMixin):
     _camera_delivery_suspended: bool = False
     _staged_camera_frames: dict = field(default_factory=dict)
     _camera_delivery_lock: object = field(default_factory=threading.RLock)
+    scene_section: object = None
+    sample_solved_contacts: Callable[[], None] | None = None
     camera_timing_sink: object = None
     go2_timing_sink: object = None
     camera_gpu_convert: bool = True
@@ -1440,9 +1541,13 @@ class SimScene(_SimSceneKinematicsMixin):
     _async_frame_seen: set[str] = field(default_factory=set)
     _camera_failures: set[str] = field(default_factory=set)
     _force_instant_arm_frames: int = 0
+    _spawn_hold_q: Optional[proto.SimQ] = None
     _arm_mirror_active: bool = False
     camera_joint_names: tuple[str, ...] = ()
     camera_hand_eye_joint_names: tuple[str, ...] = ()
+    _camera_dof_indices: tuple[int, ...] = ()
+    _camera_measured_names: tuple[str, ...] = ()
+    _camera_measured_entity: Any = None
     _camera_joint_position_cache: dict[str, float] = field(default_factory=dict)
     _camera_root_pos_cache: Optional[tuple[float, float, float]] = None
     _camera_root_quat_cache: Optional[tuple[float, float, float, float]] = None
@@ -1468,6 +1573,9 @@ class SimScene(_SimSceneKinematicsMixin):
         self.camera_hand_eye_joint_names = tuple(
             spec.hand_eye_robot_joint_names or spec.robot_joint_names
         )
+        self._camera_dof_indices = ()
+        self._camera_measured_names = ()
+        self._camera_measured_entity = None
         self._camera_joint_position_cache.clear()
         self._camera_root_pos_cache = None
         self._camera_root_quat_cache = None
@@ -1599,13 +1707,13 @@ class SimScene(_SimSceneKinematicsMixin):
         """Collect render state; RGB-D deadlines require measured geometry."""
 
         entity = self.go2_entity if self.go2_entity is not None else getattr(self.mover, "entity", None)
-        if entity is not None:
+        if entity is not None and not measured:
             self._seed_camera_joint_cache(entity, self.camera_joint_names)
             self._seed_camera_joint_cache(entity, self.camera_hand_eye_joint_names)
             self._camera_root_from_entity_once(entity)
 
         mover_map_getter = getattr(self.mover, "camera_joint_position_map", None)
-        if callable(mover_map_getter):
+        if not measured and callable(mover_map_getter):
             try:
                 self._camera_joint_position_cache.update(
                     {
@@ -1619,7 +1727,7 @@ class SimScene(_SimSceneKinematicsMixin):
         root_pos = self._camera_root_pos_cache
         root_quat = self._camera_root_quat_cache
         go2_state_getter = getattr(self.go2, "camera_render_state", None)
-        if callable(go2_state_getter):
+        if not measured and callable(go2_state_getter):
             try:
                 go2_map, go2_pos, go2_quat = go2_state_getter()
                 self._camera_joint_position_cache.update(
@@ -1635,10 +1743,15 @@ class SimScene(_SimSceneKinematicsMixin):
         if measured:
             if entity is None:
                 raise RuntimeError('measured camera state needs a robot entity')
-            names=tuple(dict.fromkeys(self.camera_joint_names+self.camera_hand_eye_joint_names))
+            arm_names = (tuple(getattr(self.mover, "joint_names", ()))
+                         if entity is getattr(self.mover, "entity", None) else ())
+            names = tuple(dict.fromkeys(self.camera_joint_names + self.camera_hand_eye_joint_names + arm_names))
             if names:
-                indices=resolve_single_dof_indices(entity,names)
-                values=self._to_numpy_1d(entity.get_dofs_position(dofs_idx_local=list(indices)))
+                if entity is not self._camera_measured_entity or names != self._camera_measured_names:
+                    self._camera_dof_indices = tuple(resolve_single_dof_indices(entity, names))
+                    self._camera_measured_entity = entity
+                    self._camera_measured_names = names
+                values = self._to_numpy_1d(entity.get_dofs_position(dofs_idx_local=list(self._camera_dof_indices)))
                 if values.size!=len(names) or not np.isfinite(values).all():
                     raise RuntimeError('invalid measured camera joints')
                 self._camera_joint_position_cache.update(zip(names,map(float,values)))
@@ -1716,7 +1829,12 @@ class SimScene(_SimSceneKinematicsMixin):
         ) = self._camera_visual_state(measured=arm_q is not None)
         mock = dict(mock_snapshot or {})
         if self.mover is not None and arm_q is not None:
-            q=self.mover.measured_4dof_q()
+            if (self._camera_measured_entity is not None and
+                    getattr(self.mover, "entity", None) is self._camera_measured_entity and
+                    getattr(self.mover, "joint_names", ())):
+                q = self.mover.four_dof_q([self._camera_joint_position_cache[name] for name in self.mover.joint_names])
+            else:
+                q = self.mover.measured_4dof_q()
             arm_q=(q.linear_m,q.roll_rad,q.theta1_rad,q.theta2_rad)
         if mock.get('asset_id') == 'cylinder_100mm':
             entity = self.mock_object_entities.get('cylinder_100mm')
@@ -1876,11 +1994,11 @@ class SimScene(_SimSceneKinematicsMixin):
                 float(start_q.theta1_rad),
                 float(start_q.theta2_rad),
             )
-        if int(hold_instant_frames) > 0:
-            self._force_instant_arm_frames = int(hold_instant_frames)
+        self._spawn_hold_q = start_q
+        self._force_instant_arm_frames = int(hold_instant_frames)
         return start_q
 
-    def apply_sim_q(self, q_errmodel: proto.SimQ, *, measured: bool = False) -> Optional[np.ndarray]:
+    def apply_sim_q(self, q_errmodel: proto.SimQ, *, measured: bool = False, linear_velocity_m_s: float = 0.0, roll_velocity_rad_s: float = 0.0, timed_velocity=None) -> Optional[np.ndarray]:
         self._arm_mirror_active = bool(measured)
         if self.mover is None:
             return None
@@ -1889,42 +2007,66 @@ class SimScene(_SimSceneKinematicsMixin):
         theta1_rad = float(q_errmodel.theta1_rad)
         theta2_rad = float(q_errmodel.theta2_rad)
         if measured:
-            self.mover.set_4dof_instant(linear_m, roll_rad, theta1_rad, theta2_rad)
-        elif int(self._force_instant_arm_frames) > 0:
-            self.mover.set_4dof_instant(linear_m, roll_rad, theta1_rad, theta2_rad)
+            if self.mover.hug_servo_active:
+                self.mover.end_hug()
+            return self.mover.set_4dof_instant(linear_m, roll_rad, theta1_rad, theta2_rad)
+        if self._force_instant_arm_frames > 0 and not self.mover.hug_servo_active and q_errmodel == self._spawn_hold_q:
+            target = self.mover.set_4dof_instant(linear_m, roll_rad, theta1_rad, theta2_rad)
             self._force_instant_arm_frames -= 1
-        else:
-            self.mover.control_4dof(linear_m, roll_rad, theta1_rad, theta2_rad)
-        return self.mover.target_from_4dof(linear_m, roll_rad, theta1_rad, theta2_rad)
+            return target
+        self._force_instant_arm_frames = 0
+        return self.mover.control_4dof(linear_m, roll_rad, theta1_rad, theta2_rad,
+            linear_velocity_m_s=linear_velocity_m_s, roll_velocity_rad_s=roll_velocity_rad_s,
+            **({'timed_velocity': timed_velocity} if timed_velocity is not None else {}),
+            transport_hold=self.go2 is not None and self.go2.locomotion_stage in
+                ('to_ready', 'ready_hold', 'walk', 'to_stand'))
 
     def step(self) -> None:
+        section = self.scene_section
         if self.go2 is not None:
+            if section:
+                started = time.perf_counter()
             self.go2.step()
+            if section:
+                section("standing_or_walk_control", started)
         if self.scene is not None:
             if int(self.sim_step_count) <= 0:
                 self._sim_wall_start_s = time.perf_counter()
             mirror_go2 = self.go2 is not None and self.go2.mirror_mode
-            mirror_arm = self._arm_mirror_active and self.mover is not None
+            restore_arm = self.mover is not None and (
+                self._arm_mirror_active or getattr(self.mover, "control_mode", None) == "ideal"
+            )
             # Physics can displace both the GO2 base and the mirrored arm.
             # Restore both before either viewer refresh path takes its snapshot,
             # so displayed claw geometry uses the same measured q as Pilot FK.
-            restore_before_render = mirror_go2 or mirror_arm
+            restore_before_render = mirror_go2 or restore_arm
             refresh_on_step = bool(self.update_visualizer_on_step) and not restore_before_render
-            self.scene.step(
-                update_visualizer=refresh_on_step,
-                refresh_visualizer=refresh_on_step,
-            )
+            if section:
+                started = time.perf_counter()
+            step_options = dict(update_visualizer=refresh_on_step, refresh_visualizer=refresh_on_step)
+            if getattr(self.mover, "_ideal_step_start", None) is None:
+                self.scene.step(**step_options)
+            else:
+                self.mover.step_moving_ideal_arm(self.scene, step_options)
+            if section:
+                section("genesis_step", started)
             # Genesis 1.4.5 clears every contact (including foot forces) on a
             # kinematic arm position write. Preserve the completed solve before
             # mirror restoration or the next loop's arm command can erase it.
             if self.go2 is not None and not mirror_go2:
                 capture = getattr(self.go2, 'capture_physics_contacts', None)
                 if callable(capture):
+                    if section:
+                        started = time.perf_counter()
                     capture()
+                    if section:
+                        section("contact_capture", started)
+            if self.sample_solved_contacts is not None:
+                self.sample_solved_contacts()
             self.sim_step_count += 1
             if mirror_go2:
                 self.go2.reapply_last_mirror_pose()
-            if mirror_arm:
+            if restore_arm:
                 self.mover.reapply_last_kinematic_pose()
             if restore_before_render and self.update_visualizer_on_step:
                 self.scene.visualizer.update(force=False, auto=True)
@@ -2024,6 +2166,8 @@ class SimScene(_SimSceneKinematicsMixin):
             except Exception:
                 pass
         if self.mover is not None:
+            if self.mover.hug_servo_active:
+                self.mover.end_hug()
             self.mover.set_claw_closed(False)
         start_q = self.apply_spawn_arm_pose(cfg, hold_instant_frames=8)
         if self.go2 is not None:
@@ -2043,6 +2187,9 @@ class SimScene(_SimSceneKinematicsMixin):
         self._next_observer_camera_publish_sim_t = 0.0
         self._latest_camera_axes = None
         self._last_visualizer_update_t = 0.0
+        self._camera_dof_indices = ()
+        self._camera_measured_names = ()
+        self._camera_measured_entity = None
         self._camera_joint_position_cache.clear()
         self._camera_root_pos_cache = None
         self._camera_root_quat_cache = None
@@ -2085,11 +2232,16 @@ class SimScene(_SimSceneKinematicsMixin):
         if not due:
             return False
         if self.camera_render_worker is not None:
+            section = self.scene_section
+            if section:
+                started = time.perf_counter()
             snapshot = self._camera_state_snapshot(
                 arm_q=arm_q,
                 sim_time_s=sim_time_s,
                 mock_snapshot=self._render_mock_snapshot,
             )
+            if section:
+                section("hand_eye_snapshot", started)
             accepted = self.camera_render_worker.submit(snapshot, ("hand_eye_preview",))
             if accepted:
                 self._last_camera_publish_t = now_mono
@@ -2169,11 +2321,16 @@ class SimScene(_SimSceneKinematicsMixin):
         if not due:
             return False
         if self.camera_render_worker is not None:
+            section = self.scene_section
+            if section:
+                started = time.perf_counter()
             snapshot = self._camera_state_snapshot(
                 arm_q=None,
                 sim_time_s=sim_time_s,
                 mock_snapshot=self._render_mock_snapshot,
             )
+            if section:
+                section("observer_snapshot", started)
             accepted = self.camera_render_worker.submit(snapshot, ("observer",))
             if accepted:
                 self._last_observer_camera_publish_t = now_mono
@@ -2451,10 +2608,16 @@ class SimMover:
         bend_joint_names: Optional[List[str]] = None,
         control_mode: str = 'kinematic',
         position_gains=None,
+        mapping_cfg=None,
     ):
         self.entity = entity
-        if control_mode not in {'kinematic','position'}:raise ValueError('unknown arm control mode')
+        if control_mode not in {'ideal','kinematic','position'}:raise ValueError('unknown arm control mode')
+        self._ideal_step_start = None
+        self.default_control_mode = control_mode
         self.control_mode=control_mode
+        self._physical_limits = None
+        self._released_reference = None
+        self._handoff_first_tick = False
         self.position_gains=position_gains
         self._actuator=None
         self.p = params
@@ -2486,11 +2649,13 @@ class SimMover:
         self._bend_pos: List[int] = [self._name2pos[name] for name in self._bend_joint_names]
 
         self.bend_lim = float(limit.bend_lim_rad())
-        max_rate = np.array(
-            [float(params.bend_rate), float(params.roll_rate)] + [float(params.bend_rate)] * self.n_nodes,
-            dtype=float,
-        )
-        self._rate = RateLimiter(max_rate=max_rate)
+        if mapping_cfg is None:
+            mapping_cfg = build_mapping_config(limit, ArmMappingConfig())
+        self.command_rates = command_rates(params, mapping_cfg)
+        linear, roll, seg1, seg2 = self.command_rates
+        rates = {self._linear_joint_name: linear, self._roll_joint_name: roll}
+        rates.update({name: seg1 if i < self.n_seg else seg2 for i, name in enumerate(self._bend_joint_names)})
+        self._rate = RateLimiter([rates[name] for name in self.joint_names])
 
         try:
             raw0 = self.entity.get_dofs_position(dofs_idx_local=self.dofs_idx_local)
@@ -2520,15 +2685,77 @@ class SimMover:
                 setattr(self, attr_name, _as_single_dof_index(getattr(j, "dofs_idx_local")))
             except Exception:
                 setattr(self, attr_name, None)
+        if control_mode == 'ideal':
+            self._physical_limits = self._read_physical_limits()
         if control_mode=='position':self._configure_actuator()
         else:self._apply_claw_direct(self._claw_left_cmd, self._claw_right_cmd)
+
+    def _read_physical_limits(self):
+        limits = self.entity.get_dofs_limit(dofs_idx_local=self.dofs_idx_local)
+        return tuple(_to_numpy_1d(value).copy() for value in limits)
+
+    @property
+    def hug_servo_active(self):
+        return self.default_control_mode == 'ideal' and self.control_mode == 'position'
+
+    def begin_hug(self):
+        if self.control_mode != 'ideal':
+            return
+        measured = _to_numpy_1d(self.entity.get_dofs_position(dofs_idx_local=self._direct_dof_indices))
+        self._configure_actuator()
+        self.entity.set_dofs_limit(*self._physical_limits, dofs_idx_local=self.dofs_idx_local)
+        self._actuator.command(measured)
+        self._q_cmd = measured[:len(self.dofs_idx_local)].copy()
+        self.control_mode = 'position'
+        self._ideal_step_start = self._released_reference = None
+        self._handoff_first_tick = True
+
+    def released_on_floor(self, obj, floor_links):
+        """Inspect the last solved contacts before any direct joint write."""
+        if not floor_links:
+            return False
+        contacts = obj.get_contacts(exclude_self_contact=False, is_padded=True)
+        valid = _to_numpy_1d(contacts['valid_mask']).astype(bool)
+        sides = [_to_numpy_1d(contacts[key])[valid] for key in ('link_a', 'link_b')]
+        robot = [link.idx for link in self.entity.links]
+        if any(np.isin(side, robot).any() for side in sides):
+            return False
+        on_floor = np.isin(sides[0], floor_links) | np.isin(sides[1], floor_links)
+        force = _to_numpy_1d(contacts['force_a']).reshape(-1, 3)[valid]
+        if not np.any(on_floor & (np.linalg.norm(force, axis=1) > 1e-4)):
+            return False
+        speed = _to_numpy_1d(self.entity.get_dofs_velocity(dofs_idx_local=self._direct_dof_indices))
+        limits = np.full(len(speed), .015)
+        limits[self._linear_pos] = .001
+        limits[len(self.dofs_idx_local):] = .001
+        return (np.all(abs(speed) <= limits) and self._last_q_target is not None
+                and np.all(abs(self._q_cmd - self._last_q_target) < 1e-8))
+
+    def end_hug(self):
+        if not self.hug_servo_active:
+            return
+        values = _to_numpy_1d(self.entity.get_dofs_position(dofs_idx_local=self._direct_dof_indices))
+        q = values[:len(self.dofs_idx_local)].copy()
+        claws = iter(values[len(q):])
+        if self._claw_left_idx is not None:
+            self._claw_left_cmd = next(claws)
+        if self._claw_right_idx is not None:
+            self._claw_right_cmd = next(claws)
+        self._actuator.disable()
+        self._actuator = None
+        self.control_mode = 'ideal'
+        self._q_cmd = q
+        self._released_reference = self._last_q_target_cmd
+        self._last_q_target = None
+        self._handoff_first_tick = False
+        self.entity.set_dofs_limit(q, q, dofs_idx_local=self.dofs_idx_local)
 
     def _configure_actuator(self):
         from elesim_sim.robot.arm.actuation import PositionActuator,PositionGains
         prismatic=[self.dofs_idx_local[self._linear_pos]]
         prismatic += [i for i in (self._claw_left_idx,self._claw_right_idx) if i is not None]
         self._actuator=PositionActuator(self.entity,list(self._direct_dof_indices),prismatic,
-            self.position_gains or PositionGains())
+            self.position_gains or PositionGains(), roll_dof=self.dofs_idx_local[self.idx_roll()])
 
     def rebind_entity(self, entity) -> None:
         indices = [_as_single_dof_index(entity.get_joint(name).dofs_idx_local)
@@ -2536,6 +2763,11 @@ class SimMover:
         if indices != self.dofs_idx_local:
             raise ValueError("scene rebuild changed arm joint topology")
         self.entity = entity
+        self._released_reference = None
+        self._actuator = None
+        if self.default_control_mode == 'ideal':
+            self._physical_limits = self._read_physical_limits()
+        self._ideal_step_start = None
         if self.control_mode=='position':self._configure_actuator()
         self._q_cmd = self.get_dofs_position().copy()
         self._last_q_target = self._last_q_target_cmd = None
@@ -2584,13 +2816,13 @@ class SimMover:
         return result
 
     def current_4dof_q(self) -> proto.SimQ:
-        return self._four_dof_q(self._q_cmd)
+        return self.four_dof_q(self._q_cmd)
 
     def measured_4dof_q(self) -> proto.SimQ:
         """Actual joint positions; command cache is not measurement feedback."""
-        return self._four_dof_q(self.get_dofs_position())
+        return self.four_dof_q(self.get_dofs_position())
 
-    def _four_dof_q(self, values) -> proto.SimQ:
+    def four_dof_q(self, values) -> proto.SimQ:
         q = np.asarray(values, dtype=float).reshape(-1)
 
         def value_at(pos: Optional[int], default: float = 0.0) -> float:
@@ -2613,7 +2845,7 @@ class SimMover:
             theta2_rad=float(theta2),
         )
 
-    def _apply_all_direct(self, q_target: np.ndarray) -> None:
+    def _apply_all_direct(self, q_target: np.ndarray, *, velocity=None) -> None:
         if self._actuator is not None:self._actuator.disable()
         values = list(np.asarray(q_target, dtype=float).reshape(-1))
         for index, value in (
@@ -2627,7 +2859,7 @@ class SimMover:
         # The position write below refreshes both pose and velocity FK, so defer
         # the velocity-only refresh until that single coherent final update.
         self.entity.set_dofs_velocity(
-            self._direct_zero_velocity, dofs_idx_local=self._direct_dof_indices, skip_forward=True
+            self._direct_zero_velocity if velocity is None else velocity, dofs_idx_local=self._direct_dof_indices, skip_forward=True
         )
         from torch import from_numpy
 
@@ -2686,7 +2918,19 @@ class SimMover:
 
         return np.array([vals[n] for n in self.joint_names], dtype=float)
 
-    def control_4dof(self, linear_m: float, roll: float, theta1: float, theta2: float):
+    def control_4dof(self, linear_m: float, roll: float, theta1: float, theta2: float, *, linear_velocity_m_s: float = 0.0, roll_velocity_rad_s: float = 0.0, transport_hold: bool = False, timed_velocity=None):
+        if self._handoff_first_tick:
+            self._handoff_first_tick = False
+            return self._q_cmd.copy()
+        if self.control_mode == "ideal":
+            if self._released_reference == (linear_m, roll, theta1, theta2):
+                self._step_claws()
+                return self._q_cmd.copy()
+            start = self._q_cmd if self._ideal_step_start is None else self._ideal_step_start
+            target = self.set_4dof_instant(linear_m, roll, theta1, theta2)
+            if not np.array_equal(start, target):
+                self._ideal_step_start = start
+            return target
         q_target = self.target_from_4dof(linear_m, roll, theta1, theta2)
         self._last_q_target = q_target
         self._last_q_target_cmd = (float(linear_m), float(roll), float(theta1), float(theta2))
@@ -2694,21 +2938,88 @@ class SimMover:
         self._step_claws()
         if self._actuator is None:self._apply_all_direct(self._q_cmd)
         else:
+            self._actuator.set_transport_hold(transport_hold)
             values=list(self._q_cmd)
             values.extend(value for index,value in ((self._claw_left_idx,self._claw_left_cmd),
                 (self._claw_right_idx,self._claw_right_cmd)) if index is not None)
-            self._actuator.command(values)
+            if timed_velocity is not None:
+                velocity = np.clip(timed_velocity, np.negative(self.command_rates), self.command_rates)
+                per_dof = np.zeros(len(values))
+                per_dof[self._linear_pos], per_dof[self.idx_roll()] = velocity[:2]
+                per_dof[self._bend_pos[:self.n_seg]] = velocity[2]
+                per_dof[self._bend_pos[self.n_seg:]] = velocity[3]
+                self._actuator.command_trajectory(values, per_dof)
+                return q_target.copy()
+            linear_limit = self.command_rates[0]
+            self._actuator.command(values, linear_velocity_m_s=float(np.clip(
+                linear_velocity_m_s, -linear_limit, linear_limit)),
+                roll_velocity_rad_s=float(np.clip(roll_velocity_rad_s, -self.command_rates[1], self.command_rates[1])))
 
-    def set_4dof_instant(self, linear_m: float, roll: float, theta1: float, theta2: float) -> None:
+        return q_target.copy()
+
+    def set_4dof_instant(self, linear_m: float, roll: float, theta1: float, theta2: float) -> np.ndarray:
+        self._released_reference = None
         q_target = self.target_from_4dof(linear_m, roll, theta1, theta2)
+        self._ideal_step_start = None
+        if self.control_mode == "ideal" and not np.array_equal(self._last_q_target, q_target):
+            # Keep prescribed arm joints constrained during the contact solve as
+            # well as at the published step boundary. Base and legs stay free.
+            self.entity.set_dofs_limit(q_target, q_target, dofs_idx_local=self.dofs_idx_local)
         self._last_q_target = q_target
         self._last_q_target_cmd = (float(linear_m), float(roll), float(theta1), float(theta2))
         self._q_cmd = q_target.copy()
         self._step_claws()
         self._apply_all_direct(q_target)
+        return q_target.copy()
+
+    def step_moving_ideal_arm(self, scene, step_options):
+        """Give each Genesis contact solve the incoming arm pose and its velocity."""
+        from torch import from_numpy
+
+        sim = scene.sim
+        start, end = self._ideal_step_start, self._q_cmd
+        count = sim.substeps
+        increment = (end - start) / count
+        velocity = np.zeros(len(self._direct_dof_indices))
+        velocity[:len(start)] = increment / sim.substep_dt
+        velocity = from_numpy(velocity)
+
+        # Genesis 1.4.5 has no per-substep public callback. Keep its outer
+        # step (external forces, sensors, counters) and wrap only this scene's
+        # selected solver loop while the prescribed joints are moving.
+        owner = sim.rigid_solver if sim._rigid_only and not sim._requires_grad else sim
+        original = owner.substep
+        previous = vars(owner).get("substep")
+        index = 0
+
+        def advance(frame):
+            nonlocal index
+            pose = start + index * increment
+            following = start + (index + 1) * increment
+            self.entity.set_dofs_limit(np.minimum(pose, following), np.maximum(pose, following),
+                                       dofs_idx_local=self.dofs_idx_local)
+            self._apply_all_direct(pose, velocity=velocity)
+            index += 1
+            return original(frame)
+
+        owner.substep = advance
+        try:
+            scene.step(**step_options)
+            if index != count:
+                raise RuntimeError("Genesis did not advance the prescribed arm for every substep")
+        except Exception:
+            self._apply_all_direct(end)
+            raise
+        finally:
+            if previous is None:
+                del owner.substep
+            else:
+                owner.substep = previous
+            self._ideal_step_start = None
+            self.entity.set_dofs_limit(end, end, dofs_idx_local=self.dofs_idx_local)
 
     def reapply_last_kinematic_pose(self) -> None:
-        """Restore the mirrored arm after physics without advancing the claws."""
+        """Restore the prescribed arm pose after physics without advancing the claws."""
         self._apply_all_direct(self._q_cmd)
 
 
@@ -2786,10 +3097,9 @@ class AssetProcessor:
             )
 
         self._load_joint_layout(in_json)
-        self.app._apply_ideal_rates_if_needed()
         use_go2 = bool(getattr(self.app.cfg, "use_go2", False))
         runtime_urdf = select_runtime_urdf(use_go2=use_go2, arm_urdf=arm_urdf, robot_urdf=robot_urdf)
-        if self.app.cfg.arm_control_mode=='position':
+        if self.app.cfg.arm_control_mode in {'ideal','position'}:
             from elesim_sim.model_bundle import physical_model_path
             runtime_urdf=str(physical_model_path(self.app.cfg.build_dir,use_go2=use_go2))
         if use_go2:
@@ -2988,42 +3298,8 @@ class AssetProcessor:
             raise RuntimeError("manifest json does not provide a root link")
         self.app.layout.fk_root_link = roots[0]
 
-        fk_chain = []
-        for j in joints:
-            jn = str(_pick_manifest_value(j, "name", default="")).strip()
-            if not jn:
-                continue
-            parent = str(_pick_manifest_value(j, "parent", default=""))
-            child = str(_pick_manifest_value(j, "child", default=""))
-            jtype = str(_pick_manifest_value(j, "type", default="")).strip().lower()
-            anchor = _pick_manifest_value(j, "anchor_root", default=[0.0, 0.0, 0.0])
-            axis = _pick_manifest_value(j, "axis_root", default=[1.0, 0.0, 0.0])
-            p_parent = part_pose_root.get(parent, np.array([0.0, 0.0, 0.0], dtype=float))
-            q_parent = part_rot_root.get(parent, np.array([0.0, 0.0, 0.0, 1.0], dtype=float))
-            q_child = part_rot_root.get(child, np.array([0.0, 0.0, 0.0, 1.0], dtype=float))
-            origin_parent = np.array(
-                [float(anchor[0]) - float(p_parent[0]), float(anchor[1]) - float(p_parent[1]), float(anchor[2]) - float(p_parent[2])],
-                dtype=float,
-            )
-            axis_parent = np.array([float(axis[0]), float(axis[1]), float(axis[2])], dtype=float)
-            n = float(np.linalg.norm(axis_parent))
-            if n > 1e-12:
-                axis_parent /= n
-            R_parent0 = Rot.from_quat(q_parent)
-            R_child0 = Rot.from_quat(q_child)
-            R_child_rel = (R_parent0.inv() * R_child0).as_matrix()
-            fk_chain.append(
-                {
-                    "name": jn,
-                    "type": jtype,
-                    "parent": parent,
-                    "child": child,
-                    "origin_parent": origin_parent,
-                    "axis_parent": axis_parent,
-                    "child_rot_parent": R_child_rel,
-                }
-            )
-        self.app.layout.fk_joint_chain = fk_chain
+        self.app.layout.fk_manifest_joints = tuple(j for j in joints if isinstance(j, dict))
+        self.app.layout.fk_joint_chain = []
 
 
 class RuntimePrep:
@@ -3057,7 +3333,7 @@ class RuntimePrep:
         hand_eye_robot_euler = None
         hand_eye_joint_names: tuple[str, ...] = ()
         if use_go2:
-            candidate = Path(urdf_path).with_name('arm.physics.urdf' if a.cfg.arm_control_mode=='position'
+            candidate = Path(urdf_path).with_name('arm.physics.urdf' if a.cfg.arm_control_mode in {'ideal','position'}
                                                  else str(a.cfg.arm_urdf_name))
             if candidate.is_file():
                 hand_eye_urdf_path = str(candidate)
@@ -3370,6 +3646,7 @@ class RuntimePrep:
                 check_camera_renderer(renderer, use_gpu=bool(a.cfg.use_gpu), label="sync_legacy")
         if floor_ent is not None:
             floor_ent.set_friction(float(a.cfg.floor_friction))
+            a.sim_scene.floor_link_indices = tuple(link.idx for link in floor_ent.links)
         from elesim_sim.robot.arm.actuation import PositionGains
         from elesim_sim.simulation.materials import apply_link_friction
         apply_link_friction(ent,arm=a.cfg.arm_friction,feet=a.go2_locomotion_config.mpc_physical_friction)
@@ -3412,6 +3689,7 @@ class RuntimePrep:
             linear_joint_name=a.layout.linear_joint_name,
             roll_joint_name=a.layout.roll_joint_name,
             bend_joint_names=a.layout.bend_joint_names,
+            mapping_cfg=a._proto_cfg,
             control_mode=a.cfg.arm_control_mode,
             position_gains=PositionGains(a.cfg.arm_kp,a.cfg.arm_kv,a.cfg.arm_linear_kp,
                 a.cfg.arm_linear_kv,a.cfg.arm_force_limit),
@@ -3421,7 +3699,7 @@ class RuntimePrep:
         if a.state_source is not None:
             from elesim_sim.simulation.physics_profile import make_profile
             a.state_source.set_physics_profile(make_profile(a.cfg,a.params,a.go2_locomotion_config,
-                urdf_path,fixed_base=diagnostic_base_fixed or not use_go2))
+                urdf_path,command_rates=a.sim_scene.mover.command_rates,fixed_base=diagnostic_base_fixed or not use_go2))
         start_q = a.sim_scene.apply_spawn_arm_pose(a._proto_cfg)
         print(
             "[runtime] arm spawn pose | u=(%.1f, %.1f, %.1f, %.1f) q=(%.4f, %.4f, %.4f, %.4f)"
@@ -3977,6 +4255,24 @@ class SimRuntime:
         if a.feedback_pub is not None:
             a.feedback_pub.close()
 
+    def _sample_solved_contacts(self):
+        a = self.app
+        obj = a.sim_scene.mock_object_entities.get('cylinder_100mm')
+        mover = a.sim_scene.mover
+        if (a.state_source is not None and obj is not None and mover.hug_servo_active
+                and not a.state_source.timed_arm_active() and a.sim_scene.sim_step_count % 10 == 0
+                and mover.released_on_floor(obj, a.sim_scene.floor_link_indices)):
+            mover.end_hug()
+            a.state_source.finish_hug_servo()
+        if a.state_source is not None and a.state_source.manipulation_evaluation_due(
+                object_present=obj is not None):
+            mover = a.sim_scene.mover
+            positions = mover.get_dofs_position()
+            q = mover.four_dof_q(positions)
+            a.state_source.sample_manipulation_evaluation(
+                mover.entity, obj, [q.linear_m, q.roll_rad, q.theta1_rad, q.theta2_rad],
+                float(a.params.dt), measured_joints=dict(zip(mover.joint_names, positions)))
+
     def run(self) -> None:
         a = self.app
         assert a.sim_scene.scene is not None and a.sim_scene.mover is not None
@@ -3986,6 +4282,8 @@ class SimRuntime:
             log_path=str(getattr(a.cfg, "perf_log_path", "")),
         )
         self._perf = perf
+        a.sim_scene.sample_solved_contacts = self._sample_solved_contacts
+        a.sim_scene.scene_section = perf.section if perf.enabled else None
         a.sim_scene.camera_timing_sink = perf.observe
         a.sim_scene.go2_timing_sink = perf.observe
 
@@ -4009,8 +4307,8 @@ class SimRuntime:
                 a.sim_scene.mover.set_claw_closed(claw_closed)
                 if a.state_source is not None and not self.operator.paused and a.state_source.timed_arm_active():
                     a.state_source.advance_sim_time(a.sim_scene.sim_time_s(float(a.params.dt)),
-                        a.sim_scene.mover.measured_4dof_q(), float(a.params.dt))
-                q_errmodel = a._errmodel_q() if a._has_state_source() else None
+                        a.sim_scene.mover.measured_4dof_q(), float(a.params.dt), begin_hug=a.sim_scene.mover.begin_hug)
+                q_errmodel, linear_velocity, roll_velocity, timed_velocity = a.state_source.physics_arm_reference() if a.state_source is not None else (None, 0.0, 0.0, None)
                 perf.section("poll", t_sec)
                 t_sec = time.perf_counter()
                 if a.sim_scene.go2 is not None:
@@ -4046,6 +4344,9 @@ class SimRuntime:
                     a.sim_scene.apply_sim_q(
                         q_errmodel,
                         measured=bool(getattr(a.state_source, "robot_mirror_active", False)),
+                        linear_velocity_m_s=0.0 if self.operator.paused else linear_velocity,
+                        roll_velocity_rad_s=0.0 if self.operator.paused else roll_velocity,
+                        timed_velocity=None if self.operator.paused else timed_velocity,
                     )
                     # The joint values the sim is actually driving.  Neither the panel
                     # nor the log showed these, so a pose found by hand could not be
@@ -4081,8 +4382,7 @@ class SimRuntime:
                         sim_time_s=sim_time_s,
                         force=observer_dirty,
                     )
-                # Do not charge the pre-step, non-blocking submission to the
-                # feedback section below.
+                perf.section("observer_pre", t_sec)
                 t_sec = time.perf_counter()
                 feedback_due = a.feedback_pub is not None and self._feedback_due(sim_time_s)
                 self._refresh_tip_feedback_cache(feedback_due)
@@ -4193,11 +4493,6 @@ class SimRuntime:
                 t_sec = time.perf_counter()
                 if did_step:
                     a.sim_scene.step()
-                    if a.state_source is not None and a.state_source.manipulation_evaluation_due():
-                        obj=a.sim_scene.mock_object_entities.get('cylinder_100mm')
-                        q=a.sim_scene.mover.measured_4dof_q()
-                        a.state_source.sample_manipulation_evaluation(a.sim_scene.mover.entity,obj,
-                            [q.linear_m,q.roll_rad,q.theta1_rad,q.theta2_rad],float(a.params.dt))
                 perf.section("physics", t_sec)
                 perf.mark_step(did_step, float(a.params.dt))
                 q_cam = q_errmodel
@@ -4353,41 +4648,6 @@ class GenesisApp:
             raise ValueError(
                 "simulated RGB-D requires an absolute DDS rgbd_topic"
             )
-
-    def _apply_ideal_rates_if_needed(self) -> None:
-        if self.layout.control_mode != "commanded":
-            return
-        roll_rate = float(self.params.roll_rate)
-        bend_rate = float(self.params.bend_rate)
-        if np.isfinite(roll_rate) and np.isfinite(bend_rate):
-            return
-        try:
-            est_roll, est_bend = estimate_ideal_sim_rates(self._proto_cfg)
-        except Exception:
-            return
-        self.params = replace(
-            self.params,
-            roll_rate=roll_rate if np.isfinite(roll_rate) else float(est_roll),
-            bend_rate=bend_rate if np.isfinite(bend_rate) else float(est_bend),
-        )
-        print(
-            "[runtime] commanded rates matched to hardware profiles: "
-            "roll=%.3f rad/s bend=%.3f rad/s"
-            % (float(self.params.roll_rate), float(self.params.bend_rate))
-        )
-
-    def _has_state_source(self) -> bool:
-        return bool(self.state_source is not None)
-
-    def _errmodel_q(self) -> Optional[proto.SimQ]:
-        fallback = proto.default_start_sim_q(self._proto_cfg)
-        if self.state_source is None:
-            return fallback
-        try:
-            q = self.state_source.estimate_q()
-        except Exception:
-            q = None
-        return q if q is not None else fallback
 
     def run(self) -> None:
         urdf_path = AssetProcessor(self).prepare_assets()

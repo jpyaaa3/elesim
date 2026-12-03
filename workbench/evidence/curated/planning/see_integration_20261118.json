@@ -1,0 +1,816 @@
+{
+  "date": "2026-11-18",
+  "scope": "SEE viewpoint selection, isolated Genesis RGB-D comparison and source integration into the D100 mobile workflow",
+  "upstream_commit": "b9f29b6daa4ed9322bcbdbef855a34ac048d3c11",
+  "default_policy": "information",
+  "opt_in": "ELESIM_SCAN_VIEW_POLICY=see",
+  "source_sha256": {
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_planner.py": "f506b65947c57592efe9823bb0b1d00ac92f30885776f28bec70ae0b0783963f",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see.py": "5177204a2f2581246c70a6a4f8a0d90640a333c8b17c3575edb5461a85c93b2a",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream.json": "ee1c4d6c1b936b157f871305e943de34ad851c06ca6fdf0359965aebc88afd11",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/bridge.cpp": "2539e8a764d3b6e4e94769fd34a9b55e998a07507d755020040f244f3406ddae",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/README.md": "b10be05307fc0a909f1ff2bb74555a893b70cc81c597cc23d0a5ff59f6bad053",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/CMakeLists.txt": "9606ab48cfd992ce1bbcf0f2762991812aa2b81d0d29e9a992e17fc5822a4f49",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/prepare.py": "be662791fd1816c2498cf90a15e5db0c124ec1b8edbcc71e6ada4aa5f150f31e",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/LICENSE": "25358610e811efed532b7f279adab7547ef1164baa68dc3d7a35d01666318571",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_core/include/see_core/see_structs.h": "30b83260d3e7c5bbc6e2454c8a8db6659d430b0ff74badec8425fc9ac79018ab",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_core/include/see_core/see_core.h": "f9dc3d762f590ced17a40ffa21517658c3d16d2c484f2a0ef030e478f4ac7a12",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_core/include/see_core/see_params.h": "88c10f26cd9dd32984a22413fd840429d5806780a934533bd6d7b58b479bfdf7",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_core/include/see_core/view_opt.h": "4ade7a9302dab9e6ef6108afeabb8ba68e84b257e42d58a3ad087e7b2a9cf614",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_core/src/see_core.cpp": "68984ba44d2d617d03a9e3951f688574f77824c0a6fb82d355c00cf9dab46961",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_common/include/see_common/abstract_core.h": "1b1dfa1695c8696110224223364a3619734be455b6dfef86986be8cf1efe68b8",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_common/include/see_common/pcl_common.h": "9675c2451a9694a5c5703a57cf562ce7be56997ae66e656f633ef94969031fd0",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_common/include/see_common/common_params.h": "7296b017d2a63b661bb856e295b3b025a7f2ea8dc6a16103c413e92af7a1ef30",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_common/include/see_common/common_structs.h": "780a30be03a60b14984322355caedd07ece3912b2996f1896c03736f3d52e9c7",
+    "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_native/upstream/see_common/include/see_common/pcl_types.h": "f05c1b0b9000e0f3574883af94e7d464f5d43a649f34efed18aaadbabc7196b6"
+  },
+  "wheel_sha256": "b755abeb61efe55254a39e299183efb8d5cfd59022d3eb229b49e4bc91403f3d",
+  "tests": {
+    "focused_dev": "73 passed in 12.82s",
+    "installer_context": "1 passed",
+    "wheel": "required source, license and manifest present; no shared binary",
+    "broader_host_packaging": "92 passed, 26 failed: sandbox cache writes and Unix sockets unavailable",
+    "canonical_required_extended_release": "not run"
+  },
+  "comparisons": {
+    "run47": {
+      "path": "workbench/evidence/generated/see-compare-run47-roi18-density5m-20261118.json",
+      "sha256": "4d39e8e17d3513ac78fea3a160568a41e50d91f97a1c82630a7706eddfff7cb9",
+      "report": {
+        "tracking_uncertainty": [
+          0.001,
+          0.015,
+          0.015,
+          0.015
+        ],
+        "see_density_per_m3": 5000000,
+        "roi_height_m": 0.18,
+        "scope": "offline proposal comparison; proposed views not executed",
+        "frames": 1,
+        "inputs": {
+          "workbench/evidence/generated/mobile-installed-20261115/raw-scan-47/90f64d4afbc4494dbd16229b15f990fc/silhouettes/000.npz": "c8723f3f68d372378741a1ddb4915f3d4bdc393f46e47775a3cb8e72a40ea61d"
+        },
+        "native_sha256": "13693f2503d27fa43e2c45fba2e3be04c414b611e9a312fead273eaccd334996",
+        "planners": {
+          "existing": {
+            "prepare_s": 5.659262073982973,
+            "choose_s": 0.16899543700856157,
+            "search": {
+              "geometric_candidates": 44,
+              "unsafe_endpoints": 1,
+              "unsafe_paths": 0,
+              "policy": "information",
+              "chosen_gain": 0.09565741182778793
+            },
+            "selected": true,
+            "q": [
+              -0.14602962493748117,
+              0.32038926186705274,
+              -0.39603985481417553,
+              0.538485995404858
+            ],
+            "pose": [
+              [
+                0.0008293763897834126,
+                0.6551839836362982,
+                0.755468900565255,
+                0.44588474619832014
+              ],
+              [
+                0.9486458483815673,
+                -0.23949993411576678,
+                0.20666600084909703,
+                -0.10689862541773043
+              ],
+              [
+                0.3163390056303831,
+                0.7165010322009411,
+                -0.6217362015933816,
+                0.7266082707674043
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "path_certificate": {
+              "accepted": true,
+              "reason": "continuous_sphere_separation",
+              "checked_configurations": 14,
+              "minimum_margin_m": 0.001997965286171223,
+              "environment_scope": "observed_surfaces_only",
+              "environment_checks": 6
+            },
+            "nominal_outbound_s": 31.007486804687815,
+            "nominal_return_s": 31.007486804687815
+          },
+          "see": {
+            "prepare_s": 0.5378667720069643,
+            "choose_s": 5.089861149986973,
+            "search": {
+              "policy": "see",
+              "proposals": 163,
+              "unsafe_endpoints": 25,
+              "unsafe_paths": 0,
+              "return_rejections": 0,
+              "roi_proposals": 48,
+              "extent_rejections": 3,
+              "novelty_rejections": 1,
+              "visibility_rejections": 0,
+              "reachable_candidates": 32,
+              "reason": "selected",
+              "visible_frontiers": 28,
+              "travel_s": 5.5183295160532,
+              "return_s": 5.5183295160532
+            },
+            "selected": true,
+            "q": [
+              -0.027591647580266,
+              1.5620731181283187,
+              -0.2984829303955078,
+              0.5141057804488856
+            ],
+            "pose": [
+              [
+                0.0023459348554312996,
+                0.8810294367937518,
+                0.4730556289618995,
+                0.6248557781033021
+              ],
+              [
+                0.007243460284663225,
+                -0.4730594914761792,
+                0.8810007093115207,
+                -0.11824621223377797
+              ],
+              [
+                0.9999710140162856,
+                0.0013597893891883074,
+                -0.007491468484781322,
+                0.5004807078090674
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "path_certificate": {
+              "accepted": true,
+              "reason": "continuous_sphere_separation",
+              "checked_configurations": 3,
+              "minimum_margin_m": 0.005960588257603969,
+              "environment_scope": "observed_surfaces_only",
+              "environment_checks": 3
+            },
+            "nominal_outbound_s": 5.5183295160532,
+            "nominal_return_s": 5.5183295160532
+          }
+        }
+      }
+    },
+    "run48": {
+      "path": "workbench/evidence/generated/see-compare-run48-roi18-density5m-r2-20261118.json",
+      "sha256": "c619fcdf070016044aed3e032a1aafd7d404cc7f48f70754fc0403cfb035d19d",
+      "report": {
+        "tracking_uncertainty": [
+          0.001,
+          0.015,
+          0.015,
+          0.015
+        ],
+        "see_density_per_m3": 5000000,
+        "roi_height_m": 0.18,
+        "scope": "offline proposal comparison; proposed views not executed",
+        "frames": 1,
+        "inputs": {
+          "workbench/evidence/generated/mobile-installed-20261115/raw-scan-48/2847537db2bc4cf1a1b6e30b6ab5ad31/silhouettes/000.npz": "35f5bc0f84e450821f1eaa559d0f5d9e42afc8e626208d4d0d6b35d964675e47"
+        },
+        "native_sha256": "13693f2503d27fa43e2c45fba2e3be04c414b611e9a312fead273eaccd334996",
+        "planners": {
+          "existing": {
+            "prepare_s": 6.772601681004744,
+            "choose_s": 0.17647382299765013,
+            "search": {
+              "geometric_candidates": 44,
+              "unsafe_endpoints": 1,
+              "unsafe_paths": 0,
+              "policy": "information",
+              "chosen_gain": 0.09589278356895463
+            },
+            "selected": true,
+            "q": [
+              -0.14602962493748117,
+              0.32038926186705274,
+              -0.39603985481417553,
+              0.538485995404858
+            ],
+            "pose": [
+              [
+                0.0008323631518607788,
+                0.6551815569743923,
+                0.7554710018076101,
+                0.4461121764299666
+              ],
+              [
+                0.9486453568734732,
+                -0.239503561807839,
+                0.20666405290654347,
+                -0.1066846884037863
+              ],
+              [
+                0.31634047172940627,
+                0.7165020385748874,
+                -0.6217342958724789,
+                0.7266091648581745
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "path_certificate": {
+              "accepted": true,
+              "reason": "continuous_sphere_separation",
+              "checked_configurations": 14,
+              "minimum_margin_m": 0.0019733346082587977,
+              "environment_scope": "observed_surfaces_only",
+              "environment_checks": 6
+            },
+            "nominal_outbound_s": 31.000825985634165,
+            "nominal_return_s": 31.000825985634165
+          },
+          "see": {
+            "prepare_s": 0.6806940349924844,
+            "choose_s": 5.5445497870096005,
+            "search": {
+              "policy": "see",
+              "proposals": 202,
+              "unsafe_endpoints": 29,
+              "unsafe_paths": 0,
+              "return_rejections": 0,
+              "roi_proposals": 53,
+              "extent_rejections": 3,
+              "novelty_rejections": 0,
+              "visibility_rejections": 0,
+              "reachable_candidates": 34,
+              "reason": "selected",
+              "visible_frontiers": 28,
+              "travel_s": 5.522954091429709,
+              "return_s": 5.522954091429709
+            },
+            "selected": true,
+            "q": [
+              -0.027614770457148562,
+              1.5656093140432412,
+              -0.3059663116114348,
+              0.5178052921229671
+            ],
+            "pose": [
+              [
+                0.002343568265808503,
+                0.8719164476658794,
+                0.48964907431496,
+                0.6207043118084135
+              ],
+              [
+                0.0037057666000707965,
+                -0.4896546292198296,
+                0.8719086026513885,
+                -0.12479343681510156
+              ],
+              [
+                0.999990387444644,
+                -0.00022885214650726643,
+                -0.0043786579000584126,
+                0.5001004752023872
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ],
+            "path_certificate": {
+              "accepted": true,
+              "reason": "continuous_sphere_separation",
+              "checked_configurations": 3,
+              "minimum_margin_m": 0.008488252506119245,
+              "environment_scope": "observed_surfaces_only",
+              "environment_checks": 3
+            },
+            "nominal_outbound_s": 5.522954091429709,
+            "nominal_return_s": 5.522954091429709
+          }
+        }
+      }
+    }
+  },
+  "remaining": [
+    "Published Pilot Docker image build and activation on the scoped operator/compute installs",
+    "LiveScan moving the Sim arm and acquiring fresh DDS RGB-D with the new source",
+    "Observed-free floor mapping, Go2 transport, grasp/lift and independent five-second loaded-hold on the full task"
+  ],
+  "closed_loop": {
+    "report": "workbench/evidence/generated/see-closed-loop-floor-20261118/report.json",
+    "report_sha256": "35d78c5f227c2da247b2a34b0ffafa0644bab7c12b3a5f698b8860b15802f12f",
+    "comparison_image": "workbench/evidence/generated/see-closed-loop-floor-20261118/comparison.png",
+    "comparison_image_sha256": "175ab1a2a48a5c2c498fb88b5492f1a25ce92f9ab40cc6ef3b386db81e4bb1a4",
+    "source_revision": "4077fa99ce2d484d3c03325ac1da78863babb2b2",
+    "runner": "workbench/research/experiments/see_scan.py",
+    "runner_sha256": "9c115a57408679754f23bd1af4c8e81c127391cb29df5373da0aa7dabc9b9bab",
+    "scope": "Genesis 1.4.1 kinematic fixed arm, real renderer RGB-D, live segmentation and FloorTilt, observed-only evaluation",
+    "renderer": "Mesa llvmpipe",
+    "input_sha256": {
+      "workbench/evidence/generated/mobile-installed-20261115/raw-scan-48/2847537db2bc4cf1a1b6e30b6ab5ad31/frames/000.npz": "986bc196ba539ce44ac29dd0f611014167f048ccd1ca0f0f434a5f81ce68482c",
+      "workbench/evidence/generated/mobile-installed-20261115/raw-scan-48/2847537db2bc4cf1a1b6e30b6ab5ad31/silhouettes/000.npz": "35f5bc0f84e450821f1eaa559d0f5d9e42afc8e626208d4d0d6b35d964675e47",
+      "payload/data/models/assemblies/zed-mini/arm.urdf": "1cfdfdfe180170da6457253acf680b71e31ab3104cfc21a54c37e050adaf2005",
+      "payload/data/models/arm/default.json": "02a440f7ad8a0037d18c8cfd306d32af081fdb645ee3fb90250bdc5f9d6bd13a",
+      "payload/data/calibration/cameras/zed_mini.hand_eye.json": "4cfba6124c6ab1287932ffc75f057ab2f1f1f3c808ab0b0b2b05a4dbbaf5579d",
+      "payload/data/models/objects/cylinder_100mm.obj": "cba9c8d16086bfd1d5d789413a7dfe7ba21e2d33ffbe69f528ac6d66617750fa",
+      "payload/config/pilot/scan.example.yaml": "49546bc899873bfcd1037ed89f8948471482a3e0dc0b54328dfa53eb240f52fe",
+      "payload/config/pilot/scan.integrated.yaml": "b361002723156f703876c224707dbd3a6d5485a84583b901de040877ebb75f99",
+      "/opt/elesim/native/libelesim_see.so": "13693f2503d27fa43e2c45fba2e3be04c414b611e9a312fead273eaccd334996"
+    },
+    "max_views": 2,
+    "roi_height_m": 0.18,
+    "d100_two_view_gate": true,
+    "cases": [
+      {
+        "center_m": [
+          0.7,
+          0.15,
+          0.55
+        ],
+        "common_first_frame_sha256": "f7bb3fb2195b05159d194fd546286eb30b3ba0de34734cbe175ef7917a4e2b25",
+        "first_view_metrics": {
+          "points": 5962,
+          "roi_surface_recall_5mm": 0.405838353081353,
+          "roi_surface_p95_mm": 0.7336550437346118,
+          "d100_ready": true,
+          "diameter_mm": 99.69302165962219,
+          "center_error_mm": 0.6436648037802164,
+          "fit_allowance_mm": 3.5702690820264618
+        },
+        "policies": {
+          "information": {
+            "accepted_views": 2,
+            "calibration_retry_frames": 4,
+            "prepare_s": 4.291829768015305,
+            "planning_s": 0.15865193601348437,
+            "nominal_round_trip_s": 62.00165152549744,
+            "return_certificate": {
+              "accepted": true,
+              "reason": "continuous_sphere_separation",
+              "checked_configurations": 14,
+              "minimum_margin_m": 0.001973337291445415,
+              "environment_scope": "observed_surfaces_only",
+              "environment_checks": 6
+            },
+            "fused": {
+              "points": 6858,
+              "roi_surface_recall_5mm": 0.4505196266631363,
+              "roi_surface_p95_mm": 0.7137934855315282,
+              "d100_ready": true,
+              "diameter_mm": 100.04454008752558,
+              "center_error_mm": 0.5405116063859208,
+              "fit_allowance_mm": 3.4055767858404304
+            },
+            "floor_calibration_applied_per_view": [
+              true,
+              true
+            ],
+            "next_q": [
+              -0.14602962136268616,
+              0.3203892707824707,
+              -0.39603984355926514,
+              0.5384860038757324
+            ],
+            "next_frame_sha256": "ddfd5f09c4fc85a46231ae2f1d97a23e9c78c74ef2470bbbf2b12c05429950dc"
+          },
+          "see": {
+            "accepted_views": 2,
+            "calibration_retry_frames": 4,
+            "prepare_s": 0.36500956100644544,
+            "planning_s": 4.307428150001215,
+            "nominal_round_trip_s": 11.04590818285942,
+            "return_certificate": {
+              "accepted": true,
+              "reason": "continuous_sphere_separation",
+              "checked_configurations": 3,
+              "minimum_margin_m": 0.005176918925790822,
+              "environment_scope": "observed_surfaces_only",
+              "environment_checks": 3
+            },
+            "fused": {
+              "points": 6550,
+              "roi_surface_recall_5mm": 0.43357383994174886,
+              "roi_surface_p95_mm": 0.7071962142815996,
+              "d100_ready": true,
+              "diameter_mm": 99.76440503078041,
+              "center_error_mm": 0.600437480344849,
+              "fit_allowance_mm": 3.472475512882054
+            },
+            "floor_calibration_applied_per_view": [
+              true,
+              true
+            ],
+            "next_q": [
+              -0.027614770457148552,
+              1.565609335899353,
+              -0.29694634675979614,
+              0.5124420523643494
+            ],
+            "next_frame_sha256": "4ee8a5e7f4b8ae07b40c4e7d9c314cbf61b9b15c69a738909458728065eecda3"
+          }
+        }
+      },
+      {
+        "center_m": [
+          0.7,
+          0.175,
+          0.55
+        ],
+        "common_first_frame_sha256": "082ac9b75ef83fcd48d8ef49dd4f65fb470a5bea3e6076fd7f136e2e7926d5a8",
+        "first_view_metrics": {
+          "points": 5775,
+          "roi_surface_recall_5mm": 0.40095307432656035,
+          "roi_surface_p95_mm": 0.679035924161818,
+          "d100_ready": true,
+          "diameter_mm": 99.70716907554689,
+          "center_error_mm": 0.63735120794028,
+          "fit_allowance_mm": 3.527133685362117
+        },
+        "policies": {
+          "information": {
+            "accepted_views": 2,
+            "calibration_retry_frames": 4,
+            "prepare_s": 4.287214067997411,
+            "planning_s": 0.1814132630242966,
+            "nominal_round_trip_s": 62.00165152549744,
+            "return_certificate": {
+              "accepted": true,
+              "reason": "continuous_sphere_separation",
+              "checked_configurations": 14,
+              "minimum_margin_m": 0.001973337291445415,
+              "environment_scope": "observed_surfaces_only",
+              "environment_checks": 6
+            },
+            "fused": {
+              "points": 6642,
+              "roi_surface_recall_5mm": 0.44748163346349856,
+              "roi_surface_p95_mm": 0.7755641963501866,
+              "d100_ready": true,
+              "diameter_mm": 100.01532487031302,
+              "center_error_mm": 0.5497116058939151,
+              "fit_allowance_mm": 3.351211657732959
+            },
+            "floor_calibration_applied_per_view": [
+              true,
+              true
+            ],
+            "next_q": [
+              -0.14602962136268616,
+              0.3203892707824707,
+              -0.39603984355926514,
+              0.5384860038757324
+            ],
+            "next_frame_sha256": "5b851cfa9db319b13be20589af005cce73c05052738687fad4fab65951fd278a"
+          },
+          "see": {
+            "accepted_views": 2,
+            "calibration_retry_frames": 4,
+            "prepare_s": 0.34777132599265315,
+            "planning_s": 3.8367005019972567,
+            "nominal_round_trip_s": 11.04590818285942,
+            "return_certificate": {
+              "accepted": true,
+              "reason": "continuous_sphere_separation",
+              "checked_configurations": 3,
+              "minimum_margin_m": 0.0032653717791787523,
+              "environment_scope": "observed_surfaces_only",
+              "environment_checks": 3
+            },
+            "fused": {
+              "points": 6297,
+              "roi_surface_recall_5mm": 0.4313323184856708,
+              "roi_surface_p95_mm": 0.6381333810128814,
+              "d100_ready": true,
+              "diameter_mm": 99.78281992732671,
+              "center_error_mm": 0.5902077420316395,
+              "fit_allowance_mm": 3.391572243712641
+            },
+            "floor_calibration_applied_per_view": [
+              true,
+              true
+            ],
+            "next_q": [
+              -0.027614770457148552,
+              1.565609335899353,
+              -0.29196736216545105,
+              0.5091838240623474
+            ],
+            "next_frame_sha256": "5c53bf54a26a3135b7bfe47e7045eae84b397b031d8937918bbdc74ed206db09"
+          }
+        }
+      }
+    ],
+    "timing_scope": "Nominal JointApproach rates and certified direct return to the first acquisition posture",
+    "first_view_fit_ready_in_both_cases": true
+  },
+  "mobile_handoff": {
+    "scope": "mobile runtime integration, model replay, floor/map handoff replay, real loopback DDS topology, isolated release contexts",
+    "default_mobile_policy": "see",
+    "source_sha256": {
+      "payload/config/pilot/mobile_manipulation.yaml": "73050f35eca1015b5a3f3e01f7a39a1e9a72b14327db17029ac850788ef7c29b",
+      "workbench/tools/release/verify.py": "cd8ae768edae35a413102ea3b6242c4bd8c5c180a609f0b6ab563f9b96121080",
+      "payload/runtime/docker/pilot/app/elesim_pilot/mobile_manipulation/contracts.py": "398f17c3edc2806ba49bbdac118fa0db136ddcbd7a8e11550fac7cd755dadcea",
+      "payload/runtime/docker/pilot/app/elesim_pilot/mobile_manipulation/coordinator.py": "4a866475148eda01d5ecb7de7c3af76ac04a99b0fe5cc4ac9078863a1391cb3d",
+      "payload/runtime/docker/pilot/app/elesim_pilot/mobile_manipulation/runtime.py": "8ae71d8e1b99877db10913fd1d2680c9381aaf8f1fbee27245800be91feefc6b",
+      "payload/runtime/docker/pilot/app/elesim_pilot/reconstruction/live_scan.py": "46da059c5ae412f7d23261cd7c8961ba22755ce8c8b42ee19d07bade326ec3cc",
+      "payload/runtime/docker/pilot/app/elesim_pilot/reconstruction/scan.py": "b326bad2e6898b88f0600540facd70e3f7a07ff1e2a8e5962d982d6f9ea3e31e",
+      "payload/runtime/docker/pilot/app/elesim_pilot/reconstruction/scan_collision.py": "dbb8bbc47b55fd5d28a3e44ee6601604e3e2392112c640ca140e55669aa807d5",
+      "payload/runtime/docker/pilot/app/elesim_pilot/vision/multiview.py": "52b60a5b9ddd1e01cd86ce373081a19ddfb1180d60ab8de0acea46b4357a5b3d",
+      "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_planner.py": "c8388e5e28a37b71fad8e2b6d778442d100f7fba87481c571baa08175a9dbe57"
+    },
+    "focused_tests": {
+      "result": "211 passed, 1 skipped (Node unavailable in dev)",
+      "path": "workbench/evidence/generated/see-mobile-test-final-20261118.log",
+      "sha256": "4489edf0b3c25e2467aeeb62f4bd9069ae160783921f4403d052f901065ce744"
+    },
+    "host_node_handoff_tests": {
+      "result": "6 passed",
+      "path": "workbench/evidence/generated/see-mobile-handoff-20261118.log",
+      "sha256": "dac3cd9560be894bfdbfc565883bfbd3d1a8e8b94e64c7dcea579c85319ab215"
+    },
+    "real_dds_smoke": {
+      "result": "Router-free four-process CycloneDDS passed",
+      "path": "workbench/evidence/generated/see-mobile-dds-topology-20261118.log",
+      "sha256": "19c5d63c231debf27745b8d6a78ef7a42372271dc9ce47628be8ce38ac02082b"
+    },
+    "release_verification": {
+      "result": "four isolated release contexts passed",
+      "path": "workbench/evidence/generated/see-mobile-release-verify-20261118.log",
+      "sha256": "10fe03fd853bdaeaee201b6780a12484b1cbc3a431b7957155fa74f5ef908afb"
+    },
+    "reconstruction_replay": {
+      "scene": {
+        "path": "workbench/evidence/generated/see-mobile-reconstruction-20261118/scene/scene.json",
+        "sha256": "c987b818f7b4f26b54c13f03bf3f9686194d35974ca151bf96d2f5b144fb7b52"
+      },
+      "log": {
+        "path": "workbench/evidence/generated/see-mobile-reconstruction-20261118/replay-r2.log",
+        "sha256": "ed077b91e1ed9c24b646e8ad498922a7997e8b375c965dec7a2b85b841a079fb"
+      },
+      "objects": [
+        {
+          "object_id": "target",
+          "label": "sim_sphere",
+          "role": "target",
+          "mesh_file": "target.obj",
+          "sha256": "cdb3501a5ba35a72c252a9453e39e5cd6ed438462c752c73fe8be14e52c6fda6",
+          "observed_points": 6556,
+          "predicted_points": 8192
+        }
+      ],
+      "views": 2,
+      "mesh_triangles": 84588
+    },
+    "map_handoff": {
+      "path": "workbench/evidence/generated/see-mobile-reconstruction-20261118/handoff-replay.json",
+      "sha256": "579cd096bb793f20586522829c1d1fbf128ac7423990c78a3d0b6d157db7653b",
+      "scope": "kinematic RGB-D replay with a reconstructed fixed body transform and original planner",
+      "initial_floor_cells": 4455,
+      "final_floor_cells": 6719,
+      "diameter_mm": 99.80273590066346,
+      "quality_ok": true,
+      "mapped_views": 2,
+      "needs_mapping": true,
+      "unknown_start_clearance_cells": 560
+    },
+    "preferred_home_replay": {
+      "path": "workbench/evidence/generated/see-mobile-prefer-home-r2-20261118.json",
+      "sha256": "d7db4b91a0391bf45b2e4b0151806eb797504d6bf33ee72475d556c6fb5d74e6",
+      "timing_scope": "Nominal acquisition posture to selected view to policy Home, using one initial recorded cloud",
+      "paths": {
+        "existing": {
+          "outbound_s": 31.000825985634165,
+          "direct_home_s": 8.009731546676319,
+          "total_s": 39.010557532310486
+        },
+        "see": {
+          "outbound_s": 5.52295409142971,
+          "direct_home_s": 37.747658867139315,
+          "total_s": 43.270612958569025
+        }
+      }
+    }
+  },
+  "mobile_coupled": {
+    "recorded_at": "2026-11-18T10:02:11.273442+00:00",
+    "source_state": "working tree over 4077fa99ce2d484d3c03325ac1da78863babb2b2",
+    "scope": "Source integration and host software evidence. Coupled GPU execution is pending.",
+    "behavior": [
+      "Initial sensed detection enters one mobile SEE session without coarse observation placement.",
+      "Per-view constrained optimization jointly selects base X/Y/yaw and four arm channels.",
+      "Fixed-base and coupled solutions compete on visible frontiers per nominal concurrent travel and Home-return time.",
+      "All intermediate arm shapes are enclosed by motion-bounded spheres before projection and swept observed-floor checks.",
+      "Only the DDS tick sends atomic arm and base commands under both parent grants.",
+      "Capture follows stopping, leveling and settling. Every frame uses capture-time source-matched measured body feedback.",
+      "Accepted views stay in one ScanMap across deliberate base moves. Fixed-base bend-offset fitting is disabled.",
+      "Mobile scene mapping reuses robot-body exclusion and the recorded capture transform after inference.",
+      "Floor recovery shares the existing search_limit across scanning and grasp placement.",
+      "Existing Home is held with an ordinary certificate for initial capture. New endpoints retain the arrival reserve.",
+      "Arm history is restarted in the new base frame after relocation."
+    ],
+    "local_step_bounds": {
+      "translation_per_world_axis_m": 0.25,
+      "yaw_rad": 0.5235987755982988
+    },
+    "unchanged_limits": {
+      "task_s": 900,
+      "scan_s": 600,
+      "view_motion_s": 180,
+      "base_s": 90,
+      "feedback_s": 0.5,
+      "target_views": 12,
+      "floor_search": 8
+    },
+    "software_evidence": {
+      "pilot_host": {
+        "passed": 927,
+        "skipped": 34,
+        "subtests_passed": 3,
+        "warnings": 1,
+        "excluded_files_for_missing_shapely": [
+          "workbench/tests/apps/pilot/test_hug_geometry.py",
+          "workbench/tests/apps/pilot/test_mock_hug.py",
+          "workbench/tests/apps/pilot/test_stereo_rgbd.py"
+        ],
+        "skip_reasons": [
+          "Torch unavailable",
+          "Open3D unavailable",
+          "Shapely unavailable",
+          "SEE native library unavailable"
+        ],
+        "log": "workbench/evidence/generated/see-mobile-coupled-verified-20261118.log"
+      },
+      "protocol_host": {
+        "passed": 212,
+        "skipped": 5,
+        "subtests_passed": 5,
+        "log": "workbench/evidence/generated/see-mobile-coupled-protocol-20261118.log"
+      },
+      "compileall": "passed",
+      "git_diff_check": "passed",
+      "regressions": [
+        "base-required camera view",
+        "simultaneous control tick output",
+        "held arm axes",
+        "real multi-link swept geometry",
+        "ordinary Home capture",
+        "measured multi-base fusion",
+        "fixed-base fit exclusion",
+        "capture-time body retention",
+        "shared floor budget",
+        "cancellation and route cleanup"
+      ]
+    },
+    "environment_blocker": {
+      "attempted_command": "/home/user/ws/newsim/bin/elesim-compose -f /home/user/ws/newsim/containers/compose.yaml --profile developer start dev",
+      "exit_code": 78,
+      "result": "Unable to connect to the Docker daemon pinned for this installation: context=default",
+      "host_ros2": "rclpy and /opt/ros/humble/setup.bash absent"
+    },
+    "omitted_gates": {
+      "canonical_required_extended": "existing development attachment could not start",
+      "release_build_verify_current_source": "existing development attachment could not start",
+      "real_rmw_topology": "development attachment unavailable and host ROS2 absent",
+      "native_see_current_adapter": "native shared library absent on host",
+      "gpu2_measured_mobile_scan": "new source has not been built or activated on the installations",
+      "full_mobile_hug_and_five_second_hold": "coupled live scan and installed activation pending"
+    },
+    "deployment": "Last recorded ordinary v31 installations retained. No server mutation or new experiment.",
+    "source_sha256": {
+      "payload/runtime/docker/pilot/app/elesim_pilot/mobile_manipulation/see_planner.py": "319182f5415f2e3f1a781b21dd14185546c0aec780660a81599f799111a59574",
+      "payload/runtime/docker/pilot/app/elesim_pilot/mobile_manipulation/scan_motion.py": "27d2ace192c2f3ebb11f4cc8aeaf249a9c4970a6348aa99c058b49f2c2d818cc",
+      "payload/runtime/docker/pilot/app/elesim_pilot/mobile_manipulation/base_planner.py": "46a85a07eb19fbbb9d7457b3c65b26a69ff7dc24485062d1842749a7d349c272",
+      "payload/runtime/docker/pilot/app/elesim_pilot/mobile_manipulation/runtime.py": "f3cefc2ef9780709850492876c1f5feb882e22508156560f174580500a59f8d5",
+      "payload/runtime/docker/pilot/app/elesim_pilot/mobile_manipulation/coordinator.py": "5c00a4547da457f121bfc9565a47a07efdd8216cb18de575b5ada14ac2532417",
+      "payload/runtime/docker/pilot/app/elesim_pilot/reconstruction/scan.py": "78509d8dabddf92b56348cda4838a3706bcaea7f3aac93ebc54f791188066caf",
+      "payload/runtime/docker/pilot/app/elesim_pilot/reconstruction/live_scan.py": "9fc92fef15c9892838676fc9380e090b6c73c76409f25a81f2335daf2cc7d3da",
+      "payload/runtime/docker/pilot/app/elesim_pilot/reconstruction/scan_collision.py": "b0ab67021dff0fa99039c5ca3c4ca54c5e8d568411bc5e81460aaf4a2546511b",
+      "payload/runtime/docker/pilot/app/elesim_pilot/vision/see_planner.py": "2c32691fd41ecafcacf242823b3163512716993d6a1072f53e7b5ee6a4022ad5",
+      "workbench/tests/apps/pilot/test_mobile_see.py": "dc10d590229437400fae0a161026e10de46a36d89a45a0b9cd0c798410c72e91",
+      "workbench/tests/apps/pilot/test_mobile_manipulation.py": "e40f077d228bb0b77361eb10c2a4d715e3633487ac8882b440f45759d9bec840",
+      "workbench/tests/apps/pilot/test_active_scan.py": "5a7e000f2a0b7fad03742a59681238c77bd2fc17c9d56a9279d2b88fbc2e07ee",
+      "workbench/tests/apps/pilot/test_live_scan.py": "cf60eef0d622325344211a3732bf0313e588b6bff1850ebc6ae89980dce7b6ee"
+    },
+    "log_sha256": {
+      "workbench/evidence/generated/see-mobile-coupled-verified-20261118.log": "4add7fcfff1ebdb287ae35943afd09e5825d051d56c13194c396c8ff349e998f",
+      "workbench/evidence/generated/see-mobile-coupled-protocol-20261118.log": "a040a258bb01681d8e63ff040ba49a76dfe182f20c15e010b9201ba37fd43a3d",
+      "workbench/evidence/generated/see-mobile-pilot-package-20261118.log": "ffc448592be455d969a9189a7432f3ec8f3e1a0755f2224b49fec68ba810f168",
+      "workbench/evidence/generated/see-mobile-motion-geometry-20261118.log": "94820f612f2032cc34d8d313054b8c23296481e77dbb9d680d538f3aaafde25f"
+    }
+  },
+  "installed_validation": {
+    "updated_at": "2026-11-18T14:38:26.014106+00:00",
+    "status": "normal_manager_start_in_progress",
+    "source_revision": "1992534789c10954f08a675417ebf61ce694cf27",
+    "evidence_root": "workbench/evidence/generated/see-mobile-gpu2-20261118",
+    "local_release": "1eb5f704914b4e138e9d535d0138cb1d39a58d1680cae2e260bd88e6aa0b1c00",
+    "gpu2_release": "ef980e89f8bbf6e4899e6c9dc89fdef40cfe89e1b5872455cd07245e0d226da3",
+    "instances_activated": false,
+    "network_configuration_changed": false,
+    "checks": {
+      "required": "Runtime groups passed unchanged; final owning setup gate passed 1392, 3 skipped. Unreadable private-state regression failed before metadata correction; 13 related checks passed after. Final four isolated releases verified.",
+      "extended": "Seven safety mutations killed; analysis 198 passed/34 skipped; debug passed; experiments 602 passed and 12 Node-dependent failures in dev. Those two experiment files passed 43 host tests with existing Node. Quality-tools retains 2 existing layout/readability failures.",
+      "release": "Final four isolated application wheels and release contexts verified.",
+      "gui_input": "Actual ImGui mouse input passed inert EGL fixture. Registered UI native graphics preflight passed WSLg D3D12 RTX3050. Final screenshot RGBA/origin codec regression passed; real live DDS/UI run pending."
+    },
+    "coupled_physical_scan": null,
+    "full_mobile_hold": null,
+    "driver_revision": "ffbca791fcdffe7f4854be40321917efd55f2538",
+    "build_failure": {
+      "attempt": "update-remote-v32.log",
+      "reason": "Ubuntu OpenJDK .deb download reset by peer",
+      "response": "Bounded apt retries/timeouts and shared download cache in native builder; retry running. No host networking changes."
+    },
+    "preparation": {
+      "status": "passed",
+      "receipt": "prepare-final.json",
+      "private_state_recovery": "Permission preserved. Normal scoped restart later restored the existing bind and Running state. Host/container sizes match at 2766 bytes; no auth or host network changes.",
+      "receipt_bind": "sidecar-bind-receipt.json"
+    },
+    "launch": {
+      "manager_port": 8767,
+      "system_id": "test",
+      "gpu_roles": {
+        "pilot": "2",
+        "sim": "2",
+        "ui": "0"
+      },
+      "security": "sros2 Enforce",
+      "request": "start-final-request.json",
+      "progress": "start-final-progress.json"
+    }
+  },
+  "feedback_starvation_fix": {
+    "date": "2026-11-19",
+    "revision": "dc978c7e",
+    "root_cause": "transport_footprint structured-record np.unique(axis=0) held GIL; actual motion recertification 80.92 s",
+    "replacement": "numeric lexsort preserving exact rounded cells/order",
+    "owning_tests": "966 passed, 7 skipped",
+    "focused_tests": "140 passed, 1 skipped",
+    "live_retest": "pending normal paired activation",
+    "evidence_root": "workbench/evidence/generated/see-mobile-gpu2-20261118",
+    "stack_log": "profile-pilot-all.log",
+    "thread_benchmark": "footprint-sort-thread-benchmark.json"
+  },
+  "installed_scan_20261119": {
+    "source": "74b61b3f",
+    "job_id": "dff85aa54b5b43d98f1708a4e8fa6b5f",
+    "accepted_views": 2,
+    "selected_view_policy": "information fallback after SEE proposals",
+    "see_frontiers": 42,
+    "see_roi_frontiers": 14,
+    "elapsed_s": 106.242810249,
+    "observed_points": 4772,
+    "predicted_points": 8192,
+    "completion": "upstream AdaPoinTr projected55 on GPU2 RTX A6000",
+    "full_physical_grasp": "not tested",
+    "go2_relocation": "not tested in this stationary-view run",
+    "evidence": "workbench/evidence/generated/see-mobile-gpu2-20261118/coupled-scan-jitter-1/"
+  },
+  "followup_see_source": "0f3aebd4",
+  "followup_live_test": {
+    "source": "0f3aebd4",
+    "job_id": "efacfadf97044aeda815d508aebf9949",
+    "accepted_views": 2,
+    "selected_view_policies": [
+      "see"
+    ],
+    "see_proposals": 49,
+    "roi_proposals": 20,
+    "elapsed_s": 117.67030466900906,
+    "observed_points": 4445,
+    "predicted_points": 8192,
+    "completion": "upstream AdaPoinTr projected55 on GPU2 RTX A6000",
+    "certification_budget_exhausted": true,
+    "deliberate_base_move": false,
+    "arm_base_drift_mm": 1.4505167220988224,
+    "ui_cleanup": "failed: duplicate mapping_attempts in Coordinator.status; stop/release executed but cancel acknowledgement failed",
+    "evidence": "workbench/evidence/generated/see-mobile-gpu2-20261118/coupled-scan-intermediate-1/"
+  },
+  "status_fix": {
+    "source": "94e65724",
+    "tests": "972 passed, 7 skipped; UI driver 5 passed",
+    "live_retest": "pending"
+  }
+}

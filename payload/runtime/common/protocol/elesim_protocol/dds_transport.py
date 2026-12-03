@@ -48,6 +48,7 @@ from .messages import (
 from .payloads import (
     CloseSimulationSessionRequest,
     DiscoverRequest,
+    LINEAR_VELOCITY_CAPABILITY,
     MotionCommandRequest,
     OpenSimulationSessionRequest,
     SelectTargetRequest,
@@ -483,6 +484,7 @@ class DdsPeerNode:
             use_global_arguments=True,
         )
         self._executor = SingleThreadedExecutor(context=self._context)
+        self._ready_handler = None
         self._executor_timeout_errors = (ShutdownException, TimeoutException)
         self._executor.add_node(self._node)
 
@@ -590,17 +592,22 @@ class DdsPeerNode:
         self._expire_pending_heartbeats(now)
         self.spin_once(timeout_s=0.0)
 
-    def spin_once(self, *, timeout_s: float) -> bool:
+    def wait_for_activity(self, *, timeout_s: float) -> bool:
+        """Stage one ready task on the spin thread without executing callbacks."""
         if self._closed:
             return False
-        # Match SingleThreadedExecutor's execution/exception behavior, but
-        # expose whether any ready ROS task ran. Internal tasks may precede
-        # an application callback, so an inbox counter cannot detect idleness.
-        try:
-            handler, _, _ = self._executor.wait_for_ready_callbacks(
-                timeout_sec=max(0.0, float(timeout_s)))
-        except self._executor_timeout_errors:
+        if self._ready_handler is None:
+            try:
+                self._ready_handler, _, _ = self._executor.wait_for_ready_callbacks(
+                    timeout_sec=max(0.0, float(timeout_s)))
+            except self._executor_timeout_errors:
+                return False
+        return True
+
+    def spin_once(self, *, timeout_s: float) -> bool:
+        if not self.wait_for_activity(timeout_s=timeout_s):
             return False
+        handler, self._ready_handler = self._ready_handler, None
         handler()
         error = handler.exception()
         if error is not None:
@@ -736,12 +743,17 @@ class DdsPeerNode:
             yield item
 
     def inject_local(self, envelope: Envelope, source: Optional[PeerIdentity] = None) -> None:
+        # A previously received envelope may be reinjected with a new carrier.
+        # Drop its old stamp and use the normal validation/stamping route.
+        if envelope.source_boot_id:
+            envelope = replace(envelope, source_boot_id="")
         self._enqueue_inbox((envelope, source or self.identity))
 
     def close(self) -> None:
         if self._closed:
             return
         self._closed = True
+        self._ready_handler = None
         try:
             self._executor.remove_node(self._node)
         except Exception:
@@ -956,6 +968,7 @@ class DdsPeerNode:
             envelope = Envelope(
                 message_type=str(message.type),
                 source_id=source.endpoint_id,
+                source_boot_id=source.boot_id,
                 target_id=self.identity.endpoint_id,
                 payload=payload,
                 seq=int(message.seq),
@@ -1326,6 +1339,10 @@ class PeerClient:
         self.node.publish(envelope, motion=motion)
         return envelope
 
+    def wait_for_activity(self, timeout_ms: int) -> None:
+        """Wait on the receive thread; routing resumes in heartbeat/receive."""
+        self.node.wait_for_activity(timeout_s=max(0, timeout_ms) / 1000.0)
+
     def receive(self, timeout_ms: int = 0) -> Iterator[Envelope]:
         # Local replies are bounded at enqueue time, but draining an entire
         # pending burst before DDS traffic would still delay the next remote
@@ -1356,7 +1373,9 @@ class PeerClient:
                 self._send_error(envelope, source, str(exc) or "invalid request")
                 continue
             for item in routed:
-                yield replace(item, source_boot_id=source.boot_id)
+                if item.source_boot_id != source.boot_id:
+                    item = replace(item, source_boot_id=source.boot_id)
+                yield item
         for _ in range(_MAX_RECEIVE_PER_CYCLE):
             if not self._local_queue:
                 break
@@ -1736,9 +1755,17 @@ class PeerClient:
         self._require_source_role(source, {"pilot"})
         if self._motion_authority is None:
             raise AuthorityError("this peer does not accept motion commands")
-        command = MotionCommandRequest.from_payload(request.payload or {}).command
+        parsed = MotionCommandRequest.from_payload(request.payload or {})
+        command = parsed.command
+        if parsed.linear_velocity_m_s is not None:
+            if self.descriptor.role != "sim" or LINEAR_VELOCITY_CAPABILITY not in self.descriptor.capabilities:
+                raise AuthorityError("linear_velocity_m_s requires a capable Sim motion target")
         if 'timed_arm' in (request.payload or {}):
-            from .timed_arm import CAPABILITY
+            from .timed_arm import CAPABILITY, HOME_CAPABILITY, HUG_CAPABILITY
+            if request.payload["timed_arm"]["operation"] == "start_hug" and HUG_CAPABILITY not in self.descriptor.capabilities:
+                raise AuthorityError("timed hug requires a capable Sim")
+            if request.payload["timed_arm"]["operation"] == "start_home" and HOME_CAPABILITY not in self.descriptor.capabilities:
+                raise AuthorityError("timed Home requires a capable Sim")
             if self.descriptor.role != 'sim' or CAPABILITY not in self.descriptor.capabilities:
                 raise AuthorityError('timed_arm requires a capable Sim motion target')
         if command == "estop":

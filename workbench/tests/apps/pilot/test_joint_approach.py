@@ -4,6 +4,22 @@ import pytest
 from elesim_pilot.robot.arm.approach import JointApproach
 
 
+@pytest.mark.parametrize("delta", [-.108, .108, 0.])
+def test_linear_reference_is_signed_and_tapers_to_rest_at_both_endpoints(delta):
+    start = np.array([-.12, 0., 0., 0.])
+    motion = JointApproach(start, start + [delta, .7, .2, .4])
+    actual = start.copy()
+    velocities = [motion.linear_velocity_reference()]
+    while motion.fraction < 1.:
+        actual = motion.step(actual, .05)
+        velocities.append(motion.linear_velocity_reference())
+    assert velocities[0] == 0.
+    assert velocities[-1] == pytest.approx(0., abs=1e-12)
+    nominal = delta / motion.duration
+    assert max(np.abs(velocities)) == pytest.approx(abs(nominal))
+    assert np.all(np.array(velocities) * delta >= 0)
+
+
 def test_different_axis_travel_times_do_not_leave_the_certified_segment():
     start=np.array([-.12,0.,-.59,.59]);goal=np.array([-.08,1.,-.2,.1])
     motion=JointApproach(start,goal);actual=start.copy();previous=start.copy()

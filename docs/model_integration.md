@@ -19,8 +19,11 @@ adapter가 함께 필요하다. `--check`는 로딩과 버전/hash 검증이며 
   → scene bundle → Sim 시작 시 물리 scene / observer / hand-eye
 ```
 
-기본 Sim scan은 `scan.integrated.yaml`의 **FK → 각 촬영의 바닥/수평면 tilt 보정 →
-자동 시점 수집·정합 → 실제 AdaPoinTr AP-PS55 → Poisson/거리장 표면 mesh → UI Apply**를 사용한다.
+UI의 **Reconstruct object**는 평탄한 Sim 장면에서 조준한 단일 물체를
+RGB-D로 분리하고, 실측 관절과 카메라 pose로 관측을 정합한다. 관측 표면의
+일부가 겹치는 안전한 시점을 SEE로 탐색하며, Go2에서는 몸체와 팔을 함께
+움직일 수 있다. `scan.integrated.yaml`의 AdaPoinTr와 Poisson mesh를 사용한다.
+D100 감싸기 경로는 기존 바닥 tilt 보정과 감싸기 판정을 사용한다.
 `scan.example.yaml`은 학습 모델 없는 명시적 비교 기준선이다. 통합 설정은 모델
 자산이 없다고 기준선으로 바뀌지 않는다. UI Apply의 실행 중 scene 교체 경로는 아래와 같다.
 
@@ -29,7 +32,19 @@ adapter가 함께 필요하다. `--check`는 로딩과 버전/hash 검증이며 
 기록 replay 실행기는 motion lease를 획득하거나 모터 명령을 보내지 않는다.
 별도 Sim 자동 scan은 Pilot의 기존 Sim motion lease로 팔을 움직이고 새 DDS
 RGB-D를 받아 같은 모델 슬롯에 연결한다. UI는 시작·취소·진행 표시를 담당한다.
-촬영 중 물체와 base를 고정해야 한다. 가려진 표면의 완전한 관측은 보장하지 않는다.
+촬영 중 물체는 고정한다. 각 RGB-D를 찍을 때는 base와 팔을 정지시킨다.
+가려진 표면의 완전한 관측은 보장하지 않는다.
+
+### 파지 단면
+
+범용 재구성이 메시를 만들면 Pilot이 닫힌 주 형상의 균일밀도 체적 중심을
+추정하고, 그 점을 지나는 단면을 비교한다. 그리퍼 후보는 마주 보는 접점과
+필요한 조 폭을, 감싸기 후보는 윤곽과 실측 표면 근접도를 사용한다. 실측
+점군 12 mm 이내의 단면 위치를 따로 센다. 열린 메시, 큰 분리 성분,
+하나의 닫힌 윤곽으로 만들 수 없는 절단은 해당 후보에서 제외한다.
+Reconstruction 화면에서 두 유형의 단면을 바꿔 볼 수 있다.
+전체 2D 윤곽, 월드 평면, 접점은 번들의 `grasp_sections.json`에 저장된다.
+질량 분포, 실제 조 용량, 로봇 접근, 충돌 및 파지 안정성은 별도 검증에 속한다.
 
 ## 모델 담당자에게 주는 계약
 
@@ -57,7 +72,7 @@ RGB-D를 받아 같은 모델 슬롯에 연결한다. UI는 시작·취소·진�
   BGR `uint8`, depth는 `uint16`/`float32`와 `depth_scale`(metre/raw unit), intrinsics,
   source ID/boot/calibration, source time, sequence, 실측 encoder q 네 축을 갖는다.
   q 순서는 `[linear_m, roll_rad, seg1_rad, seg2_rad]`다. 현재 리니어 기본 범위는
-  `[-260/1500, 0]` m, 환산은 **1.5°/mm**다.
+  `[-260/2000, 0]` m, 환산은 **2°/mm**다.
 - `Measurement.base_world_transform`은 선택적인 실측 base→world rigid transform이다.
   Sim 자동 scan은 고정 여부를 검사한 base pose를 제공하며 기본 `ArmPose`가
   hand-eye FK에 적용한다. RGB-D의 Sim camera truth는 이 추정에 사용하지 않는다.
@@ -246,16 +261,18 @@ import와 검증을 포함한다. [그림과 재현 bundle](../workbench/evidenc
 
 ### Sim 자동 다중 시야 수집
 
-UI의 `Object Scan (Sim)`에서 시작한다. 실행 중인 Sim을 선택하고 torque ON,
-claw open 상태에서 대상이 hand-eye 화면에 보이도록 먼저 조준한다. GO2/base와
-물체는 고정하고 Pick/Gaze/trajectory 등 다른 팔 작업은 정지한다. Instance ID는
-segmenter가 반환하는 지속 ID와 같아야 한다. 기본 단일 대상 예제는 `target`이다.
-최대 촬영 수는 2..24, 세션 상한은 600초다.
+UI의 **Visual Servoing → Scan → Reconstruct object**에서 시작한다.
+실행 중인 Sim을 선택하고 torque ON, claw open 상태에서 hand-eye 화면
+중앙에 하나의 고립된 물체를 조준한다. 물체를 고정하고 Pick/Gaze/trajectory
+등 다른 팔 작업을 정지한다. Instance ID는 결과에 붙일 이름이며 기본값은
+`target`이다. 최대 촬영 수는 2..24다. 예산에 도달하거나 안전한 새 시점이
+없으면 관측된 점으로 메시를 만든다. 종료 이유와 방향 지표를 함께 기록한다.
 
 Pilot은 기본적으로 자신의 config 옆 `scan.integrated.yaml`을 읽는다. 사용자 모델은
 Pilot 실행 인자 `--scan-models /path/to/scan.yaml`로 선택한다. 이 YAML은 replay와
-같은 model API 1이다. 기본 통합 설정은 Sim의 빨간 대상용 HSV mask/FK,
-FloorTilt와 실제 AdaPoinTrCompletion을 선택한다. 비교 기준선은
+같은 model API 1이다. 범용 경로는 설정의 pose, completion, mesher를 쓰고
+평지 RGB-D 분리기를 선택한다. D100 경로는 설정의 HSV mask와 FloorTilt를
+쓴다. 비교 기준선은
 `--scan-models .../scan.example.yaml`로 선택한다.
 
 일반 설치와 릴리스 업데이트는 다음 고정 외부 asset을 다운로드·체크섬 검증하여
@@ -285,6 +302,10 @@ checkpoint hash, 실제 load·추론, 전처리 및 보정 적용 여부는 결�
 2. 현재까지 관측한 점군과 4축 FK로 다음 시점을 선택한다. 실제 운용 관절 범위,
    digest가 일치하는 arm sphere 모델, 관측된 주변 표면을 검사한다. 연속 구간의
    separation bound에 추종 오차 3 mm / 0.04 rad를 포함하며 검사 예산 초과도 거부한다.
+   기본 팔에서 카메라 IK는 각 세그먼트의 평행한 다섯 굽힘축 변환을 하나의
+   회전과 변위로 합성한다. 길이는 설치 모델에서 읽으며 매 평가마다 현재
+   베이스 자세와 hand-eye 보정을 적용한다. 축이나 링크 구성이 다르면 모델의
+   일반 FK를 사용한다. 경로 충돌 검사는 원래의 전체 팔 형상을 사용한다.
 3. DDS 제어 tick에서 20 mm/s, 0.15 rad/s 이하로 이동한다. 서로 다른 새 관절
    피드백 세 개가 1 mm / 0.015 rad 이내에 들어와야 정착으로 인정한다.
 4. 정착 시각 이후이며 같은 boot/calibration·증가한 sequence·해당 q를 가진

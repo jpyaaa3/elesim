@@ -193,35 +193,30 @@ class TestBridgeMock(unittest.TestCase):
         bridge.set_velocity(0.0, 0.0, 0.0)
         self.assertEqual(published[-1][0], API_STOP_MOVE)
 
-    def test_set_velocity_with_feedback_corrects_from_body_vel(self) -> None:
-        cfg = Go2HardwareConfig(
-            enabled=True,
-            vel_deadband=0.02,
-            vel_feedback_enable=True,
-            vel_feedback_kp_vx=1.0,
-            vel_feedback_max_vx=0.6,
-        )
-        bridge = UnitreeRos2Bridge(cfg)
+    def test_sport_move_preserves_admitted_velocity_on_send_and_repeat(self) -> None:
+        # Previously installed profiles may explicitly enable the retired feedback loop.
+        bridge = UnitreeRos2Bridge(Go2HardwareConfig(vel_feedback_enable=True, vel_heading_hold_enable=True))
         bridge._started = True
-        bridge._latest = OdomSample(
-            pos=(0.0, 0.0, 0.0),
-            rpy=(0.0, 0.0, 0.0),
-            lin_vel_body=(0.1, 0.0, 0.0),
-            ang_vel_body=(0.0, 0.0, 0.0),
-            timestamp_s=1.0,
-        )
-        published: list[tuple[int, str]] = []
-
-        def _capture(api_id: int, parameter: str) -> None:
-            published.append((int(api_id), str(parameter)))
-
-        bridge._publish_api = _capture  # type: ignore[method-assign]
-        bridge.set_velocity(0.3, 0.0, 0.0)
-        self.assertEqual(published[-1][0], API_MOVE)
-        data = json.loads(published[-1][1])
-        self.assertAlmostEqual(data["x"], 0.45, places=5)
-        self.assertAlmostEqual(data["y"], 0.0, places=5)
-        self.assertAlmostEqual(data["z"], 0.0, places=5)
+        bridge._publish_api = MagicMock()
+        for command in ((0.8, 0., 0.), (0., 0.35, 0.), (-0.8, -0.35, 0.8)):
+            with self.subTest(command=command):
+                bridge._latest = None
+                bridge.set_velocity(*command)
+                bridge._latest = OdomSample(pos=(0., 0., 0.), rpy=(0., 0., 1.),
+                                            lin_vel_body=(0.1, -0.2, 0.), ang_vel_body=(0., 0., 0.4),
+                                            timestamp_s=1.)
+                bridge.tick_cmd(bridge._t_last_cmd + 1.)
+                bridge.set_velocity(*command)
+                calls = bridge._publish_api.call_args_list
+                self.assertEqual(len(calls), 3)
+                for call in calls:
+                    api_id, payload = call.args
+                    self.assertEqual(api_id, API_MOVE)
+                    self.assertEqual(json.loads(payload), dict(zip(("x", "y", "z"), command)))
+                bridge._publish_api.reset_mock()
+        bridge.set_velocity(0., 0., 0.)
+        bridge.tick_cmd(bridge._t_last_cmd + 1.)
+        bridge._publish_api.assert_called_once_with(API_STOP_MOVE, "")
 
     def test_call_sport_pose_publishes_pose_and_stop(self) -> None:
         cfg = Go2HardwareConfig(enabled=True, stop_on_zero_vel=True)

@@ -48,7 +48,7 @@ for (const status of ['completed', 'failed', 'cancelled']) {
     const context = vm.createContext({
       byId: id => controls[id], t: key => key,
       api: async () => ({status, action: 'start', logs: []}),
-      runtimeRevision: 1, workflowStarted: false, pollTimer: null,
+      runtimeRevision: 1, workflowStarted: false, pollTimer: null, jobPollInFlight: false,
       restoreRuntimeOptions() {}, workflowStepForAction: () => 'start',
       setWorkflowStepState() {}, markWorkflowDirty() {}, setJobRunning() {}, updateWorkflow() {},
       pollRuntimeStatus() {refreshes++;}, showError(error) {throw error;},
@@ -68,7 +68,7 @@ test('runtime stop completion refreshes status and enables another start', async
   const context = vm.createContext({
     byId: id => controls[id], t: key => key,
     api: async () => ({status: 'completed', action: 'stop', logs: []}),
-    runtimeRevision: 1, workflowStarted: true, pollTimer: null,
+    runtimeRevision: 1, workflowStarted: true, pollTimer: null, jobPollInFlight: false,
     restoreRuntimeOptions() {}, workflowStepForAction: () => '',
     setWorkflowStepState() {}, markWorkflowDirty() {}, setJobRunning() {}, updateWorkflow() {},
     pollRuntimeStatus() {refreshes++;}, showError(error) {throw error;},
@@ -77,6 +77,28 @@ test('runtime stop completion refreshes status and enables another start', async
   await context.pollJob();
   assert.equal(context.workflowStarted, false);
   assert.equal(refreshes, 1);
+});
+
+test('slow job status requests do not overlap', async () => {
+  const controls = Object.fromEntries(['job-status', 'job-log', 'runtime-status'].map(
+    id => [id, {dataset: {status: 'running'}, textContent: ''}]));
+  const replies = [];
+  const context = vm.createContext({
+    byId: id => controls[id], t: key => key,
+    api: () => new Promise(resolve => replies.push(resolve)),
+    runtimeRevision: 1, workflowStarted: false, pollTimer: null, jobPollInFlight: false,
+    restoreRuntimeOptions() {}, workflowStepForAction: () => '',
+    setWorkflowStepState() {}, setJobRunning() {}, updateWorkflow() {},
+    pollRuntimeStatus() {}, showError(error) {throw error;},
+  });
+  vm.runInContext(source.match(/async function pollJob\([^]*?\n}/)[0], context);
+  const slow = context.pollJob();
+  const overlap = context.pollJob();
+  assert.equal(replies.length, 1);
+  replies.shift()({status: 'completed', action: 'start', logs: []});
+  await Promise.all([slow, overlap]);
+  assert.equal(controls['job-status'].dataset.status, 'completed');
+  assert.equal(context.jobPollInFlight, false);
 });
 
 test('a completed host is shown while another host is still pending', async () => {
@@ -297,4 +319,29 @@ test('failed startup restores GPU choices but permits correcting them for a retr
     context.restoreRuntimeOptions({action: 'start', status, runtime_options: {ui_gpu_inherit: true}});
     assert.equal(controls['ui-gpu-inherit'].disabled, true, `${status} startup keeps its choices locked`);
   }
+});
+
+test('job-log deltas survive rotation, skip idle DOM writes, and reset on a new job', async () => {
+  const controls = Object.fromEntries(['job-status', 'job-log', 'runtime-status'].map(
+    id => [id, {dataset: {}, textContent: ''}]));
+  const writes = [], paths = [];
+  Object.defineProperty(controls['job-log'], 'textContent', {set(text) {writes.push(text);}});
+  const responses = [
+    {logs: ['a', 'b'], log_reset: true, log_count: 2, log_cursor: 'one.2'},
+    {logs: [], log_reset: false, log_count: 2, log_cursor: 'one.2'},
+    {logs: ['c'], log_reset: false, log_count: 2, log_cursor: 'one.3'},
+    {logs: [], log_reset: false, log_count: 2, log_cursor: 'one.3', error: 'failure'},
+    {logs: [], log_reset: true, log_count: 0, log_cursor: 'two.0'},
+  ];
+  const context = vm.createContext({
+    byId: id => controls[id], t: key => key, jobPollInFlight: false,
+    api: async path => {paths.push(path); return {status: 'running', ...responses.shift()};},
+    restoreRuntimeOptions() {}, workflowStepForAction() {}, renderRuntimeJobStatus() {},
+    setJobRunning() {}, updateWorkflow() {}, showError(error) {throw error;},
+  });
+  vm.runInContext(source.match(/async function pollJob\([^]*?\n}/)[0], context);
+  for (let i = 0; i < 5; i++) await context.pollJob();
+  assert.deepEqual(writes, ['a\nb', 'b\nc', 'b\nc\nfailure', '']);
+  assert.deepEqual(paths, ['/api/job', '/api/job?cursor=one.2', '/api/job?cursor=one.2',
+    '/api/job?cursor=one.3', '/api/job?cursor=one.3']);
 });

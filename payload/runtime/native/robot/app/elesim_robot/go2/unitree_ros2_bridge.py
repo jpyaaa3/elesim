@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import threading
 import time
-import math
 from dataclasses import replace
 from typing import Any, Optional, Tuple
 
@@ -22,13 +21,6 @@ from elesim_robot.go2.sport_api import (
     sport_pose_api_id,
     stand_api_id,
     velocity_below_deadband,
-)
-from elesim_robot.go2.vel_feedback import (
-    Go2VelFeedbackGains,
-    HeadingHoldController,
-    compute_feedback_cmd,
-    linear_motion_active,
-    yaw_command_active,
 )
 from elesim_protocol.tracing import sampled_traced, traced
 
@@ -73,10 +65,6 @@ class UnitreeRos2Bridge:
         self._latest_leg_dq: Optional[Tuple[float, ...]] = None
         self._latest_leg_torque_nm: Optional[Tuple[float, ...]] = None
         self._target_vel: tuple[float, float, float] = (0.0, 0.0, 0.0)
-        self._last_move_vel: tuple[float, float, float] = (0.0, 0.0, 0.0)
-        self._heading_hold_yaw: Optional[float] = None
-        self._heading_ctl = HeadingHoldController()
-        self._last_heading_err: float = 0.0
         self._cmd_period = 1.0 / max(float(cfg.cmd_hz), 1.0)
         self._t_last_cmd = 0.0
         self._started = False
@@ -153,7 +141,7 @@ class UnitreeRos2Bridge:
         if gait_id is not None:
             self._publish_api(gait_id, "")
         print(
-            "[go2_bridge] started | sport=%s pose=%s(%s) leg_sync=%s lowstate=%s cmd_hz=%.1f status_log=%.1fs gait_on_start=%s vel_fb=%s heading_hold=%s"
+            "[go2_bridge] started | sport=%s pose=%s(%s) leg_sync=%s lowstate=%s cmd_hz=%.1f status_log=%.1fs gait_on_start=%s"
             % (
                 self._sport_request_topic,
                 self._pose_source,
@@ -163,8 +151,6 @@ class UnitreeRos2Bridge:
                 float(self._cfg.cmd_hz),
                 float(self._cfg.status_log_interval_s),
                 str(self._cfg.gait_on_start).strip().lower(),
-                bool(self._cfg.vel_feedback_enable),
-                bool(self._cfg.vel_heading_hold_enable),
             )
         )
 
@@ -215,16 +201,10 @@ class UnitreeRos2Bridge:
         with self._lock:
             self._target_vel = (float(vx), float(vy), float(wz))
         if self._should_stop(vx, vy, wz):
-            with self._lock:
-                self._heading_hold_yaw = None
-                self._heading_ctl.reset()
-                self._last_heading_err = 0.0
-                self._last_move_vel = (0.0, 0.0, 0.0)
             if bool(self._cfg.stop_on_zero_vel):
                 self._publish_api(API_STOP_MOVE, "")
             return
-        cmd_vx, cmd_vy, cmd_wz = self._cmd_vel_for_target(vx, vy, wz)
-        self._publish_move(cmd_vx, cmd_vy, cmd_wz)
+        self._publish_move(vx, vy, wz)
         self._t_last_cmd = time.time()
 
     @traced("go2.call_sport_pose", kind="producer")
@@ -259,8 +239,7 @@ class UnitreeRos2Bridge:
             return
         if (now - self._t_last_cmd) < self._cmd_period:
             return
-        cmd_vx, cmd_vy, cmd_wz = self._cmd_vel_for_target(vx, vy, wz)
-        self._publish_move(cmd_vx, cmd_vy, cmd_wz)
+        self._publish_move(vx, vy, wz)
         self._t_last_cmd = now
 
     def latest_state(self) -> Optional[OdomSample]:
@@ -282,7 +261,6 @@ class UnitreeRos2Bridge:
             t_pose = float(self._t_last_pose_rx)
             t_low = float(self._t_last_lowstate_rx)
             target_vel = tuple(float(v) for v in self._target_vel)
-            move_vel = tuple(float(v) for v in self._last_move_vel)
             sample = self._latest
             leg_q = self._latest_leg_q
             leg_torque_nm = self._latest_leg_torque_nm
@@ -290,8 +268,6 @@ class UnitreeRos2Bridge:
             last_api_parameter = str(self._last_api_parameter)
             spin_ok = bool(self._spin_ok)
             spin_error = str(self._spin_error)
-            heading_hold_yaw = self._heading_hold_yaw
-            heading_err = float(self._last_heading_err)
 
         pose_age = _fmt_age(now, t_pose)
         low_age = _fmt_age(now, t_low)
@@ -342,10 +318,9 @@ class UnitreeRos2Bridge:
             % (spin_state, self._sport_request_topic, pose_rx, pose_age, lowstate_rx, low_age, api_pub)
         )
         print(
-            "[go2_bridge]   target_vel=%s move_vel=%s | pos=%s rpy=%s | vel_body=%s ang_body=%s | legs=%s"
+            "[go2_bridge]   target_vel=%s | pos=%s rpy=%s | vel_body=%s ang_body=%s | legs=%s"
             % (
                 "(%.2f, %.2f, %.2f)" % target_vel,
-                "(%.2f, %.2f, %.2f)" % move_vel,
                 pos_txt,
                 rpy_txt,
                 lin_txt,
@@ -358,96 +333,11 @@ class UnitreeRos2Bridge:
             print("[go2_bridge]   last_api id=%d param=%s%s" % (last_api_id, param_short, warn))
         else:
             print("[go2_bridge]   last_api=none%s" % warn)
-        if heading_hold_yaw is not None:
-            print(
-                "[go2_bridge]   heading_hold yaw=%.3f err=%.1fdeg move_wz=%.2f"
-                % (float(heading_hold_yaw), math.degrees(float(heading_err)), float(move_vel[2]))
-            )
         if spin_error:
             print("[go2_bridge]   spin_error=%s" % spin_error)
 
     def _should_stop(self, vx: float, vy: float, wz: float) -> bool:
         return velocity_below_deadband(vx, vy, wz, float(self._cfg.vel_deadband))
-
-    def _vel_feedback_gains(self) -> Go2VelFeedbackGains:
-        return Go2VelFeedbackGains(
-            kp_vx=float(self._cfg.vel_feedback_kp_vx),
-            kp_vy=float(self._cfg.vel_feedback_kp_vy),
-            kp_wz=float(self._cfg.vel_feedback_kp_wz),
-            max_vx=float(self._cfg.vel_feedback_max_vx),
-            max_vy=float(self._cfg.vel_feedback_max_vy),
-            max_wz=float(self._cfg.vel_feedback_max_wz),
-            max_corr_vx=float(self._cfg.vel_feedback_max_corr_vx),
-            max_corr_vy=float(self._cfg.vel_feedback_max_corr_vy),
-            max_corr_wz=float(self._cfg.vel_feedback_max_corr_wz),
-            axis_deadband=float(self._cfg.vel_deadband),
-            heading_hold_kp=float(self._cfg.vel_heading_hold_kp),
-            heading_hold_ki=float(self._cfg.vel_heading_hold_ki),
-            heading_hold_kd=float(self._cfg.vel_heading_hold_kd),
-            heading_hold_max_wz=float(self._cfg.vel_heading_hold_max_wz),
-            heading_hold_integral_max=float(self._cfg.vel_heading_hold_integral_max),
-        )
-
-    def _sync_heading_hold(self, vx: float, vy: float, wz: float, sample: Optional[OdomSample]) -> Optional[float]:
-        db = float(self._cfg.vel_deadband)
-        with self._lock:
-            if linear_motion_active(vx, vy, axis_deadband=db) and not yaw_command_active(wz, axis_deadband=db):
-                if sample is not None and self._heading_hold_yaw is None:
-                    self._heading_hold_yaw = float(sample.rpy[2])
-                    self._heading_ctl.reset()
-            else:
-                if self._heading_hold_yaw is not None:
-                    self._heading_ctl.reset()
-                    self._last_heading_err = 0.0
-                self._heading_hold_yaw = None
-            return self._heading_hold_yaw
-
-    def _cmd_vel_for_target(self, vx: float, vy: float, wz: float) -> tuple[float, float, float]:
-        target = (float(vx), float(vy), float(wz))
-        now_s = time.time()
-        sample = self.latest_state()
-        held_yaw = self._sync_heading_hold(vx, vy, wz, sample)
-        heading_hold = bool(self._cfg.vel_heading_hold_enable)
-        gains = self._vel_feedback_gains()
-
-        if not bool(self._cfg.vel_feedback_enable):
-            if heading_hold and held_yaw is not None and sample is not None:
-                cmd_wz = self._heading_ctl.compute(
-                    held_yaw,
-                    float(sample.rpy[2]),
-                    float(sample.ang_vel_body[2]),
-                    now_s,
-                    gains=gains,
-                )
-                with self._lock:
-                    self._last_heading_err = float(self._heading_ctl.last_err)
-                cmd = (target[0], target[1], cmd_wz)
-            else:
-                cmd = target
-            self._last_move_vel = cmd
-            return cmd
-
-        if sample is None:
-            self._last_move_vel = target
-            return target
-        cmd = compute_feedback_cmd(
-            target[0],
-            target[1],
-            target[2],
-            sample.lin_vel_body[0],
-            sample.lin_vel_body[1],
-            sample.ang_vel_body[2],
-            gains=gains,
-            held_yaw=held_yaw,
-            current_yaw=float(sample.rpy[2]),
-            heading_hold_enable=heading_hold,
-            heading_ctl=self._heading_ctl,
-            now_s=now_s,
-        )
-        with self._lock:
-            self._last_heading_err = float(self._heading_ctl.last_err)
-        self._last_move_vel = cmd
-        return cmd
 
     def _publish_move(self, vx: float, vy: float, wz: float) -> None:
         self._publish_api(API_MOVE, build_move_parameter(vx, vy, wz))

@@ -15,7 +15,12 @@ from elesim_setup.instance_identity import (
 )
 from elesim_setup.ownership import DockerOwnership, OwnershipManifest, write_ownership_manifest
 from elesim_setup.releases import ReleaseManifest, publish_release, release_key, runtime_data_digest
-from elesim_setup.readable_names import reserve_role_release_name, role_release_reservation_identity, lookup_name
+from elesim_setup.readable_names import (
+    lookup_name,
+    reserve_image_name,
+    reserve_role_release_name,
+    role_release_reservation_identity,
+)
 
 
 INSTALL = "01234567-89ab-cdef-0123-456789abcdef"
@@ -430,34 +435,153 @@ def test_any_container_even_foreign_or_stopped_protects_image(scenario):
     assert collect(scenario) == ()
 
 
-@pytest.mark.parametrize("named", [False, True])
-def test_unreferenced_development_image_is_never_auto_collected(scenario, named):
-    image = "sha256:" + "e" * 64
-    tag = image_reference(
-        INSTALL, "dev", "e" * 64,
-        **({"install_name": "cozy", "image_name": "wolf"} if named else {}),
-    )
-    project = project_name(INSTALL, install_name="cozy" if named else "")
-    if named:
-        for record in scenario["images"].values():
-            record["Config"]["Labels"]["com.docker.compose.project"] = project
-    scenario["images"][image] = {"Id": image, "RepoTags": [tag], "Config": {"Labels": {
-        "io.elesim.install_uuid": INSTALL,
-        "com.docker.compose.project": project,
-        "io.elesim.build_fingerprint": "e" * 64,
-    }}}
-    manifest_path = scenario["prefix"] / "install-ownership.json"
-    manifest = OwnershipManifest.load(manifest_path)
-    assert manifest.docker is not None
-    updated = replace(manifest, docker=replace(
-        manifest.docker, project=project, install_name="cozy" if named else "",
-        local_images=(*manifest.docker.local_images, tag),
-    )).validate()
-    manifest_path.write_text(json.dumps(updated.to_dict(), indent=2) + "\n")
+def dev_images(state, *names, named=True, legacy_alias_for=""):
+    prefix = state["prefix"]
+    install_name = "warm3" if named else ""
+    project = project_name(INSTALL, install_name=install_name)
+    for record in state["images"].values():
+        record["Config"]["Labels"]["com.docker.compose.project"] = project
 
-    assert collect(scenario) == (scenario["releases"][0].image_ids["pilot"],)
-    assert image in scenario["images"]
-    assert tag not in scenario["removed"]
+    by_name, inventory = {}, []
+    for index, name in enumerate(names, start=1):
+        fingerprint = f"{index:064x}"
+        if named:
+            reserve_image_name(prefix / "containers/image-names.json", "dev", fingerprint,
+                               generate=lambda: name)
+        tag = image_reference(INSTALL, "dev", fingerprint, install_name=install_name,
+                              image_name=name if named else "")
+        image = f"sha256:{index + 100:064x}"
+        tags = [tag]
+        if name == legacy_alias_for:
+            tags.append(image_reference(INSTALL, "dev", fingerprint))
+        inventory.extend(tags)
+        state["images"][image] = {"Id": image, "RepoTags": tags, "Config": {"Labels": {
+            "io.elesim.install_uuid": INSTALL,
+            "com.docker.compose.project": project,
+            "com.docker.compose.service": "dev",
+            "io.elesim.build_fingerprint": fingerprint,
+        }}}
+        by_name[name] = (tag, image)
+
+    path = prefix / "install-ownership.json"
+    owner = OwnershipManifest.load(path)
+    updated = replace(owner, docker=replace(owner.docker, project=project, install_name=install_name,
+                                            local_images=owner.docker.local_images + tuple(inventory))).validate()
+    path.write_text(json.dumps(updated.to_dict()))
+    return by_name
+
+
+@pytest.mark.parametrize("running_by_tag", [True, False])
+def test_cleanup_three_stale_dev_images_preserves_current_and_container_references(scenario, running_by_tag):
+    register_system(scenario, scenario["releases"][0])
+    images = dev_images(scenario, "leopard", "stork", "moose", "fox", "wolf", "owl", "lynx",
+                        legacy_alias_for="wolf")
+    current_tag, _ = images["fox"]
+    stopped_tag, _ = images["owl"]
+    scenario["current"] += "\n" + current_tag
+    running_id, stopped_id = "a" * 64, "b" * 64
+    scenario["containers"] = {running_id: images["wolf"][1], stopped_id: images["lynx"][1]}
+    scenario["container_references"] = {
+        running_id: current_tag if running_by_tag else images["wolf"][1],
+        stopped_id: "docker.io/" + stopped_tag,
+    }
+    for container, status in ((running_id, "running"), (stopped_id, "exited")):
+        scenario["container_metadata"][container] = {
+            "Name": "/consumer-" + status,
+            "State": {"Status": status, "Running": status == "running"},
+            "Config": {"Labels": {"com.docker.compose.project": "foreign"}},
+        }
+
+    stale = [images[name] for name in ("leopard", "stork", "moose")]
+    assert image_cleanup.collect(scenario["prefix"], docker=scenario["docker"], dry_run=True) == tuple(
+        image for tag, image in stale
+    )
+    assert not scenario["removed"] and not scenario["removed_containers"]
+    assert set(collect(scenario)) == {image for tag, image in stale}
+    assert set(scenario["removed"]) == {tag for tag, image in stale}
+    assert not scenario["removed_containers"]
+    assert collect(scenario) == ()
+
+
+def test_cleanup_recognizes_historical_fingerprint_dev_tag(scenario):
+    register_system(scenario, scenario["releases"][0])
+    tag, image = dev_images(scenario, "legacy", named=False)["legacy"]
+    assert collect(scenario) == (image,)
+    assert scenario["removed"] == [tag]
+
+
+@pytest.mark.parametrize("reason", ["foreign_alias", "unrecorded_tag", "foreign_digest",
+                                    "reassigned_tag", "wrong_service"])
+def test_stale_dev_requires_exclusive_manifest_ownership(scenario, reason):
+    register_system(scenario, scenario["releases"][0])
+    tag, image = dev_images(scenario, "leopard")["leopard"]
+    record = scenario["images"][image]
+    if reason == "foreign_alias":
+        record["RepoTags"].append("research/backup:keep")
+    elif reason == "unrecorded_tag":
+        path = scenario["prefix"] / "install-ownership.json"
+        owner = OwnershipManifest.load(path)
+        updated = replace(owner, docker=replace(owner.docker, local_images=tuple(
+            owned for owned in owner.docker.local_images if owned != tag
+        )))
+        path.write_text(json.dumps(updated.to_dict()))
+    elif reason == "foreign_digest":
+        record["RepoDigests"] = ["foreign/backup@sha256:" + "f" * 64]
+    elif reason == "reassigned_tag":
+        record["Config"]["Labels"]["io.elesim.build_fingerprint"] = "f" * 64
+    else:
+        record["Config"]["Labels"]["com.docker.compose.service"] = "sim"
+    assert collect(scenario) == ()
+    assert not scenario["removed"]
+
+
+@pytest.mark.parametrize(("label", "invalid", "error"), [
+    ("io.elesim.build_fingerprint", "not-a-fingerprint", "fingerprint"),
+    ("io.elesim.install_uuid", "foreign", "ownership"),
+    ("com.docker.compose.project", "foreign", "ownership"),
+])
+def test_stale_dev_bad_labels_fail_before_removal(scenario, label, invalid, error):
+    _, image = dev_images(scenario, "leopard")["leopard"]
+    scenario["images"][image]["Config"]["Labels"][label] = invalid
+    with pytest.raises(ValueError, match=error):
+        collect(scenario)
+    assert not scenario["removed"]
+
+
+@pytest.mark.parametrize("existing_lock", [False, True])
+def test_dry_run_cli_lists_tags_and_preserves_orphan_and_installation(
+    scenario, monkeypatch, capsys, existing_lock
+):
+    prefix = scenario["prefix"]
+    images = dev_images(scenario, "leopard", "stork", "moose", "fox")
+    current_tag, _ = images["fox"]
+    scenario["current"] += "\n" + current_tag
+    orphan = owned_container(scenario)
+    if existing_lock:
+        (prefix / "instances/.locks/install.lock").touch()
+        monkeypatch.setenv("ELESIM_KEEP_RUNTIME_ARTIFACTS", "1")
+
+    def snapshot():
+        return {p.relative_to(prefix): (p.read_bytes() if p.is_file() else None,
+                                        p.stat().st_mode, p.stat().st_mtime_ns)
+                for p in (prefix, *prefix.rglob("*"))}
+
+    original_tree = snapshot()
+    original_images = json.dumps(scenario["images"], sort_keys=True)
+    implementation = image_cleanup.collect
+    monkeypatch.setattr(image_cleanup, "collect",
+                        lambda p, **kwargs: implementation(p, docker=scenario["docker"], **kwargs))
+    monkeypatch.setattr(sys, "argv", ["image_cleanup", "--prefix", str(prefix), "--dry-run"])
+    assert image_cleanup.main() == 0
+    output = capsys.readouterr().out
+    for name in ("leopard", "stork", "moose"):
+        tag, image = images[name]
+        assert tag in output and image in output
+    assert current_tag not in output
+    assert orphan in output
+    assert not scenario["removed"] and not scenario["removed_containers"]
+    assert original_images == json.dumps(scenario["images"], sort_keys=True)
+    assert snapshot() == original_tree
 
 
 def test_foreign_alias_is_not_untagged(scenario):
@@ -913,7 +1037,8 @@ def test_bad_image_provenance_aborts_before_orphan_removal(scenario):
     assert not scenario["removed"]
 
 
-def test_container_metadata_race_aborts_before_orphan_or_image_removal(scenario):
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_container_metadata_race_aborts_before_orphan_or_image_removal(scenario, dry_run):
     container = owned_container(scenario)
     original = scenario["docker"]
     polls = 0
@@ -926,9 +1051,8 @@ def test_container_metadata_race_aborts_before_orphan_or_image_removal(scenario)
                 scenario["container_metadata"][container]["State"]["Running"] = True
         return original(context, *args)
 
-    scenario["docker"] = docker
     with pytest.raises(ValueError, match="container.*changed"):
-        collect(scenario)
+        image_cleanup.collect(scenario["prefix"], docker=docker, dry_run=dry_run)
     assert not scenario["removed_containers"]
     assert not scenario["removed"]
 

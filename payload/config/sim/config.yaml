@@ -52,11 +52,9 @@ simulation:
     realtime_factor: 1.0
     gravity: [0.0, 0.0, 0.0]
     roll_rate: .inf
-    # The validated timed-path contract uses 0.3 rad/s per node. A second,
-    # lower limiter would distort the learned multi-axis path.
-    bend_rate: 0.3
+    bend_rate: .inf
   arm:
-    control_mode: position
+    control_mode: ideal
     kp: 200.0
     kv: 20.0
     linear_kp: 2000.0
@@ -106,8 +104,6 @@ simulation:
       fov_deg: 60.0
     observer:
       enable: true
-      jpeg: true
-      jpeg_quality: 85
       max_hz: 30.0
       width: 1280
       height: 720

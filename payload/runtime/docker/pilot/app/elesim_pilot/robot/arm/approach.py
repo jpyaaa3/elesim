@@ -2,8 +2,21 @@
 import numpy as np
 
 
+def stationary_arm_fractions(count, dt, *, duration_scale=2.):
+    """Retain the certified joint segment and limit its cruise rate and acceleration."""
+    cruise_duration = duration_scale * count * dt
+    ramp = min(.5, cruise_duration)
+    end = cruise_duration + ramp
+    t = np.linspace(0., end, int(np.ceil(end / dt)) + 1)
+    distance = np.where(t < ramp, t*t/(2*ramp),
+                        np.where(t <= cruise_duration, t-ramp/2,
+                                 cruise_duration-(end-t)**2/(2*ramp)))
+    return distance / cruise_duration
+
+
 class JointApproach:
     rates=np.array([.005,.04,.04,.04])
+    return_rates=np.array([.005,.12,.12,.12])
     tolerance=np.array([.001,.015,.015,.015])
 
     def __init__(self,start,goal,*,tolerance=None,rates=None):
@@ -21,6 +34,13 @@ class JointApproach:
             raise ValueError('invalid arm approach rates')
         self.duration=max(.1,float(np.max(abs(self.delta)/rates)))
         self.fraction=0.;self.command=self.start.copy()
+
+    def linear_velocity_reference(self):
+        """Velocity at the current position target, tapered at both ends."""
+        advanced = abs(self.command[0] - self.start[0])
+        remaining = abs(self.goal[0] - self.command[0])
+        ramp = min(1., advanced / self.tolerance[0], remaining / self.tolerance[0])
+        return float(self.delta[0] / self.duration * ramp)
 
     def step(self,actual,dt):
         actual=np.asarray(actual,float)

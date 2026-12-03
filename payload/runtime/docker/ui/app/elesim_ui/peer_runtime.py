@@ -92,6 +92,7 @@ class UiPeerHub:
         self._settings = settings
         self._owns_client = client is None
         self._io_lock = threading.Lock()
+        self._idle_lock = threading.Lock()
         self._condition = threading.Condition()
         self._queues: dict[str, deque[Envelope]] = {
             name: deque() for name in _CHANNELS
@@ -184,14 +185,16 @@ class UiPeerHub:
                     "UI DDS peer is reconnecting; request will be retried"
                 )
             envelope = client.send(message_type, **kwargs)
-        message_id = str(envelope.message_id)
-        if message_id:
-            with self._condition:
-                self._sent_channels[message_id] = channel
-                self._sent_order.append(message_id)
-                while len(self._sent_order) > self.max_pending:
-                    expired = self._sent_order.popleft()
-                    self._sent_channels.pop(expired, None)
+            message_id = str(envelope.message_id)
+            # The receive loop may see an immediate error as soon as I/O
+            # unlocks. Publish its reply route before allowing that read.
+            if message_id:
+                with self._condition:
+                    self._sent_channels[message_id] = channel
+                    self._sent_order.append(message_id)
+                    while len(self._sent_order) > self.max_pending:
+                        expired = self._sent_order.popleft()
+                        self._sent_channels.pop(expired, None)
         return envelope
 
     def receive(self, channel: str, *, timeout_ms: int = 0) -> Iterator[Envelope]:
@@ -217,7 +220,7 @@ class UiPeerHub:
         thread = self._thread
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=3.0)
-        with self._io_lock:
+        with self._idle_lock, self._io_lock:
             client = self._client
             self._client = None
             if client is not None:
@@ -239,13 +242,30 @@ class UiPeerHub:
                         )
                     client = self._client
                     client.heartbeat()
-                    messages = tuple(
-                        client.receive(timeout_ms=self.poll_ms)
-                    )
-                for message in messages:
+                    messages = iter(client.receive(timeout_ms=0))
+                received = False
+                while not self._stop.is_set():
+                    # Routing updates the peer's lease/reply state. Release the
+                    # lock between envelopes so an operator can send mid-burst.
+                    with self._io_lock:
+                        message = next(messages, None)
+                    if message is None:
+                        break
+                    received = True
                     self._dispatch(message)
                 with self._condition:
                     self._last_error = ""
+                if not received and self.poll_ms:
+                    # Stage a single ready task without holding up send/discovery.
+                    # The next locked pump executes it under the usual route rules.
+                    with self._idle_lock:
+                        if self._stop.is_set():
+                            break
+                        wait = getattr(client, "wait_for_activity", None)
+                        if wait is None:
+                            self._stop.wait(self.poll_ms / 1000.0)
+                        else:
+                            wait(self.poll_ms)
             except Exception as exc:
                 with self._condition:
                     self._last_error = f"DDS peer failed: {exc}"
@@ -257,19 +277,18 @@ class UiPeerHub:
         with self._io_lock:
             client = self._client
             self._client = None
+            with self._condition:
+                # Retire the old boot and its reply routes together.
+                self._sent_channels.clear()
+                self._sent_order.clear()
+                for queue in self._queues.values():
+                    queue.clear()
+                self._condition.notify_all()
         if client is not None:
             try:
                 client.close()
             except Exception:
                 pass
-        with self._condition:
-            # Replies from the retired boot must never be delivered to a new
-            # PeerClient. Application requests remain bounded in their owners.
-            self._sent_channels.clear()
-            self._sent_order.clear()
-            for queue in self._queues.values():
-                queue.clear()
-            self._condition.notify_all()
 
     def _dispatch(self, message: Envelope) -> None:
         message_type = message.message_type

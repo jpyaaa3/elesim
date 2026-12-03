@@ -7,6 +7,8 @@ max_views: 12
 scan_view_policy: see
 total_timeout_s: 900.0
 feedback_timeout_s: 0.5
+# Initial supported stance on this flat D100 profile, before a walked stop is measured.
+parked_body_height_m: 0.319
 base_speed_mps: 0.08
 yaw_speed_radps: 0.15
 base_position_tolerance_m: 0.01

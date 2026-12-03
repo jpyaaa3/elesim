@@ -18,8 +18,8 @@ class Go2HardwareConfig:
     cmd_hz: float = 20.0
     vel_deadband: float = 0.02
     stop_on_zero_vel: bool = True
-    # Closed-loop Sport Move using pose topic body velocity (/sportmodestate or /odom).
-    vel_feedback_enable: bool = True
+    # Accepted for compatibility with older installations. Sport Move forwards the admitted command.
+    vel_feedback_enable: bool = False
     vel_feedback_kp_vx: float = 0.8
     vel_feedback_kp_vy: float = 0.8
     vel_feedback_kp_wz: float = 1.0
@@ -29,7 +29,7 @@ class Go2HardwareConfig:
     vel_feedback_max_corr_vx: float = 0.15
     vel_feedback_max_corr_vy: float = 0.15
     vel_feedback_max_corr_wz: float = 0.25
-    vel_heading_hold_enable: bool = True
+    vel_heading_hold_enable: bool = False
     vel_heading_hold_kp: float = 2.5
     vel_heading_hold_ki: float = 0.4
     vel_heading_hold_kd: float = 0.15

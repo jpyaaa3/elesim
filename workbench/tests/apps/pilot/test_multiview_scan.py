@@ -193,8 +193,8 @@ def test_view_planner_cannot_fall_back_to_an_unchecked_path():
 def test_shared_bend_offsets_preserve_one_shape_across_different_joint_poses():
     root = Path(__file__).resolve().parents[4] / 'payload/data'
     model = ArmCameraModel(root/'models/arm/default.json', root/'calibration/cameras/zed_mini.hand_eye.json')
-    qs = np.array([[-.13,.38,-.34,.56],[-.15,.1,-.2,.4],[-.05,-.3,.1,.3],
-                   [-.09,.6,-.1,.28],[-.1,-.4,-.3,.5],[-.14,.2,.1,.2]])
+    qs = np.array([[-.13,.38,-.34,.56],[-.115,.1,-.2,.4],[-.05,-.3,.1,.3],
+                   [-.09,.6,-.1,.28],[-.1,-.4,-.3,.5],[-.125,.2,.1,.2]])
     bias = np.array([0., 0., np.radians(.8), np.radians(-.6)])
     world = corner()+[.3, 0, .2]
     rng = np.random.default_rng(483)

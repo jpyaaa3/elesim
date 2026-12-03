@@ -7,6 +7,8 @@ import types
 from dataclasses import fields, replace
 from typing import Any, Mapping, Union, get_args, get_origin, get_type_hints
 
+from elesim_protocol.arm_speed import ArmSpeedProfile
+from elesim_sim.robot.arm.rates import command_rates
 from elesim_sim.config.defaults import build_mapping_config, default_app_config_bundle
 from elesim_sim.config.schema import (
     AppConfigBundle,
@@ -84,7 +86,9 @@ def _register(
         _ASSIGNED[component].add(name)
 
 
-_register("sim_param", "simulation.physics", _field_names(SimParam))
+
+_register("sim_param", "robot.arm.speed", _field_names(ArmSpeedProfile))
+_register("sim_param", "simulation.physics", _field_names(SimParam) - _field_names(ArmSpeedProfile))
 _register('sim_config','simulation.arm',{'arm_control_mode','arm_kp','arm_kv',
     'arm_linear_kp','arm_linear_kv','arm_force_limit','arm_friction'},strip_prefix='arm_')
 _register('sim_config','simulation.physics',{'floor_friction'})
@@ -303,6 +307,9 @@ def build_bundle_from_yaml(data: Mapping[str, Any], *, config_dir: str) -> AppCo
         components[component] = replace(getattr(defaults, component), **updates[component])
 
     locomotion = components["go2_locomotion_config"]
+    if locomotion.flat_cts_policy_path and (locomotion.mode != "pympc" or locomotion.mirror_from_host
+            or locomotion.mpc_solver_backend != "jax_mppi"):
+        raise ConfigValidationError("flat CTS requires local PyMPC with JAX MPPI")
     if locomotion.mpc_solver_backend not in {"acados", "jax_mppi"}:
         raise ConfigValidationError(
             "robot.go2.locomotion.mpc.solver_backend must be acados or jax_mppi"
@@ -315,8 +322,8 @@ def build_bundle_from_yaml(data: Mapping[str, Any], *, config_dir: str) -> AppCo
             )
 
     sim_config = components["sim_config"]
-    if sim_config.arm_control_mode not in {'position','kinematic'}:
-        raise ConfigValidationError('simulation.arm.control_mode must be position or kinematic')
+    if sim_config.arm_control_mode not in {'ideal','position','kinematic'}:
+        raise ConfigValidationError('simulation.arm.control_mode must be ideal, position or kinematic')
     from elesim_sim.robot.arm.actuation import PositionGains
     try:
         PositionGains(sim_config.arm_kp,sim_config.arm_kv,sim_config.arm_linear_kp,
@@ -363,6 +370,10 @@ def build_bundle_from_yaml(data: Mapping[str, Any], *, config_dir: str) -> AppCo
         raise ConfigValidationError(str(exc)) from exc
 
     mapping = build_mapping_config(components["joint_limit"], components["arm_mapping_config"])
+    try:
+        command_rates(components["sim_param"], mapping)
+    except ValueError as exc:
+        raise ConfigValidationError(str(exc)) from exc
     return AppConfigBundle(mapping_config=mapping, **components)
 
 

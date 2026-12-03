@@ -22,7 +22,7 @@ DEFAULTS = dict(dt=.01, solver_substeps=4, max_collision_pairs=256, max_contacts
     lift_clearance_m=.02, hold_slip_m=.01, hold_contact_fraction=.8,
     lift_roll_target_rad=0.,lift_roll_tolerance_rad=math.radians(5.),
     max_penetration_m=.005, max_joint_spread_rad=.05, kp=200., kv=20., torque_limit=100.,
-    linear_min_m=-.17333333333333334, linear_max_m=0.,
+    linear_min_m=-0.13, linear_max_m=0.,
     roll_min_rad=-math.pi/2, roll_max_rad=math.pi/2, bend_per_node_rad=math.pi/5, seed=42,
     reward_gamma=.995,reward_q_hint=1.,reward_grasp=3.,reward_lift=5.,reward_hold=10.,reward_success=30.,
     penalty_wrong_face_per_s=1.,penalty_drop=3.,penalty_fault=30.,penalty_timeout=5.,
@@ -66,7 +66,7 @@ def validate_settings(s):
     if (not s['dt']<=s['grasp_confirm_s']<s['hold_duration_s']
         or not np.isclose(s['grasp_confirm_s']/s['dt'],round(s['grasp_confirm_s']/s['dt']))):
         raise ValueError('Grasp confirmation must contain whole physics ticks and precede hold')
-    if (s['linear_min_m']<-.173333333334 or s['linear_max_m']>0 or s['linear_min_m']>=s['linear_max_m']
+    if (s['linear_min_m']<-0.13 or s['linear_max_m']>0 or s['linear_min_m']>=s['linear_max_m']
         or s['roll_min_rad']< -math.pi/2 or s['roll_max_rad']>math.pi/2
         or s['roll_min_rad']>=s['roll_max_rad'] or s['bend_per_node_rad']>math.pi/5):
         raise ValueError('Requested limits exceed the physical mechanism')

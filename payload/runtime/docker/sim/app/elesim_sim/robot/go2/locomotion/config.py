@@ -8,6 +8,7 @@ class Go2LocomotionConfig:
     # When true, sim GO2 follows host go2_base_* (real robot odom relay) instead of Genesis MPC.
     mirror_from_host: bool = False
     mode: str = "raibert_trot"
+    flat_cts_policy_path: str = ""
     stance_time_s: float = 0.30
     swing_time_s: float = 0.15
     raibert_kv: float = 0.05

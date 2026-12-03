@@ -507,6 +507,18 @@ source boot/calibration을 검사하며 관측 점과 모델 생성 점을 따�
 Planner는 실측 시작 q와 역할별 scene geometry를 받고 계획안만 출력한다.
 Robot 모터 루프의 IMU JSON/C++ 계산 계약과 카메라 pose 보정은 별개다.
 
+Pilot은 활성 스캔의 인스턴스별 표시용 형상을 축소해 기존 operator snapshot으로
+전달한다. UI는 Scan과 Mesh 화면에 같은 색의 반투명 점군을 그리고, 해당
+인스턴스의 메시가 준비되면 그 점군을 반투명 메시로 교체한다. 이 미리보기는
+Sim scene import와 별개이며 원본 artifact의 점군과 메시는 그대로 보존된다.
+UI의 범용 재구성은 초기에 조준한 단일 고정 물체의 월드 좌표 RGB-D
+전경을 선택하고, 이전 실측 표면과 겹치는 다음 시야에서 그 물체를 추적한다.
+Go2가 장착된 Sim에서는 실측 body/joint 피드백과 기존 mobile SEE의
+충돌 확인을 사용한다. D100의 높이 ROI와 직경 판정은 감싸기 경로에 남는다.
+범용 경로는 메시와 관측/추정 점군을 내보낸다. Pilot은 재구축 체적의
+균일밀도 중심을 지나는 파지 후보 단면을 같은 번들에 저장하고, UI는
+축소 윤곽만 표시한다. 단면 데이터는 로봇 명령으로 사용하지 않는다.
+
 Pilot → Sim 재구성 결과는 DDS가 아닌 immutable scene artifact schema 1이다.
 공통 protocol package는 이 파일 계약의 검증만 소유한다. Sim은 manifest와
 OBJ digest를 검사하고 scene build 전에 고정 geometry를 물리 scene과 두
@@ -585,6 +597,9 @@ Scan planner는 digest가 맞는 기존 arm collision sphere 모델을 필수로
 joint-motion Lipschitz bound로 구간 전체의 sphere separation을 보수적으로
 확인한다. 관절 오차 구간도 separation 여유에 포함하고, 검증 예산 초과는
 거부한다. Camera FK와 collision model의 source digest/bounds도 일치해야 한다.
+모바일 바닥 시야 후보는 기존 전역 오차 상한이 미결정일 때 같은 오차 상자를
+유한 개로 나눠 자기 분리를 추가 인증할 수 있다. 관측 표면과 이동 구간의
+기존 검사는 그대로이며 후보별 판정은 Pilot 로그에 기록한다.
 다음 시야는 미관측 방향의 예상 visibility gain을 우선하고, 관측 점군 변화가
 작으며 공통 관절 fit이 유효하면 추가 촬영을 중단한다. 이 방향 probe는
 완성 형상을 뜻하지 않으며 결과 점군에 추가하지 않는다. 첫 자세의 재촬영은
@@ -628,9 +643,9 @@ CAD pose를 사용하고 parent rotation의 역변환을 적용한다. 이 구�
 gripper/camera의 고정 오프셋이 사라진다. 생성 모델은 active chain뿐 아니라
 모든 고정 branch의 위치·회전을 URDF와 비교한다.
 
-Linear calibration (2026-10-28, user decision): **1.5 motor degrees = 1 mm**,
+Linear calibration (2026-11-29, user decision): **2 motor degrees = 1 mm**,
 with both the full-scale and operating cap at **260 degrees**. Canonical q is
-`q = -u / 1500` m, giving `[-0.17333333333333334, 0]` m. This supersedes the
+`q = -u / 2000` m, giving `[-0.13, 0]` m. This supersedes the
 October 27 mapping of 259 degrees to 230 mm and the field cap of 199 on that
 mapping. Robot/Pilot/Sim defaults, ZED Mini and D435 bundles, IK/planning models
 and RL mechanism bounds agree. The oct27 policy keeps its original trained
@@ -1051,8 +1066,8 @@ flat-floor map, observation/grasp base placement and measured base execution.
 Object estimates remain in world coordinates; robot-relative solver coordinates
 are recomputed at the measured body pose. Target IDs are output identities in the
 single-instance detector profile, not arbitrary object-selection semantics.
-If a target is hidden while an unblocked floor request is still pending, the
-parent may collect another measured floor view within the same view budget.
+In measured-floor mode, if a target is hidden while an unblocked floor request
+is still pending, the parent may collect another view within the same budget.
 This does not renew a target estimate or make it visible. Target recovery and
 fresh planning still precede any base move; final grasp reacquisition is unchanged.
 Fresh base planning retires the preceding floor request.
@@ -1073,17 +1088,22 @@ including revalidation of the original if a shortcut loses admission.
 Live swept-footprint checks use summed areas of unsafe grid cells for the same
 sampled inclusive rectangles. They keep the existing sampling, tracking margin,
 unknown-cell rejection and occupied precedence while avoiding repeated Python
-union construction on the DDS receive/control thread. No asynchronous unchecked
-motion or stale-map cache is introduced.
+union construction on the DDS receive/control thread. During a scan-motion tick,
+the current footprint and both remaining legs share one map index. A free
+rectangle enclosing a sampled pose proves the footprint there is free. For a
+rectangle containing an obstacle or crossing the map boundary, Pilot checks
+the original footprint samples. A revision change invalidates the index.
 The peer receive pump processes at most 64 ready-task probes before delivering at
 most 64 validated envelopes. Only the first probe can block. A fresh nonblocking
 waitset distinguishes Humble's cached ready-generator boundary from an empty
 reader. This prevents one-sample pumps from retaining a backlog after bounded
 control work; wire v6, QoS, exact source/boot admission and 512-entry limits stay
 unchanged. The protocol-only two-process loopback burst is a required software gate.
-Mobile base velocity and the certified arm Home hold are sent atomically in one
-latest-only motion sample after both grants and the measured Home tolerance are
-checked. Timed-arm commands remain exclusive; stopping that execution sends its
+Mobile base velocity and arm targets are sent atomically in one latest-only
+motion sample after both grants are checked. Grasp transport and the information
+placement workflow additionally require the certified canonical Home hold.
+SEE scans use a continuously certified joint segment with an observed-free base
+path for the swept union of intermediate arm shapes. Timed-arm commands remain exclusive; stopping that execution sends its
 single cancel command, since timed ownership admits only an already stopped base.
 
 Normal walking roll/pitch is not a mobile-task failure criterion. Near a base
@@ -1094,6 +1114,17 @@ locomotion stage with each body sample. Only a measured `stand`, stationary
 velocities, the standing attitude bound and a stable settling interval admit
 the next arm operation. The final position/yaw test uses the pose after leveling;
 any remaining correction needs a fresh swept-footprint check and another stop.
+For a long grasp approach requiring a separate turn, Pilot certifies the
+rotation from the measured start and the remaining straight approach with the
+Home footprint and planning clearance. Each certified leg has one bounded
+wall-time interval. Only a measured end to the initial turn and a fresh
+clearance check can start the translation interval. On that leg, commands
+point directly toward the measured goal beyond 165 mm. Between 165 and 120 mm
+Pilot blends them into the existing cross-track and braking controller.
+Fresh Sim feedback measures the 10 s interval without goal progress in plant
+time. A frozen measurement clock trips the wall-clock feedback guard, and the
+leg and task deadlines still use wall time. Pilot status records the body-frame
+velocity and yaw-rate command issued at each sampled grasp move.
 Roll/pitch and body height are still measured inputs to subsequent scan/grasp
 geometry. Small nonzero GPU PyMPC velocity requests remain motion intent. After
 landing they move the supported body through leg IK in a fixed foot frame,
@@ -1103,10 +1134,20 @@ actual supported gait cycle before reanchoring. No root-pose writes or raised
 actuator limits are used. Zero holds the last leg reference.
 
 The parent grants one child arm/base control at a time. Pure planning/inference
-runs in one worker; DDS-thread ticks alone send motion. Existing LiveScan runs as
-a child with retained parent lease and a fixed base for that scan segment. Its
-checked joint return path is revalidated against the current map before Home
-transport. Observation poses may use a partial vertical ROI; generated completion
+runs in one worker; DDS-thread ticks alone send motion. Mobile LiveScan retains
+the parent lease and delegates its per-view base/arm requests to ScanMotion.
+Each settled capture carries its own source-matched measured arm-base transform.
+Accepted views remain fused across deliberate base moves. Arm-only return
+history starts anew after relocation, and Home transport is recertified against
+the current map. Standalone LiveScan keeps its fixed-base lifecycle.
+On the certified capture-to-parked-posture leg, Pilot may send a linear velocity
+reference with the position setpoint to a position-actuated Sim. The reference
+follows the common segment fraction and tapers at its endpoints. Sim checks
+measured slider error each physics step, limits support as the target approaches
+and expires the reference after 0.5 s without a fresh arm command. A position
+hold clears it immediately. The subsequent Home leg and timed grasp use the
+ordinary position actuator.
+Observation poses may use a partial vertical ROI; generated completion
 points never enter measured target uncertainty or free-space mapping. A blind
 final handoff must pass declared motion-drift and sampled support-neighbourhood
 checks. These allowances are engineering bounds, not calibrated covariances.
@@ -1117,9 +1158,14 @@ The D100 physical evaluator reports evidence separately. The parent cannot mark
 command completion as verified success. Existing Robot control is excluded from
 both the parent and timed-arm transport/runtime acceptance.
 
-Runtime arm actuation defaults to physical position targets. Direct pose writes
-are limited to initialization, reset and explicit mirroring; kinematic mode is
-incompatible with timed-arm replay. The model builder publishes physical URDF
+Sim-only defaults to prescribed arm positions (`ideal`). Each accepted reference is
+reached at the end of its control tick. For a moving reference, each Genesis
+substep starts at the interpolated joint pose with the matching joint velocity.
+The solver bounds joint travel to that substep's interval. An unchanged
+reference holds equal joint limits and zero velocity. The physical robot
+URDF, object dynamics, and contact evaluation remain active. Capture contacts
+before restoring the joints because Genesis clears contacts on a position write.
+For D100 playback, Pilot requests `start_hug`. Sim restores the original joint limits and seeds the position servo from individual measured joints on the first admitted physics tick. The final grasp remains servo-held. After replay stops, supported floor contact, separation from the robot and a stationary arm permit relocking the measured joint positions. Scene reset restores the configured mode. Explicit `position` selects the dynamic servo. Robot mirroring applies measured q. The model builder publishes physical URDF
 variants with actuator limits and camera collision, preserving planning URDFs.
 Runtime and research share position gains, contact-face/assembly classification
 and loaded-hold math through Sim-owned reusable modules; runtime never imports
@@ -1132,3 +1178,53 @@ roll and pitch). Scan/search/transport arm interpolation consumes simulation-tim
 feedback; wall time remains the cancellation/timeout clock. The research mobile
 probe constructs the normal runtime and may compare fixed/free body and active/
 fixed-open claws. Its fixture setup is not a perception acceptance test.
+
+## SEE viewpoint adapter
+
+The Sim D100 mobile workflow selects SEE from Pilot's `scan_view_policy`.
+The separate Object Scan can select it with `ELESIM_SCAN_VIEW_POLICY=see`.
+The official pinned C++ core runs in a bounded, cancellable child process owned
+by Pilot, without DDS identity or actuator access. Accepted measured frames and
+corrected poses feed frontier proposals. MobileSeePlanner solves local camera
+goals over planar base coordinates and all four arm coordinates, comparing
+fixed-base and coupled candidates with one information/time objective. It uses
+the measured cylinder patch in the D100 task to estimate travel to admissible
+C-band parking endpoints. The first candidate search retains its native SEE
+ordering. Among certified views covering at least as many frontiers as its
+winner, Pilot minimizes estimated outward travel, certified arm return to
+Home (including a return waypoint where applicable), and parking time.
+At most two additional promising candidates enter motion certification. The
+parking estimate uses distance and heading, with separate turn and translation
+time for a staged approach. Actual grasp routing uses fresh data after the
+scan. If the patch cannot support a D100 estimate, ordinary SEE selection
+applies. The planner uses
+intermediate base/arm poses when optimized frontier endpoints leave the ROI,
+and budgets certificates across stationary and moving candidates. It uses
+the bounded local map and a conservative arm-sweep footprint before concurrent
+feedback-paced execution. Flat-floor mode rejects candidates whose sweep
+leaves the map. Measured-floor mode can request captures within the shared
+mapping budget while retaining accepted object frames. Stop/level/
+settle precedes acquisition. Capture-time body feedback supplies the per-frame
+camera transform, and fixed-base bend-offset fitting is disabled in this path.
+On a staged two-point observation walk, Pilot compares the time to reach the
+heading at the observation yaw-rate limit with the translation time. If the
+heading takes longer, it can turn at the start and then walk to the SEE pose.
+Both legs need the planned swept-footprint clearance before the first turn.
+The executor checks both legs again from the measured pose as it turns.
+Pilot checks achieved camera FOV, occlusion, joint limits and outbound/return
+paths. A bounded D100 search may continue on the same observation using SEE
+proposals that the first IK pass did not refine. If the attained stand would
+require a second gait for the same camera target, Pilot first checks for
+another native SEE target at this stand or within the remaining planted
+workspace. The stance correction has a checked direct path and an arm return
+certificate. If the body leaves that workspace, Pilot commands zero velocity,
+checks the current footprint and waits for a stable measured stand. It records
+the attained pose and considers native SEE alternatives with a certified arm
+return. Measured optics at the final body pose determine capture.
+If acquisition ends with only
+one fused view, Pilot saves its measured evidence and returns control to the
+mobile task's existing reobservation budget. The D100 scan prepares completion
+and meshing after it has enough fused views for handoff. Mobile grasp
+planning receives the observed fit and the local map. Flat-floor mode uses
+floor support inside the map window and preserves source-fenced RGB-D obstacles.
+Measured-floor mode can request a floor observation for missing coverage.

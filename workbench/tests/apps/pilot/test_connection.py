@@ -610,3 +610,36 @@ def test_base_only_samples_do_not_erase_joint_freshness(monkeypatch):
         go2_base_rpy=[0,0,0],go2_base_timestamp_s=100.),source_id='sim-a'))
     assert value.telemetry_received_at==stamp==10.
     assert value.trajectory_telemetry['q_source']=='simulated'
+
+
+def test_checked_manual_arm_is_fenced_to_boot_and_lease_before_immediate_send():
+    c, sink, endpoint = connection()
+    c.active_target, c.lease_id = 'robot-a', 'lease1'
+    c.endpoints = [dict(endpoint_id='robot-a', role='robot', instance_id='boot1')]
+    c._known_robots['robot-a'] = c.endpoints[0]
+    c._active_endpoint = endpoint
+    c._connection_thread_ident = threading.get_ident()
+    route = c.motion_route()
+    payload = dict(command='target', source='slider', q=[-.1, 0., 0., 0.])
+    c.endpoints[0]['instance_id'] = 'boot2'
+    with pytest.raises(RuntimeError, match='route'):
+        c.send_manual_arm(payload, route)
+    c.endpoints[0]['instance_id'] = 'boot1'
+    c.lease_id = 'lease2'
+    with pytest.raises(RuntimeError, match='route'):
+        c.send_manual_arm(payload, route)
+    assert not endpoint.sent
+    route = c.motion_route()
+    c.submit({'t': 'torque_off'}, force=True)
+    with pytest.raises(RuntimeError, match='pending'):
+        c.send_manual_arm(payload, route)
+    c.drain_outbox(endpoint, now=1.)
+    assert endpoint.sent[-1][1]['payload'] == {'command': 'torque_off'}
+    c.motion_guard = lambda payload: False
+    with pytest.raises(RuntimeError, match='owner'):
+        c.send_manual_arm(payload, route)
+    assert not sink.commanded
+    c.motion_guard = None
+    c.send_manual_arm(payload, route)
+    assert endpoint.sent[-1][1]['payload'] == payload
+    assert sink.commanded == [payload['q']]

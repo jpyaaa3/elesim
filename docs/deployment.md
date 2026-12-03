@@ -441,7 +441,9 @@ elesim-dev python3 workbench/tools/quality/check.py --group required
 별도 observability 컨테이너는 배포하지 않는다. runtime role image나
 다중 호스트 production artifact로 개발 image를 사용하지 않는다. 개발 셸은
 DDS participant가 아니므로 role keystore/enclave를 자동 mount하지 않는다.
-릴리스 이미지 자동 정리는 `elesim/dev` 이미지와 개발 이미지 이름 예약을 건드리지 않는다.
+정리 시 현재 Compose 설정의 dev 태그와 모든 실행·정지 컨테이너의 이미지 ID 및
+생성 당시 태그를 보존한다. 구형 dev 이미지가 이들 어디에도 참조되지 않고 설치 소유
+태그와 빌드 지문이 확인되면 정리 후보가 된다. 개발 이미지 이름 예약은 유지한다.
 
 ## 7. Native Robot Jetson
 
@@ -562,3 +564,15 @@ Connections의 빨간 중단 버튼은 각 참여 호스트의 scoped container 
 logs --save/down의 보관 파일에 모두 적용하며 메시지 본문, 실제 Docker 이름,
 소유권 manifest 및 Compose project는 바꾸지 않는다. 기존 등록 instance에는
 새 setup으로 register/replace하여 wrapper를 재생성한 뒤 적용된다.
+
+## Experimental SEE native library
+
+Both the ordinary-install `shared/Dockerfile.app` and the wheel-release Pilot
+Dockerfile build the pinned SEE source in a builder stage and copy
+`/opt/elesim/native/libelesim_see.so` into Pilot. The wheel carries source, the
+MIT notice and upstream hashes; it does not carry a host-built binary. Other
+roles do not build SEE. No ROS 1 runtime or host package installation is required.
+The current dev build and source-wheel checks do not replace a complete generated
+Pilot image build/run gate. The mobile D100 task selects SEE through
+`mobile_manipulation.yaml`. Use `ELESIM_SCAN_VIEW_POLICY=see` in the Pilot
+process environment to select SEE for a stand-alone Object Scan.

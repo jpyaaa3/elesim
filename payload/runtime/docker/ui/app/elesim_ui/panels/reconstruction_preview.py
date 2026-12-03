@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 
 import imgui
 import numpy as np
@@ -59,9 +60,59 @@ def section_points(values, *, minimum=1, maximum=48):
                       and np.all(abs(points)<=100)) else None
 
 
+@dataclass
+class _PreviewCache:
+    source: list
+    geometry: dict
+    view: tuple | None = None
+    projection: tuple | None = None
+
+
+def _project_geometry(geometry, yaw, pitch, x, y, width, height):
+    cy,sy,cp,sp = np.cos(yaw),np.sin(yaw),np.cos(pitch),np.sin(pitch)
+    camera = np.array([[cy,sy,0],[-sy*sp,cy*sp,cp],[sy*cp,-cy*cp,sp]])
+    points = np.concatenate([points for points,_ in geometry.values()])
+    low,high = points.min(axis=0),points.max(axis=0)
+    center = (low+high)*.5
+    size = max(float(np.linalg.norm(high-low)),.001)
+    scale = .83*min(width,height)/size
+    primitives = []
+    labels = []
+    for name,(vertices,triangles) in geometry.items():
+        viewed = (vertices-center)@camera.T
+        screen = viewed[:,:2]*[scale,-scale]+[x+width*.5,y+height*.5]
+        color = _COLORS[hashlib.sha256(name.encode()).digest()[0]%len(_COLORS)]
+        if triangles is None:
+            rgba = _color_u32(*color,.55)
+            primitives.extend((float(depth),False,tuple(point),rgba) for depth,point in zip(viewed[:,2],screen))
+        else:
+            faces = viewed[triangles]
+            normals = np.cross(faces[:,1]-faces[:,0],faces[:,2]-faces[:,0])
+            lengths = np.linalg.norm(normals,axis=1)
+            for face,normal,length,depth in zip(triangles,normals,lengths,faces[:,:,2].mean(axis=1)):
+                if length <= 1e-12:
+                    continue
+                light = .65+.35*abs(normal[2])/length
+                rgba = _color_u32(*(c*light for c in color),.42)
+                primitives.append((float(depth),True,tuple(map(tuple,screen[face])),rgba))
+        labels.append((name,color))
+    primitives.sort(key=lambda p:p[0])
+    return camera, center, scale, labels, primitives
+
+
 def draw_reconstruction_preview(controller, scan, *, section=None):
-    geometry = preview_geometry(scan.get('geometry_preview'))
-    if not geometry:
+    raw = scan.get('geometry_preview')
+    if not isinstance(raw, list) or not raw:
+        controller._preview_cache = None
+        return
+    cache = getattr(controller, '_preview_cache', None)
+    # Operator snapshots replace their decoded JSON. Remember the latest object
+    # so an unchanged snapshot costs only an identity check on render frames.
+    if cache is None or (cache.source is not raw and cache.source != raw):
+        cache = controller._preview_cache = _PreviewCache(raw, preview_geometry(raw))
+    else:
+        cache.source = raw
+    if not cache.geometry:
         return
     imgui.text('Reconstruction preview')
     width = max(1., imgui.get_content_region_available_width())
@@ -77,40 +128,21 @@ def draw_reconstruction_preview(controller, scan, *, section=None):
         dx,dy = imgui.get_io().mouse_delta
         angles[0] += dx*.012
         angles[1] = float(np.clip(angles[1]+dy*.012,-1.5,1.5))
-    yaw,pitch = angles
-    cy,sy,cp,sp = np.cos(yaw),np.sin(yaw),np.cos(pitch),np.sin(pitch)
-    camera = np.array([[cy,sy,0],[-sy*sp,cy*sp,cp],[sy*cp,-cy*cp,sp]])
-    points = np.concatenate([points for points,_ in geometry.values()])
-    low,high = points.min(axis=0),points.max(axis=0)
-    center = (low+high)*.5
-    size = max(float(np.linalg.norm(high-low)),.001)
-    scale = .83*min(width,height)/size
+    view = (*angles, x, y, width, height, imgui.get_style().alpha)
+    if cache.view != view:
+        cache.projection = _project_geometry(cache.geometry, *angles, x, y, width, height)
+        cache.view = view
+    camera, center, scale, labels, primitives = cache.projection
     draw = imgui.get_window_draw_list()
     _draw_rect_filled(draw,x,y,x+width,y+height,_color_u32(.07,.10,.15))
-    primitives = []
-    for name,(vertices,triangles) in geometry.items():
-        viewed = (vertices-center)@camera.T
-        screen = viewed[:,:2]*[scale,-scale]+[x+width*.5,y+height*.5]
-        color = _COLORS[hashlib.sha256(name.encode()).digest()[0]%len(_COLORS)]
-        if triangles is None:
-            rgba = _color_u32(*color,.55)
-            primitives.extend((float(depth),False,point,rgba) for depth,point in zip(viewed[:,2],screen))
-        else:
-            faces = viewed[triangles]
-            normals = np.cross(faces[:,1]-faces[:,0],faces[:,2]-faces[:,0])
-            lengths = np.linalg.norm(normals,axis=1)
-            for face,normal,length,depth in zip(triangles,normals,lengths,faces[:,:,2].mean(axis=1)):
-                if length <= 1e-12:
-                    continue
-                light = .65+.35*abs(normal[2])/length
-                rgba = _color_u32(*(c*light for c in color),.42)
-                primitives.append((float(depth),True,screen[face],rgba))
+    for name,color in labels:
         imgui.text_colored(name,*color)
-    for _,is_triangle,coords,rgba in sorted(primitives,key=lambda p:p[0]):
+    point_radius = scaled(controller.panel, 2)
+    for _,is_triangle,coords,rgba in primitives:
         if is_triangle:
-            _draw_triangle_filled(draw,tuple(map(tuple,coords)),rgba)
+            _draw_triangle_filled(draw,coords,rgba)
         else:
-            _draw_circle_filled(draw,float(coords[0]),float(coords[1]),scaled(controller.panel,2),rgba)
+            _draw_circle_filled(draw,*coords,point_radius,rgba)
     if section:
         outline=section_points(section.get('outline_world_m'),minimum=3)
         if outline is not None:

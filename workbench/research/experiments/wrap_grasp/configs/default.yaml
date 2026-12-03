@@ -129,7 +129,7 @@ arm:
   # penetration at 495 N instead of resting clear.
   bend_axis_sign: 1.0
   # Reset pose, taken from the UI's Home preset so training starts where the
-  # real arm starts.  The preset is u_linear=180, u_roll=180, u_s1=u_s2=10 in
+  # real arm starts.  The preset is u_linear=240, u_roll=180, u_s1=u_s2=10 in
   # slider units (pilot.pick.actions.home_controls), which
   # elesim_protocol.messages.control_u_to_sim_q maps to these physical values:
   # the arm folded almost to its per-node limit, not straight out.

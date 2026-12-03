@@ -98,6 +98,9 @@ class Tracker:
         self.completed|=safe&(self.window>=round(1/self.dt))
         self.success=self.completed&~self.rejected
         self.active&=~(self.completed|self.hard_stopped)
+        # Archives keep the first roll violation latched even after that lane stops.
+        mask[:, -4] = self.reasons[:, -4]
+        s['violation_mask'] = mask
         return active
 
     def reports(self):

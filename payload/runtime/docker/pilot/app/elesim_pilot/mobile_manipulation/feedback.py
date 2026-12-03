@@ -5,6 +5,10 @@ import numpy as np
 from .contracts import vector
 
 
+class StaleFeedback(RuntimeError):
+    """A coherent pair exists but its measured age exceeds the motion limit."""
+
+
 class Feedback:
     def __init__(self,clock):
         self.lock=RLock();self.clock=clock;self.source=None;self.joints=deque(maxlen=256);self.bases=deque(maxlen=256)
@@ -48,7 +52,7 @@ class Feedback:
             j,b=self.joints[ji],self.bases[bi]
         arm_age=self.clock()-j['received'];base_age=self.clock()-b['received']
         if max(arm_age,base_age)>max_age:
-            raise RuntimeError(f'stale arm/base feedback (arm {arm_age:.3f}s, base {base_age:.3f}s)')
+            raise StaleFeedback(f'stale arm/base feedback (arm {arm_age:.3f}s, base {base_age:.3f}s)')
         return dict(joint=j,base=b,pose=np.r_[b['pos'][:2],b['rpy'][2]])
     def associate(self,frame,source,max_delta=.05):
         with self.lock:return self._associate(frame,source,max_delta)

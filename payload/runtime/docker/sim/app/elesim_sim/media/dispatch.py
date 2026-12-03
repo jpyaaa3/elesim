@@ -50,6 +50,7 @@ class FrameDispatchWorker:
         self._overwritten = {name: 0 for name in names}
         self._failed = {name: 0 for name in names}
         self._last_error: dict[str, str] = {name: "" for name in names}
+        self._last_outcome = {name: (0, False) for name in names}
         self._thread = threading.Thread(target=self._run, name=name, daemon=True)
         self._started = False
         self._closed = False
@@ -64,8 +65,8 @@ class FrameDispatchWorker:
                 raise RuntimeError("frame dispatch worker is closed")
             if self._started:
                 return
+            self._thread.start()
             self._started = True
-        self._thread.start()
 
     def submit(self, stream: str, frame: Any) -> bool:
         name = str(stream)
@@ -76,8 +77,8 @@ class FrameDispatchWorker:
                 return False
             if self._slots[name] is not None:
                 self._overwritten[name] += 1
-            self._slots[name] = frame
             self._submitted[name] += 1
+            self._slots[name] = (self._submitted[name], frame)
             self._event.set()
             return True
 
@@ -101,6 +102,7 @@ class FrameDispatchWorker:
         reach the shared media mailbox before the simulation-session readiness
         gate is advertised.  This is a bounded barrier for that startup edge;
         normal steady-state publication remains latest-only and asynchronous.
+        A newer frame can cover an overwritten submission once it is published.
         """
 
         name = str(stream)
@@ -108,31 +110,20 @@ class FrameDispatchWorker:
             if name not in self._slots:
                 raise KeyError(f"unknown frame stream: {name}")
             target = int(self._submitted[name])
-            failed_before = int(self._failed[name])
-            handled = int(self._processed[name]) + int(self._overwritten[name])
-            if target <= handled:
-                return (
-                    target > 0
-                    and not self._closed
-                    and not self._stop.is_set()
-                    and int(self._failed[name]) == failed_before
-                )
+            if target == 0:
+                return False
         deadline = time.monotonic() + max(0.01, float(timeout_s))
-        while time.monotonic() < deadline:
+        while True:
             with self._lock:
-                handled = int(self._processed[name]) + int(self._overwritten[name])
-                if handled >= target:
-                    return int(self._failed[name]) == failed_before
                 if self._closed or self._stop.is_set():
                     return False
+                sequence, published = self._last_outcome[name]
+                if sequence >= target:
+                    return published
+            if time.monotonic() >= deadline:
+                return False
             self._event.set()
             time.sleep(0.002)
-        with self._lock:
-            handled = int(self._processed[name]) + int(self._overwritten[name])
-            return (
-                handled >= target
-                and int(self._failed[name]) == failed_before
-            )
 
     def close(self, *, timeout_s: float = 2.0) -> None:
         with self._lock:
@@ -145,7 +136,7 @@ class FrameDispatchWorker:
         if self._started:
             self._thread.join(timeout=max(0.1, float(timeout_s)))
 
-    def _take_batch(self) -> list[tuple[str, Any]]:
+    def _take_batch(self) -> list[tuple[str, tuple[int, Any]]]:
         with self._lock:
             batch = [
                 (name, frame)
@@ -165,9 +156,11 @@ class FrameDispatchWorker:
                 batch = self._take_batch()
                 if not batch:
                     break
-                for name, frame in batch:
+                for name, (sequence, frame) in batch:
+                    published = False
                     try:
                         self._handler(name, frame)
+                        published = True
                     except Exception as exc:  # pragma: no cover - callback specific
                         detail = str(exc).replace("\n", " ").strip()[:512]
                         with self._lock:
@@ -181,6 +174,7 @@ class FrameDispatchWorker:
                     finally:
                         with self._lock:
                             self._processed[name] += 1
+                            self._last_outcome[name] = sequence, published
 
 
 __all__ = ["FrameDispatchWorker"]

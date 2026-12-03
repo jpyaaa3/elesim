@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -34,8 +35,23 @@ def role_runtime(role: str) -> Path:
 
 
 def build_wheel(project: Path, wheel_dir: Path) -> Path:
-    before = set(wheel_dir.glob("*.whl"))
-    try:
+    # Setuptools writes build/ and egg-info next to the project. Isolate
+    # those writes from developers building a wheel in the same checkout.
+    with tempfile.TemporaryDirectory(prefix="elesim-wheel-") as temporary:
+        staging = Path(temporary)
+        source = staging / "source"
+        output = staging / "wheels"
+        generated = shutil.ignore_patterns("build", "dist", "*.egg-info")
+        cache = shutil.ignore_patterns("__pycache__", "*.pyc")
+
+        def ignore(directory: str, names: list[str]) -> set[str]:
+            ignored = cache(directory, names)
+            if Path(directory) == project:
+                ignored.update(generated(directory, names))
+            return ignored
+
+        shutil.copytree(project, source, ignore=ignore)
+        output.mkdir()
         subprocess.run(
             [
                 sys.executable,
@@ -45,26 +61,17 @@ def build_wheel(project: Path, wheel_dir: Path) -> Path:
                 "--no-build-isolation",
                 "--no-deps",
                 "--wheel-dir",
-                str(wheel_dir),
-                str(project),
+                str(output),
+                str(source),
             ],
             check=True,
         )
-    finally:
-        shutil.rmtree(project / "build", ignore_errors=True)
-        for metadata in project.glob("*.egg-info"):
-            shutil.rmtree(metadata, ignore_errors=True)
-    created = set(wheel_dir.glob("*.whl")) - before
-    if len(created) != 1:
-        prefix = project.name.replace("-", "_")
-        candidates = sorted(wheel_dir.glob(f"*{prefix}*.whl"))
-        if not candidates:
-            raise RuntimeError(f"could not identify wheel built from {project}")
-        wheel = candidates[-1]
-    else:
-        wheel = created.pop()
-    _validate_wheel_metadata(wheel, project)
-    return wheel
+        candidates = list(output.glob("*.whl"))
+        if len(candidates) != 1:
+            raise RuntimeError(f"expected one wheel from {project}, got {len(candidates)}")
+        wheel = candidates[0]
+        _validate_wheel_metadata(wheel, project)
+        return Path(shutil.copy2(wheel, wheel_dir / wheel.name))
 
 
 def _validate_wheel_metadata(wheel: Path, project: Path) -> None:

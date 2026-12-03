@@ -75,8 +75,11 @@ def test_zed_stereo_rgbd_has_both_images_intrinsics_metric_depth_and_owned_color
     assert list(frame.color_bgr[0, 0]) == [10, 20, 30]
     assert frame.right_color_bgr.shape == (2, 4, 3)
     assert list(frame.right_color_bgr[0, 0]) == [40, 20, 30]
-    images[0].data[:] = 0
+    assert frame.color_bgr.flags.c_contiguous and frame.right_color_bgr.flags.c_contiguous
+    for image in images:
+        image.data[:] = 0
     assert frame.color_bgr[0, 0, 0] == 10
+    assert frame.right_color_bgr[0, 0, 0] == 40
     np.testing.assert_array_equal(frame.depth_raw, [[1000, 0, 0, 0], [1235, 0, 0, 2000]])
     assert frame.depth_raw.dtype == np.uint16 and frame.depth_scale == .001
     assert (frame.intrinsics.fx, frame.intrinsics.fy, frame.intrinsics.width, frame.intrinsics.height) == (100, 110, 4, 2)

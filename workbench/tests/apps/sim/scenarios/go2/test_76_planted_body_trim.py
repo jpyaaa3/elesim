@@ -41,10 +41,11 @@ def test_small_intent_finishes_landing_then_uses_leg_control_without_restarting_
 
 
 def test_trim_integrates_once_in_a_fixed_anchor_frame_and_stops_at_workspace_bound():
-    c,_=walking();c._in_place_pose=lambda nominal:np.array([GO2_STAND_Q[n] for n in GO2_LEG_JOINTS])
+    c,_=walking();c._standing_q=np.array([GO2_STAND_Q[n] for n in GO2_LEG_JOINTS])
     c._foot_lower=np.full((4,3),-np.pi);c._foot_upper=np.full((4,3),np.pi)
     c._kin.stand_q=np.zeros(12);c._cmd=Go2Command(vx=.02);c._dt=.1
     for _ in range(10):assert c._trim_standing_body()
+    np.testing.assert_allclose(c._stand_trim_anchor,feet())
     np.testing.assert_allclose(c._stand_trim_displacement,[.02,0.,0.])
     q=c._standing_q.copy();anchor=c._stand_trim_anchor.copy()
     c._cmd=Go2Command()
@@ -97,3 +98,59 @@ def test_body_hold_arms_only_at_rest_on_measured_support():
     assert c._stance_hold is not None
     base[0]=.002;c._sim_time+=.05
     assert not np.allclose(c._hold_standing_body(nominal),nominal)
+
+
+def test_held_crawl_stays_in_gait_after_exhausting_planted_workspace():
+    c, calls = walking()
+    c._trim_needs_step = True
+    c._contact_gait.time = 2. / c._config.gait_hz
+    c._contact_gait.confirmed[:] = True
+    c._contact_gait.blocked = False
+    c._command_shaper.set_target(Go2Command(vx=.025))
+    for _ in range(30):
+        c._step()
+    assert c._trim_needs_step and c.locomotion_stage == 'walk'
+    assert 'begin_stand' not in calls
+    c._command_shaper.set_target(Go2Command())
+    c._step()
+    assert not c._trim_needs_step
+
+
+@pytest.mark.parametrize("speed, expected_travel", [(.025, .015), (.005, .04), (-.025, -.05)])
+def test_loaded_trim_leaves_forward_room_before_stepping(speed, expected_travel):
+    c, _ = walking()
+    c._payload = object()
+    c._config.pose_transition_s = .35
+    c._config.ready_pose_s = .12
+    c._config.gait_hz = 2.2
+    c._standing_q = np.array([GO2_STAND_Q[n] for n in GO2_LEG_JOINTS])
+    c._foot_lower = np.full((4, 3), -np.pi)
+    c._foot_upper = np.full((4, 3), np.pi)
+    c._dt = .02
+    c._cmd = Go2Command(vx=speed)
+    for _ in range(600):
+        if not c._trim_standing_body():
+            break
+    else:
+        pytest.fail("loaded trim did not hand off to stepping")
+    assert c._stand_trim_displacement[0] == pytest.approx(expected_travel, abs=.001)
+
+
+def test_loaded_forward_crawl_bounds_odometry_correction_and_clears_on_release():
+    from types import SimpleNamespace
+    from workbench.tests.apps.sim.scenarios.go2.test_68_accelerating_footholds import sample_controller
+
+    c, q, _ = sample_controller()
+    c._payload = SimpleNamespace(apply=lambda *args, **kwargs: None)
+    c._trim_needs_step = True
+    c._crawl_reference_xy = None
+    c._cmd = Go2Command(vx=.025)
+    c._command_shaper.set_target(c._cmd)
+    c._sample()
+    q[0] += .20
+    sample, *_ = c._sample()
+    assert sample.desired_com_velocity[0] == pytest.approx(0.)
+    assert np.linalg.norm(c._crawl_reference_xy - q[:2]) == pytest.approx(.05)
+    c._settling = True
+    c._sample()
+    assert c._crawl_reference_xy is None

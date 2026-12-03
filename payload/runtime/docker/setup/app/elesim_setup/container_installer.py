@@ -30,6 +30,7 @@ from .configuration import (
 from .credentials import _resolve_non_symlink_path, validate_external_turn_credentials
 from .developer import (
     developer_service,
+    developer_wrapper,
     resolve_developer_username,
     validate_developer_workspace,
     write_developer_context,
@@ -2273,16 +2274,14 @@ class ContainerInstaller:
         if self.state.developer_attachment.enabled:
             write_executable(
                 self.state.bin_path / "elesim-dev",
-                "#!/usr/bin/env bash\n"
-                "set -euo pipefail\n"
-                + guard
-                + f"{command} --profile developer up -d --build dev\n"
-                + "if [[ ${1:-} == runtime-parity ]]; then\n"
-                + "  shift\n"
-                + f"  exec {command} exec dev /usr/local/bin/elesim-dev-env --runtime-parity \"$@\"\n"
-                + "fi\n"
-                + "if [[ $# -eq 0 ]]; then set -- bash; fi\n"
-                + f"exec {command} exec dev /usr/local/bin/elesim-dev-env \"$@\"\n",
+                developer_wrapper(
+                    guard=guard, compose_command=command,
+                    compose_directory=self.container_root,
+                    container=self._infra_container_name("dev"),
+                    image=self._image_name("dev"), install_uuid=self._install_uuid,
+                    fingerprint=self._image_fingerprints["dev"],
+                    image_project=self._compose_project if self._scoped_namespace else None,
+                ),
             )
         if viewer_state is not None:
             write_executable(

@@ -12,22 +12,26 @@ PHYSICS_FILES = {
     'arm': 'arm.physics.urdf', 'robot': 'robot.physics.urdf',
     'arm_fixed_open': 'arm.physics-open.urdf', 'robot_fixed_open': 'robot.physics-open.urdf',
 }
+BEND_JOINTS = ('j_wedge_node0', *(f'j_node{i}_node{i+1}' for i in range(9)))
 
 
 def export_physics_urdf(source, output, *, fixed_open=False, mapping=None):
     mapping = mapping or SimMappingConfig()
     tree = ET.parse(source)
     root = tree.getroot()
-    bends = [j for j in root.findall('joint') if j.get('type') == 'revolute'
-             and (j.get('name') == 'j_wedge_node0' or j.get('name', '').startswith('j_node'))]
-    if len(bends) != 10:
-        raise ValueError('physical arm requires ten named bending joints')
+    joints = root.findall('joint')
+    expected_types = {name: 'revolute' for name in BEND_JOINTS}
+    expected_types.update(j_plate_housing='prismatic', j_housing_wedge='revolute')
+    controlled = [joint for joint in joints if joint.get('name') in expected_types]
+    actual_types = {joint.get('name'): joint.get('type') for joint in controlled}
+    if len(controlled) != len(expected_types) or actual_types != expected_types:
+        raise ValueError('physical arm requires the named linear, roll, and ten bending joints')
     bounds = {'j_plate_housing': (mapping.linear_q_min_m, mapping.linear_q_max_m),
               'j_housing_wedge': (mapping.roll_q_min_rad, mapping.roll_q_max_rad)}
-    for i, joint in enumerate(bends):
-        bounds[joint.get('name')] = ((mapping.seg1_q_min_rad, mapping.seg1_q_max_rad)
-                                    if i < 5 else (mapping.seg2_q_min_rad, mapping.seg2_q_max_rad))
-    for joint in root.findall('joint'):
+    for i, name in enumerate(BEND_JOINTS):
+        bounds[name] = ((mapping.seg1_q_min_rad, mapping.seg1_q_max_rad)
+                        if i < 5 else (mapping.seg2_q_min_rad, mapping.seg2_q_max_rad))
+    for joint in joints:
         name = joint.get('name')
         if name in bounds:
             lo, hi = bounds[name]

@@ -51,16 +51,21 @@ class ArmCameraModel:
         self.parent_frame = meta["parent_frame"]
         self._camera_fk = RepeatedBendCameraFK.from_context(self.context, self.parent_frame)
 
-    def camera_pose(self, q):
+    def camera_pose(self, q, *, base_world_transform=None):
         from .perception_bridge.hand_eye import camera_world_transform
 
         q = np.asarray(q, dtype=float)
-        if (q.shape != (4,) or not np.all(np.isfinite(q))
-                or np.any(q < self.lower-1e-9) or np.any(q > self.upper+1e-9)):
+        if q.shape != (4,) or not np.all(np.isfinite(q)):
+            raise ValueError("invalid four-axis camera pose")
+        # A live encoder reading may legitimately overshoot a command limit.
+        # Keep the nominal replay bounds on the fixed-base path.
+        if base_world_transform is None and (np.any(q < self.lower-1e-9) or np.any(q > self.upper+1e-9)):
             raise ValueError("arm replay exceeds joint limits")
+        context = self.context if base_world_transform is None else {
+            **self.context, "base_world_T": base_world_transform}
         if self._camera_fk is not None:
-            return self._camera_fk.camera_pose(self.context, q, self.mount)
-        return camera_world_transform(self.context, q, self.mount, parent_frame=self.parent_frame)
+            return self._camera_fk.camera_pose(context, q, self.mount)
+        return camera_world_transform(context, q, self.mount, parent_frame=self.parent_frame)
 
 
 @dataclass(frozen=True)
@@ -170,13 +175,19 @@ class VoxelCloud:
         keys, inverse, counts = np.unique(np.floor(points/self.voxel_m).astype(np.int64),
                                           axis=0, return_inverse=True, return_counts=True)
         cells = [tuple(key) for key in keys]
-        if len(set(self._cells).union(cells)) > self.max_voxels:
+        if len(self) + sum(cell not in self._cells for cell in cells) > self.max_voxels:
             raise ValueError("voxel cloud budget exceeded")
         sums = np.column_stack([np.bincount(inverse, weights=points[:, axis], minlength=len(keys))
                                 for axis in range(3)])
         for key, total, count in zip(cells, sums, counts):
-            previous, n = self._cells.get(key, (np.zeros(3), 0))
-            self._cells[key] = (previous+total, n+int(count))
+            previous = self._cells.get(key)
+            if previous is None:
+                self._cells[key] = (total.copy(), int(count))
+            else:
+                self._cells[key] = (previous[0] + total, previous[1] + int(count))
+
+    def __len__(self):
+        return len(self._cells)
 
     def points(self):
         return np.array([self._cells[key][0]/self._cells[key][1] for key in sorted(self._cells)],

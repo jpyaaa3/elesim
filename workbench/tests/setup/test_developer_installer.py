@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
+import os
 import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -10,6 +13,7 @@ import yaml
 from conftest import ROOT
 from elesim_setup.container_installer import ContainerInstaller
 from elesim_setup.developer import (
+    developer_wrapper,
     resolve_developer_username,
     validate_developer_workspace,
 )
@@ -56,6 +60,8 @@ def test_developer_attachment_joins_the_canonical_runtime_project(local_state) -
     assert f"{ROOT}:{ROOT}:rw" in dev["volumes"]
     assert dev["build"]["args"]["INSTALL_GO2_MPC"] == "1"
     assert dev["build"]["labels"]["com.docker.compose.project"] == compose["name"]
+    assert "io.elesim.build_fingerprint" in dev["build"]["labels"]
+    assert "io.elesim.build_fingerprint" not in dev["labels"]
     assert dev["environment"]["ELESIM_RUNTIME_ROLES"] == "pilot,sim,ui"
     assert dev["environment"]["ELESIM_GO2_MPC_ENABLED"] == "1"
     development_context = state.prefix_path / "containers/build/development"
@@ -69,7 +75,7 @@ def test_developer_attachment_joins_the_canonical_runtime_project(local_state) -
     assert not any("security/apps" in value for value in dev["volumes"])
 
     wrapper = (state.bin_path / "elesim-dev").read_text(encoding="utf-8")
-    assert "--profile developer up -d --build dev" in wrapper
+    assert "-d --build dev" in wrapper
     assert "exec dev /usr/local/bin/elesim-dev-env" in wrapper
     assert "runtime-parity" in wrapper
     assert "--remove-orphans" not in wrapper
@@ -149,3 +155,103 @@ def test_developer_username_has_a_safe_fallback(monkeypatch) -> None:
     for variable in ("ELESIM_HOST_USER", "USER", "LOGNAME"):
         monkeypatch.setenv(variable, "invalid user!")
     assert resolve_developer_username() == "dev"
+
+
+@pytest.mark.parametrize(
+    "overrides,action,expected_status",
+    [
+        # The container's original image ID is unavailable; its immutable labels survive.
+        ({}, "exec", 0),
+        ({"state": "exited", "tag_id": ""}, "start", 0),
+        ({"container_id": ""}, "--no-build", 0),
+        ({"config_hash": "old-mounts"}, "--no-build", 0),
+        ({"original_ref": "elesim/dev:obsolete"}, "--no-build", 0),
+        ({"active_fp": "outdated"}, "--no-build", 0),
+        ({"active_fp": ""}, "--no-build", 0),
+        ({"active_fp": "outdated", "tag_fp": "outdated"}, "--build", 0),
+        ({"container_id": "", "tag_id": ""}, "--build", 0),
+        ({"container_owner": "another-install"}, "", 73),
+        ({"state": "paused"}, "", 75),
+        ({"state": "restarting"}, "", 75),
+        ({"state": "removing"}, "", 75),
+        ({"service": "pilot"}, "", 73),
+        ({"active_project": "another-project"}, "", 73),
+        ({"container_id": "", "tag_owner": "another-install"}, "", 73),
+        ({"container_id": "", "tag_service": "pilot"}, "", 73),
+        ({"container_id": "", "image_list_error": True}, "", 1),
+    ],
+)
+def test_dev_wrapper_uses_the_actual_installed_image(
+    tmp_path: Path, overrides, action: str, expected_status: int,
+) -> None:
+    state = {
+        "container_id": "cid", "container_owner": "ours", "service": "dev",
+        "state": "running", "active_fp": "wanted", "active_project": "test",
+        "original_ref": "elesim/dev:test",
+        "config_hash": "effective-config", "tag_id": "other-id",
+        "tag_owner": "ours", "tag_service": "dev", "tag_fp": "wanted", **overrides,
+    }
+    docker = tmp_path / "docker"
+    docker.write_text(
+        f"#!{sys.executable}\n" + """
+import json, os, sys
+args = sys.argv[1:]
+state = json.loads(os.environ["FAKE_STATE"])
+with open(os.environ["CALLS"], "a") as log:
+    log.write(json.dumps(args) + "\\n")
+if args[:2] == ["container", "ls"]:
+    assert args[-1] == "name=^/test-dev$"
+    print(state["container_id"])
+elif args[:2] == ["container", "inspect"] and args[-1] == "cid":
+    assert "io.elesim.build_fingerprint" in args[3] and ".Config.Image" in args[3]
+    print("|".join((state["container_owner"], state["service"], state["active_project"],
+                    state["state"], state["original_ref"], state["config_hash"],
+                    state["active_fp"])))
+elif args[:2] == ["image", "inspect"] and args[-1] == "active-id":
+    sys.exit("No such image: active-id")
+elif args[:2] == ["image", "inspect"] and args[-1] == "other-id":
+    print("|".join((state["tag_owner"], "test", state["tag_service"], state["tag_fp"])))
+elif args[:2] == ["image", "ls"] and args[-1] == "elesim/dev:test":
+    if state.get("image_list_error"):
+        sys.exit(1)
+    print(state["tag_id"])
+elif args == ["compose", "--profile", "developer", "config", "--hash", "dev"]:
+    print("dev effective-config")
+elif args == ["container", "start", "cid"] or args[:2] == ["compose", "exec"]:
+    pass
+elif args[:4] == ["compose", "--profile", "developer", "up"]:
+    assert args[-3:-2] == ["-d"] and args[-2:] in (["--build", "dev"], ["--no-build", "dev"])
+else:
+    sys.exit("Unexpected call: " + repr(args))
+""", encoding="utf-8",
+    )
+    docker.chmod(0o755)
+    wrapper = tmp_path / "elesim-dev"
+    wrapper.write_text(developer_wrapper(
+        guard="", compose_command="docker compose", compose_directory=tmp_path,
+        container="test-dev", image="elesim/dev:test", install_uuid="ours",
+        fingerprint="wanted", image_project="test",
+    ), encoding="utf-8")
+    # Exercise both user-command argument preservation and the default shell.
+    command = ["runtime-parity", "printf", "two words"] if action == "exec" else []
+    log = tmp_path / "calls"
+    result = subprocess.run(
+        ["bash", str(wrapper), *command], text=True, capture_output=True,
+        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}",
+             "FAKE_STATE": json.dumps(state), "CALLS": str(log)},
+    )
+    assert result.returncode == expected_status, result.stderr
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    if action == "exec":
+        assert not any(call[0] == "image" for call in calls)
+    actions = [call for call in calls if {"exec", "up", "start"}.intersection(call)]
+    expected = []
+    if action == "start":
+        expected.append(["container", "start", "cid"])
+    if action in {"--build", "--no-build"}:
+        recreate = ["--force-recreate"] if state["container_id"] else []
+        expected.append(["compose", "--profile", "developer", "up", *recreate, "-d", action, "dev"])
+    if expected_status == 0:
+        user_args = ["--runtime-parity", *command[1:]] if command else ["bash"]
+        expected.append(["compose", "exec", "dev", "/usr/local/bin/elesim-dev-env", *user_args])
+    assert actions == expected

@@ -614,8 +614,10 @@ def test_idle_clears_previous_gait_force_and_rearms_torque_mode(moving,monkeypat
     controller._settling = False
     controller._cmd = Go2Command()
     controller._config = SimpleNamespace(
-        command_idle_threshold=0.05, gait_hz=2.5, gait_duty=0.6
+        command_idle_threshold=0.05, gait_hz=2.5, gait_duty=0.6, stand_kp=80.0
     )
+    controller._foot_lower = np.full((4, 3), -2.)
+    controller._foot_upper = np.full((4, 3), 2.)
     controller._command_shaper = Go2CommandShaper(stop_dwell_s=0.2)
     controller._command_shaper._zero_since_s = 0.0
     controller._bridge = SimpleNamespace(last_q=np.r_[np.zeros(3), [0, 0, 0, 1], np.zeros(12)], last_dq=np.zeros(18))
@@ -648,7 +650,7 @@ def test_idle_clears_previous_gait_force_and_rearms_torque_mode(moving,monkeypat
     controller._set_stand_actuation = lambda: calls.append("stand")
     controller._torque_mode_active = True
     controller._sample = lambda: (None, None, None, None, None)
-    controller._torques = lambda *_args: np.zeros(12)
+    controller._torques = lambda *_args: np.ones(12)
     controller._entity = SimpleNamespace(
         get_dofs_position=lambda **_kwargs: np.ones(12),
         control_dofs_position=record_controlled_pose,
@@ -674,6 +676,7 @@ def test_idle_clears_previous_gait_force_and_rearms_torque_mode(moving,monkeypat
     assert not controller._touchdowns.any()
     assert not controller._tau_filt.any()
     assert not controller._tau_hold.any()
+    np.testing.assert_allclose(controller._standing_q, np.full(12, 1. / 80.))
     assert controller._last_contacts.all()
     assert np.max(np.abs(controlled_pose[0] - np.ones(12))) < 0.02
 
@@ -815,6 +818,7 @@ def test_ready_transition_preserves_the_planted_foot_horizontal_positions(bad_li
     nominal=np.array([GO2_READY_Q[n] for n in GO2_LEG_JOINTS])
     c=PyMpcGenesisController.__new__(PyMpcGenesisController)
     c._kin=SimpleNamespace(ready_q=nominal)
+    c._command_shaper = Go2CommandShaper(target=Go2Command(vx=-.08))
     c._current_leg_pose=lambda:current.copy()
     c._entity=SimpleNamespace(get_quat=lambda:np.array([1.,0.,0.,0.]))
     c._foot_lower=np.full((4,3),-np.pi);c._foot_upper=np.full((4,3),np.pi)

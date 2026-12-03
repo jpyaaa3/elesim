@@ -78,8 +78,11 @@ class Pipeline:
         return {'models': {key: model_diagnostics(value) for key, value in self.models.items()},
                 'pose_corrections': [model_diagnostics(value) for value in self.corrections]}
 
-    def prepare(self, **callbacks):
-        for model in [*self.models.values(), *self.corrections]:
+    def prepare(self, *, stages=None, **callbacks):
+        selected = [model for stage, model in self.models.items() if stages is None or stage in stages]
+        if stages is None or 'pose' in stages:
+            selected.extend(self.corrections)
+        for model in selected:
             if callable(getattr(model.implementation, 'prepare', None)):
                 call_model(model, 'prepare', **callbacks)
 

@@ -1,7 +1,6 @@
 """Metric AdaPoinTr completion, isolated from Pilot's imports and DDS threads."""
 from __future__ import annotations
 
-import hashlib
 import math
 import multiprocessing as mp
 from pathlib import Path
@@ -58,8 +57,9 @@ def restore(points, center, scale, *, axis_order, expected_points):
 class AdaPoinTrCompletion:
     api_version, stage, version = 1, 'completion', 'adapointr-metric-v1'
     supports_cancellation = True
+    accepts_verified_asset_hashes = True
 
-    def __init__(self, *, options, assets):
+    def __init__(self, *, options, assets, verified_asset_hashes=None):
         allowed = {'profile', 'normalization', 'radius', 'axis_order', 'seed', 'timeout_s', 'cache_root'}
         if set(options)-allowed or set(assets) != {'source', 'config', 'weights'}:
             raise ValueError('AdaPoinTr requires source/config/weights assets and explicit supported options')
@@ -85,13 +85,13 @@ class AdaPoinTrCompletion:
                 or not 0 < self.timeout_s <= 180):
             raise ValueError('invalid AdaPoinTr frame, sampling or timeout policy')
         self.assets = dict(assets)
-        hashes = {}
-        for name, path in assets.items():
-            digest = hashlib.sha256()
-            with Path(path).open('rb') as handle:
-                while block := handle.read(1024*1024):
-                    digest.update(block)
-            hashes[name] = digest.hexdigest()
+        if verified_asset_hashes is None:
+            from .adapointr_backend import digest
+            hashes = {name: digest(path) for name, path in assets.items()}
+        else:
+            hashes = dict(verified_asset_hashes)
+            if hashes.keys() != assets.keys():
+                raise ValueError('missing verified AdaPoinTr asset hashes')
         self.spec = dict(assets=self.assets, hashes=hashes, cache_root=options.get('cache_root'))
         self._process, self._pipe = None, None
         self._metadata = dict(loaded=False, applied=False, profile=self.profile,

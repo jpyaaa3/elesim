@@ -336,7 +336,7 @@ class NeedleSettings:
     iterations: int = 256
     seed: int = 0
     time_limit_s: float = 0.  # zero: finish iterations or stop explicitly
-    linear_min_m: float = -260/1500
+    linear_min_m: float = -260/2000
     linear_max_m: float = 0.
     neutral_hinge_forward_m: float = .343  # GO2 base -> plate .315 + wedge .028
 
@@ -1470,7 +1470,7 @@ svg#plot{display:block;width:100%;height:clamp(440px,64vh,850px);touch-action:no
 <label>수집 시간 상한 (초, 0=없음)<input id="mapTime" type="number" min="0" max="3600" value="0"></label>
 </div><p class="note"><strong>최소 필요 μ &lt; 허용 μ</strong>인 유효 해를 전부 기록한다. 낮은 μ의 해도 모두 남긴다. iteration은 접촉 후보 평가 횟수다. 일반 후보 계산의 시간 예산과 별개이며, 중단하면 부분 맵을 남긴다.</p>
 <div class="buttons"><button id="collectMap" class="primary">바늘 맵 수집</button></div>
-<p class="note">리니어 −173.33~0 mm (1.5°/mm, 260°). 바늘은 GO2 기준점의 주차 선분이며 팔 첫 관절과의 중립 전방 간격은 343 mm다. GO2 본체·다리·플레이트 충돌은 이 모델에 포함되지 않는다.</p>
+<p class="note">리니어 −130~0 mm (2°/mm, 260°). 바늘은 GO2 기준점의 주차 선분이며 팔 첫 관절과의 중립 전방 간격은 343 mm다. GO2 본체·다리·플레이트 충돌은 이 모델에 포함되지 않는다.</p>
 <hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><div class="fields">
 <label>band 안쪽 반경 (mm)<input id="bandInner" class="gatherControl" type="number" min="0" step="1" placeholder="비우면 자동"></label>
 <label>band 바깥쪽 반경 (mm)<input id="bandOuter" class="gatherControl" type="number" min="1" step="1" placeholder="비우면 자동"></label>

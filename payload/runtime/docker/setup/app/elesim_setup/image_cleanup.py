@@ -1,4 +1,4 @@
-"""Host-only collection of stopped owned orphans and unused release images."""
+"""Host-only collection of stopped owned orphans and unused installation images."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,7 @@ import tempfile
 from .ownership import OwnershipManifest
 from .releases import ReleaseManifest, list_releases, release_key, _reject_symlinked_ancestors
 from .operation_lock import _safe_lock
-from .readable_names import reclaim_unused_image_names
+from .readable_names import lookup_image_names, reclaim_unused_image_names
 from .instance_identity import instance_container_name, service_key
 
 
@@ -285,13 +286,14 @@ def _record_available_releases(prefix: Path, releases: tuple[ReleaseManifest, ..
             os.unlink(temporary)
 
 
-def collect(prefix: Path, *, docker=_docker) -> tuple[str, ...]:
+def collect(prefix: Path, *, docker=_docker, dry_run: bool = False) -> tuple[str, ...]:
     """Caller holds the installation lock. Never delete by prefix or prune.
 
     Remove proven stopped orphans before collecting the images they held.
     Release manifests remain historical provenance, not a promise that an
     unregistered historical release's Docker image or tag remains installed.
-    Return fully removed image IDs; retained images may lose unused tags.
+    Return IDs selected for full removal; retained runtime images may lose
+    unused tags. A dry run reports the same plan and leaves all resources alone.
     """
     _reject_symlinked_ancestors(prefix)
     owner = OwnershipManifest.load(prefix / "install-ownership.json")
@@ -377,6 +379,14 @@ def collect(prefix: Path, *, docker=_docker) -> tuple[str, ...]:
     # here would miss a different project consuming one of our images.
     records = _container_records(call)
     original_references = _record_references(records)
+    # Keep every alias on a dev image used by any container. Container.Image
+    # is immutable; Config.Image can still name a tag which has since moved.
+    dev_references = current_tags | {
+        reference for pair in original_references.values() for reference in pair if reference
+    }
+    dev_references = {
+        ref.removeprefix("docker.io/").removeprefix("index.docker.io/") for ref in dev_references
+    }
     role_images = {role: {item.image_ids[role] for item in releases.values() if role in item.image_ids}
                    for role in _ROLES}
     orphan_plans = {container: record for container, record in records.items()
@@ -397,8 +407,8 @@ def collect(prefix: Path, *, docker=_docker) -> tuple[str, ...]:
     owned_tags = set(boundary.local_images)
     release_ids = {image for item in releases.values() for image in item.image_ids.values()}
     candidates = set(release_ids)
-    # Include old tools images, but only with both inventory and labels.
-    # Dev images may outlive a runtime update and are never auto-collected.
+    # Tools and dev images have no release manifest. Require both inventory
+    # and image provenance for them as well.
     for image in call("image", "ls", "--quiet", "--no-trunc", "--filter",
                       f"label=io.elesim.install_uuid={owner.install_uuid}").splitlines():
         if not _ID.fullmatch(image):
@@ -413,9 +423,13 @@ def collect(prefix: Path, *, docker=_docker) -> tuple[str, ...]:
         tags = set(record.get("RepoTags") or ())
         if record.get("Id") != image:
             raise ValueError("Docker image identity changed")
-        if any(tag.startswith("elesim/dev:") for tag in tags):
-            continue
         retained = image in protected or bool(tags & protected_tags)
+        dev_tags = {tag for tag in tags if tag.startswith("elesim/dev:")}
+        if dev_tags and (retained or tags != dev_tags or image in dev_references
+                         or tags & dev_references
+                         or dev_references.intersection(record.get("RepoDigests") or ())
+                         or labels.get("com.docker.compose.service") not in (None, "dev")):
+            continue
         kept_tags = tags & protected_tags
         if image in unknown_references:
             kept_tags = set(tags)  # Incomplete container metadata cannot prove a tag is unused.
@@ -458,12 +472,18 @@ def collect(prefix: Path, *, docker=_docker) -> tuple[str, ...]:
             )
         ):
             continue  # Preserve foreign or otherwise unowned aliases.
+        named_dev_tags = {tag for tag in dev_tags if not expected_old.fullmatch(tag)}
+        if named_dev_tags:
+            aliases = lookup_image_names(prefix / "containers/image-names.json", "dev", fingerprint)
+            reserved_tags = {f"elesim/dev:{boundary.install_name}-{alias}" for alias in aliases}
+            if not named_dev_tags <= reserved_tags:
+                continue  # A reused readable tag alone does not prove build identity.
         plans.append((image, record, references, retained))
     # No mutation until every registry/provenance check has completed. Docker's
     # non-force removal is the final fence against a newly created container.
     if (plans or orphan_plans) and _container_references(call) != original_references:
         raise ValueError("Docker container references changed before cleanup")
-    if orphan_plans:
+    if orphan_plans or dry_run:
         for image, expected, _, _ in plans:
             if json.loads(call("image", "inspect", image))[0] != expected:
                 raise ValueError("Docker image metadata changed before cleanup")
@@ -476,10 +496,18 @@ def collect(prefix: Path, *, docker=_docker) -> tuple[str, ...]:
         if changed:
             raise ValueError(f"Docker container metadata changed before cleanup: {identity}; "
                              f"changed fields: {', '.join(changed)}")
+        if dry_run:
+            print(f"[dry-run] stopped orphan container: {identity}")
+            continue
         # No force, stop, or volume removal. A concurrent start makes Docker
         # refuse this exact-ID removal rather than interrupting that process.
         call("container", "rm", container)
         print(f"[cleanup] removed stopped orphan container: {expected['Name'][1:]} ({container})", flush=True)
+    if dry_run:
+        for image, _, references, retained in plans:
+            action = "untag" if retained else "remove image"
+            print(f"[dry-run] {action}: {image} ({', '.join(references)})")
+        return tuple(image for image, _, _, retained in plans if not retained)
     if orphan_plans and _container_references(call) != container_references:
         raise ValueError("Docker container references changed after orphan cleanup")
     removed = []
@@ -524,6 +552,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prefix", type=Path, required=True)
     parser.add_argument("--lock-fd", type=int)
+    parser.add_argument("--dry-run", action="store_true", help="show cleanup candidates without changing Docker or installation files")
     args = parser.parse_args()
     prefix = Path(os.path.abspath(args.prefix.expanduser()))
     lock = prefix / "instances/.locks/install.lock"
@@ -535,8 +564,25 @@ def main() -> int:
             if (actual.st_dev, actual.st_ino) != (expected.st_dev, expected.st_ino):
                 raise ValueError("installation lock identity mismatch")
             fcntl.flock(args.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        elif args.dry_run:
+            # Share an existing operation lock; a preview must never create
+            # the lock or chmod its directory on an older/fresh installation.
+            _reject_symlinked_ancestors(lock)
+            try:
+                fd = os.open(lock, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except FileNotFoundError:
+                pass
+            else:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise ValueError("invalid installation lock")
+                fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
         else:
             fd = _safe_lock(lock)
+        if args.dry_run:
+            selected = collect(prefix, dry_run=True)
+            print(f"[dry-run] {len(selected)} unreferenced image(s) eligible for removal.")
+            return 0
         if os.environ.get("ELESIM_KEEP_RUNTIME_ARTIFACTS") == "1":
             owner = OwnershipManifest.load(prefix / "install-ownership.json")
             _record_available_releases(prefix, available_releases(prefix), owner)

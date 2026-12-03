@@ -65,18 +65,24 @@ def test_frame_dispatch_worker_contains_callback_failures() -> None:
     processed = threading.Event()
 
     def consume(_stream: str, _frame: object) -> None:
-        processed.set()
         raise RuntimeError("publisher unavailable")
+
+    def on_error(stream, exc):
+        errors.append(f"{stream}:{exc}")
+        processed.set()
 
     worker = FrameDispatchWorker(
         ("observer",),
         consume,
-        on_error=lambda stream, exc: errors.append(f"{stream}:{exc}"),
+        on_error=on_error,
     )
     worker.start()
     try:
         assert worker.submit("observer", object())
+        assert not worker.flush("observer")
         assert processed.wait(timeout=2.0)
+        # A failure that completed before flush must still fail the barrier.
+        assert not worker.flush("observer")
         assert errors == ["observer:publisher unavailable"]
         stats = worker.stats()["observer"]
         assert stats["failed"] == 1

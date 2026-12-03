@@ -81,6 +81,7 @@ class Settings:
     drift_per_rad: float=.005
     arrival_error_m: float=.003
     min_position_error_m: float=.003
+    parked_body_height_m: float | None=None
     scan_roi_height_m: float=.18
     hug_drift_error_m: float=.004
     hug_body_position_tolerance_m: float=.003
@@ -89,7 +90,7 @@ class Settings:
         if self.scan_view_policy not in ('see', 'information'):
             raise ValueError('scan_view_policy must be see or information')
         for k,v in vars(self).items():
-            if k == 'scan_view_policy':
+            if k == 'scan_view_policy' or (k == 'parked_body_height_m' and v is None):
                 continue
             if isinstance(v,bool) or not isinstance(v,(int,float)) or not np.isfinite(v) or v<=0:
                 raise ValueError('invalid mobile manipulation setting '+k)

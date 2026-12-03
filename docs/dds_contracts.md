@@ -302,6 +302,13 @@ waypoint를 적용하기 전에 현재 spawn identity와 고정된
 메타데이터는 motion lease를 대체하거나 새 authority를 만들지 않는다.
 Robot은 `mock_hug`가 붙은 target을 하드웨어에 쓰기 전에 명시적으로 거부한다.
 
+복귀 경로의 리니어 속도 참조는 v6 `motion_command`의 선택 필드
+`linear_velocity_m_s`다. Pilot은 `arm.linear-velocity.v1`을 광고한 Sim에
+한해 같은 명령의 4축 `q`와 함께 유한한 ±0.005 m/s 범위로 전송한다.
+부호는 `q[0]`의 증감 방향이다. 속도 참조를 생략하면 일반 위치 명령으로
+동작한다. Sim은 기존 motion lease와 시퀀스를 검사하고 Robot은 이 필드를
+거부한다. 이 선택 필드는 기존 DDS envelope, QoS 및 인터페이스 버전을 유지한다.
+
 ## 3. Simulation session과 media
 
 | message | sender → receiver | authority/용도 | QoS | payload 규칙 |
@@ -497,13 +504,17 @@ current camera goal's base pose, arm target, measured progress and map revision.
 Capture-time base transforms remain internal reconstruction inputs. Protocol v6,
 operator-view schema 1 and topic/QoS permissions continue to apply.
 
-A capable Sim advertises `simulation.timed_arm.v1`. Existing leased `target`
-motion commands may contain exclusive `timed_arm` data: `id`, `operation`
-(`start`, `keepalive`, `cancel`) and, for start only, `dt_s` plus bounded numeric
-q4 samples. Maximum 2401 samples / 24 seconds; Sim additionally validates mapped
+A capable Sim advertises `simulation.timed_arm.v1`. A leased `target` command
+can carry `timed_arm` with an `id` and an operation selected from `start`,
+`start_home`, `start_hug`, `keepalive`, and `cancel`. The three start operations carry `dt_s`
+and bounded numeric q4 samples. `start_hug` requires `simulation.timed_hug.v1`; the validated first sample hands the Sim-only arm to the physical position servo. `start_home` requires the additional
+`simulation.timed_home.v1` capability. Its tracking window is 1 mm for the
+linear axis and 0.015 rad for each rotary axis. The limit is 2401 samples or
+24 seconds. Sim also validates mapped
 limits, command slew, linear travel, measured initial pose, physics dt, torque
 and stationary base command. The physics thread advances samples using simulation
-time. A 500 ms wall-clock heartbeat expiry or lease revocation cancels replay.
+time. A 500 ms wall-clock heartbeat expiry, lease revocation, scene rebuild, or
+activation of Robot mirroring cancels replay.
 IDs prevent a keepalive/cancel from acting on a different replay. Transport
 rejects this extension on Robot and on Sims without the capability; Robot's
 runtime also rejects it independently. Protocol major and ROSIDL shapes remain

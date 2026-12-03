@@ -191,10 +191,12 @@ _BOOTSTRAP_PROTOCOL_PYTHON_FILES = frozenset(
     PurePosixPath("payload/runtime/common/protocol/elesim_protocol") / f"{name}.py"
     for name in (
         "__init__",
+        "arm_speed",
         "authority",
         "contracts",
         "dds_transport",
         "encoded_rgbd",
+        "hug_linear",
         "imu_model",
         "messages",
         "operator",

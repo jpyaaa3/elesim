@@ -824,8 +824,8 @@ com3 `diagnostics/curobo-restore-20261028/registration-backup/`에 이전 instan
  
      def extend_arm_controls(self) -> None:
          self.state.clear_ik_status()
--        self.apply_control_u(u_linear=15.0, u_roll=180.0, u_s1=180.0, u_s2=180.0, apply_offset=False)
-+        self.apply_control_u(u_linear=15.0, u_roll=180.0, u_s1=180.0, u_s2=180.0, apply_offset=True)
+-        self.apply_control_u(u_linear=20.0, u_roll=180.0, u_s1=180.0, u_s2=180.0, apply_offset=False)
++        self.apply_control_u(u_linear=20.0, u_roll=180.0, u_s1=180.0, u_s2=180.0, apply_offset=True)
          self.send_current_target(source="slider")
  
      def send_current_target(
@@ -3134,7 +3134,7 @@ LAN 준비 과정에서 노트북 `~/.ssh/elesim_jetson_lan` 키를 생성하고
  
      def extend_arm_controls(self) -> None:
          self.state.clear_ik_status()
--        self.apply_control_u(u_linear=15.0, u_roll=180.0, u_s1=180.0, u_s2=180.0, apply_offset=False)
+-        self.apply_control_u(u_linear=20.0, u_roll=180.0, u_s1=180.0, u_s2=180.0, apply_offset=False)
 +        # Keep the roll preset at 180 in the same coordinates shown by the UI.
 +        roll_actual = 180.0 + self._offsets()["roll"]
 +        self.apply_control_u(u_linear=15.0, u_roll=roll_actual, u_s1=180.0, u_s2=180.0, apply_offset=False)

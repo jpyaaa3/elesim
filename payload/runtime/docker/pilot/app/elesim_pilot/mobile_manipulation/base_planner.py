@@ -1,8 +1,16 @@
 """Observation goals and C-band placement; all geometry stays in Pilot."""
+from itertools import chain, islice
+from subprocess import TimeoutExpired
+
 import numpy as np
 import time
 from scipy.spatial.transform import Rotation
 from .contracts import BaseGoal,planar,angle
+from .base_executor import PLANTED_TRIM_DISTANCE
+
+
+class NoFlatFloorRoute(ValueError):
+    pass
 
 
 class FloorObservationRequired(ValueError):
@@ -37,12 +45,31 @@ def inflated_errors(radius):
     return np.array([[0.,0.]]+[[np.cos(a)*radius,np.sin(a)*radius] for a in np.linspace(0,2*np.pi,16,endpoint=False)])
 
 
+class GraspPreview:
+    """Travel estimate to observed-free C-band endpoints; never a motion authorization."""
+    def __init__(self,poses,settings):
+        self.poses=np.asarray(poses)
+        self.speed=settings.base_speed_mps
+        self.turn_speed=settings.yaw_speed_radps
+
+    def nearest(self,pose):
+        distance=np.linalg.norm(self.poses[:,:2]-pose[:2],axis=1)
+        turn=abs(angle(self.poses[:,2]-pose[2]))
+        pivot=(distance>.24)&(turn*min(.055,self.speed)>distance*min(.04,self.turn_speed))
+        travel=distance/self.speed
+        seconds=np.where(pivot, travel+turn/self.turn_speed,
+                         np.maximum(travel,turn/min(.04,self.turn_speed)))
+        index=int(np.argmin(seconds))
+        return float(seconds[index]),self.poses[index]
+
+
 class BasePlanner:
     def __init__(self,model,grid,footprint,node_in_body,body_z,settings):
         self.model,self.grid,self.footprint=model,grid,footprint
         self.node_in_body=np.asarray(node_in_body,float);self.body_z=body_z;self.s=settings
         self.offset=model.meta.get('solver_origin_offset_mm',144.5)
         self.rows={}
+        self.rejected_goal=None
         self.roll_pitch=(0.,0.)
         radius=0. if footprint is None else float(np.max(np.linalg.norm(footprint,axis=1)))
         # An actual tracking error must fit measured floor around the route,
@@ -50,14 +77,29 @@ class BasePlanner:
         self.clearance_m=(settings.base_position_tolerance_m
             +2*radius*np.sin(settings.base_yaw_tolerance_rad/2))
     def frame(self,pose):return node_frame(pose,self.node_in_body,self.body_z,self.roll_pitch)
-    def robust_solution(self,target,pose,error_m,measured_body=None):
+    def robust_solution(self,target,pose,error_m,measured_body=None,*,diagnostic=None):
         frame=self.frame(pose) if measured_body is None else measured_body@self.node_in_body
         xy=solver_xy(target,frame,self.offset)
         points=xy+inflated_errors(error_m*1000)
         rows=self.model.solve_many(points)
-        if any(r is None for r in rows):return None
+        if len(rows) != len(points):
+            raise RuntimeError('grasp solver changed the sample count')
+        if diagnostic is not None:
+            diagnostic['allowance_m'] = float(error_m)
+            diagnostic['probes'] = [
+                dict(xy_mm=point.tolist(), solution=row) for point, row in zip(points, rows)
+            ]
+        return self._robust_branch(rows, diagnostic)
+
+    @staticmethod
+    def _robust_branch(rows, diagnostic=None):
+        if any(r is None for r in rows):
+            if diagnostic is not None: diagnostic['reason'] = 'unsupported_probe'
+            return None
         # All perturbations must remain on the same analytic contact branch.
-        if len({(r['feature'],r['root']) for r in rows})!=1:return None
+        if len({(r['feature'],r['root']) for r in rows})!=1:
+            if diagnostic is not None: diagnostic['reason'] = 'mixed_contact_branches'
+            return None
         return rows[0]
     def _require_current_clearance(self,current_pose):
         if not self.grid.footprint_free(current_pose,self.footprint,margin_m=self.clearance_m):
@@ -69,8 +111,12 @@ class BasePlanner:
     def _interior(self,error,resolution,cancelled):
         if resolution not in self.rows:
             self.rows[resolution]=self.model.sample_triangle(resolution)
+        rows = self.rows[resolution]
+        counts = self._supported_probe_counts(rows, error, cancelled)
+        return [row for row, count in zip(rows, counts) if count == len(inflated_errors(0.))]
+
+    def _supported_probe_counts(self, rows, error, cancelled):
         probes=inflated_errors(error*1000)
-        rows=self.rows[resolution]
         if not rows:return []
         batch=np.concatenate([np.asarray(row['xy_mm'])+probes for row in rows])
         solutions=[]
@@ -78,13 +124,40 @@ class BasePlanner:
             if cancelled():raise InterruptedError('grasp planning cancelled')
             solutions.extend(self.model.solve_many(batch[begin:begin+4000]))
         if len(solutions)!=len(batch):raise RuntimeError('grasp solver changed the sample count')
-        interior=[]
-        for i,row in enumerate(rows):
-            neighbourhood=solutions[i*len(probes):(i+1)*len(probes)]
-            if any(r is None for r in neighbourhood):continue
-            if len({(r['feature'],r['root']) for r in neighbourhood})==1:
-                interior.append(row)
-        return interior
+        counts = []
+        for i in range(len(rows)):
+            ring = solutions[i*len(probes):(i+1)*len(probes)]
+            center = ring[0]
+            counts.append(sum(sol is not None and sol['feature'] == center['feature']
+                              and sol['root'] == center['root'] for sol in ring) if center else 0)
+        return counts
+
+    def scan_grasp_preview(self,target,snapshot,cancelled):
+        if abs(target.diameter-.1)>.002 or target.error_m>.012:
+            return None
+        error=target.error_m+self.s.arrival_error_m+self.s.hug_drift_error_m
+        interior=self._interior(error,20,cancelled)
+        if not interior:
+            return None
+        # Use only the coarse grid. The actual grasp planner refits the target,
+        # refines missing headings, and certifies the complete path at handoff.
+        yaws=snapshot['pose'][2]+np.arange(-12,12)*np.pi/12
+        body=snapshot['base']
+        frames=[body_frame([0,0,yaw],body['pos'][2],body['rpy'][:2])@self.node_in_body for yaw in yaws]
+        clear=self.grid.sweep_checker(self.footprint,margin_m=self.clearance_m)
+        poses=[]
+        for i in np.linspace(0,len(interior)-1,min(16,len(interior)),dtype=int):
+            if cancelled():raise InterruptedError('grasp preview cancelled')
+            for yaw,frame in zip(yaws,frames):
+                pose=self._placement(target,interior[i],yaw,frame)
+                if clear(pose,pose):poses.append(pose)
+        return GraspPreview(poses,self.s) if poses else None
+
+    def _placement(self,target,row,yaw,frame):
+        x,y=row['xy_mm']
+        local=np.array([(y-self.offset)/1000,-x/1000,0.])
+        relative=frame[:3,:3]@local+frame[:3,3]
+        return np.r_[(target.at_height(relative[2])-relative)[:2],yaw]
 
     def grasp(self,target,current_pose,*,cancelled=lambda:False):
         self.last_grasp_report=dict(stage='checking_start',blocked_goals=0,unknown_goals=0,
@@ -94,15 +167,33 @@ class BasePlanner:
         error=target.error_m+self.s.arrival_error_m+self.s.hug_drift_error_m
         # Reject narrow/boundary targets once in a single solver batch, before
         # expanding each target into many possible body yaws.
-        resolution=20
-        interior=self._interior(error,resolution,cancelled)
-        if not interior:
-            resolution=60
-            interior=self._interior(error,resolution,cancelled)
-        self.last_grasp_report['triangle_resolution']=resolution
-        if not interior:raise ValueError('no supported C-band interior at measured-error allowance')
+        for resolution in (20, 60):
+            interior = self._interior(error, resolution, cancelled)
+            self.last_grasp_report['triangle_resolution'] = resolution
+            if not interior:
+                continue
+            try:
+                return self._search_interior(target, current_pose, interior, error, cancelled)
+            except NoFlatFloorRoute:
+                if resolution == 60:
+                    raise
+        raise ValueError('no supported C-band interior at measured-error allowance')
+
+    def _search_interior(self, target, current_pose, interior, error, cancelled):
         self.last_grasp_report.update(stage='checking_goals',interior_targets=len(interior))
         coarse_yaws=current_pose[2]+np.arange(-12,12)*np.pi/12
+        # Rank already admitted centers by same-branch coverage one arrival-error radius farther out.
+        # If that subset has no direct route, retain the ordinary search and its full budget.
+        reserve = error + self.s.arrival_error_m
+        counts = self._supported_probe_counts(interior, reserve, cancelled)
+        best = max(counts)
+        preferred = [row for row, count in zip(interior, counts) if count == best]
+        self.last_grasp_report.update(preferred_targets=len(preferred), preferred_radius_m=reserve, best_probe_count=best)
+        if 0 < len(preferred) < len(interior):
+            options, _ = self._grasp_candidates(target,current_pose,preferred,coarse_yaws,cancelled)
+            goal = self._route_grasp(target,current_pose,options,direct=True,cancelled=cancelled)
+            if goal is not None:
+                return goal
         possible,unobserved=self._grasp_candidates(target,current_pose,interior,coarse_yaws,cancelled)
         goal=self._route_grasp(target,current_pose,possible,direct=True,cancelled=cancelled)
         if goal is not None:return goal
@@ -118,7 +209,7 @@ class BasePlanner:
         if goal is not None:return goal
         if self.grid.assume_flat_floor:
             self.last_grasp_report['stage']='no_flat_floor_route'
-            raise ValueError('no collision-free route to a supported C-band goal inside the flat-floor map')
+            raise NoFlatFloorRoute('no collision-free route to a supported C-band goal inside the flat-floor map')
         for cost,pose in ranked:
             if cancelled():raise InterruptedError('grasp planning cancelled')
             gap=self.grid.first_unsafe_pose(current_pose,pose,self.footprint,margin_m=self.clearance_m)
@@ -141,13 +232,14 @@ class BasePlanner:
         for index,row in enumerate(interior):
             if index%8==0:time.sleep(.001)
             if cancelled():raise InterruptedError('grasp planning cancelled')
-            xy=np.asarray(row['xy_mm']);local=np.array([(xy[1]-self.offset)/1000,-xy[0]/1000,0.])
             for yaw in yaws:
                 rotation=body_frame([0,0,yaw],self.body_z,self.roll_pitch)
-                nf=rotation@self.node_in_body
-                relative=nf[:3,:3]@local+nf[:3,3]
-                point=target.at_height(relative[2])
-                pose=np.array([*(point-relative)[:2],yaw])
+                pose=self._placement(target,row,yaw,rotation@self.node_in_body)
+                rejected = self.rejected_goal
+                if (rejected is not None and rejected[:2] == (target.revision, self.grid.revision)
+                        and np.linalg.norm(pose[:2]-rejected[2][:2]) <= self.s.arrival_error_m
+                        and abs(angle(yaw-rejected[2][2])) < self.s.base_yaw_tolerance_rad):
+                    continue
                 distance=np.linalg.norm(pose[:2]-current_pose[:2]);turn=abs(angle(yaw-current_pose[2]))
                 status=self.grid.footprint_status(pose,self.footprint,margin_m=self.clearance_m)
                 if status['blocked_cells'] or status['unknown_cells']:
@@ -163,19 +255,63 @@ class BasePlanner:
         self.last_grasp_report['observed_goals']+=len(possible)
         return possible,unobserved
 
+    def _ranked_grasp_solutions(self, target, candidates, error, cancelled):
+        first = next(candidates, None)
+        if first is None:
+            return
+        # A single first query preserves the fast path. When that route fails,
+        # amortize the solver process startup over the remaining ranked goals.
+        pose, revision = first
+        yield pose, revision, self.robust_solution(target, pose, error)
+        probes = inflated_errors(error * 1000)
+        while chunk := list(islice(candidates, 8)):
+            if cancelled():
+                raise InterruptedError('grasp planning cancelled')
+            points = np.concatenate([solver_xy(target, self.frame(pose), self.offset) + probes
+                                     for pose, _ in chunk])
+            try:
+                rows = self.model.solve_many(points)
+            except TimeoutExpired:
+                if len(chunk) == 1:
+                    raise
+                # A combined query can miss the Node deadline even if individual
+                # 17-probe solves fit. Retain rank and each checked map revision.
+                for pose, revision in chain(chunk, candidates):
+                    if cancelled():
+                        raise InterruptedError('grasp planning cancelled')
+                    yield pose, revision, self.robust_solution(target, pose, error)
+                return
+            if len(rows) != len(points):
+                raise RuntimeError('grasp solver changed the sample count')
+            for i, (pose, revision) in enumerate(chunk):
+                yield pose, revision, self._robust_branch(rows[i * len(probes):(i + 1) * len(probes)])
+
     def _route_grasp(self,target,current_pose,possible,*,direct,cancelled):
         translation_edges={}
         revision=None
-        for _,pose in sorted(possible,key=lambda x:x[0])[:48]:
+        ranked = sorted(possible, key=lambda x: x[0])[:48]
+        error = target.error_m + self.s.arrival_error_m + self.s.hug_drift_error_m
+        def candidates():
+            for _, pose in ranked:
+                if cancelled():
+                    raise InterruptedError('grasp planning cancelled')
+                checked_revision = self.grid.revision
+                if direct:
+                    try:
+                        if not self.grid.segment_free(current_pose, pose, self.footprint, margin_m=self.clearance_m):
+                            continue
+                    except ValueError:
+                        self.last_grasp_report['route_rejections'] += 1
+                        continue
+                yield pose, checked_revision
+
+        for pose, checked_revision, report in self._ranked_grasp_solutions(target, candidates(), error, cancelled):
             if cancelled():raise InterruptedError('grasp planning cancelled')
-            # Arrival is followed by a fresh observation. Travel drift is
-            # charged separately only when a blind final handoff is needed.
-            error=target.error_m+self.s.arrival_error_m+self.s.hug_drift_error_m
-            report=self.robust_solution(target,pose,error)
             if report is None:continue
             try:
                 if direct:
-                    if not self.grid.segment_free(current_pose,pose,self.footprint,margin_m=self.clearance_m):
+                    if checked_revision != self.grid.revision and not self.grid.segment_free(
+                            current_pose, pose, self.footprint, margin_m=self.clearance_m):
                         continue
                     path=np.array([current_pose,pose])
                 else:
@@ -186,14 +322,65 @@ class BasePlanner:
                         cancelled=cancelled,_translation_edges=translation_edges)
             except ValueError:
                 self.last_grasp_report['route_rejections']+=1;continue
+            # A long turn and a separate straight approach each need a swept
+            # certificate. A free diagonal alone cannot authorize the turn.
+            approach = {}
+            delta = pose[:2]-current_pose[:2]
+            distance = np.linalg.norm(delta)
+            turn = abs(angle(pose[2]-current_pose[2]))
+            if (direct and distance > .24
+                    and turn*min(.055,self.s.base_speed_mps) > distance*min(.04,self.s.yaw_speed_radps)):
+                pivot = np.r_[current_pose[:2], pose[2]]
+                if (self.grid.segment_free(current_pose,pivot,self.footprint,margin_m=self.clearance_m)
+                        and self.grid.segment_free(pivot,pose,self.footprint,margin_m=self.clearance_m)):
+                    approach['grasp_pivot_pose'] = pivot.tolist()
             self.last_grasp_report['stage']='path_found'
             return BaseGoal(pose,path,np.array(self.model.meta['home']),dict(
-                kind='grasp',**report,error_allowance_m=error,map_revision=self.grid.revision,
+                kind='grasp',**report,**approach,target_revision=target.revision,
+                planning_height_m=float(self.body_z), planning_roll_pitch=np.asarray(self.roll_pitch).tolist(),
+                error_allowance_m=error,map_revision=self.grid.revision,
                 hug_drift_error_m=self.s.hug_drift_error_m,
                 target_reach_m=float(np.linalg.norm(target.origin[:2]-pose[:2])),
                 base_clearance_m=self.clearance_m,
                 robustness='16 boundary probes plus centre; not a continuous certificate'))
         return None
+    def local_grasp_goal(self, target, pose, body, original, allowance):
+        """Hold measured yaw and attitude while inverting nearby solver centers."""
+        branch = (original.report['feature'], original.report['root'])
+        frame = body @ self.node_in_body
+        current = solver_xy(target, frame, self.offset)
+        center = np.asarray(original.report['xy_mm'])
+        # Also cover offsets near the observed center when the old center is blocked.
+        offsets = inflated_errors(self.s.arrival_error_m * 1000)[1:]
+        centers = np.unique(np.vstack([center, current + offsets, current + 2 * offsets,
+                                      center + offsets]), axis=0)
+        candidates = []
+        relative = frame.copy()
+        relative[:2, 3] -= pose[:2]
+        for xy in centers:
+            goal = self._placement(target, {'xy_mm': xy}, pose[2], relative)
+            distance = np.linalg.norm(goal[:2] - pose[:2])
+            if self.s.arrival_error_m < distance <= PLANTED_TRIM_DISTANCE:
+                candidates.append((distance, goal, xy))
+        if not candidates:
+            return None
+        candidates.sort(key=lambda item: item[0])
+        # Reserve the same arrival tolerance as the global planner.
+        probes = inflated_errors(1000 * (allowance + self.s.arrival_error_m))
+        rows = self.model.solve_many(np.concatenate([xy + probes for _, _, xy in candidates]))
+        if len(rows) != len(candidates) * len(probes):
+            raise RuntimeError('grasp solver changed the sample count')
+        for index, (_, goal, xy) in enumerate(candidates):
+            row = self._robust_branch(rows[index*len(probes):(index+1)*len(probes)])
+            if row is None or (row['feature'], row['root']) != branch:
+                continue
+            if self.grid.segment_free(pose, goal, self.footprint, margin_m=self.clearance_m):
+                return BaseGoal(goal, np.array([pose, goal]), original.arm_q,
+                    dict(row, kind='grasp', base_clearance_m=self.clearance_m, planted_only=True,
+                         target_revision=target.revision, map_revision=self.grid.revision,
+                         target_reach_m=float(np.linalg.norm(target.origin[:2]-goal[:2]))))
+        return None
+
     def observation(self,target,current_pose,camera_evaluator):
         self._require_current_clearance(current_pose)
         candidates=[np.asarray(current_pose,float)]

@@ -251,3 +251,24 @@ def test_between_solves_sample_retains_actuation_state_without_unused_foothold_p
     assert c._predict_touchdowns.call_count == 1
     np.testing.assert_array_equal(support_changed.preview_footholds_world,
                                   reference[0].preview_footholds_world)
+
+
+def test_reverse_landing_shifts_toward_loaded_com_without_moving_base_prediction():
+    c = PyMpcGenesisController.__new__(PyMpcGenesisController)
+    c._solver = SimpleNamespace(backend='jax_mppi')
+    c._config = SimpleNamespace(foot_placement_scale=1.35, z_pos_des_m=.3)
+    c._nominal_foot_offsets_body = FEET.copy()
+    c._reverse_start = True
+    cmd = Go2Command(vx=-.08)
+    c._command_shaper = Go2CommandShaper(current=cmd, target=cmd)
+    yaw = Rotation.from_euler('z', 90, degrees=True).as_matrix()
+    args = ([0., 0., .3], yaw, [0., -.08, 0.], [0., -.08, 0.],
+            [-.08, 0., 0.], 0., np.full(4, .1), .6/2.2)
+    unloaded, bases, _ = c._predict_touchdowns(*args)
+    loaded, forecast, _ = c._predict_touchdowns(*args, com_forward=.10)
+    np.testing.assert_allclose(loaded-unloaded, np.tile([0., .04, 0.], (4, 1)), atol=1e-12)
+    np.testing.assert_array_equal(bases, forecast)
+    np.testing.assert_array_equal(c._nominal_foot_offsets_body, FEET)
+    c._reverse_start = False
+    turning_into_reverse, _, _ = c._predict_touchdowns(*args, com_forward=.10)
+    np.testing.assert_array_equal(turning_into_reverse, unloaded)

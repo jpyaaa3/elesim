@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 import time
 
+from .materials import apply_link_friction
 from .scene_artifact import verify_scene_revision
 from .scene_rebuild import SceneRebuilder, SceneRollbackError, import_root, load_candidate
 
@@ -125,12 +126,15 @@ def apply_scene_command(runtime, command):
         if go2_name is not None:
             scene.go2_entity = scene.scene.get_entity(go2_name)
             scene.go2.rebind_entity(scene.go2_entity, scene.mover.entity)
+        apply_link_friction(scene.mover.entity, arm=app.cfg.arm_friction,
+                            feet=app.go2_locomotion_config.mpc_physical_friction)
         if target_name is not None:
             scene.sim_target_entity = scene.scene.get_entity(target_name)
         scene.mock_object_entities = {key: scene.scene.get_entity(name) for key, name in mock_names.items()}
         for entity in scene.scene.entities:
             if any(isinstance(morph, gs.morphs.Plane) for morph in entity.desc.morphs):
-                entity.set_friction(float(app.go2_locomotion_config.mpc_physical_friction))
+                entity.set_friction(float(app.cfg.floor_friction))
+                scene.floor_link_indices = tuple(link.idx for link in entity.links)
         app.markers = type(app.markers)()
         runtime._ik_marker = type(runtime._ik_marker)()
         runtime._arm_ghost = type(runtime._arm_ghost)(

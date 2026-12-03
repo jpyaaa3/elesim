@@ -83,13 +83,18 @@ class RuntimeTelemetry:
         )
 
         base = go2_entity.get_link("base")
-        position = to_numpy_1d(base.get_pos())[:3]
-        quat_wxyz = to_numpy_1d(base.get_quat())[:4]
+        fields = (base.get_pos(), base.get_quat(), base.get_vel(), base.get_ang())
+        lengths = (3, 4, 3, 3)
+        if all(getattr(field, "is_cuda", False) for field in fields):
+            from torch import cat
+            packed = cat([field.reshape(-1)[:n] for field, n in zip(fields, lengths)])
+            position, quat_wxyz, linear, angular = np.split(to_numpy_1d(packed), [3, 7, 10])
+        else:
+            position, quat_wxyz, linear, angular = (to_numpy_1d(field)[:n] for field, n in zip(fields, lengths))
         quaternion = quat_wxyz_to_xyzw(quat_wxyz)
         rotation = Rotation.from_quat(quaternion)
         rpy = rotation.as_euler("xyz", degrees=False)
-        linear_body = rotation.inv().apply(to_numpy_1d(base.get_vel())[:3])
-        angular_body = rotation.inv().apply(to_numpy_1d(base.get_ang())[:3])
+        linear_body, angular_body = rotation.inv().apply([linear, angular])
         payload: dict[str, Any] = {
             "go2_base_pos": self._vec3(position),
             "go2_base_rpy": self._vec3(rpy),

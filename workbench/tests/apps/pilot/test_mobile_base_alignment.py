@@ -24,6 +24,7 @@ def step(e,pose,*,ready=False,speed=0.,free=True):
 @pytest.mark.parametrize('fault',['','MPC fault'])
 def test_normal_walking_tilt_is_not_a_task_failure_but_controller_fault_is(fault):
     p=SimPorts.__new__(SimPorts)
+    p.operation = None
     p.connection=NS(state_sink=NS(get_state=lambda:NS(connected=True,torque_enabled=True,
         claw_closed=False,safety_fault='',reply_ok=True)))
     p.simulation_status=lambda:NS(paused=False)
@@ -182,3 +183,62 @@ def test_recorded_long_grasp_approach_aligns_before_travel():
     assert not done and not cmd.any() and e.stage == 'turn_before_translation'
     cmd, done = step(e, start, ready=True)
     assert np.array_equal(cmd[:2], [0., 0.]) and cmd[2] < 0.
+
+
+@pytest.mark.parametrize('blocked_leg', [None, 0, 1])
+def test_heading_limited_see_walk_turns_only_on_two_certified_legs(blocked_leg):
+    start = np.array([-.00405, .00072, .00026])
+    end = np.array([.07856, -.37790, -.76017])
+    pivot = np.r_[start[:2], end[2]]
+    goal = BaseGoal(end, [start, end], np.zeros(4), dict(kind='observation'))
+    certified = []
+    def clear(a, b):
+        certified.append([a.copy(), b.copy()])
+        return len(certified) - 1 != blocked_leg
+    e = BaseExecutor(Settings(), lambda: 0.)
+    e.start(goal, start, 2, park=True, camera_alignment=True, turn_path_free=clear)
+    np.testing.assert_allclose(certified[0], [start, pivot])
+    if blocked_leg != 0:
+        np.testing.assert_allclose(certified[1], [pivot, end])
+    if blocked_leg is not None:
+        assert e.stage == 'approach'
+        return
+    assert e.stage == 'turn_before_translation'
+    cmd, done = e.step(start, 0., 0., lambda *_: True, posture_ready=True)
+    assert not done and np.array_equal(cmd[:2], [0., 0.]) and cmd[2] < 0.
+    with pytest.raises(RuntimeError, match='no longer observed free'):
+        e.step(start, 0., 0., lambda *_: False, posture_ready=True)
+    cmd, done = e.step(pivot, 0., 0., lambda *_: True, posture_ready=True)
+    assert not done and e.stage == 'approach' and np.linalg.norm(cmd[:2]) > 0.
+
+
+@pytest.mark.parametrize('direction,stage', [(1, 'braking'), (-1, 'approach')])
+def test_camera_brakes_when_diagonal_coast_enters_planted_reach(direction, stage):
+    goal = np.array([.025558, .209826, .949482])
+    pose = np.array([.076523, .227223, .965072])
+    start = goal + [.25, 0., 0.]
+    velocity = direction * np.array([-.059608, .015217])
+    e = BaseExecutor(Settings(), lambda: 0.)
+    e.start(BaseGoal(goal, [start, goal], np.zeros(4), dict(kind='observation')),
+            start, 2, park=True, camera_alignment=True)
+    cmd, done = e.step(pose, np.linalg.norm(velocity), 0., lambda *_: True,
+                       posture_ready=False, body_velocity=velocity)
+    assert e.stage == stage and not done
+    if direction == 1:
+        assert not cmd.any() and e.brake_event['reason'] == 'camera_coast'
+
+
+def test_planted_view_uses_remaining_optical_room_before_settling():
+    now = [0.]
+    e = BaseExecutor(Settings(), lambda: now[0])
+    goal = np.array([.043, 0., 0.])
+    e.start(BaseGoal(goal, [np.zeros(3), goal], np.zeros(4),
+                     dict(kind='observation', planted_only=True, optical_room=(.0027, .018, .6))),
+            np.zeros(3), 2, park=True)
+    for pose in (goal - [.006, 0., 0.], goal - [0., 0., .008]):
+        cmd, done = e.step(pose, 0., 0., lambda *_: True, posture_ready=True)
+        assert not done and np.linalg.norm(cmd) > 0.
+    cmd, done = e.step(goal, 0., 0., lambda *_: True, posture_ready=True)
+    assert not done and not np.any(cmd)
+    now[0] += e.s.settle_s
+    assert e.step(goal, 0., 0., lambda *_: True, posture_ready=True)[1]

@@ -140,7 +140,7 @@ def test_real_button_click_navigates_then_submits_exactly_one_intent(monkeypatch
         click('2  Scan##vs-step-1')
         assert panel.servoing.step == 1 and not cache.requests
         frame()
-        click('Start scan & reconstruction##vs-scan')
+        click(next(label for label in rectangles if label.endswith('##vs-scan')))
         assert [request[0][1] for request in cache.requests] == ['start_object_scan']
     else:
         click('Resume Sim##vs-resume_sim')
@@ -366,3 +366,51 @@ def test_inset_does_not_forward_pointer_gestures_to_observer(monkeypatch, ui_con
     ui_context.mouse_pos = (x0+x1)*.5, (y0+y1)*.5
     draw()
     assert not gestures
+
+
+def test_manual_roll_drag_and_home_click_emit_operator_intents(ui_context, monkeypatch):
+    from elesim_ui.panels.control_4dof import draw_control_4dof_panel
+    panel, cache = preview_panel(scenario='ready')
+    panel._host_state = panel.service.current_host_state()
+    ui_context.display_size = (1280, 800)
+    positions = {}
+
+    def observe(original):
+        def widget(label, *args, **kwargs):
+            result = original(label, *args, **kwargs)
+            left, right = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+            positions[label] = (left.x, right.x, (left.y+right.y)/2)
+            return result
+        return widget
+
+    monkeypatch.setattr(imgui, 'button', observe(imgui.button))
+    monkeypatch.setattr(imgui, 'slider_float', observe(imgui.slider_float))
+
+    def frame():
+        imgui.new_frame()
+        imgui.set_next_window_position(0, 0)
+        imgui.set_next_window_size(800, 700)
+        imgui.begin('Manual arm input')
+        draw_control_4dof_panel(panel)
+        imgui.end()
+        imgui.render()
+
+    frame()
+    frame()
+    key = next(k for k in positions if k.lower().startswith('##roll') and 'slider' in k)
+    x1, x2, y = positions[key]
+    ui_context.mouse_pos = (x1+5, y)
+    ui_context.mouse_down[0] = True
+    frame()
+    ui_context.mouse_pos = (x2-5, y)
+    frame()
+    ui_context.mouse_down[0] = False
+    frame()
+    x1, x2, y = positions['Home']
+    ui_context.mouse_pos = ((x1+x2)/2, y)
+    ui_context.mouse_down[0] = True
+    frame()
+    ui_context.mouse_down[0] = False
+    frame()
+    names = [call[0][1] for call in cache.requests]
+    assert names[-1] == 'home_controls' and 'apply_partial_control_u' in names[:-1]

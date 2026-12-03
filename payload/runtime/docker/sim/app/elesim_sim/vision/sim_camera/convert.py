@@ -255,7 +255,7 @@ def depth_to_uint16(
 
 def resize_cpu_if_needed(
     color_bgr: np.ndarray,
-    depth_mm: np.ndarray,
+    depth_mm: Optional[np.ndarray],
     *,
     target_width: int,
     target_height: int,
@@ -273,6 +273,10 @@ def resize_cpu_if_needed(
             interpolation=cv2.INTER_LINEAR,
         )
         _emit(timing_sink, "rgb_resize", started)
+    if depth_mm is None:
+        # RGB-only observers still expose the frame API's zero-depth image.
+        empty = np.broadcast_to(np.uint16(0), (int(target_height), int(target_width)))
+        return np.ascontiguousarray(color_bgr, dtype=np.uint8), empty
     if depth_mm.shape[0] != int(target_height) or depth_mm.shape[1] != int(target_width):
         import cv2
 

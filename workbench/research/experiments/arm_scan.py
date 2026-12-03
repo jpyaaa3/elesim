@@ -32,7 +32,9 @@ def scan_episode(capture, model, planner, output, *, episode=0, max_views=12, st
         raise ValueError('unsafe initial arm configuration; scan will not move')
     output=Path(output);output.mkdir(parents=True,exist_ok=False)
     mapper=ScanMap(max_views=max_views)
-    boots=[np.array(q) for q in ([-.132063,.382158,-.33934,.558898],[-.13,0.,-.05,.34],[-.10,.15,-.05,.30])]
+    boots = [np.array(q) for q in ([-.12,.382158,-.33934,.558898],
+                                   [-.12,0.,-.05,.34],[-.10,.15,-.05,.30])
+             if np.all(q >= safety.bounds[:, 0]) and np.all(q <= safety.bounds[:, 1])]
     q=next((candidate for candidate in boots if safety.certify_segment(current,candidate)['accepted']),None)
     if q is None:raise ValueError('no collision-free acquisition pose')
     adaptive=planner.policy=='information'

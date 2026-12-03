@@ -1,0 +1,30 @@
+{
+  "updates": 8,
+  "train_lanes": 8,
+  "rollout_motion_ticks_by_update": [75, 100, 85, 110, 90, 105, 80, 95],
+  "braking_ticks": 75,
+  "warmup_ticks": 100,
+  "training_seed": 20261130,
+  "physics_seed": 71,
+  "gamma": 0.995,
+  "gae_lambda": 0.95,
+  "initial_std": 0.08,
+  "actor_lr": 0.00001,
+  "critic_lr": 0.0003,
+  "epochs": 2,
+  "minibatch": 256,
+  "clip_ratio": 0.15,
+  "max_grad_norm": 0.5,
+  "acceptance": {
+    "forward_speed_min_m_s_per_pose": 0.90,
+    "forward_max_lateral_and_stop_ratio_per_pose": 0.95,
+    "lateral_correct_signs_of_four": 4,
+    "lateral_mean_distance_error_ratio": 0.95,
+    "pivot_min_signed_angle_fraction_of_baseline_each": 0.95,
+    "pivot_mean_center_and_stop_ratio": 0.95,
+    "trim_mean_endpoint_error_ratio": 0.90,
+    "trim_contact_losses": 0,
+    "trim_max_foot_excursion_increase_m": 0.001,
+    "falls": 0
+  }
+}

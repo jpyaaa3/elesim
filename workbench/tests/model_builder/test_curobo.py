@@ -49,7 +49,7 @@ def test_linear_narrowing_reuses_only_verified_geometry(range_update):
     narrow_curobo_model(**range_update)
     metadata = json.loads((output / "metadata.json").read_text())
     assert (output / "robot.yml").read_bytes() == before
-    assert metadata["q_bounds"][0] == pytest.approx([-260 / 1500 + .01, 0])
+    assert metadata["q_bounds"][0] == pytest.approx([-260 / 2000 + .01, 0])
     assert metadata["bounds_update"]["collision_geometry_reused"] is True
     assert metadata["artifacts"]["arm.urdf"] == hashlib.sha256((output / "arm.urdf").read_bytes()).hexdigest()
 
@@ -145,7 +145,7 @@ def test_artifact_is_portable_and_sources_are_current():
                    if joint.get("type") != "fixed" and joint.find("mimic") is None]
     assert independent == metadata["joint_names"]
     assert len(root.findall(".//mimic")) == 8
-    assert metadata["q_bounds"][0] == pytest.approx([-260/1500, 0.0])
+    assert metadata["q_bounds"][0] == pytest.approx([-260/2000, 0.0])
     config = yaml.safe_load((MODEL / "robot.yml").read_text())["robot_cfg"]["kinematics"]
     assert config["urdf_path"] == "arm.urdf"
     assert set(config["collision_link_names"]) == set(config["collision_spheres"])

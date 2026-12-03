@@ -52,11 +52,16 @@ def _safe_relative_path(raw: object, *, context: str) -> Path:
 
 
 def _payload_files(bundle_dir: Path) -> list[Path]:
-    return sorted(
-        path
-        for path in bundle_dir.rglob("*")
-        if path.is_file() and path.name != BUNDLE_METADATA
-    )
+    files = []
+    for path in sorted(bundle_dir.rglob("*")):
+        if path.is_symlink():
+            raise BundleIntegrityError(f"symlink in model bundle: {path.relative_to(bundle_dir)}")
+        if path == bundle_dir / BUNDLE_METADATA or path.is_dir():
+            continue
+        if not path.is_file():
+            raise BundleIntegrityError(f"unsupported bundle entry: {path.relative_to(bundle_dir)}")
+        files.append(path)
+    return files
 
 
 def _file_records(bundle_dir: Path) -> dict[str, dict[str, object]]:
@@ -67,18 +72,16 @@ def _file_records(bundle_dir: Path) -> dict[str, dict[str, object]]:
     return records
 
 
-def _source_digest(asset_root: Path) -> str:
-    records = {
-        path.relative_to(asset_root).as_posix(): _sha256(path)
-        for path in sorted(asset_root.rglob("*"))
-        if path.is_file()
-    }
-    return _canonical_sha256(records)
-
-
-def _write_metadata(bundle_dir: Path, *, source_asset_sha256: str, use_go2: bool) -> None:
+def _write_metadata(bundle_dir: Path, *, use_go2: bool, source_asset_sha256: str | None = None) -> None:
     from elesim_model_builder.physics import build_physics_models
     physics = build_physics_models(bundle_dir)
+    files = _file_records(bundle_dir)
+    if source_asset_sha256 is None:
+        # Fingerprint the exact staged inputs described by the bundle manifest.
+        source_asset_sha256 = _canonical_sha256({
+            name.removeprefix("assets/"): entry["sha256"]
+            for name, entry in files.items() if name.startswith("assets/")
+        })
     metadata: dict[str, Any] = {
         "schema_version": BUNDLE_SCHEMA_VERSION,
         "bundle_type": BUNDLE_TYPE,
@@ -89,7 +92,7 @@ def _write_metadata(bundle_dir: Path, *, source_asset_sha256: str, use_go2: bool
             "source_assets_sha256": source_asset_sha256,
             "use_go2": bool(use_go2),
         },
-        "files": _file_records(bundle_dir),
+        "files": files,
     }
     metadata["bundle_id"] = _canonical_sha256(metadata)
     (bundle_dir / BUNDLE_METADATA).write_text(
@@ -126,8 +129,9 @@ def build_sim_bundle(
     output = Path(output_dir).resolve()
     if not assets.is_dir():
         raise FileNotFoundError(f"model asset root not found: {assets}")
+    if output.is_relative_to(assets):
+        raise ValueError("model bundle output cannot be inside its asset root")
     output.parent.mkdir(parents=True, exist_ok=True)
-    source_asset_sha256 = _source_digest(assets)
 
     with tempfile.TemporaryDirectory(prefix=".elesim-bundle-", dir=output.parent) as temp_dir:
         stage = Path(temp_dir) / "bundle"
@@ -159,7 +163,6 @@ def build_sim_bundle(
 
         _write_metadata(
             stage,
-            source_asset_sha256=source_asset_sha256,
             use_go2=bool(use_go2),
         )
         validate_bundle(stage)
@@ -183,6 +186,8 @@ def augment_physics_bundle(bundle_dir):
 
 def _load_metadata(bundle_dir: Path) -> dict[str, Any]:
     metadata_path = bundle_dir / BUNDLE_METADATA
+    if metadata_path.is_symlink():
+        raise BundleIntegrityError(f"symlink in model bundle: {BUNDLE_METADATA}")
     if not metadata_path.is_file():
         raise BundleIntegrityError(f"missing {BUNDLE_METADATA}: {metadata_path}")
     try:
@@ -214,6 +219,7 @@ def _validate_metadata(metadata: dict[str, Any]) -> dict[str, dict[str, object]]
 
 
 def _validate_files(bundle_dir: Path, records: Mapping[str, object]) -> None:
+    actual = {path.relative_to(bundle_dir).as_posix() for path in _payload_files(bundle_dir)}
     expected: set[str] = set()
     for raw_relative, raw_record in records.items():
         relative = _safe_relative_path(raw_relative, context="manifest file")
@@ -222,7 +228,7 @@ def _validate_files(bundle_dir: Path, records: Mapping[str, object]) -> None:
         if not isinstance(raw_record, dict):
             raise BundleIntegrityError(f"invalid file record: {name}")
         path = bundle_dir / relative
-        if not path.is_file():
+        if name not in actual:
             raise BundleIntegrityError(f"missing payload file: {name}")
         expected_hash = raw_record.get("sha256")
         if not isinstance(expected_hash, str) or _sha256(path) != expected_hash:
@@ -231,16 +237,9 @@ def _validate_files(bundle_dir: Path, records: Mapping[str, object]) -> None:
         if not isinstance(expected_size, int) or path.stat().st_size != expected_size:
             raise BundleIntegrityError(f"size mismatch: {name}")
 
-    actual = {
-        path.relative_to(bundle_dir).as_posix()
-        for path in _payload_files(bundle_dir)
-    }
     untracked = sorted(actual - expected)
-    missing_records = sorted(expected - actual)
     if untracked:
         raise BundleIntegrityError("untracked files: " + ", ".join(untracked))
-    if missing_records:
-        raise BundleIntegrityError("missing files: " + ", ".join(missing_records))
 
 
 def _validate_reference(bundle_dir: Path, raw: object, *, context: str) -> None:
@@ -302,7 +301,8 @@ def validate_bundle(bundle_dir: str | os.PathLike[str]) -> dict[str, Any]:
     if 'physics' in metadata:
         from elesim_model_builder.physics import PHYSICS_FILES
         physics = metadata['physics']
-        if physics.get('schema_version') != 1 or physics.get('entrypoints') != PHYSICS_FILES:
+        if (not isinstance(physics, dict) or physics.get('schema_version') != 1
+                or physics.get('entrypoints') != PHYSICS_FILES):
             raise BundleIntegrityError('invalid physical model entrypoints')
         for name in PHYSICS_FILES.values(): _validate_urdf(bundle, name)
     return metadata

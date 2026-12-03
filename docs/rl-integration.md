@@ -41,7 +41,7 @@ python -m workbench.research.experiments.wrap_grasp.export \
 2026-10-27 사용자 지정으로 선형축의 4DOF 범위를 `oct27` 정책과 같은
 `[-0.230, 0]` m로 맞췄다. 모터/표시각 0–259도는 q=0..-230 mm에 선형
 대응하며 이전 1.5도/mm 환산을 대체한다. CAD plate 부착 위치는 유지한다.
-현재 기본 매핑은 -0.23 m 정책의 범위 검사를 통과하지만, 실제 설치에도 같은
+현재 2°/mm 매핑은 −130 mm에서 끝나므로 −165.6 mm Home을 쓰는 oct27 정책은 거절된다. 설치에도 같은
 매핑과 재생성된 URDF·IK·cuRobo 모델이 필요하다. 관측·모델·load·시작 자세와
 정책 경로의 일치 및 동작 성능은 별도로 확인한다. 기존 checkpoint와 manifest를
 변경하거나 Pilot의 호환성 검사를 우회하지 않는다.

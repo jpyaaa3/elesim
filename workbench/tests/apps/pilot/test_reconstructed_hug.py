@@ -17,9 +17,10 @@ def cloud(center=(.42,.11,.55),diameter=.1):
                      for z in np.linspace(0,1.1,20) for t in a])
 
 
-def test_fits_geometry_not_mock_pose():
-    fit=fit_cylinder(cloud())
-    assert np.allclose(fit['center_world_m'],[.42,.11,.55])
+@pytest.mark.parametrize("center", [(.42, .11, .55), (100., -500., .55)])
+def test_fits_geometry_not_mock_pose(center):
+    fit=fit_cylinder(cloud(center=center))
+    assert fit['center_world_m'] == pytest.approx(center, abs=1e-10)
     assert fit['diameter_mm']==pytest.approx(100)
     assert fit['residual_m']<1e-10
 
@@ -74,3 +75,26 @@ def test_physics_contract_rejects_kinematic_or_mirroring_sim():
     changed=copy.deepcopy(profile)
     changed['urdf_options']['decompose_robot_error_threshold']=float('inf')
     with pytest.raises(ValueError):model.validate_physics(changed)
+
+
+def test_ideal_hug_checks_physics_and_mirroring_with_servo_gains():
+    model = HugModel(MODEL)
+    profile = dict(model.meta['required_physics'], arm_control_mode='ideal', mirroring=False)
+    model.validate_physics(profile)
+    for replacement in ({'mirroring': True}, {'model_sha256': 'other'}, {'gains': {}}):
+        with pytest.raises(ValueError):
+            model.validate_physics(dict(profile, **replacement))
+
+
+def test_d100_anchors_fit_calibrated_travel_and_declared_playback_rates():
+    from elesim_protocol.messages import SimMappingConfig, SimQ, sim_q_to_control_u
+
+    model = HugModel(MODEL)
+    limits = np.array(model.meta['required_physics']['command_slew_per_s'])
+    mapping = SimMappingConfig()
+    for path in model.paths:
+        assert sim_q_to_control_u(SimQ(*path[0]), mapping).u_linear == pytest.approx(240.)
+        assert path[-1, 0] == pytest.approx(0.)
+        assert np.abs(np.diff(path[:, 0])).sum() == pytest.approx(.120)
+        assert np.all(np.abs(np.diff(path, axis=0)) <= limits * model.meta['dt_s'] + 1e-12)
+        assert (len(path) - 1) * model.meta['dt_s'] + 5 <= model.meta['episode_s']

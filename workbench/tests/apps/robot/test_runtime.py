@@ -286,6 +286,27 @@ def test_runtime_rejects_wrong_lease_without_touching_hardware() -> None:
     assert arm.target is None
 
 
+@pytest.mark.parametrize(("bad_field", "reason"), [
+    ({"go2_sport_pose": ""}, "bad_go2_sport_pose"),
+    ({"go2_obstacles_avoid_enable": "enable"}, "bad_go2_obstacles_state"),
+])
+def test_runtime_rejects_invalid_target_before_writing_arm_or_claw(bad_field, reason):
+    value, arm = runtime(go2=FakeGo2())
+    value.grant_lease("pilot-a", "lease-a")
+    request = command(dict(command="target", q=[-.1, 0., .1, -.1], claw_closed=True, **bad_field))
+    assert value.apply(request) == (False, reason)
+    assert arm.target is None
+    assert arm.claw_target is None
+
+
+def test_runtime_rejects_sim_linear_velocity_without_hardware_write() -> None:
+    value, arm = runtime()
+    value.grant_lease("pilot-a", "lease-a")
+    target = {"command": "target", "q": [-0.1, 0.0, 0.1, -0.1], "linear_velocity_m_s": 0.002}
+    assert value.apply(command(target)) == (False, "linear_velocity_is_simulation_only")
+    assert arm.target is None
+
+
 def test_runtime_rejects_mock_hug_target_without_touching_hardware() -> None:
     value, arm = runtime()
     value.grant_lease("pilot-a", "lease-a")
@@ -338,6 +359,25 @@ def test_lease_revoke_holds_position_mode_arm_instead_of_writing_velocity_regist
 
     assert arm.safe_hold_count == 1
     assert value.active_lease == ""
+
+
+@pytest.mark.parametrize("replacing", [False, True])
+def test_a_stop_failure_cannot_leave_the_previous_motion_lease_admitted(replacing):
+    go2 = FakeGo2()
+    value, arm = runtime(go2=go2)
+    value.grant_lease("pilot-a", "lease-a")
+    value.torque_enabled = True
+    go2.velocity_error = RuntimeError("bridge unavailable")
+
+    with pytest.raises(RuntimeError, match="bridge unavailable"):
+        if replacing:
+            value.grant_lease("pilot-b", "lease-b")
+        else:
+            value.revoke_lease()
+
+    assert value.active_lease == value.pilot_id == ""
+    assert arm.safe_hold_count == 1
+    assert value.apply(command({"command": "torque_on"})) == (False, "lease_mismatch")
 
 
 def test_measured_motor_positions_are_reported_as_canonical_q() -> None:

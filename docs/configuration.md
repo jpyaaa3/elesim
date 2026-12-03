@@ -4,6 +4,8 @@
 의미와 ownership을 설명하며, 실제 값은 `install-state.json`, 생성 YAML,
 `elesim-status`를 확인한다.
 
+`simulation.arm.control_mode`의 기본값은 `ideal`이다. 명령한 팔 자세를 매 물리 스텝에 유지한다. `position`은 위치 서보 시험용이며 기존 설치에서 명시한 값은 유지된다.
+
 ## 1. 구성 계층
 
 ```text
@@ -43,13 +45,24 @@ NIC는 호스트가 선택한 private 유선 인터페이스여야 하며 EleSim
 분리한다. 기존 저장 domain은 자동 전환하지 않는다. 변경 시 모든 EleSim 역할을
 같은 domain으로 재구성하고 Unitree domain과 분리해야 한다.
 
-리니어 기본값은 **1.5°/mm, 최대 260° = 173.333333 mm**다.
+리니어 기본값은 **2°/mm, 최대 260° = 130 mm**다.
 `linear_u_max`와 `linear_u_limit`는 모두 260이며 canonical q 범위는
-`[-0.17333333333333334, 0]` m다. 더 작은 운용 상한은 환산비를 유지하며
-q 범위를 줄인다. 모델과 설정은 같은 release에서 함께 배포한다.
+`[-0.13, 0]` m다. 더 작은 운용 상한은 환산비를 유지하며
+q 범위를 줄인다. D100 Home은 240°(−120 mm), Extend Arm은 20°(−10 mm)다.
+별도 시뮬레이터 스폰/인지 프리셋 213°는 −106.5 mm에 해당한다.
+모델과 설정은 같은 release에서 함께 배포한다.
 
 재구성 모델은 Pilot의 `reconstruction.example.yaml`을 복사해 별도로 구성한다.
-Sim 자동 scan은 `scan.example.yaml`을 사용하며 Pilot의 `--scan-models`로 바꾼다.
+Sim 자동 scan은 `scan.integrated.yaml`을 사용하며 Pilot의 `--scan-models`로 바꾼다.
+모바일 D100의 시점 선택은 Pilot의 `mobile_manipulation.yaml`에서
+`scan_view_policy: see` 또는 `information`으로 설정한다. `see`는 시점마다
+Go2의 평면 위치·방향과 팔 4축을 함께 풀며, 각 국소 이동의 탐색 범위는 현재 위치에서
+X/Y 각각 최대 ±500 mm와 yaw ±90°다. 평지 D100에서는 `parked_body_height_m`
+(설치 기본 0.319 m)를 보행 후 몸체 높이의 초기 추정에 쓴다. 보행 후에는 실측
+높이와 기울기로 갱신한다. 먼저 X/Y 각각 ±260 mm(기본 설정) 안에서 찾고,
+인증된 후보가 없으면 원래 범위로 넓힌다. 바닥 추가 관측은 파지 이동과 같은 `search_limit`를
+공유한다. `information`은 기존 관측 위치 선정 후 고정 베이스 촬영 경로다. 일반 Object Scan의
+시점 선택은 Pilot 환경의 `ELESIM_SCAN_VIEW_POLICY`로 바꿀 수 있다.
 시작·취소·진행 상태는 UI의 `Object Scan (Sim)`에서 제공한다.
 Schema 1의 각 stage는 `factory: module:callable`, `options`, SHA-256이 있는
 `assets`를 갖는다. Sim의 `simulation.runtime.scene_manifest`는 기본 빈 문자열이며
@@ -388,3 +401,20 @@ docker inspect <instance-scoped-service>
 descriptor/heartbeat, SROS2 permission, RGB-D/WebRTC media는 별도 live gate다.
 `elesim-instance <system> status`의 `gpu.cuda_visible_devices`, device request, `sim.video.*`,
 `dds.*`를 함께 읽어 host/container 설정을 혼동하지 않는다.
+
+Sim arm position commands use the Robot position-mode velocity profile. Set
+`robot.arm.speed.profile_vel_{linear,roll,seg1,seg2}` in Sim YAML to match
+custom Robot register settings (defaults 240, 240, 60, 60). The corresponding
+software ceilings are `max_linear_m_s`, `max_roll_rad_s` and `max_bend_rad_s`
+(defaults 0.20, 3.5 and 1.0). Sim applies the axis calibration and integer
+register limit. Explicit lower `simulation.physics.roll_rate` or `bend_rate`
+values further restrict Sim. Robot and Sim have separate installation configs.
+
+### 평지 보행 CTS opt-in (Sim)
+
+`robot.go2.locomotion.general.flat_cts_policy_path`는 기본 빈 문자열이다.
+평지로 지정한 시험 장면에서 검증된 `go2_cts_150k.pt`의 컨테이너 내부 경로를
+입력하면 로컬 PyMPC/JAX MPPI 위에서 순수 전진 0.5 m/s 명령만 CTS로 인계한다.
+정지·저속·횡이동·회전은 MPC가 수행한다. 이 설정은 운용자가 평지를 지정하는
+것이며 지형 분류기는 포함하지 않는다. 장면 재결합 시 평지 허가는 해제된다.
+비교 가중치와 원본은 [PPO 인수인계](go2-flat-ppo-handoff.md)를 참조한다.

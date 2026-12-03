@@ -6,7 +6,7 @@ from workbench.research.experiments.hug_reverse_ga.criteria import (
 from workbench.research.experiments.hug_reverse_ga.search import seed_population,decode,quality,breed
 
 HOME=np.array([-.12,0,-.59,.59]);GOAL=np.array([0,-np.pi/2,-.31,-.56])
-LO=np.array([-.173333,-np.pi/2,-np.pi/5,-np.pi/5]);HI=np.array([0,np.pi/2,np.pi/5,np.pi/5])
+LO=np.array([-.13,-np.pi/2,-np.pi/5,-np.pi/5]);HI=np.array([0,np.pi/2,np.pi/5,np.pi/5])
 RATE=np.array([.0005,.01,.003,.003]);ORIGIN=np.array([.3,.1,.55])
 
 
@@ -304,3 +304,76 @@ def test_leg_hold_reissued_for_selected_lanes_without_pose_teleport(monkeypatch)
     assert calls[0][0].shape==(4,12) and calls[1][0].shape==(2,12)
     assert calls[1][1]['envs_idx']==[1,3]
     assert np.array_equal(calls[0][0][0],np.tile([0.,.8,-1.5],4))
+
+
+def test_batched_snapshots_preserve_storage_shape_and_dtype():
+    torch = pytest.importorskip('torch')
+    from workbench.research.experiments.hug_reverse_ga.physics import _host_snapshot
+    joints = torch.arange(24, dtype=torch.float32).reshape(2, 3, 4).transpose(1, 2)
+    fields = dict(joints=joints, fault=torch.tensor([True, False]), subset=joints[:, 0])
+    expected = {k: v.numpy().copy() for k, v in fields.items()}
+    actual = _host_snapshot(fields, 2)
+    assert tuple(actual) == tuple(fields)
+    joints.zero_()
+    fields['fault'].fill_(False)
+    for key, value in actual.items():
+        assert value.dtype == expected[key].dtype
+        np.testing.assert_array_equal(value, expected[key])
+
+
+def test_sample_reads_each_joint_array_once_and_keeps_contact_masks():
+    torch = pytest.importorskip('torch')
+    from types import SimpleNamespace as NS
+    from workbench.research.experiments.hug_reverse_ga.physics import sample as physics_sample
+
+    calls = []
+    joints = torch.arange(30, dtype=torch.float64).reshape(2, 15)
+
+    def read(q, tag):
+        calls.append(tag)
+        return q
+
+    robot = NS(get_dofs_position=lambda: read(joints, 'position'),
+               get_dofs_velocity=lambda: read(-joints, 'velocity'))
+    contact = dict(valid_mask=torch.tensor([[True, False], [True, False]]),
+                   link_a=torch.tensor([[5, 0], [7, 0]]), link_b=torch.tensor([[9, 0], [9, 0]]),
+                   force_a=torch.tensor([[[3., 4., 0.], [np.nan, 0., 0.]],
+                                         [[6., 8., 0.], [np.nan, 0., 0.]]]),
+                   penetration=torch.tensor([[.01, np.nan], [.02, np.nan]]))
+    obj = NS(get_contacts=lambda **_: contact, get_pos=lambda: torch.zeros(2,3),
+             get_quat=lambda: torch.ones(2,4), get_vel=lambda: torch.zeros(2,3),
+             get_ang=lambda: torch.zeros(2,3))
+    dofs = tuple(range(2,14))
+    def axes(q):
+        return torch.stack((q[:,0], q[:,1], q[:,2:7].mean(1), q[:,7:12].mean(1)), dim=1)
+    flags = torch.zeros(2, dtype=torch.bool)
+    env = NS(scene=NS(robot=robot, object=obj), device='cpu', robot_link_ids=torch.tensor([5]),
+             dofs=dofs, num_envs=2, actual=axes, last_touch=torch.ones(2,2),
+             last_floor=flags, fault=flags, last_wrong_face=flags)
+    state = physics_sample(env)
+    assert calls == ['position', 'velocity']
+    np.testing.assert_allclose(state['actual'], axes(joints[:, dofs]).numpy())
+    np.testing.assert_allclose(state['actual_vel'], -state['actual'])
+    np.testing.assert_allclose(state['contact_force'], [5., 0.])
+    np.testing.assert_allclose(state['contact_penetration'], [.01, 0.])
+    contact['valid_mask'][1,1] = True
+    with pytest.raises(RuntimeError, match='Invalid contact data'):
+        physics_sample(env)
+
+
+def test_staged_commands_freeze_individual_lanes_across_blocks():
+    torch = pytest.importorskip('torch')
+    from workbench.research.experiments.hug_reverse_ga.physics import _path_commands
+    paths = np.arange(3 * 261 * 4, dtype=np.float64).reshape(3, 261, 4) / 3000
+    active = np.ones(3, dtype=bool)
+    previous = paths[:, 0].copy()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    for step, (command, issued) in enumerate(_path_commands(paths, active, device), 1):
+        expected = np.where(active[:, None], paths[:, step], previous)
+        np.testing.assert_array_equal(command, expected)
+        np.testing.assert_array_equal(issued.cpu().numpy(), expected.astype(np.float32))
+        if step == 2:
+            active[0] = False
+        if step == 256:
+            active[1] = False
+        previous = expected

@@ -48,3 +48,22 @@ def test_voxel_fusion_is_bounded_and_does_not_align_away_pose_errors():
     with pytest.raises(ValueError,match="budget"):
         cloud.add(np.column_stack((np.arange(200)*0.02,np.zeros(200),np.zeros(200))))
     np.testing.assert_allclose(cloud.points(),before)
+
+
+def test_live_camera_fk_matches_full_chain_at_measured_base_and_encoder_limit():
+    from pathlib import Path
+    from scipy.spatial.transform import Rotation
+    from elesim_pilot.vision.partial_cloud import ArmCameraModel
+    from elesim_pilot.vision.perception_bridge.hand_eye import camera_world_transform
+
+    data = Path(__file__).resolve().parents[4] / 'payload/data'
+    model = ArmCameraModel(data / 'models/arm/default.json', data / 'calibration/cameras/zed_mini.hand_eye.json')
+    base = np.eye(4)
+    base[:3, 3] = [.21, -.06, .44]
+    base[:3, :3] = Rotation.from_euler('xyz', [.08, -.17, .29]).as_matrix()
+    for q in (np.array([-.07, .21, -.33, .44]), model.lower - 1e-5):
+        expected = camera_world_transform(dict(model.context, base_world_T=base),
+            q, model.mount, parent_frame=model.parent_frame)
+        np.testing.assert_allclose(model.camera_pose(q, base_world_transform=base), expected, atol=1e-12)
+    with pytest.raises(ValueError, match='joint limits'):
+        model.camera_pose(model.lower - 1e-5)

@@ -3,19 +3,19 @@
     "mass": "kg",
     "length": "m"
   },
-  "mass": 0.015,
+  "mass": 0.086623336688169,
   "com": [
     0.025,
     0.0,
     0.0
   ],
   "inertia": {
-    "ixx": 1.49033872e-05,
-    "iyy": 7.250180282e-06,
-    "izz": 1.170679308e-05,
-    "ixy": -2.224843724e-22,
-    "ixz": 2.224843724e-22,
+    "ixx": 8.6065408482e-05,
+    "iyy": 4.1868987175e-05,
+    "izz": 6.7605431901e-05,
+    "ixy": -0.0,
+    "ixz": 0.0,
     "iyz": -0.0
   },
-  "inertia_note": "Recomputed from the collision mesh at the declared mass. The previous values were based on an obsolete oversized plate estimate and diverged the contact solver."
+  "inertia_note": "Mass and inertia scaled at the existing COM by 2.1671/2.3, using the ZED Mini upper assembly mass of 4.5 kg including the 2.3329 kg plate."
 }

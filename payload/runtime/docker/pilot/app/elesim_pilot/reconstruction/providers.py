@@ -1,6 +1,8 @@
 """Small usable adapters; learned models remain independently supplied plugins."""
 from __future__ import annotations
 
+from itertools import islice
+
 import numpy as np
 
 from elesim_pilot.vision.partial_cloud import ArmCameraModel
@@ -16,13 +18,8 @@ class ArmPose:
             base_world_transform=options.get("base_world_transform"))
 
     def estimate(self, measurement, task):
-        if measurement.base_world_transform is None:
-            transform = self.model.camera_pose(measurement.sensor.encoder_q)
-        else:
-            from elesim_pilot.vision.perception_bridge.hand_eye import camera_world_transform
-            context = {**self.model.context, "base_world_T": measurement.base_world_transform}
-            transform = camera_world_transform(context, measurement.sensor.encoder_q,
-                self.model.mount, parent_frame=self.model.parent_frame)
+        transform = self.model.camera_pose(measurement.sensor.encoder_q,
+            base_world_transform=measurement.base_world_transform)
         return Pose(task.frame_id, transform)
 
 
@@ -57,9 +54,14 @@ class DetectorSegmenter:
 
     def segment(self, measurement, task):
         image = measurement.sensor.color_bgr
-        many = getattr(self.detector, "list_detections", None)
-        results = many(image) if callable(many) else [self.detector.detect(image)]
-        results = [r for r in results if r is not None and (not self.label or r.label == self.label)]
+        ranked = getattr(self.detector, "iter_detections", None)
+        if callable(ranked):
+            results = ranked(image, target_label=self.label)
+        else:
+            many = getattr(self.detector, "list_detections", None)
+            results = many(image) if callable(many) else [self.detector.detect(image)]
+        matches = (r for r in results if r is not None and (not self.label or r.label == self.label))
+        results = list(islice(matches, 2))
         if len(results) > 1:
             raise ValueError("multiple target instances require an instance-tracking segmenter")
         if not results:

@@ -5,9 +5,9 @@ on this repository's research tree. Upstream's imports are isolated here.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import importlib
-import json
 import os
 from pathlib import Path, PurePosixPath
 import shutil
@@ -22,24 +22,36 @@ UPSTREAM_REVISION = '4603257ed3db9e7dad349b712e1b2fe0da207015'
 SOURCE_ROOT = 'PoinTr-'+UPSTREAM_REVISION
 
 
-def digest(path):
+def _stream_digest(stream):
     result = hashlib.sha256()
-    with Path(path).open('rb') as stream:
-        while block := stream.read(1024*1024):
-            result.update(block)
+    while block := stream.read(1024*1024):
+        result.update(block)
     return result.hexdigest()
 
 
+def digest(path):
+    with Path(path).open('rb') as stream:
+        return _stream_digest(stream)
+
+
+@contextmanager
+def _verified_asset(path, expected, label):
+    # A release update may replace a path. Use the same open file we verified.
+    with Path(path).open('rb') as stream:
+        if _stream_digest(stream) != expected:
+            raise ValueError('AdaPoinTr asset changed before worker load: ' + label)
+        stream.seek(0)
+        yield stream
+
+
 def unpack_source(path, expected_sha256, cache_root):
-    if digest(path) != expected_sha256:
-        raise ValueError('AdaPoinTr source digest changed')
     root = Path(cache_root)
     root.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix='source-', dir=root))
     complete = False
     try:
-        hashes = {}
-        with tarfile.open(path, 'r:gz') as archive:
+        with (_verified_asset(path, expected_sha256, 'source') as source,
+              tarfile.open(fileobj=source, mode='r:gz') as archive):
             members = archive.getmembers()
             if len(members) > 10000 or sum(member.size for member in members) > 128*1024*1024:
                 raise ValueError('AdaPoinTr source archive exceeds its bounds')
@@ -58,10 +70,8 @@ def unpack_source(path, expected_sha256, cache_root):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 data = archive.extractfile(member).read()
                 target.write_bytes(data)
-                hashes[str(relative)] = hashlib.sha256(data).hexdigest()
         if not (staging/'models/AdaPoinTr.py').is_file():
             raise ValueError('AdaPoinTr architecture is missing from source asset')
-        (staging/'source-manifest.json').write_text(json.dumps(hashes, sort_keys=True))
         complete = True
         return staging
     finally:
@@ -98,7 +108,8 @@ def load_model(vendor, config_path, checkpoint_path):
     import yaml
     from . import adapointr_ops as ops
 
-    config = attributes(yaml.safe_load(Path(config_path).read_text())['model'])
+    config_input = config_path if hasattr(config_path, 'read') else Path(config_path).read_text()
+    config = attributes(yaml.safe_load(config_input)['model'])
     namespace('models', vendor/'models')
     namespace('utils', vendor/'utils')
     namespace('extensions', vendor/'extensions')
@@ -145,13 +156,12 @@ def worker_main(pipe, spec):
         torch.manual_seed(17)
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
-        for key, path in spec['assets'].items():
-            if digest(path) != spec['hashes'][key]:
-                raise ValueError('AdaPoinTr asset changed before worker load: '+key)
         cache = spec.get('cache_root') or str(Path(os.environ.get('XDG_CACHE_HOME', Path.home()/'.cache'))/
                                              'elesim-models/adapointr')
         vendor = unpack_source(spec['assets']['source'], spec['hashes']['source'], cache)
-        model, metadata = load_model(vendor, spec['assets']['config'], spec['assets']['weights'])
+        with (_verified_asset(spec['assets']['config'], spec['hashes']['config'], 'config') as config,
+              _verified_asset(spec['assets']['weights'], spec['hashes']['weights'], 'weights') as weights):
+            model, metadata = load_model(vendor, config, weights)
         pipe.send(dict(ok=True, metadata=metadata))
         with torch.inference_mode():
             while True:

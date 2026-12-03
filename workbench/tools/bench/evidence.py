@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import tempfile
 import zipfile
 
 
@@ -61,7 +62,7 @@ def artifacts(run: Path) -> dict:
     entries = {}
     for name in ("plan.json", "logs", "work", "control"):
         path = run / name
-        if not path.exists():
+        if not path.exists() and not path.is_symlink():
             continue
         for relative, record in inventory(path).items():
             entries[name if relative == "." else f"{name}/{relative}"] = record
@@ -81,13 +82,18 @@ def pack(run: Path, output: Path) -> dict:
     if output.resolve().is_relative_to(run.resolve()):
         raise ValueError("archive must be outside the run directory")
     output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open("xb") as stream, zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(run.rglob("*")):
-            if path.is_symlink():
-                raise ValueError("cannot archive symlinks")
-            if path.is_file():
-                archive.write(path, path.relative_to(run).as_posix())
-    return {"file": str(output), "bytes": output.stat().st_size, "sha256": digest(output)}
+    with tempfile.TemporaryDirectory(prefix=".pack-", dir=output.parent) as temporary:
+        stage = Path(temporary) / "run.zip"
+        with zipfile.ZipFile(stage, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted(run.rglob("*")):
+                if path.is_symlink():
+                    raise ValueError("cannot archive symlinks")
+                if path.is_file():
+                    archive.write(path, path.relative_to(run).as_posix())
+        record = {"file": str(output), "bytes": stage.stat().st_size, "sha256": digest(stage)}
+        # Publish only the finished archive, without replacing another result.
+        output.hardlink_to(stage)
+    return record
 
 
 def unpack(archive_path: Path, destination: Path, expected_sha256: str) -> dict:
@@ -95,7 +101,10 @@ def unpack(archive_path: Path, destination: Path, expected_sha256: str) -> dict:
         raise ValueError("archive SHA256 mismatch")
     if destination.exists():
         raise ValueError("collection destination already exists")
-    with zipfile.ZipFile(archive_path) as archive:
+    from .runner import verify
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".collect-", dir=destination.parent) as temporary, zipfile.ZipFile(archive_path) as archive:
         files = archive.infolist()
         if len(files) > 100000 or sum(f.file_size for f in files) > 64 * 1024**3:
             raise ValueError("archive exceeds evidence collection limits")
@@ -106,10 +115,18 @@ def unpack(archive_path: Path, destination: Path, expected_sha256: str) -> dict:
                     name.as_posix() in names or (item.external_attr >> 16) & 0o170000 == 0o120000):
                 raise ValueError("unsafe or duplicate archive entry")
             names.add(name.as_posix())
-        destination.mkdir(parents=True)
-        archive.extractall(destination)
-    from .runner import verify
-    return verify(destination)
+        stage = Path(temporary) / "run"
+        stage.mkdir()
+        archive.extractall(stage)
+        manifest = verify(stage)
+        # Reserve the name exclusively before moving the verified run into it.
+        destination.mkdir()
+        try:
+            stage.replace(destination)
+        except OSError:
+            destination.rmdir()
+            raise
+    return manifest
 
 
 def index(root: Path) -> dict:

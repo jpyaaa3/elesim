@@ -15,12 +15,12 @@ def test_matches_existing_motor_mapping():
 
 
 def test_inclusive_group_limits_and_no_total_limit():
-    np.testing.assert_array_equal(LIMITS_DEG,[200,220,600])
-    assert not exceeded([200,220,300,300]).any()
-    assert exceeded([200.001,220,300,300]).tolist()==[True,False,False]
-    assert exceeded([200,220.001,300,300]).tolist()==[False,True,False]
-    assert exceeded([200,220,300,300.001]).tolist()==[False,False,True]
-    assert not exceeded([200,220,0,600]).any()
+    np.testing.assert_array_equal(LIMITS_DEG,[800/3,220,600])
+    assert not exceeded([800/3,220,300,300]).any()
+    assert exceeded([800/3+.001,220,300,300]).tolist()==[True,False,False]
+    assert exceeded([800/3,220.001,300,300]).tolist()==[False,True,False]
+    assert exceeded([800/3,220,300,300.001]).tolist()==[False,False,True]
+    assert not exceeded([800/3,220,0,600]).any()
 
 
 def test_previous_near_home_candidate_passes_new_limits_at_old_rejection_tick():
@@ -37,7 +37,7 @@ def test_three_existing_case_endpoints_fit_budget(bends,minimum):
     home=np.array([-.12,0,*np.deg2rad([-34,34])])
     goal=np.array([0,-np.pi/2,*np.deg2rad(np.asarray(bends)/5)])
     require_feasible(home,goal)
-    np.testing.assert_allclose(grouped(increment(home,goal)),[180,180,minimum])
+    np.testing.assert_allclose(grouped(increment(home,goal)),[240,180,minimum])
 
 
 def test_round_trip_counts_and_bends_do_not_cancel():

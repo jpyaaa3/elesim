@@ -24,6 +24,36 @@ run ID, GPU policy, encoder, simulated/physical hardware와 통과하지 않은 
 gate를 기록한다. Headless simulation은 물리 convergence, SROS2 enforce, NAT,
 TURN relay 또는 display 동작의 증거가 아니다.
 
+## SEE 두 시점 촬영 비교
+
+저장된 scan 폴더의 첫 관절 자세, 팔 베이스와 렌즈를 사용한다. 두 방식은
+같은 원기둥 위치에서 같은 시작 프레임을 받고, 각자 선택한 자세에서 Genesis
+hand-eye가 새 RGB-D를 렌더한다. Pilot의 실제 검출과 바닥 기울기 보정을 거친
+관측 점군으로 D100 기준을 검사한다. 독립 평가에서 관심 높이 180 mm 표면의
+5 mm 이내 관측률을 계산한다. 왕복 시간은 첫 촬영 자세를 기준으로 관절
+속도에서 계산한다.
+
+SEE native library가 준비된 개발 환경에서 저장소 루트 기준으로 실행한다.
+
+```bash
+elesim-dev python3 -m workbench.research.experiments.see_scan \
+  --reference /path/to/saved/scan \
+  --output workbench/evidence/generated/see-scan-comparison
+```
+
+`report.json`과 각 방식의 RGB-D, 정합 결과, 복귀 경로 검사가 저장된다. 두
+시점과 D100 기준을 하나라도 놓치면 결과를 기록하고 종료 코드 1을 반환한다.
+
+## 모바일 태스크 실시간 재구성 촬영
+
+설치본 UI 진단 드라이버 `mobile_manipulation.installed_ui`에
+`--reset-sim --gui --video --live-observer EYE_X EYE_Y EYE_Z LOOK_X LOOK_Y LOOK_Z FOV`를
+주면 Pilot의 누적 관측 샘플을 고정 Sim observer 영상 위에 실시간으로 투영한다.
+일곱 값은 Sim observer에 설정한 미터 좌표와 수직 화각(도)이다. 자동화 화면과
+`observer.mp4`가 동일한 합성 프레임을 사용한다. 한 인스턴스의 메시가 도착하면
+화면에서 그 인스턴스의 샘플을 대체한다. 투영 위치는 스캔의 월드 좌표를 따른다.
+전체 태스크에서는 감싸기와 홀드 판정까지 같은 영상에 기록한다.
+
 ## 기존 그리퍼를 고정한 Hug 판정 진단
 
 `hug_diagnostics`는 RL 학습이나 실기기 동작 없이 기존 `hug.py`의 기하 판정을
@@ -105,8 +135,8 @@ CLI/JSON 필드는 제거했다. 0.6.1부터 기록 μ 하한도 제거해,
 수집과 최종 판정에 같은 조건을 적용하며 JSON에 보호 부위별 실제 간격을 기록한다.
 
 각 바늘은 **GO2 body 기준점**의 주차 선분이다. 팔 첫 관절 위치와 혼동하지 않도록,
-현재 URDF의 중립 전방 오프셋 343 mm와 리니어 범위 [-173.333, 0] mm를 명시한다.
-`p_GO2 = p_node0 - (0.343 + linear) * forward`이며 1.5°/mm·최대 260° 결정을 유지한다.
+현재 URDF의 중립 전방 오프셋 343 mm와 리니어 범위 [-130, 0] mm를 명시한다.
+`p_GO2 = p_node0 - (0.343 + linear) * forward`이며 2°/mm·최대 260° 결정을 유지한다.
 팔 자세·접촉점·법선·μ·기하 검사와 각 선분 끝의 linear 값을 함께 저장한다.
 
 원형 `끌어모으기`는 하나의 주차 반경에 모든 바늘을 맞추지 않는다. 각 선분이 차지하는

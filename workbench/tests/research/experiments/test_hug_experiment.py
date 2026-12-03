@@ -25,7 +25,7 @@ def test_urdf_map_axes_and_total_to_per_node(roll):
     expected = [.05*sum(math.cos(i*q) for i in range(1, 5)),
                 roll/90*.05*sum(math.sin(i*q) for i in range(1, 5)), 0]
     np.testing.assert_allclose(fourth-base, expected, atol=1e-10)
-    np.testing.assert_allclose(base, [.343, 0, .242], atol=1e-10)
+    np.testing.assert_allclose(base, [.356, 0, .190], atol=1e-10)
 
 
 def test_task_copy_unlocks_only_bend_and_roll_and_protects_camera(tmp_path):
@@ -58,7 +58,7 @@ def pilot(tmp_path):
 def test_configure_world_position_and_immutable_context(tmp_path):
     result = cfg.configure(pilot(tmp_path))
     case = result['cases'][0]
-    np.testing.assert_allclose(case['object_xyz_m'], [.5185, .1, .55])
+    np.testing.assert_allclose(case['object_xyz_m'], [.5315, .1, .55])
     assert case['start_command'][2] == .3  # away from object, no initial straight-arm overlap
     path = tmp_path/'experiment.json'; cfg.write_json(path, result)
     assert cfg.load_experiment(path) == result

@@ -304,3 +304,27 @@ def test_voxel_budget_can_be_explicitly_raised_without_weakening_the_default():
     assert len(mesh.triangles) <= 100_000
     with pytest.raises(ValueError,match='max_occupied_voxels'):
         VoxelSurface(options={'max_occupied_voxels':8001},assets={})
+
+
+def test_rgbd_validation_reuses_the_immutable_sensor_snapshot():
+    original = replace(measurement(), base_world_transform=np.eye(4))
+    snapshot = original.validated()
+    assert snapshot.validated() is snapshot
+    for raw, frozen in ((original.sensor.color_bgr, snapshot.sensor.color_bgr),
+                        (original.sensor.depth_raw, snapshot.sensor.depth_raw),
+                        (original.base_world_transform, snapshot.base_world_transform)):
+        expected = frozen.copy()
+        raw.flat[0] += 1
+        np.testing.assert_array_equal(frozen, expected)
+        with pytest.raises(ValueError):
+            frozen.setflags(write=True)
+    with pytest.raises(ValueError, match='timestamp'):
+        replace(snapshot, sensor=replace(snapshot.sensor, ts=0)).validated()
+    from copy import deepcopy
+    duplicate = deepcopy(snapshot)
+    duplicate.sensor.color_bgr.setflags(write=False)
+    protected = duplicate.validated()
+    assert protected is not duplicate
+    duplicate.sensor.color_bgr.setflags(write=True)
+    duplicate.sensor.color_bgr.flat[0] += 1
+    np.testing.assert_array_equal(protected.sensor.color_bgr, snapshot.sensor.color_bgr)

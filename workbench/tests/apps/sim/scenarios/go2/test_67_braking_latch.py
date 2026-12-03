@@ -159,13 +159,17 @@ def test_position_handoff_waits_for_measured_level_not_just_finished_joint_blend
     c._bridge.read_pin_q_dq=lambda **_: (q,np.zeros(18))
     c._normal_contact_forces=lambda **_:np.full(4,30.)
     c._kin.stand_q=np.zeros(12)
+    c._standing_q = np.full(12, .03)
+    c._foot_lower = np.full((4, 3), -.5)
+    c._foot_upper = np.full((4, 3), .14)
+    c._foot_upper[0, 0] = .2
     c._in_place_pose=lambda _:np.full(12,.12)
     check=lambda:PyMpcGenesisController._check_stand_handoff(c)
     check()
     c._sim_time+=.13
     check()
     assert c._pose_stage=='to_stand' and c._stand_releveled
-    np.testing.assert_array_equal(c._standing_q,np.full(12,.12))
+    np.testing.assert_allclose(c._standing_q, [.15] + [.14] * 11)
     q[3:7]=[0.,0.,0.,1.]
     check()
     c._sim_time+=.13

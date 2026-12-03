@@ -432,9 +432,10 @@ def test_spawned_curobo_worker_reports_errors_and_accepts_shutdown(tmp_path):
         process.close()
 
 
+@pytest.mark.parametrize("prestarted", [False, True])
 @pytest.mark.parametrize("failure", [None, "standoff", "endpoint"])
 def test_cuda_worker_returns_object_center_goal_and_rejects_partial_approach(
-    monkeypatch, tmp_path, failure,
+    monkeypatch, tmp_path, failure, prestarted,
 ):
     from elesim_pilot.arm_trajectory import _curobo_worker_process
     bounds = [[-1., 1.]] * 4
@@ -443,10 +444,15 @@ def test_cuda_worker_returns_object_center_goal_and_rejects_partial_approach(
     base[:3, 3] = [.1, .2, .3]
     target = base[:3, :3] @ [.2, 0., 0.] + base[:3, 3]
     checked = []
+    loads, warmups = [], []
 
     class Planner:
         def __init__(self, *_args, **_kwargs):
             self.bounds = np.asarray(bounds)
+            loads.append(self)
+            self.joint_names = list("abcd")
+            self.motion = NS(kinematics=NS(joint_names=self.joint_names),
+                             warmup=lambda **kw: warmups.append(kw))
 
         def plan_to_target(self, start, local, **_kwargs):
             np.testing.assert_allclose(local, [.2, 0., 0.], atol=1e-8)
@@ -469,7 +475,10 @@ def test_cuda_worker_returns_object_center_goal_and_rejects_partial_approach(
     sent = []
     world = tmp_path / "world.yml"
     world.write_text("{}")
-    _curobo_worker_process(NS(recv=lambda: next(requests), send=sent.append), str(tmp_path), str(world))
+    _curobo_worker_process(NS(recv=lambda: next(requests), send=sent.append), str(tmp_path), str(world),
+                           ("test",) if prestarted else None)
+    assert len(loads) == 1 and len(warmups) == int(prestarted)
+    assert sum(m.get("stage") == "Loading CUDA and collision model" for m in sent) == int(not prestarted)
     result = sent[-1]
     if failure is None:
         assert result["ok"]
@@ -608,6 +617,7 @@ def test_reconstructed_hug_is_sim_only_and_requires_measured_home(rig):
     rig.c.mapping=SimMappingConfig()
     with pytest.raises(RuntimeError,match='Home'):
         r.prepare_hug_trajectory(path,.01,[.4,.1,.55],lambda:None)
+    assert r._plan_kind == 'curobo'
     rig.h.q=SimQ(*path[0]);rig.s.set_target=lambda *xyz:None
     rig.s.target_x,rig.s.target_y,rig.s.target_z=.4,.1,.55
     valid=[True]
@@ -618,4 +628,62 @@ def test_reconstructed_hug_is_sim_only_and_requires_measured_home(rig):
     valid[0]=False
     with pytest.raises(RuntimeError,match='scene changed'):
         r.execute_arm_trajectory(result['plan_id'])
+    assert not rig.sent
+
+
+def test_first_prepare_reconstructed_hug_uses_simulated_feedback(rig, monkeypatch):
+    from elesim_pilot.main import _ControlFacade
+    from elesim_pilot.reconstruction import hug
+    from elesim_pilot.robot.arm.iklib import kinematics
+    from elesim_protocol import SimMappingConfig
+
+    rig.c.endpoints[0]['role'] = 'sim'
+    rig.c.trajectory_telemetry = {'q_source': 'simulated'}
+    rig.c.mapping = SimMappingConfig()
+    rig.s.set_target = lambda *coords: None
+    path = np.tile([-.12, 0., -.59, .59], (2001, 1))
+    rig.h.q = SimQ(*path[0])
+    manifest = dict(phase='completed', scene_manifest='scene.json', scene_revision=1,
+                    sim_id='robot', sim_boot_id='boot', job_id='one')
+    sim = NS(paused=False, epoch=1)
+    scan = NS(status=lambda: manifest, route=lambda: ('robot', 'boot', 'lease'),
+              _checked_feedback=lambda: (None, np.eye(4), sim), _base=np.eye(4), _epoch=1,
+              simulation_status=lambda: sim)
+    monkeypatch.setattr(hug, 'extract_target', lambda *_: {'center_world_m': [.45, .11, .5]})
+    model = NS(meta={'dt_s': .01}, validate_robot=lambda _: None, validate_physics=lambda _: None,
+               resolve=lambda _: (path, {}))
+    monkeypatch.setattr(hug, 'HugModel', lambda _: model)
+    monkeypatch.setattr(kinematics, '_forward_link_tf', lambda *_: {'node0': (np.zeros(3), np.eye(3))})
+    facade = NS(_object_scan=scan, _arm_trajectory=rig.r, _hug_model_root=rig.tmp, _connection=rig.c)
+    with pytest.raises(RuntimeError, match='identity/v1'):
+        rig.r._feedback()
+    result = _ControlFacade.plan_reconstructed_hug(facade)
+    assert result['plan_id'] and rig.r._phase == 'ready' and not rig.sent
+
+def test_reconstructed_playback_sends_one_hug_path_and_waits_for_sim(rig):
+    from elesim_protocol import SimMappingConfig
+    r, connection = rig.r, rig.c
+    connection.endpoints[0]['role'] = 'sim'
+    connection.mapping = SimMappingConfig()
+    connection.trajectory_telemetry['q_source'] = 'simulated'
+    wire = []
+    connection.send_workflow_motion = lambda payload, route: wire.append(payload['timed_arm'])
+    rig.h.q = SimQ(-.12, 0., -.59, .59)
+    rig.s.set_target = lambda *xyz: None
+    path = np.tile([-.12, 0., -.59, .59], (2001, 1))
+    ident = r.prepare_hug_trajectory(path, .01, [0.,0.,0.], lambda: None)['plan_id']
+    r.execute_arm_trajectory(ident)
+    r.tick()
+    assert wire == [dict(id=ident, operation='start_hug', q=path.tolist(), dt_s=.01)]
+    connection.trajectory_telemetry['timed_arm'] = dict(id=ident, state='executing', tick=10)
+    rig.time[0] += .11
+    connection.telemetry_received_at = rig.time[0]
+    r.tick()
+    assert wire[-1] == dict(id=ident, operation='keepalive')
+    connection.trajectory_telemetry['timed_arm'].update(state='completed', tick=2000)
+    for _ in range(4):
+        rig.time[0] += .01
+        connection.telemetry_received_at = rig.time[0]
+        r.tick()
+    assert r.status()['phase'] == 'completed'
     assert not rig.sent

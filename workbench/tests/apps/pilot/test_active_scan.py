@@ -177,14 +177,14 @@ def test_task_readiness_uses_two_accepted_views_and_the_exact_published_observed
     def capture(q,certificate):
         acquired.append(q.copy());return Measurement(sensor(q,len(acquired)))
     def finish(points):
-        checked.append((len(acquired),points.copy()));return ready
+        checked.append((len(acquired),points));return ready
     result,report=engine.run(capture,np.zeros(4),Task('orchard','apple-1'),tmp_path/'scan',finish_when=finish)
     assert len(acquired)==(2 if ready else 3)
     assert checked[0][0]==2
     if ready:
         assert report['stop_reason']=='task_observation_ready'
         target=next(o for o in result.objects if o.shape.cloud.object_id=='apple-1')
-        np.testing.assert_array_equal(checked[-1][1],target.shape.cloud.observed)
+        assert checked[-1][1] is target.shape.cloud.observed
     else:assert report['stop_reason']=='view_budget'
     assert not report['geometry_complete_claimed'] and report['needs_more_observation']
 
@@ -341,6 +341,46 @@ def test_task_scan_reselects_once_after_parked_miss(tmp_path, alternative, retur
 
 
 @pytest.mark.parametrize('returns', [True, False])
+def test_second_gait_for_same_see_pose_is_last_choice(tmp_path, returns):
+    from elesim_pilot.reconstruction.scan import ParkedOpticalMiss
+
+    planner = Planner()
+    choose = planner.choose
+    planner.choose = lambda *a, **kw: dict(choose(*a, **kw), policy='see', base_pose=np.zeros(3))
+    moves, captures = [], []
+    nominal_motion = object()
+
+    def recover(missed, *_args, **_kw):
+        assert missed['nominal_motion'] is nominal_motion and len(captures) == 1
+        if returns:
+            return dict(missed, recovery='planted_see_view', planted_only=True)
+        return None
+
+    def relocate(choice):
+        moves.append(choice)
+        if len(moves) == 1:
+            assert choice['consider_parked_view']
+            choice['nominal_motion'] = nominal_motion
+            raise ParkedOpticalMiss('nominal correction requires another walk')
+        if returns:
+            assert choice['planted_only']
+        else:
+            assert choice['motion'] is nominal_motion and not choice['consider_parked_view']
+            assert choice['transport_q'] is None
+        return choice['q']
+
+    def acquire(q, certificate):
+        captures.append(q)
+        return Measurement(sensor(q, len(captures)))
+
+    planner.recover_view = recover
+    engine = ActiveScan(pipeline(tmp_path), CameraModel(), planner, max_views=2)
+    _, report = engine.run(acquire, np.zeros(4), Task('orchard','apple-1'), tmp_path/'scan', relocate=relocate)
+    assert len(moves) == len(captures) == 2
+    assert report['views'][0]['parking_recovery'] == ('planted_see_view' if returns else 'nominal_see_reposition')
+
+
+@pytest.mark.parametrize('returns', [True, False])
 def test_general_scan_reacquires_without_fusing_lost_frames(tmp_path, returns):
     p = pipeline(tmp_path)
     p.models['segmenter'].implementation.remember = lambda points: None
@@ -452,6 +492,32 @@ def test_view_exhaustion_preserves_partial_result_and_reports_reason(tmp_path):
     assert report['stop_reason'] == 'no_safe_distinct_view'
     assert report['needs_more_observation'] and not report['geometry_complete_claimed']
     assert report['accepted_views'] == 1
+    assert report['phase'] == 'completed' and (tmp_path/'scan/scene/scene.json').is_file()
+
+
+@pytest.mark.parametrize('choices', [0, 1])
+def test_mobile_completion_prepares_and_runs_only_after_two_fused_views(tmp_path, choices):
+    p = pipeline(tmp_path)
+    prepared = []
+    p.models['completion'].implementation.prepare = lambda: prepared.append('completion')
+    p.prepare(stages=('pose', 'segmenter'))
+    engine = ActiveScan(p, CameraModel(), Planner(choices=choices), minimum_fused_views=2)
+    sequence = iter([1, 2])
+    capture = lambda q, cert: Measurement(sensor(q, next(sequence)))
+    result, report = engine.run(capture, np.zeros(4), Task('s', 'apple-1'), tmp_path/'scan')
+    assert (tmp_path/'scan/frames/000.npz').is_file()
+    assert report['accepted_views'] == 1 + choices
+    if choices:
+        assert prepared == ['completion']
+        assert result is not None and report['predicted_points'] > 0
+        assert report['phase'] == 'completed'
+    else:
+        assert prepared == [] and result is None
+        assert report['phase'] == 'observation_incomplete'
+        assert report['stop_reason'] == 'no_safe_distinct_view'
+        assert report['required_fused_views'] == 2 and report['predicted_points'] == 0
+        assert report['views'][0]['fusion_used'] and report['last_observation']['seq'] == 1
+        assert not (tmp_path/'scan/scene').exists()
 
 
 @pytest.mark.parametrize('change,reason', [

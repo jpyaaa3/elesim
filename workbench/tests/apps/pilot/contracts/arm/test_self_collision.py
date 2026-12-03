@@ -31,8 +31,8 @@ def test_repeated_free_pose_has_a_zero_motion_certificate():
 
 def test_safe_endpoints_cannot_hide_a_colliding_midpoint():
     guard=ArmSelfCollision(MODEL)
-    a=np.array([-.070349122,.894044078,.417569274,-.042680587])
-    b=np.array([-.091113243,-1.136831976,.231333191,-.627647143])
+    a=np.array([-.099556398,-1.255434762,-.032922010,.245916184])
+    b=np.array([-.072134523,1.562948770,.499892105,-.361728809])
     assert guard.configuration_free(a) and guard.configuration_free(b)
     assert not guard.configuration_free((a+b)*.5)
     result=guard.certify_segment(a,b)
@@ -41,7 +41,7 @@ def test_safe_endpoints_cannot_hide_a_colliding_midpoint():
 
 def test_certificate_cannot_succeed_when_subdivision_budget_is_exhausted():
     guard=ArmSelfCollision(MODEL)
-    result=guard.certify_segment(np.zeros(4),[-.132063,.382158,-.33934,.558898],max_checks=2)
+    result=guard.certify_segment(np.zeros(4),[-.12,.382158,-.33934,.558898],max_checks=2)
     assert not result['accepted'] and result['reason']=='collision_certificate_budget'
 
 
@@ -66,7 +66,7 @@ def test_certified_uncertainty_box_contains_perturbed_dense_actual_motion():
     bounds=np.array([.004,.06,.018,.018])
     robust=ArmSelfCollision(MODEL,joint_uncertainty=bounds)
     exact=ArmSelfCollision(MODEL)
-    a=np.zeros(4);b=np.array([-.132063,.382158,-.33934,.558898])
+    a=np.zeros(4);b=np.array([-.12,.382158,-.33934,.558898])
     assert robust.certify_segment(a,b)['accepted']
     rng=np.random.default_rng(593)
     for fraction in np.linspace(0,1,25):

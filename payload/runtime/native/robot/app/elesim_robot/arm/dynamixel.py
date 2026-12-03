@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any
 
 from elesim_protocol import IMU_MODEL_OPCODES, ImuModelDefinition, SimMappingConfig
 
+from elesim_protocol.arm_speed import motor_speed_limits
+
 if TYPE_CHECKING:
     from elesim_robot.config import HardwareConfig, SafetyConfig
 
@@ -164,16 +166,7 @@ def _native_config(
             mapping.seg_u_max,
             mapping.seg_u_max,
         ),
-        (ctypes.c_double * 4)(
-            hardware.max_linear_m_s * (mapping.linear_u_max - mapping.linear_u_min)
-            / (mapping.linear_q_max_m - mapping.linear_q_min_m),
-            hardware.max_roll_rad_s * (mapping.roll_u_max - mapping.roll_u_min)
-            / (mapping.roll_q_max_rad - mapping.roll_q_min_rad),
-            hardware.max_bend_rad_s * (mapping.seg_u_max - mapping.seg_u_min)
-            / (mapping.seg1_q_max_rad - mapping.seg1_q_min_rad),
-            hardware.max_bend_rad_s * (mapping.seg_u_max - mapping.seg_u_min)
-            / (mapping.seg2_q_max_rad - mapping.seg2_q_min_rad),
-        ),
+        (ctypes.c_double * 4)(*motor_speed_limits(hardware, mapping)),
     )
 
 

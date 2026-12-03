@@ -10,6 +10,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
+from elesim_protocol.payloads import LINEAR_VELOCITY_CAPABILITY
 from elesim_protocol import (
     CAPABILITY_OPERATOR_CONTROL,
     CAPABILITY_PRESENTATION_TARGET,
@@ -250,6 +251,22 @@ class PilotConnection:
                 self._outbox.put(item)
             self._pending_target = None
 
+    def send_manual_arm(self, payload, route):
+        """Publish on the DDS thread while the measured-path certificate is current."""
+        if (threading.get_ident() != self._connection_thread_ident or self._active_endpoint is None
+                or not all(route) or route != self.motion_route()):
+            raise RuntimeError("manual arm certificate belongs to a different control route")
+        with self._outbox_lock:
+            # An earlier queued intent (including torque-off) must take effect
+            # before admitting a move from measured feedback.
+            if not self._outbox.empty() or self._pending_target is not None:
+                raise RuntimeError("manual arm command deferred: earlier motion is pending")
+        if not self._send_motion(self._active_endpoint, payload):
+            raise RuntimeError("manual arm motion rejected by the active control owner")
+        self._last_target_sent_at = time.monotonic()
+        if 'q' in payload:
+            self.state_sink.remember_trajectory_q(payload['q'])
+
     def send_trajectory_q(self, q: list[float], route: tuple[str, str, str], *, source="curobo") -> None:
         if threading.get_ident() != self._connection_thread_ident or self._active_endpoint is None:
             raise RuntimeError("trajectory samples must be sent on the DDS thread")
@@ -277,6 +294,11 @@ class PilotConnection:
             raise RuntimeError('workflow route/thread changed')
         descriptor = next((d for d in self.endpoints if d.get('endpoint_id') == route[0]), {})
         if descriptor.get('role') != 'sim':raise RuntimeError('mobile manipulation is Sim-only')
+        if 'linear_velocity_m_s' in payload and LINEAR_VELOCITY_CAPABILITY not in descriptor.get('capabilities', ()):
+            raise RuntimeError('Selected Sim does not support linear velocity feed-forward')
+        from elesim_protocol.timed_arm import HUG_CAPABILITY
+        if payload.get('timed_arm', {}).get('operation') == 'start_hug' and HUG_CAPABILITY not in descriptor.get('capabilities', ()):
+            raise RuntimeError('Update Sim for contact-controlled hug playback')
         if 'timed_arm' in payload and 'simulation.timed_arm.v1' not in descriptor.get('capabilities', ()):
             raise RuntimeError('Sim has no timed-arm capability; update it first')
         from elesim_protocol import MotionCommandRequest
@@ -775,16 +797,16 @@ class PilotConnection:
         payload: dict[str, Any],
         *,
         allow_without_lease: bool = False,
-    ) -> None:
+    ) -> bool:
         if payload.get("command") not in {"estop", "torque_off"} and (self.active_target != self.desired_target or self.active_target not in {
             str(d['endpoint_id']) for d in self.motion_targets
         }):
             self.state_sink.accept_error('control_target_changing_or_unavailable')
-            return
+            return False
         if self.motion_guard is not None and not self.motion_guard(payload):
             self._diagnostic("motion", dedupe="trajectory-owns-motion", state="blocked",
                              reason="cuRobo workflow owns motion")
-            return
+            return False
         if not self.active_target:
             self.state_sink.accept_error("no_active_target")
             self._diagnostic(
@@ -794,7 +816,7 @@ class PilotConnection:
                 source=self.pilot_id,
                 reason="no_active_target",
             )
-            return
+            return False
         if not self.lease_id and not allow_without_lease:
             self.state_sink.accept_error("no_active_lease")
             self._diagnostic(
@@ -805,7 +827,7 @@ class PilotConnection:
                 target=self.active_target,
                 reason="no_active_lease",
             )
-            return
+            return False
         mock_hug = payload.get("mock_hug")
         if isinstance(mock_hug, Mapping) and mock_hug.get("target_id"):
             descriptor = next(
@@ -835,7 +857,7 @@ class PilotConnection:
                     target=self.active_target,
                     reason="mock_hug_route_fence_changed",
                 )
-                return
+                return False
         command = str(payload.get("command", "unknown"))
         every = 10 if command == "target" else 1
         with sampled_span(
@@ -855,6 +877,7 @@ class PilotConnection:
                 payload=payload,
                 lease_id=self.lease_id,
             )
+        return True
 
     def _diagnostic(
         self,

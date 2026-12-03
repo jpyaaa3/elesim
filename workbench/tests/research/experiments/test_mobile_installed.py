@@ -103,6 +103,24 @@ def test_completed_mobile_task_requires_measured_hold_evidence():
     assert mobile_result({'phase':'completed','hold_evaluation':{'success':True,'hold_s':5.}})==(True,'')
 
 
+def test_mobile_terminal_rejects_cached_completion_after_restart():
+    from workbench.research.experiments.mobile_manipulation.installed_ui import mobile_terminal
+
+    old = [{'phase': 'acquire', 'time_s': 0.1}]
+    fresh = [{'phase': 'acquire', 'time_s': 0.2}]
+    phases = {'completed', 'failed'}
+    assert not mobile_terminal({'phase': 'completed', 'events': old}, old, phases)
+    assert not mobile_terminal({'phase': 'acquire', 'events': fresh}, old, phases)
+    assert mobile_terminal({'phase': 'failed', 'events': fresh}, old, phases)
+
+
+def test_initial_home_retry_accepts_guard_details_only_for_transient_errors():
+    from workbench.research.experiments.mobile_manipulation.installed_ui import is_transient_initial_home_error
+
+    assert is_transient_initial_home_error('Home base moved during execution (translation_mm=2.001)')
+    assert not is_transient_initial_home_error('manual arm path blocked: floor')
+
+
 def test_gui_action_retries_a_missed_click_even_after_admission_recovers():
     from workbench.research.experiments.mobile_manipulation.installed_ui import submit_gui_action
     controller=SimpleNamespace(_serial=0,reason=lambda action:'')

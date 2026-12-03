@@ -55,6 +55,13 @@ Robot 카메라는 좌우 함께 또는 한쪽을 크게 볼 수 있다. 창 가
 별도 모니터에서는 `Pop out`으로 카메라를 분리하고 `Dock` 또는 창 닫기로 복귀한다.
 상단 제어 대상과 영상의 `View` 선택은 서로 독립이다.
 
+`Manual`의 팔 슬라이더와 `Home`은 Pilot이 실측 자세에서 목표까지 팔 자체,
+Go2 몸통·머리, 평지 바닥과의 간격을 CPU로 확인한 뒤 움직인다. 큰 드래그는
+중간 자세까지 검사한다. 여러 축을 동시에 바꾸면 모터별 도착 시점 차이도 고려한다.
+슬라이더 경로가 막히면 명령을 차단한다. `Home` 직행만 막히면 짧은 다축 구간으로 나눠 검사하고, 필요하면
+리니어를 먼저 접거나 축을 순서대로 움직이는 경로를 찾는다. 경유점마다 새 관절 실측값으로
+다음 구간을 검사한다. 복귀 중 `Torque Off`로 중단할 수 있다.
+
 소스 저장소 루트에서 화면 배치만 직접 조작하려면 다음 Mock UI를 실행한다.
 UI·OpenCV 의존성과 데스크톱 디스플레이가 있는 Python 환경이 필요하다.
 실제 역할 프로세스에 연결하지 않으며 영상과 상태는 로컬 예시다.
@@ -67,7 +74,7 @@ DDS is used by default, while video is sent via WebRTC.
 
 Control Target and Camera View are independent. When Robot is present, Sim
 mirrors its measured state and Pilot retains the Robot target across connection
-loss. The default linear calibration is **1.5°/mm, max 260° (173.333 mm)**.
+loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 
 
 ### ⌨️ Commands

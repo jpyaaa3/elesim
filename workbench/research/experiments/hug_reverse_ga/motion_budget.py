@@ -5,10 +5,11 @@ Direction reversals at the hardware boundary preserve absolute increments.
 Reverse GA continues evaluation after excess to measure task completion.
 """
 import numpy as np
-from elesim_protocol.messages import SimMappingConfig
+from elesim_protocol.hug_linear import TRAVEL_BUDGET_M
+from elesim_protocol.messages import SimMappingConfig, LINEAR_DEGREES_PER_MM
 
 GROUPS = ('linear', 'roll', 'seg1_plus_seg2')
-LIMITS_DEG = np.array([200., 220., 600.])
+LIMITS_DEG = np.array([TRAVEL_BUDGET_M * 1000 * LINEAR_DEGREES_PER_MM, 220., 600.])
 _mapping = SimMappingConfig()
 SCALE = np.array([
     (_mapping.linear_u_max-_mapping.linear_u_min)/(_mapping.linear_q_max_m-_mapping.linear_q_min_m),

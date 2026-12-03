@@ -6,7 +6,7 @@ Use the registered UI's config/security/network and published image, with the
 ordinary Pilot and Sim services running on the other installed host.
 """
 import argparse
-from dataclasses import asdict,is_dataclass
+from dataclasses import asdict,is_dataclass,replace
 import importlib.util
 import json
 from pathlib import Path
@@ -60,6 +60,19 @@ def mobile_result(mobile):
             or not isinstance(seconds, (int, float)) or not 5. <= seconds < float('inf')):
         return False, 'Missing measured five-second hold evidence'
     return True, ''
+
+
+def mobile_terminal(mobile, previous_events, phases):
+    """Ignore a delayed snapshot of the previous run after Start is acknowledged."""
+    events = mobile.get('events')
+    return bool(events) and events != previous_events and mobile.get('phase') in phases
+
+
+def is_transient_initial_home_error(message):
+    return isinstance(message, str) and message.startswith((
+        'Home base moved during execution', 'Home base moved during certification',
+        'fresh measured joint telemetry required (<=350 ms)',
+    ))
 
 
 def submit_gui_action(action, controller, gui, refresh, wait):
@@ -187,7 +200,7 @@ def main():
             row=dict(wall=time.time(),mobile=mobile,scan=service.object_scan,host=plain(host),
                 streams=list(sim.connected_streams),operator=plain(operator.status),sim_error=sim.last_error)
             trace.write(json.dumps(plain(row),allow_nan=False)+'\n');trace.flush()
-            report.update(mobile=mobile,scan=service.object_scan,host=plain(host),
+            report.update(ik_status_msg=operator.state_value('ik_status_msg',''),mobile=mobile,scan=service.object_scan,host=plain(host),
                 streams=list(sim.connected_streams),ui_error=controller.error,sim_error=sim.last_error,
                 control_u=plain(service.current_control_u()),offsets=service.state.offset_values(),
                 command_q=[operator.state_value(k,None) for k in ('linear','roll','theta1','theta2')])
@@ -386,18 +399,38 @@ def main():
                 if attempt==2:raise
         call('send_claw_command',closed=False)
         wait('measured claws open',lambda:getattr(service.current_host_state(),'claw_closed',None) is False,10.)
-        call('home_controls')
+        if a.preflight_only and gui is not None:
+            report['home_start_q'] = plain(service.current_host_state().q)
+            home_begin = gui.click_home()
+            report['home_click_monotonic_s'] = home_begin
+        else:
+            home_begin = None
+            if a.preflight_only:
+                call('home_controls')
+        home_entered = None
         def at_home():
+            nonlocal home_entered
             host=service.current_host_state();q=getattr(host,'q',None)
-            # Home is a display preset and includes the installed operator's
-            # calibrated offsets. Compare measurement to that physical target.
+            # Home commands physical zero roll. Other axes use display calibration.
             offsets=service.state.offset_values()[:4]
             target=control_u_to_sim_q(ControlU(*(v+o for v,o in
-                zip((180.,180.,10.,10.),offsets))),service.control_mapping())
+                zip((240.,180.,10.,10.),offsets))),service.control_mapping())
+            target=replace(target, roll_rad=0.)
             report['home_target_q']=plain(target)
-            return (host is not None and host.torque_enabled and host.claw_closed is False and q is not None
+            reached = (host is not None and host.torque_enabled and host.claw_closed is False and q is not None
                 and np.all(np.abs(np.array([q.linear_m,q.roll_rad,q.theta1_rad,q.theta2_rad])-
                     [target.linear_m,target.roll_rad,target.theta1_rad,target.theta2_rad])<[.001,.015,.015,.015]))
+            if not reached or home_begin is None:
+                home_entered = None
+                return reached
+            now = time.monotonic()
+            if home_entered is None:
+                home_entered = now
+            if now-home_entered < .3:
+                return False
+            report['home_measured_q'] = plain(q)
+            report['button_to_first_home_s'] = home_entered-home_begin
+            return True
         if a.video:
             import av
             from fractions import Fraction
@@ -410,8 +443,52 @@ def main():
                 stream.codec_context.thread_count=1;stream.codec_context.time_base=Fraction(1,1000)
                 stream.options=dict(preset='veryfast',crf='25',tune='zerolatency')
                 encoders[name]=container,stream;video_frames[name]=0
-        wait('measured Home',at_home,a.home_timeout)
         if a.preflight_only:
+            wait('measured Home', at_home, a.home_timeout)
+        else:
+            # Reissue only transient, pre-spawn Home failures. Every attempt
+            # enters the normal operator service and needs a fresh certificate.
+            stationary_since = None
+            def ready_for_initial_home():
+                nonlocal stationary_since
+                host = service.current_host_state()
+                stationary = (host is not None and host.go2_base_lin_vel_body is not None
+                        and host.go2_base_ang_vel is not None and host.go2_vel is not None
+                        and max(map(abs, host.go2_vel)) <= 1e-4
+                        and np.linalg.norm(host.go2_base_lin_vel_body) <= .01
+                        and np.linalg.norm(host.go2_base_ang_vel) <= .05)
+                stamp = getattr(host, 'go2_base_timestamp_s', None)
+                if not stationary or stamp is None:
+                    stationary_since = None
+                    return False
+                if stationary_since is None or stamp < stationary_since:
+                    stationary_since = stamp
+                return stamp - stationary_since >= .5
+            for attempt in range(3):
+                wait('stationary before initial Home', ready_for_initial_home, a.home_timeout)
+                issued_at = time.monotonic()
+                try:
+                    call('home_controls')
+                except RuntimeError as exc:
+                    if attempt == 2 or not is_transient_initial_home_error(str(exc).removeprefix('home_controls: ')):
+                        raise
+                else:
+                    wait('initial Home outcome', lambda: at_home() or
+                         (time.monotonic() - issued_at >= 3. and
+                          is_transient_initial_home_error(operator.state_value('ik_status_msg', ''))), a.home_timeout)
+                    if at_home():
+                        break
+                    if attempt == 2:
+                        raise RuntimeError(operator.state_value('ik_status_msg', 'Home failed'))
+                report.setdefault('preparation_home_retries', []).append(
+                    operator.state_value('ik_status_msg', 'Home admission deferred'))
+                old = getattr(service.current_host_state(), 'go2_base_timestamp_s', None)
+                wait('fresh preparation feedback', lambda: getattr(service.current_host_state(),
+                     'go2_base_timestamp_s', None) not in (old, None), 5.)
+            wait('measured Home', at_home, a.home_timeout)
+        if a.preflight_only:
+            if home_begin is not None:
+                report['button_to_measured_home_s'] = time.monotonic()-home_begin
             report.update(complete=True,accepted=True,stage='Home verified')
             return
         report['available_assets']=list(sim.status.mock_object.available_assets)
@@ -459,12 +536,14 @@ def main():
                 controller.step=2
         elif a.scan_only:
             perform('plan_mobile');report['plan']=controller.mobile_plan.copy();save()
+            previous_events = operator.service_value('mobile_manipulation', {}).get('events', [])
             perform('start_mobile')
             def scan_terminal():
                 scan=service.object_scan
                 fresh=scan.get('job_id') and scan.get('job_id')!=previous_scan_job
-                return (fresh and scan.get('phase')=='completed') or operator.service_value(
-                    'mobile_manipulation',{}).get('phase') in {'failed','unverified','cancelled'}
+                return (fresh and scan.get('phase')=='completed') or mobile_terminal(
+                    operator.service_value('mobile_manipulation', {}), previous_events,
+                    {'failed', 'unverified', 'cancelled'})
             wait('mobile scan terminal',scan_terminal,a.timeout)
             scan=service.object_scan
             accepted,error=scan_result(scan,previous_scan_job,require_see=a.require_see,
@@ -473,9 +552,11 @@ def main():
             if not accepted:report['error']=error
         else:
             perform('plan_mobile');report['plan']=controller.mobile_plan.copy();save()
+            previous_events = operator.service_value('mobile_manipulation', {}).get('events', [])
             perform('start_mobile')
-            wait('mobile task terminal',lambda:operator.service_value('mobile_manipulation',{}).get('phase')
-                in {'completed','failed','unverified','cancelled'},a.timeout)
+            wait('mobile task terminal', lambda: mobile_terminal(
+                operator.service_value('mobile_manipulation', {}), previous_events,
+                {'completed', 'failed', 'unverified', 'cancelled'}), a.timeout)
             mobile=operator.service_value('mobile_manipulation',{})
             scan=service.object_scan
             accepted,error=mobile_result(mobile)

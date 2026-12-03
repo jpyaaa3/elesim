@@ -108,3 +108,15 @@ def test_source_asset_rejects_traversal_and_never_reuses_mutable_source(tmp_path
     fresh = unpack_source(archive, digest, tmp_path/'cache')
     assert fresh != root
     assert (fresh/'models/AdaPoinTr.py').read_bytes() == b'# test fixture\n'
+
+
+def test_worker_keeps_the_hash_approved_by_the_model_loader(tmp_path, monkeypatch):
+    from elesim_pilot.reconstruction.models import load_model
+    from elesim_pilot.reconstruction import adapointr_backend
+    files = assets(tmp_path)
+    specs = {name: {'path': path, 'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest()}
+             for name, path in files.items()}
+    monkeypatch.setattr(adapointr_backend, 'digest', lambda _: pytest.fail('parent reread verified asset'))
+    loaded = load_model('completion', dict(factory='elesim_pilot.reconstruction.adapointr:AdaPoinTrCompletion',
+                                            assets=specs), tmp_path)
+    assert loaded.implementation.spec['hashes'] == {name: spec['sha256'] for name, spec in specs.items()}

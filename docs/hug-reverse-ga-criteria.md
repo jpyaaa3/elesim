@@ -56,7 +56,7 @@ described below, including all later motion and physical failures.
 
 | Condition | Reverse-GA rule | Provenance |
 |---|---|---|
-| Command position limits | linear[-173.333,0]mm; roll[-90,+90]deg; each total bend[-180,+180]deg | Existing mechanism bounds |
+| Command position limits | linear[-130,0]mm; roll[-90,+90]deg; each total bend[-180,+180]deg | Existing mechanism bounds |
 | Command slew | <=0.5mm linear,0.01rad roll,0.015rad total bend per10ms tick | Existing action rates divided by10 |
 | Actual joint bounds | Existing measured fault margins: linear3mm, roll0.03rad, bend0.025rad per node | Existing `HugEnv.tick` |
 | Segment deformation | max node angle minus min node angle>0.05rad within either five-node segment rejects | Existing measured spread |
@@ -215,11 +215,11 @@ Source references: `hug_ga/search.py`, `hug_ga/constraints.py`,
 
 Reverse GA and pipeline forward-repair GA permanently disqualify a candidate
 when cumulative absolute motor-position command travel exceeds any of:
-linear **200 deg**, roll **220 deg**, or seg1 + seg2 **600 deg**.
+linear **266⅔ deg**, roll **220 deg**, or seg1 + seg2 **600 deg**.
 Equality passes (1e-6 deg arithmetic tolerance). There is no overall-sum cap,
 net-displacement subtraction, or added PPO reward/termination condition.
 Physical command increments are converted through the canonical mapping scales:
-1500 deg/m linear, 2 motor deg per physical roll degree, and 5 motor deg per
+2000 deg/m linear, 2 motor deg per physical roll degree, and 5 motor deg per
 node-bend degree. Hardware sign flips do not change absolute travel.
 Counters start at the first GA path command and exclude initial admission.
 Reverse GA continues accumulating after budget excess until physical Home

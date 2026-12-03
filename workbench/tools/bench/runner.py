@@ -241,13 +241,13 @@ def run(plan: Plan, destination: Path, executor=None) -> dict:
             raise ValueError("benchmark inputs changed during execution")
         manifest["timings"]["input_recheck_s"] = time.monotonic()-phase_start
         for record in manifest["stages"]:
-            if record["exit_code"] == 1:
-                metadata = work / "metadata" / f"{record['name']}.json"
-                if not metadata.is_file() or json.loads(metadata.read_text()).get("exit") != 1:
-                    raise RuntimeError(f"worker crashed rather than completing evaluation: {record['name']}")
-        # Exit 1 is an expected criteria failure only for the final evaluator/probe.
-        if decision["accepted"] and any(r["exit_code"] != 0 for r in manifest["stages"]):
-            raise ValueError("worker failed despite claiming acceptance")
+            code = record["exit_code"]
+            if code == 0:
+                continue
+            metadata = work / "metadata" / f"{record['name']}.json"
+            if (code != 1 or decision["accepted"] or not metadata.is_file()
+                    or json.loads(metadata.read_text()).get("exit") != 1):
+                raise RuntimeError(f"worker crashed rather than completing evaluation: {record['name']} (exit {code})")
         manifest.update(complete=decision["complete"], accepted=decision["complete"] and decision["accepted"])
         manifest["decision"] = decision
     except (Exception, KeyboardInterrupt) as exc:

@@ -170,9 +170,9 @@ class ScanMap:
                 return {**registration, 'new_voxels': 0}
             relative = registration['transform'] @ relative
             aligned = transform(points, relative)
-        before = len(self.points())
+        before = len(self.cloud)
         self.cloud.add(aligned)
-        after = len(self.points())
+        after = len(self.cloud)
         self.last_seq = seq
         self.last_pose, self.last_relative = pose.copy(), relative.copy()
         self.accepted_views += 1

@@ -208,7 +208,8 @@ def _run() -> None:
     mock_object_state = MockObjectState(
         MockObjectCatalog(resolve_mock_object_catalog_root(_CONFIG_ROOT))
     )
-    state = SimulationStateSource(bundle.mapping_config, mock_object_state=mock_object_state)
+    state = SimulationStateSource(bundle.mapping_config, mock_object_state=mock_object_state,
+                                  linear_velocity_enabled=bundle.sim_config.arm_control_mode in {"ideal", "position"})
     runtime_ready_event = threading.Event()
 
     def simulation_session_ready() -> tuple[bool, str]:

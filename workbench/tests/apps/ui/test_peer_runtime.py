@@ -147,6 +147,60 @@ class Client:
         self.closed = True
 
 
+def test_send_can_publish_while_worker_waits_for_dds_activity():
+    client = Client()
+    entered, release, sent = threading.Event(), threading.Event(), threading.Event()
+
+    def wait_for_activity(_timeout_ms):
+        entered.set()
+        release.wait(2.)
+
+    client.wait_for_activity = wait_for_activity
+    hub = UiPeerHub(endpoint_id="ui-a", client=client)
+
+    def send():
+        hub.send("operator", "ack", target_id="pilot-a", payload={})
+        sent.set()
+
+    sender = threading.Thread(target=send)
+    try:
+        assert entered.wait(1.)
+        sender.start()
+        assert sent.wait(.5), "UI send blocked behind idle DDS wait"
+        assert client.sent[-1].message_id in hub._sent_channels
+    finally:
+        release.set()
+        if sender.ident is not None:
+            sender.join(2.)
+        hub.close()
+
+
+def test_pending_burst_is_dispatched_one_envelope_at_a_time():
+    client = Client()
+    for seq in (1, 2):
+        client.inbox.append(make_envelope("telemetry", "robot-a", target_id="ui-a", seq=seq))
+    hub = UiPeerHub(endpoint_id="ui-a", client=client, autostart=False)
+    dispatch = hub._dispatch
+    started, release = threading.Event(), threading.Event()
+
+    def hold_first(message):
+        if message.seq == 1:
+            started.set()
+            release.wait(2.)
+        dispatch(message)
+
+    hub._dispatch = hold_first
+    try:
+        hub.start()
+        assert started.wait(1.)
+        assert [message.seq for message in client.inbox] == [2]
+        sent = hub.send("operator", "ack", target_id="pilot-a", payload={})
+        assert hub._sent_channels[sent.message_id] == "operator"
+    finally:
+        release.set()
+        hub.close()
+
+
 def test_one_ui_peer_demultiplexes_operator_and_sim_messages() -> None:
     client = Client()
     hub = UiPeerHub(endpoint_id="ui-a", client=client, autostart=False)
@@ -194,6 +248,30 @@ def test_peer_error_returns_to_the_channel_that_sent_the_request() -> None:
     )
 
     assert [item.message_type for item in sim.receive()] == ["error"]
+    assert tuple(hub.channel("operator").receive()) == ()
+    hub.close()
+
+
+def test_error_received_at_io_unlock_already_has_its_sim_reply_route() -> None:
+    client = Client()
+    hub = UiPeerHub(endpoint_id="ui-a", client=client, autostart=False)
+
+    class ImmediateReply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            sent = client.sent[-1]
+            hub._dispatch(
+                make_envelope("error", "sim-a", target_id="ui-a", seq=2,
+                              payload={"reply_to": sent.message_id, "reason": "unavailable"})
+            )
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(hub, "_io_lock", ImmediateReply())
+        hub.channel("sim").send("open_simulation_session", payload={})
+
+    assert [item.message_type for item in hub.channel("sim").receive()] == ["error"]
     assert tuple(hub.channel("operator").receive()) == ()
     hub.close()
 

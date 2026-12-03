@@ -828,10 +828,6 @@ class _PilotContextActions(_ControlServiceCore):
         v = float(obs.center_uv[1])
         return u - tu, v - tv, tu, tv
 
-    def _uv_control_errors(self, obs: VisualObservation) -> tuple[float, float]:
-        du, dv, _, _ = self._visual_uv_errors(obs)
-        return -du, -dv
-
     def _center_seg_du(
         self,
         *,
@@ -844,11 +840,6 @@ class _PilotContextActions(_ControlServiceCore):
         g = float(gain)
         v_delta = float(obs_v) - float(target_v)
         return float(np.clip(g * v_delta, -float(cap), float(cap)))
-
-    def _visual_uv_centered(self, obs: VisualObservation, *, center_tol: Optional[float] = None) -> bool:
-        tol = float(self.state.visual_center_tol if center_tol is None else center_tol)
-        du, dv, _, _ = self._visual_uv_errors(obs)
-        return abs(du) <= tol and abs(dv) <= tol
 
     @staticmethod
     def _control_u3(display_u: ControlU) -> np.ndarray:
@@ -2081,7 +2072,7 @@ class _MotionFeedbackActions(_VisualSearchActions):
 class ControlService(_MotionFeedbackActions):
     """Operator-facing pilot commands and runtime configuration helpers."""
 
-    def apply_control_u(self, *, u_linear: float, u_roll: float, u_s1: float, u_s2: float, apply_offset: bool = True) -> None:
+    def _control_goal(self, *, u_linear: float, u_roll: float, u_s1: float, u_s2: float, apply_offset: bool = True) -> SimQ:
         actual_u = self._display_to_actual_u(
             ControlU(
                 u_linear=float(u_linear),
@@ -2092,17 +2083,16 @@ class ControlService(_MotionFeedbackActions):
             apply_offset=bool(apply_offset),
         )
         if self.client is not None:
-            q_new = self.client.control_u_to_q(
+            return self.client.control_u_to_q(
                 u_linear=float(actual_u.u_linear),
                 u_roll=float(actual_u.u_roll),
                 u_s1=float(actual_u.u_s1),
                 u_s2=float(actual_u.u_s2),
             )
-        else:
-            q_new = control_u_to_sim_q(
-                actual_u,
-                self._mapping_cfg,
-            )
+        return control_u_to_sim_q(actual_u, self._mapping_cfg)
+
+    def apply_control_u(self, *, u_linear: float, u_roll: float, u_s1: float, u_s2: float, apply_offset: bool = True) -> None:
+        q_new = self._control_goal(u_linear=u_linear, u_roll=u_roll, u_s1=u_s1, u_s2=u_s2, apply_offset=apply_offset)
         self.state.set_q(
             float(q_new.linear_m),
             float(q_new.roll_rad),
@@ -2110,7 +2100,7 @@ class ControlService(_MotionFeedbackActions):
             float(q_new.theta2_rad),
         )
 
-    def apply_partial_control_u(self, partial_u: dict[str, float], *, source: str = "slider") -> None:
+    def partial_control_goal(self, partial_u: dict[str, float], *, reference_q: SimQ | None = None) -> SimQ:
         current_u = self.current_control_u()
         merged = {
             "linear": float(current_u.u_linear),
@@ -2118,14 +2108,24 @@ class ControlService(_MotionFeedbackActions):
             "s1": float(current_u.u_s1),
             "s2": float(current_u.u_s2),
         }
-        for key, value in partial_u.items():
-            merged[str(key).strip().lower()] = float(value)
-        self.apply_control_u(
-            u_linear=float(merged["linear"]),
-            u_roll=float(merged["roll"]),
-            u_s1=float(merged["s1"]),
-            u_s2=float(merged["s2"]),
-        )
+        updates = {str(key).strip().lower(): float(value) for key, value in partial_u.items()}
+        if not updates.keys() <= merged.keys() or not all(np.isfinite(value) for value in updates.values()):
+            raise ValueError("invalid arm slider axis or value")
+        merged.update(updates)
+        goal = self._control_goal(u_linear=merged["linear"], u_roll=merged["roll"],
+                                  u_s1=merged["s1"], u_s2=merged["s2"])
+        if reference_q is None:
+            return goal
+        # Display offsets can put an untouched encoder outside its slider
+        # range. Keep its physical target instead of clipping it on a drag.
+        return SimQ(goal.linear_m if "linear" in updates else reference_q.linear_m,
+                    goal.roll_rad if "roll" in updates else reference_q.roll_rad,
+                    goal.theta1_rad if "s1" in updates else reference_q.theta1_rad,
+                    goal.theta2_rad if "s2" in updates else reference_q.theta2_rad)
+
+    def apply_partial_control_u(self, partial_u: dict[str, float], *, source: str = "slider") -> None:
+        goal = self.partial_control_goal(partial_u)
+        self.state.set_q(goal.linear_m, goal.roll_rad, goal.theta1_rad, goal.theta2_rad)
         if self.client is not None:
             self.client.send_target_values(
                 linear_m=float(self.state.linear),
@@ -2138,14 +2138,13 @@ class ControlService(_MotionFeedbackActions):
     def set_display_offset(self, axis: str, value: float) -> None:
         self.state.set_u_offset(axis, float(value))
 
-    def home_controls(self) -> None:
-        self.state.clear_ik_status()
-        self.apply_control_u(u_linear=180.0, u_roll=180.0, u_s1=10.0, u_s2=10.0, apply_offset=True)
-        self.send_current_target(source="slider")
+    def home_control_goal(self) -> SimQ:
+        preset = self._control_goal(u_linear=240., u_roll=180., u_s1=10., u_s2=10.)
+        return replace(preset, roll_rad=0.0)
 
     def extend_arm_controls(self) -> None:
         self.state.clear_ik_status()
-        self.apply_control_u(u_linear=15.0, u_roll=180.0, u_s1=180.0, u_s2=180.0, apply_offset=True)
+        self.apply_control_u(u_linear=20.0, u_roll=180.0, u_s1=180.0, u_s2=180.0, apply_offset=True)
         self.send_current_target(source="slider")
 
     def send_current_target(

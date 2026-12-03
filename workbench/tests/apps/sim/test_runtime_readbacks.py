@@ -14,8 +14,9 @@ def test_measured_pose_bypasses_command_smoothing_but_sim_commands_do_not():
     from elesim_protocol import SimQ
     calls = []
     mover = SimpleNamespace(
+        hug_servo_active=False,
         set_4dof_instant=lambda *q: calls.append(("measured", q)),
-        control_4dof=lambda *q: calls.append(("command", q)),
+        control_4dof=lambda *q, **kw: calls.append(("command", q)),
         target_from_4dof=lambda *q: np.array(q),
     )
     scene = SimScene(mover=mover)
@@ -48,7 +49,7 @@ def test_dds_motion_target_reaches_runtime_arm_gripper_and_go2(monkeypatch):
         ('linear','roll','bend_a','bend_b','j_gripper_base_claw_left','j_gripper_base_claw_right'))}
     mover=SimMover(entity,SimParam(dt=.02),JointLimit(-90.,90.,90.),2,n_seg=1,
         linear_joint_name='linear',roll_joint_name='roll',bend_joint_names=['bend_a','bend_b'])
-    go2=SimpleNamespace(mirror_mode=False,set_planar_velocity=Mock(),set_arm_q_for_metrics=Mock())
+    go2=SimpleNamespace(mirror_mode=False,locomotion_stage="walk",set_planar_velocity=Mock(),set_arm_q_for_metrics=Mock())
     app=GenesisApp(cfg=SimConfig(sim_camera_enable=False,sim_observer_camera_enable=False),state_source=state)
     app.sim_scene=SimScene(scene=object(),mover=mover,go2=go2)
     app.sim_scene._last_observer_camera_publish_t=1.
@@ -223,16 +224,17 @@ def test_mirror_pose_restore_does_not_advance_claws_or_clear_go2_velocity():
     np.testing.assert_array_equal(entity.velocities[5:], np.arange(6., 24.))
 
 
+@pytest.mark.parametrize("arm_mode", ["ideal", "position"])
 @pytest.mark.parametrize("refresh_on_step", [False, True])
 @pytest.mark.parametrize("mirror_go2", [False, True])
 def test_arm_mirror_restores_measured_q_before_rendering(
-    refresh_on_step, mirror_go2, monkeypatch,
+    refresh_on_step, mirror_go2, arm_mode, monkeypatch,
 ):
     from elesim_protocol import SimQ
     measured = np.array([-.055, 0., -.539, .565])
     actual = measured.copy()
     drawn = []
-    def set_pose(*values):
+    def set_pose(*values, linear_velocity_m_s=0.0, roll_velocity_rad_s=0.0, transport_hold=False):
         actual[:] = values
     def draw(**_kwargs):
         drawn.append(actual.copy())
@@ -241,11 +243,12 @@ def test_arm_mirror_restores_measured_q_before_rendering(
         if kwargs["update_visualizer"]:
             draw()
     mover = SimpleNamespace(
-        set_4dof_instant=set_pose, control_4dof=set_pose,
+        hug_servo_active=False,
+        control_mode=arm_mode, set_4dof_instant=set_pose, control_4dof=set_pose,
         target_from_4dof=lambda *q: np.asarray(q),
         reapply_last_kinematic_pose=lambda: set_pose(*measured),
     )
-    go2 = SimpleNamespace(step=lambda: None, mirror_mode=True,
+    go2 = SimpleNamespace(step=lambda: None, mirror_mode=True, locomotion_stage="stand",
                           reapply_last_mirror_pose=lambda: None) if mirror_go2 else None
     monkeypatch.setattr("elesim_sim.runtime.time.monotonic", lambda: 100.)
     scene = SimScene(scene=SimpleNamespace(step=physics, visualizer=SimpleNamespace(update=draw)),
@@ -254,11 +257,14 @@ def test_arm_mirror_restores_measured_q_before_rendering(
     scene.apply_sim_q(SimQ(*measured), measured=True)
     scene.step()
     np.testing.assert_array_equal(drawn[-1], measured)
-    # Ordinary simulated commands must continue to evolve under physics.
+    contacts = []
+    scene.sample_solved_contacts = lambda: contacts.append(actual.copy())
     scene.apply_sim_q(SimQ(*measured), measured=False)
     scene._last_visualizer_update_t = 0.
     scene.step()
-    np.testing.assert_allclose(drawn[-1][2:], measured[2:]+[.01, -.02])
+    displaced = measured[2:] + [.01, -.02]
+    np.testing.assert_allclose(contacts[-1][2:], displaced)
+    np.testing.assert_allclose(drawn[-1][2:], measured[2:] if arm_mode == "ideal" else displaced)
 
 
 def test_tip_position_and_direction_share_one_link_pose_readback() -> None:
@@ -476,3 +482,7 @@ def test_idle_camera_uses_feedback_instead_of_stale_mpc_pose():
     go2._controller._torque_mode_active = True
     go2.refresh_camera_feedback([2., 1., .32], [1., 0., 0., 0.])
     go2._read_leg_q.assert_called_once()
+    go2._flat_cts = SimpleNamespace(active=True)
+    go2.refresh_camera_feedback([3., 1., .32], [1., 0., 0., 0.])
+    _, pos, _ = go2.camera_render_state()
+    assert pos == (3., 1., .32)

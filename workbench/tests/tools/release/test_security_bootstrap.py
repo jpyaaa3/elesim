@@ -80,7 +80,13 @@ def test_setup_wheel_contains_browser_assets_and_cjk_font(tmp_path: Path) -> Non
     wheel_dir = tmp_path / "wheels"
     wheel_dir.mkdir()
 
+    previous_artifacts = (project / "build/sentinel", project / "local.egg-info/sentinel")
+    for path in previous_artifacts:
+        path.parent.mkdir()
+        path.write_text("existing output")
     wheel = build_wheel(project, wheel_dir)
+    assert build_wheel(project, wheel_dir) == wheel
+    assert all(path.read_text() == "existing output" for path in previous_artifacts)
 
     with zipfile.ZipFile(wheel) as archive:
         members = set(archive.namelist())
