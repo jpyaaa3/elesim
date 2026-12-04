@@ -18,6 +18,7 @@ from elesim_setup.readable_names import (
     mark_release_names_published,
     release_reservation_identity,
     role_release_reservation_identity,
+    role_build_identity,
 )
 
 
@@ -226,17 +227,13 @@ def test_role_release_aliases_are_unique_and_input_bound(tmp_path):
         pilot_fingerprint,
         digest,
         generate=lambda: next(choices),
-    ) == "bright_fox"
+    ) == pilot
     registry = json.loads(path.read_text())
     assert registry["names"]["releases"][
-        role_release_reservation_identity(
-            "git-" + "1" * 40, "pilot", pilot_fingerprint, digest
-        ) + ":0"
+        role_build_identity("pilot", pilot_fingerprint) + ":0"
     ] == "golden_snail"
     assert registry["names"]["releases"][
-        role_release_reservation_identity(
-            "git-" + "1" * 40, "sim", sim_fingerprint, digest
-        ) + ":0"
+        role_build_identity("sim", sim_fingerprint) + ":0"
     ] == "silver_pigeon"
 
 
@@ -340,5 +337,7 @@ def test_role_release_alias_reuses_latest_legacy_generation(tmp_path):
     mark_release_names_published(path, ("silver_fox",))
 
     assert reserve_role_release_name(
-        *args, generate=lambda: pytest.fail("legacy published alias must be reused")
+        path, "git-" + "2" * 40, "sim", "a" * 64, "c" * 64,
+        previous_inputs=[(args[1], args[4])],
+        generate=lambda: pytest.fail("legacy published alias must be reused")
     ) == "silver_fox"

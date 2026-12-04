@@ -287,28 +287,61 @@ def test_scoped_release_aliases_are_unique_and_advance_per_role_input(
         "elesim_setup.container_installer.ownership_install_uuid",
         lambda refresh: install_uuid,
     )
-    state = local_state(roles=("pilot", "sim"), install_mode="container")
+    state = local_state(roles=("pilot", "sim", "ui"), install_mode="container")
 
     monkeypatch.setenv("ELESIM_SOURCE_REVISION", "git-" + "1" * 40)
     ContainerInstaller(state).run()
     first = _compose(state)
     first_roles = {
         role: named_image_parts(first["services"][role]["image"], role)[1]
-        for role in ("pilot", "sim")
+        for role in ("pilot", "sim", "ui")
     }
     assert len(set(first_roles.values())) == len(first_roles)
     first_tools = named_image_parts(first["services"]["tools"]["image"], "tools")[1]
     assert first_tools not in first_roles.values()
 
+    # Reproduce the registry written by a pre-upgrade installer. The next
+    # commit must recover the installed UI and Sim tags from that release.
+    from elesim_setup.readable_names import role_build_identity, role_release_reservation_identity
+    data = state.prefix_path / "containers/runtime-snapshot"
+    digest = runtime_data_digest(data)
+    revision = os.environ["ELESIM_SOURCE_REVISION"]
+    fingerprints = {r: first["services"][r]["build"]["labels"][DOCKER_BUILD_FINGERPRINT_LABEL]
+                    for r in first_roles}
+    registry = state.prefix_path / "containers/image-names.json"
+    names = json.loads(registry.read_text())
+    reservations = names["names"]["releases"]
+    for role, fingerprint in fingerprints.items():
+        key = role_release_reservation_identity(revision, role, fingerprint, digest)
+        reservations[key + ":0"] = reservations.pop(role_build_identity(role, fingerprint) + ":0")
+    registry.write_text(json.dumps(names))
+    published = publish_release(state.prefix_path, ReleaseManifest(
+        install_uuid, revision, "linux/amd64",
+        {r: first["services"][r]["image"] for r in first_roles},
+        {r: "sha256:" + fp for r, fp in fingerprints.items()}, fingerprints, digest,
+    ), data)
+    old_manifest = (published / "manifest.json").read_bytes()
+
+    from elesim_setup import container_installer
+    copy_source = container_installer._copy_source_tree
+
+    def copy_changed_pilot(source, destination, *args, **kwargs):
+        copy_source(source, destination, *args, **kwargs)
+        if source == state.source_path / "payload/runtime/docker/pilot":
+            (destination / "app/pilot_change.py").write_text("updated = True\n")
+
+    monkeypatch.setattr(container_installer, "_copy_source_tree", copy_changed_pilot)
     monkeypatch.setenv("ELESIM_SOURCE_REVISION", "git-" + "2" * 40)
     ContainerInstaller(state).run()
     second = _compose(state)
     second_roles = {
         role: named_image_parts(second["services"][role]["image"], role)[1]
-        for role in ("pilot", "sim")
+        for role in ("pilot", "sim", "ui")
     }
     assert len(set(second_roles.values())) == len(second_roles)
-    assert all(second_roles[role] != first_roles[role] for role in first_roles)
+    assert second_roles["pilot"] != first_roles["pilot"]
+    for role in ("ui", "sim"):
+        assert second_roles[role] == first_roles[role]
     assert named_image_parts(second["services"]["tools"]["image"], "tools")[1] == first_tools
 
     # An interrupted/retried update with the same authenticated inputs is
@@ -317,9 +350,10 @@ def test_scoped_release_aliases_are_unique_and_advance_per_role_input(
     third = _compose(state)
     third_roles = {
         role: named_image_parts(third["services"][role]["image"], role)[1]
-        for role in ("pilot", "sim")
+        for role in ("pilot", "sim", "ui")
     }
     assert third_roles == second_roles
+    assert (published / "manifest.json").read_bytes() == old_manifest
 
 
 def test_scoped_instance_dispatcher_requires_registered_system_and_execs_exact_wrapper(

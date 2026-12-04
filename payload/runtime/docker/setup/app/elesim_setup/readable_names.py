@@ -107,8 +107,7 @@ def release_reservation_identity(
     Docker assigns image IDs, so retries of the same update keep one suffix
     while a source/config/data change receives a new one.
     This shape is retained only to authenticate registries written by the
-    intermediate shared-alias implementation; new reservations use
-    :func:`role_release_reservation_identity`.
+    intermediate shared-alias implementation.
     """
 
     payload = {
@@ -128,20 +127,17 @@ def release_reservation_identity(
     return f"release:{digest}"
 
 
+def role_build_identity(role: str, fingerprint: str) -> str:
+    return "release-build:" + _image_identity(role, fingerprint)
+
+
 def role_release_reservation_identity(
     source_revision: str,
     role: str,
     build_fingerprint: str,
     runtime_data_digest: str,
 ) -> str:
-    """Return the stable pre-tag identity for one role's release inputs.
-
-    A release suffix belongs to one application image, not to the complete
-    set of roles that happened to be built in the same update.  Keeping the
-    role in the reservation identity prevents Pilot and Sim (or two other
-    roles) from receiving the same alias while making the same role/input
-    reusable after both failed and successful publications.
-    """
+    """Identify legacy per-revision role reservations for migration and replay."""
 
     payload = {
         "source_revision": str(source_revision),
@@ -164,6 +160,7 @@ def reserve_role_release_name(
     build_fingerprint: str,
     runtime_data_digest: str,
     *,
+    previous_inputs: Iterable[tuple[str, str]] = (),
     unavailable: Iterable[str] = (),
     generate: Callable[[], str] = random_name,
 ) -> str:
@@ -176,19 +173,22 @@ def reserve_role_release_name(
     from older registries are reused at their highest generation.
     """
 
-    identity = role_release_reservation_identity(
-        source_revision, role, build_fingerprint, runtime_data_digest,
+    legacy_keys = (
+        role_release_reservation_identity(revision, role, build_fingerprint, digest)
+        for revision, digest in ((source_revision, runtime_data_digest), *previous_inputs)
     )
     path = Path(path)
     _safe_path(path)
     return reserve_name(
         path,
         _RELEASE_SCOPE,
-        identity,
+        role_build_identity(role, build_fingerprint),
         unavailable=unavailable,
         generate=generate,
         all_scopes=True,
         reuse_existing_generations=True,
+        legacy_identities=legacy_keys,
+        image_identity=_image_identity(role, build_fingerprint),
     )
 
 
@@ -372,6 +372,8 @@ def reserve_name(
     all_scopes: bool = False,
     advance_completed: bool = False,
     reuse_existing_generations: bool = False,
+    legacy_identities: Iterable[str] = (),
+    image_identity: str = "",
 ) -> str:
     """Reserve once per identity, serializing collision checks and publication.
 
@@ -403,17 +405,35 @@ def reserve_name(
         if identity in entries:
             return entries[identity]
         if reuse_existing_generations:
-            prefix = identity + ":"
-            generations = [
-                (int(key[len(prefix):]), name)
-                for key, name in entries.items()
-                if key.startswith(prefix) and key[len(prefix):].isdigit()
-            ]
-            if generations:
-                return max(generations, key=lambda item: item[0])[1]
-            # Release aliases historically used a numeric generation even
-            # for the first reservation. Keep that persisted shape intact.
-            identity = f"{identity}:0"
+            # Migrate a legacy reservation under the same registry lock. Moving
+            # the key preserves its tag and the one-name-per-scope invariant.
+            stable_key = f"{identity}:0"
+            for candidate in (identity, *legacy_identities):
+                keys = [key for key in entries if key.startswith(candidate + ":")
+                        and key[len(candidate) + 1:].isdigit()]
+                if candidate in entries:
+                    key = candidate
+                elif keys:
+                    key = max(keys, key=lambda value: int(value.rsplit(":", 1)[1]))
+                else:
+                    continue
+                if candidate == identity:
+                    return entries[key]
+                name = entries.pop(key)
+                entries[stable_key] = name
+                published = names.get("published", {})
+                if key in published:
+                    published[stable_key] = published.pop(key)
+                _write(path, names)
+                return name
+            # A fresh install without release metadata may already have issued
+            # an image-scope tag for these exact build inputs.
+            existing = names.get(_IMAGE_SCOPE, {}).get(image_identity)
+            if existing and existing not in entries.values():
+                entries[stable_key] = existing
+                _write(path, names)
+                return existing
+            identity = stable_key
         used = (
             {
                 name

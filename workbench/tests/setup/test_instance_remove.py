@@ -14,6 +14,14 @@ from elesim_setup.instance_runtime import InstanceRuntime
 INSTALL = "01234567-89ab-cdef-0123-456789abcdef"
 
 
+def test_inspect_missing_container_requires_requested_name(monkeypatch) -> None:
+    response = SimpleNamespace(returncode=1, stdout="\n", stderr="Error response from daemon: No such container: alpha\n")
+    monkeypatch.setattr(removal.subprocess, "run", lambda *args, **kwargs: response)
+    assert removal._inspect("default", "alpha") is None
+    with pytest.raises(removal.InstanceRemovalError):
+        removal._inspect("default", "beta")
+
+
 def _manifest(prefix: Path, names: list[str], *, labels: dict[str, object] | None = None) -> None:
     prefix.mkdir(parents=True, exist_ok=True)
     payload = {

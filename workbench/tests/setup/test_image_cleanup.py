@@ -19,7 +19,7 @@ from elesim_setup.readable_names import (
     lookup_name,
     reserve_image_name,
     reserve_role_release_name,
-    role_release_reservation_identity,
+    role_build_identity,
 )
 
 
@@ -272,7 +272,7 @@ def test_shared_image_preserves_pinned_tag_and_retires_unused_release(scenario):
     assert {release_key(item) for item in image_cleanup.recorded_available_releases(scenario["prefix"])} == {
         release_key(current), release_key(pinned),
     }
-    assert lookup_name(registry, "releases", role_release_reservation_identity(*unused_input) + ":0") == ""
+    assert lookup_name(registry, "releases", role_build_identity(*unused_input[1:3]) + ":0") == ""
     assert reserve_role_release_name(registry, "git-" + "1" * 40, "pilot", "1" * 64,
                                      unused.runtime_data_digest,
                                      generate=lambda: "amber_falcon") == "amber_falcon"
@@ -718,8 +718,8 @@ def test_collected_named_release_alias_can_be_reused_without_touching_live_alias
     assert reserve_role_release_name(registry, *current_input, generate=lambda: "silver_fox") == "silver_fox"
 
     assert collect(scenario) == (old.image_ids["pilot"],)
-    assert lookup_name(registry, "releases", role_release_reservation_identity(*old_input) + ":0") == ""
-    assert lookup_name(registry, "releases", role_release_reservation_identity(*current_input) + ":0") == "silver_fox"
+    assert lookup_name(registry, "releases", role_build_identity(*old_input[1:3]) + ":0") == ""
+    assert lookup_name(registry, "releases", role_build_identity(*current_input[1:3]) + ":0") == "silver_fox"
     assert reserve_role_release_name(registry, "git-" + "e" * 40, "pilot", "e" * 64, "c" * 64,
                                      generate=lambda: "amber_falcon") == "amber_falcon"
 

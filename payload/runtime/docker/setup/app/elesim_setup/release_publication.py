@@ -25,6 +25,7 @@ from .readable_names import (
     release_reservation_identity,
     role_release_reservation_identity,
     role_release_names,
+    role_build_identity,
     mark_release_names_published,
 )
 from .ownership import OwnershipManifest, append_docker_image_ownership
@@ -244,7 +245,8 @@ def _validated_inputs(
     # all-role reservation as a read-only migration path for an interrupted
     # update produced by the short-lived shared-alias implementation.
     role_release_aliases = {
-        role: role_release_names(
+        role: role_release_names(registry, role_build_identity(role, fingerprints[role]))
+        + role_release_names(
             registry,
             role_release_reservation_identity(
                 source_revision,

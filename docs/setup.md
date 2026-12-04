@@ -503,8 +503,8 @@ Scoped 이미지 이름은 `elesim/<role>:<install name>-<release name>`이다.
 UUID와 전체 fingerprint는 소유권 및 빌드 메타데이터에 보존한다. 한 번의
 scoped update/release가 만드는 각 Pilot·Sim·UI 이미지에는 역할별로 다른 짧은
 release name을 붙인다. 기존 UUID project는 업데이트해도 유지하고, 새로
-생성하는 이미지 태그에 짧은 이름을 쓴다. 변경된 역할 입력에는 새 release
-name을 예약하며, 정확히 같은 입력을 재시도할 때는 기존 name을 재사용한다. 성공한
+생성하는 이미지 태그에 짧은 이름을 쓴다. 역할별 빌드 지문이 같으면 Git 커밋이나 런타임 데이터가 바뀌어도 기존 이미지 태그를 재사용한다.
+릴리스 manifest는 커밋과 런타임 데이터 해시를 계속 기록한다. 성공한
 scoped update/release 및 `elesim-instance <system> up` 뒤에는 미참조 구버전
 이미지를 자동 정리한다.
 현재 Compose의 최신 이미지, 등록된 instance가 고정한 릴리스 이미지와 정확한

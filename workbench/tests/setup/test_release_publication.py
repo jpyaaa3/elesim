@@ -159,7 +159,7 @@ def test_publish_accepts_role_specific_release_aliases(local_state, tmp_path: Pa
     state, ownership, snapshot, evidence = _inputs(
         local_state,
         tmp_path,
-        roles=("pilot", "sim"),
+        roles=("pilot", "sim", "ui"),
         owned_images=False,
         install_name="quiet_otter",
     )
@@ -171,7 +171,7 @@ def test_publish_accepts_role_specific_release_aliases(local_state, tmp_path: Pa
     from elesim_setup.readable_names import reserve_role_release_name
 
     aliases = {}
-    choices = iter(("silver_pigeon", "bright_fox"))
+    choices = iter(("silver_pigeon", "bright_fox", "calm_eagle"))
     for role, fingerprint in fingerprints.items():
         aliases[role] = reserve_role_release_name(
             state.prefix_path / "containers/image-names.json",
@@ -201,7 +201,7 @@ def test_publish_accepts_role_specific_release_aliases(local_state, tmp_path: Pa
     manifest = json.loads((result.release_path / "manifest.json").read_text())
     assert manifest["role_images"] == {
         role: f"elesim/{role}:quiet_otter-{aliases[role]}"
-        for role in ("pilot", "sim")
+        for role in ("pilot", "sim", "ui")
     }
     # Successful publication keeps its reservation stable, so replay remains
     # the same immutable release rather than minting another tag.
@@ -224,6 +224,37 @@ def test_publish_accepts_role_specific_release_aliases(local_state, tmp_path: Pa
 def test_publish_accepts_intermediate_shared_alias_for_migration(local_state, tmp_path: Path):
     source_revision = "git-" + "e" * 40
     state, ownership, snapshot, evidence = _inputs(
+    # A new commit and runtime snapshot publish another immutable manifest.
+    # Only Pilot's image changed.
+    previous_bytes = (result.release_path / "manifest.json").read_bytes()
+    revision = "git-" + "1" * 40
+    (snapshot / "data/model.json").write_text('{"version": 2}')
+    pilot = payload["roles"]["pilot"]
+    pilot["build_fingerprint"] = "7" * 64
+    pilot["image_id"] = "sha256:" + "8" * 64
+    for role, values in payload["roles"].items():
+        alias = reserve_role_release_name(
+            state.prefix_path / "containers/image-names.json", revision, role,
+            values["build_fingerprint"], release_publication.runtime_data_digest(snapshot),
+        )
+        values["image_reference"] = image_reference(
+            INSTALL, role, values["build_fingerprint"], install_name="quiet_otter", image_name=alias,
+        )
+    evidence.write_text(json.dumps(payload))
+    update = publish_from_evidence(
+        state, OwnershipManifest.load(ownership.path), source_revision=revision,
+        runtime_snapshot=snapshot, evidence_path=evidence,
+    )
+    assert update.release_key != result.release_key
+    assert (result.release_path / "manifest.json").read_bytes() == previous_bytes
+    current = json.loads((update.release_path / "manifest.json").read_text())
+    assert current["source_revision"] == revision
+    assert current["role_images"]["pilot"] != manifest["role_images"]["pilot"]
+    for role in ("sim", "ui"):
+        assert current["role_images"][role] == manifest["role_images"][role]
+        assert current["image_ids"][role] == manifest["image_ids"][role]
+
+
         local_state,
         tmp_path,
         roles=("pilot", "sim"),

@@ -55,6 +55,8 @@ from .readable_names import (
     random_install_name,
     reserve_image_name,
     reserve_name,
+    role_build_identity,
+    role_release_names,
     reserve_role_release_name,
 )
 from .ownership import (
@@ -85,7 +87,7 @@ from .state import (
 )
 from .uninstall import UninstallSafetyError, validate_docker_ownership
 from .updater import render_compose_build_progress, render_release_wrapper, render_update_wrapper
-from .releases import runtime_data_digest
+from .releases import list_releases, runtime_data_digest
 
 
 @dataclass(frozen=True)
@@ -215,6 +217,19 @@ def _resolve_viewer_user() -> str:
         return str(os.getuid())
 
 
+def _read_generated_compose(compose_path: Path) -> dict:
+    if compose_path.is_symlink() or not compose_path.is_file():
+        raise ValueError(f"Compose manifest is not a regular file: {compose_path}")
+    try:
+        payload = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ValueError(f"Compose manifest could not be read: {compose_path}") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("services"), dict):
+        raise ValueError(f"Compose manifest has no services object: {compose_path}")
+
+    return payload
+
+
 def refresh_compose_dds_environment(state: InstallState) -> None:
     """Refresh generated Compose DDS variables after ``elesim-net configure``.
 
@@ -234,15 +249,7 @@ def refresh_compose_dds_environment(state: InstallState) -> None:
     # refresh and leaving DDS values stale.
     if not os.path.lexists(compose_path):
         return
-    if compose_path.is_symlink() or not compose_path.is_file():
-        raise ValueError(f"Compose manifest is not a regular file: {compose_path}")
-    try:
-        payload = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
-        raise ValueError(f"Compose manifest could not be read: {compose_path}") from exc
-    if not isinstance(payload, dict) or not isinstance(payload.get("services"), dict):
-        raise ValueError(f"Compose manifest has no services object: {compose_path}")
-
+    payload = _read_generated_compose(compose_path)
     services = payload["services"]
     installer = ContainerInstaller(state)
     for role in state.runtime_roles:
@@ -684,13 +691,25 @@ class ContainerInstaller:
         if not roles or not set(roles) <= _RELEASE_IMAGE_ROLES:
             raise ValueError("invalid scoped release roles")
         registry = self.container_root / "image-names.json"
+        previous = list_releases(self.state.prefix_path, install_uuid=self._install_uuid)
+        compose = self.container_root / "compose.yaml"
+        services = _read_generated_compose(compose)["services"] if previous and compose.exists() else {}
         for role in roles:
+            # Old installations can have several aliases for the same build.
+            # Prefer the installed Compose tag among verified release records.
+            installed = services.get(role, {}).get("image")
+            ordered = sorted(previous, key=lambda release: release.role_images.get(role) != installed)
             self._release_aliases[role] = reserve_role_release_name(
                 registry,
                 source_revision,
                 role,
                 self._image_fingerprints[role],
                 runtime_digest,
+                previous_inputs=(
+                    (release.source_revision, release.runtime_data_digest)
+                    for release in ordered
+                    if release.build_fingerprints.get(role) == self._image_fingerprints[role]
+                ),
             )
 
     def _register_role_image_reference(self, role: str) -> None:
@@ -710,6 +729,11 @@ class ContainerInstaller:
         if not self._install_name:
             return image_reference(self._install_uuid, role, fingerprint)
         release_alias = self._release_aliases.get(role, "")
+        if not release_alias and role in _RELEASE_IMAGE_ROLES:
+            names = role_release_names(
+                self.container_root / "image-names.json", role_build_identity(role, fingerprint)
+            )
+            release_alias = next(iter(names), "")
         if release_alias and role in _RELEASE_IMAGE_ROLES:
             return image_reference(
                 self._install_uuid,

@@ -166,6 +166,7 @@ def _inspect(context: str, name: str) -> Mapping[str, Any] | None:
     )
     if result.returncode == 1 and not result.stdout.strip() and (
         not result.stderr.strip()
+        or result.stderr.strip() == f"Error response from daemon: No such container: {name}"
         or "no such object" in result.stderr.casefold()
         or "not found" in result.stderr.casefold()
     ):

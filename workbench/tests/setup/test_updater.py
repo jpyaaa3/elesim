@@ -120,8 +120,9 @@ def test_general_update_wrapper_fetches_regenerates_and_builds_incrementally(
     ).returncode == 0
 
 
+@pytest.mark.parametrize("binding", ("missing", "matching", "foreign"))
 def test_release_build_reuses_matching_owned_images_without_compose_build(
-    tmp_path: Path,
+    tmp_path: Path, binding: str,
 ) -> None:
     install_uuid = "01234567-89ab-cdef-0123-456789abcdef"
     project = "elesim-quick-lion"
@@ -163,7 +164,7 @@ def test_release_build_reuses_matching_owned_images_without_compose_build(
         + "    elif 'RepoTags' in template:\n"
         + "        print(f'elesim/{role}:old-{role}')\n"
         + "    elif '{{.Id}}' in template:\n"
-        + "        print('')\n"
+        + f"        print(ids[role] if {binding!r} == 'matching' else 'sha256:' + '9' * 64 if {binding!r} == 'foreign' else '')\n"
         + "elif args[:1] == ['tag']:\n"
         + f"    Path({str(tmp_path / 'tags')!r}).write_text(' '.join(args[2:]) + '\\n', encoding='utf-8')\n"
         + "else:\n"
@@ -199,11 +200,17 @@ def test_release_build_reuses_matching_owned_images_without_compose_build(
         capture_output=True,
         text=True,
     )
+    if binding == "foreign":
+        assert result.returncode != 0
+        assert "failed reuse validation" in result.stderr
+        assert not (tmp_path / "built").exists()
+        assert not (tmp_path / "tags").exists()
+        return
     assert result.returncode == 0, result.stderr
     assert "reused unchanged image: pilot=elesim/pilot:quick-lion" in result.stdout
     assert "reused unchanged image: tools=elesim/tools:quick-otter" in result.stdout
     assert not (tmp_path / "built").exists()
-    assert (tmp_path / "tags").is_file()
+    assert (tmp_path / "tags").is_file() == (binding == "missing")
 
 
 def test_update_report_contains_reused_and_rebuilt_images(tmp_path: Path) -> None:
