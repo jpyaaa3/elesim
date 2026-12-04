@@ -1,0 +1,21 @@
+{
+  "unit": {
+    "mass": "kg",
+    "length": "m"
+  },
+  "mass": 4.5,
+  "com": [
+    -0.3738371215,
+    4.39164e-05,
+    0.018880287
+  ],
+  "inertia": {
+    "ixx": 0.014316231957,
+    "iyy": 0.12035150517,
+    "izz": 0.122406590982,
+    "ixy": 6.854904e-06,
+    "ixz": 0.015187193478,
+    "iyz": 2.233923e-06
+  },
+  "inertia_note": "Measured plate mass. Inertia estimated from existing plate geometry and COM."
+}

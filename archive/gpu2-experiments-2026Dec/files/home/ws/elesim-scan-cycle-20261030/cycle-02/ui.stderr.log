@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/probe/run.py", line 150, in <module>
+    main()
+  File "/probe/run.py", line 110, in main
+    wait('scan prerequisites', lambda:service.object_scan.get('can_start'), 60.)
+  File "/probe/run.py", line 80, in wait
+    raise TimeoutError(f'{label}: operator={operator.status}; sim={sim.last_error}; scan={service.object_scan}')
+TimeoutError: scan prerequisites: operator=OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.07374365022405982); sim=; scan={'active': False, 'blocked_reason': 'turn Sim torque ON and open claws before scanning', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''}

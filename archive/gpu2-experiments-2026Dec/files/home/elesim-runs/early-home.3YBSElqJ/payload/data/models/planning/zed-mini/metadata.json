@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "curobo_version": "0.7.8+elesim.1",
+  "joint_names": [
+    "j_plate_housing",
+    "j_housing_wedge",
+    "j_wedge_node0",
+    "j_node4_node5"
+  ],
+  "q_bounds": [
+    [
+      -0.13,
+      0.0
+    ],
+    [
+      -1.5707963267948966,
+      1.5707963267948966
+    ],
+    [
+      -0.6283185307179586,
+      0.6283185307179586
+    ],
+    [
+      -0.6283185307179586,
+      0.6283185307179586
+    ]
+  ],
+  "sources": {
+    "arm.urdf": "51be685d36b6676b06a4c8959e53f2a4ab5b4ae1471374c3611d8b82faad9325",
+    "robot_config.yaml": "14996bf6869b23f84dfdafe50e8a5598c2e5cb99c67d947a639f047baa9d8f16",
+    "arm_model.json": "fd15586a6a7a65e82fc969ccec578aad9684c7d9b29d481df2d8df59cbd7589f",
+    "assets/plate/plate_mesh.obj": "1c3453d8160a462218a8b9ce6e0d1c3c58d33d0a9a5ff22e3b1f15d5580ad1d3",
+    "assets/housing/housing_mesh.obj": "eccb75c5979f167e0d1f16ddd80d31a515bb89d05f0ed8da1c054781c4d9f559",
+    "assets/wedge/wedge_mesh.obj": "c9e69f7897c51b2c175d0f20e11fcd54de643cb043b05a26beef1059b811224a",
+    "assets/node/node_mesh.obj": "05a412f156ed8c5261d41fa31c9e8ff36d7cc9512139c8f47ab6e81d658c669a",
+    "assets/node_end/node_end_mesh.obj": "b2362cfa1872f04ce988bc2b688f08dc1826c4c7b1a9d126d58d0dc3b228ce65",
+    "assets/gripper_base/gripper_base_mesh.obj": "597581d382eb8f9df2783949f4c9c18c468227cc8162679ec55fa523abf63668",
+    "assets/gripper_claw_left/gripper_claw_left_mesh.obj": "b07092ed3187a12cab9bd068fdaa442b85e3671458c373a28b45e0b22ed1febb",
+    "assets/gripper_claw_right/gripper_claw_right_mesh.obj": "11401fbae8eaf572da9f33ca1626debb5c498d79119fdad7ae5196e4eced940c"
+  },
+  "voxel_m": 0.03,
+  "link_voxel_m": {
+    "plate": 0.03,
+    "housing": 0.03,
+    "wedge": 0.03,
+    "node0": 0.03,
+    "node1": 0.03,
+    "node2": 0.03,
+    "node3": 0.03,
+    "node4": 0.03,
+    "node5": 0.03,
+    "node6": 0.03,
+    "node7": 0.03,
+    "node8": 0.03,
+    "node9": 0.03,
+    "gripper_base": 0.03,
+    "gripper_claw_left": 0.015,
+    "gripper_claw_right": 0.015
+  },
+  "max_velocity": [
+    0.2,
+    3.5,
+    1.0,
+    1.0
+  ],
+  "robot_velocity_scale": 1.0,
+  "separated_pairs": [
+    {
+      "parent": "housing",
+      "child": "node0",
+      "min_gap_m": 0.029627809334007278
+    },
+    {
+      "parent": "wedge",
+      "child": "node1",
+      "min_gap_m": 0.010678070312660846
+    },
+    {
+      "parent": "housing",
+      "child": "node1",
+      "min_gap_m": 0.05167807031266085
+    },
+    {
+      "parent": "node0",
+      "child": "node2",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "wedge",
+      "child": "node2",
+      "min_gap_m": 0.010678070312660846
+    },
+    {
+      "parent": "housing",
+      "child": "node2",
+      "min_gap_m": 0.05167807031266085
+    },
+    {
+      "parent": "node1",
+      "child": "node3",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node0",
+      "child": "node3",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "housing",
+      "child": "node3",
+      "min_gap_m": 0.029324964719991825
+    },
+    {
+      "parent": "node2",
+      "child": "node4",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node1",
+      "child": "node4",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node3",
+      "child": "node5",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node2",
+      "child": "node5",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node4",
+      "child": "node6",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node3",
+      "child": "node6",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node5",
+      "child": "node7",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node4",
+      "child": "node7",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node6",
+      "child": "node8",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node5",
+      "child": "node8",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node7",
+      "child": "node9",
+      "min_gap_m": 0.01067807031266084
+    },
+    {
+      "parent": "node6",
+      "child": "node9",
+      "min_gap_m": 0.007163870648416996
+    },
+    {
+      "parent": "node7",
+      "child": "gripper_base",
+      "min_gap_m": 0.022139192073856492
+    }
+  ],
+  "sphere_count": 863,
+  "grasp_offset_local": [
+    0.12300000000000007,
+    -0.012,
+    0.020919999999999994
+  ],
+  "artifacts": {
+    "arm.urdf": "83d02b933a5c476cca31f99e3a331ee28a43515ffee2fe03f689b63003b00d61",
+    "robot.yml": "8ed256b5397f4feb0f7bc698895786cd0d30fe3a70ea12c903c47dbfec5c2f05"
+  }
+}

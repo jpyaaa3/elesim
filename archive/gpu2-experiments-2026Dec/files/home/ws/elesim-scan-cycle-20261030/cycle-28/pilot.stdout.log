@@ -1,0 +1,96 @@
+[pilot-dds] event=lifecycle state=started endpoint=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076
+[pilot_agent] DDS system=scan_cycle_20261030_28 domain=212 target=scan-sim-28
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-28 target=scan-sim-28
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-28 target=scan-sim-28
+[dds-discovery] state=discovered endpoint=scan-sim-28 role=sim boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[pilot-dds] event=target state=select-requested source=scan-pilot-28 target=scan-sim-28
+[dds-control] state=received source=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0 target=scan-pilot-28 type=target_selected
+[pilot-dds] event=target state=selected source=scan-pilot-28 target=scan-sim-28 lease=1:af66b9a3f6100a48ffb6ab6aa544f14b9d05aa6d1d314e0c8617aced124e5c47
+[pilot_agent] RGBD relay source=/scan_cycle_20261030_28/scan_sim_28/rgbd/frame broker=/scan_cycle_20261030_28/scan_pilot_28/rgbd/frame format=encoded-rgbd-v1
+[pilot_agent] RGB-D left preview source=/scan_cycle_20261030_28/scan_sim_28/rgbd/frame broker=/scan_cycle_20261030_28/scan_pilot_28/rgbd/left_preview depth=omitted
+[pilot_agent] RGBD source=/scan_cycle_20261030_28/scan_sim_28/rgbd/frame target=scan-sim-28 transport=DDS
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=lost endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=target state=lost source=scan-pilot-28 target=scan-sim-28
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-28 target=scan-sim-28
+[dds-discovery] state=discovered endpoint=scan-sim-28 role=sim boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0 target=scan-pilot-28 type=error
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[pilot-dds] event=target state=select-requested source=scan-pilot-28 target=scan-sim-28
+[dds-control] state=received source=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0 target=scan-pilot-28 type=target_selected
+[pilot-dds] event=target state=selected source=scan-pilot-28 target=scan-sim-28 lease=3:a4406700402c913b3157c6436ffb50715170a5129c3388dfb5d709cf205297c9
+[pilot_agent] RGBD relay source=/scan_cycle_20261030_28/scan_sim_28/rgbd/frame broker=/scan_cycle_20261030_28/scan_pilot_28/rgbd/frame format=encoded-rgbd-v1
+[pilot_agent] RGB-D left preview source=/scan_cycle_20261030_28/scan_sim_28/rgbd/frame broker=/scan_cycle_20261030_28/scan_pilot_28/rgbd/left_preview depth=omitted
+[pilot_agent] RGBD source=/scan_cycle_20261030_28/scan_sim_28/rgbd/frame target=scan-sim-28 transport=DDS
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-discovery] state=discovered endpoint=scan-ui-28 role=ui boot=52e272ebcbcc415bbf540b195f63b291
+[dds-discovery] state=ready endpoint=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28,scan-ui-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28,scan-ui-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[operator] service_call torque_on ok
+[dds-control] state=received source=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0 target=scan-pilot-28 type=ack
+[operator] state_call set_torque_lock_bypass ok
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28,scan-ui-28
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28,scan-ui-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28,scan-ui-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-28 peers=scan-sim-28,scan-ui-28
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-ui-28 boot=52e272ebcbcc415bbf540b195f63b291 target=scan-pilot-28 type=operator_intent

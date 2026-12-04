@@ -1,0 +1,26 @@
+START live-scene-v2-tests empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-live-scene-v2-tests
+DONE live-scene-v2-tests exit 0 wall_s 55.02208310412243 
+    warnings.warn(
+
+test_camera_convert.py::test_genesis_cuda_rgb_conversion_avoids_scalar_readback
+  /usr/local/lib/python3.10/dist-packages/torch/profiler/profiler.py:272: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+    _warn_once(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+918 passed, 3 skipped, 37 warnings in 48.29s
+START live-scene-v2-dds empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-live-scene-v2-dds
+DONE live-scene-v2-dds exit 1 wall_s 13.029240789823234 
+rclpy._rclpy_pybind11.RCLError: failed to initialize logging: Failed to create log directory: /var/lib/elesim/.ros/log, at ./src/rcl_logging_spdlog.cpp:138
+Traceback (most recent call last):
+  File "/measurement-source/workbench/tests/system/smoke_scene_commands.py", line 109, in <module>
+    main()
+  File "/measurement-source/workbench/tests/system/smoke_scene_commands.py", line 103, in main
+    assert any(row[0] == 'passed' for row in records), records
+AssertionError: [('error', 'Traceback (most recent call last):\n  File "/measurement-source/workbench/tests/system/smoke_scene_commands.py", line 31, in sim\n    endpoint.start()\n  File "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/endpoint.py", line 176, in start\n    raise RuntimeError("sim protocol endpoint failed to start")\nRuntimeError: sim protocol endpoint failed to start\n'), ('error', 'Traceback (most recent call last):\n  File "/measurement-source/workbench/tests/system/smoke_scene_commands.py", line 51, in ui\n    assert ready.wait(10)\nAssertionError\n')]
+
+Traceback (most recent call last):
+  File "/home/hckang/ws/elesim-genesis145-20261029/live-scene-20261030/driver-v2.py", line 48, in <module>
+    if code:raise RuntimeError(stage+" failed; all diagnostics retained")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: dds failed; all diagnostics retained
+FINAL {"complete": false, "error": "dds failed; all diagnostics retained", "preservation": {"count": 46, "missing": [], "changed": []}}

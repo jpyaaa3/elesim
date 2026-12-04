@@ -1,0 +1,58 @@
+schema_version: 1
+models:
+  segmenter:
+    factory: elesim_pilot.reconstruction.providers:DetectorSegmenter
+    options:
+      mask_erode_px: 2
+      depth_component_gap_m: 0.025
+    assets:
+      detector:
+        path: perception/detector.sim_hsv.json
+        sha256: 1f4df221a008a78eeb16fc8457dd6f9bbb709a8f4f14dee6a7d2c301ccfd97e3
+  pose:
+    factory: elesim_pilot.reconstruction.providers:ArmPose
+    assets:
+      arm:
+        path: /opt/elesim/data/models/arm/default.json
+        sha256: fd15586a6a7a65e82fc969ccec578aad9684c7d9b29d481df2d8df59cbd7589f
+      hand_eye:
+        path: /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+        sha256: 4cfba6124c6ab1287932ffc75f057ab2f1f1f3c808ab0b0b2b05a4dbbaf5579d
+  pose_corrections:
+  - factory: elesim_pilot.reconstruction.floor:FloorTilt
+    options:
+      reference_normal:
+      - 0.0
+      - 0.0
+      - 1.0
+  completion:
+    factory: elesim_pilot.reconstruction.adapointr:AdaPoinTrCompletion
+    options:
+      profile: projected55
+      normalization: center-only
+      axis_order: world-z-up
+      seed: 0
+      timeout_s: 120.0
+    assets:
+      source:
+        path: /opt/elesim/data/models/adapointr/pointr-source.tar.gz
+        sha256: ab52d68e84bf79e7d7969a826c93672c2ff4d997b714a571b722bcd5f4be668e
+      config:
+        path: reconstruction/adapointr.projected55.yaml
+        sha256: cdd8616e9abe77013234879f1c15b8aed0764274be274dec3937ebd65479a707
+      weights:
+        path: /opt/elesim/data/models/adapointr/ap_ps55.pth
+        sha256: 66e22112aa43e74cd0716012201ea40bda0492e8163897e6e45102e86cb781b7
+  mesher:
+    factory: elesim_pilot.reconstruction.meshing:PoissonSurface
+    options:
+      depth: 8
+      normal_neighbors: 30
+      normal_radius_m: 0.012
+      remesh_resolution_m: 0.004
+      remesh_max_resolution_m: 0.008
+      min_component_area_m2: 2.5e-05
+      threads: 1
+      timeout_s: 60.0
+      min_generated_neighbors: 8
+      generated_neighbor_radius_m: 0.01

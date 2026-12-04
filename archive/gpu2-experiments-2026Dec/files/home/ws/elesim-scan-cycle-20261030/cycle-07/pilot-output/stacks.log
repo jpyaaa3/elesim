@@ -1,0 +1,437 @@
+Timeout (0:00:01)!
+Thread 0x000072304be00640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/multiview.py", line 214 in __init__
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/reconstruction/live_scan.py", line 182 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305be00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723068c00640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723059600640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305b400640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723073e00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 595 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 590 in heartbeat
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 1225 in heartbeat
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 360 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723079200640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 324 in wait
+  File "/usr/lib/python3.10/queue.py", line 180 in get
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 79 in process_one
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 95 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x00007231d882a740 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 395 in _run
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 418 in main
+  File "/probe/run.py", line 78 in main
+  File "/probe/run.py", line 82 in <module>
+Timeout (0:00:01)!
+Thread 0x000072304be00640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/multiview.py", line 214 in __init__
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/reconstruction/live_scan.py", line 182 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305be00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723068c00640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723059600640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 687 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305b400640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/publisher.py", line 70 in publish
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 620 in publish
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 356 in _process_one
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 326 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723073e00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 595 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 590 in heartbeat
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 1225 in heartbeat
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 360 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723079200640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 324 in wait
+  File "/usr/lib/python3.10/queue.py", line 180 in get
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 79 in process_one
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 95 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x00007231d882a740 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 395 in _run
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 418 in main
+  File "/probe/run.py", line 78 in main
+  File "/probe/run.py", line 82 in <module>
+Timeout (0:00:01)!
+Thread 0x000072304be00640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/robot/arm/iklib/kinematics.py", line 100 in _forward_link_tf
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/perception_bridge/hand_eye.py", line 46 in camera_world_transform
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/partial_cloud.py", line 60 in camera_pose
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/multiview.py", line 210 in __init__
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/reconstruction/live_scan.py", line 182 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305be00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723068c00640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723059600640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305b400640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723073e00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/publisher.py", line 70 in publish
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 696 in publish
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 1299 in send
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 264 in send_trajectory_q
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/reconstruction/live_scan.py", line 335 in tick
+  File "/probe/run.py", line 65 in tick
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 365 in _control_tick
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 360 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723079200640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 324 in wait
+  File "/usr/lib/python3.10/queue.py", line 180 in get
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 79 in process_one
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 95 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x00007231d882a740 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 395 in _run
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 418 in main
+  File "/probe/run.py", line 78 in main
+  File "/probe/run.py", line 82 in <module>
+Timeout (0:00:01)!
+Thread 0x000072304be00640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/multiview.py", line 214 in __init__
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/reconstruction/live_scan.py", line 182 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305be00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723068c00640 (most recent call first):
+  File "/opt/elesim/ros/install/elesim_interfaces/local/lib/python3.10/dist-packages/elesim_interfaces/msg/_encoded_rgbd_frame.py", line 669 in camera_world_origin
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 614 in publish
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 356 in _process_one
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 326 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723059600640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305b400640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723073e00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 595 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 590 in heartbeat
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 1225 in heartbeat
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 360 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723079200640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 324 in wait
+  File "/usr/lib/python3.10/queue.py", line 180 in get
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 79 in process_one
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 95 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x00007231d882a740 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 395 in _run
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 418 in main
+  File "/probe/run.py", line 78 in main
+  File "/probe/run.py", line 82 in <module>
+Timeout (0:00:01)!
+Thread 0x000072304be00640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/robot/arm/iklib/kinematics.py", line 101 in _forward_link_tf
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/perception_bridge/hand_eye.py", line 46 in camera_world_transform
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/partial_cloud.py", line 60 in camera_pose
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/multiview.py", line 210 in __init__
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/reconstruction/live_scan.py", line 182 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305be00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723068c00640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723059600640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305b400640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723073e00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 595 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 590 in heartbeat
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/dds_transport.py", line 1225 in heartbeat
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 360 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723079200640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 324 in wait
+  File "/usr/lib/python3.10/queue.py", line 180 in get
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 79 in process_one
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 95 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x00007231d882a740 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 395 in _run
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 418 in main
+  File "/probe/run.py", line 78 in main
+  File "/probe/run.py", line 82 in <module>
+Timeout (0:00:01)!
+Thread 0x000072304be00640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/multiview.py", line 214 in __init__
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/reconstruction/live_scan.py", line 182 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305be00640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723068c00640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723059600640 (most recent call first):
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 681 in _wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784 in wait_for_ready_callbacks
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 801 in _spin_once_impl
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 812 in spin_once
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/encoded_rgbd.py", line 683 in recv_latest
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 495 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x000072305b400640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 320 in wait
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/vision/rgbd/edge.py", line 323 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723073e00640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 23 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 602 in _send_operator_result
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 591 in _handle_envelope
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 414 in handle_envelope
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/connection.py", line 367 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x0000723079200640 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 324 in wait
+  File "/usr/lib/python3.10/queue.py", line 180 in get
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 79 in process_one
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/simulation_sync.py", line 95 in _run
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x00007231d882a740 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 395 in _run
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 418 in main
+  File "/probe/run.py", line 78 in main
+  File "/probe/run.py", line 82 in <module>

@@ -1,0 +1,67 @@
+time="2026-10-30T11:32:08+09:00" level=warning msg="No services to build"
+time="2026-10-30T11:32:08+09:00" level=warning msg="Found orphan containers ([elesim-merry-genesis145-objgpu2-baseline elesim-merry-genesis145-profile145 elesim-merry-genesis145-final-141-cold elesim-merry-genesis145-final-145-warm elesim-merry-genesis145-final-145-cold3 elesim-merry-genesis145-final-145-cold2 elesim-merry-genesis145-final-145-cold1 elesim-merry-genesis145-image-141-cold elesim-merry-genesis145-image-sim-tests elesim-merry-genesis145-image-versions elesim-merry-genesis145-publish-92eb0cd elesim-merry-genesis145-fk-system elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-30T11:32:08+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-objgpu2-small-obj-first Creating 
+ Container elesim-merry-genesis145-objgpu2-small-obj-first Created 
+/var/lib/elesim/.config/matplotlib is not a writable directory
+Matplotlib created a temporary cache directory at /tmp/matplotlib-e24rpfxf because there was an issue with the default path (/var/lib/elesim/.config/matplotlib); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+[runtime] commanded rates matched to hardware profiles: roll=2.878 rad/s bend=0.288 rad/s
+[runtime] using prebuilt GO2+arm URDF: /opt/elesim/data/models/assemblies/zed-mini/robot.urdf
+[runtime] use_hardware = false
+[runtime] assets prepared in 0.02s
+[runtime] genesis backend requested: gpu
+[runtime] Genesis initialized in 0.29s
+[runtime] Genesis arrays: dynamic
+[runtime] use_go2=true: enabling gravity (0, 0, -9.81)
+[runtime] GO2+arm spawned at (0.0, 0.0, 0.32) fixed=false from /opt/elesim/data/models/assemblies/zed-mini/robot.urdf
+[runtime] robot model loaded in 1.27s
+[runtime] sim target sphere at (0.8, 0.0, 0.2) r=0.025 color=(0.85, 0.15, 0.15, 1.0) collision=true gravity=false
+[runtime] building scene: solver, collision filtering and kernel compilation
+[38;5;226m[Genesis] [02:32:20] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [02:32:22] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[runtime] scene built in 134.94s
+[runtime] GO2 initial leg pose set: stand (12 dofs)
+[go2_pympc] GPU=NVIDIA RTX A6000 device=0 visible_gpus=1 samples=4096 iterations=2 JIT warmup=7.069s
+[go2_pympc] backend=jax_mppi solve_hz=50 torque_hz=100.0 (experimental)
+[runtime] GO2 controller initialized in 7.69s
+[runtime] arm spawn pose | u=(213.0, 180.0, 85.0, 45.0) q=(-0.1420, 0.0000, -0.3316, 0.4712)
+[sim_camera] observer WebRTC source | res=1280x720 pos=(3.5, 0.5, 2.5) lookat=(0.0, 0.0, 0.5)
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.28s
+[sim-camera-worker] ('observer',) Genesis initialized in 0.27s
+[38;5;226m[Genesis] [02:34:52] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:52] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:52] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:52] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:52] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:52] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:52] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.26s
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [02:34:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 1.29s
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 1.45s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[38;5;226m[Genesis] [02:34:53] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 1.44s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+{"kind": "configuration", "dt": 0.01, "substeps": 2, "command": [0.0, 0.0, 0.0], "startup_wall_s": 157.28988550789654, "camera_first_frames_wall_s": 0.5918305777013302, "scene_manifest": "/measure/obj-gpu2-20261030/small-obj/scene.json", "scene_revision": "2c5e307e3f5c246fb368894dfc7a0bb622da215eda21c275baca7b00b6e6b392", "scene_object_count": 1, "physics_scene_import_wall_s": 0.0403521410189569, "timing_clock": "simulation duration; monotonic wall timing", "dds": false, "webrtc": false, "solver_dt": 0.02, "solver_stride": 2, "gait_hz": 2.2, "gait_duty": 0.6, "duration": 0.5, "settle": 2.0, "stop": 2.0, "cycles": 1, "fixed_target": true, "controller": "PyMpcGenesisController", "backend": "jax_mppi", "gpu_samples": 4096, "gpu_iterations": 2, "cameras": true, "diagnostic_trailing_crouch_m": 0.0, "diagnostic_swing_reference_scale": 1.0, "diagnostic_swing_reference_axes": "all", "diagnostic_stance_progress_compensation": null, "diagnostic_coast_during_landing": false, "runtime_stance_reference": true, "runtime_motor_constraints": true, "runtime_trailing_crouch_m": 0.01, "locomotion_config": {"mirror_from_host": false, "mode": "pympc", "stance_time_s": 0.3, "swing_time_s": 0.15, "raibert_kv": 0.05, "nominal_body_height_m": 0.3, "foot_swing_height_m": 0.06, "leg_kp": 80.0, "leg_kv": 4.0, "command_idle_threshold": 0.05, "ground_height_m": 0.0, "foot_radius_m": 0.022, "leg_max_rate_radps": 6.0, "foot_max_step_m": 0.008, "base_vel_blend": 0.0, "gait_hz": 2.2, "gait_duty": 0.6, "z_pos_des_m": 0.3, "mpc_steps_per_gait": 16, "torque_safety_scale": 0.9, "mpc_leg_kv_damping": 1.0, "mpc_ctrl_hz": 200.0, "mpc_solver_backend": "jax_mppi", "mpc_gpu_samples": 4096, "mpc_gpu_iterations": 2, "mpc_gpu_seed": 42, "mpc_command_ramp_s": 0.15, "mpc_command_accel_mps2": 1.2, "mpc_command_yaw_accel_radps2": 3.0, "mpc_stop_dwell_s": 0.2, "mpc_pose_transition_s": 0.35, "mpc_torque_ramp_s": 0.12, "mpc_torque_warmup_s": 0.05, "mpc_ready_pose_s": 0.12, "mpc_ready_kp": 120.0, "mpc_ready_kv": 6.0, "mpc_aux_kp": 15.0, "mpc_aux_kv": 2.0, "mpc_tau_filter_alpha": 0.5, "mpc_force_filter_alpha": 0.7, "mpc_physical_friction": 0.8, "mpc_optimization_friction": 0.55, "mpc_fz_max_n": 180.0, "mpc_joint_armature": 0.01, "mpc_joint_damping": 0.1, "mpc_joint_frictionloss": 0.2, "mpc_foot_placement_scale": 1.35, "mpc_payload_enable": true, "mpc_payload_mass_kg": 0.0, "mpc_pitch_trim_gain_x_forward": 0.0, "mpc_pitch_trim_gain_x_backward": -0.15, "mpc_pitch_trim_gain_z": 0.9, "mpc_pitch_trim_z_ref_m": 0.12, "mpc_pitch_trim_max_rad": 0.05}, "arm_motion": false, "arm_hold_every_step": true, "step_timing_scope": "command+arm_hold+physics+camera_dispatch", "camera_target_hz": [30.0, 30.0]}
+[sim] environment reset | u=(213.0, 180.0, 85.0, 45.0) q=(-0.1420, 0.0000, -0.3316, 0.4712)
+{"kind": "summary", "trial": 0, "samples": 45, "completed": true, "sim_elapsed_s": 4.5, "real_time_factor": 1.8176063933303903, "whole_loop_step_ms": 5.50174121124049, "warmup_wall_s": 1.116640327963978, "steady_wall_s": 1.3591432170942426, "warmup_sim_s": 2.0, "steady_sim_s": 2.5, "whole_loop_scope": "includes diagnostic state reads and JSON writes; excludes scene startup/reset", "commanded_progress_ok": true, "cycle_stops": [{"cycle": 1, "completed": true, "last_t": 4.4, "last_stage": "stand", "stand_after_s": 0.0}], "wall_s": 2.4757835450582206, "displacement": [0.00017233844846487045, 3.2129210012499243e-06, -0.0002872049808502197], "rendered_fps": {"hand_eye_preview": 27.46605216588145, "observer": 27.46605216588145}, "capture_to_observation_ms_p95": {"hand_eye_preview": 16.34190082550049, "observer": 16.538846492767334}, "solve_ms_p50_p95": null, "step_ms_p50_p95": [5.078024929389358, 7.483023800887164], "moving_step_ms_p50_p95": [4.998409654945135, 7.777703693136572], "section_ms_mean_p50_p95": {"command": [0.014525368395778868, 0.013494864106178284, 0.02425701823085545], "arm": [1.7882348338349, 1.6974122263491154, 2.5466556428000318], "physics": [3.42758615501225, 3.226569388061762, 4.878299310803413]}, "max_abs_roll_pitch": [1.3746155936423018e-05, 0.011655586662641548], "last": {"kind": "sample", "trial": 0, "t": 4.4, "position": [-0.008284027688205242, 3.670922160381451e-05, 0.30317121744155884], "rpy": [-1.3286713961854386e-05, -0.001555393712224351, 4.1890642847551975e-06], "fallen": false, "pose_stage": "stand", "base_twist": null, "faulted": false, "fault_reason": "", "model_mass_kg": 0.0, "model_inertia_trace": 0.0, "feet": [[0.18281148374080658, 0.18947762250900269, 0.022911986336112022], [0.18280699849128723, -0.18940873444080353, 0.022911861538887024], [-0.27721381187438965, 0.18208900094032288, 0.02259766310453415], [-0.27721428871154785, -0.18202045559883118, 0.022597521543502808]], "contact_gate": {"time": 0.0, "blocked": true, "confirmed": [false, false, false, false], "search": [false, false, false, false], "load": [0.0, 0.0, 0.0, 0.0], "missing_age": [0.0, 0.0, 0.0, 0.0], "normal_forces": [44.93192672729492, 44.921241760253906, 32.29895782470703, 32.285614013671875], "observed_normal": [0.0, 0.0, 0.0, 0.0], "observed_heights": [0.0, 0.0, 0.0, 0.0], "contact_age": [0.0, 0.0, 0.0, 0.0], "swing_progress": [0.0, 0.0, 0.0, 0.0]}}}

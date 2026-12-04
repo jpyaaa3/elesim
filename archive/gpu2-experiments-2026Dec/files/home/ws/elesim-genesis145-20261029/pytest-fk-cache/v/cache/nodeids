@@ -1,0 +1,11 @@
+[
+  "workbench/tests/system/test_arm_ghost_fk.py::test_fk_matches_pilot_for_every_arm_link_and_nonidentity_base",
+  "workbench/tests/tools/quality/test_check.py::QualityMatrixTests::test_each_deployment_gets_only_its_own_source_root",
+  "workbench/tests/tools/quality/test_check.py::QualityMatrixTests::test_explicit_names_preserve_requested_order",
+  "workbench/tests/tools/quality/test_check.py::QualityMatrixTests::test_extended_matrix_includes_the_quality_gate_itself",
+  "workbench/tests/tools/quality/test_check.py::QualityMatrixTests::test_outer_python_path_cannot_grant_a_sibling_role",
+  "workbench/tests/tools/quality/test_check.py::QualityMatrixTests::test_python_path_prepends_matrix_and_deduplicates",
+  "workbench/tests/tools/quality/test_check.py::QualityMatrixTests::test_required_matrix_has_every_deployment_and_topology",
+  "workbench/tests/tools/quality/test_check.py::QualityMatrixTests::test_research_gates_declare_their_sim_dependency",
+  "workbench/tests/tools/quality/test_check.py::QualityMatrixTests::test_unknown_check_is_rejected"
+]

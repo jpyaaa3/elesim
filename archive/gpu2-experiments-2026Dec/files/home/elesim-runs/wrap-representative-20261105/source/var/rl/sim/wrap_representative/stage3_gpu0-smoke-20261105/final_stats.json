@@ -1,0 +1,8 @@
+{
+  "episodes": 1767.0,
+  "success_rate": 0.0050933786078098476,
+  "failure/collision": 0.26881720430107525,
+  "failure/topple": 0.19241652518392757,
+  "failure/retention": 0.5444255800792304,
+  "failure/timeout": 0.0
+}

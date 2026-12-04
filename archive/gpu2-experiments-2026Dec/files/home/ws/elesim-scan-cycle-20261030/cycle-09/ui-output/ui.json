@@ -1,0 +1,88 @@
+{
+  "complete": false,
+  "stage": "multi-view scan",
+  "started": 1793421347.6233337,
+  "scope": "installed UI backend; real DDS and decoded WebRTC; no native window automation",
+  "sibling_imports_absent": true,
+  "timeline": [
+    {
+      "event": "discovery and initial build",
+      "time": 1793421389.3758488
+    },
+    {
+      "event": "demo initial view",
+      "time": 1793421391.400803
+    },
+    {
+      "event": "steady simulation feedback",
+      "time": 1793421392.542756
+    },
+    {
+      "event": "torque_on",
+      "time": 1793421392.5786827
+    },
+    {
+      "event": "torque_on",
+      "time": 1793421394.1235614
+    },
+    {
+      "event": "Sim torque feedback",
+      "time": 1793421394.251283
+    },
+    {
+      "event": "send_claw_command",
+      "time": 1793421394.2888074
+    },
+    {
+      "event": "scan prerequisites",
+      "time": 1793421394.290463
+    },
+    {
+      "event": "start_object_scan",
+      "time": 1793421394.3353958
+    }
+  ],
+  "before": {
+    "observer": {
+      "file": "before-scan-observer.png",
+      "version": 73,
+      "width": 1280,
+      "height": 720
+    },
+    "hand_eye_preview": {
+      "file": "before-scan-hand_eye_preview.png",
+      "version": 73,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "host_before_scan": {
+    "connected": true,
+    "torque_enabled": true,
+    "claw_closed": false,
+    "rx_age_s": 0.014893769286572933,
+    "sim_step_count": 790,
+    "sim_realtime_factor": 0.9993229620834408,
+    "reply_ok": true,
+    "reply_reason": "torque_on"
+  },
+  "error": "",
+  "traceback": "Traceback (most recent call last):\n  File \"/probe/run.py\", line 149, in main\n    wait('multi-view scan', lambda:service.object_scan.get('phase') in ('completed','failed','cancelled'), 620.)\n  File \"/probe/run.py\", line 82, in wait\n    time.sleep(.02)\nKeyboardInterrupt\n",
+  "finished": 1793421737.363489,
+  "video": {
+    "complete": true,
+    "error": "",
+    "fps": 10,
+    "files": {
+      "hand_eye_preview": "hand_eye_preview.mp4",
+      "observer": "observer.mp4"
+    },
+    "frames": {
+      "hand_eye_preview": 3480,
+      "observer": 3480
+    },
+    "started": 1793421389.3890889,
+    "duration_s": 347.97603551577777,
+    "clock": "actual wall time; original decoder frames, no speed change"
+  }
+}

@@ -1,0 +1,444 @@
+<?xml version="1.0"?>
+<robot name="Robot">
+  <link name="plate">
+    <inertial>
+      <origin xyz="-0.373837121 4.39164e-05 0.018880287" rpy="0 0 0" />
+      <mass value="4.5" />
+      <inertia ixx="0.014316232" ixy="6.854904e-06" ixz="0.0151871935" iyy="0.120351505" iyz="2.233923e-06" izz="0.122406591" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/plate/plate_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/plate/plate_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="housing">
+    <inertial>
+      <origin xyz="-0.100325927 0 0.0755201876" rpy="0 0 0" />
+      <mass value="1.1032274" />
+      <inertia ixx="0.00339089272" ixy="0" ixz="1.51526162e-05" iyy="0.00587925113" iyz="-0" izz="0.00493567542" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/housing/housing_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/housing/housing_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="wedge">
+    <inertial>
+      <origin xyz="0.0160408036 0 0" rpy="0 0 0" />
+      <mass value="0.061290411" />
+      <inertia ixx="6.9785295e-05" ixy="-0" ixz="-0" iyy="3.61457005e-05" iyz="-0" izz="4.54658961e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/wedge/wedge_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/wedge/wedge_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node0">
+    <inertial>
+      <origin xyz="0.025 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.13434726e-05" ixy="-1.36361586e-21" ixz="1.36361586e-21" iyy="4.44366529e-05" iyz="-0" izz="7.17514159e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node1">
+    <inertial>
+      <origin xyz="0.025 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.13434726e-05" ixy="-1.36361586e-21" ixz="1.36361586e-21" iyy="4.44366529e-05" iyz="-0" izz="7.17514159e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node2">
+    <inertial>
+      <origin xyz="0.025 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.13434726e-05" ixy="-1.36361586e-21" ixz="1.36361586e-21" iyy="4.44366529e-05" iyz="-0" izz="7.17514159e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node3">
+    <inertial>
+      <origin xyz="0.025 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.13434726e-05" ixy="-1.36361586e-21" ixz="1.36361586e-21" iyy="4.44366529e-05" iyz="-0" izz="7.17514159e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node4">
+    <inertial>
+      <origin xyz="0.025 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.13434726e-05" ixy="-1.36361586e-21" ixz="1.36361586e-21" iyy="4.44366529e-05" iyz="-0" izz="7.17514159e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node5">
+    <inertial>
+      <origin xyz="0.025 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.13434726e-05" ixy="-1.36361586e-21" ixz="1.36361586e-21" iyy="4.44366529e-05" iyz="-0" izz="7.17514159e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node6">
+    <inertial>
+      <origin xyz="0.025 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.13434726e-05" ixy="-1.36361586e-21" ixz="1.36361586e-21" iyy="4.44366529e-05" iyz="-0" izz="7.17514159e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node7">
+    <inertial>
+      <origin xyz="0.025 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.13434726e-05" ixy="-1.36361586e-21" ixz="1.36361586e-21" iyy="4.44366529e-05" iyz="-0" izz="7.17514159e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node8">
+    <inertial>
+      <origin xyz="0.025 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.13434726e-05" ixy="-1.36361586e-21" ixz="1.36361586e-21" iyy="4.44366529e-05" iyz="-0" izz="7.17514159e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node/node_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="node9">
+    <inertial>
+      <origin xyz="0.027721446 0 0" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="9.44610165e-05" ixy="-0" ixz="2.37728971e-21" iyy="5.06706124e-05" iyz="-0" izz="7.48678315e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node_end/node_end_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/node_end/node_end_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="gripper_base">
+    <inertial>
+      <origin xyz="0.007382233 -0 -0.016172105" rpy="0 0 0" />
+      <mass value="0.0919356164" />
+      <inertia ixx="8.51496721e-05" ixy="-1.0208394e-21" ixz="1.47357286e-06" iyy="3.31075601e-05" iyz="2.23633159e-21" izz="0.000101183915" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/gripper_base/gripper_base_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/gripper_base/gripper_base_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="gripper_claw_left">
+    <inertial>
+      <origin xyz="0 -0.0304307 0.0065" rpy="0 0 0" />
+      <mass value="0.0306452055" />
+      <inertia ixx="1.12609986e-05" ixy="-5.56535072e-22" ixz="2.04420265e-22" iyy="6.43220347e-06" iyz="-7.55247284e-22" izz="1.71012011e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/gripper_claw_left/gripper_claw_left_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/gripper_claw_left/gripper_claw_left_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="gripper_claw_right">
+    <inertial>
+      <origin xyz="0 -0.0304307 -0.0065" rpy="0 0 0" />
+      <mass value="0.0306452055" />
+      <inertia ixx="1.12609986e-05" ixy="-5.56535072e-22" ixz="-7.85457175e-23" iyy="6.43220347e-06" iyz="-0" izz="1.71012011e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/gripper_claw_right/gripper_claw_right_mesh.obj" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/gripper_claw_right/gripper_claw_right_mesh.obj" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="camera">
+    <inertial>
+      <origin xyz="-0.00225 0.015125 1.2e-05" rpy="0 0 0" />
+      <mass value="0.0629" />
+      <inertia ixx="8.5119e-06" ixy="0" ixz="0" iyy="8.58788e-05" iyz="0" izz="8.69598e-05" />
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="assets/camera/camera_mesh.obj" />
+      </geometry>
+    </visual>
+  </link>
+  <joint name="j_plate_housing" type="prismatic">
+    <parent link="plate" />
+    <child link="housing" />
+    <origin xyz="0 0 0" rpy="0 0 0" />
+    <axis xyz="1 0 0" />
+    <limit lower="-0.13" upper="0" effort="200" velocity="3" />
+    <dynamics damping="5" friction="1" />
+  </joint>
+  <joint name="j_housing_wedge" type="revolute">
+    <parent link="housing" />
+    <child link="wedge" />
+    <origin xyz="0 0 0.103" rpy="0 0 0" />
+    <axis xyz="1 0 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_wedge_node0" type="revolute">
+    <parent link="wedge" />
+    <child link="node0" />
+    <origin xyz="0.041 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node0_node1" type="revolute">
+    <parent link="node0" />
+    <child link="node1" />
+    <origin xyz="0.05 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node1_node2" type="revolute">
+    <parent link="node1" />
+    <child link="node2" />
+    <origin xyz="0.05 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node2_node3" type="revolute">
+    <parent link="node2" />
+    <child link="node3" />
+    <origin xyz="0.05 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node3_node4" type="revolute">
+    <parent link="node3" />
+    <child link="node4" />
+    <origin xyz="0.05 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node4_node5" type="revolute">
+    <parent link="node4" />
+    <child link="node5" />
+    <origin xyz="0.05 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node5_node6" type="revolute">
+    <parent link="node5" />
+    <child link="node6" />
+    <origin xyz="0.05 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node6_node7" type="revolute">
+    <parent link="node6" />
+    <child link="node7" />
+    <origin xyz="0.05 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node7_node8" type="revolute">
+    <parent link="node7" />
+    <child link="node8" />
+    <origin xyz="0.05 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node8_node9" type="revolute">
+    <parent link="node8" />
+    <child link="node9" />
+    <origin xyz="0.05 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0" effort="200" velocity="3" />
+    <dynamics damping="0.12" friction="0.06" />
+  </joint>
+  <joint name="j_node9_gripper_base" type="fixed">
+    <parent link="node9" />
+    <child link="gripper_base" />
+    <origin xyz="0.05 -0.012 0" rpy="0 -1.57079633 0" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="j_gripper_base_claw_left" type="prismatic">
+    <parent link="gripper_base" />
+    <child link="gripper_claw_left" />
+    <origin xyz="0.01046 -0.02587 -0.019" rpy="1.57079633 0 0" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.02" upper="0" effort="200" velocity="3" />
+    <dynamics damping="5" friction="1" />
+  </joint>
+  <joint name="j_gripper_base_claw_right" type="prismatic">
+    <parent link="gripper_base" />
+    <child link="gripper_claw_right" />
+    <origin xyz="0.01046 0.02587 -0.019" rpy="1.57079633 0 0" />
+    <axis xyz="0 0 1" />
+    <limit lower="0" upper="0.02" effort="200" velocity="3" />
+    <dynamics damping="5" friction="1" />
+  </joint>
+  <joint name="j_gripper_base_camera" type="fixed">
+    <parent link="gripper_base" />
+    <child link="camera" />
+    <origin xyz="-0.042062 -0.00632 -0.005021" rpy="-1.57079633 -2.22044605e-16 1.57079633" />
+    <axis xyz="0 0 -1" />
+  </joint>
+</robot>

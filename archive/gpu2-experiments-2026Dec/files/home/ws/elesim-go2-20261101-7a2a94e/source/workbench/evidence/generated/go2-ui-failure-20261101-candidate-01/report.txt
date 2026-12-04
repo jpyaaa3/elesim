@@ -1,0 +1,5 @@
+walking-core: INCOMPLETE
+complete=False accepted=False
+scope={"clock": "simulation", "physics": true, "mppi": true, "dds": false, "webrtc": false, "cameras": false, "arm": "hold", "hardware": false}
+timings={"cleanup_s": 5.970709025859833e-06, "collect_s": 0.0002527628093957901, "total_wall_s": 0.08779555931687355}
+FileNotFoundError: [Errno 2] No such file or directory: '/home/hckang/ws/elesim-go2-20261101-7a2a94e/inputs/config.yaml'

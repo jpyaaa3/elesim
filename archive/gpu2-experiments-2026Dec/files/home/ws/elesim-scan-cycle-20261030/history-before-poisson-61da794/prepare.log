@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/hckang/ws/elesim-scan-cycle-20261030/prepare_install.py", line 132, in host_build
+    raise RuntimeError('build failed; see build.log')
+RuntimeError: build failed; see build.log
+{"complete": false, "stage": "build", "started": 1793529079.1724725, "source_revision": "aa4343aafda4adcdeda8f44a29479f2047fd675a", "install_uuid": "6c83e40f-8d1e-48b5-83c3-286cc8d7f50b", "project": "elesim-sandy", "images": {"pilot": "elesim/pilot:sandy-leopard", "sim": "elesim/sim:sandy-jellyfish", "ui": "elesim/ui:sandy-ferret", "tools": "elesim/tools:sandy-elk"}, "compose": ["/home/hckang/ws/elesim-scan-cycle-20261030/install/bin/elesim-compose", "--profile", "tools", "-f", "/home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.yaml"], "error": "build failed; see build.log", "preservation": {"before": 214, "after": 215, "missing": [], "changed": []}}

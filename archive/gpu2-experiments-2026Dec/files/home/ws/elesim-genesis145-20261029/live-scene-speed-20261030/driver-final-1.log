@@ -1,0 +1,21 @@
+START scene-speed-f1-tests empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-scene-speed-f1-tests
+DONE scene-speed-f1-tests exit 0 wall_s 12.99899411201477 
+....................................ss..................                 [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.10/dist-packages/xacro/__init__.py:115
+  /usr/local/lib/python3.10/dist-packages/xacro/__init__.py:115: DeprecationWarning: private variables, such as '_ConstructUnits__ConstructUnitsValue', will be normal attributes in 3.11
+    __ConstructUnitsValue = collections.namedtuple('__ConstructUnitsValue', ['tag', 'conversion_constant'])
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+54 passed, 2 skipped, 1 warning in 8.72s
+START scene-speed-f1-gpu empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-scene-speed-f1-gpu
+DONE scene-speed-f1-gpu exit 0 wall_s 63.01702145393938 
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-scene] scene ready: revision=empty objects=0 physics=1.77s camera_wait=0.24s total=2.01s
+SCENE_RUNTIME {"command": "clear_scene", "ok": true, "total_s": 2.0149895190261304, "reason": "scene ready: revision=empty objects=0 physics=1.77s camera_wait=0.24s total=2.01s", "revision": null, "paused": true, "epoch": 7, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true, "physics_s": 1.7678552567958832, "camera_rebuild_s": 0.5881412010639906, "cameras_s": 0.2422303082421422}
+FINAL {"complete": true, "error": null, "preservation": {"count": 58, "missing": [], "changed": []}}

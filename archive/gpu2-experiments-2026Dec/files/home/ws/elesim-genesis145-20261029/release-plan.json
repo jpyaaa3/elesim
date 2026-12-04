@@ -1,0 +1,8 @@
+{
+  "revision": "92eb0cd636f87df4918786a32cc3b63a3b487548",
+  "original_sha256": "20257d0d6762a5b1c52f304ab457a3f241824524d2a3bb3511020307970bdfe3",
+  "task_script_sha256": "e899408a0a204415e62a343531aa1a72035e2da66099f546d66c156eadd8d891",
+  "collector_removed": 1,
+  "publication_container_preserved": true,
+  "normal_containers_preserved": true
+}

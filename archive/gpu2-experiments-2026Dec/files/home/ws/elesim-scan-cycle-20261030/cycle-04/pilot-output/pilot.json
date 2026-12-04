@@ -1,0 +1,208 @@
+{
+  "sibling_imports_absent": true,
+  "errors": [
+    {
+      "at": 1793368617.782212,
+      "error": "fresh Sim joint measurements with source timestamps required (<=500 ms)",
+      "phase": "loading_models",
+      "feedback_age_s": 0.8182320292107761,
+      "source_wall": 1793368616.5232284
+    }
+  ],
+  "started": 1793368615.2703786,
+  "events": [
+    {
+      "at": 1793368615.2796357,
+      "kind": "telemetry",
+      "source_mono": 4090102.375443306,
+      "source_wall": 1793368615.2666922,
+      "step": 29695
+    },
+    {
+      "at": 1793368615.3340456,
+      "kind": "telemetry",
+      "source_mono": 4090102.431534094,
+      "source_wall": 1793368615.322783,
+      "step": 29700
+    },
+    {
+      "at": 1793368615.4358447,
+      "kind": "telemetry",
+      "source_mono": 4090102.475856613,
+      "source_wall": 1793368615.3671057,
+      "step": 29705
+    },
+    {
+      "at": 1793368615.4914382,
+      "kind": "telemetry",
+      "source_mono": 4090102.525138819,
+      "source_wall": 1793368615.4163878,
+      "step": 29710
+    },
+    {
+      "at": 1793368615.5211723,
+      "kind": "telemetry",
+      "source_mono": 4090102.57672094,
+      "source_wall": 1793368615.4679701,
+      "step": 29715
+    },
+    {
+      "at": 1793368615.5573993,
+      "kind": "telemetry",
+      "source_mono": 4090102.624679536,
+      "source_wall": 1793368615.5159287,
+      "step": 29720
+    },
+    {
+      "at": 1793368615.586759,
+      "kind": "telemetry",
+      "source_mono": 4090102.67535261,
+      "source_wall": 1793368615.5666018,
+      "step": 29725
+    },
+    {
+      "at": 1793368615.6494114,
+      "kind": "telemetry",
+      "source_mono": 4090102.725195994,
+      "source_wall": 1793368615.6164453,
+      "step": 29730
+    },
+    {
+      "at": 1793368615.7174313,
+      "kind": "telemetry",
+      "source_mono": 4090102.777402883,
+      "source_wall": 1793368615.6686518,
+      "step": 29735
+    },
+    {
+      "at": 1793368615.750989,
+      "kind": "telemetry",
+      "source_mono": 4090102.828695515,
+      "source_wall": 1793368615.7199445,
+      "step": 29740
+    },
+    {
+      "at": 1793368615.825783,
+      "kind": "telemetry",
+      "source_mono": 4090102.87959226,
+      "source_wall": 1793368615.7708414,
+      "step": 29745
+    },
+    {
+      "at": 1793368615.887634,
+      "kind": "telemetry",
+      "source_mono": 4090102.924986259,
+      "source_wall": 1793368615.8162353,
+      "step": 29750
+    },
+    {
+      "at": 1793368615.9235613,
+      "kind": "telemetry",
+      "source_mono": 4090102.977850483,
+      "source_wall": 1793368615.8690996,
+      "step": 29755
+    },
+    {
+      "at": 1793368615.9336,
+      "kind": "telemetry",
+      "source_mono": 4090103.02484764,
+      "source_wall": 1793368615.9160967,
+      "step": 29760
+    },
+    {
+      "at": 1793368615.978897,
+      "kind": "telemetry",
+      "source_mono": 4090103.074776656,
+      "source_wall": 1793368615.9660258,
+      "step": 29765
+    },
+    {
+      "at": 1793368616.0755172,
+      "kind": "telemetry",
+      "source_mono": 4090103.126294307,
+      "source_wall": 1793368616.0175433,
+      "step": 29770
+    },
+    {
+      "at": 1793368616.105763,
+      "kind": "telemetry",
+      "source_mono": 4090103.177199244,
+      "source_wall": 1793368616.0684483,
+      "step": 29775
+    },
+    {
+      "at": 1793368616.172865,
+      "kind": "telemetry",
+      "source_mono": 4090103.2288245,
+      "source_wall": 1793368616.1200738,
+      "step": 29780
+    },
+    {
+      "at": 1793368616.2132106,
+      "kind": "telemetry",
+      "source_mono": 4090103.274927396,
+      "source_wall": 1793368616.1661766,
+      "step": 29785
+    },
+    {
+      "at": 1793368616.2375126,
+      "kind": "telemetry",
+      "source_mono": 4090103.326569267,
+      "source_wall": 1793368616.2178183,
+      "step": 29790
+    },
+    {
+      "at": 1793368616.3534489,
+      "kind": "telemetry",
+      "source_mono": 4090103.37470017,
+      "source_wall": 1793368616.2659492,
+      "step": 29795
+    },
+    {
+      "at": 1793368616.3753529,
+      "kind": "telemetry",
+      "source_mono": 4090103.426946453,
+      "source_wall": 1793368616.3181953,
+      "step": 29800
+    },
+    {
+      "at": 1793368616.4333625,
+      "kind": "telemetry",
+      "source_mono": 4090103.475128696,
+      "source_wall": 1793368616.3663778,
+      "step": 29805
+    },
+    {
+      "at": 1793368616.4486368,
+      "kind": "telemetry",
+      "source_mono": 4090103.531232184,
+      "source_wall": 1793368616.422481,
+      "step": 29810
+    },
+    {
+      "at": 1793368616.4901223,
+      "kind": "telemetry",
+      "source_mono": 4090103.59003134,
+      "source_wall": 1793368616.4812803,
+      "step": 29815
+    },
+    {
+      "at": 1793368616.963997,
+      "kind": "telemetry",
+      "source_mono": 4090103.631979291,
+      "source_wall": 1793368616.5232284,
+      "step": 29820
+    }
+  ],
+  "finished": 1793368617.8693745,
+  "status": {
+    "phase": "failed",
+    "active": false,
+    "job_id": "c7c430a2a45541ec93ca18662c150802",
+    "reason": "fresh Sim joint measurements with source timestamps required (<=500 ms)",
+    "blocked_reason": "fresh Sim joint measurements with source timestamps required (<=500 ms)",
+    "can_start": false,
+    "geometry_complete_claimed": false,
+    "stage": "loading_models"
+  }
+}

@@ -1,0 +1,22 @@
+# One common policy for document-guided representative CAD candidates.
+# Generate the split first with `python -m elesim_sim.rl.goal_dataset`.
+schema_version: 1
+runtime:
+  backend: gpu
+  torch_device: cuda
+  n_envs: 256
+  seed: 20261105
+curriculum:
+  stage: 3
+  stages:
+    3:
+      approach_shaping: true
+start_pose:
+  hugmap:
+    dataset_path: local/rl-retrain/representative-split.json
+    partition: train
+    min_bend_deg: 0.0
+train:
+  experiment_name: wrap_representative
+  max_iterations: 1500
+  save_interval: 50

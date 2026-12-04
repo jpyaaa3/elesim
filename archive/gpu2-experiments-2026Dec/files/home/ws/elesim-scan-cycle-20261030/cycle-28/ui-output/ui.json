@@ -1,0 +1,117 @@
+{
+  "complete": false,
+  "stage": "find View budget##vs-views",
+  "started": 1793531015.7946413,
+  "scope": "production ControlPanel.run; XTest input; full native window X11 capture; actual DDS/WebRTC/Genesis",
+  "source_fixture": "visible overlay; no backstage object hiding",
+  "timeline": [
+    {
+      "event": "native window ready",
+      "time": 1793531016.9993823
+    },
+    {
+      "event": "two live cameras",
+      "time": 1793531018.4363418
+    },
+    {
+      "event": "find Manual",
+      "time": 1793531021.7640893
+    },
+    {
+      "event": "manual tab",
+      "time": 1793531022.6645012
+    },
+    {
+      "event": "find ##hardware_torque_switch",
+      "time": 1793531022.6715317
+    },
+    {
+      "event": "torque feedback",
+      "time": 1793531023.5251455
+    },
+    {
+      "event": "find Visual Servoing",
+      "time": 1793531023.5263457
+    },
+    {
+      "event": "visual servoing tab",
+      "time": 1793531024.370885
+    },
+    {
+      "event": "find ##vs-step-1",
+      "time": 1793531024.3815708
+    },
+    {
+      "event": "scan preflight",
+      "time": 1793531025.3143446
+    }
+  ],
+  "clicks": [
+    {
+      "label": "Manual",
+      "time": 1793531022.1702917,
+      "x": 144.0,
+      "y": 60.0
+    },
+    {
+      "label": "##hardware_torque_switch",
+      "time": 1793531023.0735924,
+      "x": 133.0,
+      "y": 176.0
+    },
+    {
+      "label": "Visual Servoing",
+      "time": 1793531023.9194667,
+      "x": 65.0,
+      "y": 60.0
+    },
+    {
+      "label": "##vs-step-1",
+      "time": 1793531024.7866912,
+      "x": 366.0,
+      "y": 135.0
+    }
+  ],
+  "ui_renderer": {
+    "renderer": "llvmpipe (LLVM 15.0.7, 256 bits)",
+    "vendor": "Mesa"
+  },
+  "recording_started": 1793531018.438626,
+  "readiness": {
+    "pilot_client": true,
+    "sim_id": "scan-sim-28",
+    "scene_rebuild": true,
+    "status_received": true,
+    "streams": [
+      "observer",
+      "hand_eye_preview"
+    ],
+    "camera_source": "sim",
+    "scan": "idle"
+  },
+  "error": "find View budget##vs-views",
+  "traceback": "Traceback (most recent call last):\n  File \"/probe/window.py\", line 163, in automate\n    self.click('View budget##vs-views',control=True)\n  File \"/probe/window.py\", line 72, in click\n    self.wait('find '+label,lambda:self.widget(label) is not None,15.)\n  File \"/probe/window.py\", line 62, in wait\n    raise TimeoutError(label)\nTimeoutError: find View budget##vs-views\n",
+  "finished": 1793531040.3684652,
+  "video": {
+    "complete": true,
+    "file": "window.mp4",
+    "clock": "actual X11 desktop wall time; no speed change",
+    "metadata": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "30/1",
+          "nb_frames": "667"
+        }
+      ],
+      "format": {
+        "duration": "22.234000"
+      }
+    },
+    "exit_code": 0
+  },
+  "rendered_ui_frames": 361
+}

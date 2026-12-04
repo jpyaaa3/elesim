@@ -1,0 +1,94 @@
+time="2026-10-29T18:52:25+09:00" level=warning msg="No services to build"
+time="2026-10-29T18:52:25+09:00" level=warning msg="Found orphan containers ([elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-29T18:52:25+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-baseline-tests Creating 
+ Container elesim-merry-genesis145-baseline-tests Created 
+
+==================================== ERRORS ====================================
+_____ ERROR collecting workbench/tests/apps/sim/rl/test_best_checkpoint.py _____
+ImportError while importing test module '/source/workbench/tests/apps/sim/rl/test_best_checkpoint.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.10/importlib/__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+workbench/tests/apps/sim/rl/test_best_checkpoint.py:14: in <module>
+    from elesim_sim.rl.train import _install_best_checkpoint
+payload/runtime/docker/sim/app/elesim_sim/rl/train.py:28: in <module>
+    from .envs.wrap_env import WrapGraspEnv
+payload/runtime/docker/sim/app/elesim_sim/rl/envs/wrap_env.py:34: in <module>
+    from tensordict import TensorDict
+E   ModuleNotFoundError: No module named 'tensordict'
+____ ERROR collecting workbench/tests/apps/sim/rl/test_observation_delay.py ____
+ImportError while importing test module '/source/workbench/tests/apps/sim/rl/test_observation_delay.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.10/importlib/__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+workbench/tests/apps/sim/rl/test_observation_delay.py:7: in <module>
+    from elesim_sim.rl.envs.observations import ObservationBuilder
+payload/runtime/docker/sim/app/elesim_sim/rl/envs/observations.py:13: in <module>
+    from tensordict import TensorDict
+E   ModuleNotFoundError: No module named 'tensordict'
+____ ERROR collecting workbench/tests/apps/sim/rl/test_render_condition.py _____
+ImportError while importing test module '/source/workbench/tests/apps/sim/rl/test_render_condition.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.10/importlib/__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+workbench/tests/apps/sim/rl/test_render_condition.py:17: in <module>
+    from elesim_sim.rl.eval import _record_episode
+payload/runtime/docker/sim/app/elesim_sim/rl/eval.py:38: in <module>
+    from .envs.wrap_env import WrapGraspEnv
+payload/runtime/docker/sim/app/elesim_sim/rl/envs/wrap_env.py:34: in <module>
+    from tensordict import TensorDict
+E   ModuleNotFoundError: No module named 'tensordict'
+____ ERROR collecting workbench/tests/apps/sim/rl/test_solver_divergence.py ____
+ImportError while importing test module '/source/workbench/tests/apps/sim/rl/test_solver_divergence.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.10/importlib/__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+workbench/tests/apps/sim/rl/test_solver_divergence.py:20: in <module>
+    from elesim_sim.rl.envs.wrap_env import WrapGraspEnv
+payload/runtime/docker/sim/app/elesim_sim/rl/envs/wrap_env.py:34: in <module>
+    from tensordict import TensorDict
+E   ModuleNotFoundError: No module named 'tensordict'
+________ ERROR collecting workbench/tests/apps/sim/rl/test_supervise.py ________
+ImportError while importing test module '/source/workbench/tests/apps/sim/rl/test_supervise.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.10/importlib/__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+workbench/tests/apps/sim/rl/test_supervise.py:17: in <module>
+    from elesim_sim.rl.train import create_run_dir, resolve_checkpoint, resolve_run_dir
+payload/runtime/docker/sim/app/elesim_sim/rl/train.py:28: in <module>
+    from .envs.wrap_env import WrapGraspEnv
+payload/runtime/docker/sim/app/elesim_sim/rl/envs/wrap_env.py:34: in <module>
+    from tensordict import TensorDict
+E   ModuleNotFoundError: No module named 'tensordict'
+=============================== warnings summary ===============================
+../usr/local/lib/python3.10/dist-packages/torch/jit/_script.py:1488
+../usr/local/lib/python3.10/dist-packages/torch/jit/_script.py:1488
+../usr/local/lib/python3.10/dist-packages/torch/jit/_script.py:1488
+../usr/local/lib/python3.10/dist-packages/torch/jit/_script.py:1488
+../usr/local/lib/python3.10/dist-packages/torch/jit/_script.py:1488
+../usr/local/lib/python3.10/dist-packages/torch/jit/_script.py:1488
+../usr/local/lib/python3.10/dist-packages/torch/jit/_script.py:1488
+../usr/local/lib/python3.10/dist-packages/torch/jit/_script.py:1488
+  /usr/local/lib/python3.10/dist-packages/torch/jit/_script.py:1488: DeprecationWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+../usr/local/lib/python3.10/dist-packages/xacro/__init__.py:115
+  /usr/local/lib/python3.10/dist-packages/xacro/__init__.py:115: DeprecationWarning: private variables, such as '_ConstructUnits__ConstructUnitsValue', will be normal attributes in 3.11
+    __ConstructUnitsValue = collections.namedtuple('__ConstructUnitsValue', ['tag', 'conversion_constant'])
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+ERROR workbench/tests/apps/sim/rl/test_best_checkpoint.py
+ERROR workbench/tests/apps/sim/rl/test_observation_delay.py
+ERROR workbench/tests/apps/sim/rl/test_render_condition.py
+ERROR workbench/tests/apps/sim/rl/test_solver_divergence.py
+ERROR workbench/tests/apps/sim/rl/test_supervise.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 5 errors during collection !!!!!!!!!!!!!!!!!!!!
+9 warnings, 5 errors in 12.50s
+

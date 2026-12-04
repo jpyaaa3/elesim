@@ -1,0 +1,5 @@
+walking-core: INCOMPLETE
+complete=False accepted=False
+scope={"clock": "simulation", "physics": true, "mppi": true, "dds": false, "webrtc": false, "cameras": false, "arm": "hold", "hardware": false}
+timings={"preflight_s": 3.8023864002898335, "run_s": 13.28025789000094, "cleanup_s": 2.8406763644888997, "collect_s": 0.00248073972761631, "total_wall_s": 19.92609636671841}
+FileNotFoundError: [Errno 2] No such file or directory: '/home/hckang/ws/elesim-go2-20261101-7a2a94e/source/workbench/evidence/generated/go2-ui-failure-20261101-baseline-02/work/probe/walking.jsonl'

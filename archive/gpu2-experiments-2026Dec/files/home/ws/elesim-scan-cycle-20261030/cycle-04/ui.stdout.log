@@ -1,0 +1,284 @@
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=False, pilot_online=False, pending_count=0, last_error='', last_snapshot_age_s=inf) sim_error=  streams= ()
+[dds-discovery] state=discovered endpoint=scan-ui-04-operator role=ui boot=ca0044cac1794c859f206fe131263c93[dds-discovery] state=discovered endpoint=scan-ui-04 role=ui boot=7e8874a409de471a8b90c1e46609330d
+
+[dds-control] state=peer-inactive source=scan-ui-04-operator target=scan-pilot-04 type=operator_intent
+[ui-dds] simulation peer 'scan-sim-04' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator transport failed: target peer 'scan-pilot-04' is not active
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=discovered endpoint=scan-pilot-04 role=pilot boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=discovered endpoint=scan-pilot-04 role=pilot boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-dds] simulation peer 'scan-sim-04' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=discovered endpoint=scan-sim-04 role=sim boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=discovered endpoint=scan-sim-04 role=sim boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-04'; waiting for Sim
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'object scan requires a selectable Sim boot and motion lease; Robot is unsupported', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=1, last_error='', last_snapshot_age_s=0.11933533009141684) sim_error= simulation session open requested for 'scan-sim-04'; waiting for Sim streams= ()
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-ui-04 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-04'; waiting for Sim
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-04'; waiting for Sim
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-ui-04 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-04'; waiting for Sim
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-ui-04 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-04'; waiting for Sim
+[dds-discovery] state=lost endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=lost endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'object scan requires a selectable Sim boot and motion lease; Robot is unsupported', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.07647218927741051) sim_error= simulation session open requested for 'scan-sim-04'; waiting for Sim streams= ()
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=discovered endpoint=scan-sim-04 role=sim boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=discovered endpoint=scan-sim-04 role=sim boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-ui-04 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-04'; waiting for Sim
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-ui-04 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'fresh Sim joint measurements with source timestamps required (<=500 ms)', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.05428904388099909) sim_error= simulation session unavailable: scene is still building streams= ()
+[ui-dds] simulation session open requested for 'scan-sim-04'; waiting for Sim
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-ui-04 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-04'; waiting for Sim
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-ui-04 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.02467348799109459) sim_error= simulation session unavailable: scene is still building streams= ()
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-04'; waiting for Sim
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-ui-04 type=simulation_session_opened
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-ui-04 type=webrtc_signal
+[ui-webrtc] stream=observer track=received
+[ui-webrtc] stream=observer connection=connecting
+[ui-webrtc] stream=hand_eye_preview track=received
+[ui-webrtc] stream=hand_eye_preview connection=connecting
+[ui-webrtc] stream=observer connection=connected[ui-webrtc] stream=hand_eye_preview connection=connected
+
+[ui-webrtc] stream=hand_eye_preview frame=decoded size=1280x720
+[ui-webrtc] stream=observer frame=decoded size=1280x720
+SCAN_CYCLE steady simulation feedback scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.05025636171922088) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+SCAN_CYCLE torque_on scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=1, last_error='', last_snapshot_age_s=0.03321293322369456) sim_error=  streams= ('observer', 'hand_eye_preview')
+SCAN_CYCLE send_claw_command scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=2, last_error='', last_snapshot_age_s=0.061012357007712126) sim_error=  streams= ('observer', 'hand_eye_preview')
+SCAN_CYCLE scan prerequisites scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.015426066238433123) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+SCAN_CYCLE scan prerequisites scan= {'active': False, 'blocked_reason': 'turn Sim torque ON and open claws before scanning', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.03260229900479317) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+SCAN_CYCLE scan prerequisites scan= {'active': False, 'blocked_reason': 'turn Sim torque ON and open claws before scanning', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.10509078996255994) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+SCAN_CYCLE scan prerequisites scan= {'active': False, 'blocked_reason': 'turn Sim torque ON and open claws before scanning', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.048669733107089996) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+SCAN_CYCLE scan prerequisites scan= {'active': False, 'blocked_reason': 'turn Sim torque ON and open claws before scanning', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=1, last_error='', last_snapshot_age_s=0.1324184867553413) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+SCAN_CYCLE scan prerequisites scan= {'active': False, 'blocked_reason': 'turn Sim torque ON and open claws before scanning', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.09985853405669332) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a[dds-discovery] state=ready endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a target=scan-ui-04-operator type=operator_result
+[ui-webrtc] stream=observer connection=closed
+[ui-webrtc] stream=observer connection: closed
+[ui-webrtc] stream=hand_eye_preview connection=closed
+[ui-webrtc] stream=hand_eye_preview connection: closed

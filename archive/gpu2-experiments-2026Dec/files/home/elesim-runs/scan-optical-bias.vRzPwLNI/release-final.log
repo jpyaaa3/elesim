@@ -1,0 +1,19 @@
+[elesim-update] reused unchanged image: sim=elesim/sim:merry-eel
+[elesim-update] reused unchanged image: tools=elesim/tools:merry-wren
+Runtime image build
+  └ Full log: /home/hckang/ws/newsim/logs/build/20261129T112024Z-8d8b288b163a.log
+  │ #26 DONE 0.2s
+  │ #27 resolving provenance for metadata file
+  │ #27 DONE 0.0s
+  │ ...
+  └ Completed in 24.4s
+time="2026-11-29T20:20:50+09:00" level=warning msg="No services to build"
+time="2026-11-29T20:20:50+09:00" level=warning msg="Found orphan containers ([elesim-merry-test-sim elesim-merry-test-pilot elesim-merry-mobile_eval-pilot elesim-merry-mobile_eval-sim elesim-merry-scan-cycle-setup-1793529442962952831 elesim-merry-scan-cycle-setup-1793529079878928964 elesim-merry-scan-cycle-setup-1793528166632865896 elesim-merry-scan-cycle-setup-1793447824812234284 elesim-merry-scan-cycle-setup-1793447331970200341 elesim-merry-scan-cycle-setup-1793446578456709488 elesim-merry-scan-cycle-setup-1793444641076189684 elesim-merry-scan-cycle-setup-1793442626727409442 elesim-merry-scan-cycle-setup-1793442325008389662 elesim-merry-scan-cycle-setup-1793441278909053059 elesim-merry-scan-cycle-setup-1793426425364361060 elesim-merry-scan-cycle-setup-1793424196629136768 elesim-merry-scan-cycle-setup-1793422627164980516 elesim-merry-scan-cycle-setup-1793370818945702788 elesim-merry-scan-cycle-setup-1793369713393671521 elesim-merry-scan-cycle-setup-1793368943733168841 elesim-merry-scan-cycle-setup-1793367041791802146 elesim-merry-scan-cycle-setup-1793365834637344046 elesim-merry-scan-cycle-setup elesim-merry-genesis145-scene-speed-f1-gpu elesim-merry-genesis145-scene-speed-f1-tests elesim-merry-genesis145-scene-speed-o1-gpu2 elesim-merry-genesis145-scene-speed-o1-gpu1 elesim-merry-genesis145-scene-speed-o1-tests elesim-merry-genesis145-scene-speed-p1-gpu elesim-merry-genesis145-live-scene-v7-gpu elesim-merry-genesis145-live-scene-v7-tests elesim-merry-genesis145-live-scene-v6-gpu elesim-merry-genesis145-live-scene-v6-tests elesim-merry-genesis145-live-scene-v5-gpu elesim-merry-genesis145-live-scene-v3-gpu elesim-merry-genesis145-live-scene-v3-dds elesim-merry-genesis145-live-scene-v2-dds elesim-merry-genesis145-live-scene-v2-tests elesim-merry-genesis145-live-scene-v1-tests elesim-merry-genesis145-objgpu2-inprocess elesim-merry-genesis145-objgpu2-medium-obj-repeat elesim-merry-genesis145-objgpu2-medium-obj-first elesim-merry-genesis145-objgpu2-small-obj-repeat elesim-merry-genesis145-objgpu2-small-obj-first elesim-merry-genesis145-objgpu2-baseline elesim-merry-genesis145-profile145 elesim-merry-genesis145-final-141-cold elesim-merry-genesis145-final-145-warm elesim-merry-genesis145-final-145-cold3 elesim-merry-genesis145-final-145-cold2 elesim-merry-genesis145-final-145-cold1 elesim-merry-genesis145-image-141-cold elesim-merry-genesis145-image-sim-tests elesim-merry-genesis145-image-versions elesim-merry-genesis145-publish-92eb0cd elesim-merry-genesis145-fk-system elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6 elesim-merry-readiness-sim elesim-merry-readiness-pilot]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-11-29T20:20:50+09:00" level=warning msg="No services to build"
+ Container elesim-merry-tools-run-cdbca002a040 Creating 
+ Container elesim-merry-tools-run-cdbca002a040 Created 
+[elesim-update] release published: /home/hckang/ws/newsim/releases/3a6ea1a75d58689d71f89183e834f5487fd1fa09aa6103fc512c439deb8a2897
+Installation name=merry
+elesim/tools=wren
+elesim/sim=eel
+elesim/pilot=raven

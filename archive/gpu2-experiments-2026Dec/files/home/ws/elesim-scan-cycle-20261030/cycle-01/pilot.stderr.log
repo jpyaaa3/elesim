@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/usr/local/bin/elesim-pilot", line 7, in <module>
+    sys.exit(main())
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 418, in main
+    _run()
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/main.py", line 292, in _run
+    bundle = load_app_config(args.config, mode=args.mode)
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/config/loader.py", line 17, in load_app_config
+    return load_app_config_from_yaml(str(path), mode=mode)
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/config/yaml_loader.py", line 182, in load_app_config_from_yaml
+    return build_bundle_from_yaml(data, config_dir=config_dir)
+  File "/usr/local/lib/python3.10/dist-packages/elesim_pilot/config/yaml_schema.py", line 423, in build_bundle_from_yaml
+    raise ConfigValidationError(
+elesim_pilot.config.yaml_schema.ConfigValidationError: vision.perception.runtime must use Pilot-owned local perception (provider=local, run_local=true); remote perception workers are unsupported

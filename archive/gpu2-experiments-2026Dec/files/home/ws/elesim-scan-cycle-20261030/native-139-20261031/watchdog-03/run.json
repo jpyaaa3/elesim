@@ -1,0 +1,15 @@
+{
+  "system": "scan_cycle_20261030_14",
+  "services": {
+    "pilot": {
+      "name": "elesim-sandy-native-139-watchdog-03",
+      "image_id": "sha256:992ce4b7c9ed319ebf899152b6f048a0c5462f9184255439fb4b422b76f66294"
+    }
+  },
+  "mode": "native",
+  "seconds": 120.0,
+  "interval": 1.0,
+  "workers": 4,
+  "install_uuid": "6c83e40f-8d1e-48b5-83c3-286cc8d7f50b",
+  "source_sha256": "2ac88a8dfdfa0e06ab93e2d09b6f5f2197e06091dc792f56779fc8f586dc36e4"
+}

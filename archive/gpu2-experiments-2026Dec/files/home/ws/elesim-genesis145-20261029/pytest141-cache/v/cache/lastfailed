@@ -1,0 +1,10 @@
+{
+  "workbench/tests/apps/sim/rl/test_best_checkpoint.py": true,
+  "workbench/tests/apps/sim/rl/test_observation_delay.py": true,
+  "workbench/tests/apps/sim/rl/test_render_condition.py": true,
+  "workbench/tests/apps/sim/rl/test_solver_divergence.py": true,
+  "workbench/tests/apps/sim/rl/test_supervise.py": true,
+  "workbench/tests/apps/sim/test_arm_ghost.py::test_fk_matches_pilot_for_every_arm_link_and_nonidentity_base": true,
+  "workbench/tests/apps/sim/test_camera_convert.py::test_genesis_cuda_rgb_conversion_avoids_scalar_readback": true,
+  "workbench/tests/apps/sim/test_runtime_readbacks.py::test_dds_motion_target_reaches_runtime_arm_gripper_and_go2": true
+}

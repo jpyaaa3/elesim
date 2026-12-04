@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ${1:-} == identity ]]; then
+  if (( $# != 1 )); then printf '%s\n' 'identity accepts no options' >&2; exit 64; fi
+  printf '%s\n' '{"install_name":"sandy","install_uuid":"6c83e40f-8d1e-48b5-83c3-286cc8d7f50b","project":"elesim-sandy","schema_version":1}'
+  exit 0
+fi
+if [[ ${1:-} == configure || ${1:-} == restore-snapshot ]]; then
+  printf '%s\n' 'Install-wide elesim-net changes are unavailable for a scoped installation.' >&2
+  exit 78
+fi
+if [[ ${1:-} == releases ]]; then
+  if (( $# != 1 )); then printf '%s\n' 'releases accepts no options' >&2; exit 64; fi
+  exec env PYTHONPATH=/home/hckang/ws/elesim-scan-cycle-20261030/install/maintenance PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 python3 -B -S -c 'import json, sys; from pathlib import Path; from elesim_setup.image_cleanup import recorded_available_releases; print(json.dumps([value.to_dict() for value in recorded_available_releases(Path(sys.argv[1]))], sort_keys=True, separators=('"'"','"'"', '"'"':'"'"')))' /home/hckang/ws/elesim-scan-cycle-20261030/install
+fi
+expected_docker_context=default
+expected_docker_engine_id=2ee9c1c8-0d97-43a9-82eb-dfef7cda0ae3
+unset DOCKER_HOST
+export DOCKER_CONTEXT="$expected_docker_context"
+actual_docker_engine_id=
+for _docker_guard_attempt in {1..5}; do
+  if candidate_docker_engine_id="$(docker info --format '{{.ID}}' 2>/dev/null)" && [[ -n $candidate_docker_engine_id ]]; then
+    actual_docker_engine_id=$candidate_docker_engine_id
+    break
+  fi
+  sleep 0.2
+done
+if [[ -z $actual_docker_engine_id ]]; then
+  printf 'Unable to connect to the Docker daemon pinned for this installation: context=%s\n' "$expected_docker_context" >&2
+  exit 78
+fi
+if [[ $actual_docker_engine_id != "$expected_docker_engine_id" ]]; then
+  printf 'The current Docker daemon differs from the one pinned for this installation.\n' >&2
+  printf '  expected: context=%s engine=%s\n' "$expected_docker_context" "$expected_docker_engine_id" >&2
+  printf '  actual:   context=%s engine=%s\n' "$DOCKER_CONTEXT" "${actual_docker_engine_id:-unknown}" >&2
+  printf '  A daemon reset/recreation requires an explicit reinstall or ownership recovery; automatic rebind is disabled.\n' >&2
+  exit 78
+fi
+expected_compose=/home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.yaml
+expected_composes=(/home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.yaml)
+expected_project=elesim-sandy
+for container in elesim-sandy-pilot elesim-sandy-ui elesim-sandy-sim elesim-sandy-tailscale elesim-sandy-coturn elesim-sandy-manager elesim-sandy-dev; do
+  if ! docker container inspect "$container" >/dev/null 2>&1; then
+    continue
+  fi
+  metadata="$(docker container inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}|{{ index .Config.Labels "com.docker.compose.project.config_files" }}' "$container")"
+  actual_project="${metadata%%|*}"
+  actual_compose="${metadata#*|}"
+  compose_match=0
+  IFS=',' read -r -a compose_files <<<"$actual_compose"
+  for compose_file in "${compose_files[@]}"; do
+    for expected_compose in "${expected_composes[@]}"; do
+      if [[ "$compose_file" == "$expected_compose" ]]; then
+        compose_match=1
+        break 2
+      fi
+    done
+  done
+  if [[ "$actual_project" != "$expected_project" || $compose_match != 1 ]]; then
+    printf 'EleSim fixed container name conflict: %s\n' "$container" >&2
+    printf '  existing owner: project=%s compose=%s\n' "$actual_project" "$actual_compose" >&2
+    printf '  current install: project=%s compose=%s\n' "$expected_project" "$expected_compose" >&2
+    printf "Stop and remove it with the existing install's elesim-down, then retry.\n" >&2
+    exit 73
+  fi
+done
+if [[ ${1:-} == namespace-check ]]; then
+  docker_backend_name="$(docker info --format '{{.Name}}' 2>/dev/null || true)"
+  docker_context_name="$(docker context show 2>/dev/null || true)"
+  docker_backend_kind=native
+  if [[ $docker_backend_name == docker-desktop || $docker_context_name == desktop-linux ]]; then
+    docker_backend_kind=docker-desktop
+  fi
+  if [[ -n $docker_backend_name || -n $docker_context_name ]]; then
+    printf '[elesim-net] Docker backend: %s (name=%s context=%s)\n' "$docker_backend_kind" "${docker_backend_name:-unknown}" "${docker_context_name:-unknown}" >&2
+  else
+    printf '[elesim-net] Docker backend could not be inspected with the current Docker CLI.\n' >&2
+  fi
+fi
+net_service=tools
+doctor_instance_system=
+doctor_instance_role=
+doctor_instance_root=
+if [[ ${1:-} == doctor || ${1:-} == runtime-preflight ]]; then
+  doctor_args=("$@")
+  doctor_arg_index=1
+  while (( doctor_arg_index < $# )); do
+    doctor_arg_value=${doctor_args[$doctor_arg_index]}
+    case $doctor_arg_value in
+      --instance-system)
+        (( doctor_arg_index + 1 < $# )) || { printf '%s\n' 'doctor --instance-system requires a value' >&2; exit 64; }
+        doctor_instance_system=${doctor_args[$((doctor_arg_index + 1))]}
+        doctor_arg_index=$((doctor_arg_index + 2))
+        continue
+        ;;
+      --instance-system=*) doctor_instance_system=${doctor_arg_value#*=} ;;
+      --instance-role)
+        (( doctor_arg_index + 1 < $# )) || { printf '%s\n' 'doctor --instance-role requires a value' >&2; exit 64; }
+        doctor_instance_role=${doctor_args[$((doctor_arg_index + 1))]}
+        doctor_arg_index=$((doctor_arg_index + 2))
+        continue
+        ;;
+      --instance-role=*) doctor_instance_role=${doctor_arg_value#*=} ;;
+    esac
+    doctor_arg_index=$((doctor_arg_index + 1))
+  done
+  if [[ -n $doctor_instance_system ]]; then
+    [[ $doctor_instance_system =~ ^[a-z][a-z0-9_]{0,62}$ ]] || { printf '%s\n' 'doctor instance system is invalid' >&2; exit 64; }
+    [[ -z $doctor_instance_role || $doctor_instance_role == pilot || $doctor_instance_role == sim || $doctor_instance_role == ui ]] || { printf '%s\n' 'doctor instance role is invalid' >&2; exit 64; }
+  fi
+  if [[ $net_service == runtime-tools && ${1:-} == runtime-preflight && -z $doctor_instance_system ]]; then printf '%s\n' 'sidecar runtime-preflight requires --instance-system' >&2; exit 64; fi
+fi
+if [[ ${1:-} == runtime-preflight && -n $doctor_instance_system ]]; then
+  runtime_instance_root=/home/hckang/ws/elesim-scan-cycle-20261030/install/instances/$doctor_instance_system
+  for runtime_scope_path in /home/hckang/ws/elesim-scan-cycle-20261030/install/instances /home/hckang/ws/elesim-scan-cycle-20261030/install/bin/elesim-instance "$runtime_instance_root" "$runtime_instance_root/state.json" "$runtime_instance_root/bin" "$runtime_instance_root/bin/up" "$runtime_instance_root/bin/down" "$runtime_instance_root/bin/status" "$runtime_instance_root/bin/logs" /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.instances.yaml; do
+    [[ ! -L $runtime_scope_path && -e $runtime_scope_path ]] || { printf '%s\n' 'scoped runtime path is missing or a symlink' >&2; exit 78; }
+  done
+  for runtime_wrapper in "$runtime_instance_root/bin/up" "$runtime_instance_root/bin/down" "$runtime_instance_root/bin/status" "$runtime_instance_root/bin/logs" /home/hckang/ws/elesim-scan-cycle-20261030/install/bin/elesim-instance; do
+    [[ -x $runtime_wrapper ]] || { printf '%s\n' 'scoped runtime wrapper is not executable' >&2; exit 78; }
+  done
+fi
+expected_tools_build_fingerprint=c95a3048de1ac23b120e932843b20a8e895e39ea06dace972bb9caf6bc0f70f1
+expected_tools_install_uuid=6c83e40f-8d1e-48b5-83c3-286cc8d7f50b
+tools_image_fingerprint="$(docker image inspect elesim/tools:sandy-elk --format '{{if .Config.Labels}}{{index .Config.Labels "io.elesim.build_fingerprint"}}{{end}}' 2>/dev/null || true)"
+needs_tools_build=1
+if [[ ${ELESIM_UP_NO_BUILD:-0} == 1 || $tools_image_fingerprint == "$expected_tools_build_fingerprint" ]]; then
+  needs_tools_build=0
+fi
+tools_previous_image_id=""
+if [[ $needs_tools_build == 1 ]]; then
+  tools_previous_image_id="$(docker image inspect elesim/tools:sandy-elk --format '{.Id}' 2>/dev/null || true)"
+  /home/hckang/ws/elesim-scan-cycle-20261030/install/bin/elesim-compose -f /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.yaml build --quiet tools >/dev/null
+  if [[ -n $tools_previous_image_id ]]; then
+    tools_image_tags="$(docker image inspect "$tools_previous_image_id" --format '{{range .RepoTags}}{{println .}}{{end}}' 2>/dev/null || true)"
+    tools_real_image_tags="${tools_image_tags//<none>:<none>/}"
+    tools_image_install_uuid="$(docker image inspect "$tools_previous_image_id" --format '{{if .Config.Labels}}{{index .Config.Labels "io.elesim.install_uuid"}}{{end}}' 2>/dev/null || true)"
+    if [[ ! $tools_real_image_tags =~ [^[:space:]] && $tools_image_install_uuid == "$expected_tools_install_uuid" ]] && [[ -z "$(docker ps -aq --filter "ancestor=$tools_previous_image_id" 2>/dev/null || true)" ]]; then
+      docker image rm "$tools_previous_image_id" >/dev/null || printf '[elesim-net] Failed to remove the previous tools image: %s\n' "$tools_previous_image_id" >&2
+    fi
+  fi
+fi
+if [[ -n $doctor_instance_root ]]; then
+  exec /home/hckang/ws/elesim-scan-cycle-20261030/install/bin/elesim-compose -f /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.yaml run --rm -T --volume "$doctor_instance_root:$doctor_instance_root:ro" "$net_service" elesim-net --state /home/hckang/ws/elesim-scan-cycle-20261030/install/install-state.json "$@"
+fi
+exec /home/hckang/ws/elesim-scan-cycle-20261030/install/bin/elesim-compose -f /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.yaml run --rm -T "$net_service" elesim-net --state /home/hckang/ws/elesim-scan-cycle-20261030/install/install-state.json "$@"

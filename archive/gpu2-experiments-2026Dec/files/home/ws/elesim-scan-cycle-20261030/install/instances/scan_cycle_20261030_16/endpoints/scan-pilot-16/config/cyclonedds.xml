@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<CycloneDDS>
+  <Domain id="212">
+    <General>
+      <Transport>udp</Transport>
+      <AllowMulticast>false</AllowMulticast>
+      <Interfaces>
+        <NetworkInterface name="eth0" />
+      </Interfaces>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <Peers>
+        <Peer Address="172.30.246.2" />
+        <Peer Address="172.30.246.3" />
+        <Peer Address="172.30.246.4" />
+      </Peers>
+    </Discovery>
+  </Domain>
+</CycloneDDS>

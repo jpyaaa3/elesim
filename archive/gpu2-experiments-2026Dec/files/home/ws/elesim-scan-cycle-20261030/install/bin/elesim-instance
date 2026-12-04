@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+usage() { printf 'Usage: elesim-instance <system> <up|down|logs|status|remove> [options]\n       elesim-instance --list [--json]\n' >&2; exit 64; }
+if [[ ${1:-} == --list ]]; then
+  shift
+  for list_option in "$@"; do
+    case $list_option in --json|-h|--help) ;; *) usage ;; esac
+  done
+  cd -- /home/hckang/ws/elesim-scan-cycle-20261030/install/maintenance
+  exec env PYTHONNOUSERSITE=1 PYTHONPATH=/home/hckang/ws/elesim-scan-cycle-20261030/install/maintenance python3 -B -S -m elesim_setup.instance_listing --prefix /home/hckang/ws/elesim-scan-cycle-20261030/install "$@"
+fi
+if (( $# < 2 )); then usage; fi
+if [[ $1 == --system=* ]]; then
+  (( $# >= 2 )) || usage
+  instance_system=${1#--system=}
+  instance_action=$2
+  shift 2
+elif [[ $1 == --system ]]; then
+  (( $# >= 3 )) || usage
+  instance_system=$2
+  instance_action=$3
+  shift 3
+else
+  instance_system=$1
+  instance_action=$2
+  shift 2
+fi
+if [[ ! $instance_system =~ ^[a-z][a-z0-9_]{0,62}$ ]]; then
+  printf 'System ID is invalid: %s\n' "$instance_system" >&2
+  exit 64
+fi
+case $instance_action in
+  up|down|logs|status|remove) ;;
+  *) printf 'Unsupported instance action: %s\n' "$instance_action" >&2; exit 64 ;;
+esac
+instance_registry=/home/hckang/ws/elesim-scan-cycle-20261030/install/instances
+instance_root=$instance_registry/$instance_system
+instance_state=$instance_root/state.json
+instance_wrapper=$instance_root/bin/$instance_action
+reject_symlink_path() {
+  local instance_path=$1
+  while [[ $instance_path != / && -n $instance_path ]]; do
+    if [[ -L $instance_path ]]; then
+      printf 'Instance path contains a symlink; aborting: %s\n' "$instance_path" >&2
+      exit 78
+    fi
+    instance_path=${instance_path%/*}
+  done
+}
+for instance_path in "$instance_registry" "$instance_root" "$instance_state" "$instance_root/bin" "$instance_wrapper"; do
+  reject_symlink_path "$instance_path"
+done
+if [[ ! -d $instance_root || ! -f $instance_state ]]; then
+  printf 'Unregistered instance: %s\n' "$instance_system" >&2
+  printf 'Register the release instance first.\n' >&2
+  exit 3
+fi
+if [[ $(stat -c %s -- "$instance_state" 2>/dev/null || printf 0) -gt 1048576 ]]; then
+  printf 'Instance state exceeds the maximum allowed size: %s
+' "$instance_state" >&2
+  exit 78
+fi
+registered_system=$(python3 -B -S -c 'import json,sys; value=json.load(open(sys.argv[1], encoding="utf-8")); print(value.get("system_id", "") if isinstance(value, dict) else "")' "$instance_state" 2>/dev/null) || {
+  printf 'Unable to validate instance state: %s
+' "$instance_state" >&2
+  exit 78
+}
+if [[ $registered_system != "$instance_system" ]]; then
+  printf 'Instance directory and state system ID differ: %s
+' "$instance_system" >&2
+  exit 78
+fi
+if [[ $instance_action == remove ]]; then
+  if [[ ! -f /home/hckang/ws/elesim-scan-cycle-20261030/install/maintenance/elesim_setup/instance_remove.py ]]; then
+    printf 'host instance removal bundle is unavailable.\n' >&2; exit 78
+  fi
+  exec env PYTHONPATH=/home/hckang/ws/elesim-scan-cycle-20261030/install/maintenance PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 python3 -B -S -m elesim_setup.instance_remove --prefix /home/hckang/ws/elesim-scan-cycle-20261030/install --state /home/hckang/ws/elesim-scan-cycle-20261030/install/install-state.json --system-id "$instance_system" --install-uuid 6c83e40f-8d1e-48b5-83c3-286cc8d7f50b --project elesim-sandy --docker-context default --docker-engine-id 2ee9c1c8-0d97-43a9-82eb-dfef7cda0ae3 --compose /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.yaml "$@"
+fi
+if [[ ! -x $instance_wrapper ]]; then
+  printf 'Registered instance wrapper is missing: %s\n' "$instance_system" >&2; exit 3
+fi
+if [[ $instance_action == up ]]; then
+  "$instance_wrapper" "$@"
+  if [[ ${1:-} == --preflight ]]; then exit 0; fi
+  PYTHONNOUSERSITE=1 PYTHONPATH=/home/hckang/ws/elesim-scan-cycle-20261030/install/maintenance python3 -B -S -m elesim_setup.image_cleanup --prefix /home/hckang/ws/elesim-scan-cycle-20261030/install
+  exit 0
+fi
+if [[ $instance_action == down ]]; then export COMPOSE_PROGRESS=quiet; fi
+exec "$instance_wrapper" "$@"

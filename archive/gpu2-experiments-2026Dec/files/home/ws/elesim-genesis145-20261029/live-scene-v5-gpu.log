@@ -1,0 +1,232 @@
+time="2026-10-30T13:52:38+09:00" level=warning msg="No services to build"
+time="2026-10-30T13:52:38+09:00" level=warning msg="Found orphan containers ([elesim-merry-genesis145-live-scene-v3-gpu elesim-merry-genesis145-live-scene-v3-dds elesim-merry-genesis145-live-scene-v2-dds elesim-merry-genesis145-live-scene-v2-tests elesim-merry-genesis145-live-scene-v1-tests elesim-merry-genesis145-objgpu2-inprocess elesim-merry-genesis145-objgpu2-medium-obj-repeat elesim-merry-genesis145-objgpu2-medium-obj-first elesim-merry-genesis145-objgpu2-small-obj-repeat elesim-merry-genesis145-objgpu2-small-obj-first elesim-merry-genesis145-objgpu2-baseline elesim-merry-genesis145-profile145 elesim-merry-genesis145-final-141-cold elesim-merry-genesis145-final-145-warm elesim-merry-genesis145-final-145-cold3 elesim-merry-genesis145-final-145-cold2 elesim-merry-genesis145-final-145-cold1 elesim-merry-genesis145-image-141-cold elesim-merry-genesis145-image-sim-tests elesim-merry-genesis145-image-versions elesim-merry-genesis145-publish-92eb0cd elesim-merry-genesis145-fk-system elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-30T13:52:38+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-live-scene-v5-gpu Creating 
+ Container elesim-merry-genesis145-live-scene-v5-gpu Created 
+/var/lib/elesim/.config/matplotlib is not a writable directory
+Matplotlib created a temporary cache directory at /tmp/matplotlib-hgj642aa because there was an issue with the default path (/var/lib/elesim/.config/matplotlib); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+[runtime] commanded rates matched to hardware profiles: roll=2.878 rad/s bend=0.288 rad/s
+[runtime] using prebuilt GO2+arm URDF: /opt/elesim/data/models/assemblies/zed-mini/robot.urdf
+[runtime] use_hardware = false
+[runtime] assets prepared in 0.02s
+[runtime] genesis backend requested: gpu
+[runtime] Genesis initialized in 0.29s
+[runtime] Genesis arrays: dynamic
+[runtime] use_go2=true: enabling gravity (0, 0, -9.81)
+[runtime] GO2+arm spawned at (0.0, 0.0, 0.32) fixed=false from /opt/elesim/data/models/assemblies/zed-mini/robot.urdf
+[runtime] robot model loaded in 1.33s
+[runtime] sim target sphere at (0.8, 0.0, 0.2) r=0.025 color=(0.85, 0.15, 0.15, 1.0) collision=true gravity=false
+[runtime] building scene: solver, collision filtering and kernel compilation
+[38;5;226m[Genesis] [04:52:51] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [04:52:52] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[runtime] scene built in 4.57s
+[runtime] GO2 initial leg pose set: stand (12 dofs)
+[go2_pympc] GPU=NVIDIA RTX A6000 device=0 visible_gpus=1 samples=4096 iterations=2 JIT warmup=7.088s
+[go2_pympc] backend=jax_mppi solve_hz=50 torque_hz=100.0 (experimental)
+[runtime] GO2 controller initialized in 8.03s
+[runtime] arm spawn pose | u=(213.0, 180.0, 85.0, 45.0) q=(-0.1420, 0.0000, -0.3316, 0.4712)
+[sim_camera] observer WebRTC source | res=1280x720 pos=(3.5, 0.5, 2.5) lookat=(0.0, 0.0, 0.5)
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.34s
+[sim-camera-worker] ('observer',) Genesis initialized in 0.33s
+[38;5;226m[Genesis] [04:53:13] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:13] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:13] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:13] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:13] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:13] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:13] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.26s
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:14] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 1.33s
+[38;5;226m[Genesis] [04:53:14] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 1.47s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 1.51s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[38;5;226m[Genesis] [04:53:19] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [04:53:20] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.30s
+[sim-camera-worker] ('observer',) Genesis initialized in 0.28s
+[38;5;226m[Genesis] [04:53:29] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:29] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:29] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:29] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:29] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:29] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:29] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.27s
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:30] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 1.31s
+[38;5;226m[Genesis] [04:53:31] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 1.49s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 1.53s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+SCENE_RUNTIME {"command": "load_scene", "ok": true, "total_s": 16.553375480230898, "reason": "scene ready: revision=31291cb46af2 objects=1 total=16.54s", "revision": "31291cb46af26caa2f3485826f8dc1ede821d77585a86ed7c13b3d347a090ac1", "paused": false, "epoch": 1, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true}
+[38;5;226m[Genesis] [04:53:35] [WARNING] At least one of the meshes contain many faces (20400). Consider setting 'morph.decimate=True' to speed up collision detection and improve numerical stability.[0m
+[38;5;226m[Genesis] [04:53:37] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [04:53:39] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.33s
+[sim-camera-worker] ('observer',) Genesis initialized in 0.31s
+[38;5;226m[Genesis] [04:53:49] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:49] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:49] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:49] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:49] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:49] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:49] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.26s
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:53:50] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 1.39s
+[38;5;226m[Genesis] [04:53:51] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 1.62s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 1.76s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+SCENE_RUNTIME {"command": "load_scene", "ok": true, "total_s": 20.350103920791298, "reason": "scene ready: revision=f6db7879977b objects=1 total=20.20s", "revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a", "paused": false, "epoch": 2, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true}
+[38;5;226m[Genesis] [04:53:55] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [04:53:56] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[38;5;226m[Genesis] [04:53:57] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [04:53:58] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.25s
+[sim-camera-worker] ('observer',) Genesis initialized in 0.25s
+[38;5;226m[Genesis] [04:54:07] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:07] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:08] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:08] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:08] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:08] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:08] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.27s
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 1.32s
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 1.59s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[38;5;226m[Genesis] [04:54:10] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 1.66s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+SCENE_RUNTIME {"command": "load_scene", "ok": false, "total_s": 18.380435360129923, "reason": "scene rebuild failed; previous scene restored: injected candidate camera failure", "revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a", "paused": true, "epoch": 3, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": false}
+SCENE_RUNTIME {"command": "load_scene", "ok": false, "total_s": 0.008591329213231802, "reason": "scene artifact revision differs from the requested revision", "revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a", "paused": true, "epoch": 4, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": false}
+[38;5;226m[Genesis] [04:54:14] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [04:54:15] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.25s
+[sim-camera-worker] ('observer',) Genesis initialized in 0.28s
+[38;5;226m[Genesis] [04:54:25] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:25] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:25] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:25] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:25] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:25] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:25] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.26s
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [04:54:26] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 1.36s
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 1.48s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[38;5;226m[Genesis] [04:54:26] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 1.59s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+SCENE_RUNTIME {"command": "clear_scene", "ok": true, "total_s": 16.61744669964537, "reason": "scene ready: revision=empty objects=0 total=16.62s", "revision": null, "paused": true, "epoch": 5, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true}

@@ -1,0 +1,11 @@
+START live-scene-v5-gpu empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-live-scene-v5-gpu
+DONE live-scene-v5-gpu exit 0 wall_s 115.58838433632627 
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+SCENE_RUNTIME {"command": "clear_scene", "ok": true, "total_s": 16.61744669964537, "reason": "scene ready: revision=empty objects=0 total=16.62s", "revision": null, "paused": true, "epoch": 5, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true}
+FINAL {"complete": true, "error": null, "preservation": {"count": 50, "missing": [], "changed": []}}

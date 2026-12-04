@@ -1,0 +1,46 @@
+{
+  "complete": false,
+  "stage": "scan prerequisites",
+  "started": 1793367882.0877337,
+  "scope": "installed UI backend; real DDS and decoded WebRTC; no native window automation",
+  "sibling_imports_absent": true,
+  "timeline": [
+    {
+      "event": "discovery and initial build",
+      "time": 1793367885.9860547
+    },
+    {
+      "event": "steady simulation feedback",
+      "time": 1793367887.1874447
+    },
+    {
+      "event": "torque_on",
+      "time": 1793367887.2115967
+    },
+    {
+      "event": "send_claw_command",
+      "time": 1793367887.254542
+    },
+    {
+      "event": "scan prerequisites",
+      "time": 1793367887.2569273
+    }
+  ],
+  "before": {
+    "observer": {
+      "file": "before-scan-observer.png",
+      "version": 95,
+      "width": 1280,
+      "height": 720
+    },
+    "hand_eye_preview": {
+      "file": "before-scan-hand_eye_preview.png",
+      "version": 95,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "error": "asdict() should be called on dataclass instances",
+  "traceback": "Traceback (most recent call last):\n  File \"/probe/run.py\", line 114, in main\n    evidence['host_before_scan'] = asdict(service.current_host_state())\n  File \"/usr/lib/python3.10/dataclasses.py\", line 1237, in asdict\n    raise TypeError(\"asdict() should be called on dataclass instances\")\nTypeError: asdict() should be called on dataclass instances\n",
+  "finished": 1793367887.258773
+}

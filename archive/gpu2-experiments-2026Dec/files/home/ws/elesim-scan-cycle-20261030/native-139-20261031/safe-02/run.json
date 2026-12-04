@@ -1,0 +1,15 @@
+{
+  "system": "scan_cycle_20261030_14",
+  "services": {
+    "pilot": {
+      "name": "elesim-sandy-native-139-safe-02",
+      "image_id": "sha256:992ce4b7c9ed319ebf899152b6f048a0c5462f9184255439fb4b422b76f66294"
+    }
+  },
+  "mode": "safe",
+  "seconds": 120.0,
+  "interval": 0.001,
+  "workers": 4,
+  "install_uuid": "6c83e40f-8d1e-48b5-83c3-286cc8d7f50b",
+  "source_sha256": "7518dfd84328409e7f96e27647cc6c5b444e4fd80c98731499c023ace7a4b795"
+}

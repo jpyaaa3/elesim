@@ -1,0 +1,16 @@
+[
+  {
+    "options": [],
+    "returncode": 0,
+    "stdout": "{\"single_thread\": false, \"imports_s\": 0.5816610408946872, \"threads\": \"Threads:\\t127\", \"models_s\": 0.036697098053991795, \"camera_s\": 0.000931059941649437, \"arm_s\": 0.36937128007411957, \"view_planner_s\": 4.642901490442455}\n",
+    "stderr": ""
+  },
+  {
+    "options": [
+      "--single-thread"
+    ],
+    "returncode": 0,
+    "stdout": "{\"single_thread\": true, \"imports_s\": 0.45985004398971796, \"threads\": \"Threads:\\t1\", \"models_s\": 0.03639437397941947, \"camera_s\": 0.0008759419433772564, \"arm_s\": 0.3672012649476528, \"view_planner_s\": 4.03460410470143}\n",
+    "stderr": ""
+  }
+]

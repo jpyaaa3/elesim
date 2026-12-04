@@ -1,0 +1,154 @@
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=False, pilot_online=False, pending_count=0, last_error='', last_snapshot_age_s=inf) sim_error=  streams= ()
+[dds-discovery] state=discovered endpoint=scan-ui-03 role=ui boot=cb38feb9f77a4bb5929d46feb1068f9c
+[dds-control] state=peer-inactive source=scan-ui-03-operator target=scan-pilot-03 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-03' is not active
+[dds-discovery] state=discovered endpoint=scan-ui-03-operator role=ui boot=1bbce78f82824381954b0e90d076339f
+[dds-discovery] state=ready endpoint=scan-ui-03-operator boot=1bbce78f82824381954b0e90d076339f
+[ui-dds] simulation peer 'scan-sim-03' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-discovery] state=ready endpoint=scan-ui-03 boot=cb38feb9f77a4bb5929d46feb1068f9c
+[dds-discovery] state=discovered endpoint=scan-pilot-03 role=pilot boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-discovery] state=discovered endpoint=scan-pilot-03 role=pilot boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-03-operator boot=1bbce78f82824381954b0e90d076339f
+[ui-dds] simulation peer 'scan-sim-03' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-discovery] state=ready endpoint=scan-ui-03 boot=cb38feb9f77a4bb5929d46feb1068f9c
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=discovered endpoint=scan-sim-03 role=sim boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=discovered endpoint=scan-sim-03 role=sim boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-03'; waiting for Sim
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'object scan requires a selectable Sim boot and motion lease; Robot is unsupported', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.0821047518402338) sim_error= simulation session open requested for 'scan-sim-03'; waiting for Sim streams= ()
+[dds-discovery] state=ready endpoint=scan-ui-03-operator boot=1bbce78f82824381954b0e90d076339f
+[dds-control] state=received source=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006 target=scan-ui-03 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[ui-dds] simulation session open requested for 'scan-sim-03'; waiting for Sim
+[ui-dds] simulation session unavailable: scene is still building
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-discovery] state=ready endpoint=scan-ui-03 boot=cb38feb9f77a4bb5929d46feb1068f9c
+[ui-dds] simulation session open requested for 'scan-sim-03'; waiting for Sim
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006 target=scan-ui-03 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-03'; waiting for Sim
+[dds-control] state=received source=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006 target=scan-ui-03 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-03-operator boot=1bbce78f82824381954b0e90d076339f
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-03 boot=cb38feb9f77a4bb5929d46feb1068f9c
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=lost endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=lost endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[ui-dds] simulation peer 'scan-sim-03' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'object scan requires a selectable Sim boot and motion lease; Robot is unsupported', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.046954886987805367) sim_error= simulation peer 'scan-sim-03' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-03-operator boot=1bbce78f82824381954b0e90d076339f
+[dds-discovery] state=discovered endpoint=scan-sim-03 role=sim boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=discovered endpoint=scan-sim-03 role=sim boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[ui-dds] simulation session open requested for 'scan-sim-03'; waiting for Sim
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006 target=scan-ui-03 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-ui-03 boot=cb38feb9f77a4bb5929d46feb1068f9c
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-03-operator boot=1bbce78f82824381954b0e90d076339f
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[ui-dds] simulation session open requested for 'scan-sim-03'; waiting for Sim
+[dds-control] state=received source=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006 target=scan-ui-03 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-ui-03 boot=cb38feb9f77a4bb5929d46feb1068f9c
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'fresh Sim joint measurements with source timestamps required (<=500 ms)', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.023951830808073282) sim_error= simulation session unavailable: scene is still building streams= ()
+[dds-discovery] state=ready endpoint=scan-ui-03-operator boot=1bbce78f82824381954b0e90d076339f
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[ui-dds] simulation session open requested for 'scan-sim-03'; waiting for Sim
+[dds-control] state=received source=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006 target=scan-ui-03 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-ui-03 boot=cb38feb9f77a4bb5929d46feb1068f9c
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-03-operator boot=1bbce78f82824381954b0e90d076339f
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-03'; waiting for Sim
+[dds-control] state=received source=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006 target=scan-ui-03 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-ui-03 boot=cb38feb9f77a4bb5929d46feb1068f9c
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.08017361722886562) sim_error= simulation session unavailable: scene is still building streams= ()
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-03-operator boot=1bbce78f82824381954b0e90d076339f
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=ready endpoint=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-03'; waiting for Sim
+[dds-control] state=received source=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006 target=scan-ui-03 type=simulation_session_opened
+[dds-discovery] state=ready endpoint=scan-ui-03 boot=cb38feb9f77a4bb5929d46feb1068f9c
+[dds-control] state=received source=scan-sim-03 boot=89747ae0256f4a4d9edd19b9bf135006 target=scan-ui-03 type=webrtc_signal
+[ui-webrtc] stream=observer track=received
+[ui-webrtc] stream=observer connection=connecting
+[ui-webrtc] stream=hand_eye_preview track=received
+[ui-webrtc] stream=hand_eye_preview connection=connecting
+[ui-webrtc] stream=observer connection=connected
+[ui-webrtc] stream=hand_eye_preview connection=connected
+[ui-webrtc] stream=observer frame=decoded size=1280x720
+[ui-webrtc] stream=hand_eye_preview frame=decoded size=1280x720
+SCAN_CYCLE torque_on scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=1, last_error='', last_snapshot_age_s=0.01941758394241333) sim_error=  streams= ('observer', 'hand_eye_preview')
+SCAN_CYCLE send_claw_command scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=2, last_error='', last_snapshot_age_s=0.04152115806937218) sim_error=  streams= ('observer', 'hand_eye_preview')
+SCAN_CYCLE start_object_scan scan= {'active': False, 'blocked_reason': '', 'can_start': True, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=1, last_error='', last_snapshot_age_s=0.021927951835095882) sim_error=  streams= ('observer', 'hand_eye_preview')
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'a40dca830a184429be390f5432addbd9', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.018675616942346096) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[dds-control] state=received source=scan-pilot-03 boot=bf4c47e1ea6644aeb3e178c7f53e9aee target=scan-ui-03-operator type=operator_result
+[ui-webrtc] stream=observer connection=closed
+[ui-webrtc] stream=observer connection: closed
+[ui-webrtc] stream=hand_eye_preview connection=closed
+[ui-webrtc] stream=hand_eye_preview connection: closed

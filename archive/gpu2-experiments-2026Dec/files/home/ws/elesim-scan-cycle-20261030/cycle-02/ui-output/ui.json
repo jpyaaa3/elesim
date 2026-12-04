@@ -1,0 +1,38 @@
+{
+  "complete": false,
+  "stage": "scan prerequisites",
+  "started": 1793366381.161685,
+  "scope": "installed UI backend; real DDS and decoded WebRTC; no native window automation",
+  "sibling_imports_absent": true,
+  "timeline": [
+    {
+      "event": "discovery and initial build",
+      "time": 1793366590.4590495
+    },
+    {
+      "event": "torque_on",
+      "time": 1793366590.6109283
+    },
+    {
+      "event": "send_claw_command",
+      "time": 1793366590.6347258
+    }
+  ],
+  "before": {
+    "observer": {
+      "file": "before-scan-observer.png",
+      "version": 4,
+      "width": 1280,
+      "height": 720
+    },
+    "hand_eye_preview": {
+      "file": "before-scan-hand_eye_preview.png",
+      "version": 5,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "error": "scan prerequisites: operator=OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.07374365022405982); sim=; scan={'active': False, 'blocked_reason': 'turn Sim torque ON and open claws before scanning', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''}",
+  "traceback": "Traceback (most recent call last):\n  File \"/probe/run.py\", line 110, in main\n    wait('scan prerequisites', lambda:service.object_scan.get('can_start'), 60.)\n  File \"/probe/run.py\", line 80, in wait\n    raise TimeoutError(f'{label}: operator={operator.status}; sim={sim.last_error}; scan={service.object_scan}')\nTimeoutError: scan prerequisites: operator=OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.07374365022405982); sim=; scan={'active': False, 'blocked_reason': 'turn Sim torque ON and open claws before scanning', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''}\n",
+  "finished": 1793366650.6495497
+}

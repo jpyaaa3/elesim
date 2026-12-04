@@ -1,0 +1,445 @@
+#!/usr/bin/env bash
+set -euo pipefail
+elesim_operation_lock=/home/hckang/ws/elesim-scan-cycle-20261030/install/instances/.locks/scan_cycle_20261030_30.lock
+elesim_operation_maintenance=/home/hckang/ws/elesim-scan-cycle-20261030/install/maintenance
+if [[ ${1:-} == '__elesim_operation_lock_held_v1' ]]; then
+  if [[ ${2:-} != 9 || $# -lt 2 ]]; then
+    printf '%s\n' 'invalid internal operation-lock handoff' >&2
+    exit 73
+  fi
+  elesim_operation_fd=9
+  shift 2
+  if [[ ! -f /proc/$$/fd/$elesim_operation_fd ]] || [[ "$(readlink -- /proc/$$/fd/$elesim_operation_fd 2>/dev/null || true)" != "$elesim_operation_lock" ]]; then
+    printf '%s\n' 'operation-lock handoff is missing or points at a different file' >&2
+    exit 73
+  fi
+else
+  exec env PYTHONPATH="$elesim_operation_maintenance" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 python3 -B -S -m elesim_setup.operation_lock --lock "$elesim_operation_lock" --fd 9 -- "$0" "$@"
+fi
+set -euo pipefail
+expected_docker_context=default
+expected_docker_engine_id=2ee9c1c8-0d97-43a9-82eb-dfef7cda0ae3
+unset DOCKER_HOST
+export DOCKER_CONTEXT="$expected_docker_context"
+actual_docker_engine_id=
+for _docker_guard_attempt in {1..5}; do
+  if candidate_docker_engine_id="$(docker info --format '{{.ID}}' 2>/dev/null)" && [[ -n $candidate_docker_engine_id ]]; then
+    actual_docker_engine_id=$candidate_docker_engine_id
+    break
+  fi
+  sleep 0.2
+done
+if [[ -z $actual_docker_engine_id ]]; then
+  printf 'Unable to connect to the Docker daemon pinned for this installation: context=%s\n' "$expected_docker_context" >&2
+  exit 78
+fi
+if [[ $actual_docker_engine_id != "$expected_docker_engine_id" ]]; then
+  printf 'The current Docker daemon differs from the one pinned for this installation.\n' >&2
+  printf '  expected: context=%s engine=%s\n' "$expected_docker_context" "$expected_docker_engine_id" >&2
+  printf '  actual:   context=%s engine=%s\n' "$DOCKER_CONTEXT" "${actual_docker_engine_id:-unknown}" >&2
+  printf '  A daemon reset/recreation requires an explicit reinstall or ownership recovery; automatic rebind is disabled.\n' >&2
+  exit 78
+fi
+expected_compose=/home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.instances.yaml
+expected_composes=(/home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.instances.yaml)
+expected_project=elesim-sandy
+for container in elesim-sandy-scan_cycle_20261030_30-pilot elesim-sandy-scan_cycle_20261030_30-sim elesim-sandy-scan_cycle_20261030_30-ui; do
+  if ! docker container inspect "$container" >/dev/null 2>&1; then
+    continue
+  fi
+  metadata="$(docker container inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}|{{ index .Config.Labels "com.docker.compose.project.config_files" }}' "$container")"
+  actual_project="${metadata%%|*}"
+  actual_compose="${metadata#*|}"
+  compose_match=0
+  IFS=',' read -r -a compose_files <<<"$actual_compose"
+  for compose_file in "${compose_files[@]}"; do
+    for expected_compose in "${expected_composes[@]}"; do
+      if [[ "$compose_file" == "$expected_compose" ]]; then
+        compose_match=1
+        break 2
+      fi
+    done
+  done
+  if [[ "$actual_project" != "$expected_project" || $compose_match != 1 ]]; then
+    printf 'EleSim fixed container name conflict: %s\n' "$container" >&2
+    printf '  existing owner: project=%s compose=%s\n' "$actual_project" "$actual_compose" >&2
+    printf '  current install: project=%s compose=%s\n' "$expected_project" "$expected_compose" >&2
+    printf "Stop and remove it with the existing install's elesim-down, then retry.\n" >&2
+    exit 73
+  fi
+done
+if (( $# > 1 )) || { (( $# == 1 )) && [[ $1 != --no-build && $1 != --preflight ]]; }; then
+  printf 'usage: elesim-instance-up [--no-build|--preflight]\n' >&2; exit 64
+fi
+preflight_only=0
+[[ ${1:-} != --preflight ]] || preflight_only=1
+if (( $# == 1 )); then shift; fi
+viewer_xhost_primary=/home/hckang/ws/elesim-scan-cycle-20261030/install/instances/scan_cycle_20261030_30/cache/viewer-xhost
+viewer_xhost_state=/home/hckang/ws/elesim-scan-cycle-20261030/install/instances/scan_cycle_20261030_30/cache/viewer-xhost
+viewer_xhost_user=hckang
+viewer_x11_socket_dir=/tmp/.X11-unix
+viewer_xhost_fallback=/home/hckang/ws/elesim-scan-cycle-20261030/install/instances/scan_cycle_20261030_30/.runtime-cache/viewer-xhost
+viewer_xhost_runtime_uid=$(id -u)
+viewer_xhost_legacy_run="/run/user/$viewer_xhost_runtime_uid/elesim/viewer-xhost-1463d604fa54499f"
+viewer_xhost_legacy_tmp=/tmp/elesim/viewer-xhost-1463d604fa54499f
+viewer_xhost_candidates=("$viewer_xhost_primary" "$viewer_xhost_fallback" "$viewer_xhost_legacy_run" "$viewer_xhost_legacy_tmp")
+if [[ -n ${XDG_RUNTIME_DIR:-} && $XDG_RUNTIME_DIR == /* && -d $XDG_RUNTIME_DIR && ! -L $XDG_RUNTIME_DIR ]] && [[ $(stat -c %u -- "$XDG_RUNTIME_DIR" 2>/dev/null || true) == "$viewer_xhost_runtime_uid" ]]; then
+  viewer_xhost_candidates+=("$XDG_RUNTIME_DIR/elesim/viewer-xhost-1463d604fa54499f")
+fi
+viewer_xhost_cleanup_on_failure=1
+viewer_xhost_select_state() {
+  viewer_xhost_state=$viewer_xhost_primary
+  local candidate existing
+  local -a checked=()
+  for candidate in "${viewer_xhost_candidates[@]}"; do
+    for existing in "${checked[@]}"; do
+      [[ $existing == "$candidate" ]] && continue 2
+    done
+    checked+=("$candidate")
+    if [[ -e $candidate || -L $candidate ]]; then
+      viewer_xhost_state=$candidate
+      return 0
+    fi
+  done
+  local state_parent="${viewer_xhost_state%/*}"
+  if [[ -d "$state_parent" && ! -w "$state_parent" ]]; then
+    viewer_xhost_state="$viewer_xhost_fallback"
+    printf 'The existing X11 state path is not writable; using a temporary path: %s\n' "$viewer_xhost_state" >&2
+  fi
+}
+viewer_xhost_select_state
+viewer_xhost_resolve_session() {
+  local -a display_candidates=() authority_candidates=()
+  local candidate existing socket_path socket_name display_number socket_uid
+  local selected_display selected_authority selected_kind selected_rank
+  local best_display="" best_authority="" best_rank=99
+  local viewer_xhost_session_user="${ELESIM_VIEWER_USER:-${USER:-$viewer_xhost_user}}"
+  local viewer_xhost_session_explicit=0
+  [[ -n ${ELESIM_VIEWER_USER:-} ]] && viewer_xhost_session_explicit=1
+  if [[ ! $viewer_xhost_session_user =~ ^[A-Za-z_][A-Za-z0-9_.-]{0,31}$ ]]; then
+    if (( viewer_xhost_session_explicit )); then
+      printf 'Cannot determine the Viewer SSH username: %s\n' "$viewer_xhost_session_user" >&2
+      return 64
+    fi
+    viewer_xhost_session_user=viewer
+  fi
+  local viewer_xhost_session_uid viewer_xhost_session_home=""
+  if (( viewer_xhost_session_explicit )); then
+    viewer_xhost_session_uid="$(id -u "$viewer_xhost_session_user" 2>/dev/null || true)"
+    if [[ ! $viewer_xhost_session_uid =~ ^[0-9]+$ ]]; then
+      printf 'Viewer SSH user was not found on the host: %s\n' "$viewer_xhost_session_user" >&2
+      return 64
+    fi
+    if command -v getent >/dev/null 2>&1; then
+      viewer_xhost_session_home="$(getent passwd "$viewer_xhost_session_user" 2>/dev/null | awk -F: 'NR == 1 { print $6 }')"
+    fi
+  else
+    # Direct local launches have no topology SSH account. Preserve the
+    # historical behavior and bind display ownership to this process.
+    viewer_xhost_session_uid=$viewer_xhost_runtime_uid
+    viewer_xhost_session_home="${HOME:-}"
+  fi
+  viewer_add_display_candidate() {
+    candidate=$1
+    [[ -n $candidate ]] || return 0
+    # The container receives only the host's local Unix socket mount.
+    # Reject SSH-forwarded/TCP DISPLAY values even if host xhost can
+    # reach them; that route is not reachable from the runtime namespace.
+    [[ $candidate =~ ^:([0-9]{1,4})(\.[0-9]{1,4})?$ ]] || return 0
+    display_number=${BASH_REMATCH[1]}
+    candidate=":$display_number"
+    [[ -S "$viewer_x11_socket_dir/X$display_number" ]] || return 0
+    for existing in "${display_candidates[@]}"; do
+      [[ $existing == "$candidate" ]] && return 0
+    done
+    display_candidates+=("$candidate")
+  }
+  viewer_display_is_owned() {
+    local display=$1
+    local display_number=${display#:}
+    display_number=${display_number%%.*}
+    local socket_path="$viewer_x11_socket_dir/X$display_number"
+    [[ -S $socket_path ]] || return 1
+    socket_uid=$(stat -c %u -- "$socket_path" 2>/dev/null || true)
+    [[ $socket_uid == "$viewer_xhost_session_uid" ]] && return 0
+    # A non-target user's socket must never be selected merely because
+    # an authority file happens to make xhost answer successfully.
+    # Only root-owned sockets use the authority-based fallback below;
+    # this prevents a second local user's physical X server from
+    # receiving the Viewer when multiple sessions share one host.
+    [[ $socket_uid == 0 ]] || return 1
+    # Some distributions keep the X socket root-owned even though
+    # the rootless session's authority belongs to the logged-in user.
+    # Permit that case only after an owned authority file proves the
+    # same-user session; never use an empty xhost credential here.
+    local authority authority_uid
+    for authority in "${authority_candidates[@]}"; do
+      [[ -n $authority && -f $authority && -r $authority ]] || continue
+      authority_uid=$(stat -c %u -- "$authority" 2>/dev/null || true)
+      [[ $authority_uid == "$viewer_xhost_session_uid" ]] || continue
+      if XAUTHORITY="$authority" DISPLAY="$display" xhost >/dev/null 2>&1; then
+        return 0
+      fi
+    done
+    return 1
+  }
+  viewer_display_kind() {
+    local display=$1 authority=${2:-} monitor_output=""
+    if ! command -v xrandr >/dev/null 2>&1; then
+      printf 'unknown\n'
+      return 0
+    fi
+    if [[ -n $authority ]]; then
+      monitor_output="$(XAUTHORITY="$authority" DISPLAY="$display" xrandr --listmonitors 2>/dev/null || true)"
+    else
+      monitor_output="$(env -u XAUTHORITY DISPLAY="$display" xrandr --listmonitors 2>/dev/null || true)"
+    fi
+    if grep -Eiq '(^|[^[:alnum:]])(DP|HDMI|DVI|eDP|VGA|LVDS|DisplayPort)(-[[:alnum:]_.]+)?([^[:alnum:]]|$)' <<<"$monitor_output"; then
+      printf 'physical\n'
+    elif grep -Eiq '(nxoutput|xrdp|vnc|virtual|dummy|wayland)' <<<"$monitor_output"; then
+      printf 'virtual\n'
+    else
+      printf 'unknown\n'
+    fi
+  }
+  viewer_display_rank() {
+    case $1 in
+      physical) printf '0\n' ;;
+      unknown) printf '1\n' ;;
+      virtual) printf '2\n' ;;
+      *) printf '99\n' ;;
+    esac
+  }
+  viewer_add_authority_candidate() {
+    candidate=$1
+    [[ -n $candidate && -f $candidate && -r $candidate ]] || return 0
+    local authority_uid
+    authority_uid="$(stat -c %u -- "$candidate" 2>/dev/null || true)"
+    [[ $authority_uid == "$viewer_xhost_session_uid" ]] || return 0
+    for existing in "${authority_candidates[@]}"; do
+      [[ $existing == "$candidate" ]] && return 0
+    done
+    authority_candidates+=("$candidate")
+  }
+  viewer_add_display_candidate "${DISPLAY:-}"
+  local discovered_displays=0
+  for socket_path in "$viewer_x11_socket_dir"/X*; do
+    [[ -S $socket_path ]] || continue
+    socket_name=${socket_path##*/}
+    [[ $socket_name =~ ^X([0-9]{1,4})$ ]] || continue
+    viewer_add_display_candidate ":${BASH_REMATCH[1]}"
+    discovered_displays=$((discovered_displays + 1))
+    (( discovered_displays >= 16 )) && break
+  done
+  viewer_add_authority_candidate "${XAUTHORITY:-}"
+  if [[ -n $viewer_xhost_session_home ]]; then
+    viewer_add_authority_candidate "$viewer_xhost_session_home/.Xauthority"
+  fi
+  viewer_add_authority_candidate "/run/user/$viewer_xhost_session_uid/gdm/Xauthority"
+  authority_candidates+=("")
+  for selected_display in "${display_candidates[@]}"; do
+    viewer_display_is_owned "$selected_display" || continue
+    local viewer_probe_ok=0
+    for selected_authority in "${authority_candidates[@]}"; do
+      if [[ -n $selected_authority ]]; then
+        if XAUTHORITY="$selected_authority" DISPLAY="$selected_display" xhost >/dev/null 2>&1; then
+          viewer_probe_ok=1
+          break
+        fi
+      elif env -u XAUTHORITY DISPLAY="$selected_display" xhost >/dev/null 2>&1; then
+        viewer_probe_ok=1
+        break
+      fi
+    done
+    (( viewer_probe_ok )) || continue
+    selected_kind="$(viewer_display_kind "$selected_display" "$selected_authority")"
+    selected_rank="$(viewer_display_rank "$selected_kind")"
+    if (( selected_rank < best_rank )); then
+      best_display=$selected_display
+      best_authority=$selected_authority
+      best_rank=$selected_rank
+    fi
+  done
+  if [[ -z $best_display ]]; then
+    printf 'No accessible X11 session is owned by SSH user %s (uid=%s).\n' "$viewer_xhost_session_user" "$viewer_xhost_session_uid" >&2
+    return 64
+  fi
+  # Keep the first candidate for an equal-ranked tie.  DISPLAY from
+  # the SSH user's shell is added first, then local X sockets in
+  # deterministic order, so multiple sessions never make launch
+  # fail merely because another user's X server is also present.
+  export DISPLAY=$best_display
+  if [[ -n $best_authority ]]; then
+    export XAUTHORITY=$best_authority
+  else
+    unset XAUTHORITY
+  fi
+}
+viewer_xhost_validate_state() {
+  local checked_state=$1
+  if [[ ! -f $checked_state || -L $checked_state ]]; then
+    printf 'EleSim xhost state file is not a regular file: %s\n' "$checked_state" >&2
+    return 74
+  fi
+  local state_mode state_uid state_links state_parent parent_mode parent_uid resolved_parent
+  if ! state_mode=$(stat -c %a -- "$checked_state" 2>/dev/null) || ! state_uid=$(stat -c %u -- "$checked_state" 2>/dev/null) || ! state_links=$(stat -c %h -- "$checked_state" 2>/dev/null); then
+    printf 'Unable to inspect EleSim xhost state ownership: %s\n' "$checked_state" >&2
+    return 74
+  fi
+  if [[ $state_uid != "$viewer_xhost_runtime_uid" || $state_mode != 600 || $state_links != 1 ]]; then
+    printf 'EleSim xhost state has unsafe ownership or permissions: %s\n' "$checked_state" >&2
+    return 74
+  fi
+  state_parent=${checked_state%/*}
+  if [[ ! -d $state_parent || -L $state_parent ]] || ! resolved_parent=$(realpath -e -- "$state_parent" 2>/dev/null) || [[ $resolved_parent != "$state_parent" ]] || ! parent_mode=$(stat -c %a -- "$state_parent" 2>/dev/null) || ! parent_uid=$(stat -c %u -- "$state_parent" 2>/dev/null) || [[ $parent_uid != "$viewer_xhost_runtime_uid" || $parent_mode != 700 ]]; then
+    printf 'EleSim xhost state directory has unsafe ownership or permissions: %s\n' "$state_parent" >&2
+    return 74
+  fi
+}
+viewer_xhost_cleanup_one() {
+  local cleanup_state=$1
+  [[ -e $cleanup_state || -L $cleanup_state ]] || return 0
+  viewer_xhost_validate_state "$cleanup_state" || return $?
+  local saved_display="" saved_xauthority=""
+  { IFS= read -r saved_display || true; IFS= read -r saved_xauthority || true; } <"$cleanup_state"
+  if [[ -z $saved_display ]]; then
+    printf 'EleSim xhost state is missing DISPLAY: %s\n' "$cleanup_state" >&2
+    return 74
+  fi
+  if ! command -v xhost >/dev/null 2>&1; then
+    printf 'The xhost command is unavailable; cannot revoke X11 permissions.\n' >&2
+    return 74
+  fi
+  local xhost_status=0
+  if [[ -n $saved_xauthority ]]; then
+    XAUTHORITY="$saved_xauthority" DISPLAY="$saved_display" xhost -si:localuser:"$viewer_xhost_user" >/dev/null 2>&1 || xhost_status=$?
+  else
+    env -u XAUTHORITY DISPLAY="$saved_display" xhost -si:localuser:"$viewer_xhost_user" >/dev/null 2>&1 || xhost_status=$?
+  fi
+  if (( xhost_status != 0 )); then
+    printf 'Failed to revoke X11 Viewer permissions; run elesim-down again with DISPLAY %s.\n' "$saved_display" >&2
+    return "$xhost_status"
+  fi
+  rm -f -- "$cleanup_state"
+}
+viewer_xhost_discard_duplicate() {
+  local duplicate_state=$1 preserved_display=$2
+  [[ -e $duplicate_state || -L $duplicate_state ]] || return 0
+  viewer_xhost_validate_state "$duplicate_state" || return $?
+  local duplicate_display="" duplicate_authority=""
+  { IFS= read -r duplicate_display || true; IFS= read -r duplicate_authority || true; } <"$duplicate_state"
+  if [[ -z $duplicate_display ]]; then
+    printf 'EleSim xhost state is missing DISPLAY: %s\n' "$duplicate_state" >&2
+    return 74
+  fi
+  local duplicate_server=$duplicate_display preserved_server=$preserved_display
+  if [[ $duplicate_server =~ ^:([0-9]{1,4})(\.[0-9]{1,4})?$ ]]; then
+    duplicate_server=":${BASH_REMATCH[1]}"
+  fi
+  if [[ $preserved_server =~ ^:([0-9]{1,4})(\.[0-9]{1,4})?$ ]]; then
+    preserved_server=":${BASH_REMATCH[1]}"
+  fi
+  if [[ $duplicate_server == "$preserved_server" ]]; then
+    # The X server ACL is per display, not per recovery file.  Keep
+    # the selected live grant and discard only this duplicate record.
+    rm -f -- "$duplicate_state"
+  else
+    viewer_xhost_cleanup_one "$duplicate_state"
+  fi
+}
+viewer_xhost_cleanup_except() {
+  local preserved_state=${1:-} preserved_display=${2:-}
+  local candidate existing
+  local -a checked=()
+  for candidate in "${viewer_xhost_candidates[@]}"; do
+    [[ -n $preserved_state && $candidate == "$preserved_state" ]] && continue
+    for existing in "${checked[@]}"; do
+      [[ $existing == "$candidate" ]] && continue 2
+    done
+    checked+=("$candidate")
+    if [[ -n $preserved_state ]]; then
+      viewer_xhost_discard_duplicate "$candidate" "$preserved_display" || return $?
+    else
+      viewer_xhost_cleanup_one "$candidate" || return $?
+    fi
+  done
+}
+viewer_xhost_cleanup() {
+  viewer_xhost_cleanup_except || return $?
+  viewer_xhost_select_state
+}
+viewer_xhost_enable() {
+  if ! command -v xhost >/dev/null 2>&1; then
+    printf 'The xhost command is unavailable; cannot run --view.\n' >&2
+    return 64
+  fi
+  viewer_xhost_resolve_session || return $?
+  local display=$DISPLAY
+  viewer_xhost_cleanup_on_failure=1
+  if [[ -e "$viewer_xhost_state" || -L "$viewer_xhost_state" ]]; then
+    viewer_xhost_validate_state "$viewer_xhost_state" || return $?
+    if [[ -f "$viewer_xhost_state" && ! -L "$viewer_xhost_state" ]]; then
+      local saved_display="" saved_xauthority="" owned_xhost_list="" saved_server current_server
+      { IFS= read -r saved_display || true; IFS= read -r saved_xauthority || true; } <"$viewer_xhost_state"
+      saved_server=$saved_display
+      current_server=$display
+      if [[ $saved_server =~ ^:([0-9]{1,4})(\.[0-9]{1,4})?$ ]]; then saved_server=":${BASH_REMATCH[1]}"; fi
+      if [[ $current_server =~ ^:([0-9]{1,4})(\.[0-9]{1,4})?$ ]]; then current_server=":${BASH_REMATCH[1]}"; fi
+      if [[ $saved_server == "$current_server" ]] && owned_xhost_list="$(xhost 2>/dev/null)" && grep -Fxq "SI:localuser:$viewer_xhost_user" <<<"$owned_xhost_list"; then
+        viewer_xhost_cleanup_except "$viewer_xhost_state" "$display" || return $?
+        # A currently running Viewer already owns this exact grant.
+        # Preserve it if a restart attempt fails so the previous
+        # container can be resumed by the manager's compensation.
+        viewer_xhost_cleanup_on_failure=0
+        return 0
+      fi
+    fi
+    viewer_xhost_cleanup || return $?
+  fi
+  local xhost_list="" had_viewer_user=0
+  if ! xhost_list="$(xhost 2>/dev/null)"; then
+    printf 'Unable to verify the xhost ACL for DISPLAY: %s\n' "$display" >&2
+    return 64
+  fi
+  if grep -Fxq "SI:localuser:$viewer_xhost_user" <<<"$xhost_list"; then
+    had_viewer_user=1
+  fi
+  if (( had_viewer_user )); then
+    # The user already had this ACL before EleSim.  Do not claim or
+    # later revoke externally owned access.
+    return 0
+  fi
+  # Persist the recovery record before mutating the X server.  If the
+  # process dies after the grant, elesim-down/manager Stop can still
+  # revoke it.  A record without a successful grant is harmless: the
+  # exact xhost removal is idempotent.
+  local temporary="$viewer_xhost_state.tmp.$$"
+  if ! mkdir -p -- "${viewer_xhost_state%/*}" || ! chmod 0700 -- "${viewer_xhost_state%/*}" || ! (umask 077; printf '%s\n%s\n' "$display" "${XAUTHORITY:-}" >"$temporary") || ! chmod 0600 -- "$temporary" || ! mv -f -- "$temporary" "$viewer_xhost_state"; then
+    rm -f -- "$temporary"
+    printf 'Unable to record X11 permissions state: %s\n' "$viewer_xhost_state" >&2
+    return 74
+  fi
+  if ! xhost +si:localuser:"$viewer_xhost_user" >/dev/null 2>&1; then
+    # Keep the recovery record.  Although xhost reported failure, it
+    # may have mutated the server before disconnecting; a later
+    # explicit cleanup can safely retry the exact removal.
+    printf 'Unable to grant X11 Viewer user permissions: %s\n' "$display" >&2
+    return 64
+  fi
+}
+viewer_xhost_enable
+viewer_result=0
+docker compose -p elesim-sandy -f /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.instances.yaml run --rm -T --no-deps --entrypoint python3 svc-scan_cycle_20261030_30-scan-ui-30-0386f21b9ac97c04713fad094848ee6cfb7c786be3ec49f2ec1218f8fe842899 -c 'import importlib.util, runpy; module = '"'"'elesim_ui.graphics'"'"'; runpy.run_module(module, run_name='"'"'__main__'"'"') if importlib.util.find_spec(module) is not None else print('"'"'[ui-graphics] pinned legacy image has no graphics preflight; continuing with its existing startup'"'"', flush=True)' || viewer_result=$?
+if (( viewer_result != 0 )); then
+  if (( viewer_xhost_cleanup_on_failure )); then viewer_xhost_cleanup || viewer_result=$?; fi
+  exit "$viewer_result"
+fi
+if (( preflight_only )); then
+  if (( viewer_xhost_cleanup_on_failure )); then viewer_xhost_cleanup; fi
+  exit 0
+fi
+if (( preflight_only )); then exit 0; fi
+compose_status=0
+docker compose -p elesim-sandy -f /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.instances.yaml up -d --no-build svc-scan_cycle_20261030_30-scan-pilot-30-bf4d798c41b1b243494cf5827fa432b68aab92078d14a4a8020faaf2a49a91d7 svc-scan_cycle_20261030_30-scan-sim-30-9b6ac6f705df2c2c287fdafaad14ea793fdd5c4036289735f0ffa1f069e9c7d1 svc-scan_cycle_20261030_30-scan-ui-30-0386f21b9ac97c04713fad094848ee6cfb7c786be3ec49f2ec1218f8fe842899 || compose_status=$?
+if (( compose_status != 0 && viewer_xhost_cleanup_on_failure )); then viewer_xhost_cleanup || compose_status=$?; fi
+exit "$compose_status"

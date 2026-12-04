@@ -1,0 +1,1220 @@
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=False, pilot_online=False, pending_count=0, last_error='', last_snapshot_age_s=inf) sim_error=  streams= ()
+[dds-discovery] state=discovered endpoint=scan-ui-07-operator role=ui boot=065565bc86a0471387834a681e911ae1[dds-discovery] state=discovered endpoint=scan-ui-07 role=ui boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] simulation peer 'scan-sim-07' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=discovered endpoint=scan-pilot-07 role=pilot boot=1570a70de07c48129126db759a284c91
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-discovery] state=discovered endpoint=scan-pilot-07 role=pilot boot=1570a70de07c48129126db759a284c91
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] simulation peer 'scan-sim-07' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=discovered endpoint=scan-sim-07 role=sim boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=discovered endpoint=scan-sim-07 role=sim boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'object scan requires a selectable Sim boot and motion lease; Robot is unsupported', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.0555732729844749) sim_error= simulation session open requested for 'scan-sim-07'; waiting for Sim streams= ()
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=received source=scan-sim-07 boot=04341c6f40b94691811aba5e44709394 target=scan-ui-07 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+[dds-control] state=received source=scan-sim-07 boot=04341c6f40b94691811aba5e44709394 target=scan-ui-07 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-sim-07 boot=04341c6f40b94691811aba5e44709394 target=scan-ui-07 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=lost endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=lost endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'object scan requires a selectable Sim boot and motion lease; Robot is unsupported', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.04193935403600335) sim_error= simulation session open requested for 'scan-sim-07'; waiting for Sim streams= ()
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=discovered endpoint=scan-sim-07 role=sim boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=discovered endpoint=scan-sim-07 role=sim boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=received source=scan-sim-07 boot=04341c6f40b94691811aba5e44709394 target=scan-ui-07 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+[dds-control] state=received source=scan-sim-07 boot=04341c6f40b94691811aba5e44709394 target=scan-ui-07 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'fresh Sim joint measurements with source timestamps required (<=500 ms)', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.047580557875335217) sim_error= simulation session unavailable: scene is still building streams= ()
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+[dds-control] state=received source=scan-sim-07 boot=04341c6f40b94691811aba5e44709394 target=scan-ui-07 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+[dds-control] state=received source=scan-sim-07 boot=04341c6f40b94691811aba5e44709394 target=scan-ui-07 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+SCAN_CYCLE discovery and initial build scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.017944179009646177) sim_error= simulation session unavailable: scene is still building streams= ()
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+[dds-control] state=received source=scan-sim-07 boot=04341c6f40b94691811aba5e44709394 target=scan-ui-07 type=simulation_session_opened
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+
+[dds-control] state=received source=scan-sim-07 boot=04341c6f40b94691811aba5e44709394 target=scan-ui-07 type=webrtc_signal
+[ui-webrtc] stream=observer track=received
+[ui-webrtc] stream=observer connection=connecting
+[ui-webrtc] stream=hand_eye_preview track=received
+[ui-webrtc] stream=hand_eye_preview connection=connecting
+[ui-webrtc] stream=observer connection=connected
+[ui-webrtc] stream=hand_eye_preview connection=connected
+[ui-webrtc] stream=observer frame=decoded size=1280x720
+[ui-webrtc] stream=hand_eye_preview frame=decoded size=1280x720
+SCAN_CYCLE steady simulation feedback scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=0, last_error='', last_snapshot_age_s=0.05356432776898146) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+SCAN_CYCLE torque_on scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=1, last_error='', last_snapshot_age_s=0.03431132109835744) sim_error=  streams= ('observer', 'hand_eye_preview')
+SCAN_CYCLE Sim torque feedback scan= {'active': False, 'blocked_reason': 'motion lease renewal rejected: no_active_lease', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=1, last_error='', last_snapshot_age_s=0.056480548810213804) sim_error=  streams= ('observer', 'hand_eye_preview')
+SCAN_CYCLE start_object_scan scan= {'active': False, 'blocked_reason': '', 'can_start': True, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=2, last_error='', last_snapshot_age_s=0.05394598701968789) sim_error=  streams= ('observer', 'hand_eye_preview')
+SCAN_CYCLE multi-view scan scan= {'active': False, 'blocked_reason': '', 'can_start': True, 'geometry_complete_claimed': False, 'job_id': '', 'phase': 'idle', 'reason': ''} operator= OperatorStatus(dds_online=True, pilot_online=True, pending_count=1, last_error='', last_snapshot_age_s=0.029687968082726002) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-control] state=received source=scan-pilot-07 boot=1570a70de07c48129126db759a284c91 target=scan-ui-07-operator type=operator_result
+[ui-dds] operator request timed out: 4042a31bc506409bbc62bcd86245773e
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+
+[dds-discovery] state=lost endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[dds-discovery] state=lost endpoint=scan-pilot-07 boot=1570a70de07c48129126db759a284c91
+[ui-dds] operator request timed out: b6b0a856097d4bdaba8691ebeead4600
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=4.0139355338178575) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: b0faf365f7d242c7b080342b4a4db439
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: d8003fe4c6344205967424a99aa1d5a1
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 77fc766a42064361a2403aef0eb8e11e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 26a9432582bc4b38808ba5325403baf6
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 169a7a9ac8ef4297b77c52a1144d1bcb
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 3aa32460512b468fac108030762d7b32
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=14.033367818687111) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: a5787187bb9547fd8f9a3a2024f560a2
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 7a47ffaa188e4f42b436b8b4f8355f24
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 799050a4459b4db9add6ff5871e2ac86
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 25527d3449af43a3bbc0cc28af410f6c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: d7fd47f7807d43038a54f36819d5f0c9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 3796c44a7b2b4c0bac9190b12c393b85
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 98312613ace94bfd811c6cc33af2b86a
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=24.05300456099212) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 5e07da07b8464067bf019d12da92f83c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 125cabda6692420aac3d399c4b7018f1
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 3e61d0230a8e4fa1b32eb69e70c622f3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 3b21af4e01e7486f94ca7f324240c879
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 3bc96532c2e94e6bacb740f852c67575
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: e1b9db358c5443e9b4b9054d2cfef5e1
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=34.05502124177292) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 2bf8bdccdb1f4dc6b0c7248446381fb3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 359d52c2080f4c5eb4cefe529faa4740
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 35131d10972f40588fa64a0ae1ab00f3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: d73ee9c047b54644b7f283a61b50dc05
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 07823cdc131c4629bae157829ef62f48
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 433698cbd7a04ca989324ddfe121a2af
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 37cb59ab25ba4c2eafa0417ca40fde50
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=44.07444006856531) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: a1ab47261afa403b9aec76c402e30a25
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 9a8653b01f3243c0946b23af793738d2
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 5bdfcfdb56a1400e84e7d9675b897d45
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: a1c34c52f3dc466bb6344d1cc1567cfd
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: fca5ae5fd8f145f28ae292078dbaff0e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 7a3c33b3cedd4465818a45670474fb85
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=54.085355310700834) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: c2156738f00d4be29d3a520834e9f9e6
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 10de3e3878c54e488f1fa30cd9137a0c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: ebd7da918fbd476eb1c8a57821871eba
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 81be819c5edb4caaa598ab484ca98055
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: d9192eca7c5f4db29b6d1a371b7a89b9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 340469041ef84ce1b2be2bfbbb39b8c9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=64.09558988595381) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 3b54b3807b3341bfa572353b5943d723
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: f2067f0bf3124d078186e7a64f27bb90
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: f8da3db5284549c692219e827b7d45d3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 5f8a80ca0178483aa48f15753a1891c9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 46bbcb52035845beb4e90e239418f6e3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 745b81bfd77a42978ea7398d0616cdf3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 4289b1336168482ba3f4de1155f19854
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=74.10182078974321) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: b56e61fcc25a4f75a898cecbd741236f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 6ba9e0e31e60408ab6c289f60e0d3d70
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 25e13d5336ea45c29491cf9d8442276a
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 44bf40cb97fa43d8bc6bd47bb812fc72
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 5610d8bf07e54f88a5ccec7af57d05bb
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: ba82b1ec90134148abcaf76e6470a434
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=84.12310530478135) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 031cf48afd4c4527b14c96d24e1b1f1c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 46ffd49e22ed463aab8fa80ce1817a91
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: d208bf713d594ce091ea3b8aabf57bcc
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 2fa8d129c4f0484c99bf51d49f7d4d14
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 6e15dd8063ec462cb00ed0ef100047e9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 6fda1538c1cc45cca0455db9b015d116
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 70c44b398ba04a38951125dcc9c13625
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=94.13127491157502) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 8f2f1b92ecb4440c91d4754e70650d66
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 28b9d4de47334be28f7d4230a318dc20
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 2c1966292685463ba347d5da845910d9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 3e88805c1098407ab04e985ce56d6a17
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: f94782227f6c4e449f9c16e0b148ceef
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 1fb0dc49416b4c12815e73285d8c0c8c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=104.13373227370903) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: a2ec247d331c4c93a309b7cbf37d456b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: fd4ffd613622428b8747bdd256b5007f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: b46faddca3c242ff9cf89e465a8bba87
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: ef41ef767a924f919918573ce355be74
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 4d690aede9cb4eb0952cd03081b8ca87
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 3bfc159f65ff4574807c8cffa5092340
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=114.14228999475017) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 84e6783e6d6b449bb14951b77c20981e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 1edf7935a17f4e0e875bdaea44f883a9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: f78aa8d383d041809200e1124220438f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 3b869d20ca684648bd1f0754455768bc
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 49f4d186724e40f98a30bc2438ff4b17
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: e44cc418eb09493dbf588f256028890e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 18325914835c47c985da45b5fdcc6763
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=124.14812552882358) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: ff4e8dcd6a584905a074f3551e3a0f81
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 3b55569e6e774768a029039c6083212a
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: c1a350ac7ec64057983d0696b141493c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 73cfc363dcdc49ecb7061a659c9ad0e7
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: d2ddaef350584639bac06f97c276985d
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: d40938d2fcc646af89d6fbf2754824ae
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=134.160750977695) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 398478825a9846c1a5687343a861961f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: b3fcef18ab534f068fb32e0e3efdf551
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 45b83597f7a942cfada90fc36dc15cd8
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 12970e76447d4bc2b82a53ac63a510d2
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 1673be96d0ae419186b78ae163b794ca
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 9e6c8b03b8b64173873b80082b896db6
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 360eecd8269d43e78c4ea725fafa5261
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=144.16201644064859) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: ce9fbfa18e564839bf80a8878ef82530
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 9554d70227a3467dbf33506f16835daa
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 1e83edd6235f437d9ce9b07ba0fe3654
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 4378fb35b9844c6ba5a8093fbb722820
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 70dd30de5a744abdb75736021eacafd5
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 9ac88545c62449e7929ab48b3bd2a92e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=154.1796399927698) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 3bb316637ceb4726bf972a6fb1e2ddac
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 97c93e402bb948e385595d6c7e2d4a55
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 3c1609e4db06438c891f0424f4998453
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 046300f1278542b28e95d2d03dc37d5e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 6175e0bb4d9f4046831fbfd9af357f44
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: e21e78b4b8af47078a16807b2f00d8a4
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=164.18299525463954) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: cddb7ca855c345faa0bac83ebbafd602
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 74f038e2c532498d9daf052b30f569e9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 012b60fc717c48dbb3cfc1fd32051d78
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: b6a2d79f70254b43ba64ad30bd3b0599
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 6c3e34dd7df54cf6ad629c83d1bd26e8
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 9ddddc1fe26d4d4eb79ccd8722dfcd5a
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: fa8a3723d2cb4fb1aeb0a7a1500c85a5
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=174.18558160588145) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: d31f711c22c148839f9a2f83624e5f89
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 42838bef0c8f4f1c8625bf72413faa44
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 17c9c1b5fffb49b0a6f0061c6d04477b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: c547dc7a794c446d863c9ff3c10c8b17
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 4aa95faebbeb42d29d651b2486b99c70
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: ea47b7d350434ea58b4b113f331dc55f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=184.19105093367398) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 06c2b640cddd4cdbbf8d83c31ccb07ed
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 0335fff16c5343be90c8913b45d4623a
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: e8ffd1cdedc04bbc851b99fe879ae6a7
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: fcb30555cb8b43d886949b0be0e73677
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: daf9f8afbde14d5a96274799698b9efa
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 108c9a50c40b437182b91cbf30100db9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 436de1c56bbc43829fa6b20ebf51d827
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=194.19468193501234) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: b9d820d0e1e042a2be1f8e569f2dd585
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 9c098ef5938f4fc9a90ca1f3e16ec9e9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 7de7ed9d7b97427786e13eda7088d020
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 25c97de9da624d259b3bf967468cb72b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 74bcc4c8aa10410ebe6527d1c26a9d6e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: e908e2d5f490498eac95ba789f4f8136
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=204.20332083757967) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 38d5324272334becbf84e38c1ff49dd6
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: c2d1da605d424e059eeb9a28dac7726e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: c3575e3242dc4f7bab7813ba8f54a007
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 69507dea1527452693a4c0a9936ff6ea
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: bd91e6c938de4922a152a861b3064ad3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: d8fc424d68cc417dbab7d9e1f6499dfd
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: c0f52cf08e734283877b2bc27d117eef
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=214.21446427097544) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 7f1e05cf173e493d8e3698907c5afb4a
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 288a81f89eca4774b4bf03d7f07f2276
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 89e5a0dcada74d86bd7aa57b02ce76d6
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: d93f1c5b5d9d434689c6f4f6d4e05c14
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 54ba490b7a5445cf830090a0f448861f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 6908bba05bf94a4ab9d95f26a3d14576
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=224.21835221163929) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: bf0480c4de2a49fbaa9255eb06b407e2
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 2c6beb598a8f4e4c99912c8e4d255157
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 8d0e45b4a7b7483f9818ccbd759b20e3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: c09c67d999ca4028992b29d2803ccd33
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 015500a2b1f44490b5a1e56cd8099952
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 95e2fdb15f5044dc96e8ad65f7512e8b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 94e732ab20c143ad8390e5c14d97bcf5
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=234.22312135761604) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 971b3aa65cda4d9987ff4e9102d59513
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+
+[ui-dds] operator request timed out: 898021ed68724c0581ca3f1fb06379d2
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: c2618d85e7844c6f9ae6e7aa615455bb
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: b0ea3cfb0e854d6abaec828e42cab53d
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: f8a686a81cc84926bac05633a6c15777
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 6ab1c59a41f9402d9fd05ac78ae58c0c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=244.24147034995258) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: e73fbe2dd0df4a9fa484605835abf970
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 4ca6102247624e9791226823691f0f25
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: abf24f7914204221ae0f2095e8d8f916
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 99e068146ba0453ea2315c99b2567259
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 0be00535ddb144c0a4fd1b3370cfb072
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: c96cde73d42d4d61a2db370328961930
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=254.25202370388433) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: eafd12cad6bd4939a81763029fc42f50
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 63edb8ecbc364be093fc03da5889bd6c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 06a1a59e95cf430f90216d8880471d95
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: af79eeb2260041cebc3ef2e110b87680
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 1265a17205de45d78329540b7a6a3d82
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: d0a7e6e5e63a4968bb3cc89102b0e2ce
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: ba6e56f18d0842af9d85c234dd79b8e7
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=264.26245710393414) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 2e3b59084ad54e32b40a7918261e53e9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 52f9b184b5c64facb26777b43c160aa7
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 2c921e28ffc5477bbbae9ef6b8de4d3b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 8751e138a5534573b297a6722a584b36
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 157a7773444743859c1440c6c7b0a2a9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: c55de5cb1df245f6b7216abb3e06c423
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=274.2815381027758) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 9f663bf0f466467e99c7a6116a405e3f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 9e3a7b215803424995a2e6be90834aa7
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 8610d30dd82a4a689d8f9aee9c01a4e1
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 8b8b24b7af524bf2a806c5631ac2017e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: d4f654073637461d97d7152c8c39958a
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: e31587b08dd04d6490736815a77fa571
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 9576c86c847246ad86b81c38c34b621d
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=284.300684241578) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 5cf1e3ccd79f433480779afdfb2c8d62
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 95809a997a69453a921e634fc3162f3c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: a79cbee39e9941178e81a80140ad7164
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 35c51131dc9b4a649b674887b268cdc7
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: c9951f1ee87c4a2db7c2c1ed100fb95e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 2b88409ee11a4f60a230bc52d316c36c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=294.31622007861733) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 35ecbe7eb5734ae1ad643f514b0c88c9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 3f87220252e64a69878b54f31bb3435f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: d2d52bf7a14c49c388f383c7308dadbc
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 4fa057f78eef4252a266c3128d846c1f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 4017f13cb4894872840212fbc5ea139b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 5dcbf7389a204020a251cd01693ee8c1
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 9580a28938e041eb9535ca898676d7dc
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=304.33510569669306) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 72c396e04c754d8b9d388d84ff550ac9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 366bf58bf65642a4badce56470f80a7b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: ac9ce56bc6a64102850847ba07c3ac5e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: c9a76c6a19fb40d9aee66d5879381b34
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: c846c2ddafe5417590d97b1c2aad02ed
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 5c85223f52794d64802b7b7eae00adba
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=314.34442378161475) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 208b26044ab94c038ac4742e4a347549
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 7b95d0bc154648319c9b7d76a2afb1c8
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: dc51088f0d934b3d93f8cf47d077852f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 2254066d0f89490592c7d76836f2dcac
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 0a56d19c99014a85a72696f36ae53f96
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 7812ac9ec9474778b9eb0292815d2d56
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=324.3630274767056) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 6f451440d5fc40e9bdc0e038917a7c9e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 64efb0868a9d45ff9e43476ea09f9df3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: eb0ac1a9887f4650b3e4af7dc49a5fe8
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 490488fa20d649429632a79eac1b3b39
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: a1255cb0efba431ba2e6b2ef4cf19b8f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: f94c4ce40ed64bc48e1905da097a8472
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 5611e88fbe7145d99580cb973dfca845
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=334.3726316578686) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: f9f72cbd6214434a93487b40b699224b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 30cad01685fe48559ca641018908d905
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: d35a2f96d54f4d7ea678423b5643dc81
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 78c5a93a21ff4a9d86b848278d59a6f7
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 83f1119a4f584aceba77d35c6cc62630
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 64335e49b603438190525bf2f840e79f
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=344.37498362362385) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 2aee8aa1c4c44228b7785ca49678f1ef
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 9505d6e5733b4ff1a7ff07ed0abe61f2
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: e7b776c065af4341a8612ba973362596
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 112d2e878ea345be89845e8e1d268b52
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 2827ccd7a1f4427fac62e71e701bb028
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 4da3e7be781b4a31b92aac82d9a09f0d
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=354.37679622368887) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: b501a9545332483c9ebc5420b6d3534e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 998e5a7d8ce949ab9c547256a7b96d63
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: eceae5030f2447a896da86de46fac365
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 13a6e7e219604e60a7c1a58f39218aa2
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 90265dfbfbaa4068953cb6d398946dfe
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 0477208352ae4980b7e6d93aea639331
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 9363991c37a7413aa4b778454d4bc323
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=364.3940806388855) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 3076a3d340554dd5ade88ec42874450c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: e3ccece658d049c4945081a5e8e92a96
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 47d6831ddcd641c6bbbd1855175f6981
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: e05f5706548b4801bb7c233021881eba
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 1f3e8a5b10d14b879e3ad914eeee30eb
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: c20c7b11be0a41cc84cac40de1175950
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=374.40568104060367) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: 5c8bcffd68f94fd381deac198fd86726
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: f572dc82cb05409d997d75591a4e991b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: dcda3ebf191a4679a92f538b209446f3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 6ab626a6d9b2434f93d5487a0f4b97f0
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: f957b5742dbe4c4caec9ad290a29a5bd
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 05751397b4e64afe90c6613fa4ab898b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 8d2ee139592a4c37835c8749450de2c5
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=384.4235030086711) sim_error=  streams= ('observer', 'hand_eye_preview')
+[ui-dds] operator request timed out: b946c314baeb4a1186c517d2c385a24b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: dab48cf8c16d4a4ca08d41426c1e1b8a
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 392908d1d5ae45cca9337e6f28d5f3ec
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 3e3e45631bf04b9b8b6b4ea569306c91
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 9e15ec68fec64defa8dff13f1d381f18
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 7ccafa4d683b4d7984bd65bca685f655
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=394.44438667269424) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: cc3329ddf4194c5caa80b8cd4a5b6529
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: bafacafac0924697898407be10503b65
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 09ec46b8bd964c4dab983aa6422d6dcc
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 229fce6ca0884d40a76a55e64d4e8fa3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: f6104fc72fce43ccafbddc7f00580801
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 33f1d3fc365e471fadd8875c7368259e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=404.4470462817699) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 7a73c414507f4ed39217e9da79410121
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 8fbfe9a7929f4b6a9060cabb8ea84f1e
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 5dd2ef069cd2421db9180b90b3fe8c15
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 86ddb9237b004bb492ddb1334166ecb9
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: bb27007d38074c5d884063065eb300eb
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator request timed out: 7e60f55b9d514014912f078cccb8429b
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 49c6a985776c437ca478d820c552ed1d
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=414.4599549425766) sim_error=  streams= ('observer', 'hand_eye_preview')
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 85b14bfe193f4f45ad842128c08b2685
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 1c38ab6a568e4879862d8d24b7997d19
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 8629d821fbe74086984f61c5efb946df
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: 32f75457f7d74bec86c52735787e7355
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-discovery] state=ready endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[ui-dds] operator request timed out: be44f644a60d4bd482e3a0a1594b1eb3
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 5df98a76b66143888736aee04faf5bbb
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-webrtc] stream=observer receive: MediaStreamError
+[ui-webrtc] stream=observer connection=closed
+[ui-webrtc] stream=observer connection: closed
+[ui-webrtc] stream=hand_eye_preview receive: MediaStreamError
+[ui-webrtc] stream=hand_eye_preview connection=closed
+[ui-webrtc] stream=hand_eye_preview connection: closed
+[ui-dds] simulation session open requested for 'scan-sim-07'; waiting for Sim
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=424.46938221063465) sim_error= simulation session open requested for 'scan-sim-07'; waiting for Sim streams= ()
+[ui-dds] operator request timed out: 4e40c63e4c534fd4a821b155c44fdecc
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: a2cb1c0ba718485493475843fa9fdcd0
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=lost endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-discovery] state=lost endpoint=scan-sim-07 boot=04341c6f40b94691811aba5e44709394
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 5f6bbe876c4b4de0aec8f8671d592103
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: 098aaa1e459b4d91aa5efb2331508bcf
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] simulation session open timed out for 'scan-sim-07'; retrying
+[ui-dds] operator request timed out: 603a011635f641798113e1cebe1c646c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] simulation peer 'scan-sim-07' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 7e39154a2bb84187aa5a0b72e47a2250
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=434.47422658186406) sim_error= simulation peer 'scan-sim-07' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] operator request timed out: 42b8b4dbe4a0431d9ba62cc6065454ba
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: b7e60f881faf4ce4a499b8d3bb9fe5a1
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] simulation peer 'scan-sim-07' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: b63090e632f849f08a82d87142b0605a
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: 2f51f21449a747cebdf6a7ed141993ee
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: dc3ce45809f44c289a26bc3ed145b789
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] simulation peer 'scan-sim-07' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 0e2dab2d309e4bf4aa036ee78dcb010a
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[ui-dds] operator request timed out: cd5bf215c7e94d37ae82cce58e7bad15
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+SCAN_CYCLE multi-view scan scan= {'active': True, 'blocked_reason': '', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': 'b357c21e629348e9af812e39a886bf2b', 'phase': 'loading_models', 'reason': '', 'stage': 'loading_models'} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-07' is not active", last_snapshot_age_s=444.49356980994344) sim_error= simulation peer 'scan-sim-07' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] operator request timed out: 06e67aea8e9740a38af8187393f5ec30
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] simulation peer 'scan-sim-07' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: a3920fc3dafa48eaa76eb37968c8b012
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[dds-control] state=peer-inactive source=scan-ui-07-operator target=scan-pilot-07 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-07-operator boot=065565bc86a0471387834a681e911ae1
+[dds-discovery] state=ready endpoint=scan-ui-07 boot=efdb2942b03e4b46a26b68bec28945b5
+[ui-dds] operator request timed out: 8b27201444f54866945cb3b3267af1a8
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active
+[ui-dds] operator request timed out: b495f41874254eaebc07237f694c9c1c
+[ui-dds] operator transport failed: target peer 'scan-pilot-07' is not active

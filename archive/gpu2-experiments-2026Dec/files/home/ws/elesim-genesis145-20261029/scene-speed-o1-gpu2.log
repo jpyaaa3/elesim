@@ -1,0 +1,199 @@
+time="2026-10-30T14:33:38+09:00" level=warning msg="No services to build"
+time="2026-10-30T14:33:38+09:00" level=warning msg="Found orphan containers ([elesim-merry-genesis145-scene-speed-o1-gpu1 elesim-merry-genesis145-scene-speed-o1-tests elesim-merry-genesis145-scene-speed-p1-gpu elesim-merry-genesis145-live-scene-v7-gpu elesim-merry-genesis145-live-scene-v7-tests elesim-merry-genesis145-live-scene-v6-gpu elesim-merry-genesis145-live-scene-v6-tests elesim-merry-genesis145-live-scene-v5-gpu elesim-merry-genesis145-live-scene-v3-gpu elesim-merry-genesis145-live-scene-v3-dds elesim-merry-genesis145-live-scene-v2-dds elesim-merry-genesis145-live-scene-v2-tests elesim-merry-genesis145-live-scene-v1-tests elesim-merry-genesis145-objgpu2-inprocess elesim-merry-genesis145-objgpu2-medium-obj-repeat elesim-merry-genesis145-objgpu2-medium-obj-first elesim-merry-genesis145-objgpu2-small-obj-repeat elesim-merry-genesis145-objgpu2-small-obj-first elesim-merry-genesis145-objgpu2-baseline elesim-merry-genesis145-profile145 elesim-merry-genesis145-final-141-cold elesim-merry-genesis145-final-145-warm elesim-merry-genesis145-final-145-cold3 elesim-merry-genesis145-final-145-cold2 elesim-merry-genesis145-final-145-cold1 elesim-merry-genesis145-image-141-cold elesim-merry-genesis145-image-sim-tests elesim-merry-genesis145-image-versions elesim-merry-genesis145-publish-92eb0cd elesim-merry-genesis145-fk-system elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-30T14:33:38+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-scene-speed-o1-gpu2 Creating 
+ Container elesim-merry-genesis145-scene-speed-o1-gpu2 Created 
+/var/lib/elesim/.config/matplotlib is not a writable directory
+Matplotlib created a temporary cache directory at /tmp/matplotlib-tm9z481i because there was an issue with the default path (/var/lib/elesim/.config/matplotlib); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+[runtime] commanded rates matched to hardware profiles: roll=2.878 rad/s bend=0.288 rad/s
+[runtime] using prebuilt GO2+arm URDF: /opt/elesim/data/models/assemblies/zed-mini/robot.urdf
+[runtime] use_hardware = false
+[runtime] assets prepared in 0.02s
+[runtime] genesis backend requested: gpu
+[runtime] Genesis initialized in 0.28s
+[runtime] Genesis arrays: dynamic
+[runtime] use_go2=true: enabling gravity (0, 0, -9.81)
+[runtime] GO2+arm spawned at (0.0, 0.0, 0.32) fixed=false from /opt/elesim/data/models/assemblies/zed-mini/robot.urdf
+[runtime] robot model loaded in 1.20s
+[runtime] sim target sphere at (0.8, 0.0, 0.2) r=0.025 color=(0.85, 0.15, 0.15, 1.0) collision=true gravity=false
+[runtime] building scene: solver, collision filtering and kernel compilation
+[38;5;226m[Genesis] [05:33:49] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [05:33:50] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[runtime] scene built in 4.01s
+[runtime] GO2 initial leg pose set: stand (12 dofs)
+[go2_pympc] GPU=NVIDIA RTX A6000 device=0 visible_gpus=1 samples=4096 iterations=2 JIT warmup=6.553s
+[go2_pympc] backend=jax_mppi solve_hz=50 torque_hz=100.0 (experimental)
+[runtime] GO2 controller initialized in 7.42s
+[runtime] arm spawn pose | u=(213.0, 180.0, 85.0, 45.0) q=(-0.1420, 0.0000, -0.3316, 0.4712)
+[sim_camera] observer WebRTC source | res=1280x720 pos=(3.5, 0.5, 2.5) lookat=(0.0, 0.0, 0.5)
+[sim-camera-worker] ('observer',) Genesis initialized in 0.31s
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.30s
+[38;5;226m[Genesis] [05:34:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:09] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.24s
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [05:34:10] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 1.24s
+[38;5;226m[Genesis] [05:34:11] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 1.37s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 1.36s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.01s[sim-camera-worker] ('observer',) robot loaded in 0.01s
+
+[38;5;226m[Genesis] [05:34:12] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [05:34:13] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.28s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.34s
+[38;5;226m[Genesis] [05:34:14] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-scene] scene ready: revision=7e701077da84 objects=1 physics=1.76s camera_wait=0.26s total=2.06s
+SCENE_RUNTIME {"command": "load_scene", "ok": true, "total_s": 2.0729604428634048, "reason": "scene ready: revision=7e701077da84 objects=1 physics=1.76s camera_wait=0.26s total=2.06s", "revision": "7e701077da8404f9992d9514337bf66a88af81212581f0255a5c0b2dde243f61", "paused": false, "epoch": 1, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true, "physics_s": 1.762554478365928, "camera_rebuild_s": 0.6070767748169601, "cameras_s": 0.2613276173360646}
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[sim-camera-worker] ('observer',) robot loaded in 0.00s
+[38;5;226m[Genesis] [05:34:15] [WARNING] At least one of the meshes contain many faces (20400). Consider setting 'morph.decimate=True' to speed up collision detection and improve numerical stability.[0m
+[38;5;226m[Genesis] [05:34:15] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.58s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.62s
+[38;5;226m[Genesis] [05:34:17] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [05:34:18] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-scene] scene ready: revision=2caebaebd905 objects=1 physics=4.15s camera_wait=0.25s total=4.51s
+SCENE_RUNTIME {"command": "load_scene", "ok": true, "total_s": 4.649305252823979, "reason": "scene ready: revision=2caebaebd905 objects=1 physics=4.15s camera_wait=0.25s total=4.51s", "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a", "paused": false, "epoch": 2, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true, "physics_s": 4.148713139817119, "camera_rebuild_s": 1.190344622824341, "cameras_s": 0.2542177368886769}
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[sim-camera-worker] ('observer',) robot loaded in 0.01s
+[38;5;226m[Genesis] [05:34:19] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [05:34:19] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.26s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.31s
+[38;5;226m[Genesis] [05:34:20] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[38;5;226m[Genesis] [05:34:21] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [05:34:22] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] ('observer',) robot loaded in 0.00s
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[38;5;226m[Genesis] [05:34:23] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.58s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.60s
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+SCENE_RUNTIME {"command": "load_scene", "ok": false, "total_s": 4.476745145861059, "reason": "scene rebuild failed; previous scene restored: injected candidate camera failure", "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a", "paused": true, "epoch": 3, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true}
+[sim-camera-worker] ('observer',) robot loaded in 0.00s
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[38;5;226m[Genesis] [05:34:24] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [05:34:24] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.26s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.31s
+[38;5;226m[Genesis] [05:34:25] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[sim-camera-worker] ('observer',) robot loaded in 0.01s
+[38;5;226m[Genesis] [05:34:26] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.57s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.61s
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+SCENE_RUNTIME {"command": "load_scene", "ok": false, "total_s": 3.0533629609271884, "reason": "scene rebuild failed; previous scene restored: injected physics rebuild failure with visual preparation pending", "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a", "paused": true, "epoch": 4, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true}
+[sim-camera-worker] ('observer',) robot loaded in 0.00s
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[38;5;226m[Genesis] [05:34:27] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [05:34:27] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.28s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.31s
+[38;5;226m[Genesis] [05:34:28] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[38;5;226m[Genesis] [05:34:28] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [05:34:29] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] ('observer',) robot loaded in 0.00s
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[38;5;226m[Genesis] [05:34:30] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.59s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.64s
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+SCENE_RUNTIME {"command": "load_scene", "ok": false, "total_s": 4.6074515441432595, "reason": "scene rebuild failed; previous scene restored: simulation session changed during scene rebuild", "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a", "paused": true, "epoch": 5, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true}
+SCENE_RUNTIME {"command": "load_scene", "ok": false, "total_s": 0.008879255037754774, "reason": "scene artifact revision differs from the requested revision", "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a", "paused": true, "epoch": 6, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": false, "nonconvex_kernel_retained": true, "camera_processes_preserved": true}
+[sim-camera-worker] ('observer',) robot loaded in 0.00s
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[38;5;226m[Genesis] [05:34:31] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [05:34:31] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.28s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.31s
+[38;5;226m[Genesis] [05:34:32] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-scene] scene ready: revision=empty objects=0 physics=1.67s camera_wait=0.24s total=1.92s
+SCENE_RUNTIME {"command": "clear_scene", "ok": true, "total_s": 1.9169554430991411, "reason": "scene ready: revision=empty objects=0 physics=1.67s camera_wait=0.24s total=1.92s", "revision": null, "paused": true, "epoch": 7, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true, "physics_s": 1.6695092399604619, "camera_rebuild_s": 0.5854993308894336, "cameras_s": 0.24256887938827276}

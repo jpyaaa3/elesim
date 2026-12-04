@@ -1,0 +1,40 @@
+{
+  "checked_utc": "2026-11-01T11:19:32.962993+00:00",
+  "before_count": 207,
+  "after_count": 243,
+  "missing": [],
+  "changed": [],
+  "baseline_images_preserved": 45,
+  "cache_entries": 13300,
+  "cache_missing": [],
+  "cache_changed": [],
+  "new_running": [],
+  "targets": {
+    "dev": {
+      "id": "911d6afa54c7aca932ab613018f3ae44156d7e8297caa16bd81802e5c0dbd2a7",
+      "image": "sha256:d10248f3c2dacfb4ec7332e52b7756790aae7fc0d88ce03490075abe68ff7c8a",
+      "running": false,
+      "restart_count": 0
+    },
+    "pilot": {
+      "id": "a3e381d60bf9d9794e4801e589d45bed4222edb19c6ec3991d5f65d23e85d350",
+      "image": "sha256:721ad04bd30ba71549841fffc88aab62d6c9d49c7842d643ea9b3d264781c22a",
+      "running": false,
+      "restart_count": 0
+    },
+    "sim": {
+      "id": "ecdb1f6ce5550931bcda0065d7d09aab509df3f3907e3f2815fc7c8023168660",
+      "image": "sha256:0a9afc14c043bd6c4010befc6e97cda08b6405bd03f02590af429bf6fb8398b0",
+      "running": false,
+      "restart_count": 0
+    }
+  },
+  "remaining_running": [
+    {
+      "id": "496b0562278148432a125a7a20d3817c522bad8208360c95914b2047efcb852e",
+      "name": "/doosan_kos"
+    }
+  ],
+  "baseline_note": "Original 207 IDs/state/name from before first refresh; immutable image IDs from cycle-25 prelaunch snapshot; original cache inode/size/mtime/type compared, atime excluded.",
+  "complete": true
+}

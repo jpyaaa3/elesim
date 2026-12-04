@@ -1,0 +1,31 @@
+START scene-speed-o1-tests empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-scene-speed-o1-tests
+DONE scene-speed-o1-tests exit 0 wall_s 59.07815984915942 
+    warnings.warn(
+
+workbench/tests/apps/sim/test_camera_convert.py::test_genesis_cuda_rgb_conversion_avoids_scalar_readback
+  /usr/local/lib/python3.10/dist-packages/torch/profiler/profiler.py:272: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+    _warn_once(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+924 passed, 3 skipped, 37 warnings in 50.74s
+START scene-speed-o1-gpu1 empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-scene-speed-o1-gpu1
+DONE scene-speed-o1-gpu1 exit 0 wall_s 61.078396170865744 
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-scene] scene ready: revision=empty objects=0 physics=1.65s camera_wait=0.24s total=1.89s
+SCENE_RUNTIME {"command": "clear_scene", "ok": true, "total_s": 1.8943591611459851, "reason": "scene ready: revision=empty objects=0 physics=1.65s camera_wait=0.24s total=1.89s", "revision": null, "paused": true, "epoch": 7, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true, "physics_s": 1.6466699494048953, "camera_rebuild_s": 0.5982922874391079, "cameras_s": 0.24204588402062654}
+START scene-speed-o1-gpu2 empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-scene-speed-o1-gpu2
+DONE scene-speed-o1-gpu2 exit 0 wall_s 60.53700789390132 
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-scene] scene ready: revision=empty objects=0 physics=1.67s camera_wait=0.24s total=1.92s
+SCENE_RUNTIME {"command": "clear_scene", "ok": true, "total_s": 1.9169554430991411, "reason": "scene ready: revision=empty objects=0 physics=1.67s camera_wait=0.24s total=1.92s", "revision": null, "paused": true, "epoch": 7, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true, "physics_s": 1.6695092399604619, "camera_rebuild_s": 0.5854993308894336, "cameras_s": 0.24256887938827276}
+FINAL {"complete": true, "error": null, "preservation": {"count": 56, "missing": ["9673cf7c478e8193ddc60e6495dde90fa4dd809bb779dced6a3b4c3d30b67e12"], "changed": []}}

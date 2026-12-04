@@ -1,0 +1,74 @@
+{
+  "complete": false,
+  "stage": "multi-view scan",
+  "started": 1793368015.9876263,
+  "scope": "installed UI backend; real DDS and decoded WebRTC; no native window automation",
+  "sibling_imports_absent": true,
+  "timeline": [
+    {
+      "event": "discovery and initial build",
+      "time": 1793368019.9762194
+    },
+    {
+      "event": "steady simulation feedback",
+      "time": 1793368021.0601878
+    },
+    {
+      "event": "torque_on",
+      "time": 1793368021.082792
+    },
+    {
+      "event": "send_claw_command",
+      "time": 1793368021.1135142
+    },
+    {
+      "event": "scan prerequisites",
+      "time": 1793368021.1233385
+    },
+    {
+      "event": "start_object_scan",
+      "time": 1793368021.1475554
+    },
+    {
+      "event": "multi-view scan",
+      "time": 1793368024.2401214
+    }
+  ],
+  "before": {
+    "observer": {
+      "file": "before-scan-observer.png",
+      "version": 98,
+      "width": 1280,
+      "height": 720
+    },
+    "hand_eye_preview": {
+      "file": "before-scan-hand_eye_preview.png",
+      "version": 98,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "host_before_scan": {
+    "connected": true,
+    "torque_enabled": true,
+    "claw_closed": false,
+    "rx_age_s": 0.022974061779677868,
+    "sim_step_count": 73930,
+    "sim_realtime_factor": 0.9999919240513153,
+    "reply_ok": true,
+    "reply_reason": "torque_on"
+  },
+  "scan": {
+    "active": false,
+    "blocked_reason": "fresh Sim joint measurements with source timestamps required (<=500 ms)",
+    "can_start": false,
+    "geometry_complete_claimed": false,
+    "job_id": "4c57cfbdcc6b4fd48c2f39eaf55f304f",
+    "phase": "failed",
+    "reason": "fresh Sim joint measurements with source timestamps required (<=500 ms)",
+    "stage": "loading_models"
+  },
+  "error": "{'active': False, 'blocked_reason': 'fresh Sim joint measurements with source timestamps required (<=500 ms)', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '4c57cfbdcc6b4fd48c2f39eaf55f304f', 'phase': 'failed', 'reason': 'fresh Sim joint measurements with source timestamps required (<=500 ms)', 'stage': 'loading_models'}",
+  "traceback": "Traceback (most recent call last):\n  File \"/probe/run.py\", line 122, in main\n    assert status['phase'] == 'completed', status\nAssertionError: {'active': False, 'blocked_reason': 'fresh Sim joint measurements with source timestamps required (<=500 ms)', 'can_start': False, 'geometry_complete_claimed': False, 'job_id': '4c57cfbdcc6b4fd48c2f39eaf55f304f', 'phase': 'failed', 'reason': 'fresh Sim joint measurements with source timestamps required (<=500 ms)', 'stage': 'loading_models'}\n",
+  "finished": 1793368024.2418513
+}

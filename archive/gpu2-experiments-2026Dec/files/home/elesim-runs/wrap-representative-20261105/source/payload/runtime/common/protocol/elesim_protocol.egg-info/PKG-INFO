@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: elesim-protocol
+Version: 0.3.0
+Summary: Protocol v6 direct ROS 2/DDS peer contracts for EleSim nodes
+Requires-Python: >=3.10
+Requires-Dist: numpy<2,>=1.23

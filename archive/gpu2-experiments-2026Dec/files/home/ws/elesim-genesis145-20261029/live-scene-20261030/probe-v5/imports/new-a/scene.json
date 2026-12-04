@@ -1,0 +1,1 @@
+{"frame_id": "world", "objects": [{"label": "probe object", "mesh_file": "object.obj", "object_id": "object", "observed_points": 146, "predicted_points": 0, "role": "obstacle", "sha256": "0131a25299796b2eaea2cc04cd75beecdd772a89d09a8911a7f07a17ef4bc3da"}], "provenance": {"source": "runtime scene rebuild probe"}, "scene_id": "new-a", "schema_version": 1, "units": "m"}

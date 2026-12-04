@@ -1,0 +1,234 @@
+schema_version: 1
+extends: null
+
+# ``pc`` keeps the native Genesis viewer for local development.  The
+# installer selects ``remote`` for a headless compute host and ``jetson`` for
+# a hardware-only profile; all three use this same file.
+mode: pc
+
+profiles:
+  pc:
+    simulation:
+      runtime:
+        use_gpu: true
+        enable_viewer: true
+
+  # Remote compute profile: render both network cameras without opening a
+  # local Genesis desktop viewer on the simulation host.
+  remote:
+    simulation:
+      runtime:
+        use_gpu: true
+        enable_viewer: false
+      cameras:
+        hand_eye:
+          enable: true
+          # Async render workers keep only the latest frame at a 30 Hz target.
+          max_hz: 30.0
+        observer:
+          enable: true
+          max_hz: 30.0
+
+  # Jetson/native profile: no desktop viewer or network camera rendering.
+  jetson:
+    simulation:
+      runtime:
+        use_gpu: false
+        enable_viewer: false
+      cameras:
+        hand_eye:
+          enable: false
+        observer:
+          enable: false
+
+# ---- Shared application defaults -----------------------------------------
+simulation:
+  physics:
+    dt: 0.01
+    # Match the physical arm reference: 100 Hz commands, 2.5 ms integration.
+    substeps: 4
+    floor_friction: 0.01
+    realtime: true
+    realtime_factor: 1.0
+    gravity: [0.0, 0.0, 0.0]
+    roll_rate: .inf
+    bend_rate: .inf
+  arm:
+    control_mode: position
+    kp: 200.0
+    kv: 20.0
+    linear_kp: 2000.0
+    linear_kv: 200.0
+    force_limit: 100.0
+    friction: 0.5
+  runtime:
+    # Dynamic arrays reuse compiled kernels across restarts. Static-array
+    # throughput mode is opt-in because it increases scene build time.
+    genesis_performance_mode: false
+    use_gpu: true
+    camera_gpu_convert: true
+    # Camera rendering runs in a visual-only Genesis process.  The legacy
+    # synchronous path is diagnostic-only and must be selected explicitly.
+    camera_execution: async_process
+    camera_worker_start_timeout_s: 180.0
+    # Genesis may spend several seconds on the first EGL render after scene
+    # build.  Readiness waits for that first frame without blocking physics.
+    camera_first_frame_timeout_s: 30.0
+    enable_viewer: true
+    # Keep the local Genesis viewer useful without forcing a visualizer/GPU
+    # synchronization on every physics step.  Zero restores legacy behavior.
+    visualizer_max_hz: 30.0
+    # DDS telemetry is a latest-only state snapshot. It does not need to force
+    # four synchronous Genesis readbacks on every 100 Hz control step.
+    telemetry_max_hz: 20.0
+    floor: true
+    use_hardware: false
+    use_go2: true
+  assembly:
+    build_dir: ../../data/models/assemblies/zed-mini
+    assy_build_json: blueprint.json
+    urdf_name: robot.urdf
+    arm_urdf_name: arm.urdf
+  cameras:
+    hand_eye:
+      profile: zed_mini
+      config: ../../data/calibration/cameras/zed_mini.hand_eye.json
+      enable: true
+      jpeg: true
+      jpeg_quality: 75
+      rgb: true
+      depth: true
+      max_hz: 30.0
+      width: 1280
+      height: 720
+      fov_deg: 60.0
+    observer:
+      enable: true
+      jpeg: true
+      jpeg_quality: 85
+      max_hz: 30.0
+      width: 1280
+      height: 720
+      # Genesis 1.2.x ViewerOptions defaults, in its right-handed Z-up world.
+      fov_deg: 40.0
+      pos: [3.5, 0.5, 2.5]
+      lookat: [0.0, 0.0, 0.5]
+  performance:
+    log_enable: false
+    log_interval_s: 2.0
+    log_path: ''
+
+robot:
+  arm:
+    mapping:
+      command_direction: [1, 1, 1, -1]
+      linear_u_max_deg: 260.0
+      linear_u_limit_deg: 260.0
+    model:
+      roll_min_deg: -90.0
+      roll_max_deg: 90.0
+      bend_deg: 36.0
+    spawn:
+      pitch: 0.05
+      n_seg: null
+      xyz: [0.0, 0.0, 0.0]
+      euler_deg: [0.0, 0.0, 0.0]
+    urdf:
+      robot_name: Robot
+      default_effort: 200.0
+      default_velocity: 3.0
+      revolute_effort: null
+      revolute_velocity: null
+      prismatic_effort: null
+      prismatic_velocity: null
+      revolute_damping: 0.12
+      revolute_friction: 0.06
+      # Measured, not inherited: at 60 / 20 the stage moved 40 mm -- one
+      # rate limit -- in 6.72 s, against a 0.4 s macro step, so no commanded
+      # move ever completed inside a step and the arm ran permanently 80-120
+      # mm behind its waypoint.  Control can supply kp 200 N/m x error, i.e.
+      # 26 N at 130 mm, and 20 N of that went into breaking friction.
+      #
+      # Swept: 60/20 -> 6.72 s, 10/3 -> 3.06 s, 5/1 -> 0.27 s, 2/0.5 ->
+      # 0.19 s.  5 / 1 is the most conservative pair that completes inside
+      # the macro step, and keeps the friction a lead screw actually has
+      # rather than idealising it away.
+      #
+      # Still derived from that requirement rather than from the real
+      # stage: if hardware is measured at 40 mm in ~0.7 s, 8 / 2 is nearer.
+      prismatic_damping: 5.0
+      prismatic_friction: 1.0
+      mesh_basename_only: false
+      colors:
+        go2_base: [0.4392, 0.4392, 0.4392, 1.0]
+        go2_hip: [0.4392, 0.4392, 0.4392, 1.0]
+        go2_thigh: [0.6902, 0.6902, 0.6902, 1.0]
+        go2_calf: [0.6902, 0.6902, 0.6902, 1.0]
+        go2_foot: [0.6902, 0.6902, 0.6902, 1.0]
+        plate: [0.1882, 0.1882, 0.1882, 1.0]
+        housing: [0.0627, 0.0627, 0.0627, 1.0]
+        wedge: [0.3137, 0.3137, 0.3137, 1.0]
+        gripper_claw_left: [0.6902, 0.6902, 0.6902, 1.0]
+        gripper_claw_right: [0.6902, 0.6902, 0.6902, 1.0]
+  go2:
+    spawn:
+      spawn_height: 0.32
+      # Body-frame transform from the GO2 base to the arm plate.  Keep this
+      # equal to the builder/Pilot mount so the runtime URDF and world spawn
+      # share one physical attachment point.
+      mount_offset_m: [0.315, 0.0, 0.087]
+      spawn_euler_deg: [0.0, 0.0, 0.0]
+    teleop:
+      vx_mps: 0.45
+      vy_mps: 0.6
+      wz_radps: 0.8
+    locomotion:
+      pitch_trim:
+        gain_x_forward: 0.0
+        gain_x_backward: -0.15
+        gain_z: 0.9
+        z_ref_m: 0.12
+        max_rad: 0.05
+      payload:
+        enable: true
+        mass_kg: 0.0
+      mpc:
+        # GPU default requires CUDA; select acados explicitly for CPU (no fallback).
+        solver_backend: jax_mppi
+        gpu_samples: 4096
+        gpu_iterations: 2
+        gpu_seed: 42
+        # Bound teleop velocity changes; hold zero before switching to stand.
+        command_accel_mps2: 1.2
+        command_yaw_accel_radps2: 3.0
+        stop_dwell_s: 0.2
+        # Blend stand/ready joint targets before entering or leaving MPC gait.
+        pose_transition_s: 0.35
+        # FORCE mode applies this as passive damping at each physics substep.
+        leg_kv_damping: 1.0
+        # Additional feedback at the 50 Hz torque cadence.
+        aux_kv: 2.0
+        tau_filter_alpha: 0.5
+        force_filter_alpha: 0.7
+        # The upstream four-face rectangle permits sqrt(2)*mu diagonally.
+        # Keep the simulated surface at 0.8 and optimize conservatively.
+        physical_friction: 0.8
+        optimization_friction: 0.55
+        fz_max_n: 180.0
+        joint_armature: 0.01
+        joint_damping: 0.1
+        joint_frictionloss: 0.2
+      general:
+        mode: pympc
+        gait_hz: 2.2
+
+world:
+  target:
+    enable: true
+    xyz: [0.8, 0.0, 0.2]
+    radius: 0.025
+    color_rgba: [0.85, 0.15, 0.15, 1.0]
+    collision: true
+    gravity: false
+  debug:
+    markers: true

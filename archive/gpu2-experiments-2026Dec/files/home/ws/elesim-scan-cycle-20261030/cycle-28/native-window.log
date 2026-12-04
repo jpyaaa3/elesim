@@ -1,0 +1,73 @@
+[ui] content font: /visual-servoing-ui/elesim_ui/fonts/NotoSansCJK/NotoSansCJKkr-Regular.otf (18.0px)
+[ui] title font: /visual-servoing-ui/elesim_ui/fonts/NotoSansCJK/NotoSansCJKkr-Regular.otf (22.0px)
+[dds-discovery] state=discovered endpoint=scan-sim-28 role=sim boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-discovery] state=discovered endpoint=scan-pilot-28 role=pilot boot=5d7bf2ed31a442989c3d47bca85dc076
+[dds-discovery] state=ready endpoint=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[ui-dds] simulation session open requested for 'scan-sim-28'; waiting for Sim
+[dds-control] state=received source=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0 target=scan-ui-28 type=simulation_session_opened
+[dds-control] state=received source=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0 target=scan-ui-28 type=webrtc_signal
+[ui-webrtc] stream=observer track=received
+[ui-webrtc] stream=observer connection=connecting
+[ui-webrtc] stream=hand_eye_preview track=received
+[ui-webrtc] stream=hand_eye_preview connection=connecting
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[ui-webrtc] stream=hand_eye_preview connection=connected
+[ui-webrtc] stream=observer connection=connected
+[ui-webrtc] stream=hand_eye_preview frame=decoded size=1280x720
+[ui-webrtc] stream=observer frame=decoded size=1280x720
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+[ui-webrtc] stream=observer receive: MediaStreamError
+[ui-webrtc] stream=observer connection=closed
+[ui-webrtc] stream=observer connection: closed
+[ui-webrtc] stream=hand_eye_preview receive: MediaStreamError
+[ui-webrtc] stream=hand_eye_preview connection=closed
+[ui-webrtc] stream=hand_eye_preview connection: closed
+[dds-discovery] state=ready endpoint=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076
+[dds-discovery] state=ready endpoint=scan-sim-28 boot=c2deb46a32e84e239ba7a8ec0348d5b0
+[dds-control] state=received source=scan-pilot-28 boot=5d7bf2ed31a442989c3d47bca85dc076 target=scan-ui-28 type=operator_result
+Traceback (most recent call last):
+  File "/probe/window.py", line 163, in automate
+    self.click('View budget##vs-views',control=True)
+  File "/probe/window.py", line 72, in click
+    self.wait('find '+label,lambda:self.widget(label) is not None,15.)
+  File "/probe/window.py", line 62, in wait
+    raise TimeoutError(label)
+TimeoutError: find View budget##vs-views
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/probe/window.py", line 289, in <module>
+    main()
+  File "/probe/window.py", line 284, in main
+    raise RuntimeError('Native UI demonstration failed') from demo.error
+RuntimeError: Native UI demonstration failed

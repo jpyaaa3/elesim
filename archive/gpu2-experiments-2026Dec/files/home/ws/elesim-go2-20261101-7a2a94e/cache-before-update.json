@@ -1,0 +1,1150 @@
+{
+  "root": {
+    "inode": 1147222,
+    "device": 66306,
+    "size": 4096,
+    "mtime_ns": 1793513859609002448
+  },
+  "files": {
+    "elesim/nonconvex-a1267c5138154db8.obj": {
+      "inode": 1097467,
+      "device": 66306,
+      "size": 488,
+      "mtime_ns": 1793513624701596800
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.11.nbc": {
+      "inode": 1097648,
+      "device": 66306,
+      "size": 35124,
+      "mtime_ns": 1793513866732284981
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.2.nbc": {
+      "inode": 1097618,
+      "device": 66306,
+      "size": 50189,
+      "mtime_ns": 1793513862956135223
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_matrix_4fv-87.py310.1.nbc": {
+      "inode": 1097629,
+      "device": 66306,
+      "size": 57241,
+      "mtime_ns": 1793513863476155849
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_matrix_4fv-87.py310.5.nbc": {
+      "inode": 1097647,
+      "device": 66306,
+      "size": 41314,
+      "mtime_ns": 1793513867643321106
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.6.nbc": {
+      "inode": 1097636,
+      "device": 66306,
+      "size": 39163,
+      "mtime_ns": 1793513864348190435
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.18.nbc": {
+      "inode": 1097666,
+      "device": 66306,
+      "size": 35573,
+      "mtime_ns": 1793513868420351916
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.3.nbc": {
+      "inode": 1097622,
+      "device": 66306,
+      "size": 35459,
+      "mtime_ns": 1793513863610161164
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.1.nbc": {
+      "inode": 1097627,
+      "device": 66306,
+      "size": 54907,
+      "mtime_ns": 1793513863339150415
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1f-105.py310.1.nbc": {
+      "inode": 1097625,
+      "device": 66306,
+      "size": 55004,
+      "mtime_ns": 1793513863210145298
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.9.nbc": {
+      "inode": 1097653,
+      "device": 66306,
+      "size": 39290,
+      "mtime_ns": 1793513867332308774
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.shadow_mapping_pass-965.py310.1.nbc": {
+      "inode": 1097681,
+      "device": 66306,
+      "size": 135520,
+      "mtime_ns": 1793513872097497696
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.5.nbc": {
+      "inode": 1097632,
+      "device": 66306,
+      "size": 35285,
+      "mtime_ns": 1793513864029177783
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_4fv-132.py310.nbi": {
+      "inode": 1097671,
+      "device": 66306,
+      "size": 4629,
+      "mtime_ns": 1793513869089378442
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_3fv-123.py310.5.nbc": {
+      "inode": 1097669,
+      "device": 66306,
+      "size": 42013,
+      "mtime_ns": 1793513869312387284
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.update_normal_flat-1261.py310.nbi": {
+      "inode": 1097690,
+      "device": 66306,
+      "size": 1704,
+      "mtime_ns": 1793513877758722065
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.16.nbc": {
+      "inode": 1097661,
+      "device": 66306,
+      "size": 35569,
+      "mtime_ns": 1793513867994335025
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.read_depth_buf-1240.py310.1.nbc": {
+      "inode": 1097687,
+      "device": 66306,
+      "size": 70569,
+      "mtime_ns": 1793513873901569205
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.8.nbc": {
+      "inode": 1097651,
+      "device": 66306,
+      "size": 39365,
+      "mtime_ns": 1793513867023296521
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.2.nbc": {
+      "inode": 1097626,
+      "device": 66306,
+      "size": 39931,
+      "mtime_ns": 1793513863700164733
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1f-105.py310.2.nbc": {
+      "inode": 1097624,
+      "device": 66306,
+      "size": 39538,
+      "mtime_ns": 1793513866610280143
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.read_color_buf-1251.py310.1.nbc": {
+      "inode": 1097689,
+      "device": 66306,
+      "size": 42522,
+      "mtime_ns": 1793513874164579629
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.nbi": {
+      "inode": 1097658,
+      "device": 66306,
+      "size": 14290,
+      "mtime_ns": 1793513867425312462
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.update_normal_smooth-1273.py310.nbi": {
+      "inode": 1097692,
+      "device": 66306,
+      "size": 1763,
+      "mtime_ns": 1793513879387786614
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.14.nbc": {
+      "inode": 1097654,
+      "device": 66306,
+      "size": 34564,
+      "mtime_ns": 1793513867546317260
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_3fv-123.py310.8.nbc": {
+      "inode": 1097677,
+      "device": 66306,
+      "size": 41163,
+      "mtime_ns": 1793513872396509548
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.point_shadow_mapping_pass-1102.py310.nbi": {
+      "inode": 1097684,
+      "device": 66306,
+      "size": 3663,
+      "mtime_ns": 1793513873388548871
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_matrix_4fv-87.py310.3.nbc": {
+      "inode": 1097643,
+      "device": 66306,
+      "size": 41314,
+      "mtime_ns": 1793513866184263250
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.22.nbc": {
+      "inode": 1097674,
+      "device": 66306,
+      "size": 35012,
+      "mtime_ns": 1793513869673401597
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_3fv-123.py310.nbi": {
+      "inode": 1097683,
+      "device": 66306,
+      "size": 12118,
+      "mtime_ns": 1793513872395509509
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.5.nbc": {
+      "inode": 1097635,
+      "device": 66306,
+      "size": 39585,
+      "mtime_ns": 1793513864252186627
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.update_buffer-1285.py310.1.nbc": {
+      "inode": 1097695,
+      "device": 66306,
+      "size": 23612,
+      "mtime_ns": 1793513879496790933
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.read_color_buf-1251.py310.nbi": {
+      "inode": 1097688,
+      "device": 66306,
+      "size": 3182,
+      "mtime_ns": 1793513874163579590
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_2f-114.py310.nbi": {
+      "inode": 1097655,
+      "device": 66306,
+      "size": 3201,
+      "mtime_ns": 1793513867236304967
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_3fv-123.py310.7.nbc": {
+      "inode": 1097675,
+      "device": 66306,
+      "size": 40999,
+      "mtime_ns": 1793513869770405443
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.point_shadow_mapping_pass-1102.py310.1.nbc": {
+      "inode": 1097685,
+      "device": 66306,
+      "size": 190705,
+      "mtime_ns": 1793513873388548871
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.12.nbc": {
+      "inode": 1097650,
+      "device": 66306,
+      "size": 35169,
+      "mtime_ns": 1793513866937293111
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.7.nbc": {
+      "inode": 1097637,
+      "device": 66306,
+      "size": 38944,
+      "mtime_ns": 1793513866818288392
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.9.nbc": {
+      "inode": 1097644,
+      "device": 66306,
+      "size": 34564,
+      "mtime_ns": 1793513866306268088
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/primitive._compute_bounds-16.py310.nbi": {
+      "inode": 1097616,
+      "device": 66306,
+      "size": 1562,
+      "mtime_ns": 1793513860542039463
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1f-105.py310.3.nbc": {
+      "inode": 1097649,
+      "device": 66306,
+      "size": 39939,
+      "mtime_ns": 1793513868082338514
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1f-105.py310.nbi": {
+      "inode": 1097667,
+      "device": 66306,
+      "size": 6959,
+      "mtime_ns": 1793513868297347039
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_4fv-132.py310.2.nbc": {
+      "inode": 1097662,
+      "device": 66306,
+      "size": 41974,
+      "mtime_ns": 1793513869089378442
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.read_depth_buf-1240.py310.nbi": {
+      "inode": 1097686,
+      "device": 66306,
+      "size": 3195,
+      "mtime_ns": 1793513873901569205
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_4fv-132.py310.1.nbc": {
+      "inode": 1097663,
+      "device": 66306,
+      "size": 42115,
+      "mtime_ns": 1793513867871330147
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.shadow_mapping_pass-965.py310.nbi": {
+      "inode": 1097680,
+      "device": 66306,
+      "size": 3656,
+      "mtime_ns": 1793513872097497696
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.10.nbc": {
+      "inode": 1097646,
+      "device": 66306,
+      "size": 35463,
+      "mtime_ns": 1793513866522276653
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.13.nbc": {
+      "inode": 1097652,
+      "device": 66306,
+      "size": 35170,
+      "mtime_ns": 1793513867145301359
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.3.nbc": {
+      "inode": 1097631,
+      "device": 66306,
+      "size": 39478,
+      "mtime_ns": 1793513863908172984
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1f-105.py310.4.nbc": {
+      "inode": 1097665,
+      "device": 66306,
+      "size": 39986,
+      "mtime_ns": 1793513868297347039
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.10.nbc": {
+      "inode": 1097657,
+      "device": 66306,
+      "size": 39365,
+      "mtime_ns": 1793513867425312462
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.bind_lighting-141.py310.nbi": {
+      "inode": 1097638,
+      "device": 66306,
+      "size": 3326,
+      "mtime_ns": 1793513865531237353
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.6.nbc": {
+      "inode": 1097634,
+      "device": 66306,
+      "size": 34730,
+      "mtime_ns": 1793513865654242231
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_2f-114.py310.1.nbc": {
+      "inode": 1097656,
+      "device": 66306,
+      "size": 39712,
+      "mtime_ns": 1793513867236304967
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.forward_pass-707.py310.1.nbc": {
+      "inode": 1097679,
+      "device": 66306,
+      "size": 588506,
+      "mtime_ns": 1793513871589477557
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.update_buffer-1285.py310.nbi": {
+      "inode": 1097694,
+      "device": 66306,
+      "size": 3203,
+      "mtime_ns": 1793513879496790933
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.bind_lighting-141.py310.1.nbc": {
+      "inode": 1097639,
+      "device": 66306,
+      "size": 251403,
+      "mtime_ns": 1793513865531237353
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_1i-96.py310.4.nbc": {
+      "inode": 1097633,
+      "device": 66306,
+      "size": 39521,
+      "mtime_ns": 1793513864119181352
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_3fv-123.py310.1.nbc": {
+      "inode": 1097621,
+      "device": 66306,
+      "size": 41343,
+      "mtime_ns": 1793513862570119912
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.15.nbc": {
+      "inode": 1097659,
+      "device": 66306,
+      "size": 35639,
+      "mtime_ns": 1793513867774326301
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.1.nbc": {
+      "inode": 1097619,
+      "device": 66306,
+      "size": 35264,
+      "mtime_ns": 1793513862468115866
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_matrix_4fv-87.py310.4.nbc": {
+      "inode": 1097645,
+      "device": 66306,
+      "size": 41314,
+      "mtime_ns": 1793513866403271935
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.23.nbc": {
+      "inode": 1097676,
+      "device": 66306,
+      "size": 35128,
+      "mtime_ns": 1793513872300505743
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.17.nbc": {
+      "inode": 1097664,
+      "device": 66306,
+      "size": 35614,
+      "mtime_ns": 1793513868208343510
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.21.nbc": {
+      "inode": 1097672,
+      "device": 66306,
+      "size": 35643,
+      "mtime_ns": 1793513869438392280
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_3fv-123.py310.6.nbc": {
+      "inode": 1097673,
+      "device": 66306,
+      "size": 42115,
+      "mtime_ns": 1793513869538396244
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.7.nbc": {
+      "inode": 1097640,
+      "device": 66306,
+      "size": 35293,
+      "mtime_ns": 1793513865869250758
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/primitive._compute_bounds-16.py310.1.nbc": {
+      "inode": 1097617,
+      "device": 66306,
+      "size": 49469,
+      "mtime_ns": 1793513860543039502
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.update_normal_smooth-1273.py310.1.nbc": {
+      "inode": 1097693,
+      "device": 66306,
+      "size": 285805,
+      "mtime_ns": 1793513879387786614
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.20.nbc": {
+      "inode": 1097670,
+      "device": 66306,
+      "size": 35577,
+      "mtime_ns": 1793513869213383359
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_3fv-123.py310.2.nbc": {
+      "inode": 1097620,
+      "device": 66306,
+      "size": 56742,
+      "mtime_ns": 1793513863081140181
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.4.nbc": {
+      "inode": 1097630,
+      "device": 66306,
+      "size": 35264,
+      "mtime_ns": 1793513863820169493
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.update_normal_flat-1261.py310.1.nbc": {
+      "inode": 1097691,
+      "device": 66306,
+      "size": 251040,
+      "mtime_ns": 1793513877759722105
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_matrix_4fv-87.py310.nbi": {
+      "inode": 1097660,
+      "device": 66306,
+      "size": 8249,
+      "mtime_ns": 1793513867642321067
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_3fv-123.py310.4.nbc": {
+      "inode": 1097641,
+      "device": 66306,
+      "size": 42009,
+      "mtime_ns": 1793513868866369600
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.nbi": {
+      "inode": 1097682,
+      "device": 66306,
+      "size": 30990,
+      "mtime_ns": 1793513872300505743
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_3fv-123.py310.3.nbc": {
+      "inode": 1097623,
+      "device": 66306,
+      "size": 40973,
+      "mtime_ns": 1793513865749245998
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.19.nbc": {
+      "inode": 1097668,
+      "device": 66306,
+      "size": 35684,
+      "mtime_ns": 1793513868991374557
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.get_uniform_location-78.py310.8.nbc": {
+      "inode": 1097642,
+      "device": 66306,
+      "size": 34564,
+      "mtime_ns": 1793513866086259363
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.JITRenderer.gen_func_ptr.locals.forward_pass-707.py310.nbi": {
+      "inode": 1097678,
+      "device": 66306,
+      "size": 3855,
+      "mtime_ns": 1793513871588477518
+    },
+    "numba/pyrender_d4c747ee8bb7dddd24f1c40348615a4c5da9c5ca/jit_render.set_uniform_matrix_4fv-87.py310.2.nbc": {
+      "inode": 1097628,
+      "device": 66306,
+      "size": 41897,
+      "mtime_ns": 1793513865966254605
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_quat_mul-1300.py310.2.nbc": {
+      "inode": 1097455,
+      "device": 66306,
+      "size": 152160,
+      "mtime_ns": 1793513622145493347
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_quat_to_R-1005.py310.3.nbc": {
+      "inode": 1097471,
+      "device": 66306,
+      "size": 633071,
+      "mtime_ns": 1793513809177998203
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_transform_by_quat-1356.py310.5.nbc": {
+      "inode": 1097466,
+      "device": 66306,
+      "size": 139192,
+      "mtime_ns": 1793513634252983128
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_quat_to_R-1005.py310.nbi": {
+      "inode": 1097598,
+      "device": 66306,
+      "size": 4233,
+      "mtime_ns": 1793513809176998164
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_quat_to_R-1005.py310.2.nbc": {
+      "inode": 1097464,
+      "device": 66306,
+      "size": 102865,
+      "mtime_ns": 1793513628507750794
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_euler_to_R-1997.py310.1.nbc": {
+      "inode": 1097450,
+      "device": 66306,
+      "size": 48608,
+      "mtime_ns": 1793513603277728850
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_quat_to_xyz-1062.py310.1.nbc": {
+      "inode": 1097470,
+      "device": 66306,
+      "size": 296853,
+      "mtime_ns": 1793513627619714870
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_transform_by_quat-1356.py310.3.nbc": {
+      "inode": 1097461,
+      "device": 66306,
+      "size": 61665,
+      "mtime_ns": 1793513622559510105
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_z_up_to_R-1868.py310.1.nbc": {
+      "inode": 1097452,
+      "device": 66306,
+      "size": 195287,
+      "mtime_ns": 1793513615235213530
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_transform_by_quat-1356.py310.4.nbc": {
+      "inode": 1097463,
+      "device": 66306,
+      "size": 139003,
+      "mtime_ns": 1793513624438586156
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_xyz_to_quat-950.py310.1.nbc": {
+      "inode": 1097458,
+      "device": 66306,
+      "size": 44981,
+      "mtime_ns": 1793513618364340262
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_quat_to_xyz-1062.py310.nbi": {
+      "inode": 1097469,
+      "device": 66306,
+      "size": 1700,
+      "mtime_ns": 1793513627618714830
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_transform_by_quat-1356.py310.7.nbc": {
+      "inode": 1097516,
+      "device": 66306,
+      "size": 306832,
+      "mtime_ns": 1793513842674330215
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_z_up_to_R-1868.py310.nbi": {
+      "inode": 1097520,
+      "device": 66306,
+      "size": 4179,
+      "mtime_ns": 1793513858468957217
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_R_to_quat-1145.py310.nbi": {
+      "inode": 1097459,
+      "device": 66306,
+      "size": 1613,
+      "mtime_ns": 1793513619374381161
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_quat_to_R-1005.py310.1.nbc": {
+      "inode": 1097465,
+      "device": 66306,
+      "size": 107216,
+      "mtime_ns": 1793513623596552079
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_xyz_to_quat-950.py310.nbi": {
+      "inode": 1097457,
+      "device": 66306,
+      "size": 1699,
+      "mtime_ns": 1793513618364340262
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_z_up_to_R-1868.py310.3.nbc": {
+      "inode": 1097614,
+      "device": 66306,
+      "size": 219762,
+      "mtime_ns": 1793513858674965390
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_transform_by_quat-1356.py310.1.nbc": {
+      "inode": 1097454,
+      "device": 66306,
+      "size": 61565,
+      "mtime_ns": 1793513615751234432
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_quat_mul-1300.py310.1.nbc": {
+      "inode": 1097456,
+      "device": 66306,
+      "size": 153352,
+      "mtime_ns": 1793513618063328073
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_transform_by_quat-1356.py310.6.nbc": {
+      "inode": 1097513,
+      "device": 66306,
+      "size": 317405,
+      "mtime_ns": 1793513639270185909
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_quat_mul-1300.py310.nbi": {
+      "inode": 1097462,
+      "device": 66306,
+      "size": 2883,
+      "mtime_ns": 1793513622144493307
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_transform_by_quat-1356.py310.nbi": {
+      "inode": 1097477,
+      "device": 66306,
+      "size": 9039,
+      "mtime_ns": 1793513842199311347
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_R_to_quat-1145.py310.1.nbc": {
+      "inode": 1097460,
+      "device": 66306,
+      "size": 68243,
+      "mtime_ns": 1793513619375381202
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_euler_to_R-1997.py310.nbi": {
+      "inode": 1097449,
+      "device": 66306,
+      "size": 1655,
+      "mtime_ns": 1793513603276728810
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_z_up_to_R-1868.py310.2.nbc": {
+      "inode": 1097451,
+      "device": 66306,
+      "size": 200065,
+      "mtime_ns": 1793513803672778974
+    },
+    "numba/utils_bb2b79c0c24247f2cbbb000c0753f1a9845cb3e8/geom._np_transform_by_quat-1356.py310.2.nbc": {
+      "inode": 1097453,
+      "device": 66306,
+      "size": 61400,
+      "mtime_ns": 1793513620517427440
+    },
+    "quadrants/qdcache/python_side_cache/6c2cfadc8c350366976cb5e5e041998655074201d58e46fae0497f2e11b5de79.cache.txt": {
+      "inode": 1097696,
+      "device": 66306,
+      "size": 1587,
+      "mtime_ns": 1793513880279821956
+    },
+    "quadrants/qdcache/python_side_cache/ee3ce17d6bc411b9e865e5e4aa96045488b2b85d59f845652cd5a4c243f88881.cache.txt": {
+      "inode": 1097478,
+      "device": 66306,
+      "size": 625,
+      "mtime_ns": 1793513834364000043
+    },
+    "quadrants/qdcache/python_side_cache/6a1ce4f9c31279d08f409318b17fd083d0e906b984e619af69b67cbf55adc00f.cache.txt": {
+      "inode": 1097473,
+      "device": 66306,
+      "size": 1107,
+      "mtime_ns": 1793513834342999208
+    },
+    "quadrants/qdcache/python_side_cache/475a08dac30b39d304f9e78b21ce9c0482d78a2577cbb24323e05d6fd1f193aa.cache.txt": {
+      "inode": 1097531,
+      "device": 66306,
+      "size": 21055,
+      "mtime_ns": 1793513782953953088
+    },
+    "quadrants/qdcache/python_side_cache/4af76016c276eaa9abb9f08aaba3542c6cb3ee3d04af802b0941f8871d0424b1.cache.txt": {
+      "inode": 1097530,
+      "device": 66306,
+      "size": 20249,
+      "mtime_ns": 1793513777122720409
+    },
+    "quadrants/qdcache/python_side_cache/ce30de17e32b7a1818a97a9ce17fc56ca8c43577969ccab4966e7bfabdb554d6.cache.txt": {
+      "inode": 1097484,
+      "device": 66306,
+      "size": 1016,
+      "mtime_ns": 1793513834747015265
+    },
+    "quadrants/qdcache/python_side_cache/3cfef9aac580846fd9d62e49a957399299f8a4070504b3d49282537479638ba9.cache.txt": {
+      "inode": 1097485,
+      "device": 66306,
+      "size": 1308,
+      "mtime_ns": 1793513834160991975
+    },
+    "quadrants/qdcache/python_side_cache/c24be4f3da69714a08c451d16311f2f17098f2c39a635d69591a1f8366e13e8f.cache.txt": {
+      "inode": 1097599,
+      "device": 66306,
+      "size": 457,
+      "mtime_ns": 1793513809326004096
+    },
+    "quadrants/qdcache/python_side_cache/97cf04d2efed6fdecafd43b648690f998d6cbb2d5123fe7ccad2686de63c51d6.cache.txt": {
+      "inode": 1097479,
+      "device": 66306,
+      "size": 988,
+      "mtime_ns": 1793513834646011251
+    },
+    "quadrants/qdcache/python_side_cache/39e27314d9b31675d153964b909c83b4c6a9c386fdae3b5cb32fa50708ef6a95.cache.txt": {
+      "inode": 1097527,
+      "device": 66306,
+      "size": 19059,
+      "mtime_ns": 1793513767157322520
+    },
+    "quadrants/qdcache/python_side_cache/9ecee8f37a4b29e642b1721623a549f63c81936ecd29f35b3d98a0091d36633d.cache.txt": {
+      "inode": 1097594,
+      "device": 66306,
+      "size": 22279,
+      "mtime_ns": 1793513801414689025
+    },
+    "quadrants/qdcache/python_side_cache/0802b70b7f67de3d8e7b71c7b2d492492d95292fcb63695fcbb22aabbd626e6b.cache.txt": {
+      "inode": 1097517,
+      "device": 66306,
+      "size": 19311,
+      "mtime_ns": 1793513820650454776
+    },
+    "quadrants/qdcache/python_side_cache/4b8f1709f405bc3d3ed20061f8791f38dc34da3e5232bb2acdbf564f294b1864.cache.txt": {
+      "inode": 1097528,
+      "device": 66306,
+      "size": 19292,
+      "mtime_ns": 1793513767505336420
+    },
+    "quadrants/qdcache/python_side_cache/effecad307c3f39e89291d482f205a11957f00ded0b9d5c623cfc9d6b7c08be5.cache.txt": {
+      "inode": 1097601,
+      "device": 66306,
+      "size": 1354,
+      "mtime_ns": 1793513880163817360
+    },
+    "quadrants/qdcache/python_side_cache/b0089d8bd29aa4b94e3a0bb58f559fe5aa8f5f91f9f5dfede0f3a70bacf541f6.cache.txt": {
+      "inode": 1097592,
+      "device": 66306,
+      "size": 21314,
+      "mtime_ns": 1793513848924578413
+    },
+    "quadrants/qdcache/python_side_cache/a761e2f8afdc33d38482852dfb90d3870702e33076ebec8e390130e41645789a.cache.txt": {
+      "inode": 1097487,
+      "device": 66306,
+      "size": 1012,
+      "mtime_ns": 1793513834249995512
+    },
+    "quadrants/qdcache/python_side_cache/98d54bbe0ed74479c6221fe962b09d61e10f1f4c8bf54529f7701463037878cb.cache.txt": {
+      "inode": 1097489,
+      "device": 66306,
+      "size": 2127,
+      "mtime_ns": 1793513834975024326
+    },
+    "quadrants/qdcache/python_side_cache/cd8cef2febc02501926866180476c45bbf74033dedcb43844ff2499047192053.cache.txt": {
+      "inode": 1097486,
+      "device": 66306,
+      "size": 1972,
+      "mtime_ns": 1793513834848019279
+    },
+    "quadrants/qdcache/python_side_cache/d0379da134da80076ae311c303cd51e0b8409bcbbb8052aa974bafbe3883c33f.cache.txt": {
+      "inode": 1097609,
+      "device": 66306,
+      "size": 1062,
+      "mtime_ns": 1793513846845495864
+    },
+    "quadrants/qdcache/python_side_cache/f74ab1e9d36972ba98cc9b00081e8f7fce5c6019b1f229dd37d0ca83ba5adb5e.cache.txt": {
+      "inode": 1097476,
+      "device": 66306,
+      "size": 874,
+      "mtime_ns": 1793513834276996585
+    },
+    "quadrants/qdcache/python_side_cache/93daa9777b2413c908f3a32c5c4051b61421b1f20161bb47ad072bf8a3e725ff.cache.txt": {
+      "inode": 1097604,
+      "device": 66306,
+      "size": 787,
+      "mtime_ns": 1793513817620334223
+    },
+    "quadrants/qdcache/python_side_cache/bc577ecbbd2206fa4d230711671c952dae17589dfdfeeff28fb73bc93a1c7077.cache.txt": {
+      "inode": 1097532,
+      "device": 66306,
+      "size": 21290,
+      "mtime_ns": 1793513791376288973
+    },
+    "quadrants/qdcache/python_side_cache/7ee2413295b020363b7fd3dc237ee3fa4d01371023ae984a498ab05205242b33.cache.txt": {
+      "inode": 1097521,
+      "device": 66306,
+      "size": 829,
+      "mtime_ns": 1793513846777493164
+    },
+    "quadrants/qdcache/python_side_cache/fb7ac89a8a284df700c1c3c7b00237a6d840f5d8196fa8bb017da80d3ef0bd6c.cache.txt": {
+      "inode": 1097613,
+      "device": 66306,
+      "size": 16974,
+      "mtime_ns": 1793513854326792850
+    },
+    "quadrants/qdcache/python_side_cache/d28e131698b4f9b99c7e4e2a8135378ae6e25df2696d9d23c2fdd9c305be3a30.cache.txt": {
+      "inode": 1097605,
+      "device": 66306,
+      "size": 19078,
+      "mtime_ns": 1793513842878338318
+    },
+    "quadrants/qdcache/python_side_cache/44eec988cdffae10cc303886322dde6888b818c58215d0a268d13fdbfdf24b3e.cache.txt": {
+      "inode": 1097523,
+      "device": 66306,
+      "size": 22207,
+      "mtime_ns": 1793513853497759947
+    },
+    "quadrants/qdcache/python_side_cache/c3a273ef1ebd9cf0c772a29cc5dd69d984d847c77a7f0de05aa04e1a3cae4cf5.cache.txt": {
+      "inode": 1097606,
+      "device": 66306,
+      "size": 3822,
+      "mtime_ns": 1793513880331824016
+    },
+    "quadrants/qdcache/python_side_cache/1ef659d1d971fc140b949ef817edecc2761fe9dbf8f114497a3ac128e41e3fc7.cache.txt": {
+      "inode": 1097472,
+      "device": 66306,
+      "size": 1075,
+      "mtime_ns": 1793513834014986173
+    },
+    "quadrants/qdcache/python_side_cache/c208042d7cdb3dd11937e1b685727f24a1ee2637fb63ca1c016d3562b14c058e.cache.txt": {
+      "inode": 1097524,
+      "device": 66306,
+      "size": 22440,
+      "mtime_ns": 1793513647948536420
+    },
+    "quadrants/qdcache/python_side_cache/dedf602917ae66e69a967abdaacf8ec6d8371badc430fcb8ee962ac2e567ca01.cache.txt": {
+      "inode": 1097492,
+      "device": 66306,
+      "size": 11410,
+      "mtime_ns": 1793513836235074398
+    },
+    "quadrants/qdcache/python_side_cache/3bd6c0036282fe21b71fa44a08a51caf91f4652f51f4fae6df0554d6ba654c43.cache.txt": {
+      "inode": 1097522,
+      "device": 66306,
+      "size": 13129,
+      "mtime_ns": 1793513846537483634
+    },
+    "quadrants/qdcache/python_side_cache/54b0195d68d64f7aa84e234dee7616a703385e9c2876ac3445326e66494aa866.cache.txt": {
+      "inode": 1097482,
+      "device": 66306,
+      "size": 755,
+      "mtime_ns": 1793513834582008707
+    },
+    "quadrants/qdcache/python_side_cache/92f462e217755bfe8abefbbc55b53969f241515b112deeb090615de3101cd69c.cache.txt": {
+      "inode": 1097593,
+      "device": 66306,
+      "size": 21547,
+      "mtime_ns": 1793513797721541881
+    },
+    "quadrants/qdcache/python_side_cache/931b5fa699198ac890518bf3c8fcf6e566eb3c646a5b18c68a660beb29160aeb.cache.txt": {
+      "inode": 1097490,
+      "device": 66306,
+      "size": 1571,
+      "mtime_ns": 1793513834550007435
+    },
+    "quadrants/qdcache/python_side_cache/e3916a6dc4ec2cc8413644c68c4a642b89bc766ce31407a33ed02c4d6e0d57b5.cache.txt": {
+      "inode": 1097611,
+      "device": 66306,
+      "size": 17176,
+      "mtime_ns": 1793513848416558243
+    },
+    "quadrants/qdcache/python_side_cache/011e0fc7dfe9aaa1d36ff266682c4cbf62f9adfcdaf8097f8297f08b192da82b.cache.txt": {
+      "inode": 1097514,
+      "device": 66306,
+      "size": 2740,
+      "mtime_ns": 1793513842816335855
+    },
+    "quadrants/qdcache/python_side_cache/1dfaef6643fd4a264bb2746e9b1dd066de9363226853a7923071bb1728e1650a.cache.txt": {
+      "inode": 1097603,
+      "device": 66306,
+      "size": 554,
+      "mtime_ns": 1793513817562331915
+    },
+    "quadrants/qdcache/python_side_cache/a8f168b65f04cb048d71c819992c8d2496e4378d296a2da6ec2d88a931a045e4.cache.txt": {
+      "inode": 1097526,
+      "device": 66306,
+      "size": 62107,
+      "mtime_ns": 1793513757106920915
+    },
+    "quadrants/qdcache/python_side_cache/227b4b03fae40d13c620f91452b48839847c8b8c38633f01c6ae1ead89633d29.cache.txt": {
+      "inode": 1097595,
+      "device": 66306,
+      "size": 3271,
+      "mtime_ns": 1793513854999819560
+    },
+    "quadrants/qdcache/python_side_cache/b1a28beeae93d4da5fe752d4b02eaaa2f57677dd167f2425d604fc80d9386789.cache.txt": {
+      "inode": 1097475,
+      "device": 66306,
+      "size": 858,
+      "mtime_ns": 1793513834427002547
+    },
+    "quadrants/qdcache/python_side_cache/5165120c74fa3131ec53750458069465ea1d07214fb0cf8edd17ff6315722ac8.cache.txt": {
+      "inode": 1097519,
+      "device": 66306,
+      "size": 12896,
+      "mtime_ns": 1793513845299434471
+    },
+    "quadrants/qdcache/python_side_cache/aa0a14b12d08d5544f60341fcecba800d56108a8aa8aa37156b5dc545d91c086.cache.txt": {
+      "inode": 1097481,
+      "device": 66306,
+      "size": 1249,
+      "mtime_ns": 1793513834801017411
+    },
+    "quadrants/qdcache/python_side_cache/a60401ae45c5ba88e4bc76c5873dae7bfc079f3d66ae599df49fcf065355fb3e.cache.txt": {
+      "inode": 1097612,
+      "device": 66306,
+      "size": 18850,
+      "mtime_ns": 1793513852483719699
+    },
+    "quadrants/qdcache/python_side_cache/7c64167e3a0bf6e8cbe6b59f2854317de43d8d13d9fb6bc1c34a3ac80878f40a.cache.txt": {
+      "inode": 1097474,
+      "device": 66306,
+      "size": 779,
+      "mtime_ns": 1793513834197993446
+    },
+    "quadrants/qdcache/python_side_cache/164b1f8dde65889e6c87d71f4911e10018ac7fc6cfe6c0f7edfb6652e6d55c92.cache.txt": {
+      "inode": 1097596,
+      "device": 66306,
+      "size": 3504,
+      "mtime_ns": 1793513855102823648
+    },
+    "quadrants/qdcache/python_side_cache/cb00353e81914e6576268743ad72df1ca18a285eaca82e1fafdb68c77e3d4eb4.cache.txt": {
+      "inode": 1097597,
+      "device": 66306,
+      "size": 4055,
+      "mtime_ns": 1793513880683837963
+    },
+    "quadrants/qdcache/python_side_cache/f61a006be1f13f1708e6d96ce77cdd39a8ae4e84ce3cd8a40b90ba9481b4e8c1.cache.txt": {
+      "inode": 1097525,
+      "device": 66306,
+      "size": 61874,
+      "mtime_ns": 1793513669710414038
+    },
+    "quadrants/qdcache/python_side_cache/64eb24b3733da7acf024170d5dd3e57462cf118693d34ea2a570c45d6fdebdb2.cache.txt": {
+      "inode": 1097610,
+      "device": 66306,
+      "size": 17385,
+      "mtime_ns": 1793513844387398251
+    },
+    "quadrants/qdcache/python_side_cache/70906b1d1163eafdfd14082e6c4bfa7ae72489db598e1b7e5b3b7bef0b51a1ad.cache.txt": {
+      "inode": 1097480,
+      "device": 66306,
+      "size": 1338,
+      "mtime_ns": 1793513834449003421
+    },
+    "quadrants/qdcache/python_side_cache/a615db36a7e3b8a3febb9758e0406bb106dcf9d374e4415e27daefa3d6cddbaa.cache.txt": {
+      "inode": 1097608,
+      "device": 66306,
+      "size": 2360,
+      "mtime_ns": 1793513835167031956
+    },
+    "quadrants/qdcache/python_side_cache/34713028df19a22dafb0acdcda0ba9e57fe00fb07247eb34ef4d334d009c3feb.cache.txt": {
+      "inode": 1097529,
+      "device": 66306,
+      "size": 20016,
+      "mtime_ns": 1793513771286487423
+    },
+    "quadrants/qdcache/python_side_cache/70c73621d73f0a627f55aee01107b8bbfe2c1796ccf65005b8b2959155360253.cache.txt": {
+      "inode": 1097518,
+      "device": 66306,
+      "size": 17385,
+      "mtime_ns": 1793513641252265991
+    },
+    "quadrants/qdcache/python_side_cache/cba50f623e3fbc7740de3edd22b47d027cd9fd82129be4f22d17e557ea7f041f.cache.txt": {
+      "inode": 1097600,
+      "device": 66306,
+      "size": 690,
+      "mtime_ns": 1793513809361005489
+    },
+    "quadrants/qdcache/python_side_cache/e7f0ff346115546e8a4303d6a144386b5ed21b292cdfb62cc9f7e0d444068f92.cache.txt": {
+      "inode": 1097515,
+      "device": 66306,
+      "size": 2507,
+      "mtime_ns": 1793513842695331049
+    },
+    "quadrants/qdcache/python_side_cache/f696508a07983ace50394ac98cb8516a9ca0e085a6162fd9dd67b37fc919743b.cache.txt": {
+      "inode": 1097491,
+      "device": 66306,
+      "size": 11177,
+      "mtime_ns": 1793513835217033943
+    },
+    "quadrants/qdcache/python_side_cache/b41f69c3f15a2c522a2d71b73df99a752fff68e434e4e163d7b5c987449d209e.cache.txt": {
+      "inode": 1097483,
+      "device": 66306,
+      "size": 2205,
+      "mtime_ns": 1793513834927022419
+    },
+    "genesis/wth/2f02381d44ba4b6cf33134b19c6e530c8f5cc5bc15509d67d76408853d361739/a0002d21a518c8d4c30947ecf9433d25676f2531e4d2776052556d900ac7e192.wth": {
+      "inode": 1097468,
+      "device": 66306,
+      "size": 532,
+      "mtime_ns": 1793513624711597204
+    },
+    "genesis/gsd/05ce0fedfec1dba06f7ad744ebcb188fba2abcf5f41cd9e483e496da5aa08885.gsd": {
+      "inode": 1097497,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632284903556
+    },
+    "genesis/gsd/1aff52aae35ba25dc655b39e1a6cad426412dcea9dfd232682255ff39be7d734.gsd": {
+      "inode": 1097499,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632352906305
+    },
+    "genesis/gsd/ebccf3d536c0774365c7a515176f2a040d1fb0d50701b9b33725c43fe0d832ee.gsd": {
+      "inode": 1097507,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632960930890
+    },
+    "genesis/gsd/c782f1294bb1a2145525a5443e5251841bbd15350c61bf58aea4edb43984fd58.gsd": {
+      "inode": 1097488,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513630206819518
+    },
+    "genesis/gsd/baa8c0a2724a4b05aaee42f111c99c85d52ea38619505cc815cb110c13c66917.gsd": {
+      "inode": 1097508,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632990932104
+    },
+    "genesis/gsd/2052ac6393c00c3654fabb1d630b69aad3ceecfd9844feb076dc35cc6e856f70.gsd": {
+      "inode": 1097509,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513633011932953
+    },
+    "genesis/gsd/56cd1b193982a2bca58ce32f92675908813b0aa7487e42753e7b0315f3d4975d.gsd": {
+      "inode": 1097506,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632937929960
+    },
+    "genesis/gsd/2e3fd8a7eeab8e195749ab7814b90a11e9e9c8b2044805d01d023e0e15b905e3.gsd": {
+      "inode": 1097496,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632232901453
+    },
+    "genesis/gsd/98579d8c71af6a64ba0d79538f4e8bce4cd5d1cfa9741c4df99b2ab099e8131c.gsd": {
+      "inode": 1097500,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632398908165
+    },
+    "genesis/gsd/2e0f229e210da8bb1b3dbfd9b6f56fba9962c521814b7ce4bc88802e1dbc8577.gsd": {
+      "inode": 1097494,
+      "device": 66306,
+      "size": 3014504,
+      "mtime_ns": 1793513632134897490
+    },
+    "genesis/gsd/ec9504f4cf2cf99036f7b50d63e2b4efd06b6588ee5d490f8e76a90894262f41.gsd": {
+      "inode": 1097495,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632172899027
+    },
+    "genesis/gsd/56c93a4c4f2bb1d02988ed2e722b4fe38e657d5faad172006ff73d91071ba253.gsd": {
+      "inode": 1097504,
+      "device": 66306,
+      "size": 10027592,
+      "mtime_ns": 1793513632793924138
+    },
+    "genesis/gsd/69284db90231dee27552d85e78ee35bf3c9bf6d8be1e21d82f03e1db27bbed82.gsd": {
+      "inode": 1097501,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632440909864
+    },
+    "genesis/gsd/4f3ff58bd60836f034c8f56d22291d8c6a863874f014c7d786d0d45ea904ee44.gsd": {
+      "inode": 1097498,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632313904728
+    },
+    "genesis/gsd/130260b2145b8bc8132b02195e63d8524795ef0e4a06403efa3d9b7a407899e5.gsd": {
+      "inode": 1097502,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632509912654
+    },
+    "genesis/gsd/f1f7d19c8253cacea3a8e9dc0f07e602cf3f9667682b20ce54ffd327e3814f14.gsd": {
+      "inode": 1097511,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513633081935783
+    },
+    "genesis/gsd/3e55b578e8075cf9b61eb048af32948a9140eb8da065d8228cccba59e738ab60.gsd": {
+      "inode": 1097510,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513633045934327
+    },
+    "genesis/gsd/8cbc02a5495422b0a04c5788f481a179a6685ad0aaf2a83ee06215fa29523f05.gsd": {
+      "inode": 1097493,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632046893932
+    },
+    "genesis/gsd/89682ed4b522f7cda80553fb48bd22668f760179093b9b4a19ef4b7c9aeadd26.gsd": {
+      "inode": 1097512,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513633153938694
+    },
+    "genesis/gsd/adea01e37ea56b5f9ef80e7bad662b365a5e81ff564dd718a7ef7e43fa1c373e.gsd": {
+      "inode": 1097505,
+      "device": 66306,
+      "size": 2784464,
+      "mtime_ns": 1793513632902928545
+    },
+    "genesis/gsd/cb5dea7f2c690f56e479284daf0bb5b0004d0e7815a143e3e642497f1f69ade9.gsd": {
+      "inode": 1097503,
+      "device": 66306,
+      "size": 787016,
+      "mtime_ns": 1793513632562914797
+    },
+    "nvidia/GLCache/5b94bd0108c20b28650afd1ef642c8ce/ada047a2866c855d/d130063c54442397.toc": {
+      "inode": 1097602,
+      "device": 66306,
+      "size": 992,
+      "mtime_ns": 1793513882096893943
+    },
+    "nvidia/GLCache/5b94bd0108c20b28650afd1ef642c8ce/ada047a2866c855d/d130063c54442396.bin": {
+      "inode": 1097615,
+      "device": 66306,
+      "size": 128237,
+      "mtime_ns": 1793513879736800442
+    },
+    "nvidia/GLCache/5b94bd0108c20b28650afd1ef642c8ce/ada047a2866c855d/d130063c54442397.bin": {
+      "inode": 1097697,
+      "device": 66306,
+      "size": 215653,
+      "mtime_ns": 1793513882096893943
+    },
+    "nvidia/GLCache/5b94bd0108c20b28650afd1ef642c8ce/ada047a2866c855d/d130063c54442396.toc": {
+      "inode": 1097607,
+      "device": 66306,
+      "size": 800,
+      "mtime_ns": 1793513879736800442
+    }
+  }
+}

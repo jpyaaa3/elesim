@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+expected_docker_context=default
+expected_docker_engine_id=2ee9c1c8-0d97-43a9-82eb-dfef7cda0ae3
+unset DOCKER_HOST
+export DOCKER_CONTEXT="$expected_docker_context"
+actual_docker_engine_id=
+for _docker_guard_attempt in {1..5}; do
+  if candidate_docker_engine_id="$(docker info --format '{{.ID}}' 2>/dev/null)" && [[ -n $candidate_docker_engine_id ]]; then
+    actual_docker_engine_id=$candidate_docker_engine_id
+    break
+  fi
+  sleep 0.2
+done
+if [[ -z $actual_docker_engine_id ]]; then
+  printf 'Unable to connect to the Docker daemon pinned for this installation: context=%s\n' "$expected_docker_context" >&2
+  exit 78
+fi
+if [[ $actual_docker_engine_id != "$expected_docker_engine_id" ]]; then
+  printf 'The current Docker daemon differs from the one pinned for this installation.\n' >&2
+  printf '  expected: context=%s engine=%s\n' "$expected_docker_context" "$expected_docker_engine_id" >&2
+  printf '  actual:   context=%s engine=%s\n' "$DOCKER_CONTEXT" "${actual_docker_engine_id:-unknown}" >&2
+  printf '  A daemon reset/recreation requires an explicit reinstall or ownership recovery; automatic rebind is disabled.\n' >&2
+  exit 78
+fi
+expected_compose=/home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.instances.yaml
+expected_composes=(/home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.instances.yaml)
+expected_project=elesim-sandy
+for container in elesim-sandy-scan_cycle_20261030_27-pilot elesim-sandy-scan_cycle_20261030_27-sim elesim-sandy-scan_cycle_20261030_27-ui; do
+  if ! docker container inspect "$container" >/dev/null 2>&1; then
+    continue
+  fi
+  metadata="$(docker container inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}|{{ index .Config.Labels "com.docker.compose.project.config_files" }}' "$container")"
+  actual_project="${metadata%%|*}"
+  actual_compose="${metadata#*|}"
+  compose_match=0
+  IFS=',' read -r -a compose_files <<<"$actual_compose"
+  for compose_file in "${compose_files[@]}"; do
+    for expected_compose in "${expected_composes[@]}"; do
+      if [[ "$compose_file" == "$expected_compose" ]]; then
+        compose_match=1
+        break 2
+      fi
+    done
+  done
+  if [[ "$actual_project" != "$expected_project" || $compose_match != 1 ]]; then
+    printf 'EleSim fixed container name conflict: %s\n' "$container" >&2
+    printf '  existing owner: project=%s compose=%s\n' "$actual_project" "$actual_compose" >&2
+    printf '  current install: project=%s compose=%s\n' "$expected_project" "$expected_compose" >&2
+    printf "Stop and remove it with the existing install's elesim-down, then retry.\n" >&2
+    exit 73
+  fi
+done
+running_services="$(docker compose -p elesim-sandy -f /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.instances.yaml ps --status running --services svc-scan_cycle_20261030_27-scan-pilot-27-42c25198d5078efdbbb9fae8d6ccdbf297ab74c2b7578a1f096ac99c408d4b54 svc-scan_cycle_20261030_27-scan-sim-27-5ba4bcc8b961b15768d54b6eeec95ea6ea88a284999ab4c9b9acd1720991a382 svc-scan_cycle_20261030_27-scan-ui-27-ee1e97407c34cbd149ce589bdd6994733abb0170db97de34aca8031d12521223)"
+while IFS= read -r service; do
+  [[ -z $service ]] && continue
+  case "$service" in
+    svc-scan_cycle_20261030_27-scan-pilot-27-42c25198d5078efdbbb9fae8d6ccdbf297ab74c2b7578a1f096ac99c408d4b54) printf '%s\n' pilot ;;
+    svc-scan_cycle_20261030_27-scan-sim-27-5ba4bcc8b961b15768d54b6eeec95ea6ea88a284999ab4c9b9acd1720991a382) printf '%s\n' sim ;;
+    svc-scan_cycle_20261030_27-scan-ui-27-ee1e97407c34cbd149ce589bdd6994733abb0170db97de34aca8031d12521223) printf '%s\n' ui ;;
+    *) printf 'unexpected instance service: %s\n' "$service" >&2; exit 65 ;;
+  esac
+done <<< "$running_services"

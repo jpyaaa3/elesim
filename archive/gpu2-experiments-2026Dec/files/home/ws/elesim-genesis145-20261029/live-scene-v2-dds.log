@@ -1,0 +1,27 @@
+time="2026-10-30T13:45:46+09:00" level=warning msg="No services to build"
+time="2026-10-30T13:45:46+09:00" level=warning msg="Found orphan containers ([elesim-merry-genesis145-live-scene-v2-tests elesim-merry-genesis145-live-scene-v1-tests elesim-merry-genesis145-objgpu2-inprocess elesim-merry-genesis145-objgpu2-medium-obj-repeat elesim-merry-genesis145-objgpu2-medium-obj-first elesim-merry-genesis145-objgpu2-small-obj-repeat elesim-merry-genesis145-objgpu2-small-obj-first elesim-merry-genesis145-objgpu2-baseline elesim-merry-genesis145-profile145 elesim-merry-genesis145-final-141-cold elesim-merry-genesis145-final-145-warm elesim-merry-genesis145-final-145-cold3 elesim-merry-genesis145-final-145-cold2 elesim-merry-genesis145-final-145-cold1 elesim-merry-genesis145-image-141-cold elesim-merry-genesis145-image-sim-tests elesim-merry-genesis145-image-versions elesim-merry-genesis145-publish-92eb0cd elesim-merry-genesis145-fk-system elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-30T13:45:46+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-live-scene-v2-dds Creating 
+ Container elesim-merry-genesis145-live-scene-v2-dds Created 
+Exception in thread sim-dds:
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "/usr/lib/python3.10/threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/endpoint.py", line 891, in _run
+    client = self.endpoint_factory(
+  File "/measurement-source/payload/runtime/common/protocol/elesim_protocol/dds_transport.py", line 1145, in __init__
+    self.node = node_factory(
+  File "/measurement-source/payload/runtime/common/protocol/elesim_protocol/dds_transport.py", line 472, in __init__
+    self._context.init(args=init_args, domain_id=self.settings.domain_id)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/context.py", line 79, in init
+    _rclpy.rclpy_logging_configure(self.__context)
+rclpy._rclpy_pybind11.RCLError: failed to initialize logging: Failed to create log directory: /var/lib/elesim/.ros/log, at ./src/rcl_logging_spdlog.cpp:138
+Traceback (most recent call last):
+  File "/measurement-source/workbench/tests/system/smoke_scene_commands.py", line 109, in <module>
+    main()
+  File "/measurement-source/workbench/tests/system/smoke_scene_commands.py", line 103, in main
+    assert any(row[0] == 'passed' for row in records), records
+AssertionError: [('error', 'Traceback (most recent call last):\n  File "/measurement-source/workbench/tests/system/smoke_scene_commands.py", line 31, in sim\n    endpoint.start()\n  File "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/endpoint.py", line 176, in start\n    raise RuntimeError("sim protocol endpoint failed to start")\nRuntimeError: sim protocol endpoint failed to start\n'), ('error', 'Traceback (most recent call last):\n  File "/measurement-source/workbench/tests/system/smoke_scene_commands.py", line 51, in ui\n    assert ready.wait(10)\nAssertionError\n')]
+

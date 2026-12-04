@@ -1,0 +1,693 @@
+{
+  "captured_at": 1793426296.6751566,
+  "scope": "checkpoint after isolated native trials; excludes only exact trial/debugger containers",
+  "excluded_names": [
+    "elesim-sandy-native-139-baseline-01",
+    "elesim-sandy-native-139-safe-01",
+    "elesim-sandy-native-139-watchdog-01",
+    "elesim-sandy-native-139-watchdog-02",
+    "elesim-sandy-native-watchdog-01-1793425461282590692"
+  ],
+  "containers": {
+    "3da775205bf7aa896fa2297b9f0c17eba8e936609e228aed9e88136eff16e167": {
+      "name": "/elesim-sandy-scan_cycle_20261030_14-pilot",
+      "image": "sha256:992ce4b7c9ed319ebf899152b6f048a0c5462f9184255439fb4b422b76f66294",
+      "status": "exited"
+    },
+    "28a74f3b0bcdb1160b29d59fb6809aa5bcd2776a5ff158e1caa182c31eb3a1c7": {
+      "name": "/elesim-sandy-scan_cycle_20261030_14-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "b24ed5d2715760b8c68c9cff84503fa69af248ee661b5c9c60cfd34688e3f9ba": {
+      "name": "/elesim-sandy-scan_cycle_20261030_14-sim",
+      "image": "sha256:82f38de2f40b0546a0d1ea8d37249e12438da27085130f712764e0765e27e7d8",
+      "status": "exited"
+    },
+    "45ca019d071c589c9ba43ae849d29041284b8f668efde81f7ce46c421816b06b": {
+      "name": "/elesim-sandy-cycle-register-14-1793424336100743383",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "fc49435aa0de2c036b0a97f265c2066cf0b1d77c11fde298a151916a14fe3a20": {
+      "name": "/elesim-sandy-cycle-publish-1793424333037545373",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "dd1e940d01baff0ccab06f7ddbaf5d584adc0e797e47dcb65335485164af2e4c": {
+      "name": "/elesim-merry-scan-cycle-setup-1793424196629136768",
+      "image": "sha256:947ecbf538a965acfe34fac2205d2f45fefeb4f8ff87382e455c88e5c01b054e",
+      "status": "exited"
+    },
+    "efd1cf9a979dabe69ab3d85ba7e93d543fa33fd3100cddf436d81c6671058cdb": {
+      "name": "/elesim-sandy-scan_cycle_20261030_13-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "b44b1216731647aa19469a592d31054416038679edb6696cb21460282c7f5408": {
+      "name": "/elesim-sandy-scan_cycle_20261030_13-sim",
+      "image": "sha256:e03a8dc896a09b752b965d54d68ea74d9a2fba73a48ce875565b42b4635b6a01",
+      "status": "exited"
+    },
+    "be7e838b4d609d413a11032731cadb642ab4b7ac1f54bfc27cd66eeaaab50197": {
+      "name": "/elesim-sandy-scan_cycle_20261030_13-pilot",
+      "image": "sha256:992ce4b7c9ed319ebf899152b6f048a0c5462f9184255439fb4b422b76f66294",
+      "status": "exited"
+    },
+    "6d2154f5dfc3d777c15536dd7db6d30be8bae05e112eafc11e312a96ab5b4cf6": {
+      "name": "/elesim-sandy-cycle-register-13-1793422697500585005",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "64499802c8dfaf24ff71ce8fc4a76254490a3fae6426b6cfabef80d2d750ae2e": {
+      "name": "/elesim-sandy-cycle-publish-1793422694972339668",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "d38ac44c60b02d0fdae6bc89856dd6fd967f164bf66076b03d3bdff95f3fe5e0": {
+      "name": "/elesim-merry-scan-cycle-setup-1793422627164980516",
+      "image": "sha256:947ecbf538a965acfe34fac2205d2f45fefeb4f8ff87382e455c88e5c01b054e",
+      "status": "exited"
+    },
+    "d6e7c31ea5eac3b9a2140a9cf6cd1de1a7ce68c7b2aca3953c3613b1aa01cf05": {
+      "name": "/elesim-sandy-scan_cycle_20261030_12-sim",
+      "image": "sha256:e03a8dc896a09b752b965d54d68ea74d9a2fba73a48ce875565b42b4635b6a01",
+      "status": "exited"
+    },
+    "4dc6c7bca20cfc567f804e63d093834d2928305674293cc223e523886a89d503": {
+      "name": "/elesim-sandy-scan_cycle_20261030_12-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "cc2a033341dd1033ea325a9b1d5fd1d1bc3c5bdf2f01693fd04ca3d8bb4464c6": {
+      "name": "/elesim-sandy-scan_cycle_20261030_12-pilot",
+      "image": "sha256:a476a1523dcf9daa1abbdf4419711b9cdf9c983a42928c3d3eb98d92a8c2e6be",
+      "status": "exited"
+    },
+    "14fdd4741756814db51365fc51f9f4deff77bdba41b31964e9fb48f79014b348": {
+      "name": "/elesim-sandy-cycle-register-12-1793422292901092376",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "6a15d01547d6ea4cc0e31d65662d2fb33e5d2b53b5e85a7fb1f32e6dee4414ed": {
+      "name": "/elesim-sandy-native-11-1793422068271033300",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "63a4a56c3067b7068369284a3d1c3acec230cd9d2646e58eef8cf8e36f25de7e": {
+      "name": "/elesim-sandy-scan_cycle_20261030_11-pilot",
+      "image": "sha256:a476a1523dcf9daa1abbdf4419711b9cdf9c983a42928c3d3eb98d92a8c2e6be",
+      "status": "exited"
+    },
+    "25f19858b0c4747a6c2336d734397f355aac0ab3a3b6896a40750ca0d39ecc90": {
+      "name": "/elesim-sandy-scan_cycle_20261030_11-sim",
+      "image": "sha256:e03a8dc896a09b752b965d54d68ea74d9a2fba73a48ce875565b42b4635b6a01",
+      "status": "exited"
+    },
+    "7caf082abdc83087e01cf519437be34ed7189e29d82f0648b3391e7e3422f16f": {
+      "name": "/elesim-sandy-scan_cycle_20261030_11-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "c120d2d0aea97051a473c73536e705905dcb89c880c13e53df8c103afc771cfb": {
+      "name": "/elesim-sandy-cycle-register-11-1793422034496351753",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "546219e991d8b4d41f0bae6df6257bf33a4b0cbef94c66693e67888086e8b6da": {
+      "name": "/elesim-sandy-native-10-1793421825511218811",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "8e789ee0b1f9dd2417969d9055b635b7273ca0c9cb000a1847dde67d5c1ac7f0": {
+      "name": "/elesim-sandy-scan_cycle_20261030_10-sim",
+      "image": "sha256:e03a8dc896a09b752b965d54d68ea74d9a2fba73a48ce875565b42b4635b6a01",
+      "status": "exited"
+    },
+    "e010a34ec7bf2f75ac88e20121974d5d3d8cc3cc21e1fdd5671a6d899d68c2d6": {
+      "name": "/elesim-sandy-scan_cycle_20261030_10-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "7064a4deb27882ba77fe9a01b9ca60a8ee373fb69f9f6f9d8a673d2620e187ee": {
+      "name": "/elesim-sandy-scan_cycle_20261030_10-pilot",
+      "image": "sha256:a476a1523dcf9daa1abbdf4419711b9cdf9c983a42928c3d3eb98d92a8c2e6be",
+      "status": "exited"
+    },
+    "057bd9b40d2c4db3368b441ad11d9b27874c5d32b687101a3366bbc9cc1dee9e": {
+      "name": "/elesim-sandy-cycle-register-10-1793421782501189556",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "d793b93fe25fd5e52aea5849e3f89cd6b3ea016b5eea77af1c046fe4353d1551": {
+      "name": "/elesim-sandy-scan_cycle_20261030_09-sim",
+      "image": "sha256:e03a8dc896a09b752b965d54d68ea74d9a2fba73a48ce875565b42b4635b6a01",
+      "status": "exited"
+    },
+    "a983033aa5a198bb3b86c85d203a72360c52c474064ad2cebda9ca54e0f8ab52": {
+      "name": "/elesim-sandy-scan_cycle_20261030_09-pilot",
+      "image": "sha256:a476a1523dcf9daa1abbdf4419711b9cdf9c983a42928c3d3eb98d92a8c2e6be",
+      "status": "exited"
+    },
+    "fec87a059052e125e57d9419658d18a0612dcd17b6627fb8f7e7112d99a01de8": {
+      "name": "/elesim-sandy-scan_cycle_20261030_09-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "bdfa8161d28948190e85204014476a33fec09e117b3c62118009f64802b1118c": {
+      "name": "/elesim-sandy-cycle-register-09-1793421338984310680",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "8d286e754c6b0842c1508ae602c6ab13855bd5a6d06d0602a764ec4dee0baacc": {
+      "name": "/elesim-sandy-scan_cycle_20261030_08-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "56a5f4eb149aa987e7e989f979afda9642465c1329da7165c5f44bab04b024f0": {
+      "name": "/elesim-sandy-scan_cycle_20261030_08-pilot",
+      "image": "sha256:a476a1523dcf9daa1abbdf4419711b9cdf9c983a42928c3d3eb98d92a8c2e6be",
+      "status": "exited"
+    },
+    "3f4666c91cc1eb0ec3bc7d89c12ae4a6af4c9810ab4962bc07601506ab883292": {
+      "name": "/elesim-sandy-scan_cycle_20261030_08-sim",
+      "image": "sha256:e03a8dc896a09b752b965d54d68ea74d9a2fba73a48ce875565b42b4635b6a01",
+      "status": "exited"
+    },
+    "1b56f116e815c262bc122c500fd9b173004f1c973bfdddfa33dedced6b694630": {
+      "name": "/elesim-sandy-cycle-register-08-1793371695981732926",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "1a898cd79cb4516a902bc26f82e484b01b67af021fa11062032898a1d7eee6f0": {
+      "name": "/elesim-sandy-scan_cycle_20261030_07-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "adfcb191a2b8b81b87d24a3c78d95b151bb5a76caa2e2a11fa7f4d04e3cc4fc2": {
+      "name": "/elesim-sandy-scan_cycle_20261030_07-sim",
+      "image": "sha256:e03a8dc896a09b752b965d54d68ea74d9a2fba73a48ce875565b42b4635b6a01",
+      "status": "exited"
+    },
+    "a8f0ab2191d68af36416cd161df456ec4bbd2240b0ead283e2ddac21983680e3": {
+      "name": "/elesim-sandy-scan_cycle_20261030_07-pilot",
+      "image": "sha256:a476a1523dcf9daa1abbdf4419711b9cdf9c983a42928c3d3eb98d92a8c2e6be",
+      "status": "exited"
+    },
+    "1d00bb33383f3e8cd53c81c88d4775252639f69c4047f912fa56a7d88b1c86ac": {
+      "name": "/elesim-sandy-cycle-register-07-1793371154493636337",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "48844f1fb1839a83a92886edac570611b79935ebe8ffb25250ca40c7f345d583": {
+      "name": "/elesim-sandy-cycle-publish-1793371044608569822",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "1bc7953f97b5dd0d6b8b670fa313359178b743ede907e9aaaae63ed0f8d2ca4c": {
+      "name": "/elesim-merry-scan-cycle-setup-1793370818945702788",
+      "image": "sha256:947ecbf538a965acfe34fac2205d2f45fefeb4f8ff87382e455c88e5c01b054e",
+      "status": "exited"
+    },
+    "69305913854bab45c00d40ca082877fb09a2fa55606941be3c12ed60b3c4fea6": {
+      "name": "/elesim-sandy-scan_cycle_20261030_06-sim",
+      "image": "sha256:e03a8dc896a09b752b965d54d68ea74d9a2fba73a48ce875565b42b4635b6a01",
+      "status": "exited"
+    },
+    "b5518b9237a212956cd36cd60d3782c1d51e7ba28a32d7fbb26f9d3f9eb04451": {
+      "name": "/elesim-sandy-scan_cycle_20261030_06-pilot",
+      "image": "sha256:a4b692e6a812eabd8846ff7416a3314676a5d57978c7c8fbe48c5cd1842c166c",
+      "status": "exited"
+    },
+    "a269e3c92d85db1bdaca7697d9c30d7c37b4f029cd7fd16de5fb71c3177bc30e": {
+      "name": "/elesim-sandy-scan_cycle_20261030_06-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "a08e26fa3218fa3a5f4e9c9735eabdd71ff38af0748dc5c8f0bac8bc2a13e54e": {
+      "name": "/elesim-sandy-cycle-register-06-1793369912148113905",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "3350faf595573ced8d5df7cecb87d41275314df4bbcb605db0a3794384e29047": {
+      "name": "/elesim-sandy-cycle-publish-1793369892601723826",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "adbde9371949613acded27115bea936042ad396d9119ab17c1274b47a77dcacc": {
+      "name": "/elesim-merry-scan-cycle-setup-1793369713393671521",
+      "image": "sha256:947ecbf538a965acfe34fac2205d2f45fefeb4f8ff87382e455c88e5c01b054e",
+      "status": "exited"
+    },
+    "40c520565aef1516798889e9bb7d9402f7aab610cf38191eca5db2c5ace7e587": {
+      "name": "/elesim-sandy-scan_cycle_20261030_05-sim",
+      "image": "sha256:8bb38c4433493c299029173249c9d39f1e6b84674442f581d8ee7241769c8e11",
+      "status": "exited"
+    },
+    "fce3b66f5e92cc1ae9cde43903ec03d53ad0a3fcebde5e88b95d11a92fc21855": {
+      "name": "/elesim-sandy-scan_cycle_20261030_05-pilot",
+      "image": "sha256:a4b692e6a812eabd8846ff7416a3314676a5d57978c7c8fbe48c5cd1842c166c",
+      "status": "exited"
+    },
+    "f6a99f3353fc1334374ae765a18b7d89903a4eeafe964280efcdebba294956d8": {
+      "name": "/elesim-sandy-scan_cycle_20261030_05-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "27df803c2d0dfaa0a2a085127d098089040e801f0d7cda17ef807685d58289b6": {
+      "name": "/elesim-sandy-cycle-register-05-1793369182725948207",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "63b9c5f237bcf7ba73271c423d393d77ee5b90fac652f12e59bbb69f2322be50": {
+      "name": "/elesim-sandy-cycle-publish-1793369149508342135",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "cedb637f470aebd68dccf6c63d3473c2b90b78676c4fffd2c0951267cb926a8a": {
+      "name": "/elesim-merry-scan-cycle-setup-1793368943733168841",
+      "image": "sha256:947ecbf538a965acfe34fac2205d2f45fefeb4f8ff87382e455c88e5c01b054e",
+      "status": "exited"
+    },
+    "82122c5a8c816b9045945f78545ddfaddb453cb3f6accae178bc41295cca8ebc": {
+      "name": "/elesim-sandy-scan_cycle_20261030_04-ui-retry-1",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "f8b1c31eb3425cd8d29f6fc37b66883ec07826959a9909ec86476380fc9b9fe8": {
+      "name": "/elesim-sandy-scan_cycle_20261030_04-sim",
+      "image": "sha256:8bb38c4433493c299029173249c9d39f1e6b84674442f581d8ee7241769c8e11",
+      "status": "exited"
+    },
+    "cc2ce6d4386287a522edf39bac76473f0762761e9e7b937dca45c15f2d065f13": {
+      "name": "/elesim-sandy-scan_cycle_20261030_04-pilot",
+      "image": "sha256:e2a8377ca69c0719dfe9dd92f6096aa2368a547a8b07a6bacaa99cb668b24253",
+      "status": "exited"
+    },
+    "6ada01e9c4e602b1e9facb04454421019ef587830b960f8415b41f2fa363e994": {
+      "name": "/elesim-sandy-scan_cycle_20261030_04-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "32a3761bbcaa4518e801b87c69db86e84d87309b75ccf430f4f8b42b45a1b9aa": {
+      "name": "/elesim-sandy-cycle-register-04-1793368273645673044",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "8db5d11317b7fa5a6a624af7ec126ee8a51a452c5a6562831615cea0b71d83ab": {
+      "name": "/elesim-sandy-scan_cycle_20261030_03-ui-retry-2",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "3d3797240c3a182d4bf09f70c244f684af0c7e1224fc09d61abab62eb520979c": {
+      "name": "/elesim-sandy-scan_cycle_20261030_03-ui-retry-1",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "01fb57915e0d76e6f8094dcb2d92031bb1469c84f4503dfd0a44e083d0615f6e": {
+      "name": "/elesim-sandy-scan_cycle_20261030_03-sim",
+      "image": "sha256:8bb38c4433493c299029173249c9d39f1e6b84674442f581d8ee7241769c8e11",
+      "status": "exited"
+    },
+    "633f646d7e2277127b3f7fd978f2af9f986b81957ef9d9d93b49b94dcbf5f21a": {
+      "name": "/elesim-sandy-scan_cycle_20261030_03-ui",
+      "image": "sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74",
+      "status": "exited"
+    },
+    "0c13cd5a7fe9168e58c79cb5cc2fb41f4987a4940a7cad17457017b2a9be7958": {
+      "name": "/elesim-sandy-scan_cycle_20261030_03-pilot",
+      "image": "sha256:e2a8377ca69c0719dfe9dd92f6096aa2368a547a8b07a6bacaa99cb668b24253",
+      "status": "exited"
+    },
+    "f3f5e5dcec385b7d9afdc0a55401bab5b471790dd9537ebd0d78e5def5934121": {
+      "name": "/elesim-sandy-cycle-register-03-1793367236477339660",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "bc12c46ce3a87b62270bd933f8103fd574090663a79f0ccf4c6363d95f093dd9": {
+      "name": "/elesim-sandy-cycle-publish-1793367192246174336",
+      "image": "sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761",
+      "status": "exited"
+    },
+    "9e821c3ba1129b3f0cad467965816b30417566e94c17698ac0b5bb0cd94a9b21": {
+      "name": "/elesim-merry-scan-cycle-setup-1793367041791802146",
+      "image": "sha256:947ecbf538a965acfe34fac2205d2f45fefeb4f8ff87382e455c88e5c01b054e",
+      "status": "exited"
+    },
+    "e0110db4265127c3f41c65897435a845da6bd9fa4ea7b8212df9d07af9d8c1e7": {
+      "name": "/elesim-sandy-scan_cycle_20261030_02-ui",
+      "image": "sha256:184d5ab8bc54ab4b6dd69735fcb6469f9ed35de8756099843b11fb72cb9e5673",
+      "status": "exited"
+    },
+    "ebdd9fcaa27245817703799ce6b635a1d756e6951bebe0816caf743969fa4b7c": {
+      "name": "/elesim-sandy-scan_cycle_20261030_02-sim",
+      "image": "sha256:aea7120484ab40cffdcd8bac3f5aecad305a3b8677e1cf4530c82a59e4160d86",
+      "status": "exited"
+    },
+    "44dcaa0474d648d99d45aa81f55da06dd27e5973437222dd7a30a796548bd9f3": {
+      "name": "/elesim-sandy-scan_cycle_20261030_02-pilot",
+      "image": "sha256:a47560c3b996ef4b18fdf2abc99b63c0f1698f860f619eeee7c1b0ba901dbf39",
+      "status": "exited"
+    },
+    "b165db4d252f2ed68a7f69c3cecfa70f6d8526eb9774f42ede70e657de9b5ac2": {
+      "name": "/elesim-sandy-cycle-register-02-1793366374798687416",
+      "image": "sha256:1464a89e411449e17d2cc2f533f00f75c97015393bd02bc7e21633547c46650d",
+      "status": "exited"
+    },
+    "af99c97a1351bba028fd1aa89c7e38ef4e20909e3559d1ecb52c4f61d5f03506": {
+      "name": "/elesim-sandy-scan_cycle_20261030-ui",
+      "image": "sha256:184d5ab8bc54ab4b6dd69735fcb6469f9ed35de8756099843b11fb72cb9e5673",
+      "status": "exited"
+    },
+    "68415d7c0c91fe655a77929557a7a9d4cb75e4d2dbcd51513ded5e995743ab7e": {
+      "name": "/elesim-sandy-scan_cycle_20261030-sim",
+      "image": "sha256:aea7120484ab40cffdcd8bac3f5aecad305a3b8677e1cf4530c82a59e4160d86",
+      "status": "exited"
+    },
+    "53b8700d3c6b61341229ed8d3e8449075c65c1bf19974f20bec5df92051b654f": {
+      "name": "/elesim-sandy-scan_cycle_20261030-pilot",
+      "image": "sha256:a47560c3b996ef4b18fdf2abc99b63c0f1698f860f619eeee7c1b0ba901dbf39",
+      "status": "exited"
+    },
+    "48f76a475cbc51697bc74ba0e7c987d3487391309136539e1cddc242d2f949ed": {
+      "name": "/elesim-sandy-cycle-register-01-1793366180538870944",
+      "image": "sha256:1464a89e411449e17d2cc2f533f00f75c97015393bd02bc7e21633547c46650d",
+      "status": "exited"
+    },
+    "7c677853389f9199715faed6c34e63140865bf6c598cef636b0ed75e4882cb6b": {
+      "name": "/elesim-sandy-cycle-publish-1793366127231538845",
+      "image": "sha256:1464a89e411449e17d2cc2f533f00f75c97015393bd02bc7e21633547c46650d",
+      "status": "exited"
+    },
+    "d951287771ce04596c5a41f25dd5decc4636f11183a154b01f190eaca96c5c49": {
+      "name": "/elesim-merry-scan-cycle-setup-1793365834637344046",
+      "image": "sha256:947ecbf538a965acfe34fac2205d2f45fefeb4f8ff87382e455c88e5c01b054e",
+      "status": "exited"
+    },
+    "211f1b4e8e5f1cc88733dbec9fb37ea69a5cd56c35253778d5d22159aacaf79a": {
+      "name": "/elesim-merry-scan-cycle-setup",
+      "image": "sha256:947ecbf538a965acfe34fac2205d2f45fefeb4f8ff87382e455c88e5c01b054e",
+      "status": "exited"
+    },
+    "756176a1cf74fd0eedf8d54a1f589c31d8d2f0f0c1d8adb7ba9e76ca1ef9338e": {
+      "name": "/elesim-merry-genesis145-scene-speed-f1-gpu",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "2e1dfd629d7a989ffd44b1217a97113e90da524d25ed68f7a78481020ad76078": {
+      "name": "/elesim-merry-genesis145-scene-speed-f1-tests",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "125432520c3352082b22c5f2f8b1ecfdf8226ac83cf77985dacf090108b76edb": {
+      "name": "/elesim-merry-genesis145-scene-speed-o1-gpu2",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "80508d02f83674a301705ffd1a2c6a6a2c9cfeb90a1c19f2580f5c8aaee6f0ae": {
+      "name": "/elesim-merry-genesis145-scene-speed-o1-gpu1",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "2defaf96016d4afd0a66cb06d4df0e9d7ef0e8e787a0c68bd4c6cbe6f60c91d9": {
+      "name": "/elesim-merry-genesis145-scene-speed-o1-tests",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "80231a5ccc5ae0a48ca56967c5855b2c22e355d8934050a3d99958a8a36f38a0": {
+      "name": "/elesim-merry-genesis145-scene-speed-p1-gpu",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "8dda774b4eeb5a8da64ebbf7873098425ca785c7593243e32381714ac105821f": {
+      "name": "/elesim-merry-genesis145-live-scene-v7-gpu",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "71afa2e51f7051484e09a2cc288c291f1e80df7bee8a60912dc6c934813a59a0": {
+      "name": "/elesim-merry-genesis145-live-scene-v7-tests",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "bb7f27e1254fbd26e71c214e8b1dc81d6b358fd1597b51297b9c6b3b45d39e78": {
+      "name": "/elesim-merry-genesis145-live-scene-v6-gpu",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "a8e64bd9af007f74e30c142c86fbcbda397fb3bc533c6ce03be0dae42af572b8": {
+      "name": "/elesim-merry-genesis145-live-scene-v6-tests",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "8cb796e424f6156c692ebe74acc7d5c5e49078837a1b6af0bde1849d124afe09": {
+      "name": "/elesim-merry-genesis145-live-scene-v5-gpu",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "dac8821913796ee0d8d95e0a20ab0f201a0b642043d38f40dab2c9ed8f4ed088": {
+      "name": "/elesim-merry-genesis145-live-scene-v3-gpu",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "be6b1c071322097b073351ddb9bcd3e84a331594586297e3a9af973691e200d0": {
+      "name": "/elesim-merry-genesis145-live-scene-v3-dds",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "8e220ff7b7206f6bc8c7d125f65ba97f341e97a5fb831a2fef25c3d7b9c3164d": {
+      "name": "/elesim-merry-genesis145-live-scene-v2-dds",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "a2ade925db9bc5c479dc3e5a50f55882038518e6b2410733fbccea88d4c4701d": {
+      "name": "/elesim-merry-genesis145-live-scene-v2-tests",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "0072b59e28b26e6f353ad46d3898c8789eccaf765748c2c801237cf60fcf6ce0": {
+      "name": "/elesim-merry-genesis145-live-scene-v1-tests",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "2ddeb969c932b4dd1242e5e401ece0e570791e6f978f54e97cee6b2a08cd15c3": {
+      "name": "/elesim-merry-genesis145-objgpu2-inprocess",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "f22fcbd03650ff77b8bd87bf36cff759e12ef3c717e5b4267cf99ff739f736e6": {
+      "name": "/elesim-merry-genesis145-objgpu2-medium-obj-repeat",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "28b9ec42ac59dcf28748cf886bff9bb3625bc6bb46d1bb42ba5810faae565350": {
+      "name": "/elesim-merry-genesis145-objgpu2-medium-obj-first",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "200fb700f254bfe2e4d98d662abd988c61715fab70a24e88f366a3876c9f4159": {
+      "name": "/elesim-merry-genesis145-objgpu2-small-obj-repeat",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "5593f1b7cc2e14d59fb06dcd1eae211cb95fecfbde3badedba88d5066be0e469": {
+      "name": "/elesim-merry-genesis145-objgpu2-small-obj-first",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "4673831638fa6f2e849fba39fa8f9b691f0cd56162bba15a85aea2a94fd500e2": {
+      "name": "/elesim-merry-genesis145-objgpu2-baseline",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "3f391217b983ff3b83efe97a9b5da9e2ba35bc9a877782bd0d72dd013bcc039b": {
+      "name": "/elesim-merry-genesis145-profile145",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "f2a7095a5b8e102a8dfb8849bce9dbf923a44b1ecbef633d9fdad71f1b76ea53": {
+      "name": "/elesim-merry-genesis145-final-141-cold",
+      "image": "sha256:cfc4bc91565284a31d2d44572c0bae3c6d5dbd84dffc1284b1d6c2cfc8e0e7e8",
+      "status": "exited"
+    },
+    "91e7197c68908fece192e78ccecdda8cf1589839391ff2e30ac8c366609e8bf2": {
+      "name": "/elesim-merry-genesis145-final-145-warm",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "6183e53fc6da0499865e643070b8b40623406de85ca898cb7093151418bff6dd": {
+      "name": "/elesim-merry-genesis145-final-145-cold3",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "9f57e8e10d9b051601caa6452302975bd5e360d150f667f42551bf627a3dc26b": {
+      "name": "/elesim-merry-genesis145-final-145-cold2",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "a22d0d1722995f20c013560f1723c7ec2a861b4a7f568e1980308a9a08ba07b2": {
+      "name": "/elesim-merry-genesis145-final-145-cold1",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "acfc5830de6e967fb364c303ff26a8c4250324aa09b0e656ab4b8c0acf344693": {
+      "name": "/elesim-merry-genesis145-image-141-cold",
+      "image": "sha256:cfc4bc91565284a31d2d44572c0bae3c6d5dbd84dffc1284b1d6c2cfc8e0e7e8",
+      "status": "exited"
+    },
+    "cb084ec33dc2745aeea4b2d66f088a033ab1ce1a3eaabe5bbb4ac7c13d7a233b": {
+      "name": "/elesim-merry-genesis145-image-sim-tests",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "8c10eef08a4ac50972a231eca485fdcd6a9a709346029452f572141c68d0f6bc": {
+      "name": "/elesim-merry-genesis145-image-versions",
+      "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+      "status": "exited"
+    },
+    "13ec34d8db94ca246ed46bb900022b58e1a02b071a7d7e8846d5a829f517a29d": {
+      "name": "/elesim-merry-genesis145-publish-92eb0cd",
+      "image": "sha256:947ecbf538a965acfe34fac2205d2f45fefeb4f8ff87382e455c88e5c01b054e",
+      "status": "exited"
+    },
+    "08a5dc4b4e51db1fff2a655df8054f4ca18b619a1d912f5a35ed32634cf26678": {
+      "name": "/elesim-merry-genesis145-fk-system",
+      "image": "sha256:cfc4bc91565284a31d2d44572c0bae3c6d5dbd84dffc1284b1d6c2cfc8e0e7e8",
+      "status": "exited"
+    },
+    "159d5f045992b6c3c40438244cbe354c249bb6b26b2a40e191a8907a5c2db848": {
+      "name": "/elesim-merry-genesis145-baseline-tests2",
+      "image": "sha256:cfc4bc91565284a31d2d44572c0bae3c6d5dbd84dffc1284b1d6c2cfc8e0e7e8",
+      "status": "exited"
+    },
+    "922604f557c516673caa2a9293a5ca14b8599fc6edb4c01a7d1a7247a119b084": {
+      "name": "/elesim-merry-genesis145-baseline-tests",
+      "image": "sha256:cfc4bc91565284a31d2d44572c0bae3c6d5dbd84dffc1284b1d6c2cfc8e0e7e8",
+      "status": "exited"
+    },
+    "9b6aa860bd7547700b13f076633f86519366ffd49611c4b92159ee94905f1e5f": {
+      "name": "/elesim-merry-genesis145-overlay-setup2",
+      "image": "sha256:cfc4bc91565284a31d2d44572c0bae3c6d5dbd84dffc1284b1d6c2cfc8e0e7e8",
+      "status": "exited"
+    },
+    "fc1ae4293e42f4bb28a87900b8b2334dd4958d9c0781729c80a48503ba210dad": {
+      "name": "/elesim-merry-genesis145-overlay-setup",
+      "image": "sha256:cfc4bc91565284a31d2d44572c0bae3c6d5dbd84dffc1284b1d6c2cfc8e0e7e8",
+      "status": "exited"
+    },
+    "a8357abf792e4b8bd5fbb43c90308235be192c64c7d159eb305bdaf0ba77e47c": {
+      "name": "/elesim-merry-genesis145-setup-92eb0cd",
+      "image": "sha256:29b4403aef47e336ba5d03cd7c8b8cfbf4152735ab6cfe5ac43f3a1ddaf7633c",
+      "status": "exited"
+    },
+    "c34bfdc70314039daaf44b888ddb5fab44194703886aae7994684a9b1f0c67c3": {
+      "name": "/elesim-dawn-demo-sim",
+      "image": "sha256:3d2c24751dd40e2e684a8c4f6316606fff1e3f3e13448dfbef9e84a38268b7ae",
+      "status": "exited"
+    },
+    "665dc91a9def19fa7b457086d3679e10d95e3942f601881e1dcc146d250f3cef": {
+      "name": "/elesim-merry-test-sim",
+      "image": "sha256:cfc4bc91565284a31d2d44572c0bae3c6d5dbd84dffc1284b1d6c2cfc8e0e7e8",
+      "status": "exited"
+    },
+    "4ed4fe7582646ec57ae17e9547ddcc73fdc5b59147416e48b13312f7d8b48287": {
+      "name": "/elesim-merry-test-pilot",
+      "image": "sha256:ac1f3b62f32bdaa9cb4f9206c661a6f5ca413f72f0fd3aa16d0409b226f6a9a1",
+      "status": "exited"
+    },
+    "6ec4324a41dbe64f05013187da549ddf7acb0b6de3f4478a9cb10954ca02805f": {
+      "name": "/elesim-merry-gpu-scene-6740aa6",
+      "image": "sha256:8d7aceb046b3a953b04289b7129d81b04df5cdf339b6f6b581387a4cd003521c",
+      "status": "exited"
+    },
+    "83aed24494c11c1fb958e5a1901525a54ff30067b21c5dbca2d9f959b12e9444": {
+      "name": "/elesim-merry-gpu-image-probe-6740aa6",
+      "image": "sha256:8d7aceb046b3a953b04289b7129d81b04df5cdf339b6f6b581387a4cd003521c",
+      "status": "exited"
+    },
+    "c7d8a2639c39f5e5c26684ba805d1b5664bcc34cadb7a5d73afa00e36bdfd017": {
+      "name": "/elesim-merry-gpu-publish-6740aa6",
+      "image": "sha256:0742a3fdd633a6fe0838143f0de31e13b1d80299565e72d94574b8b241e8cca0",
+      "status": "exited"
+    },
+    "bdb876939832538a871519af21f09f6631a0ee935406e5afb58d4eb1cac784a9": {
+      "name": "/elesim-merry-gpu-setup-6740aa6",
+      "image": "sha256:29b4403aef47e336ba5d03cd7c8b8cfbf4152735ab6cfe5ac43f3a1ddaf7633c",
+      "status": "exited"
+    },
+    "59324e423f7f439f2fc41164cd7d233d7daa6d40a03cb3473853e1e9963bed87": {
+      "name": "/elesim-merry-readiness-sim",
+      "image": "sha256:9b9ea237463b2c5d32c2ed679d7341fd7d908ec424146e8d42fa40e8a647a72b",
+      "status": "exited"
+    },
+    "08a4b9b74ff5d761809201db4574d756da4c0a8bc36f38e76b62ea5f79edee9e": {
+      "name": "/elesim-merry-readiness-pilot",
+      "image": "sha256:e625d61ccafa438bd6c8895a10127fce3ccbb949536a341a25148fce01249768",
+      "status": "exited"
+    },
+    "911d6afa54c7aca932ab613018f3ae44156d7e8297caa16bd81802e5c0dbd2a7": {
+      "name": "/elesim-merry-dev",
+      "image": "sha256:d10248f3c2dacfb4ec7332e52b7756790aae7fc0d88ce03490075abe68ff7c8a",
+      "status": "exited"
+    },
+    "676942fa167ef7e798c221d860d7ffd10ad643f911d83b461a256df34bcbd404": {
+      "name": "/elesim-sim",
+      "image": "sha256:f07713ff6ef21a6bf8f28eeb5acc514ffeb7c477c9ba2dc263f443e916a3bbb3",
+      "status": "exited"
+    },
+    "eab4f4ca0acd0b93b33d9723ee6284d971d3de19cb852fe722f3391c3baa9911": {
+      "name": "/doosan_kai",
+      "image": "sha256:a46f0d11e356c74ba0914b5ee6e3e9efd3ec65abfc0e3739a9e6f75d32aa05ff",
+      "status": "exited"
+    },
+    "b9977d41c95892d194d3161861496e6b3c50d729eedf47f62a52e73883c3b23d": {
+      "name": "/eager_hodgkin",
+      "image": "sha256:1b44b5a3e06a9aae883e7bf25e45c100be0bb81a0e01b32de604f3ac44711634",
+      "status": "exited"
+    },
+    "3780243d11eed5fe1a4d0c4331ddee0085c974055e3db802e01f266585094f9b": {
+      "name": "/openpi_server",
+      "image": "sha256:5555ea670070df13286a2136876725f1949fade74a58ef465c6489374807edeb",
+      "status": "exited"
+    },
+    "7298f4fe1a98b4b58c72bd6faea8d3a93a93b7583744ade52c03ca896d82aad6": {
+      "name": "/genesis_client",
+      "image": "sha256:3ecde9a3e0b736fdee26354a33e65bf092c86c41fe1a41b8e21aa90146fb8d2c",
+      "status": "exited"
+    },
+    "496b0562278148432a125a7a20d3817c522bad8208360c95914b2047efcb852e": {
+      "name": "/doosan_kos",
+      "image": "sha256:a46f0d11e356c74ba0914b5ee6e3e9efd3ec65abfc0e3739a9e6f75d32aa05ff",
+      "status": "running"
+    },
+    "a82752f9950234088ad132cc852fd1a6825bf2276d801fec700af7b1cc8768ad": {
+      "name": "/tender_goldstine",
+      "image": "sha256:037d7637dcf5ea0f6371c741ce914bbd72b233eb5882ed83224ab06c40910231",
+      "status": "exited"
+    },
+    "ed3e099d14e72b351a08ce1b4d86a4c5a1997662d8df9eb2e7a85ed1d084f757": {
+      "name": "/doosan_umi",
+      "image": "sha256:3ca7c9e941c8892d8a5c3ff24d7da94c64f0d6c104d172c758f303cc04557ab3",
+      "status": "exited"
+    },
+    "f98541e146a2f6b510cb636ed21447c3a30e1e1ec43c468af6595298b5bd9330": {
+      "name": "/robotis_lab",
+      "image": "sha256:c630fa987bfacb162a55be9d8f431404bd2db0df086566187b993302a9c1389c",
+      "status": "exited"
+    },
+    "4846f97f266e866883ebc325b6b1dccaee21e0c707cd4631d3823bacda5761df": {
+      "name": "/doosan_jazzy",
+      "image": "sha256:af11350946c976da40c8bb3c832f8431393ff0688e3b89d61f17e8f1a7049347",
+      "status": "exited"
+    },
+    "7a79867dfd547b2edc8dc29ca75366674234aa7a99c9e96e6838c4bf644768c5": {
+      "name": "/foundationpose",
+      "image": "sha256:a0eec34f4b62a13588464ef36086f2f58fc39a36e3265ab06992c573f3a1b218",
+      "status": "exited"
+    },
+    "712d1446968005febc9867d0a26d353e1028bbb4f597006009e78913c7ea4bc9": {
+      "name": "/amazing_roentgen",
+      "image": "sha256:1b44b5a3e06a9aae883e7bf25e45c100be0bb81a0e01b32de604f3ac44711634",
+      "status": "exited"
+    }
+  }
+}

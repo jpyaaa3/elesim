@@ -1,0 +1,35 @@
+{
+  "scope": "installed Sim, actual physics/RGBD/DDS/WebRTC",
+  "edits": [],
+  "fixture_ready": true,
+  "sibling_imports_absent": true,
+  "started": 1793441533.8016422,
+  "truth": {
+    "center_m": [
+      0.3519371582478872,
+      0.03961561809656883,
+      0.7402700495159595
+    ],
+    "shape": "cylinder",
+    "height_m": 0.14,
+    "radius_m": 0.045,
+    "initial_q": [
+      -0.132063,
+      0.382158,
+      -0.33934,
+      0.558898
+    ],
+    "camera_origin_m": [
+      0.16971163018173097,
+      -0.09317539446208423,
+      1.070664365303411
+    ],
+    "camera_look": [
+      0.03644510561323122,
+      0.02655820251173059,
+      -0.06607886315749023
+    ]
+  },
+  "genesis_version": "1.4.5",
+  "fixture_ready_at": 1793441550.6018295
+}

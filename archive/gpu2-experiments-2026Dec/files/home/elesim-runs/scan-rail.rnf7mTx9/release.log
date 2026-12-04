@@ -1,0 +1,17 @@
+[elesim-update] reused unchanged image: tools=elesim/tools:merry-wren
+Runtime image build
+  └ Full log: /home/hckang/ws/newsim/logs/build/20261129T092942Z-f75dc0448d13.log
+  │ ------
+  │  > [pilot internal] load metadata for docker.io/elesim/pilot:merry-salmon:
+  │ ------
+  │ Dockerfile:24
+  │ --------------------
+  │   22 |         fi
+  │   23 |     
+  │   24 | >>> FROM elesim/pilot:merry-salmon AS pilot_base
+  │   25 |     FROM elesim/sim:merry-otter AS sim_base
+  │   26 |     FROM ${ROLE}_base
+  │ --------------------
+  │ target pilot: failed to solve: pull access denied, repository does not exist
+  │ ...
+  └ Failed (exit 1) in 3.8s

@@ -1,0 +1,18 @@
+{
+  "complete": false,
+  "stage": "two live cameras",
+  "started": 1793529934.5634015,
+  "scope": "production ControlPanel.run; XTest input; full native window X11 capture; actual DDS/WebRTC/Genesis",
+  "source_fixture": "visible overlay; no backstage object hiding",
+  "timeline": [
+    {
+      "event": "native window ready",
+      "time": 1793529935.4349284
+    }
+  ],
+  "clicks": [],
+  "ui_renderer": {
+    "renderer": "llvmpipe (LLVM 15.0.7, 256 bits)",
+    "vendor": "Mesa"
+  }
+}

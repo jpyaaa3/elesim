@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/home/hckang/ws/elesim-genesis145-20261029/obj-gpu2-20261030/driver.py", line 98, in <module>
+    assert template.count(PLAN["gpu"])==1
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+FINAL {"complete": false, "error": "", "original_cache_unchanged": true, "preservation": {"baseline_count": 39, "missing": [], "changed": [], "all_preserved": true}}

@@ -1,0 +1,61 @@
+{
+  "complete": false,
+  "stage": "multi-view scan",
+  "started": 1793371162.540608,
+  "scope": "installed UI backend; real DDS and decoded WebRTC; no native window automation",
+  "sibling_imports_absent": true,
+  "timeline": [
+    {
+      "event": "discovery and initial build",
+      "time": 1793371203.341218
+    },
+    {
+      "event": "steady simulation feedback",
+      "time": 1793371204.482476
+    },
+    {
+      "event": "torque_on",
+      "time": 1793371204.5191288
+    },
+    {
+      "event": "Sim torque feedback",
+      "time": 1793371204.663472
+    },
+    {
+      "event": "send_claw_command",
+      "time": 1793371204.6843143
+    },
+    {
+      "event": "scan prerequisites",
+      "time": 1793371204.6855311
+    },
+    {
+      "event": "start_object_scan",
+      "time": 1793371204.707968
+    }
+  ],
+  "before": {
+    "observer": {
+      "file": "before-scan-observer.png",
+      "version": 6,
+      "width": 1280,
+      "height": 720
+    },
+    "hand_eye_preview": {
+      "file": "before-scan-hand_eye_preview.png",
+      "version": 5,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "host_before_scan": {
+    "connected": true,
+    "torque_enabled": true,
+    "claw_closed": false,
+    "rx_age_s": 0.017803587950766087,
+    "sim_step_count": 485,
+    "sim_realtime_factor": 0.9990409199173901,
+    "reply_ok": true,
+    "reply_reason": "torque_on"
+  }
+}

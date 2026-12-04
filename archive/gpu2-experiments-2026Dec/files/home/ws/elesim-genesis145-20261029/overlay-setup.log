@@ -1,0 +1,161 @@
+time="2026-10-29T18:35:16+09:00" level=warning msg="No services to build"
+time="2026-10-29T18:35:16+09:00" level=warning msg="Found orphan containers ([elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-29T18:35:16+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-overlay-setup Creating 
+ Container elesim-merry-genesis145-overlay-setup Created 
+Collecting genesis-world==1.4.5
+  Downloading genesis_world-1.4.5-py3-none-any.whl (83.6 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 83.6/83.6 MB 7.0 MB/s eta 0:00:00
+Collecting quadrants==1.3.3
+  Downloading quadrants-1.3.3-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (41.0 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 41.0/41.0 MB 6.6 MB/s eta 0:00:00
+Collecting pytest==8.4.2
+  Downloading pytest-8.4.2-py3-none-any.whl (365 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 365.8/365.8 KB 10.9 MB/s eta 0:00:00
+Collecting pytest-subtests==0.15.0
+  Downloading pytest_subtests-0.15.0-py3-none-any.whl (9.2 kB)
+Requirement already satisfied: numpy>=1.26.4 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (1.26.4)
+Requirement already satisfied: mujoco>=3.2.5 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (3.16.0)
+Requirement already satisfied: vtk in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (9.7.1)
+Requirement already satisfied: pycollada in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (0.9.3)
+Requirement already satisfied: pymeshlab in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (2025.7.post1)
+Requirement already satisfied: pysplashsurf==0.14.* in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (0.14.1.0)
+Requirement already satisfied: frozendict in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (2.4.7)
+Collecting zstandard
+  Downloading zstandard-0.25.0-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (5.6 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.6/5.6 MB 7.9 MB/s eta 0:00:00
+Requirement already satisfied: numba in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (0.68.0)
+Requirement already satisfied: z3-solver<4.15.5.0 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (4.15.4.0)
+Requirement already satisfied: psutil in /usr/lib/python3/dist-packages (from genesis-world==1.4.5) (5.9.0)
+Requirement already satisfied: freetype-py in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (2.5.1)
+Requirement already satisfied: pydantic>=2.13.0 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (2.14.1)
+Requirement already satisfied: moviepy>=2.0.0 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (2.2.1)
+Requirement already satisfied: scikit-image in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (0.25.2)
+Requirement already satisfied: av in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (14.2.0)
+Requirement already satisfied: PyOpenGL>=3.1.4 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (3.1.10)
+Requirement already satisfied: Pillow>11.0 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (11.3.0)
+Requirement already satisfied: rtree in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (1.4.1)
+Requirement already satisfied: libigl!=2.6.2 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (2.6.3)
+Requirement already satisfied: fast_simplification>=0.1.12 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (0.2.0)
+Requirement already satisfied: PyGEL3D in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (0.6.1)
+Requirement already satisfied: opencv-python in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (4.11.0.86)
+Requirement already satisfied: xacro in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (2.1.1)
+Requirement already satisfied: DracoPy in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (2.2.0)
+Requirement already satisfied: OpenEXR in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (3.5.2)
+Requirement already satisfied: gs-madrona==0.0.10 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (0.0.10)
+Requirement already satisfied: pygltflib==1.16.0 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (1.16.0)
+Requirement already satisfied: tetgen==0.8.2 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (0.8.2)
+Requirement already satisfied: trimesh>=5.0.0 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (5.1.1)
+Requirement already satisfied: pyglet!=2.1.8,>=1.5 in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (2.1.19)
+Requirement already satisfied: coacd in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (1.0.14)
+Requirement already satisfied: py-cpuinfo in /usr/local/lib/python3.10/dist-packages (from genesis-world==1.4.5) (9.0.0)
+Collecting setuptools>=77.0.0
+  Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 KB 6.8 MB/s eta 0:00:00
+Requirement already satisfied: colorama in /usr/local/lib/python3.10/dist-packages (from quadrants==1.3.3) (0.4.6)
+Requirement already satisfied: rich>=1.0.0 in /usr/local/lib/python3.10/dist-packages (from quadrants==1.3.3) (15.0.0)
+Requirement already satisfied: cffi>=1.16.0 in /usr/local/lib/python3.10/dist-packages (from quadrants==1.3.3) (2.1.1)
+Requirement already satisfied: dill in /usr/local/lib/python3.10/dist-packages (from quadrants==1.3.3) (0.4.1)
+Requirement already satisfied: pygments>=2.7.2 in /usr/local/lib/python3.10/dist-packages (from pytest==8.4.2) (2.21.0)
+Collecting pluggy<2,>=1.5
+  Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+Requirement already satisfied: packaging>=20 in /usr/local/lib/python3.10/dist-packages (from pytest==8.4.2) (26.3)
+Collecting tomli>=1
+  Downloading tomli-2.5.0-py3-none-any.whl (14 kB)
+Collecting exceptiongroup>=1
+  Downloading exceptiongroup-1.3.1-py3-none-any.whl (16 kB)
+Requirement already satisfied: iniconfig>=1 in /usr/lib/python3/dist-packages (from pytest==8.4.2) (1.1.1)
+Requirement already satisfied: attrs>=19.2.0 in /usr/lib/python3/dist-packages (from pytest-subtests==0.15.0) (21.2.0)
+Requirement already satisfied: nvidia-cuda-nvrtc-cu12>=12.8 in /usr/local/lib/python3.10/dist-packages (from gs-madrona==0.0.10->genesis-world==1.4.5) (12.9.86)
+Requirement already satisfied: nvidia-nvjitlink-cu12>=12.8 in /usr/local/lib/python3.10/dist-packages (from gs-madrona==0.0.10->genesis-world==1.4.5) (12.9.86)
+Requirement already satisfied: dataclasses-json>=0.0.25 in /usr/local/lib/python3.10/dist-packages (from pygltflib==1.16.0->genesis-world==1.4.5) (0.6.7)
+Requirement already satisfied: deprecated in /usr/local/lib/python3.10/dist-packages (from pygltflib==1.16.0->genesis-world==1.4.5) (1.3.1)
+Requirement already satisfied: pycparser in /usr/local/lib/python3.10/dist-packages (from cffi>=1.16.0->quadrants==1.3.3) (3.11)
+Requirement already satisfied: typing-extensions>=4.6.0 in /usr/local/lib/python3.10/dist-packages (from exceptiongroup>=1->pytest==8.4.2) (4.16.0)
+Requirement already satisfied: scipy in /usr/local/lib/python3.10/dist-packages (from libigl!=2.6.2->genesis-world==1.4.5) (1.15.3)
+Requirement already satisfied: imageio<3.0,>=2.5 in /usr/local/lib/python3.10/dist-packages (from moviepy>=2.0.0->genesis-world==1.4.5) (2.38.0)
+Requirement already satisfied: imageio_ffmpeg>=0.2.0 in /usr/local/lib/python3.10/dist-packages (from moviepy>=2.0.0->genesis-world==1.4.5) (0.6.0)
+Requirement already satisfied: proglog<=1.0.0 in /usr/local/lib/python3.10/dist-packages (from moviepy>=2.0.0->genesis-world==1.4.5) (0.1.12)
+Requirement already satisfied: python-dotenv>=0.10 in /usr/local/lib/python3.10/dist-packages (from moviepy>=2.0.0->genesis-world==1.4.5) (1.2.4)
+Requirement already satisfied: decorator<6.0,>=4.0.2 in /usr/lib/python3/dist-packages (from moviepy>=2.0.0->genesis-world==1.4.5) (4.4.2)
+Requirement already satisfied: glfw in /usr/local/lib/python3.10/dist-packages (from mujoco>=3.2.5->genesis-world==1.4.5) (2.11.0)
+Requirement already satisfied: absl-py in /usr/local/lib/python3.10/dist-packages (from mujoco>=3.2.5->genesis-world==1.4.5) (2.5.1)
+Requirement already satisfied: websockets>=13 in /usr/local/lib/python3.10/dist-packages (from mujoco>=3.2.5->genesis-world==1.4.5) (16.1.1)
+Requirement already satisfied: etils[epath] in /usr/local/lib/python3.10/dist-packages (from mujoco>=3.2.5->genesis-world==1.4.5) (1.13.0)
+Requirement already satisfied: pydantic-core==2.50.1 in /usr/local/lib/python3.10/dist-packages (from pydantic>=2.13.0->genesis-world==1.4.5) (2.50.1)
+Requirement already satisfied: typing-inspection>=0.4.4 in /usr/local/lib/python3.10/dist-packages (from pydantic>=2.13.0->genesis-world==1.4.5) (0.4.4)
+Requirement already satisfied: annotated-types>=0.6.0 in /usr/local/lib/python3.10/dist-packages (from pydantic>=2.13.0->genesis-world==1.4.5) (0.8.0)
+Requirement already satisfied: markdown-it-py>=2.2.0 in /usr/local/lib/python3.10/dist-packages (from rich>=1.0.0->quadrants==1.3.3) (4.2.0)
+Requirement already satisfied: llvmlite<0.51,>=0.50.0dev0 in /usr/local/lib/python3.10/dist-packages (from numba->genesis-world==1.4.5) (0.50.0)
+Requirement already satisfied: python-dateutil in /usr/lib/python3/dist-packages (from pycollada->genesis-world==1.4.5) (2.8.1)
+Requirement already satisfied: plotly==5.24.1 in /usr/local/lib/python3.10/dist-packages (from PyGEL3D->genesis-world==1.4.5) (5.24.1)
+Requirement already satisfied: tenacity>=6.2.0 in /usr/local/lib/python3.10/dist-packages (from plotly==5.24.1->PyGEL3D->genesis-world==1.4.5) (9.2.1)
+Requirement already satisfied: tifffile>=2022.8.12 in /usr/local/lib/python3.10/dist-packages (from scikit-image->genesis-world==1.4.5) (2025.5.10)
+Requirement already satisfied: lazy-loader>=0.4 in /usr/local/lib/python3.10/dist-packages (from scikit-image->genesis-world==1.4.5) (0.6)
+Requirement already satisfied: networkx>=3.0 in /usr/local/lib/python3.10/dist-packages (from scikit-image->genesis-world==1.4.5) (3.4.2)
+Requirement already satisfied: matplotlib>=2.0.0 in /usr/local/lib/python3.10/dist-packages (from vtk->genesis-world==1.4.5) (3.10.9)
+Requirement already satisfied: pyyaml in /usr/local/lib/python3.10/dist-packages (from xacro->genesis-world==1.4.5) (6.0.2)
+Requirement already satisfied: marshmallow<4.0.0,>=3.18.0 in /usr/local/lib/python3.10/dist-packages (from dataclasses-json>=0.0.25->pygltflib==1.16.0->genesis-world==1.4.5) (3.26.2)
+Requirement already satisfied: typing-inspect<1,>=0.4.0 in /usr/local/lib/python3.10/dist-packages (from dataclasses-json>=0.0.25->pygltflib==1.16.0->genesis-world==1.4.5) (0.9.0)
+Requirement already satisfied: mdurl~=0.1 in /usr/local/lib/python3.10/dist-packages (from markdown-it-py>=2.2.0->rich>=1.0.0->quadrants==1.3.3) (0.1.2)
+Requirement already satisfied: pyparsing>=3 in /usr/local/lib/python3.10/dist-packages (from matplotlib>=2.0.0->vtk->genesis-world==1.4.5) (3.3.3)
+Requirement already satisfied: kiwisolver>=1.3.1 in /usr/local/lib/python3.10/dist-packages (from matplotlib>=2.0.0->vtk->genesis-world==1.4.5) (1.5.1)
+Requirement already satisfied: fonttools>=4.22.0 in /usr/local/lib/python3.10/dist-packages (from matplotlib>=2.0.0->vtk->genesis-world==1.4.5) (4.65.0)
+Requirement already satisfied: cycler>=0.10 in /usr/local/lib/python3.10/dist-packages (from matplotlib>=2.0.0->vtk->genesis-world==1.4.5) (0.12.1)
+Requirement already satisfied: contourpy>=1.0.1 in /usr/local/lib/python3.10/dist-packages (from matplotlib>=2.0.0->vtk->genesis-world==1.4.5) (1.3.2)
+Requirement already satisfied: tqdm in /usr/local/lib/python3.10/dist-packages (from proglog<=1.0.0->moviepy>=2.0.0->genesis-world==1.4.5) (4.70.1)
+Requirement already satisfied: wrapt<3,>=1.10 in /usr/local/lib/python3.10/dist-packages (from deprecated->pygltflib==1.16.0->genesis-world==1.4.5) (2.5.1)
+Requirement already satisfied: importlib_resources in /usr/local/lib/python3.10/dist-packages (from etils[epath]->mujoco>=3.2.5->genesis-world==1.4.5) (7.1.0)
+Requirement already satisfied: fsspec in /usr/local/lib/python3.10/dist-packages (from etils[epath]->mujoco>=3.2.5->genesis-world==1.4.5) (2026.9.0)
+Requirement already satisfied: zipp in /usr/lib/python3/dist-packages (from etils[epath]->mujoco>=3.2.5->genesis-world==1.4.5) (1.0.0)
+Requirement already satisfied: mypy-extensions>=0.3.0 in /usr/local/lib/python3.10/dist-packages (from typing-inspect<1,>=0.4.0->dataclasses-json>=0.0.25->pygltflib==1.16.0->genesis-world==1.4.5) (1.1.0)
+Installing collected packages: zstandard, tomli, setuptools, pluggy, exceptiongroup, pytest, quadrants, pytest-subtests, genesis-world
+  Attempting uninstall: setuptools
+    Found existing installation: setuptools 59.6.0
+    Uninstalling setuptools-59.6.0:
+      Successfully uninstalled setuptools-59.6.0
+  Attempting uninstall: pluggy
+    Found existing installation: pluggy 0.13.0
+    Not uninstalling pluggy at /usr/lib/python3/dist-packages, outside environment /measure/venv145
+    Can't uninstall 'pluggy'. No files were found to uninstall.
+  Attempting uninstall: pytest
+    Found existing installation: pytest 6.2.5
+    Not uninstalling pytest at /usr/lib/python3/dist-packages, outside environment /measure/venv145
+    Can't uninstall 'pytest'. No files were found to uninstall.
+  Attempting uninstall: quadrants
+    Found existing installation: quadrants 1.3.0
+    Not uninstalling quadrants at /usr/local/lib/python3.10/dist-packages, outside environment /measure/venv145
+    Can't uninstall 'quadrants'. No files were found to uninstall.
+  Attempting uninstall: genesis-world
+    Found existing installation: genesis-world 1.4.1
+    Not uninstalling genesis-world at /usr/local/lib/python3.10/dist-packages, outside environment /measure/venv145
+    Can't uninstall 'genesis-world'. No files were found to uninstall.
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+torch 2.12.1 requires setuptools<82, but you have setuptools 84.2.1 which is incompatible.
+elesim-sim 0.3.0 requires genesis-world==1.4.1, but you have genesis-world 1.4.5 which is incompatible.
+colcon-core 0.21.3 requires setuptools<80,>=30.3.0, but you have setuptools 84.2.1 which is incompatible.
+Successfully installed exceptiongroup-1.3.1 genesis-world-1.4.5 pluggy-1.7.0 pytest-8.4.2 pytest-subtests-0.15.0 quadrants-1.3.3 setuptools-84.2.1 tomli-2.5.0 zstandard-0.25.0
+Processing ./payload/runtime/docker/sim/app
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'error'
+  error: subprocess-exited-with-error
+  
+  × Getting requirements to build wheel did not run successfully.
+  │ exit code: 1
+  ╰─> [3 lines of output]
+      running egg_info
+      creating elesim_sim.egg-info
+      error: could not create 'elesim_sim.egg-info': Read-only file system
+      [end of output]
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+error: subprocess-exited-with-error
+
+× Getting requirements to build wheel did not run successfully.
+│ exit code: 1
+╰─> See above for output.
+
+note: This error originates from a subprocess, and is likely not a problem with pip.
+

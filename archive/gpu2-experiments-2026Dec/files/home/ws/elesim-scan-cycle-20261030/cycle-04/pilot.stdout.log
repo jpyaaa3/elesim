@@ -1,0 +1,468 @@
+[dds-discovery] state=discovered endpoint=scan-ui-04 role=ui boot=7e8874a409de471a8b90c1e46609330d
+[pilot-dds] event=lifecycle state=started endpoint=scan-pilot-04 boot=bb0ed27d3f004530b6985deb5f72a66a
+[pilot_agent] DDS system=scan_cycle_20261030_04 domain=212 target=scan-sim-04[dds-discovery] state=discovered endpoint=scan-ui-04-operator role=ui boot=ca0044cac1794c859f206fe131263c93
+
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-04 target=scan-sim-04
+[dds-control] state=queued-awaiting-descriptor source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-ui-04,scan-ui-04-operator
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-04 target=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-ui-04,scan-ui-04-operator
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=discovered endpoint=scan-sim-04 role=sim boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[pilot-dds] event=target state=select-requested source=scan-pilot-04 target=scan-sim-04
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-pilot-04 type=target_selected
+[pilot-dds] event=target state=selected source=scan-pilot-04 target=scan-sim-04 lease=1:501cf2d8b96a81d194efb1e2e3f300a9e3960233c5264204b0d5d3e937d9dc52
+[pilot_agent] RGBD relay source=/scan_cycle_20261030_04/scan_sim_04/rgbd/frame broker=/scan_cycle_20261030_04/scan_pilot_04/rgbd/frame format=encoded-rgbd-v1
+[pilot_agent] RGB-D left preview source=/scan_cycle_20261030_04/scan_sim_04/rgbd/frame broker=/scan_cycle_20261030_04/scan_pilot_04/rgbd/left_preview depth=omitted
+[pilot_agent] RGBD source=/scan_cycle_20261030_04/scan_sim_04/rgbd/frame target=scan-sim-04 transport=DDS
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=lost endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=target state=lost source=scan-pilot-04 target=scan-sim-04
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-ui-04,scan-ui-04-operator
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-04 target=scan-sim-04
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=discovered endpoint=scan-sim-04 role=sim boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-pilot-04 type=error
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[pilot-dds] event=target state=select-requested source=scan-pilot-04 target=scan-sim-04
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-pilot-04 type=target_selected
+[pilot-dds] event=target state=selected source=scan-pilot-04 target=scan-sim-04 lease=3:66c8d323e001bfc47eeac048b5f7b02846e63b573e62bda56ef73aeccb248005
+[pilot_agent] RGBD relay source=/scan_cycle_20261030_04/scan_sim_04/rgbd/frame broker=/scan_cycle_20261030_04/scan_pilot_04/rgbd/frame format=encoded-rgbd-v1
+[pilot_agent] RGB-D left preview source=/scan_cycle_20261030_04/scan_sim_04/rgbd/frame broker=/scan_cycle_20261030_04/scan_pilot_04/rgbd/left_preview depth=omitted
+[pilot_agent] RGBD source=/scan_cycle_20261030_04/scan_sim_04/rgbd/frame target=scan-sim-04 transport=DDS
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[operator] service_call torque_on ok
+[operator] service_call send_claw_command ok
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-pilot-04 type=ack
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-control] state=received source=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93 target=scan-pilot-04 type=operator_intent
+[dds-discovery] state=lost endpoint=scan-ui-04 boot=7e8874a409de471a8b90c1e46609330d
+[dds-discovery] state=lost endpoint=scan-ui-04-operator boot=ca0044cac1794c859f206fe131263c93
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-discovery] state=discovered endpoint=scan-ui-04 role=ui boot=384b55b34f5141eb8624f5befe0cf796
+[dds-discovery] state=discovered endpoint=scan-ui-04-operator role=ui boot=af80254902b34f01a46ab256d128e39d
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=384b55b34f5141eb8624f5befe0cf796
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=af80254902b34f01a46ab256d128e39d
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[dds-control] state=received source=scan-ui-04-operator boot=af80254902b34f01a46ab256d128e39d target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-ui-04-operator boot=af80254902b34f01a46ab256d128e39d target=scan-pilot-04 type=operator_intent
+[operator] service_call torque_on ok
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-pilot-04 type=ack
+[operator] service_call send_claw_command ok
+[operator] service_call start_object_scan ok
+[dds-discovery] state=ready endpoint=scan-ui-04 boot=384b55b34f5141eb8624f5befe0cf796
+[dds-discovery] state=ready endpoint=scan-ui-04-operator boot=af80254902b34f01a46ab256d128e39d
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-control] state=received source=scan-ui-04-operator boot=af80254902b34f01a46ab256d128e39d target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-pilot-04 type=ack
+[dds-control] state=received source=scan-ui-04-operator boot=af80254902b34f01a46ab256d128e39d target=scan-pilot-04 type=operator_intent
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-pilot-04 type=ack
+[pilot-dds] event=target state=lost source=scan-pilot-04 target=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=target state=select-requested source=scan-pilot-04 target=scan-sim-04
+[dds-control] state=received source=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a target=scan-pilot-04 type=target_selected
+[pilot-dds] event=target state=selected source=scan-pilot-04 target=scan-sim-04 lease=5:105260bbf9deaa26c01e31827d0363c30091f38b7e776b0c0f8049fd1f92caef
+[pilot_agent] RGBD relay source=/scan_cycle_20261030_04/scan_sim_04/rgbd/frame broker=/scan_cycle_20261030_04/scan_pilot_04/rgbd/frame format=encoded-rgbd-v1
+[pilot_agent] RGB-D left preview source=/scan_cycle_20261030_04/scan_sim_04/rgbd/frame broker=/scan_cycle_20261030_04/scan_pilot_04/rgbd/left_preview depth=omitted
+[pilot_agent] RGBD source=/scan_cycle_20261030_04/scan_sim_04/rgbd/frame target=scan-sim-04 transport=DDS
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04,scan-ui-04,scan-ui-04-operator
+[dds-discovery] state=lost endpoint=scan-ui-04 boot=384b55b34f5141eb8624f5befe0cf796
+[dds-discovery] state=lost endpoint=scan-ui-04-operator boot=af80254902b34f01a46ab256d128e39d
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=ready endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=target state=lost source=scan-pilot-04 target=scan-sim-04
+[pilot-dds] event=target state=select-requested source=scan-pilot-04 target=scan-sim-04
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=scan-sim-04
+[dds-discovery] state=lost endpoint=scan-sim-04 boot=4dacf26a9b734338ba44372aad870e6a
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-04 target=scan-sim-04
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-04 target=scan-sim-04
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-04 target=scan-sim-04
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-04 target=scan-sim-04
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-04 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-04 target=scan-sim-04

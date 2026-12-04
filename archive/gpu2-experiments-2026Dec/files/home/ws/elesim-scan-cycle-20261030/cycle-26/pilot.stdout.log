@@ -1,0 +1,6 @@
+[pilot-dds] event=lifecycle state=started endpoint=scan-pilot-26 boot=6f4c8a9c9eda4b83a01de06ed4f2c47f
+[pilot_agent] DDS system=scan_cycle_20261030_26 domain=212 target=scan-sim-26
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-26 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-26 target=scan-sim-26
+[pilot-dds] event=discovery state=endpoint-list endpoint=scan-pilot-26 peers=none
+[pilot-dds] event=discovery state=waiting-target source=scan-pilot-26 target=scan-sim-26

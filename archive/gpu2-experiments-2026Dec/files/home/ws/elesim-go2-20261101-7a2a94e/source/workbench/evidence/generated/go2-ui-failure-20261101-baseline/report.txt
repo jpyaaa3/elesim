@@ -1,0 +1,5 @@
+walking-core: INCOMPLETE
+complete=False accepted=False
+scope={"clock": "simulation", "physics": true, "mppi": true, "dds": false, "webrtc": false, "cameras": false, "arm": "hold", "hardware": false}
+timings={"cleanup_s": 6.797723472118378e-06, "collect_s": 0.0003385739400982857, "total_wall_s": 0.01984935812652111}
+ValueError: missing input config: /home/hckang/ws/newsim/instances/test/endpoints/sim-readiness/config/installed.yaml

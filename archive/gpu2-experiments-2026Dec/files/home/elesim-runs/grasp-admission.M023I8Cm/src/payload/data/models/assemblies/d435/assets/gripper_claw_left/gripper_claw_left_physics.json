@@ -1,0 +1,21 @@
+{
+  "unit": {
+    "mass": "kg",
+    "length": "m"
+  },
+  "mass": 0.030645205479,
+  "com": [
+    0.0104555,
+    -0.0535587,
+    0.0342291
+  ],
+  "inertia": {
+    "ixx": 0.00070116230137,
+    "ixy": 1.0419369863e-05,
+    "ixz": -0.0,
+    "iyy": 0.000399613479452,
+    "iyz": 0.0,
+    "izz": 0.00103948536986
+  },
+  "inertia_note": "Estimated from previous relative link masses and geometry, calibrated to the measured 2.3 kg non-plate ZED Mini assembly including its camera."
+}

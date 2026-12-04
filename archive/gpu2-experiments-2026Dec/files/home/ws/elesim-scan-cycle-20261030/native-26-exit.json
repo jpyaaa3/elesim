@@ -1,0 +1,16 @@
+[
+  {
+    "stage": "launch",
+    "exit_code": 0,
+    "wall_s": 15.96935751941055
+  },
+  {
+    "stage": "native_window",
+    "exit_code": 1,
+    "wall_s": 7.802168568596244
+  },
+  {
+    "stage": "stop",
+    "exit_code": 0
+  }
+]

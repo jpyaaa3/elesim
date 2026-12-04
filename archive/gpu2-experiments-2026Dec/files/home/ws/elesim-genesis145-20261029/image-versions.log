@@ -1,0 +1,16 @@
+time="2026-10-29T19:15:02+09:00" level=warning msg="No services to build"
+time="2026-10-29T19:15:02+09:00" level=warning msg="Found orphan containers ([elesim-merry-genesis145-publish-92eb0cd elesim-merry-genesis145-fk-system elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-29T19:15:02+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-image-versions Creating 
+ Container elesim-merry-genesis145-image-versions Created 
+{'genesis-world': '1.4.5', 'quadrants': '1.3.3', 'numpy': '1.26.4', 'torch': '2.12.1'}
+/var/lib/elesim/.config/matplotlib is not a writable directory
+Matplotlib created a temporary cache directory at /tmp/matplotlib-65f1c1y0 because there was an issue with the default path (/var/lib/elesim/.config/matplotlib); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+[38;5;159m[Genesis] [10:15:14] [INFO] [38;5;121m╭───────────────────────────────────────────────╮[0m[38;5;159m[0m
+[38;5;159m[Genesis] [10:15:14] [INFO] [38;5;121m│┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈[0m[38;5;159m [38;5;121m[1m[3mGenesis[0m[38;5;159m [38;5;121m┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈│[0m[38;5;159m[0m
+[38;5;159m[Genesis] [10:15:14] [INFO] [38;5;121m╰───────────────────────────────────────────────╯[0m[38;5;159m[0m
+[38;5;159m[Genesis] [10:15:14] [INFO] Running on [38;5;121m[Intel(R) Xeon(R) Gold 5218R CPU @ 2.10GHz][0m[38;5;159m with backend [38;5;121mgs.cpu[0m[38;5;159m. Device memory: [38;5;121m376.50[0m[38;5;159m GB.[0m
+[38;5;159m[Genesis] [10:15:14] [INFO] 🚀 Genesis initialized. 🔖 version: [38;5;121m1.4.5[0m[38;5;159m, 🎨 theme: [38;5;121mdark[0m[38;5;159m, 🌱 seed: [38;5;121mNone[0m[38;5;159m, 🐛 debug: [38;5;121mFalse[0m[38;5;159m, 📏 precision: [38;5;121m32[0m[38;5;159m, 🔥 performance: [38;5;121mFalse[0m[38;5;159m, 💬 verbose: [38;5;121mINFO[0m[38;5;159m[0m
+GENESIS_CACHE /measure/cache/image-versions/genesis
+QUADRANTS_CACHE /measure/cache/image-versions/quadrants
+[38;5;159m[Genesis] [10:15:14] [INFO] 💤 Exiting Genesis and caching compiled kernels...[0m

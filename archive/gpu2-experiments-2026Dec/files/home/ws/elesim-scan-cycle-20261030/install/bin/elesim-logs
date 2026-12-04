@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' 'This scoped installation has no global runtime. Use elesim-instance <system> <up|down|logs|status> for a registered system.' >&2
+printf 'Example: %s alpha up\n' /home/hckang/ws/elesim-scan-cycle-20261030/install/bin/elesim-instance >&2
+exit 64

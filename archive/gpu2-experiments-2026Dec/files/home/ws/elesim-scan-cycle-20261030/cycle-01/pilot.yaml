@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "extends": "/opt/elesim/config/config.yaml",
+  "mode": "scan_cycle",
+  "profiles": {
+    "scan_cycle": {
+      "simulation": {
+        "runtime": {
+          "use_hardware": false,
+          "use_go2": false,
+          "enable_viewer": false
+        }
+      },
+      "robot": {
+        "arm": {
+          "spawn": {
+            "xyz": [
+              0.0,
+              0.0,
+              0.8
+            ],
+            "euler_deg": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "vision": {
+        "perception": {
+          "runtime": {
+            "run_local": false,
+            "show_preview": false
+          }
+        }
+      }
+    }
+  }
+}

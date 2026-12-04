@@ -1,0 +1,151 @@
+{
+  "selected": true,
+  "search": {
+    "policy": "see",
+    "proposals": 241,
+    "unsafe_endpoints": 1,
+    "unsafe_paths": 0,
+    "return_rejections": 0,
+    "roi_proposals": 241,
+    "grasp_preview_s": 1.2695457650115713,
+    "grasp_preview_goals": 11,
+    "ik_s": 2.310942684998736,
+    "ik_calls": 88,
+    "parked_ik_calls": 24,
+    "coupled_ik_calls": 64,
+    "narrow_ik_calls": 0,
+    "ik_budget_exhausted": true,
+    "refined_proposals": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      6,
+      7,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      35,
+      36,
+      38
+    ],
+    "mobile_candidates": 37,
+    "unknown_floor": 0,
+    "rejected_views": 15,
+    "rejected_paths": 9,
+    "extent_rejections": 15,
+    "novelty_rejections": 0,
+    "frontier_rejections": 0,
+    "extent_in_objective": false,
+    "ranked_views": 22,
+    "ranking_s": 0.14141465292777866,
+    "certificate_preparation_s": 1.5929893830325454,
+    "certificate_candidates": 11,
+    "certificate_budget_exhausted": true,
+    "extra_total_cost_checks": 2,
+    "projected_grasp_travel_s": 7.654877709343458,
+    "projected_total_motion_s": 114.41536731540694,
+    "eligible_certified_views": 1,
+    "certification_s": 7.274059111950919,
+    "reason": "selected",
+    "walk_then_arm": true,
+    "transport_q": [
+      -0.07391186714061088,
+      -0.12350798442230593,
+      -0.5013963060449629,
+      -0.006876694314519538
+    ],
+    "selected_score": 0.9606459418245152,
+    "travel_s": 67.65256942865014,
+    "return_s": 39.10792017741335,
+    "visible_frontiers": 104,
+    "selected_proposal": {
+      "camera_xyz": [
+        0.78351891040802,
+        -0.3758786618709564,
+        0.5215252041816711
+      ],
+      "view_vector": [
+        0.3484346568584442,
+        0.9373298287391663,
+        -0.0024717210326343775
+      ],
+      "frontier_xyz": [
+        0.9054710268974304,
+        -0.04781322553753853,
+        0.5206601023674011
+      ],
+      "position_error_m": 0.0006112914401292802,
+      "aim_error_deg": 0.6863502712552235
+    },
+    "selected_base_pose": [
+      0.0671927164171619,
+      -0.3724184141201179,
+      -0.5831690120108848
+    ]
+  },
+  "base": [
+    0.0671927164171619,
+    -0.3724184141201179,
+    -0.5831690120108848
+  ],
+  "real_start_walk": true,
+  "parking_space": false,
+  "parked": [
+    {
+      "source": "scan-arm-paced-oJuCXzA4",
+      "pose": "accurate",
+      "mm": 30.675312560396787,
+      "deg": 0.11423199924573055,
+      "motion": true,
+      "reason": ""
+    },
+    {
+      "source": "scan-arm-paced-oJuCXzA4",
+      "pose": "recorded error",
+      "mm": 30.673432524347408,
+      "deg": 0.11432384331116942,
+      "motion": true,
+      "reason": ""
+    },
+    {
+      "source": "scan-optical-bias-n0pvi8B8",
+      "pose": "accurate",
+      "mm": 35.93271559614521,
+      "deg": 0.4863406910798205,
+      "motion": true,
+      "reason": ""
+    },
+    {
+      "source": "scan-optical-bias-n0pvi8B8",
+      "pose": "recorded error",
+      "mm": 35.240459425020475,
+      "deg": 2.6833510994496175,
+      "motion": true,
+      "reason": ""
+    }
+  ]
+}

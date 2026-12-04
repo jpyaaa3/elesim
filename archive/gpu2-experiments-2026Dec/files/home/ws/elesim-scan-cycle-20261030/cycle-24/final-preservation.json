@@ -1,0 +1,46 @@
+{
+  "checked_utc": "2026-11-01T10:05:38.980703+00:00",
+  "before_count": 202,
+  "after_count": 207,
+  "missing": [],
+  "changed": [],
+  "targets": {
+    "dev": {
+      "id": "911d6afa54c7aca932ab613018f3ae44156d7e8297caa16bd81802e5c0dbd2a7",
+      "image": "sha256:d10248f3c2dacfb4ec7332e52b7756790aae7fc0d88ce03490075abe68ff7c8a",
+      "running": false,
+      "restart_count": 0
+    },
+    "pilot": {
+      "id": "a3e381d60bf9d9794e4801e589d45bed4222edb19c6ec3991d5f65d23e85d350",
+      "image": "sha256:721ad04bd30ba71549841fffc88aab62d6c9d49c7842d643ea9b3d264781c22a",
+      "running": false,
+      "restart_count": 0
+    },
+    "sim": {
+      "id": "ecdb1f6ce5550931bcda0065d7d09aab509df3f3907e3f2815fc7c8023168660",
+      "image": "sha256:0a9afc14c043bd6c4010befc6e97cda08b6405bd03f02590af429bf6fb8398b0",
+      "running": false,
+      "restart_count": 0
+    },
+    "cycle_sim": {
+      "id": "b6f39573629e24368c09aa0ebd39c5e64b382091137c505ed22b8bac57169d9c",
+      "image": "sha256:1187e7ebe770bb263f6b9f1415faff326de700ef7c872582dde4651a79e63e1f",
+      "running": false,
+      "restart_count": 0
+    },
+    "cycle_pilot": {
+      "id": "5623dde86c3e0763a2c83cf852288007ba8e5108019c4e25c4dcdf3f02fbaf4c",
+      "image": "sha256:8a3194b0b1fc94f26c11fccc1dc15cc1bf8fdac460c06125d8336a85f697c07c",
+      "running": false,
+      "restart_count": 0
+    },
+    "cycle_ui": {
+      "id": "b4fec5406a6aee81336614b999ba68d6b088078541fde765b5353db9bb1a5a54",
+      "image": "sha256:2a342094320e38b091f67d8388cf31610cb0865504bb9d96c571b10a0aa872bc",
+      "running": false,
+      "restart_count": 0
+    }
+  },
+  "remaining_running": "496b05622781 doosan_kos"
+}

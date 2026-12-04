@@ -1,0 +1,290 @@
+[38;5;226m[Genesis] [16:12:44] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[W 11/05/26 16:12:44.431 1909440] QuadrantsWarning
+While compiling `ext_arr_to_ndarray_c18_2`, File "/home/hckang/miniconda3/envs/elesim-rl/lib/python3.11/site-packages/quadrants/_kernels.py", line 108, in ext_arr_to_ndarray:
+        ndarray[I] = arr[I]
+        ^^^^^^^^^^^^^^^^^^^
+Assign may lose precision: i32 <- i64
+[38;5;226m[Genesis] [16:12:47] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[hugmap] {'source_sha256': '8892b5c2d4ce59866942f7943d55abcb4d8b9a8df0ad7d597a3be2db35bfa63a', 'candidate_count': 156, 'c_fraction': 0.2, 'split_sha256': 'ad3d139361136b4ac7d38a5591cc576bef1324c427f81432889277faefed24e9', 'partition': 'train', 'sampling': 'uniform representatives', 'scope': 'static planar candidates; no approach/lift certification', 'pools': {'0.05/S': 18, '0.05/C': 6, '0.045/S': 18, '0.045/C': 6, '0.06/S': 20, '0.06/C': 4, '0.07/S': 22, '0.07/C': 2, '0.08/S': 22, '0.08/C': 2, '0.09/S': 22, '0.09/C': 2, '0.1/S': 10, '0.1/C': 2}}
+[wrap-env] excluding 23 link pair(s) already in contact at the Home pose
+[train] run dir       : /home/hckang/elesim-runs/wrap-representative-20261105/source/var/rl/sim/wrap_representative/stage3_gpu0-smoke-20261105
+[train] envs          : 256 on cuda
+[train] obs           : policy 12, privileged 53
+[train] curriculum    : stage 3, success = lift
+[train] coverage gate : 172.0 deg
+[train] beta          : placeholder (config)
+--------------------------------------------------------------------------------
+Resolved observation sets: 
+	 actor :  ['policy']
+	 critic :  ['policy', 'privileged']
+--------------------------------------------------------------------------------
+Actor Model: MLPModel(
+  (obs_normalizer): EmpiricalNormalization()
+  (distribution): GaussianDistribution()
+  (mlp): MLP(
+    (0): Linear(in_features=12, out_features=256, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=256, out_features=128, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=128, out_features=64, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=64, out_features=5, bias=True)
+  )
+)
+Critic Model: MLPModel(
+  (obs_normalizer): EmpiricalNormalization()
+  (mlp): MLP(
+    (0): Linear(in_features=65, out_features=256, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=256, out_features=128, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=128, out_features=64, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=64, out_features=1, bias=True)
+  )
+)
+Could not find git repository in /home/hckang/miniconda3/envs/elesim-rl/lib/python3.11/site-packages/rsl_rl/__init__.py. Skipping.
+################################################################################
+[1m                             Learning iteration 0/3                             [0m 
+
+                            Total steps: 4096 
+                       Steps per second: 19 
+                        Collection time: 206.861s 
+                          Learning time: 0.528s 
+                        Mean value loss: 12.0453
+                    Mean surrogate loss: -0.0062
+                      Mean entropy loss: 3.6356
+                            Mean reward: -5.71
+                    Mean episode length: 6.20
+                        Mean action std: 0.50
+           episode_sum/lift_too_shallow: 0.0000
+                           wrap/phi_rad: 0.4324
+                        object/tilt_rad: 0.5240
+                reward/approach_shaping: -0.0430
+                  waypoint/roll_abs_rad: 1.4819
+              waypoint/s_shape_fraction: 0.7644
+                    waypoint/theta2_rad: -0.0818
+                    episode_sum/success: 0.0098
+                    waypoint/theta1_rad: 0.1743
+           episode_sum/contact_progress: 0.2068
+                episode_sum/failed_lift: -0.2722
+                   reward/object_topple: -0.0615
+           wrap/enclosure_effective_rad: 0.9892
+         episode_sum/object_disturbance: -0.0063
+              reward/enclosure_progress: 0.0000
+           episode_sum/unsupported_lift: -2.3149
+                             wrap/caged: 0.1121
+                       wrap/gap_width_m: 0.0496
+                reward/lift_too_shallow: 0.0000
+                  curriculum/start_t_lo: 0.8500
+                  object/displacement_m: 0.2996
+                          contact/floor: 0.0000
+                        contact/support: 0.0000
+           episode_sum/approach_shaping: -0.1643
+              reward/object_disturbance: -0.0038
+                         term/retention: 0.0544
+                            term/topple: 0.0308
+                  episode_sum/step_cost: -0.2080
+              waypoint/roll_abs_max_rad: 1.5708
+                     wrap/enclosure_rad: 2.2312
+                   contact/object_touch: 0.5254
+                      waypoint/linear_m: -0.0864
+              episode_sum/object_topple: -0.0615
+                           wrap/gap_rad: 5.7581
+              contact/max_penetration_m: 0.1008
+                     contact/non_target: 0.0430
+                           contact/self: 0.0825
+                      waypoint/roll_rad: -0.0996
+               reward/coverage_progress: 0.0000
+                contact/buffer_overflow: 0.0000
+                         term/collision: 0.0430
+                            contact/go2: 0.0332
+                         reward/success: 0.0098
+                    wrap/surface_dist_m: 0.3270
+         episode_sum/enclosure_progress: 0.0000
+            reward/non_target_collision: -0.0430
+                wrap/min_surface_dist_m: 0.2104
+                     reward/failed_lift: -0.2722
+                reward/contact_progress: 0.0282
+                       reward/step_cost: -0.0500
+       episode_sum/non_target_collision: -0.0430
+                reward/unsupported_lift: -0.4037
+                        wrap/target_rad: 3.0019
+                contact/self_structural: 0.0100
+          episode_sum/coverage_progress: 0.0000
+                   wrap/plane_alignment: 0.4527
+                           term/timeout: 0.0000
+                  grasp/contact_quality: 0.0710
+                           term/success: 0.0010
+                       wrap/phi_max_rad: 3.4645
+                  curriculum/start_t_hi: 1.0000
+--------------------------------------------------------------------------------
+                         Iteration time: 207.39s
+                           Time elapsed: 0:03:27
+                                    ETA: 0:06:54
+
+################################################################################
+[1m                             Learning iteration 1/3                             [0m 
+
+                            Total steps: 8192 
+                       Steps per second: 19 
+                        Collection time: 212.400s 
+                          Learning time: 0.374s 
+                        Mean value loss: 12.6493
+                    Mean surrogate loss: -0.0080
+                      Mean entropy loss: 3.6372
+                            Mean reward: -6.44
+                    Mean episode length: 6.92
+                        Mean action std: 0.50
+           episode_sum/lift_too_shallow: 0.0000
+                           wrap/phi_rad: 0.3683
+                        object/tilt_rad: 0.5934
+                reward/approach_shaping: -0.0424
+                  waypoint/roll_abs_rad: 1.4921
+              waypoint/s_shape_fraction: 0.7744
+                    waypoint/theta2_rad: -0.0963
+                    episode_sum/success: 0.0098
+                    waypoint/theta1_rad: 0.1582
+           episode_sum/contact_progress: 0.1839
+                episode_sum/failed_lift: -0.4688
+                   reward/object_topple: -0.0508
+           wrap/enclosure_effective_rad: 0.8577
+         episode_sum/object_disturbance: -0.0072
+              reward/enclosure_progress: 0.0000
+           episode_sum/unsupported_lift: -2.3986
+                             wrap/caged: 0.0901
+                       wrap/gap_width_m: 0.0465
+                reward/lift_too_shallow: 0.0000
+                  curriculum/start_t_lo: 0.8500
+                  object/displacement_m: 0.3422
+                          contact/floor: 0.0000
+                        contact/support: 0.0000
+           episode_sum/approach_shaping: -0.2030
+              reward/object_disturbance: -0.0040
+                         term/retention: 0.0938
+                            term/topple: 0.0254
+                  episode_sum/step_cost: -0.2358
+              waypoint/roll_abs_max_rad: 1.5708
+                     wrap/enclosure_rad: 1.8355
+                   contact/object_touch: 0.4895
+                      waypoint/linear_m: -0.0846
+              episode_sum/object_topple: -0.0508
+                           wrap/gap_rad: 5.8373
+              contact/max_penetration_m: 0.0951
+                     contact/non_target: 0.0371
+                           contact/self: 0.0718
+                      waypoint/roll_rad: -0.0879
+               reward/coverage_progress: 0.0000
+                contact/buffer_overflow: 0.0000
+                         term/collision: 0.0371
+                            contact/go2: 0.0295
+                         reward/success: 0.0098
+                    wrap/surface_dist_m: 0.3798
+         episode_sum/enclosure_progress: 0.0000
+            reward/non_target_collision: -0.0371
+                wrap/min_surface_dist_m: 0.2609
+                     reward/failed_lift: -0.4688
+                reward/contact_progress: 0.0195
+                       reward/step_cost: -0.0500
+       episode_sum/non_target_collision: -0.0371
+                reward/unsupported_lift: -0.3505
+                        wrap/target_rad: 3.0019
+                contact/self_structural: 0.0076
+          episode_sum/coverage_progress: 0.0000
+                   wrap/plane_alignment: 0.4827
+                           term/timeout: 0.0000
+                  grasp/contact_quality: 0.0522
+                           term/success: 0.0010
+                       wrap/phi_max_rad: 3.2616
+                  curriculum/start_t_hi: 1.0000
+--------------------------------------------------------------------------------
+                         Iteration time: 212.77s
+                           Time elapsed: 0:07:00
+                                    ETA: 0:03:30
+
+################################################################################
+[1m                             Learning iteration 2/3                             [0m 
+
+                            Total steps: 12288 
+                       Steps per second: 20 
+                        Collection time: 200.041s 
+                          Learning time: 0.390s 
+                        Mean value loss: 10.5398
+                    Mean surrogate loss: -0.0085
+                      Mean entropy loss: 3.6356
+                            Mean reward: -5.98
+                    Mean episode length: 6.31
+                        Mean action std: 0.50
+           episode_sum/lift_too_shallow: 0.0000
+                           wrap/phi_rad: 0.3686
+                        object/tilt_rad: 0.5953
+                reward/approach_shaping: -0.0377
+                  waypoint/roll_abs_rad: 1.4915
+              waypoint/s_shape_fraction: 0.7842
+                    waypoint/theta2_rad: -0.1066
+                    episode_sum/success: 0.0024
+                    waypoint/theta1_rad: 0.1653
+           episode_sum/contact_progress: 0.1543
+                episode_sum/failed_lift: -0.4333
+                   reward/object_topple: -0.0537
+           wrap/enclosure_effective_rad: 0.9124
+         episode_sum/object_disturbance: -0.0075
+              reward/enclosure_progress: 0.0000
+           episode_sum/unsupported_lift: -2.4041
+                             wrap/caged: 0.0891
+                       wrap/gap_width_m: 0.0444
+                reward/lift_too_shallow: 0.0000
+                  curriculum/start_t_lo: 0.8500
+                  object/displacement_m: 0.4689
+                          contact/floor: 0.0000
+                        contact/support: 0.0000
+           episode_sum/approach_shaping: -0.2014
+              reward/object_disturbance: -0.0041
+                         term/retention: 0.0867
+                            term/topple: 0.0269
+                  episode_sum/step_cost: -0.2362
+              waypoint/roll_abs_max_rad: 1.5708
+                     wrap/enclosure_rad: 1.9292
+                   contact/object_touch: 0.4595
+                      waypoint/linear_m: -0.0845
+              episode_sum/object_topple: -0.0537
+                           wrap/gap_rad: 5.8529
+              contact/max_penetration_m: 0.0995
+                     contact/non_target: 0.0359
+                           contact/self: 0.0679
+                      waypoint/roll_rad: 0.0319
+               reward/coverage_progress: 0.0000
+                contact/buffer_overflow: 0.0000
+                         term/collision: 0.0359
+                            contact/go2: 0.0283
+                         reward/success: 0.0024
+                    wrap/surface_dist_m: 0.4588
+         episode_sum/enclosure_progress: 0.0000
+            reward/non_target_collision: -0.0359
+                wrap/min_surface_dist_m: 0.3394
+                     reward/failed_lift: -0.4333
+                reward/contact_progress: 0.0214
+                       reward/step_cost: -0.0500
+       episode_sum/non_target_collision: -0.0359
+                reward/unsupported_lift: -0.3344
+                        wrap/target_rad: 3.0019
+                contact/self_structural: 0.0078
+          episode_sum/coverage_progress: 0.0000
+                   wrap/plane_alignment: 0.4809
+                           term/timeout: 0.0000
+                  grasp/contact_quality: 0.0522
+                           term/success: 0.0002
+                       wrap/phi_max_rad: 3.2616
+                  curriculum/start_t_hi: 1.0000
+--------------------------------------------------------------------------------
+                         Iteration time: 200.43s
+                           Time elapsed: 0:10:20
+                                    ETA: 0:00:00
+
+[train] rollout statistics over the whole run:
+          episodes               1767.0000
+          success_rate           0.0051
+          failure/collision      0.2688
+          failure/topple         0.1924
+          failure/retention      0.5444
+          failure/timeout        0.0000

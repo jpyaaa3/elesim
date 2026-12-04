@@ -1,0 +1,13 @@
+time="2026-10-30T14:37:53+09:00" level=warning msg="No services to build"
+time="2026-10-30T14:37:53+09:00" level=warning msg="Found orphan containers ([elesim-merry-genesis145-scene-speed-o1-gpu2 elesim-merry-genesis145-scene-speed-o1-gpu1 elesim-merry-genesis145-scene-speed-o1-tests elesim-merry-genesis145-scene-speed-p1-gpu elesim-merry-genesis145-live-scene-v7-gpu elesim-merry-genesis145-live-scene-v7-tests elesim-merry-genesis145-live-scene-v6-gpu elesim-merry-genesis145-live-scene-v6-tests elesim-merry-genesis145-live-scene-v5-gpu elesim-merry-genesis145-live-scene-v3-gpu elesim-merry-genesis145-live-scene-v3-dds elesim-merry-genesis145-live-scene-v2-dds elesim-merry-genesis145-live-scene-v2-tests elesim-merry-genesis145-live-scene-v1-tests elesim-merry-genesis145-objgpu2-inprocess elesim-merry-genesis145-objgpu2-medium-obj-repeat elesim-merry-genesis145-objgpu2-medium-obj-first elesim-merry-genesis145-objgpu2-small-obj-repeat elesim-merry-genesis145-objgpu2-small-obj-first elesim-merry-genesis145-objgpu2-baseline elesim-merry-genesis145-profile145 elesim-merry-genesis145-final-141-cold elesim-merry-genesis145-final-145-warm elesim-merry-genesis145-final-145-cold3 elesim-merry-genesis145-final-145-cold2 elesim-merry-genesis145-final-145-cold1 elesim-merry-genesis145-image-141-cold elesim-merry-genesis145-image-sim-tests elesim-merry-genesis145-image-versions elesim-merry-genesis145-publish-92eb0cd elesim-merry-genesis145-fk-system elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-30T14:37:53+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-scene-speed-f1-tests Creating 
+ Container elesim-merry-genesis145-scene-speed-f1-tests Created 
+....................................ss..................                 [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.10/dist-packages/xacro/__init__.py:115
+  /usr/local/lib/python3.10/dist-packages/xacro/__init__.py:115: DeprecationWarning: private variables, such as '_ConstructUnits__ConstructUnitsValue', will be normal attributes in 3.11
+    __ConstructUnitsValue = collections.namedtuple('__ConstructUnitsValue', ['tag', 'conversion_constant'])
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+54 passed, 2 skipped, 1 warning in 8.72s

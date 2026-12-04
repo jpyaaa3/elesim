@@ -1,0 +1,133 @@
+{
+  "complete": true,
+  "scope": "production runtime scene commands, physical state, controller identity, first frames; no DDS/WebRTC",
+  "cases": [
+    {
+      "manifest": "new-a/scene.json",
+      "expected_revision": "7e701077da8404f9992d9514337bf66a88af81212581f0255a5c0b2dde243f61",
+      "vertices": 146,
+      "faces": 288,
+      "mesh_sha256": "6423e1da9de283b61d5a6bd8600855d94a27e005fb95ae27ae5266eb85023862"
+    },
+    {
+      "manifest": "new-b/scene.json",
+      "expected_revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a",
+      "vertices": 10202,
+      "faces": 20400,
+      "mesh_sha256": "094eb1a78778bdc31ebe9b17d600e353c084f328d83555a5ab67583224d1b1d3"
+    }
+  ],
+  "runs": [
+    {
+      "command": "load_scene",
+      "ok": true,
+      "total_s": 2.0729604428634048,
+      "reason": "scene ready: revision=7e701077da84 objects=1 physics=1.76s camera_wait=0.26s total=2.06s",
+      "revision": "7e701077da8404f9992d9514337bf66a88af81212581f0255a5c0b2dde243f61",
+      "paused": false,
+      "epoch": 1,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true,
+      "physics_s": 1.762554478365928,
+      "camera_rebuild_s": 0.6070767748169601,
+      "cameras_s": 0.2613276173360646
+    },
+    {
+      "command": "load_scene",
+      "ok": true,
+      "total_s": 4.649305252823979,
+      "reason": "scene ready: revision=2caebaebd905 objects=1 physics=4.15s camera_wait=0.25s total=4.51s",
+      "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a",
+      "paused": false,
+      "epoch": 2,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true,
+      "physics_s": 4.148713139817119,
+      "camera_rebuild_s": 1.190344622824341,
+      "cameras_s": 0.2542177368886769
+    },
+    {
+      "command": "load_scene",
+      "ok": false,
+      "total_s": 4.476745145861059,
+      "reason": "scene rebuild failed; previous scene restored: injected candidate camera failure",
+      "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a",
+      "paused": true,
+      "epoch": 3,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true
+    },
+    {
+      "command": "load_scene",
+      "ok": false,
+      "total_s": 3.0533629609271884,
+      "reason": "scene rebuild failed; previous scene restored: injected physics rebuild failure with visual preparation pending",
+      "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a",
+      "paused": true,
+      "epoch": 4,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true
+    },
+    {
+      "command": "load_scene",
+      "ok": false,
+      "total_s": 4.6074515441432595,
+      "reason": "scene rebuild failed; previous scene restored: simulation session changed during scene rebuild",
+      "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a",
+      "paused": true,
+      "epoch": 5,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true
+    },
+    {
+      "command": "load_scene",
+      "ok": false,
+      "total_s": 0.008879255037754774,
+      "reason": "scene artifact revision differs from the requested revision",
+      "revision": "2caebaebd905f5c7472e3a60c2893fac20af6ed862dece7bb4bdc096f62f026a",
+      "paused": true,
+      "epoch": 6,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": false,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true
+    },
+    {
+      "command": "clear_scene",
+      "ok": true,
+      "total_s": 1.9169554430991411,
+      "reason": "scene ready: revision=empty objects=0 physics=1.67s camera_wait=0.24s total=1.92s",
+      "revision": null,
+      "paused": true,
+      "epoch": 7,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true,
+      "physics_s": 1.6695092399604619,
+      "camera_rebuild_s": 0.5854993308894336,
+      "cameras_s": 0.24256887938827276
+    }
+  ],
+  "variant": 1,
+  "startup_s": 25.435170040931553,
+  "nonconvex_kernel_prepared": true,
+  "post_rebuild_stationary_steps": 100
+}

@@ -1,0 +1,21 @@
+START live-scene-v7-tests empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-live-scene-v7-tests
+DONE live-scene-v7-tests exit 0 wall_s 55.505451855715364 
+    warnings.warn(
+
+workbench/tests/apps/sim/test_camera_convert.py::test_genesis_cuda_rgb_conversion_avoids_scalar_readback
+  /usr/local/lib/python3.10/dist-packages/torch/profiler/profiler.py:272: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+    _warn_once(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+922 passed, 3 skipped, 37 warnings in 48.63s
+START live-scene-v7-gpu empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-live-scene-v7-gpu
+DONE live-scene-v7-gpu exit 0 wall_s 65.52796041360125 
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-scene] scene ready: revision=empty objects=0 physics=1.96s cameras=2.21s total=4.18s
+SCENE_RUNTIME {"command": "clear_scene", "ok": true, "total_s": 4.181388622149825, "reason": "scene ready: revision=empty objects=0 physics=1.96s cameras=2.21s total=4.18s", "revision": null, "paused": true, "epoch": 5, "physics_state_verified": true, "controller_and_solver_preserved": true, "camera_frames_fresh": true, "nonconvex_kernel_retained": true, "camera_processes_preserved": true, "physics_s": 1.9630245151929557, "cameras_s": 2.2143455068580806}
+FINAL {"complete": true, "error": null, "preservation": {"count": 53, "missing": [], "changed": []}}

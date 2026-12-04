@@ -1,0 +1,93 @@
+{
+  "complete": false,
+  "stage": "torque feedback",
+  "started": 1793531584.6160543,
+  "scope": "production ControlPanel.run; XTest input; full native window X11 capture; actual DDS/WebRTC/Genesis",
+  "source_fixture": "visible overlay; no backstage object hiding",
+  "timeline": [
+    {
+      "event": "native window ready",
+      "time": 1793531585.4922812
+    },
+    {
+      "event": "two live cameras",
+      "time": 1793531586.9809177
+    },
+    {
+      "event": "find Manual",
+      "time": 1793531590.306365
+    },
+    {
+      "event": "mouse press sampled: Manual",
+      "time": 1793531590.6794453
+    },
+    {
+      "event": "manual tab",
+      "time": 1793531591.3069189
+    },
+    {
+      "event": "find ##hardware_torque_switch",
+      "time": 1793531591.3083968
+    },
+    {
+      "event": "mouse press sampled: ##hardware_torque_switch",
+      "time": 1793531591.6810558
+    }
+  ],
+  "clicks": [
+    {
+      "label": "Manual",
+      "time": 1793531590.855224,
+      "x": 144.0,
+      "y": 60.0
+    },
+    {
+      "label": "##hardware_torque_switch",
+      "time": 1793531591.8530056,
+      "x": 133.0,
+      "y": 176.0
+    }
+  ],
+  "ui_renderer": {
+    "renderer": "llvmpipe (LLVM 15.0.7, 256 bits)",
+    "vendor": "Mesa"
+  },
+  "recording_started": 1793531586.983183,
+  "readiness": {
+    "pilot_client": true,
+    "sim_id": "scan-sim-29",
+    "scene_rebuild": true,
+    "status_received": true,
+    "streams": [
+      "observer",
+      "hand_eye_preview"
+    ],
+    "camera_source": "sim",
+    "scan": "idle"
+  },
+  "error": "torque feedback",
+  "traceback": "Traceback (most recent call last):\n  File \"/probe/window.py\", line 163, in automate\n    self.wait('torque feedback',lambda:service.current_host_state().torque_enabled,15.)\n  File \"/probe/window.py\", line 62, in wait\n    raise TimeoutError(label)\nTimeoutError: torque feedback\n",
+  "finished": 1793531607.315374,
+  "video": {
+    "complete": true,
+    "file": "window.mp4",
+    "clock": "actual X11 desktop wall time; no speed change",
+    "metadata": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "30/1",
+          "nb_frames": "618"
+        }
+      ],
+      "format": {
+        "duration": "20.600000"
+      }
+    },
+    "exit_code": 0
+  },
+  "rendered_ui_frames": 577
+}

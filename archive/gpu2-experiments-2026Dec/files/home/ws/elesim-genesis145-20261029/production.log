@@ -1,0 +1,44 @@
+WAITING_FOR_PUBLISHED_IMAGE
+WAITING_FOR_PUBLISHED_IMAGE
+WAITING_FOR_PUBLISHED_IMAGE
+WAITING_FOR_PUBLISHED_IMAGE
+PUBLISHED_IMAGE_READY sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6
+START image-versions empty_cache True image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-image-versions
+DONE image-versions exit 0 wall_s 14.763581186067313 
+[38;5;159m[Genesis] [10:15:14] [INFO] [38;5;121m╭───────────────────────────────────────────────╮[0m[38;5;159m[0m
+[38;5;159m[Genesis] [10:15:14] [INFO] [38;5;121m│┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈[0m[38;5;159m [38;5;121m[1m[3mGenesis[0m[38;5;159m [38;5;121m┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈┉┈│[0m[38;5;159m[0m
+[38;5;159m[Genesis] [10:15:14] [INFO] [38;5;121m╰───────────────────────────────────────────────╯[0m[38;5;159m[0m
+[38;5;159m[Genesis] [10:15:14] [INFO] Running on [38;5;121m[Intel(R) Xeon(R) Gold 5218R CPU @ 2.10GHz][0m[38;5;159m with backend [38;5;121mgs.cpu[0m[38;5;159m. Device memory: [38;5;121m376.50[0m[38;5;159m GB.[0m
+[38;5;159m[Genesis] [10:15:14] [INFO] 🚀 Genesis initialized. 🔖 version: [38;5;121m1.4.5[0m[38;5;159m, 🎨 theme: [38;5;121mdark[0m[38;5;159m, 🌱 seed: [38;5;121mNone[0m[38;5;159m, 🐛 debug: [38;5;121mFalse[0m[38;5;159m, 📏 precision: [38;5;121m32[0m[38;5;159m, 🔥 performance: [38;5;121mFalse[0m[38;5;159m, 💬 verbose: [38;5;121mINFO[0m[38;5;159m[0m
+GENESIS_CACHE /measure/cache/image-versions/genesis
+QUADRANTS_CACHE /measure/cache/image-versions/quadrants
+[38;5;159m[Genesis] [10:15:14] [INFO] 💤 Exiting Genesis and caching compiled kernels...[0m
+START image-sim-tests empty_cache True image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-image-sim-tests
+DONE image-sim-tests exit 0 wall_s 64.75233447505161 
+    warnings.warn(
+
+workbench/tests/apps/sim/test_camera_convert.py::test_genesis_cuda_rgb_conversion_avoids_scalar_readback
+  /usr/local/lib/python3.10/dist-packages/torch/profiler/profiler.py:272: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+    _warn_once(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+909 passed, 3 skipped, 37 warnings in 57.44s
+START image-141-cold empty_cache True image sha256:cfc4bc91565284a31d2d44572c0bae3c6d5dbd84dffc1284b1d6c2cfc8e0e7e8 container elesim-merry-genesis145-image-141-cold
+DONE image-141-cold exit 1 wall_s 242.89987276727334 
+[sim-camera-worker] ('observer',) scene built in 29.39s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+{"kind": "configuration", "dt": 0.01, "substeps": 2, "command": [0.0, 0.0, 0.0], "startup_wall_s": 219.12604052992538, "timing_clock": "simulation duration; monotonic wall timing", "dds": false, "webrtc": false, "solver_dt": 0.02, "solver_stride": 2, "gait_hz": 2.2, "gait_duty": 0.6, "duration": 0.5, "settle": 2.0, "stop": 2.0, "cycles": 1, "fixed_target": true, "controller": "PyMpcGenesisController", "backend": "jax_mppi", "gpu_samples": 4096, "gpu_iterations": 2, "cameras": true, "diagnostic_trailing_crouch_m": 0.0, "diagnostic_swing_reference_scale": 1.0, "diagnostic_swing_reference_axes": "all", "diagnostic_stance_progress_compensation": null, "diagnostic_coast_during_landing": false, "runtime_stance_reference": true, "runtime_motor_constraints": true, "runtime_trailing_crouch_m": 0.01, "locomotion_config": {"mirror_from_host": false, "mode": "pympc", "stance_time_s": 0.3, "swing_time_s": 0.15, "raibert_kv": 0.05, "nominal_body_height_m": 0.3, "foot_swing_height_m": 0.06, "leg_kp": 80.0, "leg_kv": 4.0, "command_idle_threshold": 0.05, "ground_height_m": 0.0, "foot_radius_m": 0.022, "leg_max_rate_radps": 6.0, "foot_max_step_m": 0.008, "base_vel_blend": 0.0, "gait_hz": 2.2, "gait_duty": 0.6, "z_pos_des_m": 0.3, "mpc_steps_per_gait": 16, "torque_safety_scale": 0.9, "mpc_leg_kv_damping": 1.0, "mpc_ctrl_hz": 200.0, "mpc_solver_backend": "jax_mppi", "mpc_gpu_samples": 4096, "mpc_gpu_iterations": 2, "mpc_gpu_seed": 42, "mpc_command_ramp_s": 0.15, "mpc_command_accel_mps2": 1.2, "mpc_command_yaw_accel_radps2": 3.0, "mpc_stop_dwell_s": 0.2, "mpc_pose_transition_s": 0.35, "mpc_torque_ramp_s": 0.12, "mpc_torque_warmup_s": 0.05, "mpc_ready_pose_s": 0.12, "mpc_ready_kp": 120.0, "mpc_ready_kv": 6.0, "mpc_aux_kp": 15.0, "mpc_aux_kv": 2.0, "mpc_tau_filter_alpha": 0.5, "mpc_force_filter_alpha": 0.7, "mpc_physical_friction": 0.8, "mpc_optimization_friction": 0.55, "mpc_fz_max_n": 180.0, "mpc_joint_armature": 0.01, "mpc_joint_damping": 0.1, "mpc_joint_frictionloss": 0.2, "mpc_foot_placement_scale": 1.35, "mpc_payload_enable": true, "mpc_payload_mass_kg": 0.0, "mpc_pitch_trim_gain_x_forward": 0.0, "mpc_pitch_trim_gain_x_backward": -0.15, "mpc_pitch_trim_gain_z": 0.9, "mpc_pitch_trim_z_ref_m": 0.12, "mpc_pitch_trim_max_rad": 0.05}, "arm_motion": false, "arm_hold_every_step": true, "step_timing_scope": "command+arm_hold+physics+camera_dispatch", "camera_target_hz": [30.0, 30.0]}
+[sim] environment reset | u=(213.0, 180.0, 85.0, 45.0) q=(-0.1420, 0.0000, -0.3316, 0.4712)
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera-worker] capture start stream=observer
+{"kind": "summary", "trial": 0, "samples": 45, "completed": false, "sim_elapsed_s": 4.5, "real_time_factor": 1.5026734753099598, "whole_loop_step_ms": 6.654805694189337, "warmup_wall_s": 1.2816391624510288, "steady_wall_s": 1.7130233999341726, "warmup_sim_s": 2.0, "steady_sim_s": 2.5, "whole_loop_scope": "includes diagnostic state reads and JSON writes; excludes scene startup/reset", "commanded_progress_ok": true, "cycle_stops": [{"cycle": 1, "completed": true, "last_t": 4.4, "last_stage": "stand", "stand_after_s": 0.0}], "wall_s": 2.9946625623852015, "displacement": [0.00017256569117307663, 2.673104972927831e-06, -0.0002872049808502197], "rendered_fps": {"hand_eye_preview": 0.0, "observer": 0.0}, "capture_to_observation_ms_p95": {"hand_eye_preview": null, "observer": null}, "solve_ms_p50_p95": null, "step_ms_p50_p95": [6.222310476005077, 8.137566270306706], "moving_step_ms_p50_p95": [5.678867921233177, 6.611818773671985], "section_ms_mean_p50_p95": {"command": [0.017613077329264745, 0.017068814486265182, 0.02318599727004766], "arm": [1.8657103346453772, 1.8058004789054394, 2.279663900844752], "physics": [4.408131847158074, 4.13119001314044, 5.844692303799093]}, "max_abs_roll_pitch": [1.3802087003193767e-05, 0.011655586662608464], "last": {"kind": "sample", "trial": 0, "t": 4.4, "position": [-0.008284690789878368, 3.612591535784304e-05, 0.30317118763923645], "rpy": [-1.332158737055825e-05, -0.001555770757579955, 4.185519396205017e-06], "fallen": false, "pose_stage": "stand", "base_twist": null, "faulted": false, "fault_reason": "", "model_mass_kg": 0.0, "model_inertia_trace": 0.0, "feet": [[0.1828109323978424, 0.18947702646255493, 0.022911980748176575], [0.18280638754367828, -0.18940944969654083, 0.02291196957230568], [-0.2772146165370941, 0.18208827078342438, 0.02259746938943863], [-0.27721497416496277, -0.18202103674411774, 0.02259746938943863]], "contact_gate": {"time": 0.0, "blocked": true, "confirmed": [false, false, false, false], "search": [false, false, false, false], "load": [0.0, 0.0, 0.0, 0.0], "missing_age": [0.0, 0.0, 0.0, 0.0], "normal_forces": [44.930259704589844, 44.920162200927734, 32.297908782958984, 32.28522491455078], "observed_normal": [0.0, 0.0, 0.0, 0.0], "observed_heights": [0.0, 0.0, 0.0, 0.0], "contact_age": [0.0, 0.0, 0.0, 0.0], "swing_progress": [0.0, 0.0, 0.0, 0.0]}}}
+
+Traceback (most recent call last):
+  File "/home/hckang/ws/elesim-genesis145-20261029/production-driver.py", line 116, in <module>
+    probe('image-141-cold',WORK/'cache'/'image-cold141',PLAN['image_id'],baseline=True)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hckang/ws/elesim-genesis145-20261029/production-driver.py", line 94, in probe
+    if code!=0 or not configuration or not summary or not summary.get('completed'):raise RuntimeError(name+' failed; inspect preserved log and raw JSONL')
+                                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: image-141-cold failed; inspect preserved log and raw JSONL
+FINAL {"complete": false, "error": "image-141-cold failed; inspect preserved log and raw JSONL", "preservation": {"baseline_count": 23, "missing": [], "changed": [], "all_preserved": true}}

@@ -1,0 +1,70 @@
+[ui] content font: /visual-servoing-ui/elesim_ui/fonts/NotoSansCJK/NotoSansCJKkr-Regular.otf (18.0px)
+[ui] title font: /visual-servoing-ui/elesim_ui/fonts/NotoSansCJK/NotoSansCJKkr-Regular.otf (22.0px)
+[dds-discovery] state=discovered endpoint=scan-sim-29 role=sim boot=f7f825b03ea149e49cc5abef51a6d37e
+[dds-discovery] state=discovered endpoint=scan-pilot-29 role=pilot boot=602dbb6fca2c404fa6d7eead043bf720
+[ui-dds] simulation peer 'scan-sim-29' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat[dds-control] state=peer-inactive source=scan-ui-29 target=scan-pilot-29 type=operator_intent
+
+[ui-dds] operator transport failed: target peer 'scan-pilot-29' is not active
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-29 boot=f7f825b03ea149e49cc5abef51a6d37e
+[ui-dds] simulation session open requested for 'scan-sim-29'; waiting for Sim
+[dds-control] state=received source=scan-sim-29 boot=f7f825b03ea149e49cc5abef51a6d37e target=scan-ui-29 type=simulation_session_opened
+[dds-control] state=received source=scan-sim-29 boot=f7f825b03ea149e49cc5abef51a6d37e target=scan-ui-29 type=webrtc_signal
+[ui-webrtc] stream=observer track=received
+[ui-webrtc] stream=observer connection=connecting
+[ui-webrtc] stream=hand_eye_preview track=received
+[ui-webrtc] stream=hand_eye_preview connection=connecting
+[ui-webrtc] stream=observer connection=connected
+[ui-webrtc] stream=hand_eye_preview connection=connected
+[ui-webrtc] stream=observer frame=decoded size=1280x720
+[ui-webrtc] stream=hand_eye_preview frame=decoded size=1280x720
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-discovery] state=ready endpoint=scan-sim-29 boot=f7f825b03ea149e49cc5abef51a6d37e
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-29 boot=f7f825b03ea149e49cc5abef51a6d37e
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-29 boot=f7f825b03ea149e49cc5abef51a6d37e
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-discovery] state=ready endpoint=scan-sim-29 boot=f7f825b03ea149e49cc5abef51a6d37e
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+[ui-webrtc] stream=observer receive: MediaStreamError
+[ui-webrtc] stream=observer connection=closed
+[ui-webrtc] stream=observer connection: closed
+[ui-webrtc] stream=hand_eye_preview receive: MediaStreamError
+[ui-webrtc] stream=hand_eye_preview connection=closed
+[ui-webrtc] stream=hand_eye_preview connection: closed
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-ui-29 type=operator_result
+Traceback (most recent call last):
+  File "/probe/window.py", line 163, in automate
+    self.wait('torque feedback',lambda:service.current_host_state().torque_enabled,15.)
+  File "/probe/window.py", line 62, in wait
+    raise TimeoutError(label)
+TimeoutError: torque feedback
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/probe/window.py", line 297, in <module>
+    main()
+  File "/probe/window.py", line 292, in main
+    raise RuntimeError('Native UI demonstration failed') from demo.error
+RuntimeError: Native UI demonstration failed

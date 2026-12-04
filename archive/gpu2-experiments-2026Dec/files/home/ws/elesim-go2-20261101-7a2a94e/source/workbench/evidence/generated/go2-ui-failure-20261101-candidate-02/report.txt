@@ -1,0 +1,4 @@
+walking-core: PASS
+complete=True accepted=True
+scope={"clock": "simulation", "physics": true, "mppi": true, "dds": false, "webrtc": false, "cameras": false, "arm": "hold", "hardware": false}
+timings={"preflight_s": 3.848999435082078, "run_s": 294.9497018912807, "input_recheck_s": 0.08377282228320837, "cleanup_s": 2.892064423300326, "collect_s": 0.009110065177083015, "total_wall_s": 301.83229531906545}

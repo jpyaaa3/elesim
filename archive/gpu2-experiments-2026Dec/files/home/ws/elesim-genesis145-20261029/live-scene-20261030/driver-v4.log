@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/home/hckang/ws/elesim-genesis145-20261029/live-scene-20261030/driver-v4.py", line 38, in <module>
+    for stage,argv in (
+        ^^^^^^^^^^
+ValueError: too many values to unpack (expected 2)
+FINAL {"complete": false, "error": "too many values to unpack (expected 2)", "preservation": {"count": 50, "missing": [], "changed": []}}

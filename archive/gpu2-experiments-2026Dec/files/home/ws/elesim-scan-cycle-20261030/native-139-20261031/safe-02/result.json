@@ -1,0 +1,19 @@
+{
+  "complete": true,
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "mode": "safe",
+  "interval": 0.001,
+  "workers": 4,
+  "code_refcount_before": 2,
+  "errors": [],
+  "iterations": [
+    11530,
+    10706,
+    10411,
+    10309
+  ],
+  "elapsed_s": 122.47388079902157,
+  "code_refcount_after": 2,
+  "stack_samples": 371,
+  "stack_error": ""
+}

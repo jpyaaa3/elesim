@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/probe/run.py", line 170, in <module>
+    main()
+  File "/probe/run.py", line 135, in main
+    assert status['phase'] == 'completed', status
+AssertionError: {'active': False, 'blocked_reason': '', 'can_start': True, 'geometry_complete_claimed': False, 'job_id': 'b51372cecc324f63a281a5c5b7c48d2b', 'phase': 'failed', 'reason': 'invalid sensor identity, sequence, timestamp or scale', 'stage': 'capturing', 'view': 0, 'views': 3}

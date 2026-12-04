@@ -1,0 +1,26 @@
+START live-scene-v3-dds empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-live-scene-v3-dds
+DONE live-scene-v3-dds exit 0 wall_s 4.456751570105553 
+[dds-control] state=received source=scene-ui boot=735b2c268eee48888893aefc6613e1e5 target=scene-sim type=open_simulation_session
+[sim-dds] event=receive source=scene-sim target=scene-sim type=simulation_session_granted
+[dds-control] state=received source=scene-sim boot=9a5d38efe6b34564a6462a7ef298bbc4 target=scene-ui type=simulation_session_opened
+[dds-control] state=received source=scene-ui boot=735b2c268eee48888893aefc6613e1e5 target=scene-sim type=simulation_command
+[sim-dds] event=receive source=scene-ui target=scene-sim type=simulation_command
+[sim-dds] event=simulation source=scene-ui target=scene-sim command=load_scene state=queued
+[sim-dds] event=simulation source=scene-ui target=scene-sim command=clear_scene state=queued
+PASS: load_scene/clear_scene, capability and session ownership, two real DDS processes
+START live-scene-v3-gpu empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-live-scene-v3-gpu
+DONE live-scene-v3-gpu exit 1 wall_s 2.495773603208363 
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/source/workbench/research/support/worker.py", line 108, in <module>
+    main()
+  File "/source/workbench/research/support/worker.py", line 78, in main
+    record["entry_source_sha256"] = hashlib.sha256(Path(entry.origin).read_bytes()).hexdigest()
+AttributeError: 'NoneType' object has no attribute 'origin'
+
+Traceback (most recent call last):
+  File "/home/hckang/ws/elesim-genesis145-20261029/live-scene-20261030/driver-v3.py", line 47, in <module>
+    if code:raise RuntimeError(stage+" failed; all diagnostics retained")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: gpu failed; all diagnostics retained
+FINAL {"complete": false, "error": "gpu failed; all diagnostics retained", "preservation": {"count": 48, "missing": [], "changed": []}}

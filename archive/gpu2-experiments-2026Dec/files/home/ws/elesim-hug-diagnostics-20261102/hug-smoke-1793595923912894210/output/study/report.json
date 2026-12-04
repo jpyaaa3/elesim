@@ -1,0 +1,1087 @@
+{
+  "schema_version": 1,
+  "complete": true,
+  "scope": "Offline fixed-length planar geometry/contact diagnostic; no ROS, Genesis, hardware, training or motion.",
+  "settings": {
+    "length_m": 0.25,
+    "body_length_m": 0.0875,
+    "body_width_m": 0.07,
+    "turn_limit_rad": 3.141592653589793,
+    "budget_s": 2.0,
+    "legacy_budget_s": 1.0,
+    "pair_limit": 32,
+    "max_solves": 512,
+    "max_evaluations": 60,
+    "correction_deg": 5.0,
+    "seed": 0
+  },
+  "reference": {
+    "path": "/study/source/reference/hug.py",
+    "sha256": "a434bfeefc8441de54a78f522c4fd385a46871cb3dbd422a2a4852abb17706e1"
+  },
+  "limitations": [
+    "Zero-thickness constant-curvature sections and simple 2-D polygon targets.",
+    "Sparse/compressible objects are not represented by this rigid geometry model.",
+    "Search and local recovery are bounded, not exhaustive; no-solution is not a mechanical impossibility proof.",
+    "Force proxies assume two independent point contacts; no actuator, ID3/ID4 current, friction or material calibration.",
+    "Original centroid/forward gates are recorded unchanged; no runtime criterion is relaxed."
+  ],
+  "rows": [
+    {
+      "case": "circle-160",
+      "terminal_ratio": 0.0,
+      "section_length_m": 0.25,
+      "target_vertices": [
+        [
+          0.08,
+          6.418583208857797e-18
+        ],
+        [
+          0.07961477813377575,
+          0.007841371226364855
+        ],
+        [
+          0.07846282243225844,
+          0.015607225761290268
+        ],
+        [
+          0.07655522685857671,
+          0.023222774180356995
+        ],
+        [
+          0.07391036260090295,
+          0.03061467458920719
+        ],
+        [
+          0.07055370114786841,
+          0.03771173894607982
+        ],
+        [
+          0.06651756898420362,
+          0.04444561864156818
+        ],
+        [
+          0.06184083626901896,
+          0.05075146273309165
+        ],
+        [
+          0.05656854249492381,
+          0.0565685424949238
+        ],
+        [
+          0.05075146273309164,
+          0.06184083626901897
+        ],
+        [
+          0.04444561864156819,
+          0.06651756898420362
+        ],
+        [
+          0.03771173894607983,
+          0.0705537011478684
+        ],
+        [
+          0.030614674589207188,
+          0.07391036260090295
+        ],
+        [
+          0.023222774180356988,
+          0.07655522685857671
+        ],
+        [
+          0.01560722576129027,
+          0.07846282243225844
+        ],
+        [
+          0.007841371226364864,
+          0.07961477813377575
+        ],
+        [
+          6.039629585837844e-18,
+          0.08
+        ],
+        [
+          -0.00784137122636485,
+          0.07961477813377575
+        ],
+        [
+          -0.015607225761290254,
+          0.07846282243225844
+        ],
+        [
+          -0.023222774180356974,
+          0.07655522685857671
+        ],
+        [
+          -0.030614674589207178,
+          0.07391036260090295
+        ],
+        [
+          -0.03771173894607981,
+          0.07055370114786841
+        ],
+        [
+          -0.04444561864156816,
+          0.06651756898420363
+        ],
+        [
+          -0.05075146273309163,
+          0.06184083626901898
+        ],
+        [
+          -0.056568542494923796,
+          0.05656854249492382
+        ],
+        [
+          -0.06184083626901896,
+          0.05075146273309165
+        ],
+        [
+          -0.06651756898420363,
+          0.04444561864156818
+        ],
+        [
+          -0.0705537011478684,
+          0.037711738946079834
+        ],
+        [
+          -0.07391036260090295,
+          0.0306146745892072
+        ],
+        [
+          -0.07655522685857671,
+          0.023222774180357
+        ],
+        [
+          -0.07846282243225844,
+          0.015607225761290295
+        ],
+        [
+          -0.07961477813377575,
+          0.007841371226364873
+        ],
+        [
+          -0.08,
+          1.6215757602036623e-17
+        ],
+        [
+          -0.07961477813377575,
+          -0.00784137122636484
+        ],
+        [
+          -0.07846282243225844,
+          -0.015607225761290262
+        ],
+        [
+          -0.07655522685857671,
+          -0.023222774180356964
+        ],
+        [
+          -0.07391036260090295,
+          -0.030614674589207167
+        ],
+        [
+          -0.07055370114786841,
+          -0.037711738946079806
+        ],
+        [
+          -0.06651756898420363,
+          -0.04444561864156815
+        ],
+        [
+          -0.06184083626901897,
+          -0.05075146273309161
+        ],
+        [
+          -0.05656854249492382,
+          -0.05656854249492379
+        ],
+        [
+          -0.050751462733091675,
+          -0.06184083626901893
+        ],
+        [
+          -0.04444561864156817,
+          -0.06651756898420362
+        ],
+        [
+          -0.03771173894607983,
+          -0.0705537011478684
+        ],
+        [
+          -0.030614674589207226,
+          -0.07391036260090292
+        ],
+        [
+          -0.023222774180356995,
+          -0.07655522685857671
+        ],
+        [
+          -0.015607225761290292,
+          -0.07846282243225843
+        ],
+        [
+          -0.007841371226364835,
+          -0.07961477813377575
+        ],
+        [
+          -1.3554719200519805e-17,
+          -0.08
+        ],
+        [
+          0.007841371226364809,
+          -0.07961477813377575
+        ],
+        [
+          0.015607225761290266,
+          -0.07846282243225844
+        ],
+        [
+          0.023222774180356964,
+          -0.07655522685857671
+        ],
+        [
+          0.030614674589207202,
+          -0.07391036260090293
+        ],
+        [
+          0.037711738946079806,
+          -0.07055370114786841
+        ],
+        [
+          0.044445618641568145,
+          -0.06651756898420363
+        ],
+        [
+          0.05075146273309165,
+          -0.06184083626901894
+        ],
+        [
+          0.05656854249492379,
+          -0.05656854249492381
+        ],
+        [
+          0.061840836269018935,
+          -0.05075146273309167
+        ],
+        [
+          0.06651756898420362,
+          -0.044445618641568166
+        ],
+        [
+          0.0705537011478684,
+          -0.03771173894607983
+        ],
+        [
+          0.07391036260090292,
+          -0.030614674589207226
+        ],
+        [
+          0.07655522685857671,
+          -0.023222774180356995
+        ],
+        [
+          0.07846282243225843,
+          -0.015607225761290292
+        ],
+        [
+          0.07961477813377575,
+          -0.007841371226364833
+        ]
+      ],
+      "target_major_axis_m": 0.16000000000000003,
+      "target_sha256": "867623eaaca452d801e7bb7eb5620177714dcc651e3df852a3d1815a5af03997",
+      "legacy": {
+        "scope": "Unmodified variable-length solver; not the fixed-length comparison.",
+        "elapsed_s": 1.000863459892571,
+        "error": "no exact forward solution found within 1.0s (finger crosses target: 114, P2 is behind P1: 64, centroid is outside capture region: 12); increase --time-limit or use --wait-first",
+        "stats": {
+          "stage": "no solution",
+          "elapsed": 1.0005385791882873,
+          "pairs": 10,
+          "roots": 213,
+          "exact": 119,
+          "solutions": 0,
+          "feature_samples": 192,
+          "levels": 1,
+          "overtime": false,
+          "level": 32,
+          "pair_total": 64,
+          "result_count": 0
+        },
+        "solutions": []
+      },
+      "fixed": {
+        "status": "not_found_within_budget_budget_exhausted",
+        "elapsed_s": 2.000047910027206,
+        "budget_exhausted": true,
+        "search_exhaustive": false,
+        "solves": 114,
+        "pair_count": 32,
+        "counts": {
+          "tip_attempts": 57,
+          "tip_roots": 17,
+          "arc2_attempts": 57,
+          "contact_equations_not_solved": 82,
+          "arc2_roots": 14
+        },
+        "rejections": {
+          "target_penetration_beyond_tolerance": 23,
+          "area_centroid_outside_capture_proxy": 19,
+          "body_target_collision": 14,
+          "arm_body_collision": 14
+        },
+        "candidate_count": 0,
+        "legacy_gate_pass_count": 0,
+        "forward_rejected_count": 0,
+        "endpoint_non_tangent_count": 0,
+        "candidates": []
+      }
+    },
+    {
+      "case": "circle-160",
+      "terminal_ratio": 0.155,
+      "section_length_m": 0.25,
+      "target_vertices": [
+        [
+          0.08,
+          6.418583208857797e-18
+        ],
+        [
+          0.07961477813377575,
+          0.007841371226364855
+        ],
+        [
+          0.07846282243225844,
+          0.015607225761290268
+        ],
+        [
+          0.07655522685857671,
+          0.023222774180356995
+        ],
+        [
+          0.07391036260090295,
+          0.03061467458920719
+        ],
+        [
+          0.07055370114786841,
+          0.03771173894607982
+        ],
+        [
+          0.06651756898420362,
+          0.04444561864156818
+        ],
+        [
+          0.06184083626901896,
+          0.05075146273309165
+        ],
+        [
+          0.05656854249492381,
+          0.0565685424949238
+        ],
+        [
+          0.05075146273309164,
+          0.06184083626901897
+        ],
+        [
+          0.04444561864156819,
+          0.06651756898420362
+        ],
+        [
+          0.03771173894607983,
+          0.0705537011478684
+        ],
+        [
+          0.030614674589207188,
+          0.07391036260090295
+        ],
+        [
+          0.023222774180356988,
+          0.07655522685857671
+        ],
+        [
+          0.01560722576129027,
+          0.07846282243225844
+        ],
+        [
+          0.007841371226364864,
+          0.07961477813377575
+        ],
+        [
+          6.039629585837844e-18,
+          0.08
+        ],
+        [
+          -0.00784137122636485,
+          0.07961477813377575
+        ],
+        [
+          -0.015607225761290254,
+          0.07846282243225844
+        ],
+        [
+          -0.023222774180356974,
+          0.07655522685857671
+        ],
+        [
+          -0.030614674589207178,
+          0.07391036260090295
+        ],
+        [
+          -0.03771173894607981,
+          0.07055370114786841
+        ],
+        [
+          -0.04444561864156816,
+          0.06651756898420363
+        ],
+        [
+          -0.05075146273309163,
+          0.06184083626901898
+        ],
+        [
+          -0.056568542494923796,
+          0.05656854249492382
+        ],
+        [
+          -0.06184083626901896,
+          0.05075146273309165
+        ],
+        [
+          -0.06651756898420363,
+          0.04444561864156818
+        ],
+        [
+          -0.0705537011478684,
+          0.037711738946079834
+        ],
+        [
+          -0.07391036260090295,
+          0.0306146745892072
+        ],
+        [
+          -0.07655522685857671,
+          0.023222774180357
+        ],
+        [
+          -0.07846282243225844,
+          0.015607225761290295
+        ],
+        [
+          -0.07961477813377575,
+          0.007841371226364873
+        ],
+        [
+          -0.08,
+          1.6215757602036623e-17
+        ],
+        [
+          -0.07961477813377575,
+          -0.00784137122636484
+        ],
+        [
+          -0.07846282243225844,
+          -0.015607225761290262
+        ],
+        [
+          -0.07655522685857671,
+          -0.023222774180356964
+        ],
+        [
+          -0.07391036260090295,
+          -0.030614674589207167
+        ],
+        [
+          -0.07055370114786841,
+          -0.037711738946079806
+        ],
+        [
+          -0.06651756898420363,
+          -0.04444561864156815
+        ],
+        [
+          -0.06184083626901897,
+          -0.05075146273309161
+        ],
+        [
+          -0.05656854249492382,
+          -0.05656854249492379
+        ],
+        [
+          -0.050751462733091675,
+          -0.06184083626901893
+        ],
+        [
+          -0.04444561864156817,
+          -0.06651756898420362
+        ],
+        [
+          -0.03771173894607983,
+          -0.0705537011478684
+        ],
+        [
+          -0.030614674589207226,
+          -0.07391036260090292
+        ],
+        [
+          -0.023222774180356995,
+          -0.07655522685857671
+        ],
+        [
+          -0.015607225761290292,
+          -0.07846282243225843
+        ],
+        [
+          -0.007841371226364835,
+          -0.07961477813377575
+        ],
+        [
+          -1.3554719200519805e-17,
+          -0.08
+        ],
+        [
+          0.007841371226364809,
+          -0.07961477813377575
+        ],
+        [
+          0.015607225761290266,
+          -0.07846282243225844
+        ],
+        [
+          0.023222774180356964,
+          -0.07655522685857671
+        ],
+        [
+          0.030614674589207202,
+          -0.07391036260090293
+        ],
+        [
+          0.037711738946079806,
+          -0.07055370114786841
+        ],
+        [
+          0.044445618641568145,
+          -0.06651756898420363
+        ],
+        [
+          0.05075146273309165,
+          -0.06184083626901894
+        ],
+        [
+          0.05656854249492379,
+          -0.05656854249492381
+        ],
+        [
+          0.061840836269018935,
+          -0.05075146273309167
+        ],
+        [
+          0.06651756898420362,
+          -0.044445618641568166
+        ],
+        [
+          0.0705537011478684,
+          -0.03771173894607983
+        ],
+        [
+          0.07391036260090292,
+          -0.030614674589207226
+        ],
+        [
+          0.07655522685857671,
+          -0.023222774180356995
+        ],
+        [
+          0.07846282243225843,
+          -0.015607225761290292
+        ],
+        [
+          0.07961477813377575,
+          -0.007841371226364833
+        ]
+      ],
+      "target_major_axis_m": 0.16000000000000003,
+      "target_sha256": "867623eaaca452d801e7bb7eb5620177714dcc651e3df852a3d1815a5af03997",
+      "legacy": {
+        "scope": "Unmodified variable-length solver; not the fixed-length comparison.",
+        "elapsed_s": 1.0022452734410763,
+        "error": "no exact forward solution found within 1.0s (finger crosses target: 113, P2 is behind P1: 102, centroid margin too small: 2); increase --time-limit or use --wait-first",
+        "stats": {
+          "stage": "no solution",
+          "elapsed": 1.002054113894701,
+          "pairs": 4,
+          "roots": 205,
+          "exact": 123,
+          "solutions": 0,
+          "feature_samples": 192,
+          "levels": 1,
+          "overtime": false,
+          "level": 32,
+          "pair_total": 64,
+          "result_count": 0
+        },
+        "solutions": []
+      },
+      "fixed": {
+        "status": "not_found_within_budget_budget_exhausted",
+        "elapsed_s": 2.0000504162162542,
+        "budget_exhausted": true,
+        "search_exhaustive": false,
+        "solves": 120,
+        "pair_count": 32,
+        "counts": {
+          "tip_attempts": 40,
+          "tip_roots": 26,
+          "arc2_attempts": 40,
+          "contact_equations_not_solved": 78,
+          "stick_attempts": 40,
+          "arc2_roots": 14,
+          "stick_roots": 1
+        },
+        "rejections": {
+          "target_penetration_beyond_tolerance": 33,
+          "area_centroid_outside_capture_proxy": 29,
+          "body_target_collision": 14,
+          "arm_body_collision": 14
+        },
+        "candidate_count": 0,
+        "legacy_gate_pass_count": 0,
+        "forward_rejected_count": 0,
+        "endpoint_non_tangent_count": 0,
+        "candidates": []
+      }
+    },
+    {
+      "case": "rectangle",
+      "terminal_ratio": 0.0,
+      "section_length_m": 0.25,
+      "target_vertices": [
+        [
+          -0.06,
+          -0.08
+        ],
+        [
+          0.06,
+          -0.08
+        ],
+        [
+          0.06,
+          0.08
+        ],
+        [
+          -0.06,
+          0.08
+        ]
+      ],
+      "target_major_axis_m": 0.2,
+      "target_sha256": "0d6187aa84a7e6bf14e2749b7fb7700011e9bea66b4851d6c1b41dae6b09890d",
+      "legacy": {
+        "scope": "Unmodified variable-length solver; not the fixed-length comparison.",
+        "elapsed_s": 1.0008860658854246,
+        "error": "no exact forward solution found within 1.0s (centroid margin too small: 43, finger crosses target: 30, centroid is outside capture region: 6); increase --time-limit or use --wait-first",
+        "stats": {
+          "stage": "no solution",
+          "elapsed": 1.000628494657576,
+          "pairs": 29,
+          "roots": 420,
+          "exact": 49,
+          "solutions": 0,
+          "feature_samples": 42,
+          "levels": 1,
+          "overtime": false,
+          "level": 32,
+          "pair_total": 64,
+          "result_count": 0
+        },
+        "solutions": []
+      },
+      "fixed": {
+        "status": "not_found_within_budget_budget_exhausted",
+        "elapsed_s": 2.000069957226515,
+        "budget_exhausted": true,
+        "search_exhaustive": false,
+        "solves": 122,
+        "pair_count": 32,
+        "counts": {
+          "tip_attempts": 61,
+          "tip_roots": 11,
+          "arc2_attempts": 61,
+          "contact_equations_not_solved": 104,
+          "arc2_roots": 6
+        },
+        "rejections": {
+          "target_penetration_beyond_tolerance": 16,
+          "body_target_collision": 10,
+          "area_centroid_outside_capture_proxy": 9,
+          "arm_body_collision": 4
+        },
+        "candidate_count": 0,
+        "legacy_gate_pass_count": 0,
+        "forward_rejected_count": 0,
+        "endpoint_non_tangent_count": 0,
+        "candidates": []
+      }
+    },
+    {
+      "case": "rectangle",
+      "terminal_ratio": 0.155,
+      "section_length_m": 0.25,
+      "target_vertices": [
+        [
+          -0.06,
+          -0.08
+        ],
+        [
+          0.06,
+          -0.08
+        ],
+        [
+          0.06,
+          0.08
+        ],
+        [
+          -0.06,
+          0.08
+        ]
+      ],
+      "target_major_axis_m": 0.2,
+      "target_sha256": "0d6187aa84a7e6bf14e2749b7fb7700011e9bea66b4851d6c1b41dae6b09890d",
+      "legacy": {
+        "scope": "Unmodified variable-length solver; not the fixed-length comparison.",
+        "elapsed_s": 1.0010876907035708,
+        "error": "",
+        "stats": {
+          "stage": "finished",
+          "elapsed": 1.000825666822493,
+          "pairs": 11,
+          "roots": 488,
+          "exact": 56,
+          "solutions": 2,
+          "feature_samples": 42,
+          "levels": 1,
+          "overtime": false,
+          "level": 32,
+          "pair_total": 64,
+          "result_count": 1,
+          "min_length": 0.25585202023347103,
+          "max_length": 0.25585202023347103,
+          "failure_counts": {
+            "finger crosses target": 41,
+            "centroid margin too small": 42
+          }
+        },
+        "solutions": [
+          {
+            "length_m": 0.25585202023347103,
+            "turns": [
+              -1.3152289063225564,
+              -2.930704920447905
+            ],
+            "mode": "stick",
+            "score": 0.06543468554450353,
+            "length_error_m": 0.005852020233471034
+          }
+        ]
+      },
+      "fixed": {
+        "status": "candidates_found_budget_exhausted",
+        "elapsed_s": 2.000148626975715,
+        "budget_exhausted": true,
+        "search_exhaustive": false,
+        "solves": 129,
+        "pair_count": 32,
+        "counts": {
+          "tip_attempts": 43,
+          "tip_roots": 17,
+          "arc2_attempts": 43,
+          "contact_equations_not_solved": 100,
+          "stick_attempts": 43,
+          "tip_geometric_roots": 3,
+          "arc2_roots": 6,
+          "stick_roots": 5
+        },
+        "rejections": {
+          "area_centroid_outside_capture_proxy": 15,
+          "target_penetration_beyond_tolerance": 20,
+          "body_target_collision": 8,
+          "arm_body_collision": 5
+        },
+        "candidate_count": 2,
+        "legacy_gate_pass_count": 0,
+        "forward_rejected_count": 0,
+        "endpoint_non_tangent_count": 2,
+        "candidates": [
+          {
+            "turns": [
+              0.9097962329713023,
+              2.655375587847905
+            ],
+            "a": 0.8,
+            "second": 0.155,
+            "mode": "stick",
+            "search_modes": [
+              "tip"
+            ],
+            "terminal_ratio": 0.155,
+            "length_m": 0.25,
+            "rotation": -0.31936056481955566,
+            "translation": [
+              -0.15170976928773705,
+              0.12568630225606714
+            ],
+            "contact_points_local": [
+              [
+                0.06,
+                0.08
+              ],
+              [
+                -0.06,
+                -0.08
+              ]
+            ],
+            "inward_normals_local": [
+              [
+                -0.5000000000000003,
+                -0.8660254037844385
+              ],
+              [
+                0.5,
+                0.8660254037844386
+              ]
+            ],
+            "tangent1": 2.617993877991494,
+            "tangent2": -0.5235987755982989,
+            "u1": 0.5,
+            "u2": 0.0,
+            "endpoint_tangency_residual": 0.2995851656243593,
+            "metrics": {
+              "geometric_proxy_pass": true,
+              "reasons": [],
+              "centroid_captured": true,
+              "centroid_margin_m": 8.673617379884022e-18,
+              "capture_score": 4.3368086899420103e-17,
+              "forward_projection_m": 0.023923048454132286,
+              "legacy_forward_pass": true,
+              "contact_gaps_m": [
+                0.0,
+                4.696670323410611e-16
+              ],
+              "body_target_clearance_m": 0.09030895314267451,
+              "opening_chord_m": 0.24364058685363196,
+              "section_angle_margins": {
+                "lower_deg": [
+                  232.12748436615664,
+                  332.14181420575494
+                ],
+                "upper_deg": [
+                  127.87251563384339,
+                  27.858185794245085
+                ],
+                "minimum_deg": 27.858185794245085
+              },
+              "hold_verified": null,
+              "motor_load_margin": null,
+              "compression_margin": null
+            },
+            "legacy_gate": {
+              "pass_": false,
+              "violations": [
+                "centroid margin too small"
+              ],
+              "score": 0.0
+            },
+            "contact_proxies": {
+              "assumptions": "Two planar point contacts, chosen feature normals, Coulomb friction; one ideal normal-force unit per contact for the task proxy; area centroid as torque origin. No actuator coupling, compliance or measured mass/force model.",
+              "by_friction": [
+                {
+                  "mu": 0.0,
+                  "closure": false,
+                  "rank": 2,
+                  "positive_span_margin": 0.0,
+                  "task_support_per_assumed_normal_unit": -0.0
+                },
+                {
+                  "mu": 0.3,
+                  "closure": true,
+                  "rank": 3,
+                  "positive_span_margin": 0.1495997903679902,
+                  "task_support_per_assumed_normal_unit": 0.3922744457067994
+                },
+                {
+                  "mu": 0.6,
+                  "closure": true,
+                  "rank": 3,
+                  "positive_span_margin": 0.19979989518399507,
+                  "task_support_per_assumed_normal_unit": 0.6683707301078439
+                }
+              ]
+            },
+            "local_recovery": {
+              "scope": "Six sampled pose errors; fixed base, same material contact locations; two bend axes limited to +/-5 deg corrections. A failed local solve is not proof of impossibility.",
+              "successes": 0,
+              "trials": 6,
+              "rows": [
+                {
+                  "perturbation": "+x",
+                  "recovered_geometrically": false,
+                  "corrections_deg": [
+                    -0.31697598338526056,
+                    0.6793205876547956
+                  ],
+                  "reasons": [
+                    "target_penetration_beyond_tolerance",
+                    "area_centroid_outside_capture_proxy"
+                  ]
+                },
+                {
+                  "perturbation": "-x",
+                  "recovered_geometrically": false,
+                  "corrections_deg": [
+                    0.7251313325432467,
+                    4.999999999999714
+                  ],
+                  "reasons": [
+                    "target_penetration_beyond_tolerance",
+                    "intended_contact_missing"
+                  ]
+                },
+                {
+                  "perturbation": "+y",
+                  "recovered_geometrically": false,
+                  "corrections_deg": [
+                    0.2501069221959487,
+                    4.999999999999969
+                  ],
+                  "reasons": [
+                    "target_penetration_beyond_tolerance",
+                    "intended_contact_missing"
+                  ]
+                },
+                {
+                  "perturbation": "-y",
+                  "recovered_geometrically": false,
+                  "corrections_deg": [
+                    0.925588835117355,
+                    4.99999998988382
+                  ],
+                  "reasons": [
+                    "target_penetration_beyond_tolerance",
+                    "intended_contact_missing"
+                  ]
+                },
+                {
+                  "perturbation": "+rotation",
+                  "recovered_geometrically": false,
+                  "corrections_deg": [
+                    0.9392205881548252,
+                    4.999999999999943
+                  ],
+                  "reasons": [
+                    "target_penetration_beyond_tolerance",
+                    "intended_contact_missing"
+                  ]
+                },
+                {
+                  "perturbation": "-rotation",
+                  "recovered_geometrically": false,
+                  "corrections_deg": [
+                    0.37093723139644563,
+                    4.999999999999969
+                  ],
+                  "reasons": [
+                    "target_penetration_beyond_tolerance",
+                    "intended_contact_missing"
+                  ]
+                }
+              ],
+              "compression_margin": null,
+              "motor_load_margin": null,
+              "hold_verified": null
+            }
+          },
+          {
+            "turns": [
+              0.9097962329712765,
+              2.6553755878479173
+            ],
+            "a": 0.8,
+            "second": 0.155,
+            "mode": "stick",
+            "search_modes": [
+              "tip"
+            ],
+            "terminal_ratio": 0.155,
+            "length_m": 0.25,
+            "rotation": 2.8222320887702166,
+            "translation": [
+              -0.1517097692877365,
+              0.12568630225606986
+            ],
+            "contact_points_local": [
+              [
+                -0.06,
+                -0.08
+              ],
+              [
+                0.06,
+                0.08
+              ]
+            ],
+            "inward_normals_local": [
+              [
+                0.5,
+                0.8660254037844386
+              ],
+              [
+                -0.5000000000000003,
+                -0.8660254037844385
+              ]
+            ],
+            "tangent1": -0.5235987755982989,
+            "tangent2": 2.617993877991494,
+            "u1": 0.0,
+            "u2": 0.5,
+            "endpoint_tangency_residual": 0.29958516562435294,
+            "metrics": {
+              "geometric_proxy_pass": true,
+              "reasons": [],
+              "centroid_captured": true,
+              "centroid_margin_m": 2.168404344971016e-16,
+              "capture_score": 1.0842021724855068e-15,
+              "forward_projection_m": 0.023923048454132026,
+              "legacy_forward_pass": true,
+              "contact_gaps_m": [
+                3.1031676915590914e-17,
+                1.6472933297719455e-16
+              ],
+              "body_target_clearance_m": 0.09030895314267656,
+              "opening_chord_m": 0.24364058685363296,
+              "section_angle_margins": {
+                "lower_deg": [
+                  232.1274843661551,
+                  332.1418142057556
+                ],
+                "upper_deg": [
+                  127.87251563384486,
+                  27.85818579424437
+                ],
+                "minimum_deg": 27.85818579424437
+              },
+              "hold_verified": null,
+              "motor_load_margin": null,
+              "compression_margin": null
+            },
+            "legacy_gate": {
+              "pass_": false,
+              "violations": [
+                "finger crosses target",
+                "centroid margin too small"
+              ],
+              "score": 0.0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

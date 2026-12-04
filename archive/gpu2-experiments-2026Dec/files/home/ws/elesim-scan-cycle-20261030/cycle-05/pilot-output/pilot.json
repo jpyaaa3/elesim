@@ -1,0 +1,1420 @@
+{
+  "sibling_imports_absent": true,
+  "errors": [],
+  "started": 1793369232.8364465,
+  "finished": 1793369247.2702768,
+  "status": {
+    "phase": "failed",
+    "active": false,
+    "job_id": "b51372cecc324f63a281a5c5b7c48d2b",
+    "reason": "invalid sensor identity, sequence, timestamp or scale",
+    "blocked_reason": "",
+    "can_start": true,
+    "geometry_complete_claimed": false,
+    "stage": "capturing",
+    "view": 0,
+    "views": 3
+  },
+  "events": [
+    {
+      "at": 1793369237.0690162,
+      "kind": "telemetry",
+      "source_mono": 4090724.158740759,
+      "source_wall": 1793369237.04999,
+      "step": 905
+    },
+    {
+      "at": 1793369237.152078,
+      "kind": "telemetry",
+      "source_mono": 4090724.210113551,
+      "source_wall": 1793369237.1013627,
+      "step": 910
+    },
+    {
+      "at": 1793369237.1714528,
+      "kind": "telemetry",
+      "source_mono": 4090724.260445423,
+      "source_wall": 1793369237.1516945,
+      "step": 915
+    },
+    {
+      "at": 1793369237.2767322,
+      "kind": "telemetry",
+      "source_mono": 4090724.30782077,
+      "source_wall": 1793369237.19907,
+      "step": 920
+    },
+    {
+      "at": 1793369237.3096745,
+      "kind": "telemetry",
+      "source_mono": 4090724.3666243,
+      "source_wall": 1793369237.2578733,
+      "step": 925
+    },
+    {
+      "at": 1793369237.338214,
+      "kind": "telemetry",
+      "source_mono": 4090724.407571527,
+      "source_wall": 1793369237.298821,
+      "step": 930
+    },
+    {
+      "at": 1793369237.4133883,
+      "kind": "telemetry",
+      "source_mono": 4090724.463737438,
+      "source_wall": 1793369237.3549862,
+      "step": 935
+    },
+    {
+      "at": 1793369237.4452076,
+      "kind": "telemetry",
+      "source_mono": 4090724.510303535,
+      "source_wall": 1793369237.4015524,
+      "step": 940
+    },
+    {
+      "at": 1793369237.4766364,
+      "kind": "telemetry",
+      "source_mono": 4090724.559036228,
+      "source_wall": 1793369237.4502852,
+      "step": 945
+    },
+    {
+      "at": 1793369237.5398853,
+      "kind": "telemetry",
+      "source_mono": 4090724.607804732,
+      "source_wall": 1793369237.4990537,
+      "step": 950
+    },
+    {
+      "at": 1793369237.6051114,
+      "kind": "telemetry",
+      "source_mono": 4090724.658503483,
+      "source_wall": 1793369237.549753,
+      "step": 955
+    },
+    {
+      "at": 1793369237.6298838,
+      "kind": "telemetry",
+      "source_mono": 4090724.713707061,
+      "source_wall": 1793369237.604956,
+      "step": 960
+    },
+    {
+      "at": 1793369237.693922,
+      "kind": "telemetry",
+      "source_mono": 4090724.757203174,
+      "source_wall": 1793369237.6484523,
+      "step": 965
+    },
+    {
+      "at": 1793369237.7752461,
+      "kind": "telemetry",
+      "source_mono": 4090724.812220272,
+      "source_wall": 1793369237.7034693,
+      "step": 970
+    },
+    {
+      "at": 1793369237.775518,
+      "kind": "telemetry",
+      "source_mono": 4090724.859476521,
+      "source_wall": 1793369237.7507257,
+      "step": 975
+    },
+    {
+      "at": 1793369237.8472843,
+      "kind": "telemetry",
+      "source_mono": 4090724.91096262,
+      "source_wall": 1793369237.8022115,
+      "step": 980
+    },
+    {
+      "at": 1793369237.8826065,
+      "kind": "telemetry",
+      "source_mono": 4090724.960752948,
+      "source_wall": 1793369237.8520024,
+      "step": 985
+    },
+    {
+      "at": 1793369237.955427,
+      "kind": "telemetry",
+      "source_mono": 4090725.009451464,
+      "source_wall": 1793369237.9007003,
+      "step": 990
+    },
+    {
+      "at": 1793369237.9873705,
+      "kind": "telemetry",
+      "source_mono": 4090725.058044945,
+      "source_wall": 1793369237.949294,
+      "step": 995
+    },
+    {
+      "at": 1793369238.047543,
+      "kind": "telemetry",
+      "source_mono": 4090725.10919035,
+      "source_wall": 1793369238.0004396,
+      "step": 1000
+    },
+    {
+      "at": 1793369238.126616,
+      "kind": "telemetry",
+      "source_mono": 4090725.162278975,
+      "source_wall": 1793369238.053528,
+      "step": 1005
+    },
+    {
+      "at": 1793369238.1604817,
+      "kind": "telemetry",
+      "source_mono": 4090725.207876973,
+      "source_wall": 1793369238.0991263,
+      "step": 1010
+    },
+    {
+      "at": 1793369238.20462,
+      "kind": "telemetry",
+      "source_mono": 4090725.259634772,
+      "source_wall": 1793369238.1508834,
+      "step": 1015
+    },
+    {
+      "at": 1793369238.2447774,
+      "kind": "telemetry",
+      "source_mono": 4090725.310375379,
+      "source_wall": 1793369238.2016244,
+      "step": 1020
+    },
+    {
+      "at": 1793369238.27999,
+      "kind": "telemetry",
+      "source_mono": 4090725.359398693,
+      "source_wall": 1793369238.2506478,
+      "step": 1025
+    },
+    {
+      "at": 1793369238.3297706,
+      "kind": "telemetry",
+      "source_mono": 4090725.409312998,
+      "source_wall": 1793369238.300562,
+      "step": 1030
+    },
+    {
+      "at": 1793369238.4271495,
+      "kind": "telemetry",
+      "source_mono": 4090725.460475207,
+      "source_wall": 1793369238.3517244,
+      "step": 1035
+    },
+    {
+      "at": 1793369238.4314759,
+      "kind": "telemetry",
+      "source_mono": 4090725.50865064,
+      "source_wall": 1793369238.3998997,
+      "step": 1040
+    },
+    {
+      "at": 1793369238.532464,
+      "kind": "telemetry",
+      "source_mono": 4090725.558149829,
+      "source_wall": 1793369238.449399,
+      "step": 1045
+    },
+    {
+      "at": 1793369238.5784917,
+      "kind": "telemetry",
+      "source_mono": 4090725.61033059,
+      "source_wall": 1793369238.5015798,
+      "step": 1050
+    },
+    {
+      "at": 1793369238.602206,
+      "kind": "telemetry",
+      "source_mono": 4090725.659374425,
+      "source_wall": 1793369238.5506234,
+      "step": 1055
+    },
+    {
+      "at": 1793369238.6295822,
+      "kind": "telemetry",
+      "source_mono": 4090725.707648659,
+      "source_wall": 1793369238.598898,
+      "step": 1060
+    },
+    {
+      "at": 1793369238.6780965,
+      "kind": "telemetry",
+      "source_mono": 4090725.760599273,
+      "source_wall": 1793369238.6518486,
+      "step": 1065
+    },
+    {
+      "at": 1793369238.7883315,
+      "kind": "telemetry",
+      "source_mono": 4090725.808424958,
+      "source_wall": 1793369238.6996741,
+      "step": 1070
+    },
+    {
+      "at": 1793369238.8063257,
+      "kind": "telemetry",
+      "source_mono": 4090725.858361076,
+      "source_wall": 1793369238.7496102,
+      "step": 1075
+    },
+    {
+      "at": 1793369238.8481948,
+      "kind": "telemetry",
+      "source_mono": 4090725.909265904,
+      "source_wall": 1793369238.8005147,
+      "step": 1080
+    },
+    {
+      "at": 1793369238.919651,
+      "kind": "telemetry",
+      "source_mono": 4090725.961745338,
+      "source_wall": 1793369238.852994,
+      "step": 1085
+    },
+    {
+      "at": 1793369238.9199114,
+      "kind": "telemetry",
+      "source_mono": 4090726.011355542,
+      "source_wall": 1793369238.9026048,
+      "step": 1090
+    },
+    {
+      "at": 1793369239.0187328,
+      "kind": "telemetry",
+      "source_mono": 4090726.060627541,
+      "source_wall": 1793369238.9518766,
+      "step": 1095
+    },
+    {
+      "at": 1793369239.0708597,
+      "kind": "telemetry",
+      "source_mono": 4090726.111623286,
+      "source_wall": 1793369239.0028722,
+      "step": 1100
+    },
+    {
+      "at": 1793369239.1264763,
+      "kind": "telemetry",
+      "source_mono": 4090726.168891504,
+      "source_wall": 1793369239.0601406,
+      "step": 1105
+    },
+    {
+      "at": 1793369239.1507823,
+      "kind": "telemetry",
+      "source_mono": 4090726.217977329,
+      "source_wall": 1793369239.1092265,
+      "step": 1110
+    },
+    {
+      "at": 1793369239.1970997,
+      "kind": "telemetry",
+      "source_mono": 4090726.26042667,
+      "source_wall": 1793369239.151676,
+      "step": 1115
+    },
+    {
+      "at": 1793369239.2696438,
+      "kind": "telemetry",
+      "source_mono": 4090726.325856384,
+      "source_wall": 1793369239.2171052,
+      "step": 1120
+    },
+    {
+      "at": 1793369239.3380713,
+      "kind": "telemetry",
+      "source_mono": 4090726.396184858,
+      "source_wall": 1793369239.2874336,
+      "step": 1125
+    },
+    {
+      "at": 1793369239.3599925,
+      "kind": "telemetry",
+      "source_mono": 4090726.44803117,
+      "source_wall": 1793369239.3392804,
+      "step": 1130
+    },
+    {
+      "at": 1793369239.418388,
+      "kind": "telemetry",
+      "source_mono": 4090726.491569626,
+      "source_wall": 1793369239.3828187,
+      "step": 1135
+    },
+    {
+      "at": 1793369239.4881265,
+      "kind": "telemetry",
+      "source_mono": 4090726.528894867,
+      "source_wall": 1793369239.420144,
+      "step": 1140
+    },
+    {
+      "at": 1793369239.527834,
+      "kind": "telemetry",
+      "source_mono": 4090726.570411753,
+      "source_wall": 1793369239.4616609,
+      "step": 1145
+    },
+    {
+      "at": 1793369239.5462348,
+      "kind": "telemetry",
+      "source_mono": 4090726.610148902,
+      "source_wall": 1793369239.501398,
+      "step": 1150
+    },
+    {
+      "at": 1793369239.6006172,
+      "kind": "telemetry",
+      "source_mono": 4090726.662715681,
+      "source_wall": 1793369239.5539646,
+      "step": 1155
+    },
+    {
+      "at": 1793369239.6434286,
+      "kind": "telemetry",
+      "source_mono": 4090726.709598966,
+      "source_wall": 1793369239.6008482,
+      "step": 1160
+    },
+    {
+      "at": 1793369239.6859233,
+      "kind": "telemetry",
+      "source_mono": 4090726.762860073,
+      "source_wall": 1793369239.654109,
+      "step": 1165
+    },
+    {
+      "at": 1793369239.7243803,
+      "kind": "telemetry",
+      "source_mono": 4090726.810820699,
+      "source_wall": 1793369239.7020698,
+      "step": 1170
+    },
+    {
+      "at": 1793369239.758386,
+      "kind": "telemetry",
+      "source_mono": 4090726.858503168,
+      "source_wall": 1793369239.7497523,
+      "step": 1175
+    },
+    {
+      "at": 1793369239.814002,
+      "kind": "telemetry",
+      "source_mono": 4090726.908115217,
+      "source_wall": 1793369239.799364,
+      "step": 1180
+    },
+    {
+      "at": 1793369239.8572087,
+      "kind": "telemetry",
+      "source_mono": 4090726.957696309,
+      "source_wall": 1793369239.8489456,
+      "step": 1185
+    },
+    {
+      "at": 1793369239.9205942,
+      "kind": "telemetry",
+      "source_mono": 4090727.01129964,
+      "source_wall": 1793369239.9025488,
+      "step": 1190
+    },
+    {
+      "at": 1793369239.992983,
+      "kind": "telemetry",
+      "source_mono": 4090727.05898011,
+      "source_wall": 1793369239.9502292,
+      "step": 1195
+    },
+    {
+      "at": 1793369240.0577326,
+      "kind": "telemetry",
+      "source_mono": 4090727.110628551,
+      "source_wall": 1793369240.0018778,
+      "step": 1200
+    },
+    {
+      "at": 1793369240.083645,
+      "kind": "telemetry",
+      "source_mono": 4090727.161254883,
+      "source_wall": 1793369240.052504,
+      "step": 1205
+    },
+    {
+      "at": 1793369240.1521528,
+      "kind": "telemetry",
+      "source_mono": 4090727.211184089,
+      "source_wall": 1793369240.1024332,
+      "step": 1210
+    },
+    {
+      "at": 1793369240.1805744,
+      "kind": "telemetry",
+      "source_mono": 4090727.258619035,
+      "source_wall": 1793369240.149868,
+      "step": 1215
+    },
+    {
+      "at": 1793369240.216608,
+      "kind": "telemetry",
+      "source_mono": 4090727.308682282,
+      "source_wall": 1793369240.1999314,
+      "step": 1220
+    },
+    {
+      "at": 1793369240.314755,
+      "kind": "telemetry",
+      "source_mono": 4090727.365697254,
+      "source_wall": 1793369240.2569463,
+      "step": 1225
+    },
+    {
+      "at": 1793369240.3261306,
+      "kind": "telemetry",
+      "source_mono": 4090727.418277509,
+      "source_wall": 1793369240.3095264,
+      "step": 1230
+    },
+    {
+      "at": 1793369240.3969142,
+      "kind": "telemetry",
+      "source_mono": 4090727.463336701,
+      "source_wall": 1793369240.354586,
+      "step": 1235
+    },
+    {
+      "at": 1793369240.4486039,
+      "kind": "telemetry",
+      "source_mono": 4090727.514304974,
+      "source_wall": 1793369240.4055538,
+      "step": 1240
+    },
+    {
+      "at": 1793369240.481234,
+      "kind": "telemetry",
+      "source_mono": 4090727.559616653,
+      "source_wall": 1793369240.450866,
+      "step": 1245
+    },
+    {
+      "at": 1793369240.5466685,
+      "kind": "telemetry",
+      "source_mono": 4090727.609832133,
+      "source_wall": 1793369240.5010812,
+      "step": 1250
+    },
+    {
+      "at": 1793369240.5942059,
+      "kind": "telemetry",
+      "source_mono": 4090727.660930149,
+      "source_wall": 1793369240.552179,
+      "step": 1255
+    },
+    {
+      "at": 1793369240.6460419,
+      "kind": "telemetry",
+      "source_mono": 4090727.721946943,
+      "source_wall": 1793369240.6131957,
+      "step": 1260
+    },
+    {
+      "at": 1793369240.75773,
+      "kind": "telemetry",
+      "source_mono": 4090727.772908524,
+      "source_wall": 1793369240.6641576,
+      "step": 1265
+    },
+    {
+      "at": 1793369240.8402843,
+      "kind": "telemetry",
+      "source_mono": 4090727.816174144,
+      "source_wall": 1793369240.7074223,
+      "step": 1270
+    },
+    {
+      "at": 1793369240.877508,
+      "kind": "telemetry",
+      "source_mono": 4090727.857307552,
+      "source_wall": 1793369240.7485569,
+      "step": 1275
+    },
+    {
+      "at": 1793369240.890162,
+      "kind": "telemetry",
+      "source_mono": 4090727.908387849,
+      "source_wall": 1793369240.799637,
+      "step": 1280
+    },
+    {
+      "at": 1793369240.952884,
+      "kind": "telemetry",
+      "source_mono": 4090727.959813814,
+      "source_wall": 1793369240.851063,
+      "step": 1285
+    },
+    {
+      "at": 1793369240.9753191,
+      "kind": "telemetry",
+      "source_mono": 4090728.012260362,
+      "source_wall": 1793369240.9035096,
+      "step": 1290
+    },
+    {
+      "at": 1793369240.992169,
+      "kind": "telemetry",
+      "source_mono": 4090728.060531134,
+      "source_wall": 1793369240.95178,
+      "step": 1295
+    },
+    {
+      "at": 1793369241.0364382,
+      "kind": "telemetry",
+      "source_mono": 4090728.11193908,
+      "source_wall": 1793369241.0031881,
+      "step": 1300
+    },
+    {
+      "at": 1793369241.097006,
+      "kind": "telemetry",
+      "source_mono": 4090728.159269468,
+      "source_wall": 1793369241.0505185,
+      "step": 1305
+    },
+    {
+      "at": 1793369241.1639311,
+      "kind": "telemetry",
+      "source_mono": 4090728.209682136,
+      "source_wall": 1793369241.1009314,
+      "step": 1310
+    },
+    {
+      "at": 1793369241.2010207,
+      "kind": "telemetry",
+      "source_mono": 4090728.262045597,
+      "source_wall": 1793369241.1532946,
+      "step": 1315
+    },
+    {
+      "at": 1793369241.2772458,
+      "kind": "telemetry",
+      "source_mono": 4090728.310696291,
+      "source_wall": 1793369241.2019455,
+      "step": 1320
+    },
+    {
+      "at": 1793369241.2775257,
+      "kind": "telemetry",
+      "source_mono": 4090728.360689751,
+      "source_wall": 1793369241.2519388,
+      "step": 1325
+    },
+    {
+      "at": 1793369241.3679574,
+      "kind": "telemetry",
+      "source_mono": 4090728.415924077,
+      "source_wall": 1793369241.307173,
+      "step": 1330
+    },
+    {
+      "at": 1793369241.41961,
+      "kind": "telemetry",
+      "source_mono": 4090728.470274375,
+      "source_wall": 1793369241.3615234,
+      "step": 1335
+    },
+    {
+      "at": 1793369241.4630547,
+      "kind": "telemetry",
+      "source_mono": 4090728.545258717,
+      "source_wall": 1793369241.4365077,
+      "step": 1340
+    },
+    {
+      "at": 1793369241.5227213,
+      "kind": "telemetry",
+      "source_mono": 4090728.587439259,
+      "source_wall": 1793369241.4786885,
+      "step": 1345
+    },
+    {
+      "at": 1793369241.5554771,
+      "kind": "telemetry",
+      "source_mono": 4090728.622815713,
+      "source_wall": 1793369241.5140653,
+      "step": 1350
+    },
+    {
+      "at": 1793369241.6407354,
+      "kind": "telemetry",
+      "source_mono": 4090728.685245161,
+      "source_wall": 1793369241.5764942,
+      "step": 1355
+    },
+    {
+      "at": 1793369241.6586142,
+      "kind": "telemetry",
+      "source_mono": 4090728.741319036,
+      "source_wall": 1793369241.6325681,
+      "step": 1360
+    },
+    {
+      "at": 1793369241.839487,
+      "kind": "telemetry",
+      "source_mono": 4090728.791174556,
+      "source_wall": 1793369241.6824236,
+      "step": 1365
+    },
+    {
+      "at": 1793369241.839745,
+      "kind": "telemetry",
+      "source_mono": 4090728.829206941,
+      "source_wall": 1793369241.7204561,
+      "step": 1370
+    },
+    {
+      "at": 1793369241.8800662,
+      "kind": "telemetry",
+      "source_mono": 4090728.876487642,
+      "source_wall": 1793369241.767737,
+      "step": 1375
+    },
+    {
+      "at": 1793369241.9354634,
+      "kind": "telemetry",
+      "source_mono": 4090728.923839486,
+      "source_wall": 1793369241.8150887,
+      "step": 1380
+    },
+    {
+      "at": 1793369241.9594293,
+      "kind": "telemetry",
+      "source_mono": 4090728.958345673,
+      "source_wall": 1793369241.8495948,
+      "step": 1385
+    },
+    {
+      "at": 1793369241.9979703,
+      "kind": "telemetry",
+      "source_mono": 4090729.023155297,
+      "source_wall": 1793369241.914402,
+      "step": 1390
+    },
+    {
+      "at": 1793369242.0158055,
+      "kind": "telemetry",
+      "source_mono": 4090729.074408811,
+      "source_wall": 1793369241.9656572,
+      "step": 1395
+    },
+    {
+      "at": 1793369242.0420725,
+      "kind": "telemetry",
+      "source_mono": 4090729.114364971,
+      "source_wall": 1793369242.0056143,
+      "step": 1400
+    },
+    {
+      "at": 1793369242.0858538,
+      "kind": "telemetry",
+      "source_mono": 4090729.16318991,
+      "source_wall": 1793369242.0544388,
+      "step": 1405
+    },
+    {
+      "at": 1793369242.1425667,
+      "kind": "telemetry",
+      "source_mono": 4090729.211676915,
+      "source_wall": 1793369242.102926,
+      "step": 1410
+    },
+    {
+      "at": 1793369242.1949475,
+      "kind": "telemetry",
+      "source_mono": 4090729.263521012,
+      "source_wall": 1793369242.15477,
+      "step": 1415
+    },
+    {
+      "at": 1793369242.2454329,
+      "kind": "telemetry",
+      "source_mono": 4090729.316530447,
+      "source_wall": 1793369242.2077794,
+      "step": 1420
+    },
+    {
+      "at": 1793369242.301955,
+      "kind": "telemetry",
+      "source_mono": 4090729.365862088,
+      "source_wall": 1793369242.257111,
+      "step": 1425
+    },
+    {
+      "at": 1793369242.3655982,
+      "kind": "telemetry",
+      "source_mono": 4090729.410727579,
+      "source_wall": 1793369242.301977,
+      "step": 1430
+    },
+    {
+      "at": 1793369242.365847,
+      "kind": "telemetry",
+      "source_mono": 4090729.45820601,
+      "source_wall": 1793369242.349455,
+      "step": 1435
+    },
+    {
+      "at": 1793369242.4420984,
+      "kind": "telemetry",
+      "source_mono": 4090729.512819584,
+      "source_wall": 1793369242.4040687,
+      "step": 1440
+    },
+    {
+      "at": 1793369242.491213,
+      "kind": "telemetry",
+      "source_mono": 4090729.561712593,
+      "source_wall": 1793369242.4529617,
+      "step": 1445
+    },
+    {
+      "at": 1793369242.576926,
+      "kind": "telemetry",
+      "source_mono": 4090729.61262641,
+      "source_wall": 1793369242.5038755,
+      "step": 1450
+    },
+    {
+      "at": 1793369242.6414535,
+      "kind": "telemetry",
+      "source_mono": 4090729.663407413,
+      "source_wall": 1793369242.5546563,
+      "step": 1455
+    },
+    {
+      "at": 1793369242.669206,
+      "kind": "telemetry",
+      "source_mono": 4090729.708101891,
+      "source_wall": 1793369242.599351,
+      "step": 1460
+    },
+    {
+      "at": 1793369242.7124224,
+      "kind": "telemetry",
+      "source_mono": 4090729.758251613,
+      "source_wall": 1793369242.6495006,
+      "step": 1465
+    },
+    {
+      "at": 1793369242.7607346,
+      "kind": "telemetry",
+      "source_mono": 4090729.821601735,
+      "source_wall": 1793369242.7128506,
+      "step": 1470
+    },
+    {
+      "at": 1793369242.800077,
+      "kind": "telemetry",
+      "source_mono": 4090729.87377372,
+      "source_wall": 1793369242.7650228,
+      "step": 1475
+    },
+    {
+      "at": 1793369242.8704681,
+      "kind": "telemetry",
+      "source_mono": 4090729.915806753,
+      "source_wall": 1793369242.807056,
+      "step": 1480
+    },
+    {
+      "at": 1793369242.911026,
+      "kind": "telemetry",
+      "source_mono": 4090729.963561554,
+      "source_wall": 1793369242.8548105,
+      "step": 1485
+    },
+    {
+      "at": 1793369242.9323094,
+      "kind": "telemetry",
+      "source_mono": 4090730.010067074,
+      "source_wall": 1793369242.9013162,
+      "step": 1490
+    },
+    {
+      "at": 1793369243.0002236,
+      "kind": "telemetry",
+      "source_mono": 4090730.065640689,
+      "source_wall": 1793369242.9568899,
+      "step": 1495
+    },
+    {
+      "at": 1793369243.01992,
+      "kind": "telemetry",
+      "source_mono": 4090730.112677764,
+      "source_wall": 1793369243.0039268,
+      "step": 1500
+    },
+    {
+      "at": 1793369243.063834,
+      "kind": "telemetry",
+      "source_mono": 4090730.159543874,
+      "source_wall": 1793369243.0507927,
+      "step": 1505
+    },
+    {
+      "at": 1793369243.1530085,
+      "kind": "telemetry",
+      "source_mono": 4090730.221428507,
+      "source_wall": 1793369243.1126776,
+      "step": 1510
+    },
+    {
+      "at": 1793369243.1845682,
+      "kind": "telemetry",
+      "source_mono": 4090730.261756763,
+      "source_wall": 1793369243.153006,
+      "step": 1515
+    },
+    {
+      "at": 1793369243.246346,
+      "kind": "telemetry",
+      "source_mono": 4090730.315487618,
+      "source_wall": 1793369243.2067363,
+      "step": 1520
+    },
+    {
+      "at": 1793369243.2756996,
+      "kind": "telemetry",
+      "source_mono": 4090730.368274982,
+      "source_wall": 1793369243.2595239,
+      "step": 1525
+    },
+    {
+      "at": 1793369243.3919728,
+      "kind": "telemetry",
+      "source_mono": 4090730.412338067,
+      "source_wall": 1793369243.3035874,
+      "step": 1530
+    },
+    {
+      "at": 1793369243.3922799,
+      "kind": "telemetry",
+      "source_mono": 4090730.465769994,
+      "source_wall": 1793369243.3570192,
+      "step": 1535
+    },
+    {
+      "at": 1793369243.4325957,
+      "kind": "telemetry",
+      "source_mono": 4090730.510991919,
+      "source_wall": 1793369243.4022412,
+      "step": 1540
+    },
+    {
+      "at": 1793369243.5158498,
+      "kind": "telemetry",
+      "source_mono": 4090730.586801944,
+      "source_wall": 1793369243.4780505,
+      "step": 1545
+    },
+    {
+      "at": 1793369243.6095955,
+      "kind": "telemetry",
+      "source_mono": 4090730.644464047,
+      "source_wall": 1793369243.535713,
+      "step": 1550
+    },
+    {
+      "at": 1793369243.624847,
+      "kind": "telemetry",
+      "source_mono": 4090730.690734667,
+      "source_wall": 1793369243.5819836,
+      "step": 1555
+    },
+    {
+      "at": 1793369243.6630177,
+      "kind": "telemetry",
+      "source_mono": 4090730.737159155,
+      "source_wall": 1793369243.6284087,
+      "step": 1560
+    },
+    {
+      "at": 1793369243.7003574,
+      "kind": "telemetry",
+      "source_mono": 4090730.778515073,
+      "source_wall": 1793369243.6697643,
+      "step": 1565
+    },
+    {
+      "at": 1793369243.7415373,
+      "kind": "telemetry",
+      "source_mono": 4090730.817647246,
+      "source_wall": 1793369243.7088964,
+      "step": 1570
+    },
+    {
+      "at": 1793369243.7889166,
+      "kind": "telemetry",
+      "source_mono": 4090730.861075517,
+      "source_wall": 1793369243.7523246,
+      "step": 1575
+    },
+    {
+      "at": 1793369243.8457384,
+      "kind": "telemetry",
+      "source_mono": 4090730.911526056,
+      "source_wall": 1793369243.8027751,
+      "step": 1580
+    },
+    {
+      "at": 1793369243.891159,
+      "kind": "telemetry",
+      "source_mono": 4090730.96466272,
+      "source_wall": 1793369243.855912,
+      "step": 1585
+    },
+    {
+      "at": 1793369243.936862,
+      "kind": "telemetry",
+      "source_mono": 4090731.007767845,
+      "source_wall": 1793369243.8990169,
+      "step": 1590
+    },
+    {
+      "at": 1793369243.9620104,
+      "kind": "telemetry",
+      "source_mono": 4090731.059866868,
+      "source_wall": 1793369243.951116,
+      "step": 1595
+    },
+    {
+      "at": 1793369244.0448668,
+      "kind": "telemetry",
+      "source_mono": 4090731.109061897,
+      "source_wall": 1793369244.0003111,
+      "step": 1600
+    },
+    {
+      "at": 1793369244.1483965,
+      "kind": "telemetry",
+      "source_mono": 4090731.158402006,
+      "source_wall": 1793369244.0496507,
+      "step": 1605
+    },
+    {
+      "at": 1793369244.1486902,
+      "kind": "telemetry",
+      "source_mono": 4090731.210294181,
+      "source_wall": 1793369244.1015432,
+      "step": 1610
+    },
+    {
+      "at": 1793369244.214527,
+      "kind": "telemetry",
+      "source_mono": 4090731.262448347,
+      "source_wall": 1793369244.1536975,
+      "step": 1615
+    },
+    {
+      "at": 1793369244.2439284,
+      "kind": "telemetry",
+      "source_mono": 4090731.318352673,
+      "source_wall": 1793369244.2096016,
+      "step": 1620
+    },
+    {
+      "at": 1793369244.297013,
+      "kind": "telemetry",
+      "source_mono": 4090731.375843292,
+      "source_wall": 1793369244.2670922,
+      "step": 1625
+    },
+    {
+      "at": 1793369244.3738046,
+      "kind": "telemetry",
+      "source_mono": 4090731.426430281,
+      "source_wall": 1793369244.3176794,
+      "step": 1630
+    },
+    {
+      "at": 1793369244.4124217,
+      "kind": "telemetry",
+      "source_mono": 4090731.463457132,
+      "source_wall": 1793369244.3547065,
+      "step": 1635
+    },
+    {
+      "at": 1793369244.446268,
+      "kind": "telemetry",
+      "source_mono": 4090731.511728623,
+      "source_wall": 1793369244.4029777,
+      "step": 1640
+    },
+    {
+      "at": 1793369244.49919,
+      "kind": "telemetry",
+      "source_mono": 4090731.562283829,
+      "source_wall": 1793369244.453533,
+      "step": 1645
+    },
+    {
+      "at": 1793369244.5595746,
+      "kind": "telemetry",
+      "source_mono": 4090731.612141398,
+      "source_wall": 1793369244.5033906,
+      "step": 1650
+    },
+    {
+      "at": 1793369244.6092403,
+      "kind": "telemetry",
+      "source_mono": 4090731.660941618,
+      "source_wall": 1793369244.5521908,
+      "step": 1655
+    },
+    {
+      "at": 1793369244.685041,
+      "kind": "telemetry",
+      "source_mono": 4090731.716597862,
+      "source_wall": 1793369244.6078465,
+      "step": 1660
+    },
+    {
+      "at": 1793369244.714874,
+      "kind": "telemetry",
+      "source_mono": 4090731.771359895,
+      "source_wall": 1793369244.662609,
+      "step": 1665
+    },
+    {
+      "at": 1793369244.8526323,
+      "kind": "telemetry",
+      "source_mono": 4090731.818967693,
+      "source_wall": 1793369244.710217,
+      "step": 1670
+    },
+    {
+      "at": 1793369244.8630679,
+      "kind": "telemetry",
+      "source_mono": 4090731.872921923,
+      "source_wall": 1793369244.7641711,
+      "step": 1675
+    },
+    {
+      "at": 1793369244.8633428,
+      "kind": "telemetry",
+      "source_mono": 4090731.912948666,
+      "source_wall": 1793369244.8041978,
+      "step": 1680
+    },
+    {
+      "at": 1793369244.9401355,
+      "kind": "telemetry",
+      "source_mono": 4090731.957021613,
+      "source_wall": 1793369244.848271,
+      "step": 1685
+    },
+    {
+      "at": 1793369244.9608803,
+      "kind": "telemetry",
+      "source_mono": 4090732.031129799,
+      "source_wall": 1793369244.9223788,
+      "step": 1690
+    },
+    {
+      "at": 1793369245.0205321,
+      "kind": "telemetry",
+      "source_mono": 4090732.074677945,
+      "source_wall": 1793369244.9659271,
+      "step": 1695
+    },
+    {
+      "at": 1793369245.04221,
+      "kind": "telemetry",
+      "source_mono": 4090732.108657236,
+      "source_wall": 1793369244.9999063,
+      "step": 1700
+    },
+    {
+      "at": 1793369245.0902057,
+      "kind": "telemetry",
+      "source_mono": 4090732.159531626,
+      "source_wall": 1793369245.0507808,
+      "step": 1705
+    },
+    {
+      "at": 1793369245.138671,
+      "kind": "telemetry",
+      "source_mono": 4090732.208671616,
+      "source_wall": 1793369245.0999207,
+      "step": 1710
+    },
+    {
+      "at": 1793369245.179971,
+      "kind": "telemetry",
+      "source_mono": 4090732.261257922,
+      "source_wall": 1793369245.152507,
+      "step": 1715
+    },
+    {
+      "at": 1793369245.2653666,
+      "kind": "telemetry",
+      "source_mono": 4090732.312842335,
+      "source_wall": 1793369245.2040913,
+      "step": 1720
+    },
+    {
+      "at": 1793369245.2859452,
+      "kind": "telemetry",
+      "source_mono": 4090732.359632553,
+      "source_wall": 1793369245.250882,
+      "step": 1725
+    },
+    {
+      "at": 1793369245.352716,
+      "kind": "telemetry",
+      "source_mono": 4090732.415897147,
+      "source_wall": 1793369245.3071458,
+      "step": 1730
+    },
+    {
+      "at": 1793369245.3591936,
+      "kind": "telemetry",
+      "source_mono": 4090732.459718499,
+      "source_wall": 1793369245.3509676,
+      "step": 1735
+    },
+    {
+      "at": 1793369245.4291658,
+      "kind": "telemetry",
+      "source_mono": 4090732.511894726,
+      "source_wall": 1793369245.4031434,
+      "step": 1740
+    },
+    {
+      "at": 1793369245.459457,
+      "kind": "telemetry",
+      "source_mono": 4090732.56473357,
+      "source_wall": 1793369245.455983,
+      "step": 1745
+    },
+    {
+      "at": 1793369245.5359945,
+      "kind": "telemetry",
+      "source_mono": 4090732.620285852,
+      "source_wall": 1793369245.511535,
+      "step": 1750
+    },
+    {
+      "at": 1793369245.6524189,
+      "kind": "telemetry",
+      "source_mono": 4090732.702935851,
+      "source_wall": 1793369245.5941846,
+      "step": 1755
+    },
+    {
+      "at": 1793369245.7249632,
+      "kind": "telemetry",
+      "source_mono": 4090732.760729797,
+      "source_wall": 1793369245.651979,
+      "step": 1760
+    },
+    {
+      "at": 1793369245.8058655,
+      "kind": "telemetry",
+      "source_mono": 4090732.809996137,
+      "source_wall": 1793369245.7012455,
+      "step": 1765
+    },
+    {
+      "at": 1793369245.8061218,
+      "kind": "telemetry",
+      "source_mono": 4090732.852750853,
+      "source_wall": 1793369245.744,
+      "step": 1770
+    },
+    {
+      "at": 1793369245.8779771,
+      "kind": "telemetry",
+      "source_mono": 4090732.895580488,
+      "source_wall": 1793369245.7868295,
+      "step": 1775
+    },
+    {
+      "at": 1793369245.90804,
+      "kind": "telemetry",
+      "source_mono": 4090732.941644467,
+      "source_wall": 1793369245.8328936,
+      "step": 1780
+    },
+    {
+      "at": 1793369245.9344232,
+      "kind": "telemetry",
+      "source_mono": 4090732.986278678,
+      "source_wall": 1793369245.8775277,
+      "step": 1785
+    },
+    {
+      "at": 1793369245.9691281,
+      "kind": "telemetry",
+      "source_mono": 4090733.019952419,
+      "source_wall": 1793369245.9112017,
+      "step": 1790
+    },
+    {
+      "at": 1793369245.9979148,
+      "kind": "telemetry",
+      "source_mono": 4090733.06006754,
+      "source_wall": 1793369245.9513168,
+      "step": 1795
+    },
+    {
+      "at": 1793369246.062159,
+      "kind": "telemetry",
+      "source_mono": 4090733.115430504,
+      "source_wall": 1793369246.0066795,
+      "step": 1800
+    },
+    {
+      "at": 1793369246.1028256,
+      "kind": "telemetry",
+      "source_mono": 4090733.168629744,
+      "source_wall": 1793369246.0598788,
+      "step": 1805
+    },
+    {
+      "at": 1793369246.1460042,
+      "kind": "telemetry",
+      "source_mono": 4090733.212981776,
+      "source_wall": 1793369246.1042309,
+      "step": 1810
+    },
+    {
+      "at": 1793369246.1799443,
+      "kind": "telemetry",
+      "source_mono": 4090733.260386683,
+      "source_wall": 1793369246.1516356,
+      "step": 1815
+    },
+    {
+      "at": 1793369246.2392893,
+      "kind": "telemetry",
+      "source_mono": 4090733.318944848,
+      "source_wall": 1793369246.2101939,
+      "step": 1820
+    },
+    {
+      "at": 1793369246.3101854,
+      "kind": "telemetry",
+      "source_mono": 4090733.371306465,
+      "source_wall": 1793369246.2625556,
+      "step": 1825
+    },
+    {
+      "at": 1793369246.3368535,
+      "kind": "telemetry",
+      "source_mono": 4090733.413215586,
+      "source_wall": 1793369246.3044643,
+      "step": 1830
+    },
+    {
+      "at": 1793369246.414283,
+      "kind": "telemetry",
+      "source_mono": 4090733.471967057,
+      "source_wall": 1793369246.3632162,
+      "step": 1835
+    },
+    {
+      "at": 1793369246.4300919,
+      "kind": "telemetry",
+      "source_mono": 4090733.520763173,
+      "source_wall": 1793369246.4120123,
+      "step": 1840
+    },
+    {
+      "at": 1793369246.4753985,
+      "kind": "telemetry",
+      "source_mono": 4090733.562233116,
+      "source_wall": 1793369246.4534824,
+      "step": 1845
+    },
+    {
+      "at": 1793369246.5267684,
+      "kind": "telemetry",
+      "source_mono": 4090733.609553792,
+      "source_wall": 1793369246.500803,
+      "step": 1850
+    },
+    {
+      "at": 1793369246.5817554,
+      "kind": "telemetry",
+      "source_mono": 4090733.662209136,
+      "source_wall": 1793369246.5534582,
+      "step": 1855
+    },
+    {
+      "at": 1793369246.6254895,
+      "kind": "telemetry",
+      "source_mono": 4090733.709720281,
+      "source_wall": 1793369246.6009696,
+      "step": 1860
+    },
+    {
+      "at": 1793369246.6701078,
+      "kind": "telemetry",
+      "source_mono": 4090733.75931998,
+      "source_wall": 1793369246.650569,
+      "step": 1865
+    },
+    {
+      "at": 1793369246.7050655,
+      "kind": "telemetry",
+      "source_mono": 4090733.808439794,
+      "source_wall": 1793369246.699689,
+      "step": 1870
+    },
+    {
+      "at": 1793369246.7714932,
+      "kind": "telemetry",
+      "source_mono": 4090733.865289586,
+      "source_wall": 1793369246.7565386,
+      "step": 1875
+    },
+    {
+      "at": 1793369246.8159382,
+      "kind": "telemetry",
+      "source_mono": 4090733.912386943,
+      "source_wall": 1793369246.8036356,
+      "step": 1880
+    },
+    {
+      "at": 1793369246.8566926,
+      "kind": "telemetry",
+      "source_mono": 4090733.957026532,
+      "source_wall": 1793369246.8482757,
+      "step": 1885
+    },
+    {
+      "at": 1793369246.911467,
+      "kind": "telemetry",
+      "source_mono": 4090734.007848087,
+      "source_wall": 1793369246.8990974,
+      "step": 1890
+    },
+    {
+      "at": 1793369246.959391,
+      "kind": "telemetry",
+      "source_mono": 4090734.05968652,
+      "source_wall": 1793369246.9509356,
+      "step": 1895
+    },
+    {
+      "at": 1793369247.015945,
+      "kind": "telemetry",
+      "source_mono": 4090734.111977788,
+      "source_wall": 1793369247.003227,
+      "step": 1900
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "complete": true,
+  "states": {
+    "sim": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-31T06:02:36.531983805Z",
+      "FinishedAt": "2026-10-31T06:04:55.897361247Z"
+    },
+    "pilot": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-31T06:02:36.534286812Z",
+      "FinishedAt": "2026-10-31T06:04:53.367941242Z"
+    },
+    "ui": {
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-31T06:02:36.5299121Z",
+      "FinishedAt": "2026-10-31T06:04:18.562998582Z"
+    }
+  },
+  "stack_sampler": {
+    "samples": 1152,
+    "error": ""
+  },
+  "stack_bytes": 7374549,
+  "fatal_bytes": 0,
+  "preservation": {
+    "before": 60,
+    "after": 149,
+    "missing": [],
+    "changed": [],
+    "prelaunch_before": 145,
+    "prelaunch_missing": [],
+    "prelaunch_changed": []
+  }
+}

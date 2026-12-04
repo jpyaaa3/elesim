@@ -1,0 +1,25 @@
+time="2026-11-01T19:37:23+09:00" level=warning msg="No services to build"
+time="2026-11-01T19:37:23+09:00" level=warning msg="Found orphan containers ([elesim-merry-scan-cycle-setup-1793529079878928964 elesim-merry-scan-cycle-setup-1793528166632865896 elesim-merry-test-sim elesim-merry-test-pilot elesim-merry-scan-cycle-setup-1793447824812234284 elesim-merry-scan-cycle-setup-1793447331970200341 elesim-merry-scan-cycle-setup-1793446578456709488 elesim-merry-scan-cycle-setup-1793444641076189684 elesim-merry-scan-cycle-setup-1793442626727409442 elesim-merry-scan-cycle-setup-1793442325008389662 elesim-merry-scan-cycle-setup-1793441278909053059 elesim-merry-scan-cycle-setup-1793426425364361060 elesim-merry-scan-cycle-setup-1793424196629136768 elesim-merry-scan-cycle-setup-1793422627164980516 elesim-merry-scan-cycle-setup-1793370818945702788 elesim-merry-scan-cycle-setup-1793369713393671521 elesim-merry-scan-cycle-setup-1793368943733168841 elesim-merry-scan-cycle-setup-1793367041791802146 elesim-merry-scan-cycle-setup-1793365834637344046 elesim-merry-scan-cycle-setup elesim-merry-genesis145-scene-speed-f1-gpu elesim-merry-genesis145-scene-speed-f1-tests elesim-merry-genesis145-scene-speed-o1-gpu2 elesim-merry-genesis145-scene-speed-o1-gpu1 elesim-merry-genesis145-scene-speed-o1-tests elesim-merry-genesis145-scene-speed-p1-gpu elesim-merry-genesis145-live-scene-v7-gpu elesim-merry-genesis145-live-scene-v7-tests elesim-merry-genesis145-live-scene-v6-gpu elesim-merry-genesis145-live-scene-v6-tests elesim-merry-genesis145-live-scene-v5-gpu elesim-merry-genesis145-live-scene-v3-gpu elesim-merry-genesis145-live-scene-v3-dds elesim-merry-genesis145-live-scene-v2-dds elesim-merry-genesis145-live-scene-v2-tests elesim-merry-genesis145-live-scene-v1-tests elesim-merry-genesis145-objgpu2-inprocess elesim-merry-genesis145-objgpu2-medium-obj-repeat elesim-merry-genesis145-objgpu2-medium-obj-first elesim-merry-genesis145-objgpu2-small-obj-repeat elesim-merry-genesis145-objgpu2-small-obj-first elesim-merry-genesis145-objgpu2-baseline elesim-merry-genesis145-profile145 elesim-merry-genesis145-final-141-cold elesim-merry-genesis145-final-145-warm elesim-merry-genesis145-final-145-cold3 elesim-merry-genesis145-final-145-cold2 elesim-merry-genesis145-final-145-cold1 elesim-merry-genesis145-image-141-cold elesim-merry-genesis145-image-sim-tests elesim-merry-genesis145-image-versions elesim-merry-genesis145-publish-92eb0cd elesim-merry-genesis145-fk-system elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6 elesim-merry-readiness-sim elesim-merry-readiness-pilot]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-11-01T19:37:23+09:00" level=warning msg="No services to build"
+ Container elesim-merry-scan-cycle-setup-1793529442962952831 Creating 
+ Container elesim-merry-scan-cycle-setup-1793529442962952831 Created 
+
+Container installation plan
+  [Host] Existing Python/APT environment is unchanged
+  [Compose] direct-host project: /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/compose.yaml
+  [pilot] Isolated image context: /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/build/pilot (falls back to /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/.runtime-build/pilot if unwritable)
+  [sim] Isolated image context: /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/build/sim (falls back to /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/.runtime-build/sim if unwritable)
+  [ui] Isolated image context: /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/build/ui (falls back to /home/hckang/ws/elesim-scan-cycle-20261030/install/containers/.runtime-build/ui if unwritable)
+  [Tools] Dedicated elesim-setup/elesim-net tools image
+  [Commands] Compose execution wrappers: /home/hckang/ws/elesim-scan-cycle-20261030/install/bin
+  [Next] Configure hosts and roles: /home/hckang/ws/elesim-scan-cycle-20261030/install/bin/elesim-connections
+
+[1/6] Preparing installation directory and runtime data
+[2/6] Creating role image contexts
+[3/6] Creating installation and diagnostic tools context
+[4/6] Creating Compose configuration
+[5/6] Creating runtime commands
+[6/6] Saving installation state and uninstall ownership
+[Complete] Installation state: /home/hckang/ws/elesim-scan-cycle-20261030/install/install-state.json
+[Complete] Uninstall ownership: /home/hckang/ws/elesim-scan-cycle-20261030/install/install-ownership.json
+[Next] Register a release instance, then run by system: /home/hckang/ws/elesim-scan-cycle-20261030/install/bin/elesim-instance <system> <up|down|logs|status|remove>

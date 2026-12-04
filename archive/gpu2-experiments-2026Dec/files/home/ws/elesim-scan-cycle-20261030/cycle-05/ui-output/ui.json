@@ -1,0 +1,80 @@
+{
+  "complete": false,
+  "stage": "multi-view scan",
+  "started": 1793369190.2809505,
+  "scope": "installed UI backend; real DDS and decoded WebRTC; no native window automation",
+  "sibling_imports_absent": true,
+  "timeline": [
+    {
+      "event": "discovery and initial build",
+      "time": 1793369231.5751512
+    },
+    {
+      "event": "steady simulation feedback",
+      "time": 1793369232.6331463
+    },
+    {
+      "event": "torque_on",
+      "time": 1793369232.6776874
+    },
+    {
+      "event": "Sim torque feedback",
+      "time": 1793369232.8017845
+    },
+    {
+      "event": "send_claw_command",
+      "time": 1793369232.8207312
+    },
+    {
+      "event": "scan prerequisites",
+      "time": 1793369232.8217416
+    },
+    {
+      "event": "start_object_scan",
+      "time": 1793369232.8446171
+    },
+    {
+      "event": "multi-view scan",
+      "time": 1793369247.307323
+    }
+  ],
+  "before": {
+    "observer": {
+      "file": "before-scan-observer.png",
+      "version": 6,
+      "width": 1280,
+      "height": 720
+    },
+    "hand_eye_preview": {
+      "file": "before-scan-hand_eye_preview.png",
+      "version": 4,
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "host_before_scan": {
+    "connected": true,
+    "torque_enabled": true,
+    "claw_closed": false,
+    "rx_age_s": 0.014531669206917286,
+    "sim_step_count": 470,
+    "sim_realtime_factor": 0.9901931786012798,
+    "reply_ok": true,
+    "reply_reason": "torque_on"
+  },
+  "scan": {
+    "active": false,
+    "blocked_reason": "",
+    "can_start": true,
+    "geometry_complete_claimed": false,
+    "job_id": "b51372cecc324f63a281a5c5b7c48d2b",
+    "phase": "failed",
+    "reason": "invalid sensor identity, sequence, timestamp or scale",
+    "stage": "capturing",
+    "view": 0,
+    "views": 3
+  },
+  "error": "{'active': False, 'blocked_reason': '', 'can_start': True, 'geometry_complete_claimed': False, 'job_id': 'b51372cecc324f63a281a5c5b7c48d2b', 'phase': 'failed', 'reason': 'invalid sensor identity, sequence, timestamp or scale', 'stage': 'capturing', 'view': 0, 'views': 3}",
+  "traceback": "Traceback (most recent call last):\n  File \"/probe/run.py\", line 135, in main\n    assert status['phase'] == 'completed', status\nAssertionError: {'active': False, 'blocked_reason': '', 'can_start': True, 'geometry_complete_claimed': False, 'job_id': 'b51372cecc324f63a281a5c5b7c48d2b', 'phase': 'failed', 'reason': 'invalid sensor identity, sequence, timestamp or scale', 'stage': 'capturing', 'view': 0, 'views': 3}\n",
+  "finished": 1793369247.309039
+}

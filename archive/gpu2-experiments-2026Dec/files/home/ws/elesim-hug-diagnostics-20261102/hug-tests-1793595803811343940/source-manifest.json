@@ -1,0 +1,7 @@
+{
+  "payload/runtime/docker/pilot/app/elesim_pilot/pick/hug_reference.py": "3d414cf9758ad423e266a930973ae063b134ba00be41f6234083cf51fba421be",
+  "reference/hug.py": "a434bfeefc8441de54a78f522c4fd385a46871cb3dbd422a2a4852abb17706e1",
+  "workbench/research/analysis/hug_diagnostics.py": "32710f52c4adb84a0105ea834a0d6e0b8341f6df2dd733a761a25efe51519b3d",
+  "workbench/research/support/hug_study_run.py": "2168007294140bed64ba72d1cc7757ad5a5fc69793c8eadb5386e874c8622d97",
+  "workbench/tests/research/analysis/test_hug_diagnostics.py": "4d24b9901dc38abac5a8ac0f5a3569c8b03df68eb70a080e65f880efbc3dc64c"
+}

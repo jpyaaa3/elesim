@@ -1,0 +1,22 @@
+Metadata-Version: 2.4
+Name: elesim-sim
+Version: 0.3.0
+Requires-Python: >=3.10
+Requires-Dist: elesim-protocol==0.3.0
+Requires-Dist: numpy<2,>=1.26
+Requires-Dist: opencv-python<4.12,>=4.11
+Requires-Dist: scipy>=1.11
+Requires-Dist: PyYAML<7,>=6
+Requires-Dist: genesis-world==1.4.5
+Requires-Dist: aiortc<2,>=1.9
+Requires-Dist: av<16,>=12
+Provides-Extra: mpc
+Requires-Dist: casadi>=3.6; extra == "mpc"
+Requires-Dist: pin>=3.0; extra == "mpc"
+Provides-Extra: rl
+Requires-Dist: tensordict==0.14.2; extra == "rl"
+Requires-Dist: rsl-rl-lib==5.4.0; extra == "rl"
+Requires-Dist: tensorboard==2.21.0; extra == "rl"
+Provides-Extra: test
+Requires-Dist: pytest<9,>=8; extra == "test"
+Requires-Dist: tensordict==0.14.2; extra == "test"

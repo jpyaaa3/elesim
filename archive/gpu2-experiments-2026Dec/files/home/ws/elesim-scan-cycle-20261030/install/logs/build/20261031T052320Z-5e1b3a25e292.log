@@ -1,0 +1,424 @@
+ Image elesim/ui:sandy-robin Building 
+ Image elesim/tools:sandy-crane Building 
+ Image elesim/pilot:sandy-panther Building 
+ Image elesim/sim:sandy-panda Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 3.46kB done
+#1 DONE 0.0s
+
+#2 [ui internal] load build definition from Dockerfile
+#2 transferring dockerfile: 9.56kB done
+#2 DONE 0.0s
+
+#3 [sim internal] load build definition from Dockerfile
+#3 transferring dockerfile: 9.56kB done
+#3 DONE 0.0s
+
+#4 [pilot internal] load build definition from Dockerfile
+#4 transferring dockerfile: 9.56kB done
+#4 DONE 0.0s
+
+#5 [tools internal] load build definition from Dockerfile
+#5 transferring dockerfile: 1.95kB done
+#5 DONE 0.0s
+
+#6 [tools] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#6 DONE 1.3s
+
+#7 [pilot] docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#7 CACHED
+
+#8 [pilot internal] load metadata for docker.io/library/ros:humble-ros-base-jammy
+#8 DONE 1.2s
+
+#9 [pilot internal] load .dockerignore
+#9 transferring context: 2B done
+#9 DONE 0.0s
+
+#10 [ui internal] load .dockerignore
+#10 transferring context: 2B done
+#10 DONE 0.0s
+
+#11 [sim internal] load .dockerignore
+#11 transferring context: 2B done
+#11 DONE 0.0s
+
+#12 [ui stage-0  1/27] FROM docker.io/library/ros:humble-ros-base-jammy@sha256:d9bcf2e6f72df127fdee07048c2e87b1b4b9a59a74af0592f4489fc2844aa855
+#12 DONE 0.0s
+
+#13 [sim internal] load build context
+#13 transferring context: 1.62MB 0.1s done
+#13 DONE 0.1s
+
+#14 [pilot internal] load build context
+#14 transferring context: 1.75MB 0.1s done
+#14 DONE 0.1s
+
+#15 [ui internal] load build context
+#15 ...
+
+#16 [pilot stage-0 23/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install --no-deps /tmp/elesim/protocol /tmp/elesim/app &&     python -m pip check &&     rm -rf /tmp/elesim
+#16 CACHED
+
+#17 [pilot stage-0 25/27] COPY entrypoint /usr/local/bin/elesim-entrypoint
+#17 CACHED
+
+#18 [pilot stage-0 19/27] COPY interfaces/elesim_interfaces/ /tmp/elesim/ros_ws/src/elesim_interfaces/
+#18 CACHED
+
+#19 [pilot stage-0 15/27] COPY install_go2_pympc.sh /tmp/elesim/install_go2_pympc.sh
+#19 CACHED
+
+#20 [pilot stage-0  5/27] RUN set -eu; if [ "pilot" = sim ]; then       git clone --depth 1 --branch "3.7.2"         https://github.com/casadi/casadi.git /tmp/casadi;       test "$(git -C /tmp/casadi rev-parse HEAD)" = "f959d3175a444d763e4eda4aece48f4c5f4a6f90";       cmake -S /tmp/casadi -B /tmp/casadi-build         -DCMAKE_BUILD_TYPE=Release         -DCMAKE_INSTALL_PREFIX=/opt/openrobots         -DPYTHON_PREFIX=/opt/openrobots/lib/python3.10/site-packages         -DWITH_PYTHON=ON         -DWITH_PYTHON3=ON         -DWITH_OSQP=ON         -DWITH_BUILD_OSQP=ON         -DBUILD_OSQP_VERSION="v0.6.3"         -DWITH_EXAMPLES=OFF         -DWITH_DOC=OFF;       cmake --build /tmp/casadi-build --parallel "4";       cmake --install /tmp/casadi-build;       ldconfig;       python -c 'import casadi as ca; assert ca.__version__ == "3.7.2", ca.__version__; assert ca.has_conic("osqp"), ca.CasadiMeta_plugins()';       rm -rf /tmp/casadi /tmp/casadi-build;     fi
+#20 CACHED
+
+#21 [pilot stage-0 14/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked     if [ "pilot" = sim ] && [ "cuda" != cpu ]; then       python -m pip install -c /opt/elesim/requirements.lock         'jax[cuda12]==0.4.38' 'jax-cuda12-plugin==0.4.38' 'jax-cuda12-pjrt==0.4.38';     fi
+#21 CACHED
+
+#22 [pilot stage-0 17/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked     if [ "pilot" = sim ] && [ "1" = 1 ]; then       sh /tmp/elesim/install_go2_pympc.sh         /opt/elesim/requirements.lock /tmp/elesim/generate_go2_pympc.py;     fi
+#22 CACHED
+
+#23 [pilot stage-0 11/27] COPY install_curobo.sh patch_curobo.py /tmp/elesim/
+#23 CACHED
+
+#24 [pilot stage-0 24/27] RUN if [ "pilot" = sim ]; then       mkdir -p /usr/share/glvnd/egl_vendor.d &&       printf '%s\n' '{"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_nvidia.so.0"}}'         > /usr/share/glvnd/egl_vendor.d/10_nvidia.json;     fi
+#24 CACHED
+
+#25 [pilot stage-0  4/27] RUN set -eu; if [ "pilot" = sim ]; then       test "$(dpkg --print-architecture)" = amd64 || {         echo "sim container currently supports amd64 only" >&2; exit 2;       };       echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/robotpkg.asc] http://robotpkg.openrobots.org/packages/debian/pub jammy robotpkg"         > /etc/apt/sources.list.d/robotpkg.list;       apt-get update;       apt-get install -y --no-install-recommends robotpkg-py310-pinocchio;       rm -rf /var/lib/apt/lists/*;     fi
+#25 CACHED
+
+#26 [pilot stage-0 20/27] RUN . /opt/ros/humble/setup.sh &&     colcon --log-base /tmp/elesim/ros_ws/log build       --base-paths /tmp/elesim/ros_ws/src/elesim_interfaces       --build-base /tmp/elesim/ros_ws/build       --install-base /opt/elesim/ros/install &&     rm -rf /tmp/elesim/ros_ws/build /tmp/elesim/ros_ws/log
+#26 CACHED
+
+#27 [pilot stage-0 26/27] RUN chmod 0755 /usr/local/bin/elesim-entrypoint
+#27 CACHED
+
+#28 [pilot stage-0 13/27] RUN --mount=type=cache,target=/var/cache/apt,sharing=locked if [ "generic" = jetson-cu126 ]; then       apt-get -o Acquire::Retries=5 update &&       apt-get -o Acquire::Retries=5 install -y --no-install-recommends libnuma1 libatomic1 &&       rm -rf /var/lib/apt/lists/* &&       python -m pip check &&       python -c 'import numpy as np, torch, torchvision; assert torch.__version__ == "2.11.0"; assert torch.version.cuda == "12.6"; assert torchvision.__version__ == "0.26.0"; assert torch.ops.torchvision._cuda_version() == 12060; torch.from_numpy(np.zeros(1, dtype=np.float32)); assert torchvision.ops.nms(torch.tensor([[0., 0., 1., 1.]]), torch.tensor([1.]), 0.5).tolist() == [0]; assert torchvision.io.encode_jpeg(torch.zeros((3, 8, 8), dtype=torch.uint8)).numel() > 0';     fi
+#28 CACHED
+
+#29 [pilot stage-0 18/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked if [ "pilot" = sim ] && [ "1" = 1 ]; then       python -m pip install -c /opt/elesim/requirements.lock         "git+https://github.com/elijah-waichong-chan/go2-convex-mpc.git@1c63c6a762779887ab0431fd60db681dede6cb32";     fi &&     if [ "pilot" = sim ]; then       python -m pip install "setuptools>=68,<80" &&       python -c 'import importlib.metadata as m; import numpy as np, cv2, torch, pinocchio, genesis; assert np.__version__ == "1.26.4"; assert m.version("genesis-world") == "1.4.5"; assert m.version("quadrants") == "1.3.3"; assert cv2.__version__ == "4.11.0"; torch.from_numpy(np.zeros(1, dtype=np.float32))';     fi
+#29 CACHED
+
+#30 [pilot stage-0 12/27] RUN --mount=type=cache,target=/var/cache/apt,sharing=locked     --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked     if [ "generic" = jetson-cu126 ]; then       apt-get -o Acquire::Retries=5 update &&       apt-get -o Acquire::Retries=5 install -y --no-install-recommends         cuda-nvcc-12-6=12.6.68-1 cuda-libraries-dev-12-6=12.6.11-1 &&       /bin/sh /tmp/elesim/install_curobo.sh &&       rm -rf /var/lib/apt/lists/*;     fi
+#30 CACHED
+
+#31 [pilot stage-0  9/27] COPY requirements.lock /opt/elesim/requirements.lock
+#31 CACHED
+
+#32 [pilot stage-0 10/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install -r /opt/elesim/requirements.lock
+#32 CACHED
+
+#33 [pilot stage-0 22/27] COPY app/ /tmp/elesim/app/
+#33 CACHED
+
+#34 [pilot stage-0 21/27] COPY protocol/ /tmp/elesim/protocol/
+#34 CACHED
+
+#35 [pilot stage-0  3/27] COPY robotpkg.asc /etc/apt/keyrings/robotpkg.asc
+#35 CACHED
+
+#36 [pilot stage-0  6/27] COPY install_jetson_cuda.sh /tmp/elesim/install_jetson_cuda.sh
+#36 CACHED
+
+#37 [pilot stage-0 16/27] COPY generate_go2_pympc.py /tmp/elesim/generate_go2_pympc.py
+#37 CACHED
+
+#38 [pilot stage-0  7/27] RUN --mount=type=cache,target=/var/cache/apt,sharing=locked set -eu;     case "generic" in       generic) ;;       jetson-cu126)         test "pilot" = pilot; test "amd64" = arm64; test "cuda" = cuda;         sh /tmp/elesim/install_jetson_cuda.sh ;;       *) echo "unsupported Pilot Torch stack: generic" >&2; exit 2 ;;     esac
+#38 CACHED
+
+#39 [pilot stage-0  8/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install --upgrade "pip<26" "setuptools>=68,<80" wheel &&     if { [ "pilot" = pilot ] || [ "pilot" = sim ]; } && [ "generic" = generic ]; then       if [ "cuda" = cpu ]; then         torch_index="https://download.pytorch.org/whl/cpu";         torch_version="2.12.1+cpu";       else         torch_index="https://pypi.org/simple";         torch_version="2.12.1";       fi;       if [ "pilot" = pilot ]; then         python -m pip install --index-url "$torch_index"           "torch==$torch_version" "torchvision==0.27.1";       else         python -m pip install --index-url "$torch_index"           "torch==$torch_version";       fi;     fi
+#39 CACHED
+
+#40 [pilot stage-0  2/27] RUN set -eux;     packages="ca-certificates python3-colcon-common-extensions python3-pip python3-venv python-is-python3 ros-humble-rmw-cyclonedds-cpp ros-humble-rosidl-default-generators ros-humble-sros2";     case "pilot" in       pilot) packages="$packages libgl1 libglib2.0-0 libgomp1 curl xz-utils git build-essential python3-dev" ;;       ui) packages="$packages libgl1 libgl1-mesa-dri libglx-mesa0 libglu1-mesa libglfw3 libx11-6 libxcursor1 libxi6 libxinerama1 libxrandr2 libxxf86vm1 libfontconfig1" ;;       sim) packages="$packages build-essential cmake curl git python3-dev swig python3-pip python-is-python3 libgl1 libegl1 libglx-mesa0 libosmesa6 libglfw3 libglib2.0-0 libx11-6 libxext6 libxrender1" ;;       *) echo "unsupported role: pilot" >&2; exit 2 ;;     esac;     apt-get update;     apt-get install -y --no-install-recommends $packages;     rm -rf /var/lib/apt/lists/*;     mkdir -p "/var/lib/elesim" /opt/elesim
+#40 CACHED
+
+#41 [pilot stage-0 27/27] WORKDIR /opt/elesim
+#41 CACHED
+
+#42 [sim stage-0  6/27] COPY install_jetson_cuda.sh /tmp/elesim/install_jetson_cuda.sh
+#42 CACHED
+
+#43 [sim stage-0  2/27] RUN set -eux;     packages="ca-certificates python3-colcon-common-extensions python3-pip python3-venv python-is-python3 ros-humble-rmw-cyclonedds-cpp ros-humble-rosidl-default-generators ros-humble-sros2";     case "sim" in       pilot) packages="$packages libgl1 libglib2.0-0 libgomp1 curl xz-utils git build-essential python3-dev" ;;       ui) packages="$packages libgl1 libgl1-mesa-dri libglx-mesa0 libglu1-mesa libglfw3 libx11-6 libxcursor1 libxi6 libxinerama1 libxrandr2 libxxf86vm1 libfontconfig1" ;;       sim) packages="$packages build-essential cmake curl git python3-dev swig python3-pip python-is-python3 libgl1 libegl1 libglx-mesa0 libosmesa6 libglfw3 libglib2.0-0 libx11-6 libxext6 libxrender1" ;;       *) echo "unsupported role: sim" >&2; exit 2 ;;     esac;     apt-get update;     apt-get install -y --no-install-recommends $packages;     rm -rf /var/lib/apt/lists/*;     mkdir -p "/var/lib/elesim" /opt/elesim
+#43 CACHED
+
+#44 [sim stage-0 14/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked     if [ "sim" = sim ] && [ "cuda" != cpu ]; then       python -m pip install -c /opt/elesim/requirements.lock         'jax[cuda12]==0.4.38' 'jax-cuda12-plugin==0.4.38' 'jax-cuda12-pjrt==0.4.38';     fi
+#44 CACHED
+
+#45 [sim stage-0 19/27] COPY interfaces/elesim_interfaces/ /tmp/elesim/ros_ws/src/elesim_interfaces/
+#45 CACHED
+
+#46 [sim stage-0 12/27] RUN --mount=type=cache,target=/var/cache/apt,sharing=locked     --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked     if [ "generic" = jetson-cu126 ]; then       apt-get -o Acquire::Retries=5 update &&       apt-get -o Acquire::Retries=5 install -y --no-install-recommends         cuda-nvcc-12-6=12.6.68-1 cuda-libraries-dev-12-6=12.6.11-1 &&       /bin/sh /tmp/elesim/install_curobo.sh &&       rm -rf /var/lib/apt/lists/*;     fi
+#46 CACHED
+
+#47 [sim stage-0  5/27] RUN set -eu; if [ "sim" = sim ]; then       git clone --depth 1 --branch "3.7.2"         https://github.com/casadi/casadi.git /tmp/casadi;       test "$(git -C /tmp/casadi rev-parse HEAD)" = "f959d3175a444d763e4eda4aece48f4c5f4a6f90";       cmake -S /tmp/casadi -B /tmp/casadi-build         -DCMAKE_BUILD_TYPE=Release         -DCMAKE_INSTALL_PREFIX=/opt/openrobots         -DPYTHON_PREFIX=/opt/openrobots/lib/python3.10/site-packages         -DWITH_PYTHON=ON         -DWITH_PYTHON3=ON         -DWITH_OSQP=ON         -DWITH_BUILD_OSQP=ON         -DBUILD_OSQP_VERSION="v0.6.3"         -DWITH_EXAMPLES=OFF         -DWITH_DOC=OFF;       cmake --build /tmp/casadi-build --parallel "4";       cmake --install /tmp/casadi-build;       ldconfig;       python -c 'import casadi as ca; assert ca.__version__ == "3.7.2", ca.__version__; assert ca.has_conic("osqp"), ca.CasadiMeta_plugins()';       rm -rf /tmp/casadi /tmp/casadi-build;     fi
+#47 CACHED
+
+#48 [sim stage-0 20/27] RUN . /opt/ros/humble/setup.sh &&     colcon --log-base /tmp/elesim/ros_ws/log build       --base-paths /tmp/elesim/ros_ws/src/elesim_interfaces       --build-base /tmp/elesim/ros_ws/build       --install-base /opt/elesim/ros/install &&     rm -rf /tmp/elesim/ros_ws/build /tmp/elesim/ros_ws/log
+#48 CACHED
+
+#49 [sim stage-0 11/27] COPY install_curobo.sh patch_curobo.py /tmp/elesim/
+#49 CACHED
+
+#50 [sim stage-0  9/27] COPY requirements.lock /opt/elesim/requirements.lock
+#50 CACHED
+
+#51 [sim stage-0 17/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked     if [ "sim" = sim ] && [ "1" = 1 ]; then       sh /tmp/elesim/install_go2_pympc.sh         /opt/elesim/requirements.lock /tmp/elesim/generate_go2_pympc.py;     fi
+#51 CACHED
+
+#52 [sim stage-0 10/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install -r /opt/elesim/requirements.lock
+#52 CACHED
+
+#53 [sim stage-0  3/27] COPY robotpkg.asc /etc/apt/keyrings/robotpkg.asc
+#53 CACHED
+
+#54 [sim stage-0  7/27] RUN --mount=type=cache,target=/var/cache/apt,sharing=locked set -eu;     case "generic" in       generic) ;;       jetson-cu126)         test "sim" = pilot; test "amd64" = arm64; test "cuda" = cuda;         sh /tmp/elesim/install_jetson_cuda.sh ;;       *) echo "unsupported Pilot Torch stack: generic" >&2; exit 2 ;;     esac
+#54 CACHED
+
+#55 [sim stage-0  8/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install --upgrade "pip<26" "setuptools>=68,<80" wheel &&     if { [ "sim" = pilot ] || [ "sim" = sim ]; } && [ "generic" = generic ]; then       if [ "cuda" = cpu ]; then         torch_index="https://download.pytorch.org/whl/cpu";         torch_version="2.12.1+cpu";       else         torch_index="https://pypi.org/simple";         torch_version="2.12.1";       fi;       if [ "sim" = pilot ]; then         python -m pip install --index-url "$torch_index"           "torch==$torch_version" "torchvision==0.27.1";       else         python -m pip install --index-url "$torch_index"           "torch==$torch_version";       fi;     fi
+#55 CACHED
+
+#56 [sim stage-0 18/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked if [ "sim" = sim ] && [ "1" = 1 ]; then       python -m pip install -c /opt/elesim/requirements.lock         "git+https://github.com/elijah-waichong-chan/go2-convex-mpc.git@1c63c6a762779887ab0431fd60db681dede6cb32";     fi &&     if [ "sim" = sim ]; then       python -m pip install "setuptools>=68,<80" &&       python -c 'import importlib.metadata as m; import numpy as np, cv2, torch, pinocchio, genesis; assert np.__version__ == "1.26.4"; assert m.version("genesis-world") == "1.4.5"; assert m.version("quadrants") == "1.3.3"; assert cv2.__version__ == "4.11.0"; torch.from_numpy(np.zeros(1, dtype=np.float32))';     fi
+#56 CACHED
+
+#57 [sim stage-0  4/27] RUN set -eu; if [ "sim" = sim ]; then       test "$(dpkg --print-architecture)" = amd64 || {         echo "sim container currently supports amd64 only" >&2; exit 2;       };       echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/robotpkg.asc] http://robotpkg.openrobots.org/packages/debian/pub jammy robotpkg"         > /etc/apt/sources.list.d/robotpkg.list;       apt-get update;       apt-get install -y --no-install-recommends robotpkg-py310-pinocchio;       rm -rf /var/lib/apt/lists/*;     fi
+#57 CACHED
+
+#58 [sim stage-0 13/27] RUN --mount=type=cache,target=/var/cache/apt,sharing=locked if [ "generic" = jetson-cu126 ]; then       apt-get -o Acquire::Retries=5 update &&       apt-get -o Acquire::Retries=5 install -y --no-install-recommends libnuma1 libatomic1 &&       rm -rf /var/lib/apt/lists/* &&       python -m pip check &&       python -c 'import numpy as np, torch, torchvision; assert torch.__version__ == "2.11.0"; assert torch.version.cuda == "12.6"; assert torchvision.__version__ == "0.26.0"; assert torch.ops.torchvision._cuda_version() == 12060; torch.from_numpy(np.zeros(1, dtype=np.float32)); assert torchvision.ops.nms(torch.tensor([[0., 0., 1., 1.]]), torch.tensor([1.]), 0.5).tolist() == [0]; assert torchvision.io.encode_jpeg(torch.zeros((3, 8, 8), dtype=torch.uint8)).numel() > 0';     fi
+#58 CACHED
+
+#59 [sim stage-0 15/27] COPY install_go2_pympc.sh /tmp/elesim/install_go2_pympc.sh
+#59 CACHED
+
+#60 [sim stage-0 16/27] COPY generate_go2_pympc.py /tmp/elesim/generate_go2_pympc.py
+#60 CACHED
+
+#61 [sim stage-0 21/27] COPY protocol/ /tmp/elesim/protocol/
+#61 CACHED
+
+#62 [pilot] exporting to image
+#62 exporting layers done
+#62 writing image sha256:992ce4b7c9ed319ebf899152b6f048a0c5462f9184255439fb4b422b76f66294 done
+#62 naming to docker.io/elesim/pilot:sandy-panther done
+#62 DONE 0.0s
+
+#15 [ui internal] load build context
+#15 transferring context: 17.94MB 0.2s done
+#15 DONE 0.2s
+
+#63 [sim stage-0 22/27] COPY app/ /tmp/elesim/app/
+#63 DONE 0.1s
+
+#64 [pilot] resolving provenance for metadata file
+#64 DONE 0.0s
+
+#65 [ui stage-0  6/27] COPY install_jetson_cuda.sh /tmp/elesim/install_jetson_cuda.sh
+#65 CACHED
+
+#66 [ui stage-0 12/27] RUN --mount=type=cache,target=/var/cache/apt,sharing=locked     --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked     if [ "generic" = jetson-cu126 ]; then       apt-get -o Acquire::Retries=5 update &&       apt-get -o Acquire::Retries=5 install -y --no-install-recommends         cuda-nvcc-12-6=12.6.68-1 cuda-libraries-dev-12-6=12.6.11-1 &&       /bin/sh /tmp/elesim/install_curobo.sh &&       rm -rf /var/lib/apt/lists/*;     fi
+#66 CACHED
+
+#67 [ui stage-0  2/27] RUN set -eux;     packages="ca-certificates python3-colcon-common-extensions python3-pip python3-venv python-is-python3 ros-humble-rmw-cyclonedds-cpp ros-humble-rosidl-default-generators ros-humble-sros2";     case "ui" in       pilot) packages="$packages libgl1 libglib2.0-0 libgomp1 curl xz-utils git build-essential python3-dev" ;;       ui) packages="$packages libgl1 libgl1-mesa-dri libglx-mesa0 libglu1-mesa libglfw3 libx11-6 libxcursor1 libxi6 libxinerama1 libxrandr2 libxxf86vm1 libfontconfig1" ;;       sim) packages="$packages build-essential cmake curl git python3-dev swig python3-pip python-is-python3 libgl1 libegl1 libglx-mesa0 libosmesa6 libglfw3 libglib2.0-0 libx11-6 libxext6 libxrender1" ;;       *) echo "unsupported role: ui" >&2; exit 2 ;;     esac;     apt-get update;     apt-get install -y --no-install-recommends $packages;     rm -rf /var/lib/apt/lists/*;     mkdir -p "/var/lib/elesim" /opt/elesim
+#67 CACHED
+
+#68 [ui stage-0 21/27] COPY protocol/ /tmp/elesim/protocol/
+#68 CACHED
+
+#69 [ui stage-0 18/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked if [ "ui" = sim ] && [ "1" = 1 ]; then       python -m pip install -c /opt/elesim/requirements.lock         "git+https://github.com/elijah-waichong-chan/go2-convex-mpc.git@1c63c6a762779887ab0431fd60db681dede6cb32";     fi &&     if [ "ui" = sim ]; then       python -m pip install "setuptools>=68,<80" &&       python -c 'import importlib.metadata as m; import numpy as np, cv2, torch, pinocchio, genesis; assert np.__version__ == "1.26.4"; assert m.version("genesis-world") == "1.4.5"; assert m.version("quadrants") == "1.3.3"; assert cv2.__version__ == "4.11.0"; torch.from_numpy(np.zeros(1, dtype=np.float32))';     fi
+#69 CACHED
+
+#70 [ui stage-0  9/27] COPY requirements.lock /opt/elesim/requirements.lock
+#70 CACHED
+
+#71 [ui stage-0 26/27] RUN chmod 0755 /usr/local/bin/elesim-entrypoint
+#71 CACHED
+
+#72 [ui stage-0 15/27] COPY install_go2_pympc.sh /tmp/elesim/install_go2_pympc.sh
+#72 CACHED
+
+#73 [ui stage-0  7/27] RUN --mount=type=cache,target=/var/cache/apt,sharing=locked set -eu;     case "generic" in       generic) ;;       jetson-cu126)         test "ui" = pilot; test "amd64" = arm64; test "cuda" = cuda;         sh /tmp/elesim/install_jetson_cuda.sh ;;       *) echo "unsupported Pilot Torch stack: generic" >&2; exit 2 ;;     esac
+#73 CACHED
+
+#74 [ui stage-0 10/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install -r /opt/elesim/requirements.lock
+#74 CACHED
+
+#75 [ui stage-0 23/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install --no-deps /tmp/elesim/protocol /tmp/elesim/app &&     python -m pip check &&     rm -rf /tmp/elesim
+#75 CACHED
+
+#76 [ui stage-0 11/27] COPY install_curobo.sh patch_curobo.py /tmp/elesim/
+#76 CACHED
+
+#77 [ui stage-0  8/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install --upgrade "pip<26" "setuptools>=68,<80" wheel &&     if { [ "ui" = pilot ] || [ "ui" = sim ]; } && [ "generic" = generic ]; then       if [ "cuda" = cpu ]; then         torch_index="https://download.pytorch.org/whl/cpu";         torch_version="2.12.1+cpu";       else         torch_index="https://pypi.org/simple";         torch_version="2.12.1";       fi;       if [ "ui" = pilot ]; then         python -m pip install --index-url "$torch_index"           "torch==$torch_version" "torchvision==0.27.1";       else         python -m pip install --index-url "$torch_index"           "torch==$torch_version";       fi;     fi
+#77 CACHED
+
+#78 [ui stage-0 13/27] RUN --mount=type=cache,target=/var/cache/apt,sharing=locked if [ "generic" = jetson-cu126 ]; then       apt-get -o Acquire::Retries=5 update &&       apt-get -o Acquire::Retries=5 install -y --no-install-recommends libnuma1 libatomic1 &&       rm -rf /var/lib/apt/lists/* &&       python -m pip check &&       python -c 'import numpy as np, torch, torchvision; assert torch.__version__ == "2.11.0"; assert torch.version.cuda == "12.6"; assert torchvision.__version__ == "0.26.0"; assert torch.ops.torchvision._cuda_version() == 12060; torch.from_numpy(np.zeros(1, dtype=np.float32)); assert torchvision.ops.nms(torch.tensor([[0., 0., 1., 1.]]), torch.tensor([1.]), 0.5).tolist() == [0]; assert torchvision.io.encode_jpeg(torch.zeros((3, 8, 8), dtype=torch.uint8)).numel() > 0';     fi
+#78 CACHED
+
+#79 [ui stage-0 16/27] COPY generate_go2_pympc.py /tmp/elesim/generate_go2_pympc.py
+#79 CACHED
+
+#80 [ui stage-0  4/27] RUN set -eu; if [ "ui" = sim ]; then       test "$(dpkg --print-architecture)" = amd64 || {         echo "sim container currently supports amd64 only" >&2; exit 2;       };       echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/robotpkg.asc] http://robotpkg.openrobots.org/packages/debian/pub jammy robotpkg"         > /etc/apt/sources.list.d/robotpkg.list;       apt-get update;       apt-get install -y --no-install-recommends robotpkg-py310-pinocchio;       rm -rf /var/lib/apt/lists/*;     fi
+#80 CACHED
+
+#81 [ui stage-0  5/27] RUN set -eu; if [ "ui" = sim ]; then       git clone --depth 1 --branch "3.7.2"         https://github.com/casadi/casadi.git /tmp/casadi;       test "$(git -C /tmp/casadi rev-parse HEAD)" = "f959d3175a444d763e4eda4aece48f4c5f4a6f90";       cmake -S /tmp/casadi -B /tmp/casadi-build         -DCMAKE_BUILD_TYPE=Release         -DCMAKE_INSTALL_PREFIX=/opt/openrobots         -DPYTHON_PREFIX=/opt/openrobots/lib/python3.10/site-packages         -DWITH_PYTHON=ON         -DWITH_PYTHON3=ON         -DWITH_OSQP=ON         -DWITH_BUILD_OSQP=ON         -DBUILD_OSQP_VERSION="v0.6.3"         -DWITH_EXAMPLES=OFF         -DWITH_DOC=OFF;       cmake --build /tmp/casadi-build --parallel "4";       cmake --install /tmp/casadi-build;       ldconfig;       python -c 'import casadi as ca; assert ca.__version__ == "3.7.2", ca.__version__; assert ca.has_conic("osqp"), ca.CasadiMeta_plugins()';       rm -rf /tmp/casadi /tmp/casadi-build;     fi
+#81 CACHED
+
+#82 [ui stage-0 20/27] RUN . /opt/ros/humble/setup.sh &&     colcon --log-base /tmp/elesim/ros_ws/log build       --base-paths /tmp/elesim/ros_ws/src/elesim_interfaces       --build-base /tmp/elesim/ros_ws/build       --install-base /opt/elesim/ros/install &&     rm -rf /tmp/elesim/ros_ws/build /tmp/elesim/ros_ws/log
+#82 CACHED
+
+#83 [ui stage-0 25/27] COPY entrypoint /usr/local/bin/elesim-entrypoint
+#83 CACHED
+
+#84 [ui stage-0 19/27] COPY interfaces/elesim_interfaces/ /tmp/elesim/ros_ws/src/elesim_interfaces/
+#84 CACHED
+
+#85 [ui stage-0  3/27] COPY robotpkg.asc /etc/apt/keyrings/robotpkg.asc
+#85 CACHED
+
+#86 [ui stage-0 14/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked     if [ "ui" = sim ] && [ "cuda" != cpu ]; then       python -m pip install -c /opt/elesim/requirements.lock         'jax[cuda12]==0.4.38' 'jax-cuda12-plugin==0.4.38' 'jax-cuda12-pjrt==0.4.38';     fi
+#86 CACHED
+
+#87 [ui stage-0 17/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked     if [ "ui" = sim ] && [ "1" = 1 ]; then       sh /tmp/elesim/install_go2_pympc.sh         /opt/elesim/requirements.lock /tmp/elesim/generate_go2_pympc.py;     fi
+#87 CACHED
+
+#88 [ui stage-0 24/27] RUN if [ "ui" = sim ]; then       mkdir -p /usr/share/glvnd/egl_vendor.d &&       printf '%s\n' '{"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_nvidia.so.0"}}'         > /usr/share/glvnd/egl_vendor.d/10_nvidia.json;     fi
+#88 CACHED
+
+#89 [ui stage-0 22/27] COPY app/ /tmp/elesim/app/
+#89 CACHED
+
+#90 [ui stage-0 27/27] WORKDIR /opt/elesim
+#90 CACHED
+
+#91 [ui] exporting to image
+#91 exporting layers done
+#91 writing image sha256:be563e86283ee70209632f3feb02546686303c8536e1799de0de377cc0d80f74 done
+#91 naming to docker.io/elesim/ui:sandy-robin done
+#91 DONE 0.0s
+
+#92 [ui] resolving provenance for metadata file
+#92 DONE 0.0s
+
+#93 [sim stage-0 23/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install --no-deps /tmp/elesim/protocol /tmp/elesim/app &&     python -m pip check &&     rm -rf /tmp/elesim
+#93 ...
+
+#94 [tools internal] load metadata for docker.io/library/docker:27.5.1-cli
+#94 DONE 2.2s
+
+#12 [tools stage-0  1/27] FROM docker.io/library/ros:humble-ros-base-jammy@sha256:d9bcf2e6f72df127fdee07048c2e87b1b4b9a59a74af0592f4489fc2844aa855
+#12 DONE 0.0s
+
+#95 [tools internal] load .dockerignore
+#95 transferring context: 2B done
+#95 DONE 0.0s
+
+#96 [tools docker_cli 1/1] FROM docker.io/library/docker:27.5.1-cli@sha256:851f91d241214e7c6db86513b270d58776379aacc5eb9c4a87e5b47115e3065c
+#96 DONE 0.0s
+
+#97 [tools internal] load build context
+#97 transferring context: 18.66MB 0.3s done
+#97 DONE 0.3s
+
+#98 [tools stage-1  9/14] RUN . /opt/ros/humble/setup.sh &&     colcon --log-base /tmp/elesim/ros_ws/log build       --base-paths /tmp/elesim/ros_ws/src/elesim_interfaces       --build-base /tmp/elesim/ros_ws/build       --install-base /opt/elesim/ros/install &&     test -f /opt/elesim/ros/install/local_setup.bash &&     rm -rf /tmp/elesim/ros_ws/build /tmp/elesim/ros_ws/log
+#98 CACHED
+
+#99 [tools stage-1  8/14] COPY interfaces/elesim_interfaces/ /tmp/elesim/ros_ws/src/elesim_interfaces/
+#99 CACHED
+
+#100 [tools stage-1 12/14] RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked python -m pip install --no-deps /tmp/elesim/protocol /tmp/elesim/app &&     python -m pip check &&     rm -rf /tmp/elesim
+#100 CACHED
+
+#101 [tools stage-1  4/14] RUN apt-get update &&     apt-get install -y --no-install-recommends       python3-colcon-common-extensions python3-pip python-is-python3       iproute2       ros-humble-rmw-cyclonedds-cpp ros-humble-rosidl-default-generators       ros-humble-sros2 &&     rm -rf /var/lib/apt/lists/*
+#101 CACHED
+
+#102 [tools stage-1  5/14] COPY app/requirements.lock /tmp/elesim/
+#102 CACHED
+
+#103 [tools stage-1 10/14] COPY protocol/ /tmp/elesim/protocol/
+#103 CACHED
+
+#104 [tools stage-1 11/14] COPY app/ /tmp/elesim/app/
+#104 CACHED
+
+#105 [tools stage-1  7/14] RUN apt-get update && apt-get install -y --reinstall --no-install-recommends       python3-cffi python3-cryptography &&     rm -rf /var/lib/apt/lists/*
+#105 CACHED
+
+#106 [tools stage-1  6/14] RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked python -m pip install --upgrade "pip<26" "setuptools>=68,<80" wheel &&     python -m pip install -r /tmp/elesim/requirements.lock
+#106 CACHED
+
+#107 [tools stage-1  3/14] COPY --from=docker_cli /usr/local/libexec/docker/cli-plugins/docker-compose     /usr/local/libexec/docker/cli-plugins/docker-compose
+#107 CACHED
+
+#108 [tools stage-1 13/14] COPY tools-entrypoint /usr/local/bin/elesim-tools-entrypoint
+#108 CACHED
+
+#109 [tools stage-1  2/14] COPY --from=docker_cli /usr/local/bin/docker /usr/local/bin/docker
+#109 CACHED
+
+#110 [tools stage-1 14/14] RUN chmod 0755 /usr/local/bin/elesim-tools-entrypoint
+#110 CACHED
+
+#111 [tools] exporting to image
+#111 exporting layers done
+#111 writing image sha256:614998e703f8185aa83473e85af8614b566971543038ea19b2bd7669edeea761 done
+#111 naming to docker.io/elesim/tools:sandy-crane done
+#111 DONE 0.0s
+
+#112 [tools] resolving provenance for metadata file
+#112 DONE 0.0s
+
+#93 [sim stage-0 23/27] RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install --no-deps /tmp/elesim/protocol /tmp/elesim/app &&     python -m pip check &&     rm -rf /tmp/elesim
+#93 0.712 Processing /tmp/elesim/protocol
+#93 0.715   Installing build dependencies: started
+#93 2.031   Installing build dependencies: finished with status 'done'
+#93 2.033   Getting requirements to build wheel: started
+#93 2.433   Getting requirements to build wheel: finished with status 'done'
+#93 2.436   Preparing metadata (pyproject.toml): started
+#93 2.623   Preparing metadata (pyproject.toml): finished with status 'done'
+#93 2.628 Processing /tmp/elesim/app
+#93 2.634   Installing build dependencies: started
+#93 3.977   Installing build dependencies: finished with status 'done'
+#93 3.979   Getting requirements to build wheel: started
+#93 4.379   Getting requirements to build wheel: finished with status 'done'
+#93 4.382   Preparing metadata (pyproject.toml): started
+#93 4.580   Preparing metadata (pyproject.toml): finished with status 'done'
+#93 4.598 Building wheels for collected packages: elesim-protocol, elesim-sim
+#93 4.600   Building wheel for elesim-protocol (pyproject.toml): started
+#93 4.801   Building wheel for elesim-protocol (pyproject.toml): finished with status 'done'
+#93 4.804   Created wheel for elesim-protocol: filename=elesim_protocol-0.3.0-py3-none-any.whl size=71461 sha256=bc01cf2259655276a96e505f368784304f9ac857a840cd0ec67abe158e9b43b4
+#93 4.804   Stored in directory: /tmp/pip-ephem-wheel-cache-qnnzpr0b/wheels/e8/d0/b3/1f3019df57d4ae60c41b511fbbf1dd87d61aabfef85649f31e
+#93 4.813   Building wheel for elesim-sim (pyproject.toml): started
+#93 5.093   Building wheel for elesim-sim (pyproject.toml): finished with status 'done'
+#93 5.099   Created wheel for elesim-sim: filename=elesim_sim-0.3.0-py3-none-any.whl size=361889 sha256=b47ce2000b36ef3d26d844311e2a5b18f16ecfef33d8c8d85a3d5ae0cbd5908c
+#93 5.100   Stored in directory: /tmp/pip-ephem-wheel-cache-qnnzpr0b/wheels/3d/e3/61/564d86be43b8b7ba77bd2503c6f8c7cfe604c6340e8ab7853f
+#93 5.106 Successfully built elesim-protocol elesim-sim
+#93 5.107 Installing collected packages: elesim-sim, elesim-protocol
+#93 5.402 
+#93 5.419 Successfully installed elesim-protocol-0.3.0 elesim-sim-0.3.0
+#93 5.420 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#93 6.166 No broken requirements found.
+#93 DONE 6.3s
+
+#113 [sim stage-0 24/27] RUN if [ "sim" = sim ]; then       mkdir -p /usr/share/glvnd/egl_vendor.d &&       printf '%s\n' '{"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_nvidia.so.0"}}'         > /usr/share/glvnd/egl_vendor.d/10_nvidia.json;     fi
+#113 DONE 0.3s
+
+#114 [sim stage-0 25/27] COPY entrypoint /usr/local/bin/elesim-entrypoint
+#114 DONE 0.0s
+
+#115 [sim stage-0 26/27] RUN chmod 0755 /usr/local/bin/elesim-entrypoint
+#115 DONE 0.3s
+
+#116 [sim stage-0 27/27] WORKDIR /opt/elesim
+#116 DONE 0.0s
+
+#117 [sim] exporting to image
+#117 exporting layers 0.1s done
+#117 writing image sha256:82f38de2f40b0546a0d1ea8d37249e12438da27085130f712764e0765e27e7d8 done
+#117 naming to docker.io/elesim/sim:sandy-panda done
+#117 DONE 0.1s
+
+#118 [sim] resolving provenance for metadata file
+#118 DONE 0.0s
+ Image elesim/pilot:sandy-panther Built 
+ Image elesim/sim:sandy-panda Built 
+ Image elesim/ui:sandy-robin Built 
+ Image elesim/tools:sandy-crane Built 

@@ -1,0 +1,16 @@
+START live-scene-v1-tests empty_cache False image sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6 container elesim-merry-genesis145-live-scene-v1-tests
+DONE live-scene-v1-tests exit 1 wall_s 55.5365648297593 
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../measurement-source/workbench/tests/apps/sim/test_runtime_cli.py::test_genesis_static_arrays_require_explicit_gpu_opt_in[False-False]
+FAILED ../measurement-source/workbench/tests/apps/sim/test_runtime_cli.py::test_genesis_static_arrays_require_explicit_gpu_opt_in[False-True]
+FAILED ../measurement-source/workbench/tests/apps/sim/test_runtime_cli.py::test_genesis_static_arrays_require_explicit_gpu_opt_in[True-False]
+FAILED ../measurement-source/workbench/tests/apps/sim/test_runtime_cli.py::test_genesis_static_arrays_require_explicit_gpu_opt_in[True-True]
+4 failed, 914 passed, 3 skipped, 37 warnings in 48.28s
+
+Traceback (most recent call last):
+  File "/home/hckang/ws/elesim-genesis145-20261029/live-scene-20261030/driver.py", line 48, in <module>
+    if code:raise RuntimeError(stage+" failed; all diagnostics retained")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: tests failed; all diagnostics retained
+FINAL {"complete": false, "error": "tests failed; all diagnostics retained", "preservation": {"count": 45, "missing": [], "changed": []}}

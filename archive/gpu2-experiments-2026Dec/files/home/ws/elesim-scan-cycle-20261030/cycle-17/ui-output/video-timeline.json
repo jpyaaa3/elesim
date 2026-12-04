@@ -1,0 +1,7791 @@
+{
+  "metadata": {
+    "complete": true,
+    "error": "",
+    "fps": 10,
+    "files": {
+      "hand_eye_preview": "hand_eye_preview.mp4",
+      "observer": "observer.mp4"
+    },
+    "frames": {
+      "hand_eye_preview": 409,
+      "observer": 409
+    },
+    "started": 1793441566.118482,
+    "duration_s": 40.87473465921357,
+    "clock": "actual wall time; original decoder frames, no speed change"
+  },
+  "samples": [
+    {
+      "t_s": 0.002321923151612282,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 2
+        },
+        "observer": {
+          "available": true,
+          "version": 7
+        }
+      }
+    },
+    {
+      "t_s": 0.10277725895866752,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 7
+        },
+        "observer": {
+          "available": true,
+          "version": 10
+        }
+      }
+    },
+    {
+      "t_s": 0.2033787458203733,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 12
+        },
+        "observer": {
+          "available": true,
+          "version": 13
+        }
+      }
+    },
+    {
+      "t_s": 0.30243098782375455,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 15
+        },
+        "observer": {
+          "available": true,
+          "version": 16
+        }
+      }
+    },
+    {
+      "t_s": 0.40242093289270997,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 18
+        },
+        "observer": {
+          "available": true,
+          "version": 19
+        }
+      }
+    },
+    {
+      "t_s": 0.5024405978620052,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 21
+        },
+        "observer": {
+          "available": true,
+          "version": 22
+        }
+      }
+    },
+    {
+      "t_s": 0.6024464028887451,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 24
+        },
+        "observer": {
+          "available": true,
+          "version": 25
+        }
+      }
+    },
+    {
+      "t_s": 0.7024446958675981,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 27
+        },
+        "observer": {
+          "available": true,
+          "version": 28
+        }
+      }
+    },
+    {
+      "t_s": 0.8024520268663764,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 29
+        },
+        "observer": {
+          "available": true,
+          "version": 31
+        }
+      }
+    },
+    {
+      "t_s": 0.9028390939347446,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 33
+        },
+        "observer": {
+          "available": true,
+          "version": 34
+        }
+      }
+    },
+    {
+      "t_s": 1.0024335160851479,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 36
+        },
+        "observer": {
+          "available": true,
+          "version": 37
+        }
+      }
+    },
+    {
+      "t_s": 1.1024315292015672,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 39
+        },
+        "observer": {
+          "available": true,
+          "version": 40
+        }
+      }
+    },
+    {
+      "t_s": 1.202427159063518,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 42
+        },
+        "observer": {
+          "available": true,
+          "version": 43
+        }
+      }
+    },
+    {
+      "t_s": 1.30262848502025,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 45
+        },
+        "observer": {
+          "available": true,
+          "version": 46
+        }
+      }
+    },
+    {
+      "t_s": 1.4024272160604596,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 48
+        },
+        "observer": {
+          "available": true,
+          "version": 49
+        }
+      }
+    },
+    {
+      "t_s": 1.504641830921173,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 50
+        },
+        "observer": {
+          "available": true,
+          "version": 52
+        }
+      }
+    },
+    {
+      "t_s": 1.6073318598791957,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 54
+        },
+        "observer": {
+          "available": true,
+          "version": 55
+        }
+      }
+    },
+    {
+      "t_s": 1.7033167527988553,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 57
+        },
+        "observer": {
+          "available": true,
+          "version": 58
+        }
+      }
+    },
+    {
+      "t_s": 1.80241918284446,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 60
+        },
+        "observer": {
+          "available": true,
+          "version": 61
+        }
+      }
+    },
+    {
+      "t_s": 1.904729152098298,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 63
+        },
+        "observer": {
+          "available": true,
+          "version": 64
+        }
+      }
+    },
+    {
+      "t_s": 2.002427930943668,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 66
+        },
+        "observer": {
+          "available": true,
+          "version": 67
+        }
+      }
+    },
+    {
+      "t_s": 2.107808472122997,
+      "stage": "demo initial view",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 69
+        },
+        "observer": {
+          "available": true,
+          "version": 69
+        }
+      }
+    },
+    {
+      "t_s": 2.208604501094669,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 72
+        },
+        "observer": {
+          "available": true,
+          "version": 73
+        }
+      }
+    },
+    {
+      "t_s": 2.307866023853421,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 75
+        },
+        "observer": {
+          "available": true,
+          "version": 76
+        }
+      }
+    },
+    {
+      "t_s": 2.4085613400675356,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 78
+        },
+        "observer": {
+          "available": true,
+          "version": 79
+        }
+      }
+    },
+    {
+      "t_s": 2.5078603490255773,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 81
+        },
+        "observer": {
+          "available": true,
+          "version": 82
+        }
+      }
+    },
+    {
+      "t_s": 2.608416414819658,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 84
+        },
+        "observer": {
+          "available": true,
+          "version": 85
+        }
+      }
+    },
+    {
+      "t_s": 2.7078170431777835,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 87
+        },
+        "observer": {
+          "available": true,
+          "version": 88
+        }
+      }
+    },
+    {
+      "t_s": 2.8078717929311097,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 90
+        },
+        "observer": {
+          "available": true,
+          "version": 91
+        }
+      }
+    },
+    {
+      "t_s": 2.9078601067885756,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 93
+        },
+        "observer": {
+          "available": true,
+          "version": 94
+        }
+      }
+    },
+    {
+      "t_s": 3.009312568232417,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 94
+        },
+        "observer": {
+          "available": true,
+          "version": 97
+        }
+      }
+    },
+    {
+      "t_s": 3.1081556701101363,
+      "stage": "steady simulation feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 99
+        },
+        "observer": {
+          "available": true,
+          "version": 100
+        }
+      }
+    },
+    {
+      "t_s": 3.2079207189381123,
+      "stage": "Sim torque feedback",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 102
+        },
+        "observer": {
+          "available": true,
+          "version": 103
+        }
+      }
+    },
+    {
+      "t_s": 3.308053901884705,
+      "stage": "send_claw_command",
+      "phase": "idle",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 105
+        },
+        "observer": {
+          "available": true,
+          "version": 106
+        }
+      }
+    },
+    {
+      "t_s": 3.4078702200204134,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 108
+        },
+        "observer": {
+          "available": true,
+          "version": 109
+        }
+      }
+    },
+    {
+      "t_s": 3.508486936800182,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 110
+        },
+        "observer": {
+          "available": true,
+          "version": 111
+        }
+      }
+    },
+    {
+      "t_s": 3.6078796819783747,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 114
+        },
+        "observer": {
+          "available": true,
+          "version": 115
+        }
+      }
+    },
+    {
+      "t_s": 3.708726169075817,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 117
+        },
+        "observer": {
+          "available": true,
+          "version": 118
+        }
+      }
+    },
+    {
+      "t_s": 3.807873548939824,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 120
+        },
+        "observer": {
+          "available": true,
+          "version": 121
+        }
+      }
+    },
+    {
+      "t_s": 3.9078838089480996,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 122
+        },
+        "observer": {
+          "available": true,
+          "version": 124
+        }
+      }
+    },
+    {
+      "t_s": 4.0084412060678005,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 126
+        },
+        "observer": {
+          "available": true,
+          "version": 127
+        }
+      }
+    },
+    {
+      "t_s": 4.108585357200354,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 129
+        },
+        "observer": {
+          "available": true,
+          "version": 130
+        }
+      }
+    },
+    {
+      "t_s": 4.2079234519042075,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 132
+        },
+        "observer": {
+          "available": true,
+          "version": 133
+        }
+      }
+    },
+    {
+      "t_s": 4.307889896910638,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 135
+        },
+        "observer": {
+          "available": true,
+          "version": 136
+        }
+      }
+    },
+    {
+      "t_s": 4.408841291908175,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 138
+        },
+        "observer": {
+          "available": true,
+          "version": 139
+        }
+      }
+    },
+    {
+      "t_s": 4.508866288233548,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 141
+        },
+        "observer": {
+          "available": true,
+          "version": 142
+        }
+      }
+    },
+    {
+      "t_s": 4.607870164792985,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 144
+        },
+        "observer": {
+          "available": true,
+          "version": 145
+        }
+      }
+    },
+    {
+      "t_s": 4.707881407812238,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 147
+        },
+        "observer": {
+          "available": true,
+          "version": 148
+        }
+      }
+    },
+    {
+      "t_s": 4.807946967892349,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 150
+        },
+        "observer": {
+          "available": true,
+          "version": 151
+        }
+      }
+    },
+    {
+      "t_s": 4.908399456180632,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 153
+        },
+        "observer": {
+          "available": true,
+          "version": 154
+        }
+      }
+    },
+    {
+      "t_s": 5.007914478890598,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 156
+        },
+        "observer": {
+          "available": true,
+          "version": 157
+        }
+      }
+    },
+    {
+      "t_s": 5.107850600965321,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 159
+        },
+        "observer": {
+          "available": true,
+          "version": 160
+        }
+      }
+    },
+    {
+      "t_s": 5.207909460179508,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 162
+        },
+        "observer": {
+          "available": true,
+          "version": 163
+        }
+      }
+    },
+    {
+      "t_s": 5.307831055950373,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 165
+        },
+        "observer": {
+          "available": true,
+          "version": 166
+        }
+      }
+    },
+    {
+      "t_s": 5.407888303045183,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 168
+        },
+        "observer": {
+          "available": true,
+          "version": 169
+        }
+      }
+    },
+    {
+      "t_s": 5.507937883026898,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 171
+        },
+        "observer": {
+          "available": true,
+          "version": 172
+        }
+      }
+    },
+    {
+      "t_s": 5.608300492167473,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 173
+        },
+        "observer": {
+          "available": true,
+          "version": 175
+        }
+      }
+    },
+    {
+      "t_s": 5.708287676796317,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 177
+        },
+        "observer": {
+          "available": true,
+          "version": 178
+        }
+      }
+    },
+    {
+      "t_s": 5.807905355002731,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 180
+        },
+        "observer": {
+          "available": true,
+          "version": 181
+        }
+      }
+    },
+    {
+      "t_s": 5.907881122082472,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 183
+        },
+        "observer": {
+          "available": true,
+          "version": 184
+        }
+      }
+    },
+    {
+      "t_s": 6.007950610946864,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 186
+        },
+        "observer": {
+          "available": true,
+          "version": 187
+        }
+      }
+    },
+    {
+      "t_s": 6.108815512154251,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 189
+        },
+        "observer": {
+          "available": true,
+          "version": 190
+        }
+      }
+    },
+    {
+      "t_s": 6.207956249825656,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 192
+        },
+        "observer": {
+          "available": true,
+          "version": 193
+        }
+      }
+    },
+    {
+      "t_s": 6.30792385013774,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 195
+        },
+        "observer": {
+          "available": true,
+          "version": 196
+        }
+      }
+    },
+    {
+      "t_s": 6.40790423983708,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 198
+        },
+        "observer": {
+          "available": true,
+          "version": 199
+        }
+      }
+    },
+    {
+      "t_s": 6.508134068921208,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 201
+        },
+        "observer": {
+          "available": true,
+          "version": 202
+        }
+      }
+    },
+    {
+      "t_s": 6.607956713996828,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 204
+        },
+        "observer": {
+          "available": true,
+          "version": 205
+        }
+      }
+    },
+    {
+      "t_s": 6.70795542281121,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 207
+        },
+        "observer": {
+          "available": true,
+          "version": 208
+        }
+      }
+    },
+    {
+      "t_s": 6.808156100101769,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 210
+        },
+        "observer": {
+          "available": true,
+          "version": 211
+        }
+      }
+    },
+    {
+      "t_s": 6.909585024230182,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 213
+        },
+        "observer": {
+          "available": true,
+          "version": 214
+        }
+      }
+    },
+    {
+      "t_s": 7.007945667952299,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 216
+        },
+        "observer": {
+          "available": true,
+          "version": 217
+        }
+      }
+    },
+    {
+      "t_s": 7.1079710852354765,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 219
+        },
+        "observer": {
+          "available": true,
+          "version": 220
+        }
+      }
+    },
+    {
+      "t_s": 7.20795695995912,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 222
+        },
+        "observer": {
+          "available": true,
+          "version": 223
+        }
+      }
+    },
+    {
+      "t_s": 7.308508488815278,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 225
+        },
+        "observer": {
+          "available": true,
+          "version": 226
+        }
+      }
+    },
+    {
+      "t_s": 7.408867049962282,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 228
+        },
+        "observer": {
+          "available": true,
+          "version": 229
+        }
+      }
+    },
+    {
+      "t_s": 7.507889858912677,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 231
+        },
+        "observer": {
+          "available": true,
+          "version": 232
+        }
+      }
+    },
+    {
+      "t_s": 7.6083505200222135,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 234
+        },
+        "observer": {
+          "available": true,
+          "version": 235
+        }
+      }
+    },
+    {
+      "t_s": 7.707904917187989,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 237
+        },
+        "observer": {
+          "available": true,
+          "version": 238
+        }
+      }
+    },
+    {
+      "t_s": 7.8085061819292605,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 240
+        },
+        "observer": {
+          "available": true,
+          "version": 241
+        }
+      }
+    },
+    {
+      "t_s": 7.907929474953562,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 243
+        },
+        "observer": {
+          "available": true,
+          "version": 244
+        }
+      }
+    },
+    {
+      "t_s": 8.008745152968913,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 246
+        },
+        "observer": {
+          "available": true,
+          "version": 247
+        }
+      }
+    },
+    {
+      "t_s": 8.107796443160623,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 249
+        },
+        "observer": {
+          "available": true,
+          "version": 250
+        }
+      }
+    },
+    {
+      "t_s": 8.212043051142246,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 252
+        },
+        "observer": {
+          "available": true,
+          "version": 253
+        }
+      }
+    },
+    {
+      "t_s": 8.307811258826405,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 255
+        },
+        "observer": {
+          "available": true,
+          "version": 256
+        }
+      }
+    },
+    {
+      "t_s": 8.407997005153447,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 258
+        },
+        "observer": {
+          "available": true,
+          "version": 259
+        }
+      }
+    },
+    {
+      "t_s": 8.50783631624654,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 261
+        },
+        "observer": {
+          "available": true,
+          "version": 262
+        }
+      }
+    },
+    {
+      "t_s": 8.6089918599464,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 264
+        },
+        "observer": {
+          "available": true,
+          "version": 265
+        }
+      }
+    },
+    {
+      "t_s": 8.70780934393406,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 267
+        },
+        "observer": {
+          "available": true,
+          "version": 268
+        }
+      }
+    },
+    {
+      "t_s": 8.80781897995621,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 270
+        },
+        "observer": {
+          "available": true,
+          "version": 271
+        }
+      }
+    },
+    {
+      "t_s": 8.908582380972803,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 273
+        },
+        "observer": {
+          "available": true,
+          "version": 274
+        }
+      }
+    },
+    {
+      "t_s": 9.008169364184141,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 276
+        },
+        "observer": {
+          "available": true,
+          "version": 277
+        }
+      }
+    },
+    {
+      "t_s": 9.10939694289118,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 279
+        },
+        "observer": {
+          "available": true,
+          "version": 279
+        }
+      }
+    },
+    {
+      "t_s": 9.207946586888283,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 282
+        },
+        "observer": {
+          "available": true,
+          "version": 283
+        }
+      }
+    },
+    {
+      "t_s": 9.30842253798619,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 285
+        },
+        "observer": {
+          "available": true,
+          "version": 286
+        }
+      }
+    },
+    {
+      "t_s": 9.40789318503812,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 288
+        },
+        "observer": {
+          "available": true,
+          "version": 289
+        }
+      }
+    },
+    {
+      "t_s": 9.507874832954258,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 291
+        },
+        "observer": {
+          "available": true,
+          "version": 292
+        }
+      }
+    },
+    {
+      "t_s": 9.607841677032411,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 294
+        },
+        "observer": {
+          "available": true,
+          "version": 295
+        }
+      }
+    },
+    {
+      "t_s": 9.707861029077321,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 297
+        },
+        "observer": {
+          "available": true,
+          "version": 298
+        }
+      }
+    },
+    {
+      "t_s": 9.807892108801752,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 300
+        },
+        "observer": {
+          "available": true,
+          "version": 301
+        }
+      }
+    },
+    {
+      "t_s": 9.907948607113212,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 303
+        },
+        "observer": {
+          "available": true,
+          "version": 304
+        }
+      }
+    },
+    {
+      "t_s": 10.008327318821102,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 306
+        },
+        "observer": {
+          "available": true,
+          "version": 307
+        }
+      }
+    },
+    {
+      "t_s": 10.107925408985466,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 309
+        },
+        "observer": {
+          "available": true,
+          "version": 310
+        }
+      }
+    },
+    {
+      "t_s": 10.207926094997674,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 312
+        },
+        "observer": {
+          "available": true,
+          "version": 313
+        }
+      }
+    },
+    {
+      "t_s": 10.307872953824699,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 315
+        },
+        "observer": {
+          "available": true,
+          "version": 316
+        }
+      }
+    },
+    {
+      "t_s": 10.407942911144346,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 318
+        },
+        "observer": {
+          "available": true,
+          "version": 319
+        }
+      }
+    },
+    {
+      "t_s": 10.507928104139864,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 321
+        },
+        "observer": {
+          "available": true,
+          "version": 322
+        }
+      }
+    },
+    {
+      "t_s": 10.607936523854733,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 324
+        },
+        "observer": {
+          "available": true,
+          "version": 325
+        }
+      }
+    },
+    {
+      "t_s": 10.708366480190307,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 327
+        },
+        "observer": {
+          "available": true,
+          "version": 328
+        }
+      }
+    },
+    {
+      "t_s": 10.80787659715861,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 330
+        },
+        "observer": {
+          "available": true,
+          "version": 331
+        }
+      }
+    },
+    {
+      "t_s": 10.9078857768327,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 333
+        },
+        "observer": {
+          "available": true,
+          "version": 334
+        }
+      }
+    },
+    {
+      "t_s": 11.008474078960717,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 336
+        },
+        "observer": {
+          "available": true,
+          "version": 337
+        }
+      }
+    },
+    {
+      "t_s": 11.107888876926154,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 339
+        },
+        "observer": {
+          "available": true,
+          "version": 340
+        }
+      }
+    },
+    {
+      "t_s": 11.209448855835944,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 342
+        },
+        "observer": {
+          "available": true,
+          "version": 342
+        }
+      }
+    },
+    {
+      "t_s": 11.308379466179758,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 345
+        },
+        "observer": {
+          "available": true,
+          "version": 346
+        }
+      }
+    },
+    {
+      "t_s": 11.407844622153789,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 348
+        },
+        "observer": {
+          "available": true,
+          "version": 349
+        }
+      }
+    },
+    {
+      "t_s": 11.509305605199188,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 351
+        },
+        "observer": {
+          "available": true,
+          "version": 352
+        }
+      }
+    },
+    {
+      "t_s": 11.607861695811152,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 354
+        },
+        "observer": {
+          "available": true,
+          "version": 355
+        }
+      }
+    },
+    {
+      "t_s": 11.708191046025604,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 356
+        },
+        "observer": {
+          "available": true,
+          "version": 358
+        }
+      }
+    },
+    {
+      "t_s": 11.80786561081186,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 360
+        },
+        "observer": {
+          "available": true,
+          "version": 361
+        }
+      }
+    },
+    {
+      "t_s": 11.907892697956413,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 363
+        },
+        "observer": {
+          "available": true,
+          "version": 364
+        }
+      }
+    },
+    {
+      "t_s": 12.007870466914028,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 366
+        },
+        "observer": {
+          "available": true,
+          "version": 367
+        }
+      }
+    },
+    {
+      "t_s": 12.107917893212289,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 369
+        },
+        "observer": {
+          "available": true,
+          "version": 370
+        }
+      }
+    },
+    {
+      "t_s": 12.208841481246054,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 372
+        },
+        "observer": {
+          "available": true,
+          "version": 373
+        }
+      }
+    },
+    {
+      "t_s": 12.307911660056561,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 375
+        },
+        "observer": {
+          "available": true,
+          "version": 376
+        }
+      }
+    },
+    {
+      "t_s": 12.407921882811934,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 378
+        },
+        "observer": {
+          "available": true,
+          "version": 379
+        }
+      }
+    },
+    {
+      "t_s": 12.507913754787296,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 381
+        },
+        "observer": {
+          "available": true,
+          "version": 382
+        }
+      }
+    },
+    {
+      "t_s": 12.608513814862818,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 384
+        },
+        "observer": {
+          "available": true,
+          "version": 385
+        }
+      }
+    },
+    {
+      "t_s": 12.707868770230561,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 387
+        },
+        "observer": {
+          "available": true,
+          "version": 388
+        }
+      }
+    },
+    {
+      "t_s": 12.807945273816586,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 390
+        },
+        "observer": {
+          "available": true,
+          "version": 391
+        }
+      }
+    },
+    {
+      "t_s": 12.90838401997462,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 393
+        },
+        "observer": {
+          "available": true,
+          "version": 394
+        }
+      }
+    },
+    {
+      "t_s": 13.00796139612794,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 396
+        },
+        "observer": {
+          "available": true,
+          "version": 397
+        }
+      }
+    },
+    {
+      "t_s": 13.107834573835135,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 399
+        },
+        "observer": {
+          "available": true,
+          "version": 400
+        }
+      }
+    },
+    {
+      "t_s": 13.207960527855903,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 401
+        },
+        "observer": {
+          "available": true,
+          "version": 403
+        }
+      }
+    },
+    {
+      "t_s": 13.30792110413313,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 405
+        },
+        "observer": {
+          "available": true,
+          "version": 406
+        }
+      }
+    },
+    {
+      "t_s": 13.40795485721901,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 408
+        },
+        "observer": {
+          "available": true,
+          "version": 409
+        }
+      }
+    },
+    {
+      "t_s": 13.510335577186197,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 411
+        },
+        "observer": {
+          "available": true,
+          "version": 412
+        }
+      }
+    },
+    {
+      "t_s": 13.607961066067219,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 414
+        },
+        "observer": {
+          "available": true,
+          "version": 415
+        }
+      }
+    },
+    {
+      "t_s": 13.707895372062922,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 417
+        },
+        "observer": {
+          "available": true,
+          "version": 418
+        }
+      }
+    },
+    {
+      "t_s": 13.807964371982962,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 419
+        },
+        "observer": {
+          "available": true,
+          "version": 421
+        }
+      }
+    },
+    {
+      "t_s": 13.908230257220566,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 423
+        },
+        "observer": {
+          "available": true,
+          "version": 424
+        }
+      }
+    },
+    {
+      "t_s": 14.00794600090012,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 426
+        },
+        "observer": {
+          "available": true,
+          "version": 427
+        }
+      }
+    },
+    {
+      "t_s": 14.11293197516352,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 429
+        },
+        "observer": {
+          "available": true,
+          "version": 430
+        }
+      }
+    },
+    {
+      "t_s": 14.209289529826492,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 432
+        },
+        "observer": {
+          "available": true,
+          "version": 433
+        }
+      }
+    },
+    {
+      "t_s": 14.307872989214957,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 435
+        },
+        "observer": {
+          "available": true,
+          "version": 436
+        }
+      }
+    },
+    {
+      "t_s": 14.407966115046293,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 438
+        },
+        "observer": {
+          "available": true,
+          "version": 439
+        }
+      }
+    },
+    {
+      "t_s": 14.507995334919542,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 441
+        },
+        "observer": {
+          "available": true,
+          "version": 442
+        }
+      }
+    },
+    {
+      "t_s": 14.608621411956847,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 444
+        },
+        "observer": {
+          "available": true,
+          "version": 445
+        }
+      }
+    },
+    {
+      "t_s": 14.707950648851693,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 447
+        },
+        "observer": {
+          "available": true,
+          "version": 448
+        }
+      }
+    },
+    {
+      "t_s": 14.807952718809247,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 450
+        },
+        "observer": {
+          "available": true,
+          "version": 451
+        }
+      }
+    },
+    {
+      "t_s": 14.907955038826913,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 453
+        },
+        "observer": {
+          "available": true,
+          "version": 454
+        }
+      }
+    },
+    {
+      "t_s": 15.008682777173817,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 456
+        },
+        "observer": {
+          "available": true,
+          "version": 457
+        }
+      }
+    },
+    {
+      "t_s": 15.107940490823239,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 459
+        },
+        "observer": {
+          "available": true,
+          "version": 460
+        }
+      }
+    },
+    {
+      "t_s": 15.20795506797731,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 462
+        },
+        "observer": {
+          "available": true,
+          "version": 463
+        }
+      }
+    },
+    {
+      "t_s": 15.308675927110016,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 465
+        },
+        "observer": {
+          "available": true,
+          "version": 466
+        }
+      }
+    },
+    {
+      "t_s": 15.407988533843309,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 468
+        },
+        "observer": {
+          "available": true,
+          "version": 469
+        }
+      }
+    },
+    {
+      "t_s": 15.508096621837467,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 471
+        },
+        "observer": {
+          "available": true,
+          "version": 472
+        }
+      }
+    },
+    {
+      "t_s": 15.607960223220289,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 474
+        },
+        "observer": {
+          "available": true,
+          "version": 475
+        }
+      }
+    },
+    {
+      "t_s": 15.70813289983198,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 477
+        },
+        "observer": {
+          "available": true,
+          "version": 478
+        }
+      }
+    },
+    {
+      "t_s": 15.807956126052886,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 480
+        },
+        "observer": {
+          "available": true,
+          "version": 481
+        }
+      }
+    },
+    {
+      "t_s": 15.908560900948942,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 483
+        },
+        "observer": {
+          "available": true,
+          "version": 484
+        }
+      }
+    },
+    {
+      "t_s": 16.007962556090206,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 486
+        },
+        "observer": {
+          "available": true,
+          "version": 487
+        }
+      }
+    },
+    {
+      "t_s": 16.108066794928163,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 489
+        },
+        "observer": {
+          "available": true,
+          "version": 490
+        }
+      }
+    },
+    {
+      "t_s": 16.208149989135563,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 492
+        },
+        "observer": {
+          "available": true,
+          "version": 493
+        }
+      }
+    },
+    {
+      "t_s": 16.3079551178962,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 495
+        },
+        "observer": {
+          "available": true,
+          "version": 496
+        }
+      }
+    },
+    {
+      "t_s": 16.409095394890755,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 498
+        },
+        "observer": {
+          "available": true,
+          "version": 499
+        }
+      }
+    },
+    {
+      "t_s": 16.50797253381461,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 501
+        },
+        "observer": {
+          "available": true,
+          "version": 502
+        }
+      }
+    },
+    {
+      "t_s": 16.607963093090802,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 504
+        },
+        "observer": {
+          "available": true,
+          "version": 505
+        }
+      }
+    },
+    {
+      "t_s": 16.707895243074745,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 507
+        },
+        "observer": {
+          "available": true,
+          "version": 508
+        }
+      }
+    },
+    {
+      "t_s": 16.80870791617781,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 510
+        },
+        "observer": {
+          "available": true,
+          "version": 511
+        }
+      }
+    },
+    {
+      "t_s": 16.90793775813654,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 513
+        },
+        "observer": {
+          "available": true,
+          "version": 514
+        }
+      }
+    },
+    {
+      "t_s": 17.007962101139128,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 516
+        },
+        "observer": {
+          "available": true,
+          "version": 517
+        }
+      }
+    },
+    {
+      "t_s": 17.108046106994152,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 519
+        },
+        "observer": {
+          "available": true,
+          "version": 519
+        }
+      }
+    },
+    {
+      "t_s": 17.209602715913206,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 522
+        },
+        "observer": {
+          "available": true,
+          "version": 523
+        }
+      }
+    },
+    {
+      "t_s": 17.3079646890983,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 525
+        },
+        "observer": {
+          "available": true,
+          "version": 526
+        }
+      }
+    },
+    {
+      "t_s": 17.407963059842587,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 527
+        },
+        "observer": {
+          "available": true,
+          "version": 529
+        }
+      }
+    },
+    {
+      "t_s": 17.507948176003993,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 531
+        },
+        "observer": {
+          "available": true,
+          "version": 532
+        }
+      }
+    },
+    {
+      "t_s": 17.60795592609793,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 534
+        },
+        "observer": {
+          "available": true,
+          "version": 536
+        }
+      }
+    },
+    {
+      "t_s": 17.70797219313681,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 537
+        },
+        "observer": {
+          "available": true,
+          "version": 538
+        }
+      }
+    },
+    {
+      "t_s": 17.8080064188689,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 540
+        },
+        "observer": {
+          "available": true,
+          "version": 541
+        }
+      }
+    },
+    {
+      "t_s": 17.907938223797828,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 543
+        },
+        "observer": {
+          "available": true,
+          "version": 544
+        }
+      }
+    },
+    {
+      "t_s": 18.008456892799586,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 546
+        },
+        "observer": {
+          "available": true,
+          "version": 547
+        }
+      }
+    },
+    {
+      "t_s": 18.10859687719494,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 549
+        },
+        "observer": {
+          "available": true,
+          "version": 550
+        }
+      }
+    },
+    {
+      "t_s": 18.207943547982723,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 552
+        },
+        "observer": {
+          "available": true,
+          "version": 553
+        }
+      }
+    },
+    {
+      "t_s": 18.308604514226317,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 555
+        },
+        "observer": {
+          "available": true,
+          "version": 556
+        }
+      }
+    },
+    {
+      "t_s": 18.40795719018206,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 558
+        },
+        "observer": {
+          "available": true,
+          "version": 559
+        }
+      }
+    },
+    {
+      "t_s": 18.50795066403225,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 561
+        },
+        "observer": {
+          "available": true,
+          "version": 562
+        }
+      }
+    },
+    {
+      "t_s": 18.608511290047318,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 564
+        },
+        "observer": {
+          "available": true,
+          "version": 565
+        }
+      }
+    },
+    {
+      "t_s": 18.70796190109104,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 567
+        },
+        "observer": {
+          "available": true,
+          "version": 568
+        }
+      }
+    },
+    {
+      "t_s": 18.807954078074545,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 570
+        },
+        "observer": {
+          "available": true,
+          "version": 571
+        }
+      }
+    },
+    {
+      "t_s": 18.907959421165287,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 573
+        },
+        "observer": {
+          "available": true,
+          "version": 573
+        }
+      }
+    },
+    {
+      "t_s": 19.008981047198176,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 576
+        },
+        "observer": {
+          "available": true,
+          "version": 577
+        }
+      }
+    },
+    {
+      "t_s": 19.1094917668961,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 579
+        },
+        "observer": {
+          "available": true,
+          "version": 580
+        }
+      }
+    },
+    {
+      "t_s": 19.210253866855055,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 582
+        },
+        "observer": {
+          "available": true,
+          "version": 583
+        }
+      }
+    },
+    {
+      "t_s": 19.30795568600297,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 585
+        },
+        "observer": {
+          "available": true,
+          "version": 585
+        }
+      }
+    },
+    {
+      "t_s": 19.407964056823403,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 588
+        },
+        "observer": {
+          "available": true,
+          "version": 589
+        }
+      }
+    },
+    {
+      "t_s": 19.508334530051798,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 591
+        },
+        "observer": {
+          "available": true,
+          "version": 592
+        }
+      }
+    },
+    {
+      "t_s": 19.60795991215855,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 594
+        },
+        "observer": {
+          "available": true,
+          "version": 595
+        }
+      }
+    },
+    {
+      "t_s": 19.70783582702279,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 597
+        },
+        "observer": {
+          "available": true,
+          "version": 598
+        }
+      }
+    },
+    {
+      "t_s": 19.80794557882473,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 600
+        },
+        "observer": {
+          "available": true,
+          "version": 601
+        }
+      }
+    },
+    {
+      "t_s": 19.908559983130544,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 603
+        },
+        "observer": {
+          "available": true,
+          "version": 604
+        }
+      }
+    },
+    {
+      "t_s": 20.007952415850013,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 606
+        },
+        "observer": {
+          "available": true,
+          "version": 606
+        }
+      }
+    },
+    {
+      "t_s": 20.107972628902644,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 609
+        },
+        "observer": {
+          "available": true,
+          "version": 610
+        }
+      }
+    },
+    {
+      "t_s": 20.20826028799638,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 612
+        },
+        "observer": {
+          "available": true,
+          "version": 613
+        }
+      }
+    },
+    {
+      "t_s": 20.30860794102773,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 615
+        },
+        "observer": {
+          "available": true,
+          "version": 616
+        }
+      }
+    },
+    {
+      "t_s": 20.40797919081524,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 618
+        },
+        "observer": {
+          "available": true,
+          "version": 619
+        }
+      }
+    },
+    {
+      "t_s": 20.51060067815706,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 621
+        },
+        "observer": {
+          "available": true,
+          "version": 622
+        }
+      }
+    },
+    {
+      "t_s": 20.608122874051332,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 624
+        },
+        "observer": {
+          "available": true,
+          "version": 625
+        }
+      }
+    },
+    {
+      "t_s": 20.707899664063007,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 627
+        },
+        "observer": {
+          "available": true,
+          "version": 628
+        }
+      }
+    },
+    {
+      "t_s": 20.80795725621283,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 630
+        },
+        "observer": {
+          "available": true,
+          "version": 631
+        }
+      }
+    },
+    {
+      "t_s": 20.907960418146104,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 633
+        },
+        "observer": {
+          "available": true,
+          "version": 634
+        }
+      }
+    },
+    {
+      "t_s": 21.00845007924363,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 636
+        },
+        "observer": {
+          "available": true,
+          "version": 637
+        }
+      }
+    },
+    {
+      "t_s": 21.1080614910461,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 639
+        },
+        "observer": {
+          "available": true,
+          "version": 640
+        }
+      }
+    },
+    {
+      "t_s": 21.207960735075176,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 642
+        },
+        "observer": {
+          "available": true,
+          "version": 643
+        }
+      }
+    },
+    {
+      "t_s": 21.308658061083406,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 645
+        },
+        "observer": {
+          "available": true,
+          "version": 646
+        }
+      }
+    },
+    {
+      "t_s": 21.408566862810403,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 648
+        },
+        "observer": {
+          "available": true,
+          "version": 649
+        }
+      }
+    },
+    {
+      "t_s": 21.507952782791108,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 650
+        },
+        "observer": {
+          "available": true,
+          "version": 652
+        }
+      }
+    },
+    {
+      "t_s": 21.60845496598631,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 654
+        },
+        "observer": {
+          "available": true,
+          "version": 655
+        }
+      }
+    },
+    {
+      "t_s": 21.70914963679388,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 657
+        },
+        "observer": {
+          "available": true,
+          "version": 658
+        }
+      }
+    },
+    {
+      "t_s": 21.807959609199315,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 660
+        },
+        "observer": {
+          "available": true,
+          "version": 661
+        }
+      }
+    },
+    {
+      "t_s": 21.907962078228593,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 663
+        },
+        "observer": {
+          "available": true,
+          "version": 664
+        }
+      }
+    },
+    {
+      "t_s": 22.007948603946716,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 666
+        },
+        "observer": {
+          "available": true,
+          "version": 667
+        }
+      }
+    },
+    {
+      "t_s": 22.107958967797458,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 669
+        },
+        "observer": {
+          "available": true,
+          "version": 670
+        }
+      }
+    },
+    {
+      "t_s": 22.207966405898333,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 672
+        },
+        "observer": {
+          "available": true,
+          "version": 673
+        }
+      }
+    },
+    {
+      "t_s": 22.307965443003923,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 675
+        },
+        "observer": {
+          "available": true,
+          "version": 676
+        }
+      }
+    },
+    {
+      "t_s": 22.407893478870392,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 678
+        },
+        "observer": {
+          "available": true,
+          "version": 679
+        }
+      }
+    },
+    {
+      "t_s": 22.508188964799047,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 681
+        },
+        "observer": {
+          "available": true,
+          "version": 682
+        }
+      }
+    },
+    {
+      "t_s": 22.610614823177457,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 684
+        },
+        "observer": {
+          "available": true,
+          "version": 685
+        }
+      }
+    },
+    {
+      "t_s": 22.708680424839258,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 687
+        },
+        "observer": {
+          "available": true,
+          "version": 688
+        }
+      }
+    },
+    {
+      "t_s": 22.807880631182343,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 690
+        },
+        "observer": {
+          "available": true,
+          "version": 691
+        }
+      }
+    },
+    {
+      "t_s": 22.907965780235827,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 693
+        },
+        "observer": {
+          "available": true,
+          "version": 693
+        }
+      }
+    },
+    {
+      "t_s": 23.008455210831016,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 696
+        },
+        "observer": {
+          "available": true,
+          "version": 697
+        }
+      }
+    },
+    {
+      "t_s": 23.10860128281638,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 699
+        },
+        "observer": {
+          "available": true,
+          "version": 700
+        }
+      }
+    },
+    {
+      "t_s": 23.20795838907361,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 702
+        },
+        "observer": {
+          "available": true,
+          "version": 703
+        }
+      }
+    },
+    {
+      "t_s": 23.308212037198246,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 705
+        },
+        "observer": {
+          "available": true,
+          "version": 705
+        }
+      }
+    },
+    {
+      "t_s": 23.40799961797893,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 708
+        },
+        "observer": {
+          "available": true,
+          "version": 709
+        }
+      }
+    },
+    {
+      "t_s": 23.507806689012796,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 711
+        },
+        "observer": {
+          "available": true,
+          "version": 712
+        }
+      }
+    },
+    {
+      "t_s": 23.60859168600291,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 714
+        },
+        "observer": {
+          "available": true,
+          "version": 715
+        }
+      }
+    },
+    {
+      "t_s": 23.707851924933493,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 717
+        },
+        "observer": {
+          "available": true,
+          "version": 718
+        }
+      }
+    },
+    {
+      "t_s": 23.81052437517792,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 720
+        },
+        "observer": {
+          "available": true,
+          "version": 721
+        }
+      }
+    },
+    {
+      "t_s": 23.907848148141056,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 723
+        },
+        "observer": {
+          "available": true,
+          "version": 724
+        }
+      }
+    },
+    {
+      "t_s": 24.007791604846716,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 726
+        },
+        "observer": {
+          "available": true,
+          "version": 727
+        }
+      }
+    },
+    {
+      "t_s": 24.108096541836858,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 729
+        },
+        "observer": {
+          "available": true,
+          "version": 730
+        }
+      }
+    },
+    {
+      "t_s": 24.207788097206503,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 732
+        },
+        "observer": {
+          "available": true,
+          "version": 733
+        }
+      }
+    },
+    {
+      "t_s": 24.30794950388372,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 735
+        },
+        "observer": {
+          "available": true,
+          "version": 736
+        }
+      }
+    },
+    {
+      "t_s": 24.40793150709942,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 738
+        },
+        "observer": {
+          "available": true,
+          "version": 739
+        }
+      }
+    },
+    {
+      "t_s": 24.507945870049298,
+      "stage": "multi-view scan",
+      "phase": "loading_models",
+      "view": null,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 741
+        },
+        "observer": {
+          "available": true,
+          "version": 742
+        }
+      }
+    },
+    {
+      "t_s": 24.607953271828592,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 744
+        },
+        "observer": {
+          "available": true,
+          "version": 745
+        }
+      }
+    },
+    {
+      "t_s": 24.707953807897866,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 747
+        },
+        "observer": {
+          "available": true,
+          "version": 748
+        }
+      }
+    },
+    {
+      "t_s": 24.80794712714851,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 750
+        },
+        "observer": {
+          "available": true,
+          "version": 751
+        }
+      }
+    },
+    {
+      "t_s": 24.907859860919416,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 753
+        },
+        "observer": {
+          "available": true,
+          "version": 754
+        }
+      }
+    },
+    {
+      "t_s": 25.00790425017476,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 755
+        },
+        "observer": {
+          "available": true,
+          "version": 757
+        }
+      }
+    },
+    {
+      "t_s": 25.107940045185387,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 759
+        },
+        "observer": {
+          "available": true,
+          "version": 760
+        }
+      }
+    },
+    {
+      "t_s": 25.208581142127514,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 762
+        },
+        "observer": {
+          "available": true,
+          "version": 763
+        }
+      }
+    },
+    {
+      "t_s": 25.307905152905732,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 765
+        },
+        "observer": {
+          "available": true,
+          "version": 765
+        }
+      }
+    },
+    {
+      "t_s": 25.408871070016176,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 767
+        },
+        "observer": {
+          "available": true,
+          "version": 769
+        }
+      }
+    },
+    {
+      "t_s": 25.507838409859687,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 770
+        },
+        "observer": {
+          "available": true,
+          "version": 772
+        }
+      }
+    },
+    {
+      "t_s": 25.607922268100083,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 774
+        },
+        "observer": {
+          "available": true,
+          "version": 775
+        }
+      }
+    },
+    {
+      "t_s": 25.707939965184778,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 777
+        },
+        "observer": {
+          "available": true,
+          "version": 778
+        }
+      }
+    },
+    {
+      "t_s": 25.807856182102114,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 780
+        },
+        "observer": {
+          "available": true,
+          "version": 780
+        }
+      }
+    },
+    {
+      "t_s": 25.907847643829882,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 783
+        },
+        "observer": {
+          "available": true,
+          "version": 784
+        }
+      }
+    },
+    {
+      "t_s": 26.01067060092464,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 786
+        },
+        "observer": {
+          "available": true,
+          "version": 787
+        }
+      }
+    },
+    {
+      "t_s": 26.108570903073996,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 789
+        },
+        "observer": {
+          "available": true,
+          "version": 789
+        }
+      }
+    },
+    {
+      "t_s": 26.207933227997273,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 792
+        },
+        "observer": {
+          "available": true,
+          "version": 793
+        }
+      }
+    },
+    {
+      "t_s": 26.30790664581582,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 795
+        },
+        "observer": {
+          "available": true,
+          "version": 796
+        }
+      }
+    },
+    {
+      "t_s": 26.408238861244172,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 798
+        },
+        "observer": {
+          "available": true,
+          "version": 799
+        }
+      }
+    },
+    {
+      "t_s": 26.508317349944264,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 801
+        },
+        "observer": {
+          "available": true,
+          "version": 801
+        }
+      }
+    },
+    {
+      "t_s": 26.608462555799633,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 804
+        },
+        "observer": {
+          "available": true,
+          "version": 805
+        }
+      }
+    },
+    {
+      "t_s": 26.708266799803823,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 807
+        },
+        "observer": {
+          "available": true,
+          "version": 808
+        }
+      }
+    },
+    {
+      "t_s": 26.80842606909573,
+      "stage": "multi-view scan",
+      "phase": "segmenter",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 0,
+      "observed_points": 0,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 810
+        },
+        "observer": {
+          "available": true,
+          "version": 810
+        }
+      }
+    },
+    {
+      "t_s": 26.907886241097003,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 813
+        },
+        "observer": {
+          "available": true,
+          "version": 814
+        }
+      }
+    },
+    {
+      "t_s": 27.00793900201097,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 816
+        },
+        "observer": {
+          "available": true,
+          "version": 817
+        }
+      }
+    },
+    {
+      "t_s": 27.108359881211072,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 819
+        },
+        "observer": {
+          "available": true,
+          "version": 820
+        }
+      }
+    },
+    {
+      "t_s": 27.213135093916208,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 822
+        },
+        "observer": {
+          "available": true,
+          "version": 823
+        }
+      }
+    },
+    {
+      "t_s": 27.310378327034414,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 825
+        },
+        "observer": {
+          "available": true,
+          "version": 826
+        }
+      }
+    },
+    {
+      "t_s": 27.408703971188515,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 828
+        },
+        "observer": {
+          "available": true,
+          "version": 829
+        }
+      }
+    },
+    {
+      "t_s": 27.507888690102845,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 831
+        },
+        "observer": {
+          "available": true,
+          "version": 832
+        }
+      }
+    },
+    {
+      "t_s": 27.607905279845,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 834
+        },
+        "observer": {
+          "available": true,
+          "version": 835
+        }
+      }
+    },
+    {
+      "t_s": 27.707890693098307,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 837
+        },
+        "observer": {
+          "available": true,
+          "version": 838
+        }
+      }
+    },
+    {
+      "t_s": 27.807897173799574,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 840
+        },
+        "observer": {
+          "available": true,
+          "version": 841
+        }
+      }
+    },
+    {
+      "t_s": 27.90806998917833,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 843
+        },
+        "observer": {
+          "available": true,
+          "version": 844
+        }
+      }
+    },
+    {
+      "t_s": 28.008005593903363,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 846
+        },
+        "observer": {
+          "available": true,
+          "version": 846
+        }
+      }
+    },
+    {
+      "t_s": 28.107874096836895,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 849
+        },
+        "observer": {
+          "available": true,
+          "version": 849
+        }
+      }
+    },
+    {
+      "t_s": 28.207902954891324,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 852
+        },
+        "observer": {
+          "available": true,
+          "version": 853
+        }
+      }
+    },
+    {
+      "t_s": 28.307898366823792,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 855
+        },
+        "observer": {
+          "available": true,
+          "version": 856
+        }
+      }
+    },
+    {
+      "t_s": 28.407900223042816,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 858
+        },
+        "observer": {
+          "available": true,
+          "version": 858
+        }
+      }
+    },
+    {
+      "t_s": 28.507911017164588,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 861
+        },
+        "observer": {
+          "available": true,
+          "version": 861
+        }
+      }
+    },
+    {
+      "t_s": 28.60927308117971,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 864
+        },
+        "observer": {
+          "available": true,
+          "version": 865
+        }
+      }
+    },
+    {
+      "t_s": 28.707902525085956,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 867
+        },
+        "observer": {
+          "available": true,
+          "version": 868
+        }
+      }
+    },
+    {
+      "t_s": 28.807901217136532,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 870
+        },
+        "observer": {
+          "available": true,
+          "version": 871
+        }
+      }
+    },
+    {
+      "t_s": 28.90790161723271,
+      "stage": "multi-view scan",
+      "phase": "choosing_view",
+      "view": 0,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 873
+        },
+        "observer": {
+          "available": true,
+          "version": 873
+        }
+      }
+    },
+    {
+      "t_s": 29.008366525173187,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 876
+        },
+        "observer": {
+          "available": true,
+          "version": 876
+        }
+      }
+    },
+    {
+      "t_s": 29.107882524840534,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 879
+        },
+        "observer": {
+          "available": true,
+          "version": 880
+        }
+      }
+    },
+    {
+      "t_s": 29.207947596907616,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 881
+        },
+        "observer": {
+          "available": true,
+          "version": 882
+        }
+      }
+    },
+    {
+      "t_s": 29.307911289855838,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 885
+        },
+        "observer": {
+          "available": true,
+          "version": 886
+        }
+      }
+    },
+    {
+      "t_s": 29.407893658149987,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 888
+        },
+        "observer": {
+          "available": true,
+          "version": 889
+        }
+      }
+    },
+    {
+      "t_s": 29.50792415207252,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 891
+        },
+        "observer": {
+          "available": true,
+          "version": 892
+        }
+      }
+    },
+    {
+      "t_s": 29.607857877854258,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 894
+        },
+        "observer": {
+          "available": true,
+          "version": 895
+        }
+      }
+    },
+    {
+      "t_s": 29.70787925599143,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 897
+        },
+        "observer": {
+          "available": true,
+          "version": 898
+        }
+      }
+    },
+    {
+      "t_s": 29.80790134705603,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 900
+        },
+        "observer": {
+          "available": true,
+          "version": 901
+        }
+      }
+    },
+    {
+      "t_s": 29.907893280964345,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 903
+        },
+        "observer": {
+          "available": true,
+          "version": 904
+        }
+      }
+    },
+    {
+      "t_s": 30.00786688597873,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 906
+        },
+        "observer": {
+          "available": true,
+          "version": 907
+        }
+      }
+    },
+    {
+      "t_s": 30.107897187117487,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 908
+        },
+        "observer": {
+          "available": true,
+          "version": 910
+        }
+      }
+    },
+    {
+      "t_s": 30.208494728896767,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 912
+        },
+        "observer": {
+          "available": true,
+          "version": 913
+        }
+      }
+    },
+    {
+      "t_s": 30.30787713592872,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 914
+        },
+        "observer": {
+          "available": true,
+          "version": 916
+        }
+      }
+    },
+    {
+      "t_s": 30.40790785010904,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 917
+        },
+        "observer": {
+          "available": true,
+          "version": 919
+        }
+      }
+    },
+    {
+      "t_s": 30.508339579217136,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 920
+        },
+        "observer": {
+          "available": true,
+          "version": 922
+        }
+      }
+    },
+    {
+      "t_s": 30.6120802978985,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 923
+        },
+        "observer": {
+          "available": true,
+          "version": 925
+        }
+      }
+    },
+    {
+      "t_s": 30.709583973046392,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 927
+        },
+        "observer": {
+          "available": true,
+          "version": 928
+        }
+      }
+    },
+    {
+      "t_s": 30.807900321204215,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 930
+        },
+        "observer": {
+          "available": true,
+          "version": 931
+        }
+      }
+    },
+    {
+      "t_s": 30.907899158075452,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 933
+        },
+        "observer": {
+          "available": true,
+          "version": 934
+        }
+      }
+    },
+    {
+      "t_s": 31.00789838982746,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 936
+        },
+        "observer": {
+          "available": true,
+          "version": 937
+        }
+      }
+    },
+    {
+      "t_s": 31.10786858620122,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 939
+        },
+        "observer": {
+          "available": true,
+          "version": 940
+        }
+      }
+    },
+    {
+      "t_s": 31.207862618844956,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 942
+        },
+        "observer": {
+          "available": true,
+          "version": 943
+        }
+      }
+    },
+    {
+      "t_s": 31.309525560121983,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 945
+        },
+        "observer": {
+          "available": true,
+          "version": 946
+        }
+      }
+    },
+    {
+      "t_s": 31.412984766997397,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 948
+        },
+        "observer": {
+          "available": true,
+          "version": 949
+        }
+      }
+    },
+    {
+      "t_s": 31.50971479015425,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 951
+        },
+        "observer": {
+          "available": true,
+          "version": 952
+        }
+      }
+    },
+    {
+      "t_s": 31.608217611908913,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 954
+        },
+        "observer": {
+          "available": true,
+          "version": 955
+        }
+      }
+    },
+    {
+      "t_s": 31.708112272899598,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 957
+        },
+        "observer": {
+          "available": true,
+          "version": 958
+        }
+      }
+    },
+    {
+      "t_s": 31.807922335807234,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 960
+        },
+        "observer": {
+          "available": true,
+          "version": 961
+        }
+      }
+    },
+    {
+      "t_s": 31.907898620236665,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 962
+        },
+        "observer": {
+          "available": true,
+          "version": 964
+        }
+      }
+    },
+    {
+      "t_s": 32.00788995297626,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 966
+        },
+        "observer": {
+          "available": true,
+          "version": 967
+        }
+      }
+    },
+    {
+      "t_s": 32.10799226211384,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 968
+        },
+        "observer": {
+          "available": true,
+          "version": 970
+        }
+      }
+    },
+    {
+      "t_s": 32.20787032879889,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 972
+        },
+        "observer": {
+          "available": true,
+          "version": 973
+        }
+      }
+    },
+    {
+      "t_s": 32.30847546318546,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 974
+        },
+        "observer": {
+          "available": true,
+          "version": 976
+        }
+      }
+    },
+    {
+      "t_s": 32.408302328083664,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 978
+        },
+        "observer": {
+          "available": true,
+          "version": 979
+        }
+      }
+    },
+    {
+      "t_s": 32.50788752222434,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 981
+        },
+        "observer": {
+          "available": true,
+          "version": 982
+        }
+      }
+    },
+    {
+      "t_s": 32.60787677206099,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 984
+        },
+        "observer": {
+          "available": true,
+          "version": 985
+        }
+      }
+    },
+    {
+      "t_s": 32.707899208180606,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 986
+        },
+        "observer": {
+          "available": true,
+          "version": 988
+        }
+      }
+    },
+    {
+      "t_s": 32.80813983594999,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 990
+        },
+        "observer": {
+          "available": true,
+          "version": 991
+        }
+      }
+    },
+    {
+      "t_s": 32.9078929098323,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 992
+        },
+        "observer": {
+          "available": true,
+          "version": 994
+        }
+      }
+    },
+    {
+      "t_s": 33.007871815003455,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 996
+        },
+        "observer": {
+          "available": true,
+          "version": 997
+        }
+      }
+    },
+    {
+      "t_s": 33.10787140810862,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 998
+        },
+        "observer": {
+          "available": true,
+          "version": 1000
+        }
+      }
+    },
+    {
+      "t_s": 33.207868890836835,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1002
+        },
+        "observer": {
+          "available": true,
+          "version": 1003
+        }
+      }
+    },
+    {
+      "t_s": 33.30982274888083,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1004
+        },
+        "observer": {
+          "available": true,
+          "version": 1006
+        }
+      }
+    },
+    {
+      "t_s": 33.408033633138984,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1008
+        },
+        "observer": {
+          "available": true,
+          "version": 1009
+        }
+      }
+    },
+    {
+      "t_s": 33.507899585179985,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1011
+        },
+        "observer": {
+          "available": true,
+          "version": 1012
+        }
+      }
+    },
+    {
+      "t_s": 33.60787478694692,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1014
+        },
+        "observer": {
+          "available": true,
+          "version": 1015
+        }
+      }
+    },
+    {
+      "t_s": 33.707895076833665,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1017
+        },
+        "observer": {
+          "available": true,
+          "version": 1018
+        }
+      }
+    },
+    {
+      "t_s": 33.808175913989544,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1020
+        },
+        "observer": {
+          "available": true,
+          "version": 1021
+        }
+      }
+    },
+    {
+      "t_s": 33.9079090137966,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1022
+        },
+        "observer": {
+          "available": true,
+          "version": 1024
+        }
+      }
+    },
+    {
+      "t_s": 34.01104021584615,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1025
+        },
+        "observer": {
+          "available": true,
+          "version": 1027
+        }
+      }
+    },
+    {
+      "t_s": 34.10790116712451,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1029
+        },
+        "observer": {
+          "available": true,
+          "version": 1030
+        }
+      }
+    },
+    {
+      "t_s": 34.20836946507916,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1032
+        },
+        "observer": {
+          "available": true,
+          "version": 1033
+        }
+      }
+    },
+    {
+      "t_s": 34.3078705877997,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1034
+        },
+        "observer": {
+          "available": true,
+          "version": 1036
+        }
+      }
+    },
+    {
+      "t_s": 34.407898356206715,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1038
+        },
+        "observer": {
+          "available": true,
+          "version": 1039
+        }
+      }
+    },
+    {
+      "t_s": 34.507895790971816,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1040
+        },
+        "observer": {
+          "available": true,
+          "version": 1042
+        }
+      }
+    },
+    {
+      "t_s": 34.607870642095804,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1043
+        },
+        "observer": {
+          "available": true,
+          "version": 1045
+        }
+      }
+    },
+    {
+      "t_s": 34.70823203213513,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1046
+        },
+        "observer": {
+          "available": true,
+          "version": 1048
+        }
+      }
+    },
+    {
+      "t_s": 34.807887034956366,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1049
+        },
+        "observer": {
+          "available": true,
+          "version": 1051
+        }
+      }
+    },
+    {
+      "t_s": 34.9078585030511,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1052
+        },
+        "observer": {
+          "available": true,
+          "version": 1054
+        }
+      }
+    },
+    {
+      "t_s": 35.00788054289296,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1056
+        },
+        "observer": {
+          "available": true,
+          "version": 1057
+        }
+      }
+    },
+    {
+      "t_s": 35.10798034397885,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1058
+        },
+        "observer": {
+          "available": true,
+          "version": 1060
+        }
+      }
+    },
+    {
+      "t_s": 35.20792048284784,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1062
+        },
+        "observer": {
+          "available": true,
+          "version": 1063
+        }
+      }
+    },
+    {
+      "t_s": 35.30862823687494,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1064
+        },
+        "observer": {
+          "available": true,
+          "version": 1066
+        }
+      }
+    },
+    {
+      "t_s": 35.40786716621369,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1068
+        },
+        "observer": {
+          "available": true,
+          "version": 1069
+        }
+      }
+    },
+    {
+      "t_s": 35.50786400586367,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1070
+        },
+        "observer": {
+          "available": true,
+          "version": 1072
+        }
+      }
+    },
+    {
+      "t_s": 35.60788120003417,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1073
+        },
+        "observer": {
+          "available": true,
+          "version": 1075
+        }
+      }
+    },
+    {
+      "t_s": 35.70790660288185,
+      "stage": "multi-view scan",
+      "phase": "moving",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1076
+        },
+        "observer": {
+          "available": true,
+          "version": 1078
+        }
+      }
+    },
+    {
+      "t_s": 35.80824252683669,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1080
+        },
+        "observer": {
+          "available": true,
+          "version": 1081
+        }
+      }
+    },
+    {
+      "t_s": 35.90779702179134,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1083
+        },
+        "observer": {
+          "available": true,
+          "version": 1083
+        }
+      }
+    },
+    {
+      "t_s": 36.00791643001139,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1086
+        },
+        "observer": {
+          "available": true,
+          "version": 1087
+        }
+      }
+    },
+    {
+      "t_s": 36.11093915300444,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1089
+        },
+        "observer": {
+          "available": true,
+          "version": 1090
+        }
+      }
+    },
+    {
+      "t_s": 36.207903262227774,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1092
+        },
+        "observer": {
+          "available": true,
+          "version": 1093
+        }
+      }
+    },
+    {
+      "t_s": 36.30793889379129,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1095
+        },
+        "observer": {
+          "available": true,
+          "version": 1096
+        }
+      }
+    },
+    {
+      "t_s": 36.40780889894813,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1098
+        },
+        "observer": {
+          "available": true,
+          "version": 1099
+        }
+      }
+    },
+    {
+      "t_s": 36.50808903481811,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1101
+        },
+        "observer": {
+          "available": true,
+          "version": 1102
+        }
+      }
+    },
+    {
+      "t_s": 36.607921794988215,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1104
+        },
+        "observer": {
+          "available": true,
+          "version": 1105
+        }
+      }
+    },
+    {
+      "t_s": 36.70793524524197,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1107
+        },
+        "observer": {
+          "available": true,
+          "version": 1108
+        }
+      }
+    },
+    {
+      "t_s": 36.80816160514951,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1110
+        },
+        "observer": {
+          "available": true,
+          "version": 1111
+        }
+      }
+    },
+    {
+      "t_s": 36.90806948579848,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1112
+        },
+        "observer": {
+          "available": true,
+          "version": 1114
+        }
+      }
+    },
+    {
+      "t_s": 37.00784039217979,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1116
+        },
+        "observer": {
+          "available": true,
+          "version": 1117
+        }
+      }
+    },
+    {
+      "t_s": 37.10794618912041,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1119
+        },
+        "observer": {
+          "available": true,
+          "version": 1120
+        }
+      }
+    },
+    {
+      "t_s": 37.210294395219535,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1121
+        },
+        "observer": {
+          "available": true,
+          "version": 1123
+        }
+      }
+    },
+    {
+      "t_s": 37.30851444089785,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1125
+        },
+        "observer": {
+          "available": true,
+          "version": 1126
+        }
+      }
+    },
+    {
+      "t_s": 37.407904158812016,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1128
+        },
+        "observer": {
+          "available": true,
+          "version": 1130
+        }
+      }
+    },
+    {
+      "t_s": 37.50779052497819,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1131
+        },
+        "observer": {
+          "available": true,
+          "version": 1132
+        }
+      }
+    },
+    {
+      "t_s": 37.60830341698602,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1134
+        },
+        "observer": {
+          "available": true,
+          "version": 1135
+        }
+      }
+    },
+    {
+      "t_s": 37.70821897685528,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1137
+        },
+        "observer": {
+          "available": true,
+          "version": 1137
+        }
+      }
+    },
+    {
+      "t_s": 37.80866802390665,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1140
+        },
+        "observer": {
+          "available": true,
+          "version": 1141
+        }
+      }
+    },
+    {
+      "t_s": 37.909278181847185,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1143
+        },
+        "observer": {
+          "available": true,
+          "version": 1144
+        }
+      }
+    },
+    {
+      "t_s": 38.007850578054786,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1146
+        },
+        "observer": {
+          "available": true,
+          "version": 1147
+        }
+      }
+    },
+    {
+      "t_s": 38.10783493285999,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1149
+        },
+        "observer": {
+          "available": true,
+          "version": 1150
+        }
+      }
+    },
+    {
+      "t_s": 38.20794236008078,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1152
+        },
+        "observer": {
+          "available": true,
+          "version": 1153
+        }
+      }
+    },
+    {
+      "t_s": 38.308263020124286,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1155
+        },
+        "observer": {
+          "available": true,
+          "version": 1156
+        }
+      }
+    },
+    {
+      "t_s": 38.409160749055445,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1158
+        },
+        "observer": {
+          "available": true,
+          "version": 1159
+        }
+      }
+    },
+    {
+      "t_s": 38.507872871123254,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1160
+        },
+        "observer": {
+          "available": true,
+          "version": 1162
+        }
+      }
+    },
+    {
+      "t_s": 38.607875620014966,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1163
+        },
+        "observer": {
+          "available": true,
+          "version": 1164
+        }
+      }
+    },
+    {
+      "t_s": 38.70789658790454,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1167
+        },
+        "observer": {
+          "available": true,
+          "version": 1168
+        }
+      }
+    },
+    {
+      "t_s": 38.80791861610487,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1169
+        },
+        "observer": {
+          "available": true,
+          "version": 1171
+        }
+      }
+    },
+    {
+      "t_s": 38.90791301522404,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1172
+        },
+        "observer": {
+          "available": true,
+          "version": 1174
+        }
+      }
+    },
+    {
+      "t_s": 39.00792259210721,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1176
+        },
+        "observer": {
+          "available": true,
+          "version": 1177
+        }
+      }
+    },
+    {
+      "t_s": 39.107850912958384,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1178
+        },
+        "observer": {
+          "available": true,
+          "version": 1180
+        }
+      }
+    },
+    {
+      "t_s": 39.20785903418437,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1182
+        },
+        "observer": {
+          "available": true,
+          "version": 1183
+        }
+      }
+    },
+    {
+      "t_s": 39.30800032382831,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1185
+        },
+        "observer": {
+          "available": true,
+          "version": 1186
+        }
+      }
+    },
+    {
+      "t_s": 39.40794811118394,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1188
+        },
+        "observer": {
+          "available": true,
+          "version": 1189
+        }
+      }
+    },
+    {
+      "t_s": 39.51300705783069,
+      "stage": "multi-view scan",
+      "phase": "calibrating",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1191
+        },
+        "observer": {
+          "available": true,
+          "version": 1192
+        }
+      }
+    },
+    {
+      "t_s": 39.6085797729902,
+      "stage": "multi-view scan",
+      "phase": "capturing",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1193
+        },
+        "observer": {
+          "available": true,
+          "version": 1195
+        }
+      }
+    },
+    {
+      "t_s": 39.707978749182075,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1195
+        },
+        "observer": {
+          "available": true,
+          "version": 1198
+        }
+      }
+    },
+    {
+      "t_s": 39.80782167101279,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1199
+        },
+        "observer": {
+          "available": true,
+          "version": 1201
+        }
+      }
+    },
+    {
+      "t_s": 39.90844747796655,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1203
+        },
+        "observer": {
+          "available": true,
+          "version": 1204
+        }
+      }
+    },
+    {
+      "t_s": 40.00793413911015,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1206
+        },
+        "observer": {
+          "available": true,
+          "version": 1207
+        }
+      }
+    },
+    {
+      "t_s": 40.1079464899376,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1208
+        },
+        "observer": {
+          "available": true,
+          "version": 1210
+        }
+      }
+    },
+    {
+      "t_s": 40.20791226904839,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1211
+        },
+        "observer": {
+          "available": true,
+          "version": 1213
+        }
+      }
+    },
+    {
+      "t_s": 40.30865203309804,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1214
+        },
+        "observer": {
+          "available": true,
+          "version": 1216
+        }
+      }
+    },
+    {
+      "t_s": 40.40802498999983,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1217
+        },
+        "observer": {
+          "available": true,
+          "version": 1219
+        }
+      }
+    },
+    {
+      "t_s": 40.507892047055066,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1221
+        },
+        "observer": {
+          "available": true,
+          "version": 1222
+        }
+      }
+    },
+    {
+      "t_s": 40.60784558206797,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1224
+        },
+        "observer": {
+          "available": true,
+          "version": 1225
+        }
+      }
+    },
+    {
+      "t_s": 40.707890631165355,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1227
+        },
+        "observer": {
+          "available": true,
+          "version": 1228
+        }
+      }
+    },
+    {
+      "t_s": 40.80789565294981,
+      "stage": "multi-view scan",
+      "phase": "pose",
+      "view": 1,
+      "views": 3,
+      "accepted_views": 1,
+      "observed_points": 2757,
+      "frames": {
+        "hand_eye_preview": {
+          "available": true,
+          "version": 1230
+        },
+        "observer": {
+          "available": true,
+          "version": 1231
+        }
+      }
+    }
+  ]
+}

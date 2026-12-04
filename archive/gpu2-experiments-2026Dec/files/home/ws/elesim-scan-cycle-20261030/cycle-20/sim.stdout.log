@@ -1,0 +1,262 @@
+[sim-media] h264 encoder=h264_nvenc rtp_payload_max=1000
+[sim-media] worker ready streams=observer,hand_eye_preview
+[dds-discovery] state=discovered endpoint=scan-ui-20 role=ui boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=discovered endpoint=scan-ui-20-operator role=ui boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=discovered endpoint=scan-pilot-20 role=pilot boot=ccc6f54dee084c8cb165fe2df4f23e03
+[runtime] commanded rates matched to hardware profiles: roll=2.878 rad/s bend=0.288 rad/s
+[runtime] use_hardware = false
+[runtime] assets prepared in 0.02s
+[runtime] genesis backend requested: gpu
+[runtime] Genesis initialized in 0.64s
+[runtime] Genesis arrays: dynamic
+[sim-dds] event=receive source=scan-sim-20 target=scan-sim-20 type=lease_granted
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-control] state=rejected source=scan-ui-20 target=scan-sim-20 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=open_simulation_session
+[runtime] arm spawned at (0.0, 0.0, 0.8) fixed=true from /opt/elesim/data/models/assemblies/zed-mini/arm.urdf
+[runtime] robot model loaded in 0.33s
+[runtime] sim target cylinder at (0.8, 0.0, 0.2) r=0.045 color=(0.85, 0.15, 0.15, 1.0) collision=true gravity=false
+[runtime] building scene: solver, collision filtering and kernel compilation
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-20 target=scan-sim-20 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-20 target=scan-sim-20 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[sim-dds] event=receive source=scan-sim-20 target=scan-sim-20 type=lease_revoked
+[dds-discovery] state=lost endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=lost endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=lost endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=discovered endpoint=scan-ui-20 role=ui boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=discovered endpoint=scan-pilot-20 role=pilot boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=discovered endpoint=scan-ui-20-operator role=ui boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-control] state=rejected source=scan-pilot-20 target=scan-sim-20 type=renew_target reason=motion lease renewal rejected: no_active_lease
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=select_target
+[sim-dds] event=receive source=scan-sim-20 target=scan-sim-20 type=lease_granted
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-20 target=scan-sim-20 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[runtime] scene built in 13.41s
+[runtime] arm spawn pose | u=(213.0, 180.0, 85.0, 45.0) q=(-0.1420, 0.0000, -0.3316, 0.4712)
+[sim_camera] DDS publisher topic=/scan_cycle_20261030_20/scan_sim_20/rgbd/frame depth=True qos=sensor_data_keep_last_1
+[sim_camera] observer WebRTC source | res=1280x720 pos=(3.5, 0.5, 2.5) lookat=(0.0, 0.0, 0.5)
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-20 target=scan-sim-20 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-20 target=scan-sim-20 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.31s
+[sim-camera-worker] ('observer',) Genesis initialized in 0.31s
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.23s
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:10:43] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 0.23s
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-20 target=scan-sim-20 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 2.32s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 2.38s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera] GPU render workers ready before readiness gate
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=hand_eye_preview dispatcher=rgbd submitted=1 processed=1
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=rgbd submitted=1 processed=1
+[runtime] scene/media readiness gate opened
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=open_simulation_session
+[sim-dds] event=receive source=scan-sim-20 target=scan-sim-20 type=simulation_session_granted
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=webrtc_signal
+[sim-dds] event=receive source=scan-ui-20 target=scan-sim-20 type=webrtc_signal
+[sim-dds] event=webrtc source=scan-sim-20 target=scan-ui-20 stream=observer state=answer-sent
+[sim-dds] event=webrtc source=scan-sim-20 target=scan-ui-20 stream=hand_eye_preview state=answer-sent
+[sim-media] stream=observer frame=track-start
+[sim-media] stream=observer frame=ready size=1280x720
+[sim-media] stream=hand_eye_preview frame=track-start
+[sim-media] stream=hand_eye_preview frame=ready size=1280x720
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=torque_on
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-pilot-20 target=scan-sim-20 type=motion_command
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=True reason=target
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[sim-dds] event=receive source=scan-sim-20 target=scan-sim-20 type=lease_revoked
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=select_target
+[sim-dds] event=receive source=scan-sim-20 target=scan-sim-20 type=lease_granted
+[dds-control] state=received source=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03 target=scan-sim-20 type=motion_command
+[dds-control] state=received source=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995 target=scan-sim-20 type=simulation_command
+[sim-dds] event=receive source=scan-ui-20 target=scan-sim-20 type=simulation_command
+[sim-dds] event=simulation source=scan-ui-20 target=scan-sim-20 command=load_scene state=queued
+[sim-media] stream=hand_eye_preview frame=fallback source=empty
+[sim-media] stream=observer frame=fallback source=empty
+[sim-dds] event=motion source=scan-pilot-20 target=scan-sim-20 ok=False reason=simulation_scene_rebuilding
+[sim-camera-worker] ('observer',) robot loaded in 0.00s
+[38;5;226m[Genesis] [11:11:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[38;5;226m[Genesis] [11:11:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:11:53] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:11:53] [WARNING] Mesh (/exchange/a27c6b4982a740b0a47b21b165576667/scene/target.obj) is not watertight. Skipping the refinement of its SDF grid to its walls.[0m
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.30s
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.29s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-camera-worker] capture start stream=observer
+[sim-camera-worker] capture start stream=hand_eye_preview
+[dds-discovery] state=ready endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=ready endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=hand_eye_preview dispatcher=rgbd submitted=2 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=rgbd submitted=1 processed=1
+[sim-scene] scene ready: revision=be657d187f59 objects=1 physics=2.17s camera_wait=0.26s total=2.50s
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[sim-dds] event=receive source=scan-sim-20 target=scan-sim-20 type=simulation_session_revoked
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=lost endpoint=scan-ui-20-operator boot=41a989ce18d145cb8121c2b202a3b2da
+[dds-discovery] state=lost endpoint=scan-ui-20 boot=60ae969ae0804271a1bcd4b47bbfa995
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03
+[dds-discovery] state=ready endpoint=scan-pilot-20 boot=ccc6f54dee084c8cb165fe2df4f23e03

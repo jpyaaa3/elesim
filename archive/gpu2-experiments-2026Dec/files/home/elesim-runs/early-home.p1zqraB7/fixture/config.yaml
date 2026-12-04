@@ -1,0 +1,256 @@
+schema_version: 1
+extends: null
+mode: pc
+profiles:
+  pc:
+    simulation:
+      runtime:
+        use_gpu: true
+        enable_viewer: true
+  remote:
+    simulation:
+      runtime:
+        use_gpu: true
+        enable_viewer: false
+      cameras:
+        hand_eye:
+          enable: true
+          max_hz: 30.0
+        observer:
+          enable: true
+          max_hz: 30.0
+  jetson:
+    simulation:
+      runtime:
+        use_gpu: false
+        enable_viewer: false
+      cameras:
+        hand_eye:
+          enable: false
+        observer:
+          enable: false
+simulation:
+  physics:
+    dt: 0.01
+    substeps: 4
+    floor_friction: 0.01
+    realtime: true
+    realtime_factor: 1.0
+    gravity:
+    - 0.0
+    - 0.0
+    - 0.0
+    roll_rate: .inf
+    bend_rate: 0.3
+  arm:
+    control_mode: position
+    kp: 400.0
+    kv: 28.0
+    linear_kp: 4000.0
+    linear_kv: 280.0
+    force_limit: 100.0
+    friction: 0.5
+  runtime:
+    genesis_performance_mode: false
+    use_gpu: true
+    camera_gpu_convert: true
+    camera_execution: async_process
+    camera_worker_start_timeout_s: 180.0
+    camera_first_frame_timeout_s: 30.0
+    enable_viewer: true
+    visualizer_max_hz: 30.0
+    telemetry_max_hz: 20.0
+    floor: true
+    use_hardware: false
+    use_go2: true
+  assembly:
+    build_dir: /opt/elesim/data/models/assemblies/zed-mini
+    assy_build_json: blueprint.json
+    urdf_name: robot.urdf
+    arm_urdf_name: arm.urdf
+  cameras:
+    hand_eye:
+      profile: zed_mini
+      config: /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+      enable: true
+      jpeg: true
+      jpeg_quality: 75
+      rgb: true
+      depth: true
+      max_hz: 30.0
+      width: 1280
+      height: 720
+      fov_deg: 60.0
+    observer:
+      enable: true
+      jpeg: true
+      jpeg_quality: 85
+      max_hz: 30.0
+      width: 1280
+      height: 720
+      fov_deg: 40.0
+      pos:
+      - 3.5
+      - 0.5
+      - 2.5
+      lookat:
+      - 0.0
+      - 0.0
+      - 0.5
+  performance:
+    log_enable: false
+    log_interval_s: 2.0
+    log_path: ''
+robot:
+  arm:
+    mapping:
+      command_direction:
+      - 1
+      - 1
+      - 1
+      - -1
+      linear_u_max_deg: 260.0
+      linear_u_limit_deg: 260.0
+    model:
+      roll_min_deg: -90.0
+      roll_max_deg: 90.0
+      bend_deg: 36.0
+    spawn:
+      pitch: 0.05
+      n_seg: null
+      xyz:
+      - 0.0
+      - 0.0
+      - 0.0
+      euler_deg:
+      - 0.0
+      - 0.0
+      - 0.0
+    urdf:
+      robot_name: Robot
+      default_effort: 200.0
+      default_velocity: 3.0
+      revolute_effort: null
+      revolute_velocity: null
+      prismatic_effort: null
+      prismatic_velocity: null
+      revolute_damping: 0.12
+      revolute_friction: 0.06
+      prismatic_damping: 5.0
+      prismatic_friction: 1.0
+      mesh_basename_only: false
+      colors:
+        go2_base:
+        - 0.4392
+        - 0.4392
+        - 0.4392
+        - 1.0
+        go2_hip:
+        - 0.4392
+        - 0.4392
+        - 0.4392
+        - 1.0
+        go2_thigh:
+        - 0.6902
+        - 0.6902
+        - 0.6902
+        - 1.0
+        go2_calf:
+        - 0.6902
+        - 0.6902
+        - 0.6902
+        - 1.0
+        go2_foot:
+        - 0.6902
+        - 0.6902
+        - 0.6902
+        - 1.0
+        plate:
+        - 0.1882
+        - 0.1882
+        - 0.1882
+        - 1.0
+        housing:
+        - 0.0627
+        - 0.0627
+        - 0.0627
+        - 1.0
+        wedge:
+        - 0.3137
+        - 0.3137
+        - 0.3137
+        - 1.0
+        gripper_claw_left:
+        - 0.6902
+        - 0.6902
+        - 0.6902
+        - 1.0
+        gripper_claw_right:
+        - 0.6902
+        - 0.6902
+        - 0.6902
+        - 1.0
+  go2:
+    spawn:
+      spawn_height: 0.32
+      mount_offset_m:
+      - 0.315
+      - 0.0
+      - 0.087
+      spawn_euler_deg:
+      - 0.0
+      - 0.0
+      - 0.0
+    teleop:
+      vx_mps: 0.45
+      vy_mps: 0.6
+      wz_radps: 0.8
+    locomotion:
+      pitch_trim:
+        gain_x_forward: 0.0
+        gain_x_backward: -0.15
+        gain_z: 0.9
+        z_ref_m: 0.12
+        max_rad: 0.05
+      payload:
+        enable: true
+        mass_kg: 0.0
+      mpc:
+        solver_backend: jax_mppi
+        gpu_samples: 4096
+        gpu_iterations: 2
+        gpu_seed: 42
+        command_accel_mps2: 1.2
+        command_yaw_accel_radps2: 3.0
+        stop_dwell_s: 0.2
+        pose_transition_s: 0.35
+        leg_kv_damping: 1.0
+        aux_kv: 2.0
+        tau_filter_alpha: 0.5
+        force_filter_alpha: 0.7
+        physical_friction: 0.8
+        optimization_friction: 0.55
+        fz_max_n: 180.0
+        joint_armature: 0.01
+        joint_damping: 0.1
+        joint_frictionloss: 0.2
+      general:
+        mode: pympc
+        gait_hz: 2.2
+world:
+  target:
+    enable: true
+    xyz:
+    - 0.8
+    - 0.0
+    - 0.2
+    radius: 0.025
+    color_rgba:
+    - 0.85
+    - 0.15
+    - 0.15
+    - 1.0
+    collision: true
+    gravity: false
+  debug:
+    markers: true

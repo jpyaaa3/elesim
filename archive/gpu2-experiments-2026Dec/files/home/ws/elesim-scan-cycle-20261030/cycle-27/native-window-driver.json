@@ -1,0 +1,35 @@
+{
+  "container_id": "51dc3746b88398acb09e2b48c0f8acfc6aa73949102b7d76060f52113c0f1595",
+  "image_id": "sha256:68e6c86eab92c4470a1f4afb6ccecc10f8577999ba6a32fb337dc8cc31285a58",
+  "scope": "display tools in this new diagnostic UI container only; no host packages or image mutation",
+  "started": 1793529832.8214393,
+  "complete": false,
+  "runtime_networks_restored": [
+    "elesim-sandy_scan_cycle"
+  ],
+  "command": [
+    "docker",
+    "--context",
+    "default",
+    "exec",
+    "-e",
+    "DISPLAY=:99",
+    "-e",
+    "PYOPENGL_PLATFORM=glx",
+    "-e",
+    "LIBGL_ALWAYS_SOFTWARE=1",
+    "elesim-sandy-scan_cycle_20261030_27-ui",
+    "/bin/bash",
+    "-c",
+    "source /opt/ros/humble/setup.bash && source /opt/elesim/ros/install/setup.bash && exec \"$@\"",
+    "native-ui",
+    "python3",
+    "/probe/window.py",
+    "--evidence",
+    "/cycle-output",
+    "--pilot",
+    "scan-pilot-27",
+    "--sim",
+    "scan-sim-27"
+  ]
+}

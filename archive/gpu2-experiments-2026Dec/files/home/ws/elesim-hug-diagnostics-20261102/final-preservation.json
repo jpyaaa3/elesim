@@ -1,0 +1,66 @@
+{
+  "time": 1793597182.51234,
+  "original_containers": 243,
+  "containers_now": 251,
+  "missing": [],
+  "changed": [],
+  "original_container_images_present": 52,
+  "new_diagnostics": [
+    {
+      "id": "dce2e38fcbe080793d12c65c9c5ba620f47690ed36d44029760f8007006bdd3e",
+      "name": "/hug-full-1793596943498179287",
+      "status": "exited",
+      "exit_code": 0
+    },
+    {
+      "id": "cdc97e1440482e1c3b5c79ba69ea89b781b80607d9a8d7c041ca8dc2daf8ec5c",
+      "name": "/hug-tests-1793596931562817611",
+      "status": "exited",
+      "exit_code": 0
+    },
+    {
+      "id": "07d23f92cfd8ea1e28214d506d33ec52eec6dbfc031cc016cd79ab310535aa5b",
+      "name": "/hug-full-1793596601398820873",
+      "status": "exited",
+      "exit_code": 137
+    },
+    {
+      "id": "0485a074ecb0ed2c0a3879dadba245a768705d5f14b08fe13a4381d26c9609b8",
+      "name": "/hug-tests-1793596490564902414",
+      "status": "exited",
+      "exit_code": 0
+    },
+    {
+      "id": "422ad5c229c629b7db77d8176b65522fdab5f0c81709b6b4e185e1e1b5ab31a5",
+      "name": "/hug-smoke-1793596249314436724",
+      "status": "exited",
+      "exit_code": 0
+    },
+    {
+      "id": "349993bb2f7d0a1023ab36f7249acd2b2206407fc03f002077fafed851d4c6ea",
+      "name": "/hug-tests-1793596224495772074",
+      "status": "exited",
+      "exit_code": 0
+    },
+    {
+      "id": "4432ec474d6a59c71b466b3a13138922f4a06b3b3d1a300099e50ea30d2928e8",
+      "name": "/hug-smoke-1793595923912894210",
+      "status": "exited",
+      "exit_code": 0
+    },
+    {
+      "id": "8211b0c2e90d0dc98fa72c7b4b6a3cae29837c5aa7f5922a053cf415c74289b9",
+      "name": "/hug-tests-1793595887993402372",
+      "status": "exited",
+      "exit_code": 0
+    }
+  ],
+  "running": [
+    {
+      "id": "496b0562278148432a125a7a20d3817c522bad8208360c95914b2047efcb852e",
+      "name": "/doosan_kos"
+    }
+  ],
+  "cache_scope": "No existing cache mounted or removed; diagnostic mounts only immutable source and fresh output.",
+  "deletion": false
+}

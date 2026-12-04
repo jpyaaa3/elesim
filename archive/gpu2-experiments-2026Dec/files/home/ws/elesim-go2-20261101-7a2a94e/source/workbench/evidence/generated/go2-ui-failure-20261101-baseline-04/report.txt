@@ -1,0 +1,4 @@
+walking-core: FAIL
+complete=True accepted=False
+scope={"clock": "simulation", "physics": true, "mppi": true, "dds": false, "webrtc": false, "cameras": false, "arm": "hold", "hardware": false}
+timings={"preflight_s": 3.7649676837027073, "run_s": 276.49209280032665, "input_recheck_s": 0.09621619898825884, "cleanup_s": 2.8389880508184433, "collect_s": 0.00367017462849617, "total_wall_s": 283.20822237897664}

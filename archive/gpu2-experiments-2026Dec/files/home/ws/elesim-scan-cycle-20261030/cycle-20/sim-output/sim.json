@@ -1,0 +1,74 @@
+{
+  "scope": "installed Sim, actual physics/RGBD/DDS/WebRTC",
+  "edits": [
+    {
+      "command": "load_scene",
+      "started": 1793445113.238592,
+      "camera_target_shape": "cylinder",
+      "camera_target_height_m": 0.14,
+      "original_target_position_m": [
+        -8.0,
+        -8.0,
+        -8.0
+      ],
+      "original_target_hidden_before_load": true,
+      "reason": "scene ready: revision=be657d187f59 objects=1 physics=2.17s camera_wait=0.26s total=2.50s",
+      "ok": true,
+      "revision": "be657d187f59d33183b8e0aba101600d131aa8e7ba9e06a958c8b1db5b097999",
+      "elapsed_s": 2.518568992614746,
+      "timings": {
+        "physics_s": 2.1715269866399467,
+        "camera_rebuild_s": 0.6482156310230494,
+        "cameras_s": 0.2582766152918339
+      },
+      "entity_state_preserved": true,
+      "entity_pose_errors": {},
+      "camera_processes_preserved": true,
+      "frames": {
+        "observer": {
+          "ts": 1793445115.6856592,
+          "file": "observer-after-0.png",
+          "width": 1280,
+          "height": 720
+        },
+        "hand_eye_preview": {
+          "ts": 1793445115.7271264,
+          "file": "hand_eye_preview-after-0.png",
+          "width": 1280,
+          "height": 720
+        }
+      }
+    }
+  ],
+  "fixture_ready": true,
+  "sibling_imports_absent": true,
+  "started": 1793445018.7325075,
+  "truth": {
+    "center_m": [
+      0.3519371582478872,
+      0.03961561809656883,
+      0.7402700495159595
+    ],
+    "shape": "cylinder",
+    "height_m": 0.14,
+    "radius_m": 0.045,
+    "initial_q": [
+      -0.132063,
+      0.382158,
+      -0.33934,
+      0.558898
+    ],
+    "camera_origin_m": [
+      0.16971163018173097,
+      -0.09317539446208423,
+      1.070664365303411
+    ],
+    "camera_look": [
+      0.03644510561323122,
+      0.02655820251173059,
+      -0.06607886315749023
+    ]
+  },
+  "genesis_version": "1.4.5",
+  "fixture_ready_at": 1793445034.7694154
+}

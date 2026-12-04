@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/probe/run.py", line 150, in <module>
+    main()
+  File "/probe/run.py", line 115, in main
+    assert status['phase'] == 'completed', status
+AssertionError: {'active': False, 'blocked_reason': '', 'can_start': True, 'geometry_complete_claimed': False, 'job_id': 'a40dca830a184429be390f5432addbd9', 'phase': 'failed', 'reason': 'fresh Sim joint measurements with source timestamps required (<=500 ms)', 'stage': 'loading_models'}

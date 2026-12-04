@@ -1,0 +1,422 @@
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=False, pilot_online=False, pending_count=0, last_error='', last_snapshot_age_s=inf) sim_error=  streams= ()
+[dds-discovery] state=discovered endpoint=scan-ui-01 role=ui boot=4dda141e40204a328090910370841ab3[dds-discovery] state=discovered endpoint=scan-ui-01-operator role=ui boot=d0cefb594087401599dc7ec2c2a885f5
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 95dbbfba48864457842e41294f2ca2df
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 0a3a3acfb7a94bd3af2985121a2b29b4
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 2284d3ea85d84b2ea895aec2e502056c
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: c56a7ad2d47f419ca9980ab9cd0a6b4e
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 81c29921e2414baa8d934efe0b6fa720
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=discovered endpoint=scan-sim-01 role=sim boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=discovered endpoint=scan-sim-01 role=sim boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[ui-dds] operator request timed out: c11c1ab768d94cc5b7171923a013b64f
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation session open requested for 'scan-sim-01'; waiting for Sim streams= ()
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-control] state=received source=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a target=scan-ui-01 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[ui-dds] simulation session unavailable: scene is still building
+[ui-dds] operator request timed out: b17bd6201a614e45a0785b66ceabfd96
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[dds-control] state=received source=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a target=scan-ui-01 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[ui-dds] operator request timed out: 3fd740257e42461e894b8efe18d72c9c
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[dds-control] state=received source=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a target=scan-ui-01 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[ui-dds] operator request timed out: 5b61d852f80144fa85055818ea2461b6
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: f098eecaa19a487ebb10083dbe83f5f2
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: cd3226d38b9548cd8bab5c6dfb94032e
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[ui-dds] operator request timed out: 491d2b99722c45d3a5192f75ac04e1dd
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=received source=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a target=scan-ui-01 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation session unavailable: scene is still building streams= ()
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[ui-dds] operator request timed out: bc5ac36421224a2cb5e9094ad98f30f3
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: b46976bcc50c41f2bb981375640a7008
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 14aba0f14ffd4a389494fa8152b562d7
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[dds-control] state=received source=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a target=scan-ui-01 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[ui-dds] operator request timed out: 9d8e0b63ceb6430886cbe10deeadce64
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 3802635702a24339990e379aa5752243
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: a32b79f0ddb44498a972c3d660454335
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[dds-control] state=received source=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a target=scan-ui-01 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[ui-dds] operator request timed out: 4174f70a3279463d9d94c713db94fd6f
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation session unavailable: scene is still building streams= ()
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: 0fa168fecc7d4a85a5f0185daf38ab96
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: f7561d95546c4a05b9d103596d236b3a
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[dds-control] state=received source=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a target=scan-ui-01 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[ui-dds] operator request timed out: 918ec2953ec74a2898baf0839e52daba
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 0d2df759bed64ff79729d003e4160ead
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: c8809ac4f8244e67991d55758ddafe1e
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[dds-control] state=received source=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a target=scan-ui-01 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[ui-dds] operator request timed out: bf010df694fb45ecbc02c57ccad3e2b1
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation session unavailable: scene is still building streams= ()
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 80927cd283294d8a9094413bd626ad34
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: afbd294088304c7f9b5524088a907692
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 5ada1c78124b407380b9bcc85e25b8f0
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[dds-control] state=received source=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a target=scan-ui-01 type=error
+[ui-dds] simulation session unavailable: scene is still building
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[ui-dds] operator request timed out: b83163b90b55430ca145daacb1ca8259
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: 89b81c8174ae4fb8a50d7c8fec09c23e
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=lost endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=lost endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[ui-dds] operator request timed out: 2f351d54697a4e13b006d72557d86f9a
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] operator request timed out: 478105cf85284503bf42235aa278d0f4
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: a0248d9287f845b29191fb0bafc7615e
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: f6c1bfe0ab59441c8a011ddc7429d1d9
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 08ac459ee03c4c478d17526c9ae84287
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 2777d4b4ef834a1f9e5516e1543b3371
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: d556761311d341d698a20975ef474c12
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: b70145ad7d7e489d8c24b4b73fa30343
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 5f5f4be587bf448bbed8dcde37e5d5e8
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: ce0dc9c854f94a3fa67a9aee6fbfed5a
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: b67f23a737074e79b7ee07954cea03bc
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: a454a3d23c084978a92f3d25af538c70
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 64bd0c1d24354b4cb0d2d694243192f9
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 49bde342dbf942118bd6760015fdb30a
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] operator request timed out: 9445d837970c4dbc83b365ac9d6595f3
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: b7a6ef8a12e84ec69957835840c17a18
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: aa02548aaf7b4fe1ad8a2e082ffeab06
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 468a8f5e9ca64e3d8a478385f9f96538
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 792b4a39f7234b60bc35f680687f76a2
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 761b859550bd4adf88002944f6d6474f
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] operator request timed out: b29dda5aa00d49bf8b61cca0efff46fa
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: fcca80093e6a4ba99ddf2567d5bc220a
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 33d372756cdb4bf1ad06839602ae7bee
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 741bf8d0aa2641688b19fc09d9e8e46e
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 887388efb9ae4438bc870f69ef77397c
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 09f24d432ee8409e8cacf6e895f0dee0
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 4f1f4078722b441d9105f52799f3138d
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[ui-dds] operator request timed out: 78962ae6a6ae49458b3d241573bebe14
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+
+[ui-dds] operator request timed out: d7fae381620049eca194e51a528c4354
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 9199cfdc45c4421b9cb643ab77150af6
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 19d81ff712574f069d7c3d8307288493
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: acdc957a455d42ed9144c80f39352f03
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 535acde050634f809f3b6b28ba7c341a
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] operator request timed out: 6e9ed95968504c17815e2981b1cca731
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: 91baf13d92694ed985dd823f45f371ad
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 94f1e9da76344a1bb261321a689a4655
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 8e71c774b9124ce99f20af03c6e37a67
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: 4429f1dde4324d5f850e6c7501e46c4d
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 8154da2c30264fbb9c5540f768f6583b
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 916e467fead24e9b85443d64b64686bb
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+
+[ui-dds] operator request timed out: 80607cc59e48411da0a5c29cb63d9104
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: cefa5ce3ee5d4b0c92d34cc3ff19e5af
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 5dd367cfc36b497b826a2d9d42aabd27
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[ui-dds] operator request timed out: bc375bf34c2547608e89258528bc66e0
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: 69c13beebaf84d58943f4f9ea4ae1c63
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 9a6fa791eb2b4c58a0fd7b8359354bc6
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: c4b231b1e1464087b52e4e202044b128
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: 7366a2d209cd48cf9b818cbba3e157d7
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 2be9e3f7bba740d4affe7d0aa21ed5e4
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: cca2cd775bfe4c1080e0a3f029319d9b
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+
+[ui-dds] operator request timed out: 4785b895899844a7af24cb6255589dff
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: eb43d0fe951a408d88f57ee58837dd92
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: bbccb2e15412439caa41f87e25be49e7
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+
+[ui-dds] operator request timed out: 2ca059d84b2448db831a3b8a04252246
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 22c161917e714426af9e0e80255f87a3
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 9d2922ab4d864ce9a25bc2c18a2a7504
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[ui-dds] operator request timed out: 00bac2244c544d709d6ec1baa1dc7191
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+
+[ui-dds] operator request timed out: 2b2b1eb9be0947f0a0e1778de937d043
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 0ce2413de2c44c87940be837af721a4d
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 91b3bb0e9e1a4e529f203fb8de8022f2
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+
+[dds-discovery] state=discovered endpoint=scan-sim-01 role=sim boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=discovered endpoint=scan-sim-01 role=sim boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=ready endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[ui-dds] simulation session open requested for 'scan-sim-01'; waiting for Sim
+[ui-dds] operator request timed out: c7909e9e426e41698cf844454b18f8cf
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 4bd4a2fa9dec4d73ae664fa7791552de
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 767118919b6e4d3792cb54b6b78552a5
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=lost endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-discovery] state=lost endpoint=scan-sim-01 boot=2add06d9adc04b42a0c8d974d586444a
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 6738f4a6ab2b498ea443035a5be1308e
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 372263c7ec5743bf98264123e70d039d
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation session open timed out for 'scan-sim-01'; retrying
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation session open timed out for 'scan-sim-01'; retrying streams= ()
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 405621f2ca5e4626b9b2cf268df84207
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 7a3cdeadb5f04ce2a18a9dda772d8eb0
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 78b7c41241e14f58b51b9c8f01a74593
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 081767ac6ba04e0f882b1cd473655302
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: e918d4b8846f48c3b5b94c8871dbed4c
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: d832bc04f4ba4919a06dc356de18eabf
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] operator request timed out: 90ae9d75b00a40e483f61dca8b66d86b
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[ui-dds] operator request timed out: b56282dbd3654238b3fa9cda5bf7277e
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: 6a7799a88b3f4ce6a041a80ba666c54d
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] operator request timed out: 7e386e3fc0154d0299594fc8849b20e7
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 29e4002c38874f19a36ca6ec8d1aafe6
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent
+[dds-discovery] state=ready endpoint=scan-ui-01-operator boot=d0cefb594087401599dc7ec2c2a885f5
+[ui-dds] operator request timed out: 8a48724e5f3d49b7bbefdbb3f9ca5215
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-discovery] state=ready endpoint=scan-ui-01 boot=4dda141e40204a328090910370841ab3
+[ui-dds] operator request timed out: 2dfe5885fe444044beae1e7ff4568178
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+SCAN_CYCLE discovery and initial build scan= {} operator= OperatorStatus(dds_online=True, pilot_online=False, pending_count=1, last_error="operator transport failed: target peer 'scan-pilot-01' is not active", last_snapshot_age_s=inf) sim_error= simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat streams= ()
+[ui-dds] simulation peer 'scan-sim-01' is not live; waiting for its exact DDS endpoint descriptor and fresh heartbeat
+[ui-dds] operator request timed out: 54f88d23ecb6471fa6cefd0d0b631e34
+[ui-dds] operator transport failed: target peer 'scan-pilot-01' is not active
+[dds-control] state=peer-inactive source=scan-ui-01-operator target=scan-pilot-01 type=operator_intent

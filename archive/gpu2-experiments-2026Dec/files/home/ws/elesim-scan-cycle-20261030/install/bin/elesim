@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+bin_dir=/home/hckang/ws/elesim-scan-cycle-20261030/install/bin
+usage() {
+  printf '%s\n' 'Usage:'
+  printf '%s\n' '  elesim {up|down|logs|info|remove} <system> [options]'
+  printf '%s\n' '  elesim list [--json]'
+  printf '%s\n' '  elesim connections [options]' '  elesim uninstall [options]' '  elesim update' '  elesim tailscale {login|status} [options]'
+}
+usage_error() { usage >&2; exit 64; }
+require_backend() {
+  if [[ ! -x "$bin_dir/$1" ]]; then
+    printf 'Command unavailable in this installation: %s\n' "$1" >&2
+    exit 78
+  fi
+}
+action=${1:-help}
+(( $# == 0 )) || shift
+case $action in
+  help|-h|--help) usage ;;
+  list)
+    require_backend elesim-instance
+    exec "$bin_dir/elesim-instance" --list "$@" ;;
+  up|down|logs|info|remove)
+    [[ $action != info ]] || action=status
+    (( $# >= 1 )) || usage_error
+    system_id=$1; shift
+    exec "$bin_dir/elesim-instance" "$system_id" "$action" "$@"
+    ;;
+  connections|uninstall)
+    require_backend "elesim-$action"
+    exec "$bin_dir/elesim-$action" "$@" ;;
+  update)
+    (( $# == 0 )) || usage_error
+    require_backend elesim-update
+    exec "$bin_dir/elesim-update" ;;
+  tailscale)
+    case ${1:-} in
+      login|status) ;;
+      update) printf '%s\n' 'Use elesim update to update Tailscale and EleSim together.' >&2; exit 64 ;;
+      *) usage_error ;;
+    esac
+    require_backend elesim-tailscale
+    exec "$bin_dir/elesim-tailscale" "$@" ;;
+  *) usage_error ;;
+esac

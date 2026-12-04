@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "install_uuid": "6c83e40f-8d1e-48b5-83c3-286cc8d7f50b",
+  "project": "elesim-sandy",
+  "platform": "linux/amd64",
+  "roles": {
+    "pilot": {
+      "image_reference": "elesim/pilot:sandy-gull",
+      "image_id": "sha256:0e4e881398efa8a2acb9c8ea13c45c1268f762fa4440987e3ef7f77c77cc9ceb",
+      "install_uuid": "6c83e40f-8d1e-48b5-83c3-286cc8d7f50b",
+      "build_fingerprint": "915bd889894c1339e71bf3b7fe68c752f13cc9bb4a29245e07683a849679c7d9",
+      "project": "elesim-sandy"
+    },
+    "sim": {
+      "image_reference": "elesim/sim:sandy-hedgehog",
+      "image_id": "sha256:d8c3ba5d2f86cdf2cbbe7f26cedfa4d3596d48dff5b78a81a490b05b327f4b41",
+      "install_uuid": "6c83e40f-8d1e-48b5-83c3-286cc8d7f50b",
+      "build_fingerprint": "70b20acbdcbcd181c1b57d8fd69f6714d4c3b93bf79221296ef01b0d88386b72",
+      "project": "elesim-sandy"
+    },
+    "ui": {
+      "image_reference": "elesim/ui:sandy-pigeon",
+      "image_id": "sha256:68e6c86eab92c4470a1f4afb6ccecc10f8577999ba6a32fb337dc8cc31285a58",
+      "install_uuid": "6c83e40f-8d1e-48b5-83c3-286cc8d7f50b",
+      "build_fingerprint": "04a0715905fc50c48ec748aaa8e956015a219ae6217336644e67b0ece6aeda75",
+      "project": "elesim-sandy"
+    }
+  }
+}

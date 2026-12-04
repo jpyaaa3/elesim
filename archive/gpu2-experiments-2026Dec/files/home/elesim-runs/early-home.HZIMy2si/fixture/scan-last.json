@@ -1,0 +1,1832 @@
+{
+  "schema_version": 1,
+  "phase": "completed",
+  "scene_id": "scan-a1c94c7cff544dd688c61c34cc27131a",
+  "target_id": "target",
+  "geometry_complete_claimed": false,
+  "views": [
+    {
+      "view": 0,
+      "seq": 1316,
+      "timestamp_s": 1795927975.458841,
+      "q": [
+        -0.11998584121465683,
+        0.00026237047859467566,
+        -0.5941918015480041,
+        0.5950800061225892
+      ],
+      "accepted": true,
+      "reason": "first_optical_anchor",
+      "observed_points": 20000,
+      "path_certificate": {
+        "accepted": true,
+        "reason": "continuous_sphere_separation",
+        "checked_configurations": 1,
+        "minimum_margin_m": 0.017252336535912974,
+        "environment_scope": "observed_surfaces_only",
+        "environment_checks": 2
+      },
+      "base_world_transform": [
+        [
+          0.9999998629613146,
+          1.1820648662392705e-05,
+          0.0005233905082991992,
+          0.30798546831669665
+        ],
+        [
+          -1.1790137747997664e-05,
+          0.9999999982311802,
+          -5.82977885681864e-05,
+          -1.4673872878560876e-05
+        ],
+        [
+          -0.0005233911964910922,
+          5.8291609732945254e-05,
+          0.9999998613318622,
+          0.38937089203258574
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pose_corrections": [
+        {
+          "state": "tracking",
+          "valid": true,
+          "reason": "",
+          "candidates": [
+            {
+              "id": "plane-1",
+              "stable_frames": 3,
+              "world_normal": [
+                0.0006871068266028061,
+                1.995311685880578e-06,
+                0.9999997639400859
+              ],
+              "world_offset_m": -0.0006276300150078734,
+              "height_above_plane_m": 0.7736112249256545,
+              "rms_m": 0.00011901926363816756,
+              "area_m2": 18.900696181911815,
+              "outline_world": [
+                [
+                  1.6122400105544379,
+                  3.558955064518981,
+                  -0.0004872524420177493
+                ],
+                [
+                  4.7936588109017055,
+                  3.5640932275356203,
+                  -0.0026732377862781487
+                ],
+                [
+                  4.805334052311559,
+                  -3.664914183277812,
+                  -0.00266683579987792
+                ],
+                [
+                  1.6239152519642908,
+                  -3.6700523462944514,
+                  -0.0004808504556172988
+                ]
+              ]
+            }
+          ],
+          "normal_error_deg": 0.0393684903186612,
+          "distance_error_m": -0.0004270201823364239,
+          "required_stable_frames": 3,
+          "capture_time_s": 1795927975.458841,
+          "correction_mode": "orientation",
+          "observable": [
+            "tilt_2d"
+          ],
+          "unobservable": [
+            "translation_3d",
+            "rotation_about_normal"
+          ],
+          "selected_id": "plane-1",
+          "observed": {
+            "normal": [
+              0.00032266549921950425,
+              0.9999908002793494,
+              -0.004277293962567089
+            ],
+            "offset_m": 0.7736112249256553,
+            "rms_m": 0.00011901926363816756,
+            "inliers": 1440,
+            "samples": 1727,
+            "area_m2": 18.900696181911815,
+            "span_m": [
+              3.1814237005551673,
+              7.229016838886077
+            ],
+            "outline": [
+              [
+                3.602153114531084,
+                -0.7691188384192225,
+                1.32367631671045
+              ],
+              [
+                3.607328619632731,
+                -0.7555126412720954,
+                4.505066712119394
+              ],
+              [
+                -3.62167827734051,
+                -0.7531298100224632,
+                4.516816713268992
+              ],
+              [
+                -3.626853782442157,
+                -0.7667360071695901,
+                1.3354263178600478
+              ]
+            ]
+          },
+          "predicted": {
+            "normal": [
+              0.00032066204692866103,
+              0.9999876259100877,
+              -0.004964393473348382
+            ],
+            "offset_m": 0.7740382451079917,
+            "rms_m": 0.0,
+            "inliers": 0,
+            "samples": 0,
+            "area_m2": 0.0,
+            "span_m": [
+              0.0,
+              0.0
+            ],
+            "outline": []
+          },
+          "reference": {
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "offset_m": -0.0,
+            "rms_m": 0.0,
+            "inliers": 0,
+            "samples": 0,
+            "area_m2": 0.0,
+            "span_m": [
+              0.0,
+              0.0
+            ],
+            "outline": [],
+            "kind": "configured_direction",
+            "absolute": false
+          },
+          "applied": true,
+          "sequence": 1316,
+          "source": [
+            "sim-readiness",
+            "9149272124d448c68b7a997f16e3ab8f",
+            "b94d80653f55360406acfec7dfde632f720b7f693f82acf6181bc39534e8f439"
+          ]
+        }
+      ],
+      "capture_and_fuse_s": 1.6527016430045478,
+      "new_voxels": 8964,
+      "view_planning_s": 26.668284496001434,
+      "view_search": {
+        "policy": "see",
+        "proposals": 190,
+        "unsafe_endpoints": 0,
+        "unsafe_paths": 0,
+        "return_rejections": 0,
+        "roi_proposals": 190,
+        "grasp_preview_s": 3.181422082998324,
+        "grasp_preview_goals": 8,
+        "ik_s": 5.000336692028213,
+        "ik_calls": 49,
+        "parked_ik_calls": 24,
+        "coupled_ik_calls": 25,
+        "narrow_ik_calls": 0,
+        "ik_budget_exhausted": true,
+        "refined_proposals": [
+          1,
+          2,
+          4,
+          6,
+          11,
+          12,
+          17,
+          18,
+          20,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          35,
+          37
+        ],
+        "mobile_candidates": 23,
+        "unknown_floor": 0,
+        "rejected_views": 13,
+        "rejected_paths": 2,
+        "extent_rejections": 13,
+        "novelty_rejections": 0,
+        "frontier_rejections": 0,
+        "extent_in_objective": false,
+        "ranked_views": 10,
+        "ranking_s": 0.5251545439823531,
+        "certificate_preparation_s": 9.00958473503124,
+        "certificate_candidates": 3,
+        "certificate_budget_exhausted": true,
+        "extra_total_cost_checks": 0,
+        "projected_grasp_travel_s": 6.416738409521227,
+        "projected_total_motion_s": 112.29662991451228,
+        "eligible_certified_views": 1,
+        "certification_s": 7.433531572984066,
+        "reason": "selected",
+        "walk_then_arm": true,
+        "transport_q": [
+          -0.07391186714061088,
+          -0.12350798442230593,
+          -0.5013963060449629,
+          -0.006876694314519538
+        ],
+        "selected_score": 0.8660839445500588,
+        "travel_s": 66.67543318206843,
+        "return_s": 39.20445832292262,
+        "visible_frontiers": 93,
+        "selected_proposal": {
+          "camera_xyz": [
+            0.7496627569198608,
+            -0.3617020845413208,
+            0.5367836356163025
+          ],
+          "view_vector": [
+            0.43049636483192444,
+            0.9025705456733704,
+            -0.006270931102335453
+          ],
+          "frontier_xyz": [
+            0.900336503982544,
+            -0.04580239951610565,
+            0.5345888137817383
+          ],
+          "position_error_m": 0.0008175623239343732,
+          "aim_error_deg": 0.5143999474471885
+        },
+        "selected_base_pose": [
+          0.007050686560245212,
+          -0.15226241925494155,
+          -0.5184807322442395
+        ]
+      },
+      "next_expected_visibility_gain": 0.48947368421052634,
+      "next_view_policy": "see",
+      "next_base_pose": [
+        0.007050686560245212,
+        -0.15226241925494155,
+        -0.5184807322442395
+      ],
+      "trim_checks": [
+        {
+          "shift_mm": 15.421509807569434,
+          "projected_position_error_mm": 5.428874897277836,
+          "aim_error_deg": 0.6752806985128447,
+          "path_checked": true,
+          "admitted": true,
+          "rejection": null
+        }
+      ],
+      "optical_trace": [
+        {
+          "stage": "parked",
+          "base_pose": [
+            -0.021754134446382523,
+            -0.11379889398813248,
+            -0.4625085533347446
+          ],
+          "camera_xyz": [
+            0.04607311130161278,
+            -0.14433788226901903,
+            0.8798488896946036
+          ],
+          "view_vector": [
+            -0.7241148851977609,
+            0.4347458218384058,
+            0.5354005074979687
+          ],
+          "position_error_mm": 812.3911338797927,
+          "aim_error_deg": 85.56647070596884,
+          "body_pos": [
+            -0.021754134446382523,
+            -0.11379889398813248,
+            0.3018445074558258
+          ],
+          "body_rpy": [
+            0.002961098494180442,
+            -0.008098737045646898,
+            -0.4625085533347446
+          ],
+          "measured_q": [
+            -0.07422730326652527,
+            -0.12404303252696991,
+            -0.5045068621635437,
+            -0.008247190993279219
+          ],
+          "fitted_q": [
+            -2.2962642239578548e-15,
+            -1.5681783329169048,
+            0.07908396095734756,
+            -0.3860701210153173
+          ],
+          "fitted_position_error_mm": 9.081624494682494,
+          "fitted_aim_error_deg": 3.1306949553882575
+        },
+        {
+          "stage": "optical_trim",
+          "base_pose": [
+            -0.008453254587948322,
+            -0.11889898031949997,
+            -0.4623245737672447
+          ],
+          "camera_xyz": [
+            0.06019567949829608,
+            -0.14929503409597275,
+            0.8781548834319906
+          ],
+          "view_vector": [
+            -0.7269143769067544,
+            0.43552416112471776,
+            0.5309559244634875
+          ],
+          "position_error_mm": 798.1327801577671,
+          "aim_error_deg": 85.59375549638945,
+          "body_pos": [
+            -0.008453254587948322,
+            -0.11889898031949997,
+            0.3030714988708496
+          ],
+          "body_rpy": [
+            0.0017917278765876288,
+            -0.0018679539320183292,
+            -0.4623245737672447
+          ],
+          "measured_q": [
+            -0.07423128932714462,
+            -0.12431558966636658,
+            -0.5060747981071472,
+            -0.008973730914294719
+          ],
+          "fitted_q": [
+            -8.815410098862584e-05,
+            -1.5681783329169048,
+            0.08593049446875772,
+            -0.4035467382223022
+          ],
+          "fitted_position_error_mm": 1.6124512830471187,
+          "fitted_aim_error_deg": 0.6100717940138303
+        },
+        {
+          "stage": "arm_settled",
+          "base_pose": [
+            -0.009008251130580902,
+            -0.1187165230512619,
+            -0.46236102430575265
+          ],
+          "camera_xyz": [
+            0.748706888157226,
+            -0.3613081937312249,
+            0.5388177386867802
+          ],
+          "view_vector": [
+            0.4305237722976131,
+            0.902569735939752,
+            0.004141648497852068
+          ],
+          "position_error_mm": 2.2817559823490927,
+          "aim_error_deg": 0.5966016234752624,
+          "body_pos": [
+            -0.009008251130580902,
+            -0.1187165230512619,
+            0.30306732654571533
+          ],
+          "body_rpy": [
+            0.001771175942300418,
+            -0.0024447105116720547,
+            -0.46236102430575265
+          ],
+          "measured_q": [
+            -0.0004104605468455702,
+            -1.568382978439331,
+            0.08590095341205597,
+            -0.40351493954658507
+          ]
+        }
+      ],
+      "relocation_timing": {
+        "motion_s": 109.11976712499745,
+        "settle_s": 2.080298242974095,
+        "retry_planning_s": 0.0,
+        "certificate_s": 5.405636922980193,
+        "prepare_s": 33.43663018097868,
+        "walk_or_coupled_s": 15.765272854012437,
+        "parking_correction_s": 4.062657414993737,
+        "parked_arm_s": 57.93550491798669,
+        "total_s": 116.68881040700944,
+        "recertification_s": 5.405636922980193,
+        "alignment_and_feedback_s": 0.08310811605770141
+      },
+      "fusion_used": true
+    },
+    {
+      "view": 1,
+      "seq": 4415,
+      "timestamp_s": 1795928120.3314047,
+      "q": [
+        -0.0004002864588983357,
+        -1.5686249732971191,
+        0.08590958714485168,
+        -0.4035160064697266
+      ],
+      "accepted": true,
+      "reason": "underconstrained_overlap",
+      "observed_points": 20000,
+      "path_certificate": {
+        "accepted": true,
+        "reason": "continuous_sphere_separation",
+        "checked_configurations": 1,
+        "minimum_margin_m": 0.017185931010533298,
+        "environment_scope": "observed_surfaces_only",
+        "environment_checks": 2
+      },
+      "base_world_transform": [
+        [
+          0.8949996853624707,
+          0.4460568479380746,
+          -0.002975165311113032,
+          0.272660031580871
+        ],
+        [
+          -0.4460600654141565,
+          0.8950028944677865,
+          -0.0004867617518904264,
+          -0.25926278513897455
+        ],
+        [
+          0.002445658152221257,
+          0.0017627540480814247,
+          0.9999954557168592,
+          0.39083737311567657
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "pose_corrections": [
+        {
+          "state": "tracking",
+          "valid": true,
+          "reason": "",
+          "candidates": [
+            {
+              "id": "plane-2",
+              "stable_frames": 3,
+              "world_normal": [
+                0.0001889976048375033,
+                0.00037749857520170293,
+                0.9999999108873616
+              ],
+              "world_offset_m": -0.0005535730301179378,
+              "height_above_plane_m": 0.53823967075555,
+              "rms_m": 0.00021574993701205835,
+              "area_m2": 10.348041369932577,
+              "outline_world": [
+                [
+                  1.3065380076071036,
+                  4.3728065116197685,
+                  -0.0013440878714929827
+                ],
+                [
+                  4.187905206210635,
+                  2.740456396224686,
+                  -0.0012724495215105103
+                ],
+                [
+                  2.2793001567769844,
+                  -0.628546255663778,
+                  0.0003600661078295708
+                ],
+                [
+                  -0.6020670418265479,
+                  1.003803859731304,
+                  0.0002884277578472094
+                ]
+              ]
+            }
+          ],
+          "normal_error_deg": 0.024188407946097282,
+          "distance_error_m": -0.0005485083722133188,
+          "required_stable_frames": 3,
+          "capture_time_s": 1795928120.3314047,
+          "correction_mode": "orientation",
+          "observable": [
+            "tilt_2d"
+          ],
+          "unobservable": [
+            "translation_3d",
+            "rotation_about_normal"
+          ],
+          "selected_id": "plane-2",
+          "observed": {
+            "normal": [
+              -0.9999875189495362,
+              -0.0025211400076427543,
+              0.00431344389240465
+            ],
+            "offset_m": 0.5382396707555498,
+            "rms_m": 0.00021574993701205835,
+            "inliers": 1406,
+            "samples": 2352,
+            "area_m2": 10.348041369932577,
+            "span_m": [
+              3.3116225385074856,
+              3.8720737038778625
+            ],
+            "outline": [
+              [
+                0.5538308352123362,
+                1.5362603571052498,
+                4.5108688092359355
+              ],
+              [
+                0.5611556411336878,
+                -1.7671690334820818,
+                4.278179217348399
+              ],
+              [
+                0.5438090650024835,
+                -1.495139943387096,
+                0.4157118661982241
+              ],
+              [
+                0.536484259081132,
+                1.8082894472002355,
+                0.6484014580857607
+              ]
+            ]
+          },
+          "predicted": {
+            "normal": [
+              -0.9999892707813314,
+              -0.0025130986370577066,
+              0.003891356763604013
+            ],
+            "offset_m": 0.5387881791277631,
+            "rms_m": 0.0,
+            "inliers": 0,
+            "samples": 0,
+            "area_m2": 0.0,
+            "span_m": [
+              0.0,
+              0.0
+            ],
+            "outline": []
+          },
+          "reference": {
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "offset_m": -0.0,
+            "rms_m": 0.0,
+            "inliers": 0,
+            "samples": 0,
+            "area_m2": 0.0,
+            "span_m": [
+              0.0,
+              0.0
+            ],
+            "outline": [],
+            "kind": "configured_direction",
+            "absolute": false
+          },
+          "applied": true,
+          "sequence": 4415,
+          "source": [
+            "sim-readiness",
+            "9149272124d448c68b7a997f16e3ab8f",
+            "b94d80653f55360406acfec7dfde632f720b7f693f82acf6181bc39534e8f439"
+          ]
+        }
+      ],
+      "capture_and_fuse_s": 2.085538580955472,
+      "new_voxels": 7442,
+      "new_geometry_fraction": 0.3688894306960868,
+      "extent_change_m": 0.2483615680566848,
+      "fusion_used": true
+    }
+  ],
+  "view_policy": "see",
+  "calibration_observations": [
+    {
+      "view": 0,
+      "seq": 1313,
+      "file": "view-000-00.npz",
+      "reason": "floor correction: waiting_for_stable_plane",
+      "diagnostics": {
+        "models": {
+          "segmenter": {},
+          "pose": {},
+          "completion": {
+            "loaded": false,
+            "applied": false,
+            "profile": "projected55",
+            "normalization": "center-only",
+            "axis_order": "world-z-up",
+            "asset_sha256": {
+              "source": "ab52d68e84bf79e7d7969a826c93672c2ff4d997b714a571b722bcd5f4be668e",
+              "config": "cdd8616e9abe77013234879f1c15b8aed0764274be274dec3937ebd65479a707",
+              "weights": "66e22112aa43e74cd0716012201ea40bda0492e8163897e6e45102e86cb781b7"
+            }
+          },
+          "mesher": {}
+        },
+        "pose_corrections": [
+          {
+            "state": "acquiring",
+            "valid": false,
+            "reason": "waiting_for_stable_plane",
+            "candidates": [
+              {
+                "id": "plane-1",
+                "stable_frames": 1,
+                "world_normal": [
+                  0.0006902620013516439,
+                  -3.693272000605037e-06,
+                  0.9999997617623364
+                ],
+                "world_offset_m": -0.0006361679337497647,
+                "height_above_plane_m": 0.7736898140320132,
+                "rms_m": 0.00011889906228359503,
+                "area_m2": 19.0079927770918,
+                "outline_world": [
+                  [
+                    1.6143003266494391,
+                    3.5673943526953154,
+                    -0.000464946993596671
+                  ],
+                  [
+                    4.806001819451643,
+                    3.572768378511631,
+                    -0.0026680379308553492
+                  ],
+                  [
+                    4.818203567350275,
+                    -3.674017519736683,
+                    -0.0027032246936151694
+                  ],
+                  [
+                    1.6265020745480714,
+                    -3.6793915455529986,
+                    -0.0005001337563563801
+                  ]
+                ]
+              }
+            ],
+            "normal_error_deg": null,
+            "distance_error_m": null,
+            "required_stable_frames": 3,
+            "capture_time_s": 1795927975.3225515,
+            "correction_mode": "orientation",
+            "observable": [
+              "tilt_2d"
+            ],
+            "unobservable": [
+              "translation_3d",
+              "rotation_about_normal"
+            ],
+            "reference": {
+              "normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "offset_m": -0.0,
+              "rms_m": 0.0,
+              "inliers": 0,
+              "samples": 0,
+              "area_m2": 0.0,
+              "span_m": [
+                0.0,
+                0.0
+              ],
+              "outline": [],
+              "kind": "configured_direction",
+              "absolute": false
+            },
+            "applied": false,
+            "sequence": 1313,
+            "source": [
+              "sim-readiness",
+              "9149272124d448c68b7a997f16e3ab8f",
+              "b94d80653f55360406acfec7dfde632f720b7f693f82acf6181bc39534e8f439"
+            ]
+          }
+        ]
+      },
+      "base_world_transform": [
+        [
+          0.999999862570689,
+          1.1838340127208166e-05,
+          0.0005241359147286992,
+          0.3079894492554351
+        ],
+        [
+          -1.1807767412327562e-05,
+          0.9999999982289305,
+          -5.833280221457256e-05,
+          -1.45803684421132e-05
+        ],
+        [
+          -0.0005241366043639712,
+          5.8326605322962176e-05,
+          0.999999860939404,
+          0.38937071679960666
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "view": 0,
+      "seq": 1314,
+      "file": "view-000-01.npz",
+      "reason": "floor correction: waiting_for_stable_plane",
+      "diagnostics": {
+        "models": {
+          "segmenter": {},
+          "pose": {},
+          "completion": {
+            "loaded": false,
+            "applied": false,
+            "profile": "projected55",
+            "normalization": "center-only",
+            "axis_order": "world-z-up",
+            "asset_sha256": {
+              "source": "ab52d68e84bf79e7d7969a826c93672c2ff4d997b714a571b722bcd5f4be668e",
+              "config": "cdd8616e9abe77013234879f1c15b8aed0764274be274dec3937ebd65479a707",
+              "weights": "66e22112aa43e74cd0716012201ea40bda0492e8163897e6e45102e86cb781b7"
+            }
+          },
+          "mesher": {}
+        },
+        "pose_corrections": [
+          {
+            "state": "acquiring",
+            "valid": false,
+            "reason": "waiting_for_stable_plane",
+            "candidates": [
+              {
+                "id": "plane-1",
+                "stable_frames": 2,
+                "world_normal": [
+                  0.0006953489417528315,
+                  -7.764646343293495e-06,
+                  0.9999997582147505
+                ],
+                "world_offset_m": -0.0006433866639736771,
+                "height_above_plane_m": 0.7736854867171948,
+                "rms_m": 0.00011845994797987842,
+                "area_m2": 19.01026219857143,
+                "outline_world": [
+                  [
+                    1.6142609545115711,
+                    3.5673673555273884,
+                    -0.00045138874570649357
+                  ],
+                  [
+                    4.805999758868297,
+                    3.5727717087090682,
+                    -0.0026707195193774735
+                  ],
+                  [
+                    4.818271037904356,
+                    -3.674508397980084,
+                    -0.0027355249229172873
+                  ],
+                  [
+                    1.626532233547631,
+                    -3.6799127511617638,
+                    -0.0005161941492464184
+                  ]
+                ]
+              }
+            ],
+            "normal_error_deg": null,
+            "distance_error_m": null,
+            "required_stable_frames": 3,
+            "capture_time_s": 1795927975.3756938,
+            "correction_mode": "orientation",
+            "observable": [
+              "tilt_2d"
+            ],
+            "unobservable": [
+              "translation_3d",
+              "rotation_about_normal"
+            ],
+            "reference": {
+              "normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "offset_m": -0.0,
+              "rms_m": 0.0,
+              "inliers": 0,
+              "samples": 0,
+              "area_m2": 0.0,
+              "span_m": [
+                0.0,
+                0.0
+              ],
+              "outline": [],
+              "kind": "configured_direction",
+              "absolute": false
+            },
+            "applied": false,
+            "sequence": 1314,
+            "source": [
+              "sim-readiness",
+              "9149272124d448c68b7a997f16e3ab8f",
+              "b94d80653f55360406acfec7dfde632f720b7f693f82acf6181bc39534e8f439"
+            ]
+          }
+        ]
+      },
+      "base_world_transform": [
+        [
+          0.9999998627668156,
+          1.1838764504954787e-05,
+          0.0005237615812516338,
+          0.3079872747082809
+        ],
+        [
+          -1.1808207056797758e-05,
+          0.999999998228194,
+          -5.834534023260127e-05,
+          -1.4708916082001601e-05
+        ],
+        [
+          -0.0005237622710603728,
+          5.8339147540484616e-05,
+          0.9999998611348042,
+          0.3893708049292748
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "view": 1,
+      "seq": 4411,
+      "file": "view-001-00.npz",
+      "reason": "floor correction: waiting_for_stable_plane",
+      "diagnostics": {
+        "models": {
+          "segmenter": {
+            "depth_gap_m": 0.025,
+            "min_component_pixels": 20,
+            "input_mask_pixels": 67749,
+            "kept_pixels": 67749,
+            "rejected_pixels": 0,
+            "depth_components": 1
+          },
+          "pose": {},
+          "completion": {
+            "loaded": false,
+            "applied": false,
+            "profile": "projected55",
+            "normalization": "center-only",
+            "axis_order": "world-z-up",
+            "asset_sha256": {
+              "source": "ab52d68e84bf79e7d7969a826c93672c2ff4d997b714a571b722bcd5f4be668e",
+              "config": "cdd8616e9abe77013234879f1c15b8aed0764274be274dec3937ebd65479a707",
+              "weights": "66e22112aa43e74cd0716012201ea40bda0492e8163897e6e45102e86cb781b7"
+            }
+          },
+          "mesher": {}
+        },
+        "pose_corrections": [
+          {
+            "state": "acquiring",
+            "valid": false,
+            "reason": "waiting_for_stable_plane",
+            "candidates": [
+              {
+                "id": "plane-2",
+                "stable_frames": 1,
+                "world_normal": [
+                  0.00018293846924630813,
+                  0.00035870179364479534,
+                  0.9999999189332666
+                ],
+                "world_offset_m": -0.0005316341736255616,
+                "height_above_plane_m": 0.5382907617884741,
+                "rms_m": 0.00020759569703045883,
+                "area_m2": 10.387210311313746,
+                "outline_world": [
+                  [
+                    1.3082763369066388,
+                    4.381163738134816,
+                    -0.0012792312916223292
+                  ],
+                  [
+                    4.194179938466473,
+                    2.7464230488484285,
+                    -0.0012207896567553167
+                  ],
+                  [
+                    2.282127267929363,
+                    -0.6290355992638768,
+                    0.00033978152987323984
+                  ],
+                  [
+                    -0.6037763336304708,
+                    1.0057050900225113,
+                    0.00028133989500622736
+                  ]
+                ]
+              }
+            ],
+            "normal_error_deg": null,
+            "distance_error_m": null,
+            "required_stable_frames": 3,
+            "capture_time_s": 1795928120.155626,
+            "correction_mode": "orientation",
+            "observable": [
+              "tilt_2d"
+            ],
+            "unobservable": [
+              "translation_3d",
+              "rotation_about_normal"
+            ],
+            "selected_id": "plane-1",
+            "observed": {
+              "normal": [
+                0.00032266549921950425,
+                0.9999908002793494,
+                -0.004277293962567089
+              ],
+              "offset_m": 0.7736112249256553,
+              "rms_m": 0.00011901926363816756,
+              "inliers": 1440,
+              "samples": 1727,
+              "area_m2": 18.900696181911815,
+              "span_m": [
+                3.1814237005551673,
+                7.229016838886077
+              ],
+              "outline": [
+                [
+                  3.602153114531084,
+                  -0.7691188384192225,
+                  1.32367631671045
+                ],
+                [
+                  3.607328619632731,
+                  -0.7555126412720954,
+                  4.505066712119394
+                ],
+                [
+                  -3.62167827734051,
+                  -0.7531298100224632,
+                  4.516816713268992
+                ],
+                [
+                  -3.626853782442157,
+                  -0.7667360071695901,
+                  1.3354263178600478
+                ]
+              ]
+            },
+            "predicted": {
+              "normal": [
+                0.00032066204692866103,
+                0.9999876259100877,
+                -0.004964393473348382
+              ],
+              "offset_m": 0.7740382451079917,
+              "rms_m": 0.0,
+              "inliers": 0,
+              "samples": 0,
+              "area_m2": 0.0,
+              "span_m": [
+                0.0,
+                0.0
+              ],
+              "outline": []
+            },
+            "reference": {
+              "normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "offset_m": -0.0,
+              "rms_m": 0.0,
+              "inliers": 0,
+              "samples": 0,
+              "area_m2": 0.0,
+              "span_m": [
+                0.0,
+                0.0
+              ],
+              "outline": [],
+              "kind": "configured_direction",
+              "absolute": false
+            },
+            "applied": false,
+            "sequence": 4411,
+            "source": [
+              "sim-readiness",
+              "9149272124d448c68b7a997f16e3ab8f",
+              "b94d80653f55360406acfec7dfde632f720b7f693f82acf6181bc39534e8f439"
+            ]
+          }
+        ]
+      },
+      "base_world_transform": [
+        [
+          0.8949991541990491,
+          0.4460578943200388,
+          -0.0029780694686044203,
+          0.272657390398351
+        ],
+        [
+          -0.4460611363764024,
+          0.8950023563502969,
+          -0.0004947140675975312,
+          -0.25926882113370964
+        ],
+        [
+          0.0024447080764927764,
+          0.0017711697234437185,
+          0.9999954431697333,
+          0.3908370131455774
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "view": 1,
+      "seq": 4413,
+      "file": "view-001-01.npz",
+      "reason": "floor correction: waiting_for_stable_plane",
+      "diagnostics": {
+        "models": {
+          "segmenter": {
+            "depth_gap_m": 0.025,
+            "min_component_pixels": 20,
+            "input_mask_pixels": 67749,
+            "kept_pixels": 67749,
+            "rejected_pixels": 0,
+            "depth_components": 1
+          },
+          "pose": {},
+          "completion": {
+            "loaded": false,
+            "applied": false,
+            "profile": "projected55",
+            "normalization": "center-only",
+            "axis_order": "world-z-up",
+            "asset_sha256": {
+              "source": "ab52d68e84bf79e7d7969a826c93672c2ff4d997b714a571b722bcd5f4be668e",
+              "config": "cdd8616e9abe77013234879f1c15b8aed0764274be274dec3937ebd65479a707",
+              "weights": "66e22112aa43e74cd0716012201ea40bda0492e8163897e6e45102e86cb781b7"
+            }
+          },
+          "mesher": {}
+        },
+        "pose_corrections": [
+          {
+            "state": "acquiring",
+            "valid": false,
+            "reason": "waiting_for_stable_plane",
+            "candidates": [
+              {
+                "id": "plane-2",
+                "stable_frames": 2,
+                "world_normal": [
+                  0.00018402471598946558,
+                  0.0003715539836164702,
+                  0.9999999140412669
+                ],
+                "world_offset_m": -0.0005431022707510503,
+                "height_above_plane_m": 0.5382568112806435,
+                "rms_m": 0.00021363089699765508,
+                "area_m2": 10.360620570007608,
+                "outline_world": [
+                  [
+                    1.3074182320378087,
+                    4.375759669161133,
+                    -0.0013233260482554687
+                  ],
+                  [
+                    4.190272092428785,
+                    2.742682516157783,
+                    -0.0012470660828463043
+                  ],
+                  [
+                    2.280279538284338,
+                    -0.6290071039969501,
+                    0.00035718460225830917
+                  ],
+                  [
+                    -0.6025743221066385,
+                    1.0040700490064003,
+                    0.0002809246368492557
+                  ]
+                ]
+              }
+            ],
+            "normal_error_deg": null,
+            "distance_error_m": null,
+            "required_stable_frames": 3,
+            "capture_time_s": 1795928120.2482512,
+            "correction_mode": "orientation",
+            "observable": [
+              "tilt_2d"
+            ],
+            "unobservable": [
+              "translation_3d",
+              "rotation_about_normal"
+            ],
+            "selected_id": "plane-1",
+            "observed": {
+              "normal": [
+                0.00032266549921950425,
+                0.9999908002793494,
+                -0.004277293962567089
+              ],
+              "offset_m": 0.7736112249256553,
+              "rms_m": 0.00011901926363816756,
+              "inliers": 1440,
+              "samples": 1727,
+              "area_m2": 18.900696181911815,
+              "span_m": [
+                3.1814237005551673,
+                7.229016838886077
+              ],
+              "outline": [
+                [
+                  3.602153114531084,
+                  -0.7691188384192225,
+                  1.32367631671045
+                ],
+                [
+                  3.607328619632731,
+                  -0.7555126412720954,
+                  4.505066712119394
+                ],
+                [
+                  -3.62167827734051,
+                  -0.7531298100224632,
+                  4.516816713268992
+                ],
+                [
+                  -3.626853782442157,
+                  -0.7667360071695901,
+                  1.3354263178600478
+                ]
+              ]
+            },
+            "predicted": {
+              "normal": [
+                0.00032066204692866103,
+                0.9999876259100877,
+                -0.004964393473348382
+              ],
+              "offset_m": 0.7740382451079917,
+              "rms_m": 0.0,
+              "inliers": 0,
+              "samples": 0,
+              "area_m2": 0.0,
+              "span_m": [
+                0.0,
+                0.0
+              ],
+              "outline": []
+            },
+            "reference": {
+              "normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "offset_m": -0.0,
+              "rms_m": 0.0,
+              "inliers": 0,
+              "samples": 0,
+              "area_m2": 0.0,
+              "span_m": [
+                0.0,
+                0.0
+              ],
+              "outline": [],
+              "kind": "configured_direction",
+              "absolute": false
+            },
+            "applied": false,
+            "sequence": 4413,
+            "source": [
+              "sim-readiness",
+              "9149272124d448c68b7a997f16e3ab8f",
+              "b94d80653f55360406acfec7dfde632f720b7f693f82acf6181bc39534e8f439"
+            ]
+          }
+        ]
+      },
+      "base_world_transform": [
+        [
+          0.8949995040944737,
+          0.4460572070601872,
+          -0.0029758528713462193,
+          0.2726594341012632
+        ],
+        [
+          -0.4460604318189095,
+          0.8950027105023237,
+          -0.0004892433160880093,
+          -0.2592647853826106
+        ],
+        [
+          0.0024451658787639063,
+          0.0017652827421025395,
+          0.9999954524599931,
+          0.3908372177661902
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ],
+  "coverage": {
+    "kind": "view_direction_proxy",
+    "fraction": 0.46875,
+    "unobserved_directions": [
+      [
+        0.14396119751130454,
+        0.0,
+        0.9895833333333334
+      ],
+      [
+        -0.18289637586693194,
+        0.16754806234254682,
+        0.96875
+      ],
+      [
+        0.027846704963533343,
+        -0.3172988403354628,
+        0.9479166666666666
+      ],
+      [
+        0.22807652942452578,
+        0.2974854446543879,
+        0.9270833333333334
+      ],
+      [
+        0.3921759056594867,
+        -0.24947020946207257,
+        0.8854166666666666
+      ],
+      [
+        -0.13044842758063135,
+        0.485261648457781,
+        0.8645833333333334
+      ],
+      [
+        0.5336867502471996,
+        0.19490154522939407,
+        0.8229166666666666
+      ],
+      [
+        0.2645724100061587,
+        -0.5653758726400808,
+        0.78125
+      ],
+      [
+        0.19436557176881933,
+        0.6196680704752631,
+        0.7604166666666666
+      ],
+      [
+        0.6790520057591499,
+        -0.1492876785755457,
+        0.71875
+      ],
+      [
+        0.5769609516521259,
+        0.48626330086556324,
+        0.65625
+      ],
+      [
+        0.5591614330595027,
+        -0.5564403096179611,
+        0.6145833333333333
+      ],
+      [
+        -0.037167927314471695,
+        0.803790695815239,
+        0.59375
+      ],
+      [
+        0.8263427130821289,
+        0.11118324330411461,
+        0.5520833333333333
+      ],
+      [
+        0.4335201018252923,
+        0.7565503823511097,
+        0.48958333333333337
+      ],
+      [
+        0.8116336390582708,
+        -0.3749953275325585,
+        0.44791666666666663
+      ],
+      [
+        -0.349081166894657,
+        0.8341116024300066,
+        0.42708333333333337
+      ],
+      [
+        0.8168020447879594,
+        0.4292882629256988,
+        0.38541666666666663
+      ],
+      [
+        0.16030225082591046,
+        0.9327529226805114,
+        0.32291666666666663
+      ],
+      [
+        0.9563580286188716,
+        -0.07923230778050969,
+        0.28125
+      ],
+      [
+        0.6556127379158925,
+        0.7227173551136206,
+        0.21875
+      ],
+      [
+        0.783970505704954,
+        -0.5950056632001702,
+        0.17708333333333337
+      ],
+      [
+        -0.17678522429951884,
+        0.9717679362735574,
+        0.15625
+      ],
+      [
+        0.9580850311642553,
+        0.2625713860671235,
+        0.11458333333333337
+      ],
+      [
+        0.3765309104551378,
+        0.9249388087115351,
+        0.05208333333333337
+      ],
+      [
+        0.9555609097627037,
+        -0.2946096413714757,
+        0.01041666666666663
+      ],
+      [
+        0.8141405549553103,
+        0.5783273149056236,
+        -0.05208333333333326
+      ],
+      [
+        0.03620319498886625,
+        0.992753740055821,
+        -0.11458333333333326
+      ],
+      [
+        0.986428947872129,
+        0.050436775272459156,
+        -0.15625
+      ],
+      [
+        0.5533855488401961,
+        0.8036870484428842,
+        -0.21875
+      ],
+      [
+        0.840041648878082,
+        -0.4759340163010159,
+        -0.26041666666666674
+      ],
+      [
+        -0.29612293345197394,
+        0.912803180200309,
+        -0.28125
+      ],
+      [
+        0.8712611248381136,
+        0.36963343833413376,
+        -0.32291666666666674
+      ],
+      [
+        0.23084253684091666,
+        0.8934012067601015,
+        -0.38541666666666674
+      ],
+      [
+        0.8918842502525398,
+        -0.14880292517404997,
+        -0.42708333333333326
+      ],
+      [
+        -0.5508868437046278,
+        0.7041976605722111,
+        -0.44791666666666674
+      ],
+      [
+        0.6371764696982135,
+        0.5952430647938236,
+        -0.48958333333333326
+      ],
+      [
+        0.630263788674696,
+        -0.5661633988394322,
+        -0.53125
+      ],
+      [
+        -0.08099479514828531,
+        0.8298456701185125,
+        -0.5520833333333333
+      ],
+      [
+        0.7909441569930081,
+        0.14787926838681556,
+        -0.59375
+      ],
+      [
+        0.34122476944708163,
+        0.6729796387824717,
+        -0.65625
+      ],
+      [
+        0.6646314169163604,
+        -0.26679094069446946,
+        -0.6979166666666667
+      ],
+      [
+        -0.3008166976419318,
+        0.6268235412935625,
+        -0.71875
+      ],
+      [
+        0.558695139737465,
+        0.3310985259545713,
+        -0.7604166666666667
+      ],
+      [
+        0.0675141523717927,
+        0.5641365073736501,
+        -0.8229166666666667
+      ],
+      [
+        0.5022390287343172,
+        -0.015862463182999685,
+        -0.8645833333333333
+      ],
+      [
+        -0.33264566326388245,
+        0.3246293102919397,
+        -0.8854166666666667
+      ],
+      [
+        0.23735380635196104,
+        0.290137318636868,
+        -0.9270833333333333
+      ],
+      [
+        -0.31524446335272804,
+        -0.04555130493197767,
+        -0.9479166666666667
+      ],
+      [
+        0.20497746970250794,
+        -0.1396698765459376,
+        -0.96875
+      ],
+      [
+        -0.03296559788430019,
+        0.1401359901846049,
+        -0.9895833333333333
+      ]
+    ],
+    "probe_count": 96,
+    "geometry_complete_claimed": false
+  },
+  "accepted_views": 2,
+  "observed_points": 10022,
+  "last_observation": {
+    "seq": 4415,
+    "timestamp_s": 1795928120.3314047,
+    "source": [
+      "sim-readiness",
+      "9149272124d448c68b7a997f16e3ab8f",
+      "b94d80653f55360406acfec7dfde632f720b7f693f82acf6181bc39534e8f439"
+    ]
+  },
+  "selected_view_policies": [
+    "see"
+  ],
+  "stop_reason": "task_observation_ready",
+  "needs_more_observation": true,
+  "world_placement_independently_verified": false,
+  "joint_fit": null,
+  "predicted_points": 8192,
+  "model_execution": {
+    "models": {
+      "segmenter": {
+        "depth_gap_m": 0.025,
+        "min_component_pixels": 20,
+        "input_mask_pixels": 194410,
+        "kept_pixels": 194410,
+        "rejected_pixels": 0,
+        "depth_components": 1
+      },
+      "pose": {},
+      "completion": {
+        "loaded": true,
+        "applied": true,
+        "profile": "projected55",
+        "normalization": "center-only",
+        "axis_order": "world-z-up",
+        "asset_sha256": {
+          "source": "ab52d68e84bf79e7d7969a826c93672c2ff4d997b714a571b722bcd5f4be668e",
+          "config": "cdd8616e9abe77013234879f1c15b8aed0764274be274dec3937ebd65479a707",
+          "weights": "66e22112aa43e74cd0716012201ea40bda0492e8163897e6e45102e86cb781b7"
+        },
+        "parameters": 32470033,
+        "missing_keys": [],
+        "unexpected_keys": [],
+        "upstream_revision": "4603257ed3db9e7dad349b712e1b2fe0da207015",
+        "gpu": "NVIDIA RTX A6000",
+        "torch_version": "2.12.1+cu130",
+        "backend": "upstream AdaPoinTr graph; Triton FPS / Torch gather",
+        "training": false,
+        "tf32": false,
+        "object_id": "target",
+        "input_points": 10022,
+        "sampled_points": 2048,
+        "predicted_points": 8192,
+        "center_m": [
+          0.8946214210679472,
+          -0.019916618423916243,
+          0.6439099650251155
+        ],
+        "metres_per_model_unit": 1.0,
+        "elapsed_s": 2.4645334469969384,
+        "forward_ms": 2461.874132975936
+      },
+      "mesher": {
+        "observed_points": 10022,
+        "generated_points": 8192,
+        "meshed_generated_points": 6378,
+        "rejected_generated_points": 1814,
+        "depth": 8,
+        "normal_neighbors": 30,
+        "normal_radius_m": 0.012,
+        "orientation_penalty": 0.0,
+        "orientation_cosine": 1.0,
+        "linear_fit": false,
+        "weld_tolerance_m": 0.0,
+        "sliver_tolerance_m": 1e-06,
+        "min_component_area_m2": 2.5e-05,
+        "remesh_resolution_m": 0.00625,
+        "max_grid_points": 2000000,
+        "remesh_max_resolution_m": 0.008,
+        "density_trim_quantile": 0.0,
+        "threads": 1,
+        "timeout_s": 60.0,
+        "min_generated_neighbors": 8,
+        "generated_neighbor_radius_m": 0.01,
+        "unique_input_points": 16400,
+        "surface_method": "screened_poisson",
+        "normals": "estimated_consistent_tangent_plane",
+        "free_space_observed": false,
+        "geometry_complete_claimed": false,
+        "library_version": "0.20.0",
+        "raw_vertices": 16113,
+        "raw_triangles": 32230,
+        "density_threshold": null,
+        "source_boundary_edges": 0,
+        "source_nonmanifold_edges": 5,
+        "source_self_intersection_pairs": 0,
+        "source_intersection_candidates": 2,
+        "remesh_grid_points": 120960,
+        "remesh_boundary_sign_corrections": 0,
+        "field_kind": "poisson_mesh_signed_distance",
+        "field_sign": "parity_vote_solid_proxy",
+        "remesh_requested_resolution_m": 0.004,
+        "remesh_attempts_m": [
+          0.004,
+          0.005,
+          0.00625
+        ],
+        "weld_max_displacement_m": 0.0,
+        "cleanup_removed_vertices": 0,
+        "removed_sliver_triangles": 0,
+        "cancelled_opposite_triangles": 0,
+        "removed_small_components": 0,
+        "removed_component_area_m2": 0.0,
+        "vertex_manifold": true,
+        "self_intersections": false,
+        "intersection_candidates": 87,
+        "intersection_check": "native_plus_separating_axes",
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "inconsistent_winding_edges": 0,
+        "mesh_vertex_components": 1,
+        "mesh_edge_components": 1,
+        "vertices": 39920,
+        "triangles": 79840
+      }
+    },
+    "pose_corrections": [
+      {
+        "state": "tracking",
+        "valid": true,
+        "reason": "",
+        "candidates": [
+          {
+            "id": "plane-2",
+            "stable_frames": 3,
+            "world_normal": [
+              0.0001889976048375033,
+              0.00037749857520170293,
+              0.9999999108873616
+            ],
+            "world_offset_m": -0.0005535730301179378,
+            "height_above_plane_m": 0.53823967075555,
+            "rms_m": 0.00021574993701205835,
+            "area_m2": 10.348041369932577,
+            "outline_world": [
+              [
+                1.3065380076071036,
+                4.3728065116197685,
+                -0.0013440878714929827
+              ],
+              [
+                4.187905206210635,
+                2.740456396224686,
+                -0.0012724495215105103
+              ],
+              [
+                2.2793001567769844,
+                -0.628546255663778,
+                0.0003600661078295708
+              ],
+              [
+                -0.6020670418265479,
+                1.003803859731304,
+                0.0002884277578472094
+              ]
+            ]
+          }
+        ],
+        "normal_error_deg": 0.024188407946097282,
+        "distance_error_m": -0.0005485083722133188,
+        "required_stable_frames": 3,
+        "capture_time_s": 1795928120.3314047,
+        "correction_mode": "orientation",
+        "observable": [
+          "tilt_2d"
+        ],
+        "unobservable": [
+          "translation_3d",
+          "rotation_about_normal"
+        ],
+        "selected_id": "plane-2",
+        "observed": {
+          "normal": [
+            -0.9999875189495362,
+            -0.0025211400076427543,
+            0.00431344389240465
+          ],
+          "offset_m": 0.5382396707555498,
+          "rms_m": 0.00021574993701205835,
+          "inliers": 1406,
+          "samples": 2352,
+          "area_m2": 10.348041369932577,
+          "span_m": [
+            3.3116225385074856,
+            3.8720737038778625
+          ],
+          "outline": [
+            [
+              0.5538308352123362,
+              1.5362603571052498,
+              4.5108688092359355
+            ],
+            [
+              0.5611556411336878,
+              -1.7671690334820818,
+              4.278179217348399
+            ],
+            [
+              0.5438090650024835,
+              -1.495139943387096,
+              0.4157118661982241
+            ],
+            [
+              0.536484259081132,
+              1.8082894472002355,
+              0.6484014580857607
+            ]
+          ]
+        },
+        "predicted": {
+          "normal": [
+            -0.9999892707813314,
+            -0.0025130986370577066,
+            0.003891356763604013
+          ],
+          "offset_m": 0.5387881791277631,
+          "rms_m": 0.0,
+          "inliers": 0,
+          "samples": 0,
+          "area_m2": 0.0,
+          "span_m": [
+            0.0,
+            0.0
+          ],
+          "outline": []
+        },
+        "reference": {
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "offset_m": -0.0,
+          "rms_m": 0.0,
+          "inliers": 0,
+          "samples": 0,
+          "area_m2": 0.0,
+          "span_m": [
+            0.0,
+            0.0
+          ],
+          "outline": [],
+          "kind": "configured_direction",
+          "absolute": false
+        },
+        "applied": true,
+        "sequence": 4415,
+        "source": [
+          "sim-readiness",
+          "9149272124d448c68b7a997f16e3ab8f",
+          "b94d80653f55360406acfec7dfde632f720b7f693f82acf6181bc39534e8f439"
+        ]
+      }
+    ]
+  },
+  "scene_manifest": "/var/lib/elesim/.cache/scene-imports/a1c94c7cff544dd688c61c34cc27131a/scene/scene.json"
+}

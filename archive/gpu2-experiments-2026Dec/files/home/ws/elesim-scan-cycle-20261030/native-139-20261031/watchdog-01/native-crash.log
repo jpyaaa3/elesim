@@ -1,0 +1,68 @@
+Fatal Python error: Segmentation fault
+
+Thread 0x00007daf31c00640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 43 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 43 in <listcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 43 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/probe.py", line 94 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x00007daf32600640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 17 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 43 in <listcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 43 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/probe.py", line 94 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x00007daf33000640 (most recent call first):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 43 in <listcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 43 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 43 in <listcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 43 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in <dictcomp>
+  File "/usr/local/lib/python3.10/dist-packages/elesim_protocol/serde.py", line 41 in encode_value
+  File "/probe.py", line 94 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Current thread 0x00007daf33a00640 (most recent call first):
+  File "/probe.py", line 94 in worker
+  File "/usr/lib/python3.10/threading.py", line 953 in run
+  File "/usr/lib/python3.10/threading.py", line 1016 in _bootstrap_inner
+  File "/usr/lib/python3.10/threading.py", line 973 in _bootstrap
+
+Thread 0x00007daf37cdd480 (most recent call first):
+  File "/usr/lib/python3.10/threading.py", line 324 in wait
+  File "/usr/lib/python3.10/threading.py", line 607 in wait
+  File "/probe.py", line 115 in run
+  File "/probe.py", line 143 in main
+  File "/probe.py", line 147 in <module>
+
+Extension modules: numpy.core._multiarray_umath, numpy.core._multiarray_tests, numpy.linalg._umath_linalg, numpy.fft._pocketfft_internal, numpy.random._common, numpy.random.bit_generator, numpy.random._bounded_integers, numpy.random._mt19937, numpy.random.mtrand, numpy.random._philox, numpy.random._pcg64, numpy.random._sfc64, numpy.random._generator (total: 13)

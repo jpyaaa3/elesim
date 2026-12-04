@@ -1,0 +1,8 @@
+[bootstrap] Reuse setup dependencies
+[bootstrap] Reuse setup packages
+[bootstrap] setup version=0.3.0
+[bootstrap] Generate installation artifacts
+  └ Full log: /home/hckang/elesim-runs/mpc-install.cK6LUnaO/cache/logs/setup/20261129T121825Z-6de1c5d23406.log
+  │ Container installation plan
+  │ ...
+  └ Completed in 2.8s

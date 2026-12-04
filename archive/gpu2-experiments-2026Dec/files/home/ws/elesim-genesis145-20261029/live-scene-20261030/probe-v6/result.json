@@ -1,0 +1,96 @@
+{
+  "complete": true,
+  "scope": "production runtime scene commands, physical state, controller identity, first frames; no DDS/WebRTC",
+  "cases": [
+    {
+      "manifest": "new-a/scene.json",
+      "expected_revision": "31291cb46af26caa2f3485826f8dc1ede821d77585a86ed7c13b3d347a090ac1",
+      "vertices": 146,
+      "faces": 288,
+      "mesh_sha256": "0131a25299796b2eaea2cc04cd75beecdd772a89d09a8911a7f07a17ef4bc3da"
+    },
+    {
+      "manifest": "new-b/scene.json",
+      "expected_revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a",
+      "vertices": 10202,
+      "faces": 20400,
+      "mesh_sha256": "1ae41d135979d3c7df03a4f51d500d5d64ee51bc22eff0f4c0bac366f38b7b79"
+    }
+  ],
+  "runs": [
+    {
+      "command": "load_scene",
+      "ok": true,
+      "total_s": 16.586610067170113,
+      "reason": "scene ready: revision=31291cb46af2 objects=1 physics=1.87s cameras=12.83s total=16.57s",
+      "revision": "31291cb46af26caa2f3485826f8dc1ede821d77585a86ed7c13b3d347a090ac1",
+      "paused": false,
+      "epoch": 1,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "physics_s": 1.872540689073503,
+      "cameras_s": 12.831712586805224
+    },
+    {
+      "command": "load_scene",
+      "ok": true,
+      "total_s": 20.04408663371578,
+      "reason": "scene ready: revision=f6db7879977b objects=1 physics=4.62s cameras=13.31s total=19.90s",
+      "revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a",
+      "paused": false,
+      "epoch": 2,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "physics_s": 4.618059809785336,
+      "cameras_s": 13.306699759792536
+    },
+    {
+      "command": "load_scene",
+      "ok": false,
+      "total_s": 18.784223955590278,
+      "reason": "scene rebuild failed; previous scene restored: injected candidate camera failure",
+      "revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a",
+      "paused": true,
+      "epoch": 3,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true
+    },
+    {
+      "command": "load_scene",
+      "ok": false,
+      "total_s": 0.009466653689742088,
+      "reason": "scene artifact revision differs from the requested revision",
+      "revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a",
+      "paused": true,
+      "epoch": 4,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": false,
+      "nonconvex_kernel_retained": true
+    },
+    {
+      "command": "clear_scene",
+      "ok": true,
+      "total_s": 16.515830327756703,
+      "reason": "scene ready: revision=empty objects=0 physics=1.72s cameras=12.85s total=16.52s",
+      "revision": null,
+      "paused": true,
+      "epoch": 5,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "physics_s": 1.7249850826337934,
+      "cameras_s": 12.850532951299101
+    }
+  ],
+  "startup_s": 27.64841949986294,
+  "nonconvex_kernel_prepared": true,
+  "post_rebuild_stationary_steps": 100
+}

@@ -1,0 +1,16 @@
+{
+  "complete": false,
+  "gpu": "GPU-a40782b2-881c-e285-2a8e-66cae9162a01",
+  "image": "sha256:fe30fd0a76fd721f36ded1e5d26457cf132cf87f41913591bd27166832e910e6",
+  "scope": "cached production scene reconstructed in new processes with one new fixed collision OBJ and both camera replicas; no DDS or WebRTC",
+  "runs": [],
+  "containers": [],
+  "error": "",
+  "original_cache_unchanged": true,
+  "preservation": {
+    "baseline_count": 39,
+    "missing": [],
+    "changed": [],
+    "all_preserved": true
+  }
+}

@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/probe/run.py", line 214, in <module>
+    main()
+  File "/probe/run.py", line 149, in main
+    wait('multi-view scan', lambda:service.object_scan.get('phase') in ('completed','failed','cancelled'), 620.)
+  File "/probe/run.py", line 82, in wait
+    time.sleep(.02)
+KeyboardInterrupt

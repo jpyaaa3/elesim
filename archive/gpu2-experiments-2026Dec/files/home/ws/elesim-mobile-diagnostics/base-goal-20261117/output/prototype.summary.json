@@ -1,0 +1,77 @@
+{
+  "success": false,
+  "reason": "no_measured_progress",
+  "diagnostic_only": true,
+  "no_dds_or_map_or_grasp_acceptance": true,
+  "controller_source_sha256": "d6f32eb40576652167d00355eea500c71eeca57ff97ab56ec6fd624d8656acda",
+  "implementation_override": true,
+  "maximum_abs_roll_pitch_rad": [
+    0.03975966351782571,
+    0.03464196127159069
+  ],
+  "last": {
+    "elapsed_s": 13.897928583435714,
+    "pose": [
+      0.04824197664856911,
+      0.008344439789652824,
+      0.03845647026369201
+    ],
+    "goal": [
+      0.21734277073021238,
+      0.009063529140188669,
+      -9.020951341526324e-06
+    ],
+    "rpy": [
+      -0.033262745822518654,
+      -0.015703673266138418,
+      0.03845647026369201
+    ],
+    "command": [
+      0.07995320783821408,
+      -0.0027357917280639073,
+      -0.03077239297202681
+    ],
+    "linear_speed": 0.015123807042023214,
+    "angular_speed": 0.019712409900527923,
+    "combined_arrival_error_m": 0.18821205882876224
+  },
+  "case": {
+    "source_report_sha256": "8fe72bcf8ddc9c8a8c5ae5d2cfd047e1cd879e24a0a33017551c4fb15eb33e15",
+    "goal_offset": [
+      0.22492037409938792,
+      0.009086641509576304,
+      1.0206946399193839e-11
+    ],
+    "planned_start_yaw": 7.052441101380706e-05,
+    "target_reach_m": 0.49680207405929605,
+    "home_q": [
+      -0.12,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "settings": {
+      "max_reobservations": 3,
+      "max_corrections": 3,
+      "search_limit": 8,
+      "max_views": 12,
+      "total_timeout_s": 900.0,
+      "feedback_timeout_s": 0.5,
+      "base_speed_mps": 0.08,
+      "yaw_speed_radps": 0.15,
+      "base_position_tolerance_m": 0.01,
+      "base_yaw_tolerance_rad": 0.025,
+      "settle_s": 0.5,
+      "base_timeout_s": 90.0,
+      "target_age_s": 45.0,
+      "drift_per_m": 0.02,
+      "drift_per_rad": 0.005,
+      "arrival_error_m": 0.003,
+      "min_position_error_m": 0.003,
+      "scan_roi_height_m": 0.18,
+      "hug_drift_error_m": 0.004,
+      "hug_body_position_tolerance_m": 0.003,
+      "hug_body_rotation_tolerance_rad": 0.008726646259971648
+    }
+  }
+}

@@ -1,0 +1,1162 @@
+{
+  "complete": true,
+  "stage": "complete",
+  "started": 1793531791.978017,
+  "scope": "production ControlPanel.run; XTest input; full native window X11 capture; actual DDS/WebRTC/Genesis",
+  "source_fixture": "visible overlay; no backstage object hiding",
+  "timeline": [
+    {
+      "event": "native window ready",
+      "time": 1793531792.8589978
+    },
+    {
+      "event": "two live cameras",
+      "time": 1793531794.2522688
+    },
+    {
+      "event": "find Manual",
+      "time": 1793531797.5809743
+    },
+    {
+      "event": "manual tab",
+      "time": 1793531798.904436
+    },
+    {
+      "event": "find ##hardware_torque_switch",
+      "time": 1793531798.915503
+    },
+    {
+      "event": "torque feedback",
+      "time": 1793531800.2460861
+    },
+    {
+      "event": "find Visual Servoing",
+      "time": 1793531800.2527144
+    },
+    {
+      "event": "visual servoing tab",
+      "time": 1793531801.574906
+    },
+    {
+      "event": "find ##vs-step-1",
+      "time": 1793531801.5863073
+    },
+    {
+      "event": "stage 1",
+      "time": 1793531802.9112725
+    },
+    {
+      "event": "scan preflight",
+      "time": 1793531802.9223626
+    },
+    {
+      "event": "find View budget##vs-views",
+      "time": 1793531802.9252357
+    },
+    {
+      "event": "three-view budget",
+      "time": 1793531804.3975518
+    },
+    {
+      "event": "find Start scan & reconstruction##vs-scan",
+      "time": 1793531805.4111218
+    },
+    {
+      "event": "active scan",
+      "time": 1793531806.7515612
+    },
+    {
+      "event": "scan and Poisson completion",
+      "time": 1793531865.0650966
+    },
+    {
+      "event": "return of scan control",
+      "time": 1793531865.0770555
+    },
+    {
+      "event": "find ##vs-step-2",
+      "time": 1793531865.0845444
+    },
+    {
+      "event": "stage 2",
+      "time": 1793531866.4158585
+    },
+    {
+      "event": "apply preflight",
+      "time": 1793531866.431805
+    },
+    {
+      "event": "find Apply reconstruction to Sim##vs-apply",
+      "time": 1793531868.7615936
+    },
+    {
+      "event": "matching Apply acknowledgement",
+      "time": 1793531878.6932943
+    },
+    {
+      "event": "fresh cameras after apply",
+      "time": 1793531878.7139502
+    },
+    {
+      "event": "find ##vs-step-3",
+      "time": 1793531883.0699878
+    },
+    {
+      "event": "stage 3",
+      "time": 1793531884.4084847
+    },
+    {
+      "event": "find ##vs-step-2",
+      "time": 1793531887.4316216
+    },
+    {
+      "event": "stage 2",
+      "time": 1793531888.7695568
+    }
+  ],
+  "clicks": [
+    {
+      "label": "Manual",
+      "time": 1793531798.452336,
+      "x": 144.0,
+      "y": 60.0
+    },
+    {
+      "label": "##hardware_torque_switch",
+      "time": 1793531799.789752,
+      "x": 133.0,
+      "y": 176.0
+    },
+    {
+      "label": "Visual Servoing",
+      "time": 1793531801.1237159,
+      "x": 65.0,
+      "y": 60.0
+    },
+    {
+      "label": "##vs-step-1",
+      "time": 1793531802.4577417,
+      "x": 366.0,
+      "y": 135.0
+    },
+    {
+      "label": "View budget##vs-views",
+      "time": 1793531803.8325605,
+      "x": 170.0,
+      "y": 342.0
+    },
+    {
+      "label": "Start scan & reconstruction##vs-scan",
+      "time": 1793531806.2953124,
+      "x": 247.5,
+      "y": 374.0
+    },
+    {
+      "label": "##vs-step-2",
+      "time": 1793531865.9565012,
+      "x": 130.0,
+      "y": 169.0
+    },
+    {
+      "label": "Apply reconstruction to Sim##vs-apply",
+      "time": 1793531869.6365895,
+      "x": 247.5,
+      "y": 608.0
+    },
+    {
+      "label": "##vs-step-3",
+      "time": 1793531883.9457378,
+      "x": 366.0,
+      "y": 169.0
+    },
+    {
+      "label": "##vs-step-2",
+      "time": 1793531888.3154638,
+      "x": 130.0,
+      "y": 169.0
+    }
+  ],
+  "widget_presses": [
+    {
+      "label": "##hardware_torque_switch",
+      "time": 1793531799.7988591,
+      "frame": 194
+    },
+    {
+      "label": "2  Scan##vs-step-1",
+      "time": 1793531802.483429,
+      "frame": 268
+    },
+    {
+      "label": "Start scan & reconstruction##vs-scan",
+      "time": 1793531806.3131943,
+      "frame": 374
+    },
+    {
+      "label": "3  Reconstruction##vs-step-2",
+      "time": 1793531865.9579153,
+      "frame": 1986
+    },
+    {
+      "label": "Apply reconstruction to Sim##vs-apply",
+      "time": 1793531869.645546,
+      "frame": 2085
+    },
+    {
+      "label": "4  Action##vs-step-3",
+      "time": 1793531883.96483,
+      "frame": 2473
+    },
+    {
+      "label": "3  Reconstruction##vs-step-2",
+      "time": 1793531888.3450878,
+      "frame": 2595
+    }
+  ],
+  "mouse_edges": [
+    {
+      "time": 1793531792.7099683,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        960.0,
+        540.0
+      ],
+      "frame": 0
+    },
+    {
+      "time": 1793531797.881295,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        144.0,
+        60.0
+      ],
+      "frame": 146
+    },
+    {
+      "time": 1793531798.4628632,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        144.0,
+        60.0
+      ],
+      "frame": 161
+    },
+    {
+      "time": 1793531799.1956255,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        133.0,
+        176.0
+      ],
+      "frame": 179
+    },
+    {
+      "time": 1793531799.798047,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        133.0,
+        176.0
+      ],
+      "frame": 194
+    },
+    {
+      "time": 1793531800.5510612,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        65.0,
+        60.0
+      ],
+      "frame": 213
+    },
+    {
+      "time": 1793531801.1521802,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        65.0,
+        60.0
+      ],
+      "frame": 229
+    },
+    {
+      "time": 1793531801.8795557,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        366.0,
+        135.0
+      ],
+      "frame": 251
+    },
+    {
+      "time": 1793531802.4829593,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        366.0,
+        135.0
+      ],
+      "frame": 268
+    },
+    {
+      "time": 1793531803.2551277,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        170.0,
+        342.0
+      ],
+      "frame": 288
+    },
+    {
+      "time": 1793531803.8389344,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        170.0,
+        342.0
+      ],
+      "frame": 306
+    },
+    {
+      "time": 1793531805.7014139,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        248.0,
+        374.0
+      ],
+      "frame": 359
+    },
+    {
+      "time": 1793531806.312378,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        248.0,
+        374.0
+      ],
+      "frame": 374
+    },
+    {
+      "time": 1793531865.3721592,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        130.0,
+        169.0
+      ],
+      "frame": 1968
+    },
+    {
+      "time": 1793531865.9569583,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        130.0,
+        169.0
+      ],
+      "frame": 1986
+    },
+    {
+      "time": 1793531869.049178,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        248.0,
+        608.0
+      ],
+      "frame": 2065
+    },
+    {
+      "time": 1793531869.6449912,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        248.0,
+        608.0
+      ],
+      "frame": 2085
+    },
+    {
+      "time": 1793531883.3683755,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        366.0,
+        169.0
+      ],
+      "frame": 2452
+    },
+    {
+      "time": 1793531883.9644074,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        366.0,
+        169.0
+      ],
+      "frame": 2473
+    },
+    {
+      "time": 1793531887.7270372,
+      "buttons": [
+        true,
+        false,
+        false
+      ],
+      "position": [
+        130.0,
+        169.0
+      ],
+      "frame": 2578
+    },
+    {
+      "time": 1793531888.343966,
+      "buttons": [
+        false,
+        false,
+        false
+      ],
+      "position": [
+        130.0,
+        169.0
+      ],
+      "frame": 2595
+    }
+  ],
+  "ui_renderer": {
+    "renderer": "llvmpipe (LLVM 15.0.7, 256 bits)",
+    "vendor": "Mesa"
+  },
+  "recording_started": 1793531794.2546577,
+  "readiness": {
+    "pilot_client": true,
+    "sim_id": "scan-sim-30",
+    "scene_rebuild": true,
+    "status_received": true,
+    "streams": [
+      "observer",
+      "hand_eye_preview"
+    ],
+    "camera_source": "sim",
+    "scan": "completed"
+  },
+  "scan": {
+    "accepted_views": 3,
+    "active": false,
+    "blocked_reason": "object scan requires a selectable Sim boot and motion lease; Robot is unsupported",
+    "can_start": false,
+    "coverage": {
+      "fraction": 0.3854166666666667,
+      "geometry_complete_claimed": false,
+      "kind": "view_direction_proxy",
+      "probe_count": 96,
+      "unobserved_directions": [
+        [
+          0.6790520057591499,
+          -0.1492876785755457,
+          0.71875
+        ],
+        [
+          0.5769609516521259,
+          0.48626330086556324,
+          0.65625
+        ],
+        [
+          0.8263427130821289,
+          0.11118324330411461,
+          0.5520833333333333
+        ],
+        [
+          0.4335201018252923,
+          0.7565503823511097,
+          0.48958333333333337
+        ],
+        [
+          0.8116336390582708,
+          -0.3749953275325585,
+          0.44791666666666663
+        ],
+        [
+          0.8168020447879594,
+          0.4292882629256988,
+          0.38541666666666663
+        ],
+        [
+          0.16030225082591046,
+          0.9327529226805114,
+          0.32291666666666663
+        ],
+        [
+          0.9563580286188716,
+          -0.07923230778050969,
+          0.28125
+        ],
+        [
+          0.6556127379158925,
+          0.7227173551136206,
+          0.21875
+        ],
+        [
+          0.783970505704954,
+          -0.5950056632001702,
+          0.17708333333333337
+        ],
+        [
+          -0.17678522429951884,
+          0.9717679362735574,
+          0.15625
+        ],
+        [
+          0.9580850311642553,
+          0.2625713860671235,
+          0.11458333333333337
+        ],
+        [
+          0.3765309104551378,
+          0.9249388087115351,
+          0.05208333333333337
+        ],
+        [
+          0.9555609097627037,
+          -0.2946096413714757,
+          0.01041666666666663
+        ],
+        [
+          -0.5055949226249129,
+          0.8627081008495655,
+          -0.01041666666666674
+        ],
+        [
+          0.8141405549553103,
+          0.5783273149056236,
+          -0.05208333333333326
+        ],
+        [
+          -0.9896817063645519,
+          0.12334212504076214,
+          -0.07291666666666674
+        ],
+        [
+          0.6453147970244851,
+          -0.7581423021051177,
+          -0.09375
+        ],
+        [
+          0.03620319498886625,
+          0.992753740055821,
+          -0.11458333333333326
+        ],
+        [
+          0.986428947872129,
+          0.050436775272459156,
+          -0.15625
+        ],
+        [
+          -0.7587166966546354,
+          0.6268895175970273,
+          -0.17708333333333326
+        ],
+        [
+          0.1354467507771166,
+          -0.9708157244088486,
+          -0.19791666666666674
+        ],
+        [
+          0.5533855488401961,
+          0.8036870484428842,
+          -0.21875
+        ],
+        [
+          -0.9461518608893932,
+          -0.21770733227070507,
+          -0.23958333333333326
+        ],
+        [
+          0.840041648878082,
+          -0.4759340163010159,
+          -0.26041666666666674
+        ],
+        [
+          -0.29612293345197394,
+          0.912803180200309,
+          -0.28125
+        ],
+        [
+          0.8712611248381136,
+          0.36963343833413376,
+          -0.32291666666666674
+        ],
+        [
+          -0.8851810841200938,
+          0.31351297551453183,
+          -0.34375
+        ],
+        [
+          0.43722510877189413,
+          -0.8221394026045467,
+          -0.36458333333333326
+        ],
+        [
+          0.23084253684091666,
+          0.8934012067601015,
+          -0.38541666666666674
+        ],
+        [
+          -0.7661698407780667,
+          -0.4979404709220891,
+          -0.40625
+        ],
+        [
+          0.8918842502525398,
+          -0.14880292517404997,
+          -0.42708333333333326
+        ],
+        [
+          -0.5508868437046278,
+          0.7041976605722111,
+          -0.44791666666666674
+        ],
+        [
+          -0.06863700192754256,
+          -0.8806602065873071,
+          -0.46875
+        ],
+        [
+          0.6371764696982135,
+          0.5952430647938236,
+          -0.48958333333333326
+        ],
+        [
+          -0.8598862931776247,
+          -0.008389826823769618,
+          -0.5104166666666667
+        ],
+        [
+          0.630263788674696,
+          -0.5661633988394322,
+          -0.53125
+        ],
+        [
+          -0.08099479514828531,
+          0.8298456701185125,
+          -0.5520833333333333
+        ],
+        [
+          -0.49231500888437546,
+          -0.6552804171366124,
+          -0.5729166666666667
+        ],
+        [
+          0.7909441569930081,
+          0.14787926838681556,
+          -0.59375
+        ],
+        [
+          -0.6696971572080695,
+          0.4168849289867882,
+          -0.6145833333333333
+        ],
+        [
+          0.20772430633444483,
+          -0.7437044253465861,
+          -0.6354166666666667
+        ],
+        [
+          0.34122476944708163,
+          0.6729796387824717,
+          -0.65625
+        ],
+        [
+          -0.6887566514695362,
+          -0.25917645490803015,
+          -0.6770833333333333
+        ],
+        [
+          0.6646314169163604,
+          -0.26679094069446946,
+          -0.6979166666666667
+        ],
+        [
+          -0.3008166976419318,
+          0.6268235412935625,
+          -0.71875
+        ],
+        [
+          -0.19516218067202315,
+          -0.6441492189631967,
+          -0.7395833333333333
+        ],
+        [
+          0.558695139737465,
+          0.3310985259545713,
+          -0.7604166666666667
+        ],
+        [
+          -0.6109375091266469,
+          0.12807731041104903,
+          -0.78125
+        ],
+        [
+          0.34822449709645326,
+          -0.4851824667182557,
+          -0.8020833333333333
+        ],
+        [
+          0.0675141523717927,
+          0.5641365073736501,
+          -0.8229166666666667
+        ],
+        [
+          -0.40702066326807984,
+          -0.34988586306510344,
+          -0.84375
+        ],
+        [
+          0.5022390287343172,
+          -0.015862463182999685,
+          -0.8645833333333333
+        ],
+        [
+          -0.33264566326388245,
+          0.3246293102919397,
+          -0.8854166666666667
+        ],
+        [
+          0.023646197827768122,
+          -0.4220803179825969,
+          -0.90625
+        ],
+        [
+          0.23735380635196104,
+          0.290137318636868,
+          -0.9270833333333333
+        ],
+        [
+          -0.31524446335272804,
+          -0.04555130493197767,
+          -0.9479166666666667
+        ],
+        [
+          0.20497746970250794,
+          -0.1396698765459376,
+          -0.96875
+        ],
+        [
+          -0.03296559788430019,
+          0.1401359901846049,
+          -0.9895833333333333
+        ]
+      ]
+    },
+    "geometry_complete_claimed": false,
+    "job_id": "70617f5af19c40a9aeca7a2f803e1e24",
+    "model_execution": {
+      "models": {
+        "completion": {
+          "applied": true,
+          "asset_sha256": {
+            "config": "cdd8616e9abe77013234879f1c15b8aed0764274be274dec3937ebd65479a707",
+            "source": "ab52d68e84bf79e7d7969a826c93672c2ff4d997b714a571b722bcd5f4be668e",
+            "weights": "66e22112aa43e74cd0716012201ea40bda0492e8163897e6e45102e86cb781b7"
+          },
+          "axis_order": "world-z-up",
+          "backend": "upstream AdaPoinTr graph; Triton FPS / Torch gather",
+          "center_m": [
+            0.33532208068541036,
+            0.030413079171831225,
+            0.7617837674215414
+          ],
+          "elapsed_s": 2.954599536024034,
+          "forward_ms": 2933.597644791007,
+          "gpu": "NVIDIA RTX A6000",
+          "input_points": 3733,
+          "loaded": true,
+          "metres_per_model_unit": 1.0,
+          "missing_keys": [],
+          "normalization": "center-only",
+          "object_id": "target",
+          "parameters": 32470033,
+          "predicted_points": 8192,
+          "profile": "projected55",
+          "sampled_points": 2048,
+          "tf32": false,
+          "torch_version": "2.12.1+cu130",
+          "training": false,
+          "unexpected_keys": [],
+          "upstream_revision": "4603257ed3db9e7dad349b712e1b2fe0da207015"
+        },
+        "mesher": {
+          "boundary_edges": 0,
+          "cancelled_opposite_triangles": 0,
+          "cleanup_removed_vertices": 14,
+          "density_threshold": null,
+          "density_trim_quantile": 0.0,
+          "depth": 8,
+          "field_kind": "poisson_mesh_signed_distance",
+          "field_sign": "parity_vote_solid_proxy",
+          "free_space_observed": false,
+          "generated_neighbor_radius_m": 0.01,
+          "generated_points": 8192,
+          "geometry_complete_claimed": false,
+          "inconsistent_winding_edges": 0,
+          "intersection_candidates": 0,
+          "intersection_check": "native_plus_separating_axes",
+          "library_version": "0.20.0",
+          "linear_fit": false,
+          "max_grid_points": 2000000,
+          "mesh_edge_components": 1,
+          "mesh_vertex_components": 1,
+          "meshed_generated_points": 8024,
+          "min_component_area_m2": 2.5e-05,
+          "min_generated_neighbors": 8,
+          "nonmanifold_edges": 0,
+          "normal_neighbors": 30,
+          "normal_radius_m": 0.012,
+          "normals": "estimated_consistent_tangent_plane",
+          "observed_points": 3733,
+          "orientation_cosine": 1.0,
+          "orientation_penalty": 0.0,
+          "raw_triangles": 47474,
+          "raw_vertices": 23816,
+          "rejected_generated_points": 168,
+          "remesh_boundary_sign_corrections": 318,
+          "remesh_grid_points": 93240,
+          "remesh_resolution_m": 0.004,
+          "removed_component_area_m2": 1.8221412913781357e-05,
+          "removed_sliver_triangles": 0,
+          "removed_small_components": 1,
+          "self_intersections": false,
+          "sliver_tolerance_m": 1e-06,
+          "source_boundary_edges": 48,
+          "source_intersection_candidates": 2,
+          "source_nonmanifold_edges": 17,
+          "source_self_intersection_pairs": 0,
+          "surface_method": "screened_poisson",
+          "threads": 1,
+          "timeout_s": 60.0,
+          "triangles": 47676,
+          "unique_input_points": 11757,
+          "vertex_manifold": true,
+          "vertices": 23832,
+          "weld_max_displacement_m": 0.0,
+          "weld_tolerance_m": 0.0
+        },
+        "pose": {},
+        "segmenter": {
+          "depth_components": 3,
+          "depth_gap_m": 0.025,
+          "input_mask_pixels": 58900,
+          "kept_pixels": 58898,
+          "min_component_pixels": 20,
+          "rejected_pixels": 2
+        }
+      },
+      "pose_corrections": [
+        {
+          "applied": true,
+          "candidates": [
+            {
+              "area_m2": 16.55566618452302,
+              "height_above_plane_m": 1.0233617993146975,
+              "id": "plane-3",
+              "outline_world": [
+                [
+                  -0.6841193803771646,
+                  0.4970441207306162,
+                  0.0007252474409171761
+                ],
+                [
+                  2.818655704864044,
+                  -1.0979770777413176,
+                  0.00029356584719431034
+                ],
+                [
+                  4.776639296816607,
+                  3.2018884343049185,
+                  -0.0008625862784310545
+                ],
+                [
+                  1.273864211575397,
+                  4.796909632776852,
+                  -0.00043090468470818877
+                ]
+              ],
+              "rms_m": 0.0002732066416565804,
+              "stable_frames": 3,
+              "world_normal": [
+                0.0002034844198466642,
+                0.00017622247168858895,
+                0.999999963769865
+              ],
+              "world_offset_m": -0.0006736301229117728
+            }
+          ],
+          "capture_time_s": 1793531849.6115026,
+          "correction_mode": "orientation",
+          "distance_error_m": -0.000663332453053167,
+          "normal_error_deg": 0.015423133095421532,
+          "observable": [
+            "tilt_2d"
+          ],
+          "observed": {
+            "area_m2": 16.55566618452302,
+            "inliers": 2417,
+            "normal": [
+              0.8199008185492521,
+              0.34509592126766386,
+              -0.45680570581669505
+            ],
+            "offset_m": 1.023361799314697,
+            "outline": [
+              [
+                -0.45436204433228927,
+                -1.391869440610613,
+                0.3732473526185164
+              ],
+              [
+                -1.368104888826291,
+                2.191443033703517,
+                1.4402393081979363
+              ],
+              [
+                1.0932654520937575,
+                1.6299269851996756,
+                5.433846734678365
+              ],
+              [
+                2.0070082965877587,
+                -1.9533854891144546,
+                4.3668547790989445
+              ]
+            ],
+            "rms_m": 0.0002732066416565804,
+            "samples": 2693,
+            "span_m": [
+              3.848834382993172,
+              4.724674010418906
+            ]
+          },
+          "predicted": {
+            "area_m2": 0.0,
+            "inliers": 0,
+            "normal": [
+              0.8197999344453805,
+              0.345020569918967,
+              -0.45704362353733935
+            ],
+            "offset_m": 1.0240251317677502,
+            "outline": [],
+            "rms_m": 0.0,
+            "samples": 0,
+            "span_m": [
+              0.0,
+              0.0
+            ]
+          },
+          "reason": "",
+          "reference": {
+            "absolute": false,
+            "area_m2": 0.0,
+            "inliers": 0,
+            "kind": "configured_direction",
+            "normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "offset_m": -0.0,
+            "outline": [],
+            "rms_m": 0.0,
+            "samples": 0,
+            "span_m": [
+              0.0,
+              0.0
+            ]
+          },
+          "required_stable_frames": 3,
+          "selected_id": "plane-3",
+          "sequence": 1576,
+          "source": [
+            "scan-sim-30",
+            "172716a67a19496784fbdbe108ed602d",
+            "b94d80653f55360406acfec7dfde632f720b7f693f82acf6181bc39534e8f439"
+          ],
+          "state": "tracking",
+          "unobservable": [
+            "translation_3d",
+            "rotation_about_normal"
+          ],
+          "valid": true
+        }
+      ]
+    },
+    "needs_more_observation": true,
+    "observed_points": 3733,
+    "phase": "completed",
+    "predicted_points": 8192,
+    "reason": "",
+    "scene_manifest": "/exchange/70617f5af19c40a9aeca7a2f803e1e24/scene/scene.json",
+    "scene_reference": "70617f5af19c40a9aeca7a2f803e1e24/scene/scene.json",
+    "scene_revision": "c5f1d069a1c8e4a99ebb4ca1a6aadf9550a7195e84116eb56c3395d94650acf4",
+    "sim_boot_id": "172716a67a19496784fbdbe108ed602d",
+    "sim_id": "scan-sim-30",
+    "stage": "completed",
+    "stop_reason": "view_budget",
+    "view": 2,
+    "views": 3
+  },
+  "poisson_surface": {
+    "boundary_edges": 0,
+    "cancelled_opposite_triangles": 0,
+    "cleanup_removed_vertices": 14,
+    "density_threshold": null,
+    "density_trim_quantile": 0.0,
+    "depth": 8,
+    "field_kind": "poisson_mesh_signed_distance",
+    "field_sign": "parity_vote_solid_proxy",
+    "free_space_observed": false,
+    "generated_neighbor_radius_m": 0.01,
+    "generated_points": 8192,
+    "geometry_complete_claimed": false,
+    "inconsistent_winding_edges": 0,
+    "intersection_candidates": 0,
+    "intersection_check": "native_plus_separating_axes",
+    "library_version": "0.20.0",
+    "linear_fit": false,
+    "max_grid_points": 2000000,
+    "mesh_edge_components": 1,
+    "mesh_vertex_components": 1,
+    "meshed_generated_points": 8024,
+    "min_component_area_m2": 2.5e-05,
+    "min_generated_neighbors": 8,
+    "nonmanifold_edges": 0,
+    "normal_neighbors": 30,
+    "normal_radius_m": 0.012,
+    "normals": "estimated_consistent_tangent_plane",
+    "observed_points": 3733,
+    "orientation_cosine": 1.0,
+    "orientation_penalty": 0.0,
+    "raw_triangles": 47474,
+    "raw_vertices": 23816,
+    "rejected_generated_points": 168,
+    "remesh_boundary_sign_corrections": 318,
+    "remesh_grid_points": 93240,
+    "remesh_resolution_m": 0.004,
+    "removed_component_area_m2": 1.8221412913781357e-05,
+    "removed_sliver_triangles": 0,
+    "removed_small_components": 1,
+    "self_intersections": false,
+    "sliver_tolerance_m": 1e-06,
+    "source_boundary_edges": 48,
+    "source_intersection_candidates": 2,
+    "source_nonmanifold_edges": 17,
+    "source_self_intersection_pairs": 0,
+    "surface_method": "screened_poisson",
+    "threads": 1,
+    "timeout_s": 60.0,
+    "triangles": 47676,
+    "unique_input_points": 11757,
+    "vertex_manifold": true,
+    "vertices": 23832,
+    "weld_max_displacement_m": 0.0,
+    "weld_tolerance_m": 0.0
+  },
+  "application": {
+    "request_id": "dc5d50e73a854669a8333f76f4e687c6",
+    "session_id": "1:59976b779289a77fdc13558a3f14922f145a73926ed541c37821c5d419a4b951",
+    "command": "load_scene",
+    "ok": true,
+    "reason": "scene ready: revision=c5f1d069a1c8 objects=1 physics=7.19s camera_wait=0.36s total=8.08s",
+    "schema_version": 1
+  },
+  "finished": 1793531891.775528,
+  "scene_revision": "c5f1d069a1c8e4a99ebb4ca1a6aadf9550a7195e84116eb56c3395d94650acf4",
+  "sim_boot_id": "172716a67a19496784fbdbe108ed602d",
+  "video": {
+    "complete": true,
+    "file": "window.mp4",
+    "clock": "actual X11 desktop wall time; no speed change",
+    "metadata": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "30/1",
+          "nb_frames": "2923"
+        }
+      ],
+      "format": {
+        "duration": "97.434000"
+      }
+    },
+    "exit_code": 0
+  },
+  "rendered_ui_frames": 2688
+}

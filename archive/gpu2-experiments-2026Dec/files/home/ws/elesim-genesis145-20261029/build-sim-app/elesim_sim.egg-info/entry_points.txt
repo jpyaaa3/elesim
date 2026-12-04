@@ -1,0 +1,2 @@
+[console_scripts]
+elesim-sim = elesim_sim.main:main

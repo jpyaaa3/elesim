@@ -1,0 +1,1 @@
+[experiment] train: ['/home/hckang/miniconda3/envs/elesim-rl/bin/python', '-u', '-m', 'elesim_sim.rl.train', '--overlay', 'payload/runtime/docker/sim/app/elesim_sim/rl/configs/representative.yaml', '--iterations', '1500', '--stamp', 'gpu0-20261105', '--set', 'runtime.n_envs=256']

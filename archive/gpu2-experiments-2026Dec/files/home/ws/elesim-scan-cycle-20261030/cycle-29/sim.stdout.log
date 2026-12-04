@@ -1,0 +1,90 @@
+[sim-media] h264 encoder=h264_nvenc rtp_payload_max=1000
+[sim-media] worker ready streams=observer,hand_eye_preview
+[dds-discovery] state=discovered endpoint=scan-pilot-29 role=pilot boot=602dbb6fca2c404fa6d7eead043bf720
+[runtime] commanded rates matched to hardware profiles: roll=2.878 rad/s bend=0.288 rad/s
+[runtime] use_hardware = false
+[runtime] assets prepared in 0.02s
+[runtime] genesis backend requested: gpu
+[runtime] Genesis initialized in 0.61s
+[runtime] Genesis arrays: dynamic
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-sim-29 type=select_target
+[sim-dds] event=receive source=scan-sim-29 target=scan-sim-29 type=lease_granted
+[runtime] arm spawned at (0.0, 0.0, 0.8) fixed=true from /opt/elesim/data/models/assemblies/zed-mini/arm.urdf
+[runtime] robot model loaded in 0.32s
+[runtime] sim target jar at (0.8, 0.0, 0.2) r=0.060 color=(0.85, 0.15, 0.15, 1.0) collision=true gravity=false
+[runtime] building scene: solver, collision filtering and kernel compilation
+[dds-discovery] state=lost endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-discovery] state=discovered endpoint=scan-pilot-29 role=pilot boot=602dbb6fca2c404fa6d7eead043bf720
+[sim-dds] event=receive source=scan-sim-29 target=scan-sim-29 type=lease_revoked
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-control] state=rejected source=scan-pilot-29 target=scan-sim-29 type=renew_target reason=motion lease renewal rejected: no_active_lease
+[dds-control] state=received source=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720 target=scan-sim-29 type=select_target
+[sim-dds] event=receive source=scan-sim-29 target=scan-sim-29 type=lease_granted
+[runtime] scene built in 13.76s
+[runtime] arm spawn pose | u=(213.0, 180.0, 85.0, 45.0) q=(-0.1420, 0.0000, -0.3316, 0.4712)
+[sim_camera] DDS publisher topic=/scan_cycle_20261030_29/scan_sim_29/rgbd/frame depth=True qos=sensor_data_keep_last_1
+[sim_camera] observer WebRTC source | res=1280x720 pos=(3.5, 0.5, 2.5) lookat=(0.0, 0.0, 0.5)
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.32s
+[sim-camera-worker] ('observer',) Genesis initialized in 0.33s
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.24s
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [11:12:59] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 0.25s
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 2.67s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 2.81s
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera] GPU render workers ready before readiness gate
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=hand_eye_preview dispatcher=rgbd submitted=1 processed=1
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=rgbd submitted=1 processed=1
+[runtime] scene/media readiness gate opened
+[dds-discovery] state=discovered endpoint=scan-ui-29 role=ui boot=9c38a2e351f74debb530774878d84cb4
+[dds-discovery] state=ready endpoint=scan-ui-29 boot=9c38a2e351f74debb530774878d84cb4
+[dds-control] state=received source=scan-ui-29 boot=9c38a2e351f74debb530774878d84cb4 target=scan-sim-29 type=open_simulation_session
+[sim-dds] event=receive source=scan-sim-29 target=scan-sim-29 type=simulation_session_granted
+[dds-control] state=received source=scan-ui-29 boot=9c38a2e351f74debb530774878d84cb4 target=scan-sim-29 type=webrtc_signal
+[sim-dds] event=receive source=scan-ui-29 target=scan-sim-29 type=webrtc_signal
+[sim-dds] event=webrtc source=scan-sim-29 target=scan-ui-29 stream=observer state=answer-sent
+[sim-dds] event=webrtc source=scan-sim-29 target=scan-ui-29 stream=hand_eye_preview state=answer-sent
+[dds-control] state=received source=scan-ui-29 boot=9c38a2e351f74debb530774878d84cb4 target=scan-sim-29 type=simulation_command
+[sim-dds] event=receive source=scan-ui-29 target=scan-sim-29 type=simulation_command
+[sim-dds] event=simulation source=scan-ui-29 target=scan-sim-29 command=set_arm_ghost state=queued
+[sim-dds] event=simulation source=scan-ui-29 target=scan-sim-29 command=set_ik_target state=queued
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[sim-media] stream=observer frame=track-start
+[sim-media] stream=hand_eye_preview frame=track-start
+[sim-media] stream=hand_eye_preview frame=ready size=1280x720
+[sim-media] stream=observer frame=ready size=1280x720
+[dds-discovery] state=ready endpoint=scan-ui-29 boot=9c38a2e351f74debb530774878d84cb4
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-discovery] state=ready endpoint=scan-ui-29 boot=9c38a2e351f74debb530774878d84cb4
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-discovery] state=ready endpoint=scan-ui-29 boot=9c38a2e351f74debb530774878d84cb4
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[dds-discovery] state=ready endpoint=scan-ui-29 boot=9c38a2e351f74debb530774878d84cb4
+[dds-discovery] state=ready endpoint=scan-pilot-29 boot=602dbb6fca2c404fa6d7eead043bf720
+[sim-dds] event=receive source=scan-sim-29 target=scan-sim-29 type=simulation_session_revoked

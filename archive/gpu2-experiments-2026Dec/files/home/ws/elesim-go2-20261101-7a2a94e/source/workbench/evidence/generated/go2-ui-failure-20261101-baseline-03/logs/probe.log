@@ -1,0 +1,53 @@
+time="2026-11-01T15:56:16+09:00" level=warning msg="No services to build"
+time="2026-11-01T15:56:16+09:00" level=warning msg="Found orphan containers ([elesim-merry-scan-cycle-setup-1793447824812234284 elesim-merry-scan-cycle-setup-1793447331970200341 elesim-merry-scan-cycle-setup-1793446578456709488 elesim-merry-scan-cycle-setup-1793444641076189684 elesim-merry-scan-cycle-setup-1793442626727409442 elesim-merry-scan-cycle-setup-1793442325008389662 elesim-merry-scan-cycle-setup-1793441278909053059 elesim-merry-scan-cycle-setup-1793426425364361060 elesim-merry-scan-cycle-setup-1793424196629136768 elesim-merry-scan-cycle-setup-1793422627164980516 elesim-merry-scan-cycle-setup-1793370818945702788 elesim-merry-scan-cycle-setup-1793369713393671521 elesim-merry-scan-cycle-setup-1793368943733168841 elesim-merry-scan-cycle-setup-1793367041791802146 elesim-merry-scan-cycle-setup-1793365834637344046 elesim-merry-scan-cycle-setup elesim-merry-genesis145-scene-speed-f1-gpu elesim-merry-genesis145-scene-speed-f1-tests elesim-merry-genesis145-scene-speed-o1-gpu2 elesim-merry-genesis145-scene-speed-o1-gpu1 elesim-merry-genesis145-scene-speed-o1-tests elesim-merry-genesis145-scene-speed-p1-gpu elesim-merry-genesis145-live-scene-v7-gpu elesim-merry-genesis145-live-scene-v7-tests elesim-merry-genesis145-live-scene-v6-gpu elesim-merry-genesis145-live-scene-v6-tests elesim-merry-genesis145-live-scene-v5-gpu elesim-merry-genesis145-live-scene-v3-gpu elesim-merry-genesis145-live-scene-v3-dds elesim-merry-genesis145-live-scene-v2-dds elesim-merry-genesis145-live-scene-v2-tests elesim-merry-genesis145-live-scene-v1-tests elesim-merry-genesis145-objgpu2-inprocess elesim-merry-genesis145-objgpu2-medium-obj-repeat elesim-merry-genesis145-objgpu2-medium-obj-first elesim-merry-genesis145-objgpu2-small-obj-repeat elesim-merry-genesis145-objgpu2-small-obj-first elesim-merry-genesis145-objgpu2-baseline elesim-merry-genesis145-profile145 elesim-merry-genesis145-final-141-cold elesim-merry-genesis145-final-145-warm elesim-merry-genesis145-final-145-cold3 elesim-merry-genesis145-final-145-cold2 elesim-merry-genesis145-final-145-cold1 elesim-merry-genesis145-image-141-cold elesim-merry-genesis145-image-sim-tests elesim-merry-genesis145-image-versions elesim-merry-genesis145-publish-92eb0cd elesim-merry-genesis145-fk-system elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-11-01T15:56:16+09:00" level=warning msg="No services to build"
+ Container elesim-bench-58da20b4788f4f72-probe Creating 
+ Container elesim-bench-58da20b4788f4f72-probe Created 
+[runtime] commanded rates matched to hardware profiles: roll=2.878 rad/s bend=0.288 rad/s
+[runtime] using prebuilt GO2+arm URDF: /home/hckang/ws/newsim/releases/514355c86f829f47e5cc306c7c86be754a832c0cd1ffc97bd705175bf94cf19c/data/data/models/assemblies/zed-mini/robot.urdf
+[runtime] use_hardware = false
+[runtime] assets prepared in 0.02s
+[runtime] genesis backend requested: gpu
+[runtime] Genesis initialized in 0.79s
+[runtime] Genesis arrays: dynamic
+[runtime] use_go2=true: enabling gravity (0, 0, -9.81)
+[runtime] GO2+arm spawned at (0.0, 0.0, 0.32) fixed=false from /home/hckang/ws/newsim/releases/514355c86f829f47e5cc306c7c86be754a832c0cd1ffc97bd705175bf94cf19c/data/data/models/assemblies/zed-mini/robot.urdf
+[runtime] robot model loaded in 6.33s
+[runtime] building scene: solver, collision filtering and kernel compilation
+[38;5;226m[Genesis] [06:56:47] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [06:56:52] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 28), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+[runtime] scene built in 217.49s
+[runtime] GO2 initial leg pose set: stand (12 dofs)
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.10/dist-packages/elesim_sim/robot/go2/pympc_controller.py", line 565, in __init__
+    import pinocchio as pin
+ModuleNotFoundError: No module named 'pinocchio'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/bench/source/workbench/research/support/worker.py", line 108, in <module>
+    main()
+  File "/bench/source/workbench/research/support/worker.py", line 96, in main
+    runpy.run_module(args.module, run_name="__main__")
+  File "/usr/lib/python3.10/runpy.py", line 227, in run_module
+    return _run_code(code, {}, init_globals, run_name, mod_spec)
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/bench/source/workbench/research/debug/profile_sim_walking.py", line 576, in <module>
+    main()
+  File "/bench/source/workbench/research/debug/profile_sim_walking.py", line 280, in main
+    runtime.init_genesis(urdf, attach_scene_cameras=False)
+  File "/usr/local/lib/python3.10/dist-packages/elesim_sim/runtime.py", line 3294, in init_genesis
+    a.sim_scene.go2 = Go2Locomotion(
+  File "/usr/local/lib/python3.10/dist-packages/elesim_sim/runtime.py", line 509, in __init__
+    self._controller = controller_type(
+  File "/usr/local/lib/python3.10/dist-packages/elesim_sim/robot/go2/pympc_controller.py", line 567, in __init__
+    raise RuntimeError("Pinocchio is required by the PyMPC GO2 backend") from exc
+RuntimeError: Pinocchio is required by the PyMPC GO2 backend
+
+

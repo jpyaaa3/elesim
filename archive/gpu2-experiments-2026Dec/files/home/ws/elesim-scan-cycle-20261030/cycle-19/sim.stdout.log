@@ -1,0 +1,395 @@
+[sim-media] h264 encoder=h264_nvenc rtp_payload_max=1000
+[sim-media] worker ready streams=observer,hand_eye_preview
+[dds-discovery] state=discovered endpoint=scan-ui-19-operator role=ui boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=discovered endpoint=scan-pilot-19 role=pilot boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=discovered endpoint=scan-ui-19 role=ui boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[runtime] commanded rates matched to hardware profiles: roll=2.878 rad/s bend=0.288 rad/s
+[runtime] use_hardware = false
+[runtime] assets prepared in 0.02s
+[runtime] genesis backend requested: gpu
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=open_simulation_session
+[runtime] Genesis initialized in 0.62s
+[runtime] Genesis arrays: dynamic
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=select_target
+[sim-dds] event=receive source=scan-sim-19 target=scan-sim-19 type=lease_granted
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=open_simulation_session
+[runtime] arm spawned at (0.0, 0.0, 0.8) fixed=true from /opt/elesim/data/models/assemblies/zed-mini/arm.urdf
+[runtime] robot model loaded in 0.32s
+[runtime] sim target cylinder at (0.8, 0.0, 0.2) r=0.045 color=(0.85, 0.15, 0.15, 1.0) collision=true gravity=false
+[runtime] building scene: solver, collision filtering and kernel compilation
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-19 target=scan-sim-19 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-19 target=scan-sim-19 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[sim-dds] event=receive source=scan-sim-19 target=scan-sim-19 type=lease_revoked
+[dds-discovery] state=lost endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=lost endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=lost endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=discovered endpoint=scan-ui-19 role=ui boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=discovered endpoint=scan-pilot-19 role=pilot boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=discovered endpoint=scan-ui-19-operator role=ui boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-control] state=rejected source=scan-pilot-19 target=scan-sim-19 type=renew_target reason=motion lease renewal rejected: no_active_lease
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=select_target
+[sim-dds] event=receive source=scan-sim-19 target=scan-sim-19 type=lease_granted
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-19 target=scan-sim-19 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[runtime] scene built in 13.46s
+[runtime] arm spawn pose | u=(213.0, 180.0, 85.0, 45.0) q=(-0.1420, 0.0000, -0.3316, 0.4712)
+[sim_camera] DDS publisher topic=/scan_cycle_20261030_19/scan_sim_19/rgbd/frame depth=True qos=sensor_data_keep_last_1
+[sim_camera] observer WebRTC source | res=1280x720 pos=(3.5, 0.5, 2.5) lookat=(0.0, 0.0, 0.5)
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-19 target=scan-sim-19 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=open_simulation_session
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-control] state=rejected source=scan-ui-19 target=scan-sim-19 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[sim-camera-worker] ('observer',) Genesis initialized in 0.24s
+[sim-camera-worker] ('hand_eye_preview',) Genesis initialized in 0.24s
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 0.23s
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:43:40] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.24s
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=open_simulation_session
+[dds-control] state=rejected source=scan-ui-19 target=scan-sim-19 type=open_simulation_session reason=simulation session unavailable: scene is still building
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 2.38s
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 2.09s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[sim-camera] async render worker ready streams=hand_eye_preview,observer
+[sim-camera] GPU render workers ready before readiness gate
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=hand_eye_preview dispatcher=rgbd submitted=1 processed=1
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=rgbd submitted=1 processed=1
+[runtime] scene/media readiness gate opened
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=open_simulation_session
+[sim-dds] event=receive source=scan-sim-19 target=scan-sim-19 type=simulation_session_granted
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=webrtc_signal
+[sim-dds] event=receive source=scan-ui-19 target=scan-sim-19 type=webrtc_signal
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[sim-dds] event=webrtc source=scan-sim-19 target=scan-ui-19 stream=observer state=answer-sent
+[sim-dds] event=webrtc source=scan-sim-19 target=scan-ui-19 stream=hand_eye_preview state=answer-sent
+[sim-media] stream=observer frame=track-start
+[sim-media] stream=observer frame=ready size=1280x720
+[sim-media] stream=hand_eye_preview frame=track-start
+[sim-media] stream=hand_eye_preview frame=ready size=1280x720
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=torque_on
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-pilot-19 target=scan-sim-19 type=motion_command
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=True reason=target
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[sim-dds] event=receive source=scan-sim-19 target=scan-sim-19 type=lease_revoked
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=select_target
+[sim-dds] event=receive source=scan-sim-19 target=scan-sim-19 type=lease_granted
+[dds-control] state=received source=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327 target=scan-sim-19 type=motion_command
+[dds-control] state=received source=scan-ui-19 boot=fbd043ca96944910987c5d351191d787 target=scan-sim-19 type=simulation_command
+[sim-dds] event=receive source=scan-ui-19 target=scan-sim-19 type=simulation_command
+[sim-dds] event=simulation source=scan-ui-19 target=scan-sim-19 command=load_scene state=queued
+[sim-media] stream=hand_eye_preview frame=fallback source=empty
+[sim-media] stream=observer frame=fallback source=empty
+[sim-dds] event=motion source=scan-pilot-19 target=scan-sim-19 ok=False reason=simulation_scene_rebuilding
+[sim-camera-worker] ('hand_eye_preview',) robot loaded in 0.00s
+[38;5;226m[Genesis] [10:45:06] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-camera-worker] ('observer',) robot loaded in 0.01s
+[38;5;226m[Genesis] [10:45:06] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[sim-render] hand_eye_preview vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('hand_eye_preview',) scene built in 0.27s
+[sim_camera] attached to node9 | res=1280x720 from /opt/elesim/data/calibration/cameras/zed_mini.hand_eye.json
+[38;5;226m[Genesis] [10:45:06] [WARNING] Mesh is not watertight. Falling back to convex hull for estimating inertial properties.[0m
+[38;5;226m[Genesis] [10:45:06] [WARNING] Mesh (/exchange/7555fd43edf6444f924b04703136287c/scene/target.obj) is not watertight. Skipping the refinement of its SDF grid to its walls.[0m
+[sim-render] observer vendor=NVIDIA Corporation renderer=NVIDIA RTX A6000/PCIe/SSE2 software=false
+[sim-camera-worker] ('observer',) scene built in 0.34s
+[dds-discovery] state=ready endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=ready endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[sim-camera-worker] capture start stream=hand_eye_preview
+[sim-camera-worker] capture start stream=observer
+[sim-camera] async frame ready stream=observer size=1280x720
+[sim-camera] async frame ready stream=hand_eye_preview size=1280x720
+[sim-media] stream=hand_eye_preview dispatcher=video submitted=1 processed=1
+[sim-media] stream=hand_eye_preview dispatcher=rgbd submitted=2 processed=1
+[sim-media] stream=observer dispatcher=video submitted=1 processed=1
+[sim-media] stream=observer dispatcher=rgbd submitted=1 processed=1
+[sim-scene] scene ready: revision=a0549a2b869b objects=1 physics=2.38s camera_wait=0.29s total=2.73s
+[sim-dds] event=receive source=scan-sim-19 target=scan-sim-19 type=simulation_session_revoked
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=lost endpoint=scan-ui-19-operator boot=401ca622b6344fd8ba787837401b7d25
+[dds-discovery] state=lost endpoint=scan-ui-19 boot=fbd043ca96944910987c5d351191d787
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327
+[dds-discovery] state=ready endpoint=scan-pilot-19 boot=2bef61b9670b45cea6bfde561d4be327

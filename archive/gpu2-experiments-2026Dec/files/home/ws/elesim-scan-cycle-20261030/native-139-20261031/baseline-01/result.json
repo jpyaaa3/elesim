@@ -1,0 +1,17 @@
+{
+  "complete": true,
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "mode": "none",
+  "interval": 0.0001,
+  "workers": 4,
+  "code_refcount_before": 2,
+  "errors": [],
+  "iterations": [
+    4501,
+    4422,
+    5439,
+    5543
+  ],
+  "elapsed_s": 60.15688715688884,
+  "code_refcount_after": 2
+}

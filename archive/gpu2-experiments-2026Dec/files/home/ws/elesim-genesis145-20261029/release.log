@@ -1,0 +1,20 @@
+Runtime image build
+  └ Full log: /home/hckang/ws/newsim/logs/build/20261029T092242Z-e69d432f93f7.log
+  │ #68 42.97   Attempting uninstall: pygments
+  │ #68 42.97     Found existing installation: Pygments 2.11.2
+  │ #68 42.97     Uninstalling Pygments-2.11.2:
+  │ #68 43.10       Successfully uninstalled Pygments-2.11.2
+  │ #68 47.37   Attempting uninstall: numpy
+  │ #68 47.37     Found existing installation: numpy 1.21.5
+  │ #68 47.38     Uninstalling numpy-1.21.5:
+  │ #68 47.64       Successfully uninstalled numpy-1.21.5
+  │ #68 54.35   Attempting uninstall: scipy
+  │ #68 54.35     Found existing installation: scipy 1.8.0
+  │ #68 54.35     Uninstalling scipy-1.8.0:
+  │ #68 54.72       Successfully uninstalled scipy-1.8.0
+  │ ...
+  └ Failed (exit 143) in 536.8s
+Traceback (most recent call last):
+  File "/home/hckang/ws/elesim-genesis145-20261029/release-driver.py", line 35, in <module>
+    raise RuntimeError('image publication stopped before free disk falls below 2 GiB; no containers removed')
+RuntimeError: image publication stopped before free disk falls below 2 GiB; no containers removed

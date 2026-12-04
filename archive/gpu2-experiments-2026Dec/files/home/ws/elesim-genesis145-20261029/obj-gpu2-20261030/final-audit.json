@@ -1,0 +1,15 @@
+{
+  "complete": true,
+  "existing_containers": 39,
+  "missing": [],
+  "changed": [],
+  "original_cache_digest": "94d4b2cd03fc2234f0f3293b879d24919f606e7eb5f0eb63040e96b87d61013a",
+  "original_cache_unchanged_main": true,
+  "inprocess_exit_code": 0,
+  "inprocess_runtime_s": 168.9877926739864,
+  "inprocess_source_sha256": "26d9c7a267033dc65e4ed285bf54d505d428f5a231520a68d4dccc58d857bdc9",
+  "inprocess_driver_sha256": "4d75bec557358c41c45b0a0ba85502f61a730459bad1c591eb9d3dbc3bca266f",
+  "source_checkout_revision": "70757e6116fa968904017388094f5c13d4854137",
+  "source_checkout_status": "",
+  "all_measured_containers_retained": true
+}

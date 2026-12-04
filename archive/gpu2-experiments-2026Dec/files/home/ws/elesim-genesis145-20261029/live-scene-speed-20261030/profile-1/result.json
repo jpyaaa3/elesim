@@ -1,0 +1,947 @@
+{
+  "complete": true,
+  "scope": "production runtime scene commands, physical state, controller identity, first frames; no DDS/WebRTC",
+  "cases": [
+    {
+      "manifest": "new-a/scene.json",
+      "expected_revision": "31291cb46af26caa2f3485826f8dc1ede821d77585a86ed7c13b3d347a090ac1",
+      "vertices": 146,
+      "faces": 288,
+      "mesh_sha256": "0131a25299796b2eaea2cc04cd75beecdd772a89d09a8911a7f07a17ef4bc3da"
+    },
+    {
+      "manifest": "new-b/scene.json",
+      "expected_revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a",
+      "vertices": 10202,
+      "faces": 20400,
+      "mesh_sha256": "1ae41d135979d3c7df03a4f51d500d5d64ee51bc22eff0f4c0bac366f38b7b79"
+    }
+  ],
+  "runs": [
+    {
+      "command": "load_scene",
+      "ok": true,
+      "total_s": 4.497362905647606,
+      "reason": "scene ready: revision=31291cb46af2 objects=1 physics=2.47s cameras=1.99s total=4.48s",
+      "revision": "31291cb46af26caa2f3485826f8dc1ede821d77585a86ed7c13b3d347a090ac1",
+      "paused": false,
+      "epoch": 1,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true,
+      "physics_s": 2.467860892880708,
+      "cameras_s": 1.9875727081671357,
+      "profile": [
+        {
+          "function": "_apply_operator_commands",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/runtime.py",
+          "line": 3599,
+          "calls": 1,
+          "self_s": 2.4088e-05,
+          "cumulative_s": 4.497107241
+        },
+        {
+          "function": "apply",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/operator_control.py",
+          "line": 219,
+          "calls": 1,
+          "self_s": 1.5225e-05,
+          "cumulative_s": 4.496997626000001
+        },
+        {
+          "function": "_apply_scene_command",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/runtime.py",
+          "line": 3594,
+          "calls": 1,
+          "self_s": 2.0528e-05,
+          "cumulative_s": 4.4969708200000005
+        },
+        {
+          "function": "apply_scene_command",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/runtime_scene_edit.py",
+          "line": 78,
+          "calls": 1,
+          "self_s": 0.00018913300000000002,
+          "cumulative_s": 4.493059481
+        },
+        {
+          "function": "replace",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/scene_rebuild.py",
+          "line": 136,
+          "calls": 1,
+          "self_s": 4.7404e-05,
+          "cumulative_s": 4.483638469000001
+        },
+        {
+          "function": "wrapper",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/utils/misc.py",
+          "line": 162,
+          "calls": 182,
+          "self_s": 0.000409464,
+          "cumulative_s": 2.4879331390000003
+        },
+        {
+          "function": "build",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/scene_rebuild.py",
+          "line": 143,
+          "calls": 1,
+          "self_s": 6.0272e-05,
+          "cumulative_s": 2.4678552860000003
+        },
+        {
+          "function": "step",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 1067,
+          "calls": 1,
+          "self_s": 3.1125000000000004e-05,
+          "cumulative_s": 2.429045797
+        },
+        {
+          "function": "<listcomp>",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 1078,
+          "calls": 1,
+          "self_s": 2.9120000000000002e-06,
+          "cumulative_s": 2.4289909
+        },
+        {
+          "function": "_pre_step",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/interactive_scene.py",
+          "line": 103,
+          "calls": 1,
+          "self_s": 5.244e-06,
+          "cumulative_s": 2.4289879880000003
+        },
+        {
+          "function": "_apply_rebuild",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/interactive_scene.py",
+          "line": 234,
+          "calls": 1,
+          "self_s": 0.000139285,
+          "cumulative_s": 2.4289827440000002
+        },
+        {
+          "function": "wrapper",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/utils/misc.py",
+          "line": 152,
+          "calls": 3,
+          "self_s": 1.7146e-05,
+          "cumulative_s": 2.064386427
+        },
+        {
+          "function": "build",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 843,
+          "calls": 1,
+          "self_s": 8.4215e-05,
+          "cumulative_s": 2.0153536180000002
+        },
+        {
+          "function": "cameras",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/runtime_scene_edit.py",
+          "line": 139,
+          "calls": 1,
+          "self_s": 2.0514e-05,
+          "cumulative_s": 1.98756704
+        },
+        {
+          "function": "_start_cameras",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/runtime_scene_edit.py",
+          "line": 28,
+          "calls": 1,
+          "self_s": 0.0007721550000000001,
+          "cumulative_s": 1.9874518300000001
+        },
+        {
+          "function": "build",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/simulator.py",
+          "line": 165,
+          "calls": 1,
+          "self_s": 8.563100000000001e-05,
+          "cumulative_s": 1.9422392940000002
+        },
+        {
+          "function": "build",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/rigid_solver.py",
+          "line": 312,
+          "calls": 1,
+          "self_s": 0.00043321600000000005,
+          "cumulative_s": 1.8187647800000002
+        },
+        {
+          "function": "rebuild_scene",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/vision/sim_camera/async_worker.py",
+          "line": 1072,
+          "calls": 1,
+          "self_s": 0.0010290030000000001,
+          "cumulative_s": 1.721014829
+        },
+        {
+          "function": "wait",
+          "file": "/usr/lib/python3.10/threading.py",
+          "line": 589,
+          "calls": 87,
+          "self_s": 0.0011741800000000001,
+          "cumulative_s": 1.719129378
+        },
+        {
+          "function": "wait",
+          "file": "/usr/lib/python3.10/threading.py",
+          "line": 288,
+          "calls": 87,
+          "self_s": 0.002138025,
+          "cumulative_s": 1.717300276
+        },
+        {
+          "function": "<method 'acquire' of '_thread.lock' objects>",
+          "file": "~",
+          "line": 0,
+          "calls": 387,
+          "self_s": 1.7142830610000002,
+          "cumulative_s": 1.7142830610000002
+        },
+        {
+          "function": "_init_collider",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/rigid_solver.py",
+          "line": 1243,
+          "calls": 1,
+          "self_s": 7.322e-06,
+          "cumulative_s": 1.33303162
+        },
+        {
+          "function": "__init__",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/collider/collider.py",
+          "line": 67,
+          "calls": 1,
+          "self_s": 0.000122136,
+          "cumulative_s": 1.333024298
+        },
+        {
+          "function": "_init_static_config",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/collider/collider.py",
+          "line": 158,
+          "calls": 1,
+          "self_s": 0.000145561,
+          "cumulative_s": 0.945588741
+        },
+        {
+          "function": "_compute_collision_pair_idx",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/collider/collider.py",
+          "line": 325,
+          "calls": 1,
+          "self_s": 0.01606629,
+          "cumulative_s": 0.9452529580000001
+        },
+        {
+          "function": "voxelized",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/base.py",
+          "line": 2699,
+          "calls": 10,
+          "self_s": 0.00012136900000000001,
+          "cumulative_s": 0.7065738330000001
+        },
+        {
+          "function": "voxelize",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/voxel/creation.py",
+          "line": 287,
+          "calls": 10,
+          "self_s": 4.8622e-05,
+          "cumulative_s": 0.7063961870000001
+        },
+        {
+          "function": "__call__",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/util.py",
+          "line": 2475,
+          "calls": 10,
+          "self_s": 6.438e-05,
+          "cumulative_s": 0.7063475650000001
+        },
+        {
+          "function": "timed",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/constants.py",
+          "line": 149,
+          "calls": 10,
+          "self_s": 0.00014362900000000002,
+          "cumulative_s": 0.7062702030000001
+        },
+        {
+          "function": "voxelize_subdivide",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/voxel/creation.py",
+          "line": 11,
+          "calls": 10,
+          "self_s": 0.0021334690000000003,
+          "cumulative_s": 0.7060786920000001
+        },
+        {
+          "function": "subdivide_to_size",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/remesh.py",
+          "line": 117,
+          "calls": 10,
+          "self_s": 0.182736045,
+          "cumulative_s": 0.677288487
+        },
+        {
+          "function": "wrapped",
+          "file": "/usr/local/lib/python3.10/dist-packages/quadrants/lang/util.py",
+          "line": 322,
+          "calls": 1428,
+          "self_s": 0.001574419,
+          "cumulative_s": 0.5953792440000001
+        },
+        {
+          "function": "get_traceback",
+          "file": "/usr/local/lib/python3.10/dist-packages/quadrants/lang/util.py",
+          "line": 347,
+          "calls": 1190,
+          "self_s": 0.0031553740000000003,
+          "cumulative_s": 0.528727803
+        },
+        {
+          "function": "V",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/utils/array_class.py",
+          "line": 27,
+          "calls": 917,
+          "self_s": 0.0019513190000000002,
+          "cumulative_s": 0.464979593
+        },
+        {
+          "function": "tensor",
+          "file": "/usr/local/lib/python3.10/dist-packages/quadrants/_tensor.py",
+          "line": 151,
+          "calls": 917,
+          "self_s": 0.0075339230000000005,
+          "cumulative_s": 0.46233338500000004
+        }
+      ]
+    },
+    {
+      "command": "load_scene",
+      "ok": true,
+      "total_s": 8.761647650972009,
+      "reason": "scene ready: revision=f6db7879977b objects=1 physics=5.35s cameras=2.78s total=8.44s",
+      "revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a",
+      "paused": false,
+      "epoch": 2,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true,
+      "physics_s": 5.3524294486269355,
+      "cameras_s": 2.7789245541207492,
+      "profile": [
+        {
+          "function": "_apply_operator_commands",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/runtime.py",
+          "line": 3599,
+          "calls": 1,
+          "self_s": 2.845e-05,
+          "cumulative_s": 8.761493423000001
+        },
+        {
+          "function": "apply",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/operator_control.py",
+          "line": 219,
+          "calls": 1,
+          "self_s": 1.836e-05,
+          "cumulative_s": 8.761324117000001
+        },
+        {
+          "function": "_apply_scene_command",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/runtime.py",
+          "line": 3594,
+          "calls": 1,
+          "self_s": 5.3217e-05,
+          "cumulative_s": 8.761298135
+        },
+        {
+          "function": "apply_scene_command",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/runtime_scene_edit.py",
+          "line": 78,
+          "calls": 1,
+          "self_s": 0.000254862,
+          "cumulative_s": 8.761244918000001
+        },
+        {
+          "function": "replace",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/scene_rebuild.py",
+          "line": 136,
+          "calls": 1,
+          "self_s": 5.0782e-05,
+          "cumulative_s": 8.443620595
+        },
+        {
+          "function": "wrapper",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/utils/misc.py",
+          "line": 162,
+          "calls": 184,
+          "self_s": 0.000407406,
+          "cumulative_s": 5.3533144230000005
+        },
+        {
+          "function": "build",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/scene_rebuild.py",
+          "line": 143,
+          "calls": 1,
+          "self_s": 5.0102e-05,
+          "cumulative_s": 5.352421263
+        },
+        {
+          "function": "step",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 1067,
+          "calls": 1,
+          "self_s": 2.0283000000000002e-05,
+          "cumulative_s": 5.314506204000001
+        },
+        {
+          "function": "<listcomp>",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 1078,
+          "calls": 1,
+          "self_s": 3.9590000000000006e-06,
+          "cumulative_s": 5.314465859
+        },
+        {
+          "function": "_pre_step",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/interactive_scene.py",
+          "line": 103,
+          "calls": 1,
+          "self_s": 4.4e-06,
+          "cumulative_s": 5.3144619
+        },
+        {
+          "function": "_apply_rebuild",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/interactive_scene.py",
+          "line": 234,
+          "calls": 1,
+          "self_s": 0.000149851,
+          "cumulative_s": 5.3144575000000005
+        },
+        {
+          "function": "wrapper",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/utils/misc.py",
+          "line": 152,
+          "calls": 3,
+          "self_s": 2.7087e-05,
+          "cumulative_s": 4.98915047
+        },
+        {
+          "function": "cameras",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/runtime_scene_edit.py",
+          "line": 139,
+          "calls": 1,
+          "self_s": 2.8388000000000003e-05,
+          "cumulative_s": 2.778919445
+        },
+        {
+          "function": "_start_cameras",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/runtime_scene_edit.py",
+          "line": 28,
+          "calls": 1,
+          "self_s": 0.0008423240000000001,
+          "cumulative_s": 2.778715774
+        },
+        {
+          "function": "build",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 843,
+          "calls": 1,
+          "self_s": 9.703500000000001e-05,
+          "cumulative_s": 2.517180798
+        },
+        {
+          "function": "_add_entity",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/simulator.py",
+          "line": 126,
+          "calls": 6,
+          "self_s": 0.00011654300000000001,
+          "cumulative_s": 2.51316234
+        },
+        {
+          "function": "add_entity",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/kinematic_solver.py",
+          "line": 196,
+          "calls": 6,
+          "self_s": 8.574400000000001e-05,
+          "cumulative_s": 2.513015696
+        },
+        {
+          "function": "rebuild_scene",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/vision/sim_camera/async_worker.py",
+          "line": 1072,
+          "calls": 1,
+          "self_s": 0.0014973450000000002,
+          "cumulative_s": 2.4872834360000002
+        },
+        {
+          "function": "wait",
+          "file": "/usr/lib/python3.10/threading.py",
+          "line": 589,
+          "calls": 124,
+          "self_s": 0.0016204490000000002,
+          "cumulative_s": 2.4849369450000003
+        },
+        {
+          "function": "wait",
+          "file": "/usr/lib/python3.10/threading.py",
+          "line": 288,
+          "calls": 124,
+          "self_s": 0.0031718410000000003,
+          "cumulative_s": 2.4822419740000004
+        },
+        {
+          "function": "<method 'acquire' of '_thread.lock' objects>",
+          "file": "~",
+          "line": 0,
+          "calls": 541,
+          "self_s": 2.477348836,
+          "cumulative_s": 2.477348836
+        },
+        {
+          "function": "add_entity",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 333,
+          "calls": 1,
+          "self_s": 2.0321e-05,
+          "cumulative_s": 2.4719473830000003
+        },
+        {
+          "function": "resolve",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/entities/rigid_entity/description.py",
+          "line": 398,
+          "calls": 1,
+          "self_s": 1.4938000000000002e-05,
+          "cumulative_s": 2.360197491
+        },
+        {
+          "function": "_load_morph",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/entities/rigid_entity/description.py",
+          "line": 459,
+          "calls": 1,
+          "self_s": 2.4483000000000003e-05,
+          "cumulative_s": 2.360177821
+        },
+        {
+          "function": "_load_mesh",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/entities/rigid_entity/description.py",
+          "line": 797,
+          "calls": 1,
+          "self_s": 4.7423e-05,
+          "cumulative_s": 2.360133047
+        },
+        {
+          "function": "build",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/simulator.py",
+          "line": 165,
+          "calls": 1,
+          "self_s": 0.00011125200000000001,
+          "cumulative_s": 2.347857088
+        },
+        {
+          "function": "_resolve_link",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/entities/rigid_entity/description.py",
+          "line": 1346,
+          "calls": 1,
+          "self_s": 1.6839000000000003e-05,
+          "cumulative_s": 2.3079604380000003
+        },
+        {
+          "function": "_describe_link",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/entities/rigid_entity/description.py",
+          "line": 1674,
+          "calls": 1,
+          "self_s": 4.2909000000000005e-05,
+          "cumulative_s": 2.2345383620000003
+        },
+        {
+          "function": "_describe_geoms",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/entities/rigid_entity/description.py",
+          "line": 1637,
+          "calls": 1,
+          "self_s": 5.2653000000000006e-05,
+          "cumulative_s": 2.234377554
+        },
+        {
+          "function": "from_geometry",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/entities/rigid_entity/description.py",
+          "line": 87,
+          "calls": 1,
+          "self_s": 0.000132908,
+          "cumulative_s": 2.234312171
+        },
+        {
+          "function": "build",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/rigid_solver.py",
+          "line": 312,
+          "calls": 1,
+          "self_s": 0.00044837100000000003,
+          "cumulative_s": 2.23133223
+        },
+        {
+          "function": "get_wall_thickness",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/utils/mesh.py",
+          "line": 86,
+          "calls": 1,
+          "self_s": 0.000273054,
+          "cumulative_s": 2.198614399
+        },
+        {
+          "function": "intersects_location",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/ray/ray_triangle.py",
+          "line": 70,
+          "calls": 1,
+          "self_s": 2.0775e-05,
+          "cumulative_s": 2.179260343
+        },
+        {
+          "function": "intersects_id",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/ray/ray_triangle.py",
+          "line": 23,
+          "calls": 1,
+          "self_s": 0.005268821,
+          "cumulative_s": 2.1792395680000003
+        },
+        {
+          "function": "ray_triangle_id",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/ray/ray_triangle.py",
+          "line": 177,
+          "calls": 1,
+          "self_s": 0.28078446700000004,
+          "cumulative_s": 2.076159261
+        }
+      ]
+    },
+    {
+      "command": "load_scene",
+      "ok": false,
+      "total_s": 6.961960114073008,
+      "reason": "scene rebuild failed; previous scene restored: injected candidate camera failure",
+      "revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a",
+      "paused": true,
+      "epoch": 3,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true
+    },
+    {
+      "command": "load_scene",
+      "ok": false,
+      "total_s": 0.017006926238536835,
+      "reason": "scene artifact revision differs from the requested revision",
+      "revision": "f6db7879977b9393dc5cbf424c7ce8a013876ed30a68b7855109e41820979c2a",
+      "paused": true,
+      "epoch": 4,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": false,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true
+    },
+    {
+      "command": "clear_scene",
+      "ok": true,
+      "total_s": 4.613908207975328,
+      "reason": "scene ready: revision=empty objects=0 physics=2.36s cameras=2.25s total=4.61s",
+      "revision": null,
+      "paused": true,
+      "epoch": 5,
+      "physics_state_verified": true,
+      "controller_and_solver_preserved": true,
+      "camera_frames_fresh": true,
+      "nonconvex_kernel_retained": true,
+      "camera_processes_preserved": true,
+      "physics_s": 2.3640932757407427,
+      "cameras_s": 2.245739203877747,
+      "profile": [
+        {
+          "function": "_apply_operator_commands",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/runtime.py",
+          "line": 3599,
+          "calls": 1,
+          "self_s": 3.8959000000000004e-05,
+          "cumulative_s": 4.613790493000001
+        },
+        {
+          "function": "apply",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/operator_control.py",
+          "line": 219,
+          "calls": 1,
+          "self_s": 1.8958e-05,
+          "cumulative_s": 4.613618086000001
+        },
+        {
+          "function": "_apply_scene_command",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/runtime.py",
+          "line": 3594,
+          "calls": 1,
+          "self_s": 3.1557e-05,
+          "cumulative_s": 4.61359146
+        },
+        {
+          "function": "apply_scene_command",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/runtime_scene_edit.py",
+          "line": 78,
+          "calls": 1,
+          "self_s": 0.000168041,
+          "cumulative_s": 4.6135599030000005
+        },
+        {
+          "function": "replace",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/scene_rebuild.py",
+          "line": 136,
+          "calls": 1,
+          "self_s": 5.1738000000000005e-05,
+          "cumulative_s": 4.6126577310000005
+        },
+        {
+          "function": "wrapper",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/utils/misc.py",
+          "line": 162,
+          "calls": 184,
+          "self_s": 0.00046515300000000005,
+          "cumulative_s": 2.364661366
+        },
+        {
+          "function": "build",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/scene_rebuild.py",
+          "line": 143,
+          "calls": 1,
+          "self_s": 5.0509e-05,
+          "cumulative_s": 2.364081259
+        },
+        {
+          "function": "step",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 1067,
+          "calls": 1,
+          "self_s": 1.8836e-05,
+          "cumulative_s": 2.3244151900000003
+        },
+        {
+          "function": "<listcomp>",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 1078,
+          "calls": 1,
+          "self_s": 4.2580000000000006e-06,
+          "cumulative_s": 2.324368303
+        },
+        {
+          "function": "_pre_step",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/interactive_scene.py",
+          "line": 103,
+          "calls": 1,
+          "self_s": 3.0820000000000003e-06,
+          "cumulative_s": 2.3243640450000003
+        },
+        {
+          "function": "_apply_rebuild",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/interactive_scene.py",
+          "line": 234,
+          "calls": 1,
+          "self_s": 0.000183616,
+          "cumulative_s": 2.324360963
+        },
+        {
+          "function": "cameras",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/runtime_scene_edit.py",
+          "line": 139,
+          "calls": 1,
+          "self_s": 2.3219000000000002e-05,
+          "cumulative_s": 2.2457315110000002
+        },
+        {
+          "function": "_start_cameras",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/simulation/runtime_scene_edit.py",
+          "line": 28,
+          "calls": 1,
+          "self_s": 0.0008328550000000001,
+          "cumulative_s": 2.2455463360000003
+        },
+        {
+          "function": "rebuild_scene",
+          "file": "/measurement-source/payload/runtime/docker/sim/app/elesim_sim/vision/sim_camera/async_worker.py",
+          "line": 1072,
+          "calls": 1,
+          "self_s": 0.00134019,
+          "cumulative_s": 1.976837382
+        },
+        {
+          "function": "wait",
+          "file": "/usr/lib/python3.10/threading.py",
+          "line": 589,
+          "calls": 99,
+          "self_s": 0.0013959850000000002,
+          "cumulative_s": 1.974432897
+        },
+        {
+          "function": "wait",
+          "file": "/usr/lib/python3.10/threading.py",
+          "line": 288,
+          "calls": 99,
+          "self_s": 0.002669816,
+          "cumulative_s": 1.9721298740000002
+        },
+        {
+          "function": "<method 'acquire' of '_thread.lock' objects>",
+          "file": "~",
+          "line": 0,
+          "calls": 436,
+          "self_s": 1.967947638,
+          "cumulative_s": 1.967947638
+        },
+        {
+          "function": "wrapper",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/utils/misc.py",
+          "line": 152,
+          "calls": 2,
+          "self_s": 1.4776e-05,
+          "cumulative_s": 1.944594109
+        },
+        {
+          "function": "build",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/scene.py",
+          "line": 843,
+          "calls": 1,
+          "self_s": 0.000102533,
+          "cumulative_s": 1.944584236
+        },
+        {
+          "function": "build",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/simulator.py",
+          "line": 165,
+          "calls": 1,
+          "self_s": 0.00011734000000000001,
+          "cumulative_s": 1.772278586
+        },
+        {
+          "function": "build",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/rigid_solver.py",
+          "line": 312,
+          "calls": 1,
+          "self_s": 0.000505529,
+          "cumulative_s": 1.649535812
+        },
+        {
+          "function": "_init_collider",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/rigid_solver.py",
+          "line": 1243,
+          "calls": 1,
+          "self_s": 1.3848e-05,
+          "cumulative_s": 1.3421545270000002
+        },
+        {
+          "function": "__init__",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/collider/collider.py",
+          "line": 67,
+          "calls": 1,
+          "self_s": 0.000155426,
+          "cumulative_s": 1.3421406790000001
+        },
+        {
+          "function": "_init_static_config",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/collider/collider.py",
+          "line": 158,
+          "calls": 1,
+          "self_s": 0.000183938,
+          "cumulative_s": 0.966509626
+        },
+        {
+          "function": "_compute_collision_pair_idx",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/engine/solvers/rigid/collider/collider.py",
+          "line": 325,
+          "calls": 1,
+          "self_s": 0.017219993,
+          "cumulative_s": 0.966133377
+        },
+        {
+          "function": "voxelized",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/base.py",
+          "line": 2699,
+          "calls": 10,
+          "self_s": 0.00014498400000000002,
+          "cumulative_s": 0.715777784
+        },
+        {
+          "function": "voxelize",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/voxel/creation.py",
+          "line": 287,
+          "calls": 10,
+          "self_s": 5.4692000000000004e-05,
+          "cumulative_s": 0.715565914
+        },
+        {
+          "function": "__call__",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/util.py",
+          "line": 2475,
+          "calls": 10,
+          "self_s": 4.8884e-05,
+          "cumulative_s": 0.7155112220000001
+        },
+        {
+          "function": "timed",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/constants.py",
+          "line": 149,
+          "calls": 10,
+          "self_s": 0.00013969,
+          "cumulative_s": 0.715445418
+        },
+        {
+          "function": "voxelize_subdivide",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/voxel/creation.py",
+          "line": 11,
+          "calls": 10,
+          "self_s": 0.002392539,
+          "cumulative_s": 0.7152425800000001
+        },
+        {
+          "function": "subdivide_to_size",
+          "file": "/usr/local/lib/python3.10/dist-packages/trimesh/remesh.py",
+          "line": 117,
+          "calls": 10,
+          "self_s": 0.18362562300000002,
+          "cumulative_s": 0.685576481
+        },
+        {
+          "function": "wrapped",
+          "file": "/usr/local/lib/python3.10/dist-packages/quadrants/lang/util.py",
+          "line": 322,
+          "calls": 1428,
+          "self_s": 0.001670405,
+          "cumulative_s": 0.597786797
+        },
+        {
+          "function": "get_traceback",
+          "file": "/usr/local/lib/python3.10/dist-packages/quadrants/lang/util.py",
+          "line": 347,
+          "calls": 1190,
+          "self_s": 0.00325937,
+          "cumulative_s": 0.531353421
+        },
+        {
+          "function": "V",
+          "file": "/usr/local/lib/python3.10/dist-packages/genesis/utils/array_class.py",
+          "line": 27,
+          "calls": 917,
+          "self_s": 0.002047872,
+          "cumulative_s": 0.46412111100000003
+        },
+        {
+          "function": "tensor",
+          "file": "/usr/local/lib/python3.10/dist-packages/quadrants/_tensor.py",
+          "line": 151,
+          "calls": 917,
+          "self_s": 0.0076983450000000005,
+          "cumulative_s": 0.461359102
+        }
+      ]
+    }
+  ],
+  "startup_s": 28.12957280082628,
+  "nonconvex_kernel_prepared": true,
+  "post_rebuild_stationary_steps": 100
+}

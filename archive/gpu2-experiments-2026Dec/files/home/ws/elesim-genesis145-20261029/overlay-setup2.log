@@ -1,0 +1,27 @@
+time="2026-10-29T18:38:53+09:00" level=warning msg="No services to build"
+time="2026-10-29T18:38:53+09:00" level=warning msg="Found orphan containers ([elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-29T18:38:53+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-overlay-setup2 Creating 
+ Container elesim-merry-genesis145-overlay-setup2 Created 
+Processing /measure/build-sim-app
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: elesim-sim
+  Building wheel for elesim-sim (pyproject.toml): started
+  Building wheel for elesim-sim (pyproject.toml): finished with status 'done'
+  Created wheel for elesim-sim: filename=elesim_sim-0.3.0-py3-none-any.whl size=351174 sha256=feffa398f56c1bfce7ca248f68f49b32d86c1aab245c231d4b58c8596a217a90
+  Stored in directory: /tmp/pip-ephem-wheel-cache-gkyoiv77/wheels/fc/e9/6c/a9414039cc2539ead4499dc3b18fdb80f6a913b74a0e63af99
+Successfully built elesim-sim
+Installing collected packages: elesim-sim
+  Attempting uninstall: elesim-sim
+    Found existing installation: elesim-sim 0.3.0
+    Not uninstalling elesim-sim at /usr/local/lib/python3.10/dist-packages, outside environment /measure/venv145
+    Can't uninstall 'elesim-sim'. No files were found to uninstall.
+Successfully installed elesim-sim-0.3.0
+torch 2.12.1 has requirement setuptools<82, but you have setuptools 84.2.1.
+colcon-core 0.21.3 has requirement setuptools<80,>=30.3.0, but you have setuptools 84.2.1.
+

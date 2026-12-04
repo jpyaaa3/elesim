@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "phase": "failed",
+  "scene_id": "scan-b51372cecc324f63a281a5c5b7c48d2b",
+  "target_id": "target",
+  "geometry_complete_claimed": false,
+  "views": [],
+  "error": "invalid sensor identity, sequence, timestamp or scale"
+}

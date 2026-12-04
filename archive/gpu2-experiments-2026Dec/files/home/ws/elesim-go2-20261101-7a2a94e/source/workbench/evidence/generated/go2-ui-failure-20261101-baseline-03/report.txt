@@ -1,0 +1,5 @@
+walking-core: INCOMPLETE
+complete=False accepted=False
+scope={"clock": "simulation", "physics": true, "mppi": true, "dds": false, "webrtc": false, "cameras": false, "arm": "hold", "hardware": false}
+timings={"preflight_s": 3.840394627302885, "run_s": 249.24345518276095, "input_recheck_s": 0.09925649780780077, "cleanup_s": 2.8501214804127812, "collect_s": 0.002761058509349823, "total_wall_s": 256.0369085818529}
+RuntimeError: worker crashed rather than completing evaluation: probe

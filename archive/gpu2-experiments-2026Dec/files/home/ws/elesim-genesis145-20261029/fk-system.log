@@ -1,0 +1,7 @@
+time="2026-10-29T19:02:24+09:00" level=warning msg="No services to build"
+time="2026-10-29T19:02:24+09:00" level=warning msg="Found orphan containers ([elesim-merry-genesis145-baseline-tests2 elesim-merry-genesis145-baseline-tests elesim-merry-genesis145-overlay-setup2 elesim-merry-genesis145-overlay-setup elesim-merry-gpu-publish-6740aa6]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+time="2026-10-29T19:02:24+09:00" level=warning msg="No services to build"
+ Container elesim-merry-genesis145-fk-system Creating 
+ Container elesim-merry-genesis145-fk-system Created 
+.........                                                                [100%]
+9 passed in 0.75s

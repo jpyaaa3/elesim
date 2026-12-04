@@ -1,0 +1,8 @@
+{
+  "complete": false,
+  "stage": "discovery and initial build",
+  "started": 1793366186.664302,
+  "scope": "installed UI backend; real DDS and decoded WebRTC; no native window automation",
+  "sibling_imports_absent": true,
+  "timeline": []
+}
