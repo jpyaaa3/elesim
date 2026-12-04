@@ -18,4 +18,5 @@ python -m pip install 'numpy==1.26.4' 'warp-lang==1.6.2' 'yourdfpy==0.0.58' \
     'scikit-image==0.24.0' 'tqdm==4.67.1'
 # Preserve the Jetson Torch stack selected by requirements.jetson.lock.
 python -m pip install --no-deps --no-build-isolation "$planning_source/source"
-python -c 'import importlib.metadata; assert importlib.metadata.version("nvidia-curobo") == "0.7.8+elesim.1"; import curobo.curobolib.geom_cu'
+# Load Torch's bundled shared libraries before importing the compiled extension.
+python -c 'import importlib.metadata; import torch; assert importlib.metadata.version("nvidia-curobo") == "0.7.8+elesim.1"; import curobo.curobolib.geom_cu'
