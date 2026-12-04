@@ -1,0 +1,54 @@
+{
+  "case": {
+    "q_deg": [
+      -40.765885192338665,
+      -167.30386685927124
+    ],
+    "xy_mm": [
+      -101.55583973486475,
+      211.83770758525137
+    ],
+    "mu_min": 0.06764613912876034,
+    "feature": "side",
+    "root": 1,
+    "preparation_passed": true,
+    "preparation_gap_mm": 7.5558397348647475,
+    "preparation_margin_mm": 6.513164032258199,
+    "case_id": "c-085a33d79fb38e422d4d",
+    "split": "validation",
+    "diameter_mm": 100.0,
+    "branch": "c-function",
+    "band": 1,
+    "roll_deg": -90,
+    "start_command": [
+      -0.12,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "home_command": [
+      -0.12,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "goal_command": [
+      0.0,
+      -1.5707963267948966,
+      -0.1422997838192623,
+      -0.5840006656025015
+    ],
+    "object_xyz_m": [
+      0.4103377075852514,
+      0.10155583973486475,
+      0.55
+    ]
+  },
+  "accepted": false,
+  "weights": [
+    0.06862600993169643,
+    0.45754034051613424,
+    0.4738336495521693
+  ],
+  "trajectory": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-interpolation-v2-20261114/alignment/c-085a33d79fb38e422d4d.npz"
+}

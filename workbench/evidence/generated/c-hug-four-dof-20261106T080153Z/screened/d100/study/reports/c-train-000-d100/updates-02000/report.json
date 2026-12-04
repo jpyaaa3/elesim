@@ -1,0 +1,47 @@
+{
+  "collection": {
+    "success": false,
+    "fault": false,
+    "current_hold_duration_s": 0.0,
+    "minimum_hold_clearance_m": null,
+    "maximum_hold_slip_m": 0.0,
+    "hold_contact_fraction": 0.0,
+    "goal_error_normalized": 0.011844239197671413,
+    "object_xyz_m": [
+      0.7246872186660767,
+      0.12428881227970123,
+      0.550000011920929
+    ],
+    "actual_command": [
+      -3.230930856190639e-09,
+      -1.5716029405593872,
+      0.0047215125523507595,
+      -0.6267617344856262
+    ],
+    "clearance_m": 0.0
+  },
+  "replay": {
+    "success": false,
+    "fault": false,
+    "current_hold_duration_s": 0.0,
+    "minimum_hold_clearance_m": null,
+    "maximum_hold_slip_m": 0.0,
+    "hold_contact_fraction": 0.0,
+    "goal_error_normalized": 0.011844239197671413,
+    "object_xyz_m": [
+      0.7246872186660767,
+      0.12428881227970123,
+      0.550000011920929
+    ],
+    "actual_command": [
+      -3.230930856190639e-09,
+      -1.5716029405593872,
+      0.0047215125523507595,
+      -0.6267617344856262
+    ],
+    "clearance_m": 0.0
+  },
+  "success": false,
+  "directory": "/home/hckang/elesim/workbench/evidence/generated/c-hug-four-dof-20261106T080153Z/screened/d100/study/reports/c-train-000-d100/updates-02000",
+  "video": "/home/hckang/elesim/workbench/evidence/generated/c-hug-four-dof-20261106T080153Z/screened/d100/study/reports/c-train-000-d100/updates-02000/policy.mp4"
+}

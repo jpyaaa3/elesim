@@ -1,0 +1,274 @@
+{
+  "schema": "hug-pipeline-publication",
+  "version": 1,
+  "ready": false,
+  "anchors": [
+    {
+      "case": {
+        "q_deg": [
+          -91.5,
+          -157.5
+        ],
+        "xy_mm": [
+          -97.81093980306434,
+          159.93343672457203
+        ],
+        "mu_min": 0.30419889511408393,
+        "feature": "side",
+        "root": 1,
+        "preparation_passed": true,
+        "preparation_gap_mm": 3.8109398030643433,
+        "preparation_margin_mm": 2.7682641004577953,
+        "case_id": "c-0eb2a987a2aa202bbd65",
+        "split": "train",
+        "diameter_mm": 100.0,
+        "branch": "c-function",
+        "band": 1,
+        "roll_deg": -90,
+        "start_command": [
+          -0.12,
+          0.0,
+          -0.593411945678072,
+          0.593411945678072
+        ],
+        "home_command": [
+          -0.12,
+          0.0,
+          -0.593411945678072,
+          0.593411945678072
+        ],
+        "goal_command": [
+          0.0,
+          -1.5707963267948966,
+          -0.3193952531149623,
+          -0.5497787143782138
+        ],
+        "object_xyz_m": [
+          0.35843343672457206,
+          0.09781093980306434,
+          0.55
+        ]
+      },
+      "policy": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-interpolation-v2-20261114/anchors/c-0eb2a987a2aa202bbd65/policy.npz",
+      "trajectory": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-interpolation-v2-20261114/anchors/c-0eb2a987a2aa202bbd65/rollout.npz",
+      "policy_sha256": "fd47b009c7a16d11ea7cf9fd7747bd6747867eeef038af76889236c31b690f2a",
+      "aligned_sha256": "5b17ebab0792aabd934095bb3b8040b8b58cbc8b9bc5c6dbaf0a1a1cc5ca6f2d"
+    },
+    {
+      "case": {
+        "q_deg": [
+          -64.5,
+          -166.5
+        ],
+        "xy_mm": [
+          -126.47896612967975,
+          217.34274205800017
+        ],
+        "mu_min": 0.04411928659156723,
+        "feature": "side",
+        "root": 1,
+        "preparation_passed": true,
+        "preparation_gap_mm": 32.47896612967975,
+        "preparation_margin_mm": 31.4362904270732,
+        "case_id": "c-38c46eda13c96c8e5134",
+        "split": "train",
+        "diameter_mm": 100.0,
+        "branch": "c-function",
+        "band": 1,
+        "roll_deg": -90,
+        "start_command": [
+          -0.12,
+          0.0,
+          -0.593411945678072,
+          0.593411945678072
+        ],
+        "home_command": [
+          -0.12,
+          0.0,
+          -0.593411945678072,
+          0.593411945678072
+        ],
+        "goal_command": [
+          0.0,
+          -1.5707963267948966,
+          -0.22514747350726852,
+          -0.5811946409141117
+        ],
+        "object_xyz_m": [
+          0.4158427420580002,
+          0.12647896612967974,
+          0.55
+        ]
+      },
+      "policy": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-interpolation-v2-20261114/anchors/c-38c46eda13c96c8e5134/policy.npz",
+      "trajectory": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-interpolation-v2-20261114/anchors/c-38c46eda13c96c8e5134/rollout.npz",
+      "policy_sha256": "bcf1da0f64445c74c6b1ec5f823f77be73f81316c8db12a733374894b9bd5069",
+      "aligned_sha256": "cc94b6afde842313e03afa399cc1074364d322b81950f3a876db970c28f29ee5"
+    },
+    {
+      "case": {
+        "q_deg": [
+          -10.5,
+          -169.5
+        ],
+        "xy_mm": [
+          -100.06183079523038,
+          315.2096922748759
+        ],
+        "mu_min": 0.07696006580029721,
+        "feature": "side",
+        "root": -1,
+        "preparation_passed": true,
+        "preparation_gap_mm": 6.061830795230378,
+        "preparation_margin_mm": 5.01915509262383,
+        "case_id": "c-d21a7e45a0721a29777f",
+        "split": "train",
+        "diameter_mm": 100.0,
+        "branch": "c-function",
+        "band": 1,
+        "roll_deg": -90,
+        "start_command": [
+          -0.12,
+          0.0,
+          -0.593411945678072,
+          0.593411945678072
+        ],
+        "home_command": [
+          -0.12,
+          0.0,
+          -0.593411945678072,
+          0.593411945678072
+        ],
+        "goal_command": [
+          0.0,
+          -1.5707963267948966,
+          -0.03665191429188092,
+          -0.5916666164260777
+        ],
+        "object_xyz_m": [
+          0.513709692274876,
+          0.10006183079523037,
+          0.55
+        ]
+      },
+      "policy": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-interpolation-v2-20261114/anchors/c-d21a7e45a0721a29777f/policy.npz",
+      "trajectory": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-interpolation-v2-20261114/anchors/c-d21a7e45a0721a29777f/rollout.npz",
+      "policy_sha256": "1294c28784a8124a6da2562aa56ec3436fa9ef7b80197aa86b49ecf8ed7c28bd",
+      "aligned_sha256": "0f179e9e32a6122e1b41749b8ec6e8ba545eb5aa7b9664816361eef3072fbdc3"
+    }
+  ],
+  "shared_context": {
+    "model_sha256": "f17ffa8c5e4ba1b358a9962b7b6f7cdb6dc883ffb06b9c0568ff0ab3dec199bb",
+    "code_sha256": "243566b0b756ead934eaea874951cc6cee801f56d3efaa5afc7422cd1358f21c",
+    "versions": {
+      "torch": "2.12.1",
+      "genesis-world": "1.4.5",
+      "tensordict": "0.14.2",
+      "rsl-rl-lib": "5.4.0"
+    },
+    "settings": {
+      "dt": 0.01,
+      "solver_substeps": 4,
+      "max_collision_pairs": 256,
+      "max_contacts": 512,
+      "action_ticks": 10,
+      "episode_steps": 200,
+      "hold_duration_s": 5.0,
+      "action_delta_linear_m": 0.005,
+      "action_delta_roll_rad": 0.1,
+      "action_delta_bend_total_rad": 0.15,
+      "friction": 0.5,
+      "floor_friction": 0.01,
+      "mass_kg": 0.3,
+      "height_m": 1.1,
+      "spawn_height_m": 0.32,
+      "lift_clearance_m": 0.02,
+      "hold_slip_m": 0.01,
+      "hold_contact_fraction": 0.8,
+      "lift_roll_target_rad": 0.0,
+      "lift_roll_tolerance_rad": 0.08726646259971647,
+      "max_penetration_m": 0.005,
+      "max_joint_spread_rad": 0.05,
+      "kp": 200.0,
+      "kv": 20.0,
+      "torque_limit": 100.0,
+      "linear_min_m": -0.17333333333333334,
+      "linear_max_m": 0.0,
+      "roll_min_rad": -1.5707963267948966,
+      "roll_max_rad": 1.5707963267948966,
+      "bend_per_node_rad": 0.6283185307179586,
+      "seed": 42,
+      "reward_gamma": 0.995,
+      "reward_q_hint": 1.0,
+      "reward_grasp": 3.0,
+      "reward_lift": 5.0,
+      "reward_hold": 10.0,
+      "reward_success": 30.0,
+      "penalty_wrong_face_per_s": 1.0,
+      "penalty_drop": 3.0,
+      "penalty_fault": 30.0,
+      "penalty_timeout": 5.0,
+      "penalty_action": 0.001,
+      "penalty_time_per_s": 0.3,
+      "grasp_confirm_s": 0.2,
+      "penalty_workspace_per_s": 0.2,
+      "workspace_margin_m": 0.05,
+      "workspace_scale_m": 0.1,
+      "face_margin_m": 0.001,
+      "face_normal_tolerance": 0.15,
+      "face_force_min_n": 0.01
+    },
+    "control_mode": "pipeline-linear-budget-four-dof-v2",
+    "reset_contract": "reverse-full-state-home-debited-v3",
+    "reward_contract": "bounded-milestones-lift90-v5+bounded-command-variation-v1+linear200-end0-v1",
+    "linear_motion_contract": {
+      "version": 1,
+      "limit_motor_deg": 200.0,
+      "home_motor_deg": 180.0,
+      "target_motor_deg": 0.0,
+      "tolerance_motor_deg": 3.0,
+      "numerical_epsilon_motor_deg": 0.0001,
+      "accounting": "sum(abs(delta applied linear command)) at every physics tick",
+      "reset_debit": "abs(reset command motor position - Home motor position)",
+      "hold": "command and actual linear position within target tolerance for entire hold",
+      "over_budget": "latched fault; terminal fault penalty; no positive reward",
+      "observation": "linear_remaining_fraction"
+    },
+    "observation_names": [
+      "linear_m",
+      "roll_rad",
+      "q3_total_rad",
+      "q4_total_rad",
+      "command_linear_m",
+      "command_roll_rad",
+      "command_q3_total_rad",
+      "command_q4_total_rad",
+      "goal_q3_total_rad",
+      "goal_q4_total_rad",
+      "object_gripper_dx_m",
+      "object_gripper_dy_m",
+      "object_gripper_dz_m",
+      "object_vx_m_s",
+      "object_vy_m_s",
+      "object_vz_m_s",
+      "diameter_m",
+      "grasp_seen",
+      "hold_fraction",
+      "episode_fraction",
+      "linear_remaining_fraction"
+    ],
+    "command_convention": "linear m, roll rad, bends per-node rad; public q3/q4 = 5*bend"
+  },
+  "alignment": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-interpolation-v2-20261114/alignment",
+  "events": [
+    0,
+    408,
+    421,
+    519,
+    1027
+  ],
+  "diameter_mm": 100.0,
+  "evaluation_sha256": "d938e04df9def23f0e9f7e46f94410d47444b44f84b84fe0229f35f8d5fc52c4",
+  "interpolation": "phase-aligned timed commands; open-loop candidate",
+  "continuous_success_guaranteed": false
+}

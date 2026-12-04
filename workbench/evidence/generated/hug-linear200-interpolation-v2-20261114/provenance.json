@@ -1,0 +1,42 @@
+{
+  "source": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1",
+  "source_plan_sha256": "990154d360b2a330f6bca9bf7da261293f12e2e26f991948b84587a1c52b4c68",
+  "source_manifest_sha256": "4a9806528c074ab30fb770a86956cc9a55be5b3cf631f1429dd7af65ff77db86",
+  "source_code_sha256": "cedf8ab344896f2be524ecf8ef0f2963dcc50e2dc40e27ab08088da1e0a2a2a9",
+  "operation": "alignment-v2; no training; inherited verified anchor policies",
+  "anchors": [
+    {
+      "case_id": "c-0eb2a987a2aa202bbd65",
+      "policy": {
+        "source": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-0eb2a987a2aa202bbd65/train/attempt-001/training/policy.npz",
+        "sha256": "fd47b009c7a16d11ea7cf9fd7747bd6747867eeef038af76889236c31b690f2a"
+      },
+      "trajectory": {
+        "source": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-0eb2a987a2aa202bbd65/replay/attempt-001/rollout-1.npz",
+        "sha256": "238c49338e2b9f5858647dc2d86c884456bc7944414082a97a0305903ef7ca7c"
+      }
+    },
+    {
+      "case_id": "c-38c46eda13c96c8e5134",
+      "policy": {
+        "source": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-38c46eda13c96c8e5134/train/attempt-001/training/policy.npz",
+        "sha256": "bcf1da0f64445c74c6b1ec5f823f77be73f81316c8db12a733374894b9bd5069"
+      },
+      "trajectory": {
+        "source": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-38c46eda13c96c8e5134/replay/attempt-001/rollout-1.npz",
+        "sha256": "fe27d1d070080e8a9a42040e24d47cb326d9bc3a66482caa03d72dd565777735"
+      }
+    },
+    {
+      "case_id": "c-d21a7e45a0721a29777f",
+      "policy": {
+        "source": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-d21a7e45a0721a29777f/train/attempt-001/training/policy.npz",
+        "sha256": "1294c28784a8124a6da2562aa56ec3436fa9ef7b80197aa86b49ecf8ed7c28bd"
+      },
+      "trajectory": {
+        "source": "/home/hckang/elesim/workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-d21a7e45a0721a29777f/replay/attempt-001/rollout-1.npz",
+        "sha256": "5e56758c51a5eb28f677ede532e079db929c5af0b620883b64cc451ac25b4ab8"
+      }
+    }
+  ]
+}

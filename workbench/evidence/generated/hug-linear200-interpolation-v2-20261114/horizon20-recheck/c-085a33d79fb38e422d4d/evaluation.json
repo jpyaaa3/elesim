@@ -1,0 +1,95 @@
+{
+  "accepted": true,
+  "repetitions": 3,
+  "results": [
+    {
+      "accepted": true,
+      "fault": false,
+      "wrong_face": false,
+      "ticks": 1052,
+      "events": [
+        0,
+        421,
+        408,
+        553,
+        1052
+      ],
+      "case_id": "c-085a33d79fb38e422d4d",
+      "policy_execution": false,
+      "scripted_prefix": false,
+      "linear": {
+        "spent_motor_deg": 180.0,
+        "remaining_motor_deg": 20.0,
+        "budget_exceeded": false,
+        "actual_motor_deg": 0.0001183893546112813,
+        "command_motor_deg": 0.0,
+        "at_target": true
+      },
+      "episode_limit_ticks": 2000,
+      "source_trajectory_ticks": 1027,
+      "final_hold_ticks": 500,
+      "hold_contact_fraction": 1.0,
+      "maximum_hold_slip_m": 0.005081130191683769
+    },
+    {
+      "accepted": true,
+      "fault": false,
+      "wrong_face": false,
+      "ticks": 1052,
+      "events": [
+        0,
+        421,
+        408,
+        553,
+        1052
+      ],
+      "case_id": "c-085a33d79fb38e422d4d",
+      "policy_execution": false,
+      "scripted_prefix": false,
+      "linear": {
+        "spent_motor_deg": 180.0,
+        "remaining_motor_deg": 20.0,
+        "budget_exceeded": false,
+        "actual_motor_deg": 0.0001183893546112813,
+        "command_motor_deg": 0.0,
+        "at_target": true
+      },
+      "episode_limit_ticks": 2000,
+      "source_trajectory_ticks": 1027,
+      "final_hold_ticks": 500,
+      "hold_contact_fraction": 1.0,
+      "maximum_hold_slip_m": 0.005081130191683769
+    },
+    {
+      "accepted": true,
+      "fault": false,
+      "wrong_face": false,
+      "ticks": 1052,
+      "events": [
+        0,
+        421,
+        408,
+        553,
+        1052
+      ],
+      "case_id": "c-085a33d79fb38e422d4d",
+      "policy_execution": false,
+      "scripted_prefix": false,
+      "linear": {
+        "spent_motor_deg": 180.0,
+        "remaining_motor_deg": 20.0,
+        "budget_exceeded": false,
+        "actual_motor_deg": 0.0001183893546112813,
+        "command_motor_deg": 0.0,
+        "at_target": true
+      },
+      "episode_limit_ticks": 2000,
+      "source_trajectory_ticks": 1027,
+      "final_hold_ticks": 500,
+      "hold_contact_fraction": 1.0,
+      "maximum_hold_slip_m": 0.005081130191683769
+    }
+  ],
+  "case_sha256": "f7c2d20390da52c557c6e689346d360469af69d5ba7a0af0aaea808cefc6d4b4",
+  "nominal_home": true
+}

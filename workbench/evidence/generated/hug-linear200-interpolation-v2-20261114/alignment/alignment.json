@@ -1,0 +1,72 @@
+{
+  "schema": "hug-phase-alignment",
+  "version": 2,
+  "boundaries": [
+    "start",
+    "first_grasp_or_clearance",
+    "both_grasp_and_clearance",
+    "final_hold",
+    "end"
+  ],
+  "common_events": [
+    0,
+    408,
+    421,
+    519,
+    1027
+  ],
+  "physical_replay_required": true,
+  "anchors": [
+    {
+      "case_id": "c-0eb2a987a2aa202bbd65",
+      "raw_events": [
+        0,
+        416,
+        407,
+        492,
+        1000
+      ],
+      "source_boundaries": [
+        0,
+        407,
+        416,
+        492,
+        1000
+      ]
+    },
+    {
+      "case_id": "c-38c46eda13c96c8e5134",
+      "raw_events": [
+        0,
+        415,
+        403,
+        479,
+        980
+      ],
+      "source_boundaries": [
+        0,
+        403,
+        415,
+        479,
+        980
+      ]
+    },
+    {
+      "case_id": "c-d21a7e45a0721a29777f",
+      "raw_events": [
+        0,
+        421,
+        408,
+        519,
+        1020
+      ],
+      "source_boundaries": [
+        0,
+        408,
+        421,
+        519,
+        1020
+      ]
+    }
+  ]
+}
