@@ -4,13 +4,24 @@
   "num_envs": 512,
   "iterations": 2000,
   "report_every": 500,
-  "apply_to": "next new four-action study only; old scripted 256-env run is stopped and incompatible",
-  "control_mode": "policy-four-dof-home-lift-v2",
+  "apply_to": "new population studies: 512 simultaneously simulated robots, four independent policies, reward-v4; preserve previous studies",
+  "triangle_domain": "final-pose CAD and Home-to-Extend Arm envelope clear",
+  "physical_preparation_required": true,
+  "control_mode": "policy-four-dof-home-lift-v3",
+  "reward_gamma": 0.995,
   "start_requires_separate_instruction": true,
   "hold_duration_s": 5.0,
-  "diameters_mm": [100, 125, 150, 175, 200],
+  "diameters_mm": [
+    100,
+    125,
+    150,
+    175,
+    200
+  ],
   "training_anchors_per_diameter": 3,
-  "protect_other_jobs": ["Newton-Gym"],
+  "protect_other_jobs": [
+    "Newton-Gym"
+  ],
   "gpu_index": 2,
   "gpu_uuid": "GPU-a40782b2-881c-e285-2a8e-66cae9162a01",
   "python": "/home/hckang/elesim/.venv/hug-rl-20261106/bin/python",
@@ -44,5 +55,8 @@
     "500"
   ],
   "stopped_previous_run": "/home/hckang/elesim/workbench/evidence/generated/c-hug-rl-20261106T061027Z",
-  "created_utc": "2026-11-06T06:32:37.611746+00:00"
+  "created_utc": "2026-11-06T06:32:37.611746+00:00",
+  "population_size": 4,
+  "num_envs_per_policy": 128,
+  "physics_schedule": "simultaneous-shared-physics"
 }

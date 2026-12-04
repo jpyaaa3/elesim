@@ -99,7 +99,7 @@ def synthetic_finished_study(output,profile):
         folder=root/'policies';folder.mkdir(exist_ok=True)
         n=len(cfg.OBSERVATIONS)
         np.savez_compressed(folder/(c['case_id']+'.npz'),schema=np.asarray('elesim-c-hug-policy'),
-                            schema_version=np.asarray(2),observation_names=np.asarray(cfg.OBSERVATIONS),
+                            schema_version=np.asarray(cfg.POLICY_VERSION),observation_names=np.asarray(cfg.OBSERVATIONS),
                             action_names=np.asarray(cfg.ACTIONS),metadata_json=np.asarray(json.dumps(metadata)),
                             norm_mean=np.zeros(n),norm_std=np.ones(n),norm_eps=np.asarray(1e-8),
                             n_layers=np.asarray(1),w0=np.zeros((4,n)),b0=np.zeros(4))

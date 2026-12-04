@@ -182,7 +182,7 @@ def test_invalid_contract_is_rejected(tmp_path,change):
 def test_numpy_policy_uses_new_observation_contract(tmp_path):
     from workbench.research.experiments.hug_c.policy import NumpyPolicy
     n=len(cfg.OBSERVATIONS);p=tmp_path/'policy.npz'
-    arrays=dict(schema=np.asarray('elesim-c-hug-policy'),schema_version=np.asarray(2),action_names=np.asarray(cfg.ACTIONS),
+    arrays=dict(schema=np.asarray('elesim-c-hug-policy'),schema_version=np.asarray(cfg.POLICY_VERSION),action_names=np.asarray(cfg.ACTIONS),
                 observation_names=np.asarray(cfg.OBSERVATIONS),metadata_json=np.asarray('{}'),
                 norm_mean=np.zeros(n,np.float32),norm_std=np.ones(n,np.float32),norm_eps=np.asarray(1e-8),
                 n_layers=np.asarray(1),w0=np.ones((4,n),np.float32),b0=np.zeros(4,np.float32))
@@ -300,6 +300,8 @@ def test_old_scripted_schema_and_context_action_changes_are_rejected(tmp_path):
     exp=cfg.configure(pilot(tmp_path));p=tmp_path/'experiment.json'
     exp['schema_version']=1;p.write_text(json.dumps(exp))
     with pytest.raises(ValueError,match='fresh four-DoF'):cfg.load_experiment(p)
-    exp['schema_version']=2;exp['simulation_context']['action_names']=['q3','q4']
+    exp['schema_version']=2;p.write_text(json.dumps(exp))
+    with pytest.raises(ValueError,match='fresh four-DoF'):cfg.load_experiment(p)
+    exp['schema_version']=cfg.EXPERIMENT_VERSION;exp['simulation_context']['action_names']=['q3','q4']
     p.write_text(json.dumps(exp))
     with pytest.raises(ValueError,match='changed'):cfg.load_experiment(p)
