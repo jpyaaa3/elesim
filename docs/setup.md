@@ -442,6 +442,23 @@ Legacy update도 확인된 이전 non-dev 이미지 ID만 정리하며, 전체 d
 
 ### Build cache
 
+설치판의 Compose 빌드는 설치 UUID별 `docker-container` Buildx 빌더에서 수행한다.
+역할 이미지는 설치의 Docker Engine에 로드한다. 개인 빌더 메타데이터는
+`<prefix>/cache/buildx`에 있고, 빌더 선택은 해당 명령에만 적용된다.
+BuildKit v0.22의 GC 목표는 설치당 32 GiB이며 4 GiB는 보존한다.
+이는 회수 가능한 캐시의 정상 상태 목표다. 진행 중인 빌드와 최종 이미지의
+실제 디스크 사용량은 이 수치를 넘을 수 있다. 기존 공유 빌더의 캐시는 그대로 남는다.
+첫 전용 빌드는 공용 빌더의 대형 의존성 레이어를 재사용할 수 없어 여유 공간이 필요하다.
+설치 제거 시에는 UUID·Docker context·Buildx 등록 지문을 검증한 전용 빌더만 함께 제거한다.
+
+`elesim-update`는 명시된 상태 파일별로 다운로드 소스를 분리한다.
+컨테이너 릴리스가 성공하면 같은 다운로드 URL의 이전 리비전 중 설치기 소유가
+확인되는 것만 검사한다. 설치 설정, 다른 설치가 빌려 쓴 소스, 실행 중인 업데이트,
+같은 사용자 프로세스, 실행·정지 컨테이너의 bind mount를 보호한다.
+Docker 엔진 확인이나 참조 조회에 실패하면 정리를 보류한다. 같은 UID의
+프로세스라도 Linux가 /proc 조회를 거부하면 그 회차에는 소스를 보존한다. GUI 최초 설치와
+구형 공용 `sources-v2`는 자동 회수 대상에서 제외한다.
+
 Sim and development images pin Genesis World 1.4.5, Quadrants 1.3.3 and NumPy 1.26.4.
 The GO2 Sim profile now selects `pympc`: image builds with GO2 MPC enabled
 install pinned Quadruped-PyMPC/acados and generate the nominal 12-step solver
@@ -531,8 +548,11 @@ PYTHONPATH=../maintenance python3 -B -S -m elesim_setup.image_cleanup --prefix "
 재사용할 수 있다. Repository 이름만 같은 항목을 중복 설치로 판단하거나
 일괄 삭제하지 않는다. 실행 중 container 및 등록된 release의 참조를 먼저
 확인해야 한다. `<none>` 이미지와 서로 다른 버전 태그는 별도로 구분한다.
-Release manifest/data는 이력으로 남지만, 미등록 구버전의 이미지 보관을
-보장하지 않는다. 정리된 버전으로 되돌리려면 해당 소스를 다시 빌드/발행해야
+공개 instance `remove`는 등록 해제 후 같은 회수를 실행한다. 등록·교체 트랜잭션 도중에는
+회수하지 않고 다음 공개 `up` 또는 업데이트에서 새 pin을 기준으로 정리한다.
+정리 시 최신 발행 릴리스 한 개와 등록된 instance가 가리키는 모든 릴리스의
+manifest/data를 보관한다. 정지된 instance의 pin도 유효하다. 기존 설치에 발행 키 기록이
+없고 같은 이미지에 여러 릴리스가 대응되면 다음 발행까지 해당 후보를 모두 보관한다. 정리된 버전으로 되돌리려면 해당 소스를 다시 빌드/발행해야
 한다. 업데이트는 instance를 자동 repin/restart하지 않으며, 구버전에 고정된
 system이 있다면 그 이미지는 계속 남는다. 정리 실패는 완료된 build/start를
 되돌리지 않으며 재시도로 복구한다.
@@ -583,8 +603,8 @@ elesim-instance <system> remove
 ```
 
 `elesim-instance`는 등록된 system의 exact service와 해당 release만 대상으로
-lifecycle한다. `remove`도 선택한 instance 자원만 정리하고 공용 release/image나
-legacy fixed project를 건드리지 않는다. register는 기존 system을 덮어쓰지
+lifecycle한다. `remove`가 선택한 instance의 등록을 해제하면 같은 설치본에서
+미참조 릴리스와 이미지를 회수한다. 다른 instance의 pin과 최신 발행 릴리스는 보존한다. register는 기존 system을 덮어쓰지
 않으며, 의도적인 release 교체는 명시적인 replace transaction으로 수행한다.
 
 Scoped 설치의 generic `elesim-up`, `elesim-down`, `elesim-logs`, `elesim-status`

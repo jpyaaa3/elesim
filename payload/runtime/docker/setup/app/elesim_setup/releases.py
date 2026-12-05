@@ -218,7 +218,10 @@ def runtime_data_digest(root: Path) -> str:
     if source.is_symlink() or not source.is_dir():
         raise ValueError("runtime data root must be a real directory")
     entries: list[str] = []
-    for current, directories, files in os.walk(source, followlinks=False):
+    def raise_walk_error(error: OSError) -> None:
+        raise error
+
+    for current, directories, files in os.walk(source, followlinks=False, onerror=raise_walk_error):
         current_path = Path(current)
         for name in (*directories, *files):
             path = current_path / name
@@ -265,6 +268,38 @@ def _copy_runtime_data(source: Path, destination: Path) -> None:
                 (target / name).open("xb") as dst,
             ):
                 shutil.copyfileobj(src, dst, length=1024 * 1024)
+
+
+def write_release_index(path: Path, payload: dict, *, mode: int = 0o600) -> None:
+    _reject_symlinked_ancestors(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() and not path.is_file():
+        raise ValueError(f"invalid release metadata file: {path}")
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.stem}-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            os.fchmod(stream.fileno(), mode)
+            json.dump(payload, stream, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def record_latest_release(prefix: Path, manifest: ReleaseManifest) -> None:
+    # The tools container publishes, while the host collector reads this record.
+    # The install-scoped maintenance directory already restricts access.
+    write_release_index(prefix / "maintenance/latest-release.json",
+                        {"install_uuid": manifest.install_uuid, "release_key": release_key(manifest)},
+                        mode=0o644)
 
 
 def _same_published_release(destination: Path, payload: bytes, digest: str) -> bool:

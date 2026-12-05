@@ -43,6 +43,7 @@ from .security_provisioning import (
 from .security_views import prepare_app_keystore_views
 from .runtime_status import render_native_status_wrapper
 from .shell import render_operator_wrapper, write_executable
+from .source_retention import register_reference
 from .state import InstallState
 from .updater import render_update_wrapper
 
@@ -167,6 +168,8 @@ class Installer:
         self.state = replace(self.state, robot_host=self.robot_host.config_settings)
 
     def run(self) -> None:
+        if not self.dry_run:
+            register_reference(self.state.source_path, self.state_path)
         self._validate_source()
         self.state.require_installable_dds()
         self._validate_robot_network_boundary()

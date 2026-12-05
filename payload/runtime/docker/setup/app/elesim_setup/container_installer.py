@@ -86,6 +86,8 @@ from .state import (
     docker_build_compute_mode,
 )
 from .uninstall import UninstallSafetyError, validate_docker_ownership
+from .source_retention import register_reference
+from .build_cache import wrapper as build_cache_wrapper
 from .updater import render_compose_build_progress, render_release_wrapper, render_update_wrapper
 from .releases import list_releases, runtime_data_digest
 
@@ -412,6 +414,10 @@ class ContainerInstaller:
             self._run_locked()
 
     def _run_locked(self) -> None:
+        if not self.dry_run:
+            register_reference(self.state.source_path, self.state_path)
+            if self.state.developer_attachment.workspace_path is not None:
+                register_reference(self.state.developer_attachment.workspace_path, self.state_path)
         self._validate_source()
         if self.state.developer_attachment.workspace_path is not None:
             validate_developer_workspace(
@@ -2128,6 +2134,7 @@ class ContainerInstaller:
                 if self._scoped_namespace
                 else ""
             )
+            + build_cache_wrapper(self.state.prefix_path, self._install_uuid)
             + render_compose_build_progress(self.state.prefix_path)
             + 'exec docker compose "$@"\n',
         )
@@ -3249,7 +3256,7 @@ def _scoped_instance_dispatcher(
                 f"  if [[ ! -f {shlex.quote(str(prefix / 'maintenance' / 'elesim_setup' / 'instance_remove.py'))} ]]; then\n"
                 "    printf 'host instance removal bundle is unavailable.\\n' >&2; exit 78\n"
                 "  fi\n"
-                "  exec env PYTHONPATH="
+                "  env PYTHONPATH="
                 + shlex.quote(str(prefix / "maintenance"))
                 + " PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 python3 -B -S -m elesim_setup.instance_remove"
                 + " --prefix " + shlex.quote(str(prefix))
@@ -3261,6 +3268,8 @@ def _scoped_instance_dispatcher(
                 + " --docker-engine-id " + shlex.quote(docker_engine_id)
                 + " --compose " + shlex.quote(str(prefix / "containers" / "compose.yaml"))
                 + " \"$@\"\n"
+                + f"  PYTHONPATH={shlex.quote(str(prefix / 'maintenance'))} PYTHONNOUSERSITE=1 python3 -B -S -m elesim_setup.image_cleanup --prefix {shlex.quote(str(prefix))} >&2 || echo 'Instance removed; release cleanup is pending.' >&2\n"
+                + "  exit 0\n"
                 if state_path is not None and install_uuid and docker_context and docker_engine_id
                 else "  printf 'host instance removal is not configured for this installation.\\n' >&2; exit 78\n"
             )

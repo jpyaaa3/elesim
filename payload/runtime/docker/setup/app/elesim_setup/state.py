@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .profiles import normalize_roles
+from .source_retention import register_reference
 
 
 # v8 is the first state format whose application roles are named ``pilot`` and
@@ -919,6 +920,7 @@ class InstallState:
     def save(self, path: str | os.PathLike[str] | None = None) -> Path:
         self.validate()
         destination = self.state_path if path is None else Path(path).expanduser().resolve()
+        register_reference(self.source_path, destination)
         destination.parent.mkdir(parents=True, exist_ok=True)
         payload = json.dumps(self.to_dict(), ensure_ascii=False, indent=2) + "\n"
         with tempfile.NamedTemporaryFile(

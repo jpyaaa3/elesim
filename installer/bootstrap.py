@@ -144,6 +144,8 @@ _BOOTSTRAP_SETUP_PYTHON_FILES = frozenset(
         "__init__",
         "_security_storage",
         "build_progress",
+        "build_cache",
+        "source_retention",
         "image_cleanup",
         "capabilities",
         "cli",
@@ -902,6 +904,8 @@ def _publish_snapshot(
             )
         if existing is not None:
             return existing
+        if cache.parent.parent.parent.name == "install-updates-v1":
+            raise BootstrapError("Existing private update source is invalid; preserving it for inspection")
         quarantine = Path(tempfile.mkdtemp(prefix=f".invalid-{revision}-", dir=snapshots))
         quarantine.rmdir()
         os.replace(destination, quarantine)
@@ -1008,7 +1012,7 @@ def download_source(
                 source_root=source_root,
                 revision=revision,
                 archive_sha256=digest,
-                replace_existing=refresh,
+                replace_existing=refresh and cache_root.parent.name != "install-updates-v1",
             )
             new_index: dict[str, object] = {
                 "schema_version": CACHE_SCHEMA_VERSION,
@@ -1349,10 +1353,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     args, wizard_args = parser.parse_known_args(argv)
     cache_root = Path(args.cache).expanduser().resolve()
     url = args.url or archive_url(args.repo, args.ref)
+    source_cache = cache_root
+    operation = contextlib.ExitStack()
     try:
+        # Only an update with a single explicit installation state has exclusive
+        # ownership. GUI, custom clients and all legacy downloads stay shared.
+        if len(wizard_args) == 3 and wizard_args[0] == "--state" and wizard_args[2] == "update":
+            state_file = Path(wizard_args[1]).expanduser().resolve()
+            owner = hashlib.sha256(os.fsencode(state_file)).hexdigest()
+            source_cache = cache_root / "install-updates-v1" / owner
+            if source_cache.resolve() != source_cache:
+                raise BootstrapError("Unsafe private update cache")
+            source_cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+            operation.enter_context(_locked_url_cache(source_cache))
         source_root = download_source(
             url,
-            cache_root,
+            source_cache,
             refresh=bool(args.refresh),
             ref=None if args.url else args.ref,
         )
@@ -1366,7 +1382,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             repository=args.repo,
             ref=args.ref,
         )
-        source_revision = _validated_source_revision(cache_root, url, source_root)
+        source_revision = _validated_source_revision(source_cache, url, source_root)
+        if source_cache != cache_root:
+            receipt = source_root.parent / ".update-owner"
+            if receipt.is_symlink() or (receipt.exists() and receipt.read_text() != str(state_file)):
+                raise BootstrapError("Private source ownership mismatch")
+            if not receipt.exists():
+                with receipt.open("x", encoding="utf-8") as stream:
+                    stream.write(str(state_file))
         _write_source_revision_handoff(source_revision)
         command = (str(executable), "--source-root", str(source_root), *wizard_args)
         if _setup_command(wizard_args) in {"install", "update"}:
@@ -1404,6 +1427,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (BootstrapError, OSError, subprocess.CalledProcessError, tarfile.TarError) as exc:
         print(f"Bootstrap error: {exc}", file=sys.stderr)
         return 2
+    finally:
+        operation.close()
 
 
 if __name__ == "__main__":

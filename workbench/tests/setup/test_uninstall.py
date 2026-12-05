@@ -1926,3 +1926,38 @@ def test_host_bundle_rejects_outside_or_symlinked_root(tmp_path: Path) -> None:
             bin_dir=bin_dir,
             bundle_root=link,
         )
+
+
+def test_uninstall_removes_only_receipted_private_builder(tmp_path):
+    from elesim_setup.build_cache import _registration
+
+    owner = "11111111-1111-4111-8111-111111111111"
+    docker = DockerOwnership(install_uuid=owner, compose_file=str(tmp_path / "install/containers/compose.yaml"),
+                             project="elesim-runtime", containers=(), local_images=(),
+                             context="default", engine_id="26.0")
+    manifest, *_ = _manifest(tmp_path, docker=docker)
+    directory = manifest.prefix_path / "cache/buildx"
+    name = "elesim-" + owner.replace("-", "")
+    instance = directory / "instances" / name
+    _write(instance, json.dumps({"Driver": "docker-container", "Name": name, "Nodes": [{"Name": name + "0"}]}))
+    _write(directory / "owner", _registration(directory, name, "default"))
+    backend = _DockerRunner(docker)
+    removals = []
+
+    def runner(command):
+        if command[0] == "env":
+            removals.append(command)
+            return subprocess.CompletedProcess(command, 0, "", "")
+        assert command[:3] == ("docker", "--context", "default")
+        return backend(("docker", *command[3:]))
+
+    plan = plan_uninstall(manifest.path, runner=runner)
+    assert plan.buildx_name == name
+    saved = instance.read_bytes()
+    instance.write_text("{}")
+    with pytest.raises(UninstallSafetyError):
+        execute_uninstall(plan, runner=runner)
+    assert removals == []
+    instance.write_bytes(saved)
+    execute_uninstall(plan, runner=runner)
+    assert removals == [("env", f"BUILDX_CONFIG={directory}", "docker", "--context", "default", "buildx", "rm", name)]

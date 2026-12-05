@@ -92,6 +92,8 @@ SETUP_PYTHON_MODULES = frozenset(
     for name in (
         "__init__",
         "_security_storage",
+        "build_cache",
+        "source_retention",
         "build_progress",
         "capabilities",
         "cli",

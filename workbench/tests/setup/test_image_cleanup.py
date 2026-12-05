@@ -14,7 +14,7 @@ from elesim_setup.instance_identity import (
     service_key,
 )
 from elesim_setup.ownership import DockerOwnership, OwnershipManifest, write_ownership_manifest
-from elesim_setup.releases import ReleaseManifest, publish_release, release_key, runtime_data_digest
+from elesim_setup.releases import ReleaseManifest, publish_release, record_latest_release, release_key, runtime_data_digest
 from elesim_setup.readable_names import (
     lookup_name,
     reserve_image_name,
@@ -370,7 +370,7 @@ def test_collect_only_previous_unreferenced_image_and_repeat_is_safe(scenario):
     assert collect(scenario) == (old.image_ids["pilot"],)
     assert current.image_ids["pilot"] in scenario["images"]
     assert collect(scenario) == ()
-    assert (scenario["prefix"] / "releases" / release_key(old) / "manifest.json").is_file()
+    assert not (scenario["prefix"] / "releases" / release_key(old)).exists()
 
 
 def test_available_releases_excludes_collected_historical_manifest(scenario):
@@ -1096,3 +1096,62 @@ def test_orphan_removal_refusal_propagates_without_force_retry(scenario):
     assert container in scenario["containers"]
     assert not scenario["removed_containers"]
     assert not scenario["removed"]
+
+def test_republication_identifies_latest_when_two_releases_use_the_same_image(scenario, tmp_path):
+    prefix = scenario["prefix"]
+    current = scenario["releases"][1]
+    sibling = replace(current, source_revision="git-" + "e" * 40)
+    path = publish_release(prefix, sibling, tmp_path / "data")
+    collect(scenario)  # Legacy: publication order is ambiguous.
+    assert path.is_dir()
+    assert (prefix / "releases" / release_key(current)).is_dir()
+    record_latest_release(prefix, sibling)
+    record_latest_release(prefix, current)
+    image_cleanup.collect(prefix, docker=scenario["docker"], dry_run=True)
+    assert path.is_dir()
+    collect(scenario)
+    assert not path.exists()
+    assert image_cleanup.recorded_available_releases(prefix) == (current,)
+
+
+def test_obsolete_release_with_extra_file_is_preserved(scenario):
+    old = scenario["releases"][0]
+    extra = scenario["prefix"] / "releases" / release_key(old) / "operator.txt"
+    extra.write_text("personal")
+    with pytest.raises(ValueError, match="unverified data"):
+        collect(scenario)
+    assert extra.read_text() == "personal"
+    assert scenario["removed"] == []
+
+
+def test_stopped_container_bind_to_old_release_preserves_data(scenario):
+    old = scenario["releases"][0]
+    path = scenario["prefix"] / "releases" / release_key(old)
+    container = "e" * 64
+    scenario["containers"][container] = old.image_ids["pilot"]
+    scenario["container_metadata"][container] = {"Mounts": [{"Type": "bind", "Source": str(path / "data")}]}
+    collect(scenario)
+    assert path.is_dir()
+    scenario["containers"].clear()
+    collect(scenario)
+    assert not path.exists()
+
+
+def test_release_with_nested_host_mount_is_preserved(scenario, monkeypatch):
+    old = scenario["releases"][0]
+    path = scenario["prefix"] / "releases" / release_key(old)
+    monkeypatch.setattr(image_cleanup, "_mount_points", lambda: (path / "data",))
+    with pytest.raises(ValueError, match="contains a mount"):
+        collect(scenario)
+    assert path.is_dir()
+    assert not scenario["removed"]
+
+
+def test_latest_record_from_another_install_stops_cleanup(scenario):
+    prefix = scenario["prefix"]
+    marker = prefix / "maintenance/latest-release.json"
+    marker.write_text(json.dumps({"install_uuid": "foreign", "release_key": release_key(scenario["releases"][1])}))
+    with pytest.raises(ValueError, match="latest release owner"):
+        collect(scenario)
+    assert not scenario["removed"]
+    assert (prefix / "releases" / release_key(scenario["releases"][0])).is_dir()

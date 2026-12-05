@@ -531,6 +531,9 @@ def render_update_wrapper(
                 f"PYTHONNOUSERSITE=1 PYTHONPATH={shlex.quote(str(prefix / 'maintenance'))} python3 -B -S -m elesim_setup.image_cleanup "
                 f"--prefix {shlex.quote(str(prefix))} --lock-fd 9 >/dev/null"
         )
+    if compose is not None and cleanup_images and (runtime_snapshot is not None or fetch_source):
+        collector = prefix / "maintenance/elesim_setup/source_retention.py"
+        lines.append(f"python3 -I {shlex.quote(str(collector))} {shlex.quote(str(state_path))}")
     if compose is not None and build_progress:
         image_report = prefix / "maintenance/.build-images"
         lines.extend(

@@ -29,7 +29,7 @@ from .readable_names import (
     mark_release_names_published,
 )
 from .ownership import OwnershipManifest, append_docker_image_ownership
-from .releases import ReleaseManifest, publish_release, release_key, runtime_data_digest
+from .releases import ReleaseManifest, publish_release, record_latest_release, release_key, runtime_data_digest
 from .state import InstallState
 from .capabilities import require_payload_space
 
@@ -433,6 +433,7 @@ def publish_from_evidence(
             raise ReleasePublicationError(
                 "release was published but reservations could not be completed; retry publication"
             ) from exc
+    record_latest_release(state.prefix_path, manifest)
     return PublicationResult(key, destination, already_published)
 
 

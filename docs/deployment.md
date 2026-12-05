@@ -95,7 +95,7 @@ fingerprint가 일치하는 기존 이미지는 그대로 재사용해 Compose b
 같은 endpoint ID의 release/security 교체는 생성된 설정만 바꾸고 endpoint의
 runtime cache 디렉터리와 기존 파일을 유지한다. 새 endpoint에는 빈 cache를
 생성하며, 명시적으로 퇴역시킨 endpoint의 cache는 해당 endpoint와 함께 제거한다.
-성공한 update/release 및 공개 instance `up` 경로는 설치 lock 아래 종료된
+성공한 update/release 및 공개 instance `up`·`remove` 경로는 설치 lock 아래 종료된
 고아 역할 컨테이너를 먼저 정리하고 미참조 구버전 이미지를 회수한다. 고아는
 설치 UUID, pinned Docker Engine, Compose project/설정 경로와 발행된 역할별
 image ID로 소유권이 확인된 `exited`/`dead` 컨테이너에 한한다. 등록된 모든
@@ -109,12 +109,13 @@ volume은 삭제하지 않는다.
 마운트 내용과 나머지 metadata의 변화는 삭제를 중단하며, 오류에 대상
 컨테이너와 변경된 항목 이름을 표시한다.
 최신 Compose 이미지, 등록된 모든 instance의 pin, 살아남은 실행/정지
-container 참조 및 외부 image 별칭은 보존한다. Release
-manifest/data는 이력이며, 미등록 구버전 이미지는 재빌드가 필요할 수 있다.
+container 참조 및 외부 image 별칭은 보존한다. 설치별로 마지막 발행 키를 기록한다. 해당 키와 등록된 pin에 속한
+manifest/data를 유지하고, 다른 릴리스는 내용을 검증한 뒤 회수한다. 컨테이너가
+직접 bind mount 중인 릴리스 디렉터리는 참조가 해제될 때까지 유지한다.
 Docker 이미지가 없어진 릴리즈는 선택지에서 제외하고 미사용 readable 별칭
 (구형 역할별 예약 포함)은 회수한다. 새 이미지 별칭은 빈 동물 이름을 먼저 고르고,
 모두 사용 중일 때만 숫자를 붙인다. 등록된 instance가 고정한 릴리즈 별칭은 이미지가 일시적으로 없어도
-보존한다. 이력 manifest를 다시 실행하려면 정확한 이미지 ID를 복구해야 한다.
+보존한다. 회수된 릴리스로 되돌리려면 다시 발행해야 한다.
 다른 install UUID와 upstream/cache 이미지를 prune하지 않는다.
 새 release 적용은 명시적인 per-system register/replace transaction으로 한다.
 

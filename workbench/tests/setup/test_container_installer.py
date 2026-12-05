@@ -420,6 +420,26 @@ def test_scoped_instance_dispatcher_requires_registered_system_and_execs_exact_w
     assert "symlink" in linked.stderr
 
 
+@pytest.mark.parametrize("remove_status", [0, 78])
+def test_public_remove_collects_only_after_success(tmp_path, remove_status):
+    system = tmp_path / "instances/alpha"
+    system.mkdir(parents=True)
+    (system / "state.json").write_text('{"system_id":"alpha"}')
+    package = tmp_path / "maintenance/elesim_setup"
+    package.mkdir(parents=True)
+    (package / "__init__.py").touch()
+    (package / "instance_remove.py").write_text(f"raise SystemExit({remove_status})")
+    (package / "image_cleanup.py").write_text("print('collector ran')")
+    dispatcher = tmp_path / "elesim-instance"
+    dispatcher.write_text(_scoped_instance_dispatcher(
+        prefix=tmp_path, state_path=tmp_path / "state.json", project="test-project",
+        install_uuid="test-install", docker_context="test-context", docker_engine_id="test-engine",
+    ))
+    result = subprocess.run(["bash", dispatcher, "alpha", "remove"], capture_output=True, text=True)
+    assert result.returncode == remove_status
+    assert ("collector ran" in result.stderr) == (remove_status == 0)
+
+
 @pytest.mark.parametrize("docker_available", [False, True])
 def test_installed_list_reads_pinned_callsigns_and_activity(local_state, tmp_path, docker_available):
     import sys
@@ -534,6 +554,12 @@ def _fake_docker(path: Path) -> Path:
         "set -u\n"
         "if [[ -n ${ELESIM_FAKE_DOCKER_CALLS:-} ]]; then\n"
         "  printf '%s\\n' \"$*\" >>\"$ELESIM_FAKE_DOCKER_CALLS\"\n"
+        "fi\n"
+        "if [[ ${1:-} == --context ]]; then shift 2; fi\n"
+        "if [[ ${1:-} == buildx && ${2:-} == create && ${3:-} == --name ]]; then\n"
+        '  mkdir -p "$BUILDX_CONFIG/instances"\n'
+        '  printf \'{"Name":"%s","Driver":"docker-container","Nodes":[{"Name":"%s0"}]}\' "$4" "$4" > "$BUILDX_CONFIG/instances/$4"\n'
+        "  exit 0\n"
         "fi\n"
         "if [[ ${1:-} == info ]]; then\n"
         "  printf '%s\\n' \"${ELESIM_FAKE_ENGINE_ID:-}\"\n"

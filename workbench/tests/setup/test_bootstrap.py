@@ -2148,3 +2148,37 @@ def test_jetson_bootstrap_uses_host_ros_without_exposing_gui() -> None:
     assert '"$host_python" -m venv --help' in script
     assert 'env "${host_bootstrap_env[@]}" "$host_python" "$bootstrap_tmp"' in script
     assert "--host 127.0.0.1" in script
+
+
+def test_scoped_updates_retire_only_the_previous_private_download(tmp_path, monkeypatch):
+    from elesim_setup import source_retention
+
+    state = tmp_path / "install-state.json"
+    cache = tmp_path / "cache"
+    url = "https://codeload.github.com/owner/elesim/tar.gz/main"
+    commits = ("1" * 40, "2" * 40)
+    opener = _URLSequence(*(_Response(_archive_payload(tmp_path, commit=c)) for c in commits))
+    monkeypatch.setattr(urllib.request, "urlopen", opener)
+    monkeypatch.setattr(bootstrap_module, "prepare_bootstrap_venv", lambda *_: Path("/fake/setup"))
+    monkeypatch.setattr(bootstrap_module, "preflight_setup", lambda _: None)
+    monkeypatch.setattr(bootstrap_module, "_progress_command", lambda _s, _c, _t, cmd, **kw: cmd)
+    monkeypatch.delenv("ELESIM_VERIFY_BOOTSTRAP_SOURCE", raising=False)
+    monkeypatch.delenv("ELESIM_SOURCE_REVISION_FILE", raising=False)
+
+    def generate(command, **kwargs):
+        source = command[command.index("--source-root") + 1]
+        state.write_text(json.dumps({"source_root": source, "container_network": {
+            "docker_context": "default", "docker_engine_id": "abc"}}))
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", generate)
+    monkeypatch.setattr(source_retention, "container_mounts", lambda *_: [])
+    monkeypatch.setattr(source_retention, "host_references", lambda _: set())
+    args = ["--cache", str(cache), "--url", url, "--state", str(state), "update"]
+    assert bootstrap_module.main(args) == 0
+    first = Path(json.loads(state.read_text())["source_root"])
+    assert bootstrap_module.main(args) == 0
+    second = Path(json.loads(state.read_text())["source_root"])
+    assert second != first and first.exists() and second.exists()
+    assert source_retention.collect(state) == [first.parent]
+    assert second.exists() and not first.exists()

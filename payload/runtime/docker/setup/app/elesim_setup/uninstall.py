@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
+from .build_cache import verify as verify_build_cache
 from .ownership import (
     DOCKER_INSTALL_UUID_LABEL,
     DockerOwnership,
@@ -223,6 +224,7 @@ class UninstallPlan:
     remove_paths: tuple[OwnedPath, ...]
     remove_roots: tuple[Path, ...]
     preserve_paths: tuple[Path, ...]
+    buildx_name: str | None
     containers: tuple[DockerObject, ...]
     images: tuple[DockerObject, ...]
     viewer_cleanup: Path | None
@@ -398,6 +400,16 @@ def plan_uninstall(
                 ),
             )
 
+    buildx_name = None
+    builder_dir = manifest.prefix_path / "cache/buildx"
+    if manifest.docker is not None and os.path.lexists(builder_dir / "owner"):
+        if not manifest.docker.engine_id or not manifest.docker.context:
+            raise UninstallSafetyError("Private builder requires a pinned Docker Engine")
+        try:
+            buildx_name = verify_build_cache(builder_dir, manifest.install_uuid, manifest.docker.context)
+        except (ValueError, OSError, KeyError) as exc:
+            raise UninstallSafetyError("Cannot verify private EleSim builder") from exc
+
     warnings: list[str] = []
     remove_shell_path = False
     if manifest.shell is not None:
@@ -450,6 +462,7 @@ def plan_uninstall(
         remove_paths=remove_paths,
         remove_roots=remove_roots,
         preserve_paths=preserve_paths,
+        buildx_name=buildx_name,
         containers=containers,
         images=images,
         viewer_cleanup=viewer_cleanup,
@@ -498,6 +511,7 @@ def execute_uninstall(
     if (
         current.remove_paths != plan.remove_paths
         or current.remove_roots != plan.remove_roots
+        or current.buildx_name != plan.buildx_name
         or current.containers != plan.containers
         or not current_images_are_compatible
         or current.viewer_cleanup != plan.viewer_cleanup
@@ -607,6 +621,13 @@ def execute_uninstall(
             )
         )
         _require_image_remove(result, image_name=image.name)
+
+    if current.buildx_name and docker_ownership:
+        directory = current.manifest.prefix_path / "cache/buildx"
+        command = _docker_command(docker_ownership, ("docker", "buildx", "rm", current.buildx_name))
+        _require_command(command_runner(("env", f"BUILDX_CONFIG={directory}", *command)),
+                         action="remove the private EleSim builder")
+        (directory / "owner").unlink()
 
     filesystem_protection = (*current.preserve_paths, current.manifest.path)
     for root in sorted(current.remove_roots, key=lambda path: len(path.parts), reverse=True):

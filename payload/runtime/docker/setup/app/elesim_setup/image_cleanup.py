@@ -7,13 +7,18 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 
 from .ownership import OwnershipManifest
-from .releases import ReleaseManifest, list_releases, release_key, _reject_symlinked_ancestors
+from .uninstall import UninstallSafetyError, _mount_points
+from .releases import (
+    ReleaseManifest, _publish_lock, _reject_symlinked_ancestors, list_releases,
+    load_release, release_key, runtime_data_digest, write_release_index,
+)
 from .operation_lock import _safe_lock
 from .readable_names import lookup_image_names, reclaim_unused_image_names
 from .instance_identity import instance_container_name, service_key
@@ -257,41 +262,98 @@ def recorded_available_releases(prefix: Path) -> tuple[ReleaseManifest, ...]:
 
 def _record_available_releases(prefix: Path, releases: tuple[ReleaseManifest, ...], owner: OwnershipManifest) -> None:
     path = prefix / "maintenance/available-releases.json"
-    _reject_symlinked_ancestors(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists() and not path.is_file():
-        raise ValueError("invalid available release index")
     payload = {
         "schema_version": 1,
         "install_uuid": owner.install_uuid,
         "engine_id": owner.docker.engine_id if owner.docker is not None else "",
         "release_keys": [release_key(item) for item in releases],
     }
-    fd, temporary = tempfile.mkstemp(prefix=".available-releases-", dir=path.parent)
+    write_release_index(path, payload)
+
+
+def _latest_keys(prefix: Path, owner: OwnershipManifest, releases: dict[str, ReleaseManifest],
+                 current_releases: list[ReleaseManifest]) -> set[str]:
+    path = prefix / "maintenance/latest-release.json"
+    _reject_symlinked_ancestors(path)
+    if not path.exists():
+        # Older installations have no publication order. Preserve every match
+        # until a successful publication identifies the exact key.
+        return {release_key(item) for item in current_releases}
+    if not path.is_file() or path.stat().st_size > 1024:
+        raise ValueError("invalid latest release record")
+    record = json.loads(path.read_text())
+    if not isinstance(record, dict) or record.get("install_uuid") != owner.install_uuid:
+        raise ValueError("invalid latest release owner")
+    key = record.get("release_key")
+    if not isinstance(key, str) or key not in releases:
+        raise ValueError("unknown latest release key")
+    return {key}
+
+
+def _bound_release_keys(root: Path, containers) -> set[str]:
+    keys = set()
+    for record in containers:
+        for mount in record.get("Mounts", []):
+            if mount.get("Type") == "bind":
+                source = Path(mount["Source"])
+                if source.is_relative_to(root):
+                    parts = source.relative_to(root).parts
+                    if parts:
+                        keys.add(parts[0])
+    return keys
+
+
+def _verify_obsolete(root: Path, candidates: dict[str, ReleaseManifest]) -> None:
+    if not candidates:
+        return
+    # A bind mounted directory can be on the very same device. A matching
+    # digest does not give permission to delete files on the source mount.
     try:
-        with os.fdopen(fd, "w") as stream:
-            os.fchmod(stream.fileno(), 0o600)
-            json.dump(payload, stream, sort_keys=True)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+        mounts = _mount_points()
+    except UninstallSafetyError as exc:
+        raise ValueError("cannot verify release mount boundaries") from exc
+    for mount in mounts:
+        if mount.is_relative_to(root):
+            parts = mount.relative_to(root).parts
+            if parts and parts[0] in candidates:
+                raise ValueError(f"obsolete release contains a mount: {mount}")
+
+    for key, expected in candidates.items():
+        path = root / key
+        if (load_release(path) != expected
+                or {entry.name for entry in path.iterdir()} != {"manifest.json", "data"}
+                or runtime_data_digest(path / "data") != expected.runtime_data_digest):
+            raise ValueError(f"obsolete release contains unverified data: {path}")
+
+
+def _retire_releases(prefix: Path, candidates: dict[str, ReleaseManifest], *, dry_run: bool) -> None:
+    if not candidates:
+        return
+    root = prefix / "releases"
+    with _publish_lock(root, exclusive=not dry_run):
+        for key in candidates:
+            if dry_run:
+                print(f"[dry-run] remove obsolete release: {key}")
+                continue
+            # Detach the complete tree first so readers cannot see half a release.
+            maintenance = prefix / "maintenance"
+            _reject_symlinked_ancestors(maintenance)
+            maintenance.mkdir(exist_ok=True)
+            staging = Path(tempfile.mkdtemp(prefix=f".retiring-{key}-", dir=maintenance))
+            try:
+                (root / key).rename(staging / key)
+                shutil.rmtree(staging / key)
+            finally:
+                if not any(staging.iterdir()):
+                    staging.rmdir()
+            print(f"[cleanup] removed obsolete release: {key}", flush=True)
 
 
 def collect(prefix: Path, *, docker=_docker, dry_run: bool = False) -> tuple[str, ...]:
     """Caller holds the installation lock. Never delete by prefix or prune.
 
     Remove proven stopped orphans before collecting the images they held.
-    Release manifests remain historical provenance, not a promise that an
-    unregistered historical release's Docker image or tag remains installed.
+    Keep release data for registered instances and the latest publication.
     Return IDs selected for full removal; retained runtime images may lose
     unused tags. A dry run reports the same plan and leaves all resources alone.
     """
@@ -323,7 +385,11 @@ def collect(prefix: Path, *, docker=_docker, dry_run: bool = False) -> tuple[str
     services = _current_services(call, boundary)
     protected_names = {service["container_name"] for service in services.values() if service.get("container_name")}
     protected = {value for item in current_releases for value in item.image_ids.values()}
+    latest_keys = _latest_keys(prefix, owner, releases, current_releases)
     protected_tags = set(current_tags)
+    for key in latest_keys:
+        protected.update(releases[key].image_ids.values())
+        protected_tags.update(releases[key].role_images.values())
     pinned_release_keys = set()
     instances = prefix / "instances"
     _reject_symlinked_ancestors(instances)
@@ -392,6 +458,13 @@ def collect(prefix: Path, *, docker=_docker, dry_run: bool = False) -> tuple[str
     orphan_plans = {container: record for container, record in records.items()
                     if _is_stopped_orphan(container, record, owner=owner, services=services,
                                           protected_names=protected_names, role_images=role_images)}
+    retained_keys = latest_keys | pinned_release_keys
+    retained_keys.update(_bound_release_keys(prefix / "releases",
+                        (record for cid, record in records.items() if cid not in orphan_plans)))
+    obsolete = {key: item for key, item in releases.items() if key not in retained_keys}
+    if obsolete and str(prefix / "releases") not in owner.managed_roots:
+        raise ValueError("release registry is outside managed installation roots")
+    _verify_obsolete(prefix / "releases", obsolete)
     container_references = {container: reference for container, reference in original_references.items()
                             if container not in orphan_plans}
     unknown_references = set()
@@ -504,6 +577,7 @@ def collect(prefix: Path, *, docker=_docker, dry_run: bool = False) -> tuple[str
         call("container", "rm", container)
         print(f"[cleanup] removed stopped orphan container: {expected['Name'][1:]} ({container})", flush=True)
     if dry_run:
+        _retire_releases(prefix, obsolete, dry_run=True)
         for image, _, references, retained in plans:
             action = "untag" if retained else "remove image"
             print(f"[dry-run] {action}: {image} ({', '.join(references)})")
@@ -544,6 +618,11 @@ def collect(prefix: Path, *, docker=_docker, dry_run: bool = False) -> tuple[str
         reclaimed = reclaim_unused_image_names(prefix / "containers/image-names.json", live_aliases)
         for alias in reclaimed:
             print(f"[cleanup] reclaimed image alias: {alias}", flush=True)
+    if obsolete:
+        mounted = _bound_release_keys(prefix / "releases", _container_records(call).values())
+        if mounted.intersection(obsolete):
+            raise ValueError("obsolete release acquired a container mount during cleanup")
+    _retire_releases(prefix, obsolete, dry_run=False)
     _record_available_releases(prefix, available_releases(prefix, docker=docker), owner)
     return tuple(removed)
 
@@ -595,7 +674,7 @@ def main() -> int:
         detail = str(exc)
         if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
             detail += ": " + exc.stderr.strip()[-600:]
-        print(f"Runtime cleanup failed; the completed update/start was not rolled back: {detail}", file=sys.stderr)
+        print(f"Runtime cleanup failed; the completed installation operation was not rolled back: {detail}", file=sys.stderr)
         return 1
     finally:
         if fd is not None:

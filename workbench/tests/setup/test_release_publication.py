@@ -118,6 +118,9 @@ def test_publish_consumes_host_evidence_without_docker(local_state, tmp_path: Pa
         evidence_path=evidence,
     )
     assert result.release_key == result.release_path.name
+    assert json.loads((state.prefix_path / "maintenance/latest-release.json").read_text()) == {
+        "install_uuid": ownership.install_uuid, "release_key": result.release_key,
+    }
     assert result.already_published is False
     assert result.release_path.parent == state.prefix_path / "releases"
     assert (result.release_path / "data/data/model.json").is_file()
@@ -221,9 +224,6 @@ def test_publish_accepts_role_specific_release_aliases(local_state, tmp_path: Pa
     assert replay.already_published is True
 
 
-def test_publish_accepts_intermediate_shared_alias_for_migration(local_state, tmp_path: Path):
-    source_revision = "git-" + "e" * 40
-    state, ownership, snapshot, evidence = _inputs(
     # A new commit and runtime snapshot publish another immutable manifest.
     # Only Pilot's image changed.
     previous_bytes = (result.release_path / "manifest.json").read_bytes()
@@ -255,6 +255,9 @@ def test_publish_accepts_intermediate_shared_alias_for_migration(local_state, tm
         assert current["image_ids"][role] == manifest["image_ids"][role]
 
 
+def test_publish_accepts_intermediate_shared_alias_for_migration(local_state, tmp_path: Path):
+    source_revision = "git-" + "e" * 40
+    state, ownership, snapshot, evidence = _inputs(
         local_state,
         tmp_path,
         roles=("pilot", "sim"),
