@@ -74,7 +74,7 @@ class ScanMotion:
                 if plan is None:
                     raise ViewParkingMiss(f'arm base moved and new path is blocked: {self.planner.last_motion_rejection}')
                 if camera_motion:
-                    plan.base.report["camera_motion"] = True
+                    plan.base.report["camera_motion"] = camera_motion
                 if planted:
                     if len(plan.base.path) != 2:
                         raise ParkedOpticalMiss('replanned planted correction requires a walking route')
@@ -119,8 +119,10 @@ class ScanMotion:
             from elesim_protocol.timed_arm import MAX_SAMPLES
             fractions = None
             if plan.base.report.get('camera_motion'):
-                fractions = stationary_arm_fractions(count, dt)
-                count = len(fractions) - 1
+                if not (plan.base.report['camera_motion'] == 'from_parked_transport'
+                        and profile.get('arm_control_mode') == 'ideal'):
+                    fractions = stationary_arm_fractions(count, dt)
+                    count = len(fractions) - 1
                 if count + 1 > MAX_SAMPLES or count * dt > 24.:
                     raise ViewParkingMiss('parked camera trajectory exceeds local duration limit')
             if count + 1 <= MAX_SAMPLES and count * dt <= 24.:
@@ -184,7 +186,10 @@ class ScanMotion:
 
         def execute(leg, phase, **kwargs):
             if phase == 'parked_arm_s' or (proposal is not None and not staged and phase == 'walk_or_coupled_s' and len(leg.base.path) == 1):
-                leg.base.report['camera_motion'] = True
+                leg.base.report['camera_motion'] = (
+                    'from_parked_transport' if phase == 'parked_arm_s' and staged
+                    and choice.get('transport_q') is not None else 'stationary'
+                )
             before = self.p.clock()
             previous = timing['retry_planning_s']
             try:

@@ -921,6 +921,7 @@ def test_stationary_arm_replans_from_measured_base_after_two_mm_drift():
     motion.planner,_=planner(p)
     target=np.array([0.,.12,0.,0.])
     plan=motion.planner.motion(snapshot['pose'],target,snapshot,cancelled=lambda:False)
+    plan.base.report['camera_motion'] = 'from_parked_transport'
     snapshot['base']['pos'][0]=snapshot['pose'][0]=.00201
     snapshot['joint']['q'][1]=.04
     seen=[]
@@ -934,6 +935,7 @@ def test_stationary_arm_replans_from_measured_base_after_two_mm_drift():
     assert len(seen)==2 and seen[1].certificate['accepted']
     np.testing.assert_allclose(seen[1].start_q,snapshot['joint']['q'])
     np.testing.assert_allclose(seen[1].base.arm_q,target)
+    assert seen[1].base.report['camera_motion'] == 'from_parked_transport'
     assert p._summary['scan_arm_replans']==1
 
 
@@ -1228,6 +1230,33 @@ def test_blocked_home_defers_wide_moving_ik_until_near_transport_fails(winner):
     order = ['near','stationary','near-B','wide','wide-B']
     assert calls == order[:{'stationary':2,'near':3,'wide':5}[winner]]
     assert view.last_search['wide_walk_search_used'] == (winner=='wide')
+
+
+@pytest.mark.parametrize("stage, mode, constant", [
+    ("from_parked_transport", "ideal", True),
+    ("from_parked_transport", "position", False),
+    ("from_parked_transport", None, False),
+    ("stationary", "ideal", False),
+])
+def test_parked_camera_trajectory_uses_advertised_slew_only_for_ideal_transport(stage, mode, constant):
+    p, snapshot = ports()
+    p.clock = time.monotonic
+    p.can_time_home = lambda route: True
+    p._latest = {"physics_profile": {"dt_s": .01, "command_slew_per_s": [.05, 1., .3, .3]}}
+    if mode:
+        p._latest["physics_profile"]["arm_control_mode"] = mode
+    motion = ScanMotion(p, {})
+    motion.planner, _ = planner(p)
+    target = np.array([0., .12, 0., 0.])
+    leg = motion.planner.motion(snapshot["pose"], target, snapshot, cancelled=lambda: False)
+    leg.base.report["camera_motion"] = stage
+    with pytest.raises(InterruptedError):
+        motion._wait_certified(leg, lambda: True, camera_alignment=False)
+    timed = motion.request["timed"]
+    if constant:
+        assert timed["count"] == 12 and timed["fractions"] is None
+    else:
+        assert timed["count"] > 12 and timed["fractions"] is not None
 
 
 def test_camera_motion_fraction_caps_cruise_and_reports_actual_command():
