@@ -226,13 +226,21 @@ def test_visible_gpus_select_first_without_restricting_visibility(monkeypatch, c
                for i in range(count)]
     monkeypatch.setattr(jax, 'devices', lambda _: devices)
     selected = []
-    monkeypatch.setattr(jax, 'jit', lambda function, *, device: selected.append(device))
+    def record_jit(function, *, device):
+        selected.append(device)
+        return function
+    monkeypatch.setattr(jax, 'jit', record_jit)
     monkeypatch.setattr(jax, 'device_put', lambda value, device: value)
-    monkeypatch.setattr(JaxMppiSolver, 'compute_control', lambda *args, **kwargs: None)
+    warmed_rows = []
+    def warmup(self, state, reference, contacts, **kwargs):
+        bounds = reference.get('motor_bounds')
+        warmed_rows.append(len(bounds.raw_maps) if bounds is not None else 0)
+    monkeypatch.setattr(JaxMppiSolver, 'compute_control', warmup)
     solver = JaxMppiSolver(horizon=12, dt=.02, friction=.55, max_normal_force_n=180.,
                            samples=64, iterations=1, seed=42)
     assert solver.device is devices[0]
     assert selected == [devices[0]]
+    assert warmed_rows == [0, 1, 12]
 
 
 def test_empty_gpu_inventory_reports_no_gpu(monkeypatch):
@@ -414,7 +422,7 @@ def test_future_stance_support_uses_preview_only_after_liftoff():
         _, _, feet, contacts, *_ = adapter._input_layout.unpack(packet)
         seen['feet'] = np.asarray(feet)
         seen['contacts'] = np.asarray(contacts)
-        return np.zeros((12, 4, 3)), adapter._key, 0.
+        return np.zeros((12, 4, 3)), adapter._key, np.zeros(13)
 
     adapter._optimize = optimize
     nominal = standing()

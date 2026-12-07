@@ -86,9 +86,10 @@ def test_packed_kernel_matches_original_inputs_through_warm_shift_and_fresh_star
         args = (*values[:8], raw_mean, values[8], values[9], raw_key, *values[10:])
         raw_mean, raw_key, raw_cost = original(*args)
         packet = jax.device_put(cpu_math._input_layout.pack(values), cpu_math.device)
-        packed_mean, packed_key, packed_cost = cpu_math._optimize(packet, packed_mean, packed_key)
+        packed_mean, packed_key, feedback = cpu_math._optimize(packet, packed_mean, packed_key)
         np.testing.assert_allclose(packed_mean, raw_mean, rtol=2e-6, atol=2e-5)
-        np.testing.assert_allclose(packed_cost, raw_cost, rtol=2e-6, atol=2e-5)
+        np.testing.assert_array_equal(feedback[:12], np.asarray(packed_mean[0]).ravel())
+        np.testing.assert_allclose(feedback[12], raw_cost, rtol=2e-6, atol=2e-5)
         np.testing.assert_array_equal(packed_key, raw_key)
 
 
