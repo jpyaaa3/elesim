@@ -23,6 +23,38 @@ NOMINAL_HPIPM_MODE = "robust"
 
 
 @dataclass(frozen=True)
+class MotorBounds:
+    """Resolved motor coefficients with shared stages kept as one row.
+
+    Raw-map division and the ramped final bias use host float64, as in the
+    torque controller. Expanding the remaining broadcasts needs no arithmetic.
+    """
+    raw_maps: np.ndarray
+    final_map: np.ndarray
+    raw_bias: np.ndarray
+    final_bias: np.ndarray
+    limits: np.ndarray
+
+    def fields(self):
+        return self.raw_maps, self.final_map, self.raw_bias, self.final_bias, self.limits
+
+    def first_stage(self):
+        return (np.concatenate((self.raw_maps[0], self.final_map), axis=1),
+                np.concatenate((self.raw_bias, self.final_bias[0]), axis=1),
+                np.concatenate((self.limits, self.limits), axis=1))
+
+    def expanded(self, xp, horizon):
+        def stages(value, shape):
+            return xp.broadcast_to(value, (horizon, *shape))
+        maps = xp.concatenate((stages(self.raw_maps, (4, 3, 3)),
+                               stages(self.final_map, (4, 3, 3))), axis=2)
+        offsets = xp.concatenate((stages(self.raw_bias, (4, 3)),
+                                  stages(self.final_bias, (4, 3))), axis=2)
+        limits = stages(xp.concatenate((self.limits, self.limits), axis=1), (4, 6))
+        return maps, offsets, limits
+
+
+@dataclass(frozen=True)
 class PyMpcInput:
     com_position: np.ndarray
     com_velocity: np.ndarray
@@ -47,6 +79,7 @@ class PyMpcInput:
     support_torque_maps: np.ndarray | None = None
     support_torque_offsets: np.ndarray | None = None
     support_torque_limits: np.ndarray | None = None
+    motor_bounds: MotorBounds | None = None
 
 
 def _finite_array(name: str, value: np.ndarray, shape: tuple[int, ...]) -> np.ndarray:
@@ -102,6 +135,10 @@ def project_support_motor_limits(array, force, loads, maps, offsets, limits):
     upper = array.minimum(1., array.min(high, axis=-1))
     scale = array.where(upper >= lower, array.maximum(0., upper), 0.)
     return force*scale[..., None]
+
+
+class NoFiniteTrajectory(RuntimeError):
+    """All sampled force trajectories violated a rollout constraint."""
 
 
 class PyMpcForceSolver:
@@ -263,6 +300,18 @@ class PyMpcForceSolver:
         self._last_simulation_time = None
 
     def solve(self, sample: PyMpcInput) -> np.ndarray:
+        receive, _ = self._prepare(sample, dispatch=False)
+        return receive()
+
+    def dispatch_measured(self, sample: PyMpcInput) -> Callable[[], np.ndarray]:
+        """Submit this tick's measured state; receive validates and commits the force."""
+        receive, _ = self._prepare(sample, dispatch=callable(getattr(self._solver, "dispatch_control", None)))
+        return receive
+
+    def prepare_prediction(self, sample: PyMpcInput):
+        return self._prepare(sample, dispatch=True)
+
+    def _prepare(self, sample: PyMpcInput, *, dispatch: bool):
         pos = _finite_array("com_position", sample.com_position, (3,))
         vel = _finite_array("com_velocity", sample.com_velocity, (3,))
         rpy = _finite_array("rpy", sample.rpy, (3,))
@@ -305,6 +354,10 @@ class PyMpcForceSolver:
             present = [getattr(sample, name) is not None for name in motor_fields]
             if any(present) and not all(present):
                 raise ValueError('support motor constraints require maps, offsets and limits together')
+            if sample.motor_bounds is not None:
+                if any(present):
+                    raise ValueError('compact and dense motor constraints are mutually exclusive')
+                reference['motor_bounds'] = sample.motor_bounds
             if all(present):
                 for name, shape in zip(motor_fields, ((self.horizon, 4, 6, 3),
                                                       (self.horizon, 4, 6), (self.horizon, 4, 6))):
@@ -340,9 +393,22 @@ class PyMpcForceSolver:
                 raise ValueError("PyMPC simulation time went backwards without reset")
             parameters["elapsed_s"] = (now - self._last_simulation_time
                 if now is not None and self._last_simulation_time is not None else 0.0)
-        force, _, _, status = self._solver.compute_control(state, reference, contacts, **parameters)
-        if self.backend == "jax_mppi":
-            self._last_simulation_time = sample.simulation_time_s
+        if dispatch:
+            receive, wait = self._solver.dispatch_control(state, reference, contacts, **parameters)
+        else:
+            wait = None
+            receive = lambda: self._solver.compute_control(state, reference, contacts, **parameters)
+
+        def finish():
+            force, _, _, status = receive()
+            grf = self._validate_force(force, status, contacts)
+            if self.backend == "jax_mppi":
+                self._last_simulation_time = sample.simulation_time_s
+            return grf
+
+        return finish, wait
+
+    def _validate_force(self, force, status, contacts):
         status_code = int(status)
         # A finite iterate remains useful when SQP reaches its iteration cap;
         # validate and bound it below. Other acados failures do not produce a

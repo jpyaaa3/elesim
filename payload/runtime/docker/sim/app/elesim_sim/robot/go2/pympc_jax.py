@@ -43,7 +43,7 @@ import time
 
 import numpy as np
 
-from .pympc_solver import LEGS, project_support_motor_limits
+from .pympc_solver import LEGS, MotorBounds, NoFiniteTrajectory, project_support_motor_limits
 
 
 def _support_extension_cost(array, hip_to_foot_body, support):
@@ -76,10 +76,12 @@ def _select_mppi_update(array, candidates, costs, weighted, weighted_cost, best_
                             candidates[1], candidates[0])
     incumbent_cost = array.min(deterministic_costs)
     finite_weighted = array.isfinite(weighted_cost)
-    smooth = array.where(finite_weighted & (weighted_cost <= incumbent_cost),
-                         weighted, incumbent)
-    return array.where(finite_weighted | array.isfinite(incumbent_cost),
-                       smooth, candidates[best_index])
+    use_weighted = finite_weighted & (weighted_cost <= incumbent_cost)
+    use_smooth = finite_weighted | array.isfinite(incumbent_cost)
+    smooth = array.where(use_weighted, weighted, incumbent)
+    smooth_cost = array.where(use_weighted, weighted_cost, incumbent_cost)
+    return (array.where(use_smooth, smooth, candidates[best_index]),
+            array.where(use_smooth, smooth_cost, costs[best_index]), use_weighted)
 
 
 class _MppiInputLayout:
@@ -103,8 +105,32 @@ class _MppiInputLayout:
         if len(values) != len(self.parts):
             raise ValueError('MPPI input packet requires all 17 host fields')
         # A fresh array avoids aliasing caller inputs or an in-flight upload.
-        return np.concatenate([np.asarray(value, dtype=np.float32).reshape(shape).reshape(-1)
-                               for value, (_, shape) in zip(values, self.parts)])
+        return np.concatenate([np.asarray(value).reshape(shape).reshape(-1)
+                               for value, (_, shape) in zip(values, self.parts)], dtype=np.float32)
+
+    def pack_compact(self, common, bounds, horizon):
+        fields = tuple(np.asarray(v) for v in bounds.fields())
+        rows = len(bounds.raw_maps)
+        shapes = ((rows, 4, 3, 3), (4, 3, 3), (4, 3), (rows, 4, 3), (4, 3))
+        if rows not in (1, horizon) or any(a.shape != shape for a, shape in zip(fields, shapes)):
+            raise ValueError('invalid compact motor constraints')
+        packet = np.concatenate([np.asarray(v).reshape(-1) for v in (*common, *fields)], dtype=np.float32)
+        start = self.parts[-3][0].start
+        if not np.isfinite(packet[start:]).all() or np.any(packet[-12:] <= 0):
+            raise ValueError('invalid compact motor constraints')
+        return packet
+
+    def unpack_compact(self, packet, horizon, xp):
+        # Shapes are static at trace time. Identical gains have one stored row.
+        start = self.parts[-3][0].start
+        rows = (len(packet) - start - 60) // 48
+        fields = []
+        for shape in ((rows, 4, 3, 3), (4, 3, 3), (4, 3), (rows, 4, 3), (4, 3)):
+            end = start + int(np.prod(shape))
+            fields.append(packet[start:end].reshape(shape))
+            start = end
+        common = tuple(packet[span].reshape(shape) for span, shape in self.parts[:-3])
+        return (*common, *MotorBounds(*fields).expanded(xp, horizon))
 
     def unpack(self, packet):
         return tuple(packet[span].reshape(shape) for span, shape in self.parts)
@@ -144,6 +170,9 @@ class JaxMppiSolver:
         self.device = devices[0]
         if self.device.platform != "gpu":
             raise RuntimeError("jax_mppi did not select a GPU")
+        from . import mppi_cuda
+        self._batch_score = (mppi_cuda.load() if mppi_cuda.supported(
+            self.device, self.samples, self.iterations, self.horizon, self.dt) else None)
         self._jax, self._jnp = jax, jnp
         self._input_layout = _MppiInputLayout(self.horizon)
         self._optimize = jax.jit(
@@ -159,11 +188,20 @@ class JaxMppiSolver:
         for i, leg in enumerate(LEGS):
             state[f"foot_{leg}"] = feet[i]
             reference[f"ref_foot_{leg}"] = feet[i:i + 1]
-        self.compute_control(state, reference, np.ones((4, horizon)), mass=18.,
-                             inertia=np.diag([.2, .5, .5]).reshape(9), elapsed_s=0.)
+        # Exercise the runtime dispatch (including the first device result) for
+        # each layout. Lowering a temporary executable leaves a cold first solve.
+        for rows in (0, 1, horizon):
+            if rows:
+                reference["motor_bounds"] = MotorBounds(
+                    np.zeros((rows, 4, 3, 3)), np.zeros((4, 3, 3)),
+                    np.zeros((4, 3)), np.zeros((rows, 4, 3)), np.ones((4, 3)),
+                )
+            self.compute_control(state, reference, np.ones((4, horizon)), mass=18.,
+                                 inertia=np.diag([.2, .5, .5]).reshape(9), elapsed_s=0.)
         self.warmup_s = time.perf_counter() - began
         self.reset()
         print(f"[go2_pympc] GPU={self.device.device_kind} device={self.device.id} "
+              f"batch_scorer={'cuda_sm86' if self._batch_score else 'xla'} "
               f"visible_gpus={len(devices)} samples={samples} "
               f"iterations={iterations} JIT warmup={self.warmup_s:.3f}s")
 
@@ -178,12 +216,18 @@ class JaxMppiSolver:
         layout, jp = self._input_layout, self._jnp
 
         def packed_optimize(packet, mean, key):
+            fields = (layout.unpack(packet) if packet.size == layout.parts[-1][0].stop
+                      else layout.unpack_compact(packet, self.horizon, jp))
             (x, reference, feet, contacts, loads, mass, inertia, inverse,
              use_mean, elapsed, hips, geometry, force_floor, landing_search,
-             motor_maps, motor_offsets, motor_limits) = layout.unpack(packet)
-            return optimize(x, reference, feet, contacts, loads, mass, inertia, inverse,
+             motor_maps, motor_offsets, motor_limits) = fields
+            solution, key, cost = optimize(x, reference, feet, contacts, loads, mass, inertia, inverse,
                             mean, use_mean.astype(jp.bool_), elapsed, key, hips, geometry,
                             force_floor, landing_search, motor_maps, motor_offsets, motor_limits)
+
+            valid_cost = jp.where(jp.all(jp.isfinite(solution)), cost, jp.inf)
+            feedback = jp.concatenate((solution[0].reshape(12), valid_cost.reshape(1)))
+            return solution, key, feedback
 
         return packed_optimize
 
@@ -219,7 +263,7 @@ class JaxMppiSolver:
             return project_support_motor_limits(jp, bounded, loads,
                                                  motor_maps, motor_offsets, motor_limits)
 
-        def derivative(x, force, feet, mass, inertia, inverse):
+        def derivative(x, linear, torque, inertia, inverse):
             r, p = x[6:8]
             w = x[9:12]
             sr, cr = jp.sin(r), jp.cos(r)
@@ -228,13 +272,11 @@ class JaxMppiSolver:
             cp = jp.maximum(jp.cos(p), .05)
             rate = jp.array([w[0] + jp.sin(p)/cp*(sr*w[1]+cr*w[2]),
                              cr*w[1]-sr*w[2], (sr*w[1]+cr*w[2])/cp])
-            torque = jp.sum(jp.cross(feet-x[:3], force), axis=0)
             angular = inverse @ (rotation(x[6:9]).T @ torque - jp.cross(w, inertia @ w))
-            linear = jp.sum(force, axis=0)/mass + jp.array([0., 0., -9.81])
             return jp.concatenate((x[3:6], linear, rate, angular))
 
         def score(x0, reference, feet, contacts, loads, mass, inertia, inverse, hips, geometry,
-                  force_floor, landing_search, motor_maps, motor_offsets, motor_limits, forces):
+                  force_floor, landing_search, motor_maps, motor_offsets, motor_limits, forces, *, unroll=1):
             def step(carry, values):
                 x, total = carry
                 force, foot, contact, load, maps, offsets, limits = values
@@ -246,8 +288,14 @@ class JaxMppiSolver:
                 # landing load. Score the force that actually reaches the
                 # Jacobian, for both translation and rotation.
                 applied = requested*load[:, None]
-                mid = x + .5*dt*derivative(x, applied, foot, mass, inertia, inverse)
-                x = x + dt*derivative(mid, applied, foot, mass, inertia, inverse)
+                resultant = jp.sum(applied, axis=0)
+                linear = resultant/mass + jp.array([0., 0., -9.81])
+                torque = jp.sum(jp.cross(foot-x[:3], applied), axis=0)
+                mid = x + .5*dt*derivative(x, linear, torque, inertia, inverse)
+                # The forces and feet stay fixed over this RK2 step. Translate
+                # their moment to the midpoint before rotating into its frame.
+                mid_torque = torque - jp.cross(mid[:3]-x[:3], resultant)
+                x = x + dt*derivative(mid, linear, mid_torque, inertia, inverse)
                 error = x-reference
                 error = error.at[6:9].set(angle_error(x[6:9], reference[6:9]))
                 # Horizontal tracking must not buy speed by launching or
@@ -270,10 +318,10 @@ class JaxMppiSolver:
                 return (x, total + dt*cost), None
             (_, total), _ = jax.lax.scan(
                 step, (x0, jp.float32(0.)),
-                (forces, feet, contacts, loads, motor_maps, motor_offsets, motor_limits))
+                (forces, feet, contacts, loads, motor_maps, motor_offsets, motor_limits), unroll=unroll)
             return total
 
-        batch_score = jax.vmap(score, in_axes=(None,)*15 + (0,))
+        batch_score = getattr(self, "_batch_score", None) or jax.vmap(score, in_axes=(None,)*15 + (0,))
 
         def initial_forces(x, reference, feet, contacts, loads, mass, inertia, force_floor,
                            motor_maps, motor_offsets, motor_limits):
@@ -309,8 +357,11 @@ class JaxMppiSolver:
             shifted = mean[lo]*(1.-fraction) + mean[hi]*fraction
             mean = jp.where(use_mean, .8*shifted + .2*seed, seed)
             mean = project(mean, contacts, loads, force_floor, motor_maps, motor_offsets, motor_limits)
-            def improve(_, carry):
-                mean, key = carry
+            scoring_inputs = (x, reference, feet, contacts, loads, mass, inertia, inverse,
+                              hips, geometry, force_floor, landing_search, motor_maps, motor_offsets, motor_limits)
+
+            def improve(carry, *, first):
+                mean, key, incumbent_cost, seed_cost, batch_scored = carry
                 key, noise_key = jax.random.split(key)
                 noise = jax.random.normal(noise_key, ((samples+1)//2, 3, 6), dtype=jp.float32)
                 # Paired perturbations reduce stochastic force/yaw bias.
@@ -326,9 +377,18 @@ class JaxMppiSolver:
                                      motor_maps, motor_offsets, motor_limits)
                 # Preserve both the incumbent and fresh feedback seed.
                 candidates = candidates.at[0].set(mean).at[1].set(seed)
-                costs = batch_score(x, reference, feet, contacts, loads, mass, inertia, inverse,
-                                    hips, geometry, force_floor, landing_search,
-                                    motor_maps, motor_offsets, motor_limits, candidates)
+                if first:
+                    costs = batch_score(*scoring_inputs, candidates)
+                else:
+                    # XLA needs a static batch width. Reserve one lane for the
+                    # weighted winner's first batched score. A cached winner
+                    # leaves that lane padded; selecting on device avoids a
+                    # host readback just to shrink a 4095-wide batch by one.
+                    check = jp.where(batch_scored, jp.zeros_like(mean), mean)
+                    pending = jp.concatenate((check[None], candidates[2:]))
+                    scored = batch_score(*scoring_inputs, pending)
+                    incumbent = jp.where(batch_scored, incumbent_cost, scored[0])
+                    costs = jp.concatenate((jp.stack((incumbent, seed_cost)), scored[1:]))
                 finite = jp.isfinite(costs)
                 best_index = jp.argmin(jp.where(finite, costs, jp.inf))
                 best = costs[best_index]
@@ -338,23 +398,25 @@ class JaxMppiSolver:
                                    motor_maps, motor_offsets, motor_limits)
                 # Keep an improving weighted update. Selecting a single lucky
                 # noisy rollout injects force/yaw jitter into the physical gait.
-                weighted_cost = score(x, reference, feet, contacts, loads, mass, inertia, inverse,
-                                      hips, geometry, force_floor, landing_search,
-                                      motor_maps, motor_offsets, motor_limits, weighted)
+                weighted_cost = score(*scoring_inputs, weighted, unroll=min(6, horizon))
                 # The fresh feedback seed is a deterministic candidate too.
                 # Do not discard it when averaging noisy trajectories makes
                 # a worse solution than that available recovery trajectory.
-                result = _select_mppi_update(jp, candidates, costs, weighted,
-                                             weighted_cost, best_index)
-                return result, key
-            mean, key = jax.lax.fori_loop(0, iterations, improve, (mean, key))
-            cost = score(x, reference, feet, contacts, loads, mass, inertia, inverse,
-                         hips, geometry, force_floor, landing_search,
-                         motor_maps, motor_offsets, motor_limits, mean)
-            return mean, key, cost
+                result, cost, weighted_won = _select_mppi_update(
+                    jp, candidates, costs, weighted, weighted_cost, best_index)
+                return result, key, cost, costs[1], ~weighted_won
+            initial = (mean, key, jp.float32(jp.inf), jp.float32(jp.inf), jp.bool_(False))
+            first = improve(initial, first=True)
+            result, key, cost, _, _ = jax.lax.fori_loop(
+                1, iterations, lambda _, carry: improve(carry, first=False), first)
+            return result, key, cost
         return optimize
 
     def compute_control(self, state, reference, contacts, *, mass, inertia, elapsed_s):
+        finish, _ = self.dispatch_control(state, reference, contacts, mass=mass, inertia=inertia, elapsed_s=elapsed_s)
+        return finish()
+
+    def dispatch_control(self, state, reference, contacts, *, mass, inertia, elapsed_s):
         fields = ("position", "linear_velocity", "orientation", "angular_velocity")
         origin = np.asarray(state["position"], dtype=float)
         x = np.concatenate([state[name] for name in fields])
@@ -366,7 +428,6 @@ class JaxMppiSolver:
         x, ref = x.astype(np.float32), ref.astype(np.float32)
         feet = (np.array([state[f"foot_{leg}"] for leg in LEGS])-origin).astype(np.float32)
         targets_world = np.array([reference[f"ref_foot_{leg}"][0] for leg in LEGS])
-        targets = (targets_world-origin).astype(np.float32)
         preview_world = np.array([reference.get(f"preview_foot_{leg}",
                                    reference[f"ref_foot_{leg}"])[0] for leg in LEGS])
         preview = (preview_world-origin).astype(np.float32)
@@ -381,35 +442,51 @@ class JaxMppiSolver:
         geometry = np.float32(hips is not None)
         hips = np.zeros((4, 3), dtype=np.float32) if hips is None else np.asarray(hips, dtype=np.float32)
         force_floor = np.float32(reference.get("support_force_floor_n", 0.))
-        landing_search = np.asarray(reference.get("landing_search", np.zeros(4)), dtype=np.float32)
-        motor_names = ('support_torque_maps', 'support_torque_offsets', 'support_torque_limits')
-        present = [name in reference for name in motor_names]
-        if any(present) and not all(present):
-            raise ValueError('support motor constraints require maps, offsets and limits together')
-        motor_maps = np.asarray(reference.get(motor_names[0], np.zeros((self.horizon, 4, 6, 3))), dtype=np.float32)
-        motor_offsets = np.asarray(reference.get(motor_names[1], np.zeros((self.horizon, 4, 6))), dtype=np.float32)
-        motor_limits = np.asarray(reference.get(motor_names[2], np.ones((self.horizon, 4, 6))), dtype=np.float32)
-        if (motor_maps.shape != (self.horizon, 4, 6, 3)
-                or motor_offsets.shape != (self.horizon, 4, 6)
-                or motor_limits.shape != (self.horizon, 4, 6)
-                or not all(np.isfinite(value).all() for value in (motor_maps, motor_offsets, motor_limits))
-                or np.any(motor_limits <= 0.)):
-            raise ValueError('support motor constraints must have finite horizon shapes and positive limits')
+        landing_search = (np.asarray(reference["landing_search"], dtype=np.float32)
+                          if "landing_search" in reference else np.zeros(4, dtype=np.float32))
         mean = self._mean
         fresh = mean is None or elapsed_s >= self.horizon*self.dt
         if mean is None:
             mean = self._zero_mean
         values = (x, ref, feet_horizon, contact, loads, np.float32(mass), inertia,
                   np.linalg.inv(inertia), np.bool_(not fresh), np.float32(elapsed_s),
-                  hips, geometry, force_floor, landing_search, motor_maps, motor_offsets, motor_limits)
-        packet = self._jax.device_put(self._input_layout.pack(values), self.device)
-        solution, key, cost = self._optimize(packet, mean, self._key)
-        # D2H is intentional: Genesis torque conversion is on CPU. Waiting
-        # here includes GPU execution/transfer in the caller's solve timing.
-        forces = np.asarray(solution)
-        cost_value = float(cost)
-        if not np.isfinite(forces).all() or not np.isfinite(cost_value):
-            raise RuntimeError("GPU MPC produced no finite force trajectory")
-        self._mean, self._key = solution, key
-        self.last_cost = cost_value
-        return forces[0].reshape(12), targets_world, np.zeros(24), 0
+                  hips, geometry, force_floor, landing_search)
+        motor_names = ('support_torque_maps', 'support_torque_offsets', 'support_torque_limits')
+        bounds = reference.get('motor_bounds')
+        if bounds is not None:
+            if any(name in reference for name in motor_names):
+                raise ValueError('compact and dense motor constraints are mutually exclusive')
+            host_packet = self._input_layout.pack_compact(values, bounds, self.horizon)
+        else:
+            present = [name in reference for name in motor_names]
+            if all(present):
+                motor_maps, motor_offsets, motor_limits = (
+                    np.asarray(reference[name], dtype=np.float32) for name in motor_names)
+            elif any(present):
+                raise ValueError('support motor constraints require maps, offsets and limits together')
+            else:
+                motor_maps = np.zeros((self.horizon, 4, 6, 3), dtype=np.float32)
+                motor_offsets = np.zeros((self.horizon, 4, 6), dtype=np.float32)
+                motor_limits = np.ones((self.horizon, 4, 6), dtype=np.float32)
+            if (motor_maps.shape != (self.horizon, 4, 6, 3)
+                    or motor_offsets.shape != (self.horizon, 4, 6)
+                    or motor_limits.shape != (self.horizon, 4, 6)
+                    or not all(np.isfinite(value).all() for value in (motor_maps, motor_offsets, motor_limits))
+                    or np.any(motor_limits <= 0.)):
+                raise ValueError('support motor constraints must have finite horizon shapes and positive limits')
+            host_packet = self._input_layout.pack((*values, motor_maps, motor_offsets, motor_limits))
+        packet = self._jax.device_put(host_packet, self.device)
+        solution, key, feedback = self._optimize(packet, mean, self._key)
+        # Transfer asynchronously; only an accepted prediction advances the RNG and warm start.
+        if hasattr(feedback, "copy_to_host_async"):
+            feedback.copy_to_host_async()
+
+        def finish():
+            result = np.asarray(feedback)
+            cost_value = float(result[12])
+            if not np.isfinite(cost_value):
+                raise NoFiniteTrajectory("GPU MPC produced no finite force trajectory")
+            self._mean, self._key = solution, key
+            self.last_cost = cost_value
+            return result[:12], targets_world, np.zeros(24), 0
+        return finish, getattr(feedback, "block_until_ready", None)

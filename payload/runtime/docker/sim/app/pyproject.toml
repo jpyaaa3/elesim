@@ -28,3 +28,6 @@ elesim-sim = "elesim_sim.main:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["elesim_sim*"]
+
+[tool.setuptools.package-data]
+"elesim_sim.robot.go2.mppi_cuda" = ["score_sm86.so"]
