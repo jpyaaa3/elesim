@@ -209,6 +209,7 @@ def _run() -> None:
         MockObjectCatalog(resolve_mock_object_catalog_root(_CONFIG_ROOT))
     )
     state = SimulationStateSource(bundle.mapping_config, mock_object_state=mock_object_state,
+                                  home_gait_enabled=bundle.go2_locomotion_config.home_gait_enabled,
                                   linear_velocity_enabled=bundle.sim_config.arm_control_mode in {"ideal", "position"})
     runtime_ready_event = threading.Event()
 

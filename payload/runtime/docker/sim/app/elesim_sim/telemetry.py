@@ -72,6 +72,7 @@ class RuntimeTelemetry:
         sim_wall_elapsed_s: Optional[float] = None,
         sim_realtime_factor: Optional[float] = None,
         sim_step_count: Optional[int] = None,
+        home_gait=None,
         go2_controller_fault: str = '',
         go2_locomotion_stage: str = 'unknown',
     ) -> tuple[np.ndarray, np.ndarray]:
@@ -104,6 +105,9 @@ class RuntimeTelemetry:
             "go2_controller_fault": str(go2_controller_fault)[:512],
             "go2_locomotion_stage": go2_locomotion_stage,
         }
+        if home_gait is not None:
+            payload['home_gait_status'] = dict(phase=home_gait.phase, outputs=home_gait.tick,
+                segment=home_gait.entry_segment or '', reason=home_gait.reason)
         self._add_clock(
             payload,
             sim_time_s=sim_time_s,

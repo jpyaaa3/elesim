@@ -307,6 +307,9 @@ def build_bundle_from_yaml(data: Mapping[str, Any], *, config_dir: str) -> AppCo
         components[component] = replace(getattr(defaults, component), **updates[component])
 
     locomotion = components["go2_locomotion_config"]
+    if locomotion.home_gait_enabled and (locomotion.flat_cts_policy_path or locomotion.mode != "pympc"
+            or locomotion.mirror_from_host or locomotion.mpc_solver_backend != "jax_mppi"):
+        raise ConfigValidationError("Home gait needs exclusive local PyMPC with JAX MPPI")
     if locomotion.flat_cts_policy_path and (locomotion.mode != "pympc" or locomotion.mirror_from_host
             or locomotion.mpc_solver_backend != "jax_mppi"):
         raise ConfigValidationError("flat CTS requires local PyMPC with JAX MPPI")

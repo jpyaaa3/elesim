@@ -875,6 +875,9 @@ class SimEndpoint:
             CAPABILITY_SIM_MOCK_HUG,
             'simulation.timed_arm.v1', 'simulation.timed_home.v1', 'simulation.timed_hug.v1',
         ]
+        if self.state.home_gait_enabled:
+            from elesim_protocol.messages import HOME_GAIT_CAPABILITY, HOME_DIAGONAL_CAPABILITY, HOME_LOCAL_BRAKE_CAPABILITY
+            capabilities.extend((HOME_GAIT_CAPABILITY, HOME_DIAGONAL_CAPABILITY, HOME_LOCAL_BRAKE_CAPABILITY))
         if self.state.linear_velocity_enabled:
             capabilities.append(LINEAR_VELOCITY_CAPABILITY)
         capabilities.append(CAPABILITY_ROBOT_STATE_MIRROR)

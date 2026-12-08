@@ -146,6 +146,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         qos="best-effort-motion-depth-1", authority="target owner motion lease",
         notes=(
             "validated MotionCommandRequest; estop remains local-safe; "
+            "simulation.home_gait.diagonal.v1 permits four signed diagonal primitives; simulation.home_gait.local_brake.v1 permits a fixed world XY brake circle for one translation; optional home_gait_segment identifies one authorized direction; optional home_gait requires simulation.home_gait.v1 on a mobile Sim base and arm hold; "
             "optional linear_velocity_m_s on an arm-only q target requires Sim capability "
             "arm.linear-velocity.v1 and is bounded to +/-0.005 m/s; "
             "start_hug requires simulation.timed_hug.v1; start_home requires simulation.timed_home.v1; additive timed_arm on target commands is Sim-only behind simulation.timed_arm.v1; "
@@ -176,7 +177,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
             "for RGB-D pairing; measurement_monotonic_s retains its existing freshness meaning; "
             "Sim go2_controller_fault is an additive 0..512 character locomotion fault string; "
             "empty clears it after explicit controller reset and grants no motion authority; "
-            "optional Sim go2_locomotion_stage is unknown/stand/to_ready/ready_hold/walk/to_stand/fault; "
+            "optional Sim home_gait_status reports phase/segment/actual motor outputs/reason; optional Sim go2_locomotion_stage is unknown/stand/to_ready/ready_hold/walk/to_stand/fault; "
             "stand reports completion of leg-reference leveling, not measured grasp readiness"
         ),
     ),

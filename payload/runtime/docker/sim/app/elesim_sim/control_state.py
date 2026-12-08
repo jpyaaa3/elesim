@@ -10,9 +10,22 @@ from numbers import Real
 from typing import Any, Mapping, Optional
 
 import numpy as np
+from elesim_protocol.messages import diagonal_direction
 from elesim_protocol.hug_linear import TRAVEL_BUDGET_M
 
 from elesim_protocol import MotionCommandRequest, SimMappingConfig, SimQ, default_start_sim_q
+
+
+def _manual_home_gait(vx: float, vy: float, wz: float) -> str | None:
+    if wz:
+        if vx or vy or not math.isclose(abs(wz), .8, abs_tol=1e-6):
+            return None
+        return "ccw" if wz > 0 else "cw"
+    if not vx and math.isclose(abs(vy), .35, abs_tol=1e-6):
+        return "left" if vy > 0 else "right"
+    if not vy and math.isclose(abs(vx), .8, abs_tol=1e-6):
+        return "forward" if vx>0 else "backward"
+    return diagonal_direction(vx, vy)
 
 
 def _vector(raw: object, length: int, *, name: str) -> tuple[float, ...]:
@@ -38,12 +51,18 @@ class SimulationStateSource:
         *,
         clock=time.monotonic,
         mock_object_state: Any = None,
+        home_gait_enabled: bool = False,
         linear_velocity_enabled: bool = False,
     ) -> None:
         self.mapping = mapping
         self.clock = clock
         self._lock = threading.RLock()
         self._q = default_start_sim_q(mapping)
+        self.home_gait_enabled = home_gait_enabled
+        self._gait_segment = None
+        self._gait_brake_circle = None
+        self._gait_sequence = 0
+        self._gait_deadline = 0.0
         self.linear_velocity_enabled = linear_velocity_enabled
         self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
         self._linear_velocity_deadline = 0.0
@@ -51,6 +70,7 @@ class SimulationStateSource:
         self._ik_direction: Optional[np.ndarray] = None
         self._claw_closed = False
         self._go2_velocity = (0.0, 0.0, 0.0)
+        self._home_gait = None
         self._go2_base_pos: Optional[tuple[float, float, float]] = None
         self._go2_base_rpy: Optional[tuple[float, float, float]] = None
         self._go2_leg_q: Optional[tuple[float, ...]] = None
@@ -102,6 +122,7 @@ class SimulationStateSource:
                 # the reset sequence, so the first post-reset MPC step starts
                 # with neutral locomotion input.
                 self._go2_velocity = (0.0, 0.0, 0.0)
+                self._home_gait = None
                 self._sim_reset_seq += 1
                 self._last_update_at = self.clock()
             return "sim_reset"
@@ -115,6 +136,7 @@ class SimulationStateSource:
                 self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
                 self._torque_enabled = False
                 self._go2_velocity = (0.0, 0.0, 0.0)
+                self._home_gait = None
             return command
         raise ValueError("unsupported_command")
 
@@ -166,6 +188,23 @@ class SimulationStateSource:
                 self._linear_velocity_deadline = self.clock() + 0.5
             if parsed.go2_velocity is not None:
                 self._go2_velocity = tuple(parsed.go2_velocity)
+                self._gait_brake_circle = tuple(body["home_gait_brake_circle"]) if "home_gait_brake_circle" in body else None
+                previous_segment = self._gait_segment
+                self._home_gait = body.get("home_gait") if self.home_gait_enabled and self._torque_enabled else None
+                self._gait_segment = body.get("home_gait_segment")
+                if self.home_gait_enabled and self._torque_enabled and body.get("source") == "go2_teleop":
+                    direction = _manual_home_gait(*self._go2_velocity)
+                    if direction or (previous_segment or "").startswith("teleop-"):
+                        self._home_gait = direction or "brake"
+                        self._gait_segment = "teleop-" + self._home_gait
+                if (self.home_gait_enabled and self._torque_enabled and
+                        body.get("source") in ("teleop-shift_left","teleop-shift_right",
+                                               "teleop-shift_forward","teleop-shift_backward")
+                        and self._go2_velocity == (0.,0.,0.)):
+                    self._gait_segment = body["source"]
+                    self._home_gait = self._gait_segment.removeprefix("teleop-")
+                self._gait_sequence += 1
+                self._gait_deadline = self.clock() + .5
             if "target" in vectors:
                 self._ik_target = vectors["target"]
             if "target_dir" in vectors:
@@ -190,6 +229,7 @@ class SimulationStateSource:
             self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
             self._robot_mirror_active = False
             self._go2_velocity = (0.0, 0.0, 0.0)
+            self._home_gait = None
             if (
                 self._mock_object_state is not None
                 and self._mock_object_state.state == "executing"
@@ -426,6 +466,7 @@ class SimulationStateSource:
             self._cancel_timed("scene_rebuild", invalidate_completed=True)
             self._hold_evaluation = None
             self._go2_velocity = (0.0, 0.0, 0.0)
+            self._home_gait = None
             if not self._robot_mirror_active:
                 self._q = q
             self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
@@ -446,6 +487,19 @@ class SimulationStateSource:
         """Report the virtual actuator state applied by this Sim process."""
         with self._lock:
             return {'torque_enabled':self._torque_enabled, 'claw_closed':self._claw_closed}
+
+    def gait_motion(self):
+        with self._lock:
+            # Key release is a single neutral command. It may finish the local
+            # bounded landing while the motion lease remains valid. Revocation,
+            # torque-off and scene reset independently clear _home_gait.
+            teleop_stop = (self._home_gait == "brake" and self._gait_segment == "teleop-brake"
+                           and self._go2_velocity == (0., 0., 0.))
+            if self._home_gait is not None and not teleop_stop and self.clock() >= self._gait_deadline:
+                return (0., 0., 0.), None, self._gait_sequence, None, None
+            return (self._go2_velocity, self._home_gait, self._gait_sequence,
+                    self._gait_segment if self._home_gait else None,
+                    self._gait_brake_circle if self._home_gait else None)
 
     def go2_vel(self) -> tuple[float, float, float]:
         with self._lock:
@@ -490,6 +544,7 @@ class SimulationStateSource:
             self._robot_mirror_active = True
             self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
             self._go2_velocity = (0.0, 0.0, 0.0)
+            self._home_gait = None
             if claw_closed is not None:
                 self._claw_closed = claw_closed
             self._go2_base_pos = optional["go2_base_pos"]

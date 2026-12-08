@@ -863,6 +863,17 @@ class PyMpcGenesisController:
         self._ready_until = 0.0
         self._set_ready_actuation()
 
+    def adopt_external_stand(self, loaded_target):
+        """Continue the certified four-foot hold with its existing PD gains and preload."""
+        self._bridge.reset()
+        self._standing_q = np.asarray(loaded_target, dtype=float).copy()
+        self._pose_transition.begin(self._standing_q, self._standing_q)
+        self._pose_stage = "stand"
+        self._active = self._torque_mode_active = False
+        self._stance_hold = self._stance_hold_sample = self._stand_trim_anchor = None
+        self._stance_hold_enabled = True
+        self._command_shaper.reset()
+
     def resume_from_external_gait(self):
         """Land from live encoders without modifying the simulated physical state."""
         self._torque_mode_active = False

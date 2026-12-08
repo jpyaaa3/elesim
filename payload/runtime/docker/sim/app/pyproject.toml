@@ -30,4 +30,5 @@ where = ["."]
 include = ["elesim_sim*"]
 
 [tool.setuptools.package-data]
+"elesim_sim.robot.go2.home_gait" = ["*.npz", "pivot.pt", "diagonal_cts.pt", "planted.pt"]
 "elesim_sim.robot.go2.mppi_cuda" = ["score_sm86.so"]

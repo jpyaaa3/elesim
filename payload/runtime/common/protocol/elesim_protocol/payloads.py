@@ -366,6 +366,28 @@ class MotionCommandRequest:
         if "go2_vel" in raw:
             values = _vector(raw["go2_vel"], 3, name="go2_vel")
             velocity = (values[0], values[1], values[2])
+        if "home_gait_brake_circle" in raw:
+            from .messages import DIAGONAL_VELOCITIES
+            circle = _vector(raw["home_gait_brake_circle"], 3, name="world XY brake circle")
+            if (circle[2] <= 0 or "home_gait_segment" not in raw
+                    or raw.get("home_gait") not in ("left", "right", *DIAGONAL_VELOCITIES)):
+                raise ProtocolError("brake circle requires a positive radius and a named translation")
+        if "home_gait_segment" in raw:
+            _identifier(raw["home_gait_segment"], name="home gait segment")
+            if "home_gait" not in raw:
+                raise ProtocolError("home gait segment requires gait request")
+        if "home_gait" in raw:
+            from .messages import DIAGONAL_VELOCITIES, diagonal_direction
+            if (command != "target" or velocity is None or q is None
+                    or raw.get("source") != "mobile_manipulation"
+                    or raw["home_gait"] not in ("left", "right", "cw", "ccw", "brake", *DIAGONAL_VELOCITIES)
+                    or "timed_arm" in raw or "mock_hug" in raw):
+                raise ProtocolError("home_gait requires a mobile base target and arm hold")
+            direction = {"left": (1, 1), "right": (1, -1), "ccw": (2, 1), "cw": (2, -1)}.get(raw["home_gait"])
+            if raw["home_gait"] in DIAGONAL_VELOCITIES and diagonal_direction(*velocity[:2]) != raw["home_gait"]:
+                raise ProtocolError("diagonal must agree with both translation axes")
+            if direction and velocity[direction[0]] * direction[1] <= 0:
+                raise ProtocolError("home_gait direction must agree with the base command")
         if command == "go2_velocity":
             values = _vector(
                 (raw.get("vx"), raw.get("vy"), raw.get("wz")),
@@ -407,6 +429,13 @@ class TelemetryPayload:
     @classmethod
     def from_payload(cls, payload: object) -> "TelemetryPayload":
         raw = _object(payload, context="telemetry")
+        if 'home_gait_status' in raw:
+            status = _object(raw['home_gait_status'], context='home gait status')
+            if status.get('phase') not in ('idle','entry','travel','brake','landing','mpc'):
+                raise ProtocolError('invalid home gait phase')
+            _integer(status.get('outputs'), name='home gait outputs', minimum=0, maximum=2**31-1)
+            _text(status.get('segment'), name='home gait segment', maximum=128, allow_empty=True)
+            _text(status.get('reason'), name='home gait reason', maximum=512, allow_empty=True)
         if 'go2_controller_fault' in raw:
             _text(raw['go2_controller_fault'], name='go2_controller_fault', maximum=512, allow_empty=True)
         if 'go2_locomotion_stage' in raw:

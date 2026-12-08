@@ -234,6 +234,7 @@ def _send_go2_velocity(
     vy: float,
     wz: float,
     force: bool = False,
+    shift: str | None = None,
 ) -> bool:
     """Send teleop at a bounded cadence instead of once per ImGui frame.
 
@@ -256,6 +257,7 @@ def _send_go2_velocity(
         vx=float(vx),
         vy=float(vy),
         wz=float(wz),
+        **({"shift":shift} if shift else {}),
     )
     panel._go2_last_command_at = now
     return True
@@ -393,6 +395,11 @@ def _draw_teleop_pad(panel, width: float) -> bool:
     if active:
         # Send the first command of a new deadman interval immediately even
         # if the one-shot stop was emitted on the previous frame.
+        shift = None
+        if _key_down(panel, glfw.KEY_LEFT_CONTROL) or _key_down(panel, glfw.KEY_RIGHT_CONTROL):
+            if bool(vx) != bool(vy) and not wz:
+                shift = ("forward" if vx>0 else "backward") if vx else ("left" if vy>0 else "right")
+            vx = vy = wz = 0.
         first_active = bool(getattr(panel, "_go2_stop_sent", False))
         _send_go2_velocity(
             panel,
@@ -400,6 +407,7 @@ def _draw_teleop_pad(panel, width: float) -> bool:
             vy=float(vy),
             wz=float(wz),
             force=first_active,
+            **({"shift":shift} if shift else {}),
         )
         panel._go2_was_active = True
         panel._go2_stop_sent = False
@@ -445,5 +453,6 @@ def draw_go2_panel(panel) -> None:
         imgui.text_wrapped(fault)
         imgui.text_disabled('Reset simulation before retrying locomotion.')
     _draw_teleop_pad(panel, width)
+    imgui.text_disabled("Hold Ctrl + W/A/S/D for a fixed body shift.")
 
     _draw_posture(panel, width)

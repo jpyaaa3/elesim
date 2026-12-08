@@ -1228,3 +1228,5 @@ and meshing after it has enough fused views for handoff. Mobile grasp
 planning receives the observed fit and the local map. Flat-floor mode uses
 floor support inside the map window and preserves source-fenced RGB-D obstacles.
 Measured-floor mode can request a floor observation for missing coverage.
+
+Sim Home 평지 수동 실행기는 연구 산출물에서 이식한 전후진·횡보·피봇·대각 보행 및 고정발 변위 정책을 소유한다. Pilot은 UI의 고정발 요청을 영속도가 붙은 방향 요청으로 전달한다. Sim이 실측 자세와 접촉으로 진입·제동·Stand 인계를 판단한다.

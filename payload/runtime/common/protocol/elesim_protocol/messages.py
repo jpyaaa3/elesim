@@ -256,6 +256,20 @@ ENDPOINT_ROLES = frozenset({"pilot", "robot", "sim", "ui"})
 
 CAPABILITY_OPERATOR_CONTROL = "operator_control"
 CAPABILITY_MOTION_ARM = "motion.arm"
+HOME_LOCAL_BRAKE_CAPABILITY = "simulation.home_gait.local_brake.v1"
+HOME_DIAGONAL_CAPABILITY = "simulation.home_gait.diagonal.v1"
+DIAGONAL_VELOCITIES = {
+    "forward_left": (.8, .35), "forward_right": (.8, -.35),
+    "backward_left": (-.8, .35), "backward_right": (-.8, -.35),
+}
+
+
+def diagonal_direction(vx, vy):
+    return next((name for name, (x, y) in DIAGONAL_VELOCITIES.items()
+                 if vx*x > 0 and vy*y > 0), None)
+
+
+HOME_GAIT_CAPABILITY = "simulation.home_gait.v1"
 CAPABILITY_MOTION_GO2 = "motion.go2"
 CAPABILITY_SIM_MOCK_HUG = "simulation.mock_hug.v1"
 CAPABILITY_SIM_SCENE_REBUILD = "simulation.scene-rebuild.v1"

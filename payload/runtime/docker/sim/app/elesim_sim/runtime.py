@@ -458,6 +458,8 @@ class Go2Locomotion:
         self._posture_hold: str = ""
         self._posture_transition: Optional[_Go2PostureTransition] = None
         self._obstacles_avoid_enabled: bool = False
+        self._home_gait = None
+        self._gait_moving = False
         self._flat_cts = None
         self._control_dt = dt
         self._configured_flat_cts = bool(getattr(config, "flat_cts_policy_path", ""))
@@ -559,8 +561,9 @@ class Go2Locomotion:
         self._flat_cts.enabled = bool(allowed)
 
     def rebind_entity(self, entity, arm_entity) -> None:
-        if self._flat_cts is not None:
-            self._flat_cts.clear()
+        cts = self._flat_cts
+        gait = getattr(self, '_home_gait', None)
+        was_external = bool((cts and (cts.active or cts.landing)) or (gait and gait.phase in ('entry','travel','brake','landing')))
         from elesim_sim.robot.go2.mpc.rebind import rebind_controller
 
         kin = Go2KinematicsModel.from_entity(entity)
@@ -571,9 +574,15 @@ class Go2Locomotion:
             rebind_controller(self._controller, entity, arm_entity)
             if cts is not None:
                 cts.clear()
-                if was_external:
-                    self._controller.resume_from_external_gait()
+                cts.enabled = self._configured_flat_cts
+            if was_external:
+                self._controller.resume_from_external_gait()
+                if cts:
                     cts.landing = True
+            if gait:
+                gait.rebind(entity)
+                if was_external:
+                    gait.phase = 'landing'
         elif self._mirror:
             self._last_mirror_pos = self._last_mirror_rpy = self._last_mirror_leg_q = None
         self._camera_root_pos = self._read_entity_pos()
@@ -678,6 +687,8 @@ class Go2Locomotion:
             self._controller.set_command(Go2Command())
 
     def _reset_controller_for_posture(self) -> None:
+        if getattr(self, '_home_gait', None):
+            self._home_gait.clear()
         if getattr(self, '_flat_cts', None) is not None:
             self._flat_cts.clear()
         self._zero_controller_command()
@@ -803,6 +814,7 @@ class Go2Locomotion:
     def enable_robot_mirror(self) -> None:
         if self._mirror:
             return
+        self._home_gait = None
         self._mirror = True
         self._last_mirror_pos = None
         self._last_mirror_rpy = None
@@ -883,6 +895,9 @@ class Go2Locomotion:
 
     @property
     def locomotion_stage(self) -> str:
+        gait = getattr(self, '_home_gait', None)
+        if gait and gait.active:
+            return 'walk' if gait.phase == 'travel' else 'to_stand'
         if getattr(self, '_flat_cts', None) is not None and self._flat_cts.active:
             return 'walk'
         return str(getattr(self._controller, 'locomotion_stage', 'unknown'))
@@ -900,7 +915,8 @@ class Go2Locomotion:
     def refresh_camera_feedback(self, position, quat_wxyz) -> None:
         """Reuse bounded telemetry readbacks while MPC kinematics are idle."""
         cts = getattr(self, "_flat_cts", None)
-        if not (cts and cts.active) and getattr(self._controller, "_torque_mode_active", True):
+        gait = getattr(self, "_home_gait", None)
+        if not (gait and gait.active or cts and cts.active) and getattr(self._controller, "_torque_mode_active", True):
             return
         self._camera_root_pos = np.asarray(position, dtype=float).reshape(3).copy()
         self._camera_root_quat = self._normalized_quat(np.asarray(quat_wxyz, dtype=float))
@@ -914,7 +930,8 @@ class Go2Locomotion:
             for name, value in zip(GO2_LEG_JOINTS, self._camera_leg_q)
         }
         cts = getattr(self, "_flat_cts", None)
-        controller = None if cts and cts.active else self._controller
+        gait = getattr(self, "_home_gait", None)
+        controller = None if (gait and gait.active or cts and cts.active) else self._controller
         bridge = getattr(controller, "_bridge", None)
         pin_q = getattr(bridge, "last_q", None)
         if pin_q is not None and getattr(controller, "_torque_mode_active", True):
@@ -956,6 +973,8 @@ class Go2Locomotion:
         )
 
     def reset_locomotion(self) -> None:
+        if getattr(self, '_home_gait', None):
+            self._home_gait.clear()
         if getattr(self, '_flat_cts', None) is not None:
             self._flat_cts.clear()
             self.allow_flat_travel(self._configured_flat_cts)
@@ -977,6 +996,15 @@ class Go2Locomotion:
         if self._mirror or self._controller is None:
             return
         moving = max(abs(float(vx)), abs(float(vy)), abs(float(wz))) > 1e-6
+        from .robot.go2.home_gait.controller import DIRECTION
+        gait = getattr(self, '_home_gait', None)
+        if gait and (gait.phase in ('entry','travel','brake','landing') or (
+                gait.phase=='idle' and gait.request in DIRECTION
+                and self._gait_arm_home and self._controller.locomotion_stage=='stand'
+                and not self._posture_hold and self._posture_transition is None)):
+            self._gait_moving = moving
+            self._controller.set_command(Go2Command())
+            return
         if (self._posture_hold or self._posture_transition is not None) and moving:
             self.reset_locomotion()
         if self._posture_transition is not None:
@@ -984,6 +1012,7 @@ class Go2Locomotion:
             return
         if getattr(self, '_flat_cts', None) is not None:
             self._flat_cts.command = np.array([vx, vy, wz], dtype=float)
+        self._gait_moving = moving
         self._controller.set_command(Go2Command(vx=float(vx), vy=float(vy), yaw_rate=float(wz)))
 
     def step(self) -> None:
@@ -997,6 +1026,9 @@ class Go2Locomotion:
         if self._controller is not None and hasattr(self._controller, "set_arm_q"):
             self._controller.set_arm_q(self._arm_q)
         if self._controller is not None:
+            gait = getattr(self, '_home_gait', None)
+            if gait and gait.drive(self._controller, self._gait_arm_home, self._gait_moving):
+                return
             cts = getattr(self, '_flat_cts', None)
             if cts is not None and cts.drive(self._entity, self._leg_dof_idxs, self._controller):
                 return
@@ -1004,6 +1036,9 @@ class Go2Locomotion:
 
     def capture_physics_contacts(self) -> None:
         if not self._mirror and self._controller is not None:
+            gait = getattr(self, '_home_gait', None)
+            if gait and (gait.phase == 'entry' or gait.active):
+                gait.capture_loads()
             capture = getattr(self._controller, 'capture_physics_contacts', None)
             if callable(capture):
                 capture()
@@ -3674,6 +3709,18 @@ class RuntimePrep:
                 timing_sink=a.sim_scene.observe_go2_timing,
             )
             print(f"[runtime] GO2 controller initialized in {time.perf_counter() - t_controller:.2f}s", flush=True)
+            if a.go2_locomotion_config.home_gait_enabled:
+                from hashlib import sha256
+                from elesim_sim.robot.go2.home_gait.controller import HomeGait
+                # Only the measured 4.5 kg ZED Mini assembly and timing have transfer data.
+                if (floor_ent is not None and abs(a.params.dt-.01)<1e-9 and a.params.substeps==4
+                        and np.allclose(gravity,(0.,0.,-9.81),atol=.01,rtol=0)
+                        and sha256(Path(urdf_path).read_bytes()).hexdigest() ==
+                        'a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157'):
+                    go2 = a.sim_scene.go2
+                    go2._home_gait = HomeGait(go2_entity, floor_ent, go2._leg_dof_idxs)
+                    go2._gait_arm_home = False
+                    print('[home-gait] scene ready', flush=True)
             if go2_mirror:
                 print("[runtime] GO2 mirror_from_host=true: merged robot follows host go2_base_* (MPC off)")
 
@@ -4323,7 +4370,17 @@ class SimRuntime:
                             leg_q = a.state_source.go2_leg_q()
                             a.sim_scene.go2.apply_mirror_pose(base_pos, base_rpy, leg_q=leg_q)
                     elif not posture_applied:
-                        go2_vel = a.state_source.go2_vel() if a.state_source is not None else (0.0, 0.0, 0.0)
+                        gait = getattr(a.sim_scene.go2, '_home_gait', None)
+                        if gait and a.state_source is not None:
+                            go2_vel, request, sequence, segment, brake_circle = a.state_source.gait_motion()
+                            gait.receive(request, sequence, segment, brake_circle)
+                            if gait.active or request not in (None, 'brake'):
+                                q = a.sim_scene.mover.measured_4dof_q()
+                                a.sim_scene.go2._gait_arm_home = bool(np.all(np.abs(np.array(
+                                    [q.linear_m,q.roll_rad,q.theta1_rad,q.theta2_rad]) -
+                                    [-.12,0,-np.deg2rad(34),np.deg2rad(34)]) <= [.001,.015,.015,.015]))
+                        else:
+                            go2_vel = a.state_source.go2_vel() if a.state_source is not None else (0.,0.,0.)
                         a.sim_scene.go2.set_planar_velocity(
                             float(go2_vel[0]),
                             float(go2_vel[1]),
@@ -4427,6 +4484,7 @@ class SimRuntime:
                             sim_wall_elapsed_s=sim_wall_elapsed_s,
                             sim_realtime_factor=sim_realtime_factor,
                             sim_step_count=sim_step_count,
+                            home_gait=getattr(a.sim_scene.go2, '_home_gait', None),
                             go2_controller_fault=getattr(a.sim_scene.go2, 'fault_reason', ''),
                             go2_locomotion_stage=getattr(a.sim_scene.go2, 'locomotion_stage', 'unknown'),
                         )

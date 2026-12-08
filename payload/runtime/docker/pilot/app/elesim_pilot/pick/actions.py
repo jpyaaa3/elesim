@@ -2230,12 +2230,17 @@ class ControlService(_MotionFeedbackActions):
             if self.client is not None:
                 self.client.send_claw_command(claw_closed=bool(closed), source="target")
 
-    def send_go2_velocity(self, *, vx: float, vy: float, wz: float) -> None:
+    def send_go2_velocity(self, *, vx: float, vy: float, wz: float, teleop: bool = False, shift: str | None = None) -> None:
         with self._sim_reset_lock:
             if self._sim_reset_in_progress.is_set():
                 return
             if self.client is not None:
-                self.client.send_go2_velocity(vx=float(vx), vy=float(vy), wz=float(wz), source="target")
+                source = "go2_teleop" if teleop else "target"
+                if shift is not None:
+                    if not teleop or shift not in ("left","right","forward","backward") or any((vx,vy,wz)):
+                        raise ValueError("planted shift requires a stationary manual target")
+                    source = "teleop-shift_" + shift
+                self.client.send_go2_velocity(vx=float(vx), vy=float(vy), wz=float(wz), source=source)
 
     @property
     def sim_reset_in_progress(self) -> bool:

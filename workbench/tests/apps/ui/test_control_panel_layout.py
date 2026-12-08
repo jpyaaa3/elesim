@@ -180,3 +180,27 @@ def test_mock_object_panel_keeps_spawn_authority_separate_from_hug_motion() -> N
         position=[.5,0.,.4],euler_deg=[0.,0.,0.]))]
     assert [request[0][1:] for request in cache.requests] == [
         ('compute_mock_hug',),('execute_mock_hug','solution-a')]
+
+
+@pytest.mark.parametrize("keys,expected", [
+    (("KEY_W","KEY_D"), dict(vx=.15,vy=-.1,wz=0.)),
+    (("KEY_LEFT_SHIFT","KEY_W"), dict(vx=.15,vy=0.,wz=0.)),
+    (("KEY_RIGHT_SHIFT","KEY_S"), dict(vx=-.15,vy=0.,wz=0.)),
+    *(((modifier,key),dict(vx=0.,vy=0.,wz=0.,shift=direction))
+      for modifier in ("KEY_LEFT_CONTROL","KEY_RIGHT_CONTROL")
+      for key,direction in (("KEY_W","forward"),("KEY_S","backward"),("KEY_A","left"),("KEY_D","right"))),
+])
+def test_keyboard_walk_and_fixed_displacement_commands(monkeypatch,keys,expected):
+    from elesim_ui.panels import go2
+    sent = []
+    panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_teleop_vy_mps=.1,
+                            _go2_was_active=False, _go2_stop_sent=True,
+                            service=SimpleNamespace(send_go2_velocity=lambda **v:sent.append(v)))
+    monkeypatch.setattr(go2, '_key_down',lambda _,key:key in {getattr(go2.glfw,k) for k in keys})
+    monkeypatch.setattr(go2, '_shape_button',lambda *args,force_active:(False,force_active))
+    monkeypatch.setattr(go2, '_center_next_item',lambda *_:None)
+    monkeypatch.setattr(go2, '_style_spacing_x',lambda:2.)
+    for name in ('begin_group','end_group','dummy','same_line'):
+        monkeypatch.setattr(go2.imgui,name,lambda *args:None)
+    assert go2._draw_teleop_pad(panel,280.)
+    assert sent == [expected]

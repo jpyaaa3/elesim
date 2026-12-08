@@ -418,3 +418,14 @@ values further restrict Sim. Robot and Sim have separate installation configs.
 정지·저속·횡이동·회전은 MPC가 수행한다. 이 설정은 운용자가 평지를 지정하는
 것이며 지형 분류기는 포함하지 않는다. 장면 재결합 시 평지 허가는 해제된다.
 비교 가중치와 원본은 [PPO 인수인계](go2-flat-ppo-handoff.md)를 참조한다.
+
+`robot.go2.locomotion.general.home_gait_enabled`의 기본값은 `false`다.
+`true`이면 로컬 PyMPC/JAX MPPI 기반 Sim에서 D100 파지 주차 중 관측된
+평지 회랑에 Home 횡보(±0.35 m/s), 피봇(±0.8 rad/s), 대각 보행을 허용한다.
+수동 조작에서는 W/S와 A/D를 한 개씩 함께 누르면 몸체 기준 전후 ±0.8 m/s,
+좌우 ±0.35 m/s의 고정 대각 정책을 요청한다. 이때 수동 속도 설정은 MPC 인계 속도에
+적용된다. 키를 놓으면 제동한다. 자동 주차는 대각 구간과 남은 MPC 접근 구간을
+모두 검사하고, 명령 유효시간 0.5초에 해당하는 이동량과 제동·미세주차 여유를 확보한다.
+4.5 kg ZED Mini 물리 모델과 10 ms/4서브스텝 조건을 검사한다.
+별도 flat CTS 전진 드라이버와는 동시에 설정할 수 없다. Pilot이 요청한
+방향과 실제 정책 진입은 별개이며, Sim은 네 발 접지와 실측 자세를 검사한다.

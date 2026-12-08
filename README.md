@@ -97,6 +97,10 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 
 <br>
 
+### Sim-only Go2 keyboard control (4.5 kg, Home, flat floor)
+
+W/S selects forward/backward walking, A/D sidesteps, Q/E pivots, and W/S with A/D walks diagonally. Walking while turning uses MPC. Hold Ctrl with a single W/S/A/D key to command a fixed body shift (forward 10 mm, backward 25 mm, left/right 25 mm). Holding it maintains that offset. Release to return to Stand.
+
 ## 3. Documents
 
 [Setup](docs/setup.md)  

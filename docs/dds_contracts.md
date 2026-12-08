@@ -11,6 +11,12 @@ registry다. 새 메시지·field·QoS는 구현보다 먼저 protocol/schema �
 DDS wire major 6, registry, QoS와 motion authority에는 변경이 없다.
 파일 경계는 [`model_integration.md`](model_integration.md)를 참조한다.
 
+자동 평지 병진용 선택 필드 `home_gait_brake_circle`은 protocol 6에서
+`simulation.home_gait.local_brake.v1`을 광고한 Sim에만 보낸다. 값은
+[구간 승인 시 월드 x(m), y(m), 제동 개시 반경(m)]이다. Pilot은 같은
+segment의 갱신마다 같은 값을 보낸다. Sim은 진입 시 경계를 고정하고
+물리 틱에서 몸체 중심 이탈을 검사한다. 기존 명령 만료와 권한 검사는 독립적이다.
+
 ## 1. Carrier와 identity
 
 control/signaling은 bounded `PeerEnvelope` DDS carrier를 사용한다.
@@ -541,3 +547,24 @@ after success. An old success cannot finish a later tick or another execution.
 Wrong-face contact resets the hold window; actual camera/body/self collisions,
 penetration or joint-bound/spread faults remain episode failures. These checks
 share pure numerical definitions with the research task.
+
+기존 v6 `motion_command`의 선택 필드 `home_gait`는 Sim의
+`simulation.home_gait.v1` capability를 확인한 Pilot만 보낸다. 모바일
+워크플로의 lease-bound `target`에 `q`, `go2_vel`과 함께 실으며 값은
+`left/right/cw/ccw/brake` 중 하나다. `go2_vel`은 MPC가 인수하면 쓸
+원래 명령이다. 추가 capability `simulation.home_gait.diagonal.v1`를 광고한 Sim은
+`forward_left/forward_right/backward_left/backward_right`도 받는다. 두 이동축의
+부호는 원래 명령과 일치해야 한다. UI 수동 속도 입력에는 Pilot이 기존 `source`
+필드에 `go2_teleop`를 기록한다. Sim은 해당 입력에서만 두 축 조합을 수동 대각
+요청으로 해석한다. 이동 명령은 0.5초 후 만료된다. 수동 대각 조작에서 키를
+놓아 속도 세 축이 모두 0이 되면 Sim이 이미 진행 중인 구간의 로컬 제동을
+완료한다. 이 정지 요청은 한 번만 보내며, 제동은 Stand 실측 또는 기존 제동
+제한시간에 끝난다. 리스 회수·비상정지·토크 해제·미러 전환은 제동 중에도 우선한다. DDS 타입·QoS·리스 소유자는 기존과 같다.
+
+v6 선택 필드 `home_gait_segment`는 같은 방향의 구간을 갱신하는 동안 유지한다.
+Sim의 `home_gait_status` 텔레메트리는 현재 요청 구간(segment), 상태(phase),
+정책이 실제 발행한 관절 명령 수(outputs), 최근 인계 사유(reason)를 보낸다.
+Pilot은 기능 광고와 실제 실행기 상태를 확인한 뒤 구간을 승인한다. 기존
+위치·속도 목표의 수명과 DDS QoS는 그대로다.
+
+수동 Sim 고정발 이동은 기존 target의 source에 teleop-shift_forward, teleop-shift_backward, teleop-shift_left 또는 teleop-shift_right를 쓰고 go2_vel 세 성분을 모두 0으로 보낸다. 새 속도 단위나 와이어 필드는 추가하지 않는다. 기존 수신기에는 정지 명령이며 로봇에 보행 속도를 전달하지 않는다. 이동 권한과 입력 만료는 기존 계약을 따른다.

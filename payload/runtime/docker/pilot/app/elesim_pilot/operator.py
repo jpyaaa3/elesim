@@ -47,6 +47,8 @@ class OperatorDispatcher:
                 result = self._view_snapshot()
             elif operation == "service_call" and name in SERVICE_CALLS:
                 self._reject_during_sim_reset(name)
+                if name == "send_go2_velocity":
+                    kwargs["teleop"] = True
                 result = getattr(self.service, name)(*args, **kwargs)
             elif operation == "state_call" and name in STATE_CALLS:
                 self._reject_during_sim_reset(name)
