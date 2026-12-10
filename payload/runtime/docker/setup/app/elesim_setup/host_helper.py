@@ -489,12 +489,12 @@ def _validate_command(
             raise HostHelperError("scoped lifecycle system does not match this manager")
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", system):
             raise HostHelperError("scoped lifecycle system is invalid")
-        if action not in {"up", "down", "status", "logs"}:
+        if action not in {"up", "down", "status", "logs", "cleanup-images"}:
             raise HostHelperError("scoped lifecycle action is invalid")
         remainder = tuple(argv[3:])
         if action == "up":
-            if remainder not in {(), ("--no-build",), ("--preflight",)}:
-                raise HostHelperError("scoped up accepts only --no-build or --preflight")
+            if remainder not in {(), ("--no-build",), ("--preflight",), ("--defer-image-cleanup",)}:
+                raise HostHelperError("invalid scoped up option")
         elif remainder:
             raise HostHelperError("scoped lifecycle command has unsupported options")
         return

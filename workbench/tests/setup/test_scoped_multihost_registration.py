@@ -563,6 +563,56 @@ def _patch_scoped_runner(
     monkeypatch.setattr(runner, "_operations", lambda _topology: operations)
 
 
+@pytest.mark.parametrize("running", [False, True])
+def test_registered_start_checks_both_hosts_without_gpu_inventory(tmp_path, monkeypatch, running):
+    topology = _registration_topology(tmp_path, "trusted-network")
+    release = _release(LOCAL_UUID, ("pilot", "sim", "ui"))
+    plans = [
+        (host, unit, instance, release, instance, release)
+        for host, unit, instance, release, _, _ in _registration_plans(topology, release)
+    ]
+    events = []
+    both_hosts = threading.Barrier(len(topology.hosts), timeout=5)
+
+    class Operations(_BootOperations):
+        def status_without_inventory(self, host):
+            self.events.append(("stop-check", host.host_id))
+            both_hosts.wait()
+            if running and host.host_id == "remote":
+                return {"state": "running", "running_roles": list(host.roles)}
+            return {"state": "stopped", "running_roles": []}
+
+        def status_after_runtime_preflight(self, host):
+            self.events.append(("fresh-status", host.host_id))
+            return {"state": "stopped", "running_roles": []}
+
+        def cleanup_after_launch(self, host):
+            self.events.append(("cleanup", host.host_id))
+
+        def status(self, _host):
+            pytest.fail("start should not request full GPU inventory")
+
+    operations = {host.host_id: Operations(events) for host in topology.hosts}
+    runner = ConnectionDeploymentRunner(tmp_path / "authority", local_install_root=tmp_path / "local")
+    _patch_scoped_runner(runner, topology, plans, operations, monkeypatch)
+    monkeypatch.setattr(runner, "_report_runtime_readiness", lambda *args: events.append(("dds", "both")))
+
+    if running:
+        with pytest.raises(RuntimeError, match="stop all roles on remote"):
+            runner(topology, "start", lambda _message: None)
+    else:
+        runner(topology, "start", lambda _message: None)
+
+    assert sorted(host_id for event, host_id in events if event == "stop-check") == ["local", "remote"]
+    assert not any(event == "register" for event, _ in events)
+    expected = [] if running else ["local", "remote"]
+    assert sorted(host_id for event, host_id in events if event == "fresh-status") == expected
+    assert sorted(host_id for event, host_id in events if event == "launch") == expected
+
+    if not running:
+        assert events.index(("dds", "both")) < min(i for i, event in enumerate(events) if event[0] == "cleanup")
+
+
 def test_scoped_multihost_network_is_prepared_on_every_host_before_registration(
     tmp_path: Path, monkeypatch
 ) -> None:

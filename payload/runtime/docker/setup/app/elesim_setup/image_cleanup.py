@@ -237,15 +237,16 @@ def available_releases(prefix: Path, *, docker=_docker) -> tuple[ReleaseManifest
     return tuple(found)
 
 
-def recorded_available_releases(prefix: Path) -> tuple[ReleaseManifest, ...]:
+def recorded_available_releases(
+    prefix: Path, *, keys: set[str] | None = None,
+) -> tuple[ReleaseManifest, ...]:
     """Read the host cleanup result from a GUI without a Docker socket."""
     _reject_symlinked_ancestors(prefix)
     owner = OwnershipManifest.load(prefix / "install-ownership.json")
-    releases = list_releases(prefix, install_uuid=owner.install_uuid)
     path = prefix / "maintenance/available-releases.json"
     _reject_symlinked_ancestors(path)
     if not path.exists():
-        return releases  # Older installations have no host-produced index yet.
+        return list_releases(prefix, install_uuid=owner.install_uuid)
     if not path.is_file() or path.stat().st_size > 1024 * 1024:
         raise ValueError("invalid available release index")
     data = json.loads(path.read_text())
@@ -256,8 +257,56 @@ def recorded_available_releases(prefix: Path) -> tuple[ReleaseManifest, ...]:
             or data["engine_id"] != expected_engine or not isinstance(data["release_keys"], list)
             or not all(isinstance(key, str) and _KEY.fullmatch(key) for key in data["release_keys"])):
         raise ValueError("invalid available release index")
-    keys = set(data["release_keys"])
-    return tuple(item for item in releases if release_key(item) in keys)
+    available = set(data["release_keys"])
+    if keys is None:
+        releases = list_releases(prefix, install_uuid=owner.install_uuid)
+        return tuple(item for item in releases if release_key(item) in available)
+    root = prefix / "releases"
+    _reject_symlinked_ancestors(root)
+    with _publish_lock(root, exclusive=False):
+        releases = tuple(load_release(root / key / "manifest.json") for key in sorted(keys & available))
+    if any(release.install_uuid != owner.install_uuid for release in releases):
+        raise ValueError("release belongs to another installation")
+    return releases
+
+
+def scoped_plan_snapshot(prefix: Path, system: str, selected: str) -> dict[str, object]:
+    """Read the registered system and the manifests needed to plan its start."""
+    from .instances import InstanceState
+    from .state import InstallState
+
+    if not _SYSTEM.fullmatch(system) or (selected and not _KEY.fullmatch(selected)):
+        raise ValueError("invalid system or selected release")
+    _reject_symlinked_ancestors(prefix)
+    owner = OwnershipManifest.load(prefix / "install-ownership.json")
+    if owner.docker is None:
+        raise ValueError("installation has no Docker identity")
+    install_path = prefix / "install-state.json"
+    instance_path = prefix / "instances" / system / "state.json"
+    for path in (install_path, instance_path):
+        _reject_symlinked_ancestors(path)
+        if path.exists() and (not path.is_file() or path.stat().st_size > 1024 * 1024):
+            raise ValueError(f"invalid state file: {path}")
+    state = InstallState.load(install_path)
+    if state.prefix_path != prefix:
+        raise ValueError("installation state belongs to another prefix")
+    try:
+        instance = InstanceState.from_dict(json.loads(instance_path.read_text()))
+    except FileNotFoundError:
+        if instance_path.parent.exists():
+            raise
+        instance = None
+    if instance is not None and instance.system_id != system:
+        raise ValueError("registered instance identity mismatch")
+    keys = {selected} if selected else None
+    if keys is not None and instance is not None:
+        keys.add(instance.release_key)
+    return {
+        "identity": {"schema_version": 1, "install_uuid": owner.install_uuid, "project": owner.docker.project},
+        "compute": {"gpu_mode": state.compute.gpu_mode, "gpu_device": state.compute.gpu_device},
+        "instance": instance.to_dict() if instance is not None else None,
+        "releases": [release.to_dict() for release in recorded_available_releases(prefix, keys=keys)],
+    }
 
 
 def _record_available_releases(prefix: Path, releases: tuple[ReleaseManifest, ...], owner: OwnershipManifest) -> None:

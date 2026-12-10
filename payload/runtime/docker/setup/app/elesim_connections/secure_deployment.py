@@ -296,19 +296,40 @@ class ScopedInstanceNotRegisteredError(RuntimeError):
     """The enrolled installation is reachable but has no instance registration."""
 
 
-_INSTANCE_ABSENCE_PROBE = """\
-import os, sys
+_SCOPED_PATHS_PROBE = """\
+import os
 from pathlib import Path
-path = Path(sys.argv[1])
-# Opening the parent separately keeps a missing/inaccessible parent an error.
-fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-try:
+import stat
+import sys
+
+prefix, bin_dir, instance_root = map(Path, sys.argv[1:])
+instance_wrappers = tuple(instance_root / "bin" / name for name in ("up", "down", "status", "logs"))
+entrypoint = bin_dir / "elesim-instance"
+paths = (
+    prefix / "instances", entrypoint, instance_root, instance_root / "state.json",
+    instance_root / "bin", *instance_wrappers, prefix / "containers" / "compose.instances.yaml",
+)
+for path in paths:
     try:
-        os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+        mode = path.lstat().st_mode
     except FileNotFoundError:
-        sys.exit(3)
-finally:
-    os.close(fd)
+        if path == instance_root:
+            # Only a missing entry in a readable, non-symlinked parent
+            # means the installation has not registered this system.
+            fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+            except FileNotFoundError:
+                sys.exit(3)
+            finally:
+                os.close(fd)
+        sys.exit(f"scoped lifecycle path is missing or changed: {path}")
+    if stat.S_ISLNK(mode):
+        sys.exit(f"scoped lifecycle path is a symlink: {path}")
+
+for wrapper in (entrypoint, *instance_wrappers):
+    if not os.access(wrapper, os.X_OK):
+        sys.exit(f"scoped lifecycle wrapper is not executable: {wrapper}")
 """
 
 
@@ -1400,6 +1421,12 @@ class SshHostOperations:
         with self._connect(host) as session:
             return self._lifecycle.scoped_identity(session, unit)
 
+    def scoped_plan_snapshot(
+        self, host: ManagedHost, unit: DeploymentUnit, system: str, selected: str,
+    ) -> Mapping[str, Any] | None:
+        with self._connect(host) as session:
+            return self._lifecycle.scoped_plan_snapshot(session, unit, system, selected)
+
     def scoped_releases(
         self, host: ManagedHost, unit: DeploymentUnit
     ) -> tuple[Mapping[str, Any], ...]:
@@ -1605,6 +1632,10 @@ class SshHostOperations:
                         runtime_options,
                         viewer_user=viewer_user,
                     )
+
+    def cleanup_after_launch(self, host: ManagedHost) -> None:
+        with self._connect(host) as session:
+            self._lifecycle.cleanup_after_launch(session, host)
 
     def runtime_doctor(
         self,
@@ -2206,6 +2237,7 @@ class InstalledElesimLifecycle:
         # explicit value after validating its local ownership manifest; a
         # remote target is then required to expose the exact instance paths.
         self._scoped = scoped
+        self._deferred_cleanup: dict[str, tuple[DeploymentUnit, ...]] = {}
 
     @property
     def scoped(self) -> bool | None:
@@ -2315,49 +2347,14 @@ class InstalledElesimLifecycle:
         prefix = PurePosixPath(unit.install_root)
         bin_dir = PurePosixPath(unit.bin_dir)
         instance_root = prefix / "instances" / system_id
-        paths = (
-            prefix / "instances",
-            bin_dir / "elesim-instance",
-            instance_root,
-            instance_root / "state.json",
-            instance_root / "bin",
-            *(instance_root / "bin" / action for action in ("up", "down", "status", "logs")),
-            prefix / "containers" / "compose.instances.yaml",
-        )
-        for path in paths:
-            linked = session.run(("test", "-L", str(path)), check=False)
-            if linked.exit_status not in (0, 1):
-                raise RemoteCommandError(("test", "-L", str(path)), linked)
-            if linked.exit_status == 0:
-                raise RuntimeError(
-                    f"scoped lifecycle path is a symlink on {unit.unit_id}: {path}"
-                )
-            exists = session.run(("test", "-e", str(path)), check=False)
-            if exists.exit_status != 0:
-                if path == instance_root and exists.exit_status == 1:
-                    command = ("python3", "-c", _INSTANCE_ABSENCE_PROBE, str(path))
-                    probe = session.run(command, check=False)
-                    if probe.exit_status == 3:
-                        raise ScopedInstanceNotRegisteredError(
-                            f"scoped instance is not registered on "
-                            f"{unit.unit_id}: missing {path}"
-                        )
-                    if probe.exit_status != 0:
-                        raise RemoteCommandError(command, probe)
-                raise RuntimeError(
-                    f"scoped lifecycle scope is not established on "
-                    f"{unit.unit_id}: missing {path}"
-                )
-        for path in (
-            bin_dir / "elesim-instance",
-            *(instance_root / "bin" / action for action in ("up", "down", "status", "logs")),
-        ):
-            executable = session.run(("test", "-x", str(path)), check=False)
-            if executable.exit_status != 0:
-                raise RuntimeError(
-                    f"scoped lifecycle wrapper is not executable on "
-                    f"{unit.unit_id}: {path}"
-                )
+        command = ("python3", "-c", _SCOPED_PATHS_PROBE, str(prefix), str(bin_dir), str(instance_root))
+        result = session.run(command, check=False)
+        if result.exit_status == 3:
+            raise ScopedInstanceNotRegisteredError(
+                f"scoped instance is not registered on {unit.unit_id}: missing {instance_root}"
+            )
+        if result.exit_status != 0:
+            raise RemoteCommandError(command, result)
 
     def _scoped_instance_state(
         self, session: SshSession, unit: DeploymentUnit
@@ -2453,6 +2450,34 @@ class InstalledElesimLifecycle:
             "install_uuid": normalized["install_uuid"],
             "project": normalized["project"],
         }
+
+    def scoped_plan_snapshot(
+        self, session: SshSession, unit: DeploymentUnit, system: str, selected: str,
+    ) -> Mapping[str, Any] | None:
+        _safe_identifier(system, name="system_id")
+        prefix = PurePosixPath(unit.install_root)
+        script = """\
+import json
+from pathlib import Path
+import sys
+prefix = Path(sys.argv[1])
+sys.path.insert(0, str(prefix / 'maintenance'))
+from elesim_setup import image_cleanup
+snapshot = getattr(image_cleanup, 'scoped_plan_snapshot', None)
+if snapshot is None:
+    sys.exit(64)
+print(json.dumps(snapshot(prefix, *sys.argv[2:])))
+"""
+        command = ("python3", "-I", "-B", "-S", "-c", script, str(prefix), system, selected)
+        result = session.run(command, check=False)
+        if result.exit_status == 64:
+            return None  # The enrolled host predates the batched read.
+        if result.exit_status != 0:
+            raise RemoteCommandError(command, result)
+        value = json.loads(result.stdout)
+        if not isinstance(value, Mapping) or set(value) != {"identity", "compute", "instance", "releases"}:
+            raise ValueError("invalid scoped planning response")
+        return value
 
     def scoped_releases(
         self, session: SshSession, unit: DeploymentUnit
@@ -3660,14 +3685,19 @@ class InstalledElesimLifecycle:
                                     f"{host.host_id}/{role}: selected GPU policy differs from the registered instance "
                                     f"({mode}, {device or 'Free'}); re-register the instance with the desired compute policy"
                                 )
-                session.run(
-                    _lifecycle_command(
-                        unit,
-                        action="launch",
-                        system_id=self._topology.system_id,
-                        scoped=True,
-                    )
+                command = _lifecycle_command(
+                    unit, action="launch", system_id=self._topology.system_id, scoped=True,
                 )
+                deferred = (*command[:-1], "--defer-image-cleanup")
+                result = session.run(deferred, check=False)
+                if result.exit_status == 64 and "usage: elesim-instance-up" in result.stderr.casefold():
+                    session.run(command)
+                elif result.exit_status != 0:
+                    raise RemoteCommandError(deferred, result)
+                else:
+                    self._deferred_cleanup[host.host_id] = (
+                        *self._deferred_cleanup.get(host.host_id, ()), unit,
+                    )
                 continue
             # A role-specific manager request must be launched separately when
             # Pilot and Sim share one Compose unit.  ``elesim-up`` accepts one
@@ -3718,6 +3748,13 @@ class InstalledElesimLifecycle:
                         viewer_user=viewer_user,
                     )
                 )
+
+    def cleanup_after_launch(self, session: SshSession, host: ManagedHost) -> None:
+        for unit in self._deferred_cleanup.pop(host.host_id, ()):
+            session.run((
+                str(PurePosixPath(unit.bin_dir) / "elesim-instance"),
+                self._topology.system_id, "cleanup-images",
+            ))
 
     @staticmethod
     def _compose_services(

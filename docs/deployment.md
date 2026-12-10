@@ -370,7 +370,14 @@ launch remains behind the all-host build-success barrier. Scoped instances
 already use pinned immutable releases, so their start path skips image building
 and performs exact scope-path validation in runtime preflight; the immediately
 following status check reuses that same-job proof while still querying fresh
-Compose/systemd state. Standalone status polls retain full path validation.
+Compose/systemd state. A standalone lifecycle check validates all required
+instance paths and executable wrappers in one read-only command per container
+unit after verifying install identity. An absent instance entry gets a distinct
+result only after opening its parent directory.
+Enrolled hosts with the scoped planning reader return identity, compute policy,
+instance state, and the selected/prior release manifests in one SSH command.
+The manager launches pinned container roles before it runs the DDS readiness
+check. The owned image cleanup runs after that check or its rollback.
 A launch failure still waits for outstanding host attempts, then rolls back
 every host attempted by that start.
 

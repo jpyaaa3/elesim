@@ -850,6 +850,17 @@ class ConnectionDeploymentRunner:
                         if rollback_errors:
                             raise RuntimeRollbackError(exc, rollback_errors) from exc
                         raise
+                    finally:
+                        if scoped_install and launched:
+                            def cleanup_host(host: ManagedHost) -> None:
+                                cleanup = getattr(operations[host.host_id], "cleanup_after_launch", None)
+                                if callable(cleanup):
+                                    try:
+                                        cleanup(host)
+                                    except Exception as exc:
+                                        self._log_committed(log, f"Image cleanup deferred on {host.host_id}: {_exception_detail(exc)}")
+
+                            _run_host_phase(launched, "image cleanup", lambda message: self._log_committed(log, message), cleanup_host)
                 return topology
             if topology.security_profile == "trusted-network":
                 log("Starting trusted-network DDS topology deployment.")
@@ -1472,40 +1483,6 @@ class ConnectionDeploymentRunner:
             host_plans = []
             for unit in host.runtime_units:
                 operation = operations[host.host_id]
-                if host.local:
-                    if local_manifest is None or local_manifest.docker is None:
-                        raise ValueError("local scoped deployment requires ownership evidence")
-                    install_uuid = local_manifest.install_uuid
-                    project = local_manifest.docker.project
-                    if unit.install_uuid and unit.install_uuid != install_uuid:
-                        raise ValueError(f"local unit {unit.unit_id!r} install UUID mismatch")
-                    if unit.project and unit.project != project:
-                        raise ValueError(f"local unit {unit.unit_id!r} project mismatch")
-                    from elesim_setup.image_cleanup import recorded_available_releases
-                    releases = recorded_available_releases(self.local_install_root)
-                    policy = local_state.compute if local_state is not None else None
-                else:
-                    if not unit.install_uuid or not unit.project:
-                        raise ValueError(
-                            f"remote scoped unit {unit.unit_id!r} requires explicit enrollment"
-                        )
-                    install_uuid, _project = self._validate_scoped_identity(
-                        operation.scoped_identity(host, unit), unit
-                    )
-                    raw_releases = operation.scoped_releases(host, unit)
-                    releases = tuple(
-                        self._release_from_payload(dict(value), install_uuid)
-                        for value in raw_releases
-                    )
-                    raw_state = operation.scoped_install_state(host, unit)
-                    compute_raw = raw_state.get("compute")
-                    policy = None
-                    if isinstance(compute_raw, Mapping):
-                        from elesim_setup.state import ComputeSettings
-                        policy = ComputeSettings(
-                            gpu_mode=str(compute_raw.get("gpu_mode", "inherit")),
-                            gpu_device=str(compute_raw.get("gpu_device", "")),
-                        ).validate()
                 # New topology saves carry the selected immutable release on
                 # each role card.  Runtime still creates one Compose unit per
                 # host, so resolve that card metadata to one manifest while
@@ -1524,6 +1501,43 @@ class ConnectionDeploymentRunner:
                     or unit.release_key
                     or self.instance_release_key
                 )
+                snapshot = None
+                if host.local:
+                    if local_manifest is None or local_manifest.docker is None:
+                        raise ValueError("local scoped deployment requires ownership evidence")
+                    install_uuid = local_manifest.install_uuid
+                    project = local_manifest.docker.project
+                    if unit.install_uuid and unit.install_uuid != install_uuid:
+                        raise ValueError(f"local unit {unit.unit_id!r} install UUID mismatch")
+                    if unit.project and unit.project != project:
+                        raise ValueError(f"local unit {unit.unit_id!r} project mismatch")
+                    from elesim_setup.image_cleanup import recorded_available_releases
+                    releases = recorded_available_releases(self.local_install_root)
+                    policy = local_state.compute if local_state is not None else None
+                else:
+                    if not unit.install_uuid or not unit.project:
+                        raise ValueError(
+                            f"remote scoped unit {unit.unit_id!r} requires explicit enrollment"
+                        )
+                    read_snapshot = getattr(operation, "scoped_plan_snapshot", None)
+                    if callable(read_snapshot):
+                        snapshot = read_snapshot(host, unit, topology.system_id, requested_release or "")
+                    identity = snapshot["identity"] if snapshot is not None else operation.scoped_identity(host, unit)
+                    install_uuid, _project = self._validate_scoped_identity(identity, unit)
+                    raw_releases = snapshot["releases"] if snapshot is not None else operation.scoped_releases(host, unit)
+                    releases = tuple(
+                        self._release_from_payload(dict(value), install_uuid)
+                        for value in raw_releases
+                    )
+                    compute_raw = (snapshot["compute"] if snapshot is not None
+                                   else operation.scoped_install_state(host, unit).get("compute"))
+                    policy = None
+                    if isinstance(compute_raw, Mapping):
+                        from elesim_setup.state import ComputeSettings
+                        policy = ComputeSettings(
+                            gpu_mode=str(compute_raw.get("gpu_mode", "inherit")),
+                            gpu_device=str(compute_raw.get("gpu_device", "")),
+                        ).validate()
                 selected = tuple(
                     value for value in releases
                     if requested_release is None or release_key(value) == requested_release
@@ -1565,9 +1579,8 @@ class ConnectionDeploymentRunner:
                 # prevents local and remote planning from observing different
                 # state semantics.
                 previous = None
-                raw_previous = operation.scoped_instance_state(
-                    host, unit, topology.system_id
-                )
+                raw_previous = (snapshot["instance"] if snapshot is not None
+                                else operation.scoped_instance_state(host, unit, topology.system_id))
                 if raw_previous is not None:
                     previous = (
                         raw_previous
@@ -1908,14 +1921,33 @@ class ConnectionDeploymentRunner:
                 instance = replace(instance, role_compute=policies, viewer=runtime_options.viewer and "sim" in unit.roles)
                 selected_plans.append((host, unit, instance, release, previous, previous_release))
             plans = selected_plans
+        checked_hosts: set[str] = set()
+
+        def check_stopped(host: ManagedHost) -> None:
+            operation = operations[host.host_id]
+            status_without_inventory = getattr(operation, "status_without_inventory", None)
+            status = (status_without_inventory(host) if callable(status_without_inventory)
+                      else operation.status(host))
+            if status.get("state") not in {"stopped", "inactive"} or self._status_running_roles(host, status):
+                if starting:
+                    raise RuntimeError(f"stop all roles on {host.host_id} before starting")
+                raise RuntimeError(
+                    f"scoped instance {topology.system_id!r} is not stopped on "
+                    f"{host.host_id}; refusing to replace live configuration"
+                )
+
         if starting:
             # Reject any already-running participant before registration can
             # replace another host, or before the first runtime is launched.
-            for host in topology.hosts:
-                if any(item[0].host_id == host.host_id and item[4] is not None for item in plans):
-                    status = operations[host.host_id].status(host)
-                    if status.get("state") not in {"stopped", "inactive"} or self._status_running_roles(host, status):
-                        raise RuntimeError(f"stop all roles on {host.host_id} before starting")
+            registered_hosts = {
+                host.host_id for host, _unit, _instance, _release, previous, _prior_release in plans
+                if previous is not None
+            }
+            _run_host_phase(
+                [host for host in topology.hosts if host.host_id in registered_hosts],
+                "registration stop check", log, check_stopped,
+            )
+            checked_hosts = registered_hosts
             generation = self._authority_generation(authority) if authority is not None else ""
             if plans and (authority is None or generation) and not any(host.robot_units for host in topology.hosts) and all(
                 previous is not None and previous == replace(instance, security_generation=generation or "")
@@ -1950,19 +1982,14 @@ class ConnectionDeploymentRunner:
         # running endpoint would make the live container disagree with the
         # registered state.  Check every replacement before issuing keys or
         # mutating the first host.
-        checked_hosts: set[str] = set()
-        for host, _unit, instance, _release, previous, _previous_release in plans:
-            if previous is None or previous == instance or host.host_id in checked_hosts:
-                continue
-            status = operations[host.host_id].status(host)
-            state = str(status.get("state", "unknown"))
-            running = tuple(str(value) for value in status.get("running_roles", ()))
-            if state not in {"stopped", "inactive"} or running:
-                raise RuntimeError(
-                    f"scoped instance {topology.system_id!r} is not stopped on "
-                    f"{host.host_id}; refusing to replace live configuration"
-                )
-            checked_hosts.add(host.host_id)
+        replacements = {
+            host.host_id for host, _unit, instance, _release, previous, _prior_release in plans
+            if previous is not None and previous != instance
+        } - checked_hosts
+        _run_host_phase(
+            [host for host in topology.hosts if host.host_id in replacements],
+            "replacement stop check", log, check_stopped,
+        )
         issued = None
         generation = ""
         bundles: Mapping[str, SecurityBundle] = {}

@@ -236,7 +236,9 @@ def test_scoped_launch_accepts_gui_options_matching_saved_policy(monkeypatch, ho
 
     lifecycle.launch(Session(), topology.host(host_id), RuntimeLaunchOptions(True, "", False))
     assert len(commands) == 1
-    assert commands[0][-3:] == ("lab", "up", "--no-build")
+    assert commands[0][-3:] == ("lab", "up", "--defer-image-cleanup")
+    lifecycle.cleanup_after_launch(Session(), topology.host(host_id))
+    assert commands[1][-2:] == ("lab", "cleanup-images")
 
 
 def test_scoped_launch_rejects_changed_gpu_before_start(monkeypatch):
@@ -361,6 +363,8 @@ def test_scoped_remote_lifecycle_binds_authenticated_install_identity() -> None:
         session, topology.host("server").primary_unit, local=False
     )
     assert session.commands[0] == ("/usr/local/bin/elesim-net", "identity")
+    assert len(session.commands) == 2
+    assert session.commands[1][:3] == ("python3", "-c", secure_deployment._SCOPED_PATHS_PROBE)
 
     with pytest.raises(RuntimeError, match="identity mismatch"):
         lifecycle._validate_scoped_target(
@@ -380,19 +384,11 @@ def test_scoped_remote_lifecycle_distinguishes_unregistered_instance() -> None:
             "project": SCOPED_PROJECT,
         }
     )
-    instance_root = str(
-        PurePosixPath(unit.install_root) / "instances" / topology.system_id
-    )
-
     class Session:
         def run(self, argv, *, check=True):
             values = tuple(str(value) for value in argv)
             if values[:2] == ("/usr/local/bin/elesim-net", "identity"):
                 return RemoteCommandResult(0, identity)
-            if values[:2] == ("test", "-L"):
-                return RemoteCommandResult(1)
-            if values[:2] == ("test", "-e"):
-                return RemoteCommandResult(1 if values[2] == instance_root else 0)
             if values[:2] == ("python3", "-c"):
                 return RemoteCommandResult(3)
             return RemoteCommandResult(0)
@@ -414,10 +410,6 @@ def test_scoped_absence_probe_errors_are_not_unregistered(probe_status):
                     "schema_version": 1, "install_uuid": SCOPED_INSTALL,
                     "project": SCOPED_PROJECT,
                 }))
-            if argv[:2] == ("test", "-L"):
-                return RemoteCommandResult(1)
-            if argv[:2] == ("test", "-e"):
-                return RemoteCommandResult(int(str(argv[2]).endswith("/instances/lab")))
             if argv[:2] == ("python3", "-c"):
                 return RemoteCommandResult(probe_status, stderr="probe unavailable")
             return RemoteCommandResult(0)
@@ -428,13 +420,19 @@ def test_scoped_absence_probe_errors_are_not_unregistered(probe_status):
         )
 
 
-def test_instance_absence_probe_checks_parent_and_dangling_symlink(tmp_path):
+def test_scoped_path_probe_checks_registration_and_wrapper_paths(tmp_path):
     parent = tmp_path / "instances"
     target = parent / "lab"
+    bin_dir = tmp_path / "bin"
+    entrypoint = bin_dir / "elesim-instance"
+    bin_dir.mkdir()
+    entrypoint.touch()
+    entrypoint.chmod(0o700)
 
     def probe():
         return subprocess.run(
-            [sys.executable, "-c", secure_deployment._INSTANCE_ABSENCE_PROBE, str(target)],
+            [sys.executable, "-c", secure_deployment._SCOPED_PATHS_PROBE,
+             str(tmp_path), str(bin_dir), str(target)],
             capture_output=True, text=True,
         )
 
@@ -450,10 +448,23 @@ def test_instance_absence_probe_checks_parent_and_dangling_symlink(tmp_path):
         finally:
             parent.chmod(0o700)
     target.symlink_to(parent / "missing")
-    assert probe().returncode == 0  # Never classify a dangling link as absent.
+    linked = probe()
+    assert linked.returncode == 1 and "is a symlink" in linked.stderr
     target.unlink()
-    target.mkdir()
+
+    (target / "bin").mkdir(parents=True)
+    (target / "state.json").touch()
+    (tmp_path / "containers").mkdir()
+    (tmp_path / "containers" / "compose.instances.yaml").touch()
+    for name in ("up", "down", "status", "logs"):
+        wrapper = target / "bin" / name
+        wrapper.touch()
+        wrapper.chmod(0o700)
+
     assert probe().returncode == 0
+    (target / "bin" / "up").chmod(0o600)
+    blocked = probe()
+    assert blocked.returncode == 1 and "not executable" in blocked.stderr
 
 
 def test_scoped_status_preserves_running_native_unit_when_runtime_unregistered(monkeypatch):
@@ -659,7 +670,7 @@ def test_scoped_installed_lifecycle_validates_and_uses_instance_commands() -> No
     ] == [
         ("/usr/local/bin/elesim", "down", "lab"),
         ("/usr/local/bin/elesim-instance", "lab", "up", "--no-build"),
-        ("/usr/local/bin/elesim-instance", "lab", "up", "--no-build"),
+        ("/usr/local/bin/elesim-instance", "lab", "up", "--defer-image-cleanup"),
     ]
 
 

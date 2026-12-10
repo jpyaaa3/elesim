@@ -3180,7 +3180,7 @@ def _scoped_instance_dispatcher(
         "#!/usr/bin/env bash\n"
         "set -euo pipefail\n"
         "umask 077\n"
-        "usage() { printf 'Usage: elesim-instance <system> <up|down|logs|status|remove> [options]\\n       elesim-instance --list [--json]\\n' >&2; exit 64; }\n"
+        "usage() { printf 'Usage: elesim-instance <system> <up|down|logs|status|remove|cleanup-images> [options]\\n       elesim-instance --list [--json]\\n' >&2; exit 64; }\n"
         "if [[ ${1:-} == --list ]]; then\n"
         "  shift\n"
         "  for list_option in \"$@\"; do\n"
@@ -3214,7 +3214,7 @@ def _scoped_instance_dispatcher(
         "  exit 64\n"
         "fi\n"
         "case $instance_action in\n"
-        "  up|down|logs|status|remove) ;;\n"
+        "  up|down|logs|status|remove|cleanup-images) ;;\n"
         "  *) printf 'Unsupported instance action: %s\\n' \"$instance_action\" >&2; exit 64 ;;\n"
         "esac\n"
         f"instance_registry={root}\n"
@@ -3275,11 +3275,24 @@ def _scoped_instance_dispatcher(
                 else "  printf 'host instance removal is not configured for this installation.\\n' >&2; exit 78\n"
             )
             + "fi\n"
+            + (
+                'if [[ $instance_action == cleanup-images ]]; then\n'
+                '  (( $# == 0 )) || usage\n'
+                f'  exec env PYTHONNOUSERSITE=1 PYTHONPATH={shlex.quote(str(prefix / "maintenance"))} '
+                f'python3 -B -S -m elesim_setup.image_cleanup --prefix {shlex.quote(str(prefix))}\n'
+                'fi\n'
+                if state_path is not None and install_uuid and docker_context and docker_engine_id
+                else ""
+            )
             + "if [[ ! -x $instance_wrapper ]]; then\n"
             + "  printf 'Registered instance wrapper is missing: %s\\n' \"$instance_system\" >&2; exit 3\n"
             + "fi\n"
             + (
                 'if [[ $instance_action == up ]]; then\n'
+                '  if [[ ${1:-} == --defer-image-cleanup ]]; then\n'
+                '    (( $# == 1 )) || usage\n'
+                '    exec "$instance_wrapper" --no-build\n'
+                '  fi\n'
                 '  "$instance_wrapper" "$@"\n'
                 '  if [[ ${1:-} == --preflight ]]; then exit 0; fi\n'
                 f'  PYTHONNOUSERSITE=1 PYTHONPATH={shlex.quote(str(prefix / "maintenance"))} python3 -B -S -m elesim_setup.image_cleanup '
