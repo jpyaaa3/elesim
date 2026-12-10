@@ -7,6 +7,7 @@ from elesim_setup.container_installer import _manager_wrapper
 def _select(root: Path, *args: str):
     wrapper = _manager_wrapper(
         compose=root / "compose.yaml", compose_wrapper=root / "compose",
+        tools_image=("elesim/tools:test", "expected-fingerprint"),
         state_path=root / "topology.json", authority_root=root / "authority",
         local_install_root=root, local_bin_dir=root / "bin",
         maintenance_root=root / "maintenance",

@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -66,3 +67,27 @@ def test_cache_probe_rejects_symlink_ancestor(tmp_path: Path) -> None:
     link.symlink_to(target, target_is_directory=True)
     with pytest.raises(PermissionError, match="symlink ancestor"):
         cache._prepare_cache_dir(link / "numba", private=True)
+
+
+@pytest.mark.parametrize("writable", [True, False])
+def test_mppi_cache_is_private_bounded_and_optional(monkeypatch, tmp_path, writable) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.delenv("JAX_COMPILATION_CACHE_MAX_SIZE", raising=False)
+    location = tmp_path / "elesim-mppi-xla"
+    if not writable:
+        location.write_text("unusable")
+    values = {}
+    config = SimpleNamespace(
+        jax_enable_compilation_cache=True, jax_compilation_cache_dir=None,
+        update=values.__setitem__,
+    )
+    cache.configure_mppi_compilation_cache(config)
+    if writable:
+        assert location.stat().st_mode & 0o777 == 0o700
+        assert values == {
+            "jax_compilation_cache_dir": str(location),
+            "jax_compilation_cache_max_size": 256 * 1024**2,
+            "jax_persistent_cache_enable_xla_caches": "none",
+        }
+    else:
+        assert values == {}

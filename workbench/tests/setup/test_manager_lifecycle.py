@@ -124,6 +124,7 @@ def test_complete_manager_wrapper_has_valid_shell_syntax(tmp_path: Path) -> None
     wrapper = _manager_wrapper(
         compose=tmp_path / "compose.yaml",
         compose_wrapper=tmp_path / "elesim-compose",
+        tools_image=("elesim/tools:test", "expected-fingerprint"),
         state_path=tmp_path / "topology.json",
         authority_root=tmp_path / "authority",
         local_install_root=tmp_path / "install",
@@ -139,6 +140,23 @@ def test_complete_manager_wrapper_has_valid_shell_syntax(tmp_path: Path) -> None
         ["bash", "-n"], input=wrapper, text=True, capture_output=True
     )
     assert result.returncode == 0, result.stderr
+    assert 'run --rm "${manager_build_flags[@]}" --name' in wrapper
+    build_check = wrapper[wrapper.index("manager_build_flags=()"):wrapper.index("manager_started=1")]
+    for labels, expected in (
+        ("01234567-89ab-cdef-0123-456789abcdef|expected-fingerprint|elesim-runtime", ""),
+        ("01234567-89ab-cdef-0123-456789abcdef|old-fingerprint|elesim-runtime", "--build"),
+        ("foreign|expected-fingerprint|elesim-runtime", "--build"),
+        ("", "--build"),
+    ):
+        result = subprocess.run(
+            ["bash", "-ec",
+             'docker() { [[ $1 == image && $2 == inspect && $5 == elesim/tools:test ]] && '
+             'printf "%s" "$IMAGE_LABELS"; }\n'
+             + build_check + 'printf "%s" "${manager_build_flags[@]}"'],
+            env={"IMAGE_LABELS": labels},
+            text=True, capture_output=True, check=True,
+        )
+        assert result.stdout == expected
 
 
 def test_scoped_manager_wrapper_requires_system_and_derives_private_workspace(
@@ -147,6 +165,7 @@ def test_scoped_manager_wrapper_requires_system_and_derives_private_workspace(
     wrapper = _manager_wrapper(
         compose=tmp_path / "compose.yaml",
         compose_wrapper=tmp_path / "elesim-compose",
+        tools_image=("elesim/tools:test", "expected-fingerprint"),
         state_path=tmp_path / "unused-topology.json",
         authority_root=tmp_path / "authority",
         local_install_root=tmp_path / "install",
@@ -182,6 +201,7 @@ def test_scoped_manager_port_is_install_system_scoped_and_explicit_wins(
         return _manager_wrapper(
             compose=tmp_path / "compose.yaml",
             compose_wrapper=tmp_path / "elesim-compose",
+            tools_image=("elesim/tools:test", "expected-fingerprint"),
             state_path=tmp_path / "topology.json",
             authority_root=tmp_path / "authority",
             local_install_root=tmp_path / "install",
@@ -221,6 +241,7 @@ def test_scoped_manager_port_is_install_system_scoped_and_explicit_wins(
     legacy = _manager_wrapper(
         compose=tmp_path / "compose.yaml",
         compose_wrapper=tmp_path / "elesim-compose",
+        tools_image=("elesim/tools:test", "expected-fingerprint"),
         state_path=tmp_path / "topology.json",
         authority_root=tmp_path / "authority",
         local_install_root=tmp_path / "install",

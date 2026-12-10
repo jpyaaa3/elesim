@@ -3495,7 +3495,8 @@ class RuntimePrep:
             print("[Collision] NoClipPairs present, but runtime collision-pair API was not found.")
 
     def init_genesis(self, urdf_path: str, *, attach_scene_cameras: bool = True,
-                     diagnostic_base_fixed: bool = False, before_build=None) -> None:
+                     diagnostic_base_fixed: bool = False, before_build=None,
+                     after_scene_build: Callable[[], None] | None = None) -> None:
         a = self.app
         t_init = time.perf_counter()
         use_go2 = bool(getattr(a.cfg, "use_go2", False))
@@ -3686,6 +3687,8 @@ class RuntimePrep:
         from elesim_sim.simulation.materials import apply_link_friction
         apply_link_friction(ent,arm=a.cfg.arm_friction,feet=a.go2_locomotion_config.mpc_physical_friction)
         print("[runtime] scene built in %.2fs" % (time.perf_counter() - t_build), flush=True)
+        if after_scene_build is not None:
+            after_scene_build()
 
         if use_go2 and go2_entity is not None:
             _set_go2_initial_leg_pose(go2_entity)
@@ -4734,21 +4737,36 @@ class GenesisApp:
                         int(self.cfg.sim_observer_camera_width),
                         int(self.cfg.sim_observer_camera_height),
                     )
-            # Complete the authoritative physics build before creating the
-            # visual GPU processes. Overlapping two cold Genesis builds can
-            # starve the main scene's device compilation and delay readiness.
-            runtime.init_genesis(urdf_path, attach_scene_cameras=not async_cameras)
-            if async_cameras and self.sim_scene.camera_render_worker is None:
+            camera_start_deadline = 0.0
+
+            def launch_camera_workers() -> None:
+                nonlocal camera_start_deadline
+                # Keep the Genesis builds separate. The visual replicas only
+                # need the built scene's recipe, so start them before MPC JIT.
+                camera_start_deadline = time.monotonic() + float(
+                    getattr(self.cfg, "camera_worker_start_timeout_s", 180.0)
+                )
                 self.sim_scene.configure_camera_render_worker(
                     runtime.camera_render_spec(urdf_path),
                     streams,
-                    timeout_s=float(
-                        getattr(self.cfg, "camera_worker_start_timeout_s", 180.0)
-                    ),
-                    wait=True,
+                    wait=False,
                 )
+                print("[sim-camera] render workers started after physics build", flush=True)
+
+            runtime.init_genesis(
+                urdf_path,
+                attach_scene_cameras=not async_cameras,
+                after_scene_build=launch_camera_workers if async_cameras else None,
+            )
+            if async_cameras:
+                worker = self.sim_scene.camera_render_worker
+                assert worker is not None
+                t_wait = time.perf_counter()
+                if not worker.wait_ready(timeout_s=camera_start_deadline - time.monotonic()):
+                    raise RuntimeError(worker.failure or "camera render worker failed during startup")
                 print(
-                    "[sim-camera] GPU render workers ready before readiness gate",
+                    "[sim-camera] render workers ready; "
+                    f"wait after controller initialization={time.perf_counter() - t_wait:.2f}s",
                     flush=True,
                 )
         except BaseException:
@@ -4766,9 +4784,9 @@ class GenesisApp:
                 getattr(self.cfg, "camera_first_frame_timeout_s", 30.0)
             )
 
-            # Prime both network cameras before advertising the session as
-            # ready. A failed first frame is a startup failure, not an empty
-            # WebRTC track or a readiness shortcut.
+            # Submit to both independent camera processes before waiting for
+            # either result. Keep the first-frame requirement for each stream.
+            primed_streams = []
             if self.sim_scene.hand_eye_enabled:
                 if not self.sim_scene.maybe_publish_camera(
                     arm_q=None,
@@ -4779,15 +4797,7 @@ class GenesisApp:
                     depth_enabled=bool(self.cfg.sim_camera_depth),
                 ):
                     raise RuntimeError("initial hand-eye camera frame was rejected")
-                if not self.sim_scene.flush_video_frame(
-                    "hand_eye_preview", timeout_s=first_frame_timeout
-                ):
-                    worker = self.sim_scene.camera_render_worker
-                    detail = worker.failure if worker is not None else "timeout"
-                    raise RuntimeError(
-                        "initial hand-eye camera frame unavailable: "
-                        f"{detail or 'timeout'}"
-                    )
+                primed_streams.append(("hand_eye_preview", "hand-eye"))
             if self.sim_scene.observer_enabled:
                 if not self.sim_scene.maybe_publish_observer_camera(
                     max_hz=float(self.cfg.sim_observer_camera_max_hz),
@@ -4795,14 +4805,15 @@ class GenesisApp:
                     force=True,
                 ):
                     raise RuntimeError("initial observer camera frame was rejected")
+                primed_streams.append(("observer", "observer"))
+            for stream, label in primed_streams:
                 if not self.sim_scene.flush_video_frame(
-                    "observer", timeout_s=first_frame_timeout
+                    stream, timeout_s=first_frame_timeout
                 ):
                     worker = self.sim_scene.camera_render_worker
                     detail = worker.failure if worker is not None else "timeout"
                     raise RuntimeError(
-                        "initial observer camera frame unavailable: "
-                        f"{detail or 'timeout'}"
+                        f"initial {label} camera frame unavailable: {detail or 'timeout'}"
                     )
         except BaseException:
             self.sim_scene.close_frame_dispatchers()

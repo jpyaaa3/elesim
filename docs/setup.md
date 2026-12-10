@@ -715,6 +715,10 @@ deployment 구현을 import하지 않는다.
 기존 시스템을 바로 열려면 `elesim-connections --system <id>`를 사용한다.
 명시적으로 선택한 workspace는 다른 시스템 ID로 저장할 수 없다.
 화면을 열거나 저장하는 것만으로 runtime을 시작하지 않는다.
+연결 관리자 실행은 설치 ID, Compose 프로젝트와 빌드 지문이 일치하는 Tools
+이미지를 재사용한다. 이미지가 없거나 일치하지 않으면 기존처럼 빌드한다.
+이미 등록된 시스템의 시작은 해당 릴리스 이미지로 진행하며, 이미지 발행 시간과
+Sim의 물리 씬·카메라 준비 시간은 별개다.
 
 `trusted-network`는 소유 LAN/routed VPN에서만 허용하고, 공유망은 `sros2`
 enforce를 사용한다. managed mode의 Authority private key는 operator laptop에

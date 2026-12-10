@@ -339,8 +339,12 @@ Dynamic physics는 기본적으로 보이지 않는 작은 비볼록 고정 메�
 이후 처음 보는 OBJ에도 같은 커널을 재사용하게 한다. 메시별 geometry 처리와
 씬 재구성은 여전히 필요하며 다른 compiler 설정까지 예열하지는 않는다.
 `simulation.runtime.genesis_warm_nonconvex: false`로 이 준비를 끌 수 있다.
-Visual replica는 physics를 step하거나 IK/Jacobian을 계산하지 않는다. 두 Genesis process의 cold build는
-겹치지 않으며 physics scene을 먼저 완성한 뒤 visual replica를 만든다. Convex MPC는 Pinocchio가
+Visual replica는 physics를 step하거나 IK/Jacobian을 계산하지 않는다. 물리 scene의 build와 manifest
+검증을 마친 뒤 visual replica를 시작하므로 두 종류의 Genesis cold build는 겹치지 않는다.
+Visual replica의 시작은 Go2 컨트롤러 초기화 및 JAX 예열과 겹치며, 두 카메라의 최초
+요청은 각각을 기다리기 전에 제출한다. 등록된 Sim에는 설치판의 인스턴스별 쓰기 가능한
+캐시에 JAX 컴파일 결과를 보관한다. 기본 상한은 256 MiB이며 JAX가 실행 파일과 호환되는
+키를 판단한다. Convex MPC는 Pinocchio가
 kinematics를 소유한다. GO2 physics URDF는 arm mount, feedback, collision policy가 사용하는
 이름 있는 link를 보존하기 위해 fixed-link 병합을 끈다. Genesis 1.4.5의 URDF morph
 `requires_jac_and_IK` 옵션은 deprecated no-op이므로 전달하지 않으며, 이 옵션으로 Genesis

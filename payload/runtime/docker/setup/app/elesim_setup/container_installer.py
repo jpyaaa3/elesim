@@ -2594,6 +2594,7 @@ class ContainerInstaller:
             _manager_wrapper(
                 compose=compose,
                 compose_wrapper=compose_wrapper,
+                tools_image=(self._image_name("tools"), self._image_fingerprints["tools"]),
                 state_path=self.state.prefix_path / "connections/topology.json",
                 authority_root=self.state.prefix_path / "authority",
                 local_install_root=self.state.prefix_path,
@@ -3298,6 +3299,7 @@ def _manager_wrapper(
     *,
     compose: Path,
     compose_wrapper: Path,
+    tools_image: tuple[str, str],
     state_path: Path,
     authority_root: Path,
     local_install_root: Path,
@@ -3326,6 +3328,12 @@ def _manager_wrapper(
         raise ValueError("GPU device is only valid for specific GPU mode")
     if scoped_systems and project == GENERAL_COMPOSE_PROJECT:
         raise ValueError("scoped connection workspaces require an install-scoped Compose project")
+    image_name, fingerprint = tools_image
+    image_identity_format = (
+        '{{if .Config.Labels}}{{index .Config.Labels "io.elesim.install_uuid"}}|'
+        '{{index .Config.Labels "io.elesim.build_fingerprint"}}|'
+        '{{index .Config.Labels "com.docker.compose.project"}}{{end}}'
+    )
     manager_identity = manager_lifecycle_fragment(
         install_uuid,
         container_name=manager_container,
@@ -3525,10 +3533,16 @@ def _manager_wrapper(
         "  )\n"
         "fi\n"
         + manager_ownership
+        + "manager_build_flags=()\n"
+        + f"manager_image_identity=\"$(docker image inspect --format {shlex.quote(image_identity_format)} "
+        + f"{shlex.quote(image_name)} 2>/dev/null || true)\"\n"
+        + f"if [[ $manager_image_identity != {shlex.quote(f'{install_uuid}|{fingerprint}|{project}')} ]]; then\n"
+        + "  manager_build_flags=(--build)\n"
+        + "fi\n"
         + "manager_started=1\n"
         "set +e\n"
         + shlex.quote(str(compose_wrapper))
-        + " \"${manager_compose_args[@]}\" run --rm --build --name "
+        + " \"${manager_compose_args[@]}\" run --rm \"${manager_build_flags[@]}\" --name "
         + manager_name_argument
         + " --label io.elesim.manager_invocation=\"$manager_invocation_token\" --publish "
         + '"127.0.0.1:${manager_port}:${manager_port}" '

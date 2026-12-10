@@ -123,11 +123,9 @@ def test_physics_morph_preserves_named_fixed_links_without_deprecated_ik_option(
     assert captured["merge_fixed_links"] is False
 
 
-def test_async_runtime_builds_physics_before_starting_visual_worker(monkeypatch) -> None:
+@pytest.mark.parametrize("observer_available", [True, False])
+def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(monkeypatch, observer_available) -> None:
     captured = {"order": []}
-
-    class StopAfterInit(Exception):
-        pass
 
     class FakeAssetProcessor:
         def __init__(self, _app) -> None:
@@ -144,24 +142,56 @@ def test_async_runtime_builds_physics_before_starting_visual_worker(monkeypatch)
             assert urdf_path == "/model/robot.urdf"
             return object()
 
-        def init_genesis(self, urdf_path: str, *, attach_scene_cameras: bool) -> None:
+        def init_genesis(self, urdf_path: str, *, attach_scene_cameras: bool, after_scene_build) -> None:
             captured["urdf_path"] = urdf_path
             captured["attach_scene_cameras"] = attach_scene_cameras
             captured["order"].append("physics")
+            after_scene_build()
+            captured["order"].append("controller")
+
+    class Worker:
+        failure = ""
+
+        def wait_ready(self, *, timeout_s) -> bool:
+            assert 0 < timeout_s <= 180
+            captured["order"].append("worker_ready")
+            return True
 
     class Scene:
         camera_render_worker = None
+        hand_eye_enabled = True
+        observer_enabled = True
 
-        def configure_camera_render_worker(self, *_args, **_kwargs) -> None:
-            captured["worker_started"] = True
+        def configure_camera_render_worker(self, _spec, streams, *, wait) -> None:
+            assert not wait
+            assert streams == {"hand_eye_preview": (640, 480), "observer": (640, 480)}
+            self.camera_render_worker = Worker()
             captured["order"].append("visual")
-            raise StopAfterInit
+
+        def configure_frame_dispatchers(self) -> None:
+            pass
+
+        def start_frame_dispatchers(self) -> None:
+            pass
+
+        def maybe_publish_camera(self, **_kwargs) -> bool:
+            captured["order"].append("submit_hand_eye")
+            return True
+
+        def maybe_publish_observer_camera(self, **_kwargs) -> bool:
+            captured["order"].append("submit_observer")
+            return True
+
+        def flush_video_frame(self, stream, *, timeout_s) -> bool:
+            assert timeout_s == 30
+            captured["order"].append(f"frame_{stream}")
+            return stream != "observer" or observer_available
 
         def close_frame_dispatchers(self) -> None:
-            captured["closed"] = True
+            captured["order"].append("closed")
 
         def close_camera_publishers(self) -> None:
-            captured["publishers_closed"] = True
+            captured["order"].append("publishers_closed")
 
     app = SimpleNamespace(
         cfg=SimpleNamespace(
@@ -174,23 +204,33 @@ def test_async_runtime_builds_physics_before_starting_visual_worker(monkeypatch)
             sim_observer_camera_width=640,
             sim_observer_camera_height=480,
             camera_worker_start_timeout_s=180.0,
+            sim_camera_max_hz=30,
+            sim_camera_rgb=True,
+            sim_camera_depth=True,
+            sim_observer_camera_max_hz=30,
         ),
         sim_scene=Scene(),
+        runtime_ready_event=SimpleNamespace(set=lambda: captured["order"].append("gate")),
     )
     monkeypatch.setattr(runtime, "AssetProcessor", FakeAssetProcessor)
     monkeypatch.setattr(runtime, "RuntimePrep", FakeRuntimePrep)
+    monkeypatch.setattr(
+        runtime, "SimRuntime",
+        lambda _app: SimpleNamespace(run=lambda: captured["order"].append("loop")),
+    )
 
-    with pytest.raises(StopAfterInit):
+    expected_order = ["physics", "visual", "controller", "worker_ready",
+                      "submit_hand_eye", "submit_observer", "frame_hand_eye_preview", "frame_observer"]
+    if observer_available:
         runtime.GenesisApp.run(app)
-
-    assert captured == {
-        "worker_started": True,
-        "urdf_path": "/model/robot.urdf",
-        "attach_scene_cameras": False,
-        "order": ["physics", "visual"],
-        "closed": True,
-        "publishers_closed": True,
-    }
+        expected_order += ["gate", "loop", "closed"]
+    else:
+        with pytest.raises(RuntimeError, match="initial observer camera frame unavailable"):
+            runtime.GenesisApp.run(app)
+        expected_order += ["closed", "publishers_closed"]
+    assert captured["urdf_path"] == "/model/robot.urdf"
+    assert captured["attach_scene_cameras"] is False
+    assert captured["order"] == expected_order
 
 
 def test_viewer_flag_overrides_remote_profile(monkeypatch) -> None:

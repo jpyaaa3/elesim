@@ -7,6 +7,7 @@ import argparse
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 from elesim_protocol import (
@@ -110,6 +111,7 @@ def _webrtc_descriptor(endpoint_id: str, stream: str) -> MediaStreamDescriptor:
 
 
 def _run() -> None:
+    startup_begin = time.perf_counter()
     parser = argparse.ArgumentParser(description="EleSim distributed Genesis agent")
     parser.add_argument("--config", default=str(_CONFIG_ROOT / "config.yaml"))
     parser.add_argument("--mode", default=None, help="select a profile from the application YAML")
@@ -175,6 +177,8 @@ def _run() -> None:
             media = None
     elif video_specs:
         print("[sim-media] WebRTC unavailable; install aiortc and av")
+    print(f"[sim-startup] config and media setup={time.perf_counter() - startup_begin:.2f}s",
+          flush=True)
 
     streams: dict[str, MediaStreamDescriptor] = {}
     # Keep these defined even when the optional hand-eye camera is disabled;
@@ -236,11 +240,16 @@ def _run() -> None:
     )
     telemetry = RuntimeTelemetry(endpoint.publish_telemetry)
     try:
+        dds_begin = time.perf_counter()
         endpoint.start()
         if endpoint.peer_identity is None:
             raise RuntimeError("sim DDS endpoint did not establish a boot identity")
+        print(f"[sim-startup] DDS endpoint start={time.perf_counter() - dds_begin:.2f}s", flush=True)
+        runtime_import_begin = time.perf_counter()
         from elesim_sim.runtime import run_runtime
 
+        print(f"[sim-startup] Genesis runtime import={time.perf_counter() - runtime_import_begin:.2f}s",
+              flush=True)
         run_runtime(
             config_path=args.config,
             config_mode=args.mode,

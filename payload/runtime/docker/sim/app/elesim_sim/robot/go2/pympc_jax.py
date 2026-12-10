@@ -43,6 +43,8 @@ import time
 
 import numpy as np
 
+from elesim_sim.cache import configure_mppi_compilation_cache
+
 from .pympc_solver import LEGS, MotorBounds, NoFiniteTrajectory, project_support_motor_limits
 
 
@@ -173,6 +175,7 @@ class JaxMppiSolver:
         from . import mppi_cuda
         self._batch_score = (mppi_cuda.load() if mppi_cuda.supported(
             self.device, self.samples, self.iterations, self.horizon, self.dt) else None)
+        configure_mppi_compilation_cache(jax.config)
         self._jax, self._jnp = jax, jnp
         self._input_layout = _MppiInputLayout(self.horizon)
         self._optimize = jax.jit(
@@ -191,6 +194,7 @@ class JaxMppiSolver:
         # Exercise the runtime dispatch (including the first device result) for
         # each layout. Lowering a temporary executable leaves a cold first solve.
         for rows in (0, 1, horizon):
+            layout_began = time.perf_counter()
             if rows:
                 reference["motor_bounds"] = MotorBounds(
                     np.zeros((rows, 4, 3, 3)), np.zeros((4, 3, 3)),
@@ -198,6 +202,8 @@ class JaxMppiSolver:
                 )
             self.compute_control(state, reference, np.ones((4, horizon)), mass=18.,
                                  inertia=np.diag([.2, .5, .5]).reshape(9), elapsed_s=0.)
+            print(f"[go2_pympc] warmup motor_bounds_rows={rows} "
+                  f"elapsed={time.perf_counter() - layout_began:.3f}s", flush=True)
         self.warmup_s = time.perf_counter() - began
         self.reset()
         print(f"[go2_pympc] GPU={self.device.device_kind} device={self.device.id} "

@@ -165,6 +165,27 @@ def _ensure_genesis_cache_dir() -> None:
         _warn_cache_fallback(cache_dir, fallback_dir, error)
 
 
+def configure_mppi_compilation_cache(config) -> None:
+    """Reuse XLA executables in the writable, instance-scoped Sim cache."""
+
+    if not config.jax_enable_compilation_cache or config.jax_compilation_cache_dir is not None:
+        return
+    root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    cache_dir = root / "elesim-mppi-xla"
+    try:
+        _prepare_cache_dir(cache_dir, private=True)
+    except OSError as error:
+        # Compilation still works if the optional cache cannot be opened.
+        print(f"[sim-cache] MPPI executables will not be cached: {error}", file=sys.stderr, flush=True)
+        return
+    if "JAX_COMPILATION_CACHE_MAX_SIZE" not in os.environ:
+        config.update("jax_compilation_cache_max_size", 256 * 1024**2)
+    # Keep only executables. XLA's separate autotune directory is outside the
+    # JAX executable cache's eviction budget.
+    config.update("jax_persistent_cache_enable_xla_caches", "none")
+    config.update("jax_compilation_cache_dir", str(cache_dir))
+
+
 __all__ = [
     "_configure_numba_cache_dir",
     "_ensure_genesis_cache_dir",
