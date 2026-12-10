@@ -272,9 +272,6 @@ def recorded_available_releases(
 
 def scoped_plan_snapshot(prefix: Path, system: str, selected: str) -> dict[str, object]:
     """Read the registered system and the manifests needed to plan its start."""
-    from .instances import InstanceState
-    from .state import InstallState
-
     if not _SYSTEM.fullmatch(system) or (selected and not _KEY.fullmatch(selected)):
         raise ValueError("invalid system or selected release")
     _reject_symlinked_ancestors(prefix)
@@ -287,24 +284,31 @@ def scoped_plan_snapshot(prefix: Path, system: str, selected: str) -> dict[str, 
         _reject_symlinked_ancestors(path)
         if path.exists() and (not path.is_file() or path.stat().st_size > 1024 * 1024):
             raise ValueError(f"invalid state file: {path}")
-    state = InstallState.load(install_path)
-    if state.prefix_path != prefix:
+    install = json.loads(install_path.read_text())
+    if not isinstance(install, dict) or install.get("prefix") != str(prefix):
         raise ValueError("installation state belongs to another prefix")
+    compute = install.get("compute", {})
+    if not isinstance(compute, dict):
+        raise ValueError("invalid installed compute policy")
+    keys = {selected} if selected else None
     try:
-        instance = InstanceState.from_dict(json.loads(instance_path.read_text()))
+        instance = json.loads(instance_path.read_text())
     except FileNotFoundError:
         if instance_path.parent.exists():
             raise
         instance = None
-    if instance is not None and instance.system_id != system:
-        raise ValueError("registered instance identity mismatch")
-    keys = {selected} if selected else None
-    if keys is not None and instance is not None:
-        keys.add(instance.release_key)
+    else:
+        if not isinstance(instance, dict) or instance.get("system_id") != system:
+            raise ValueError("registered instance identity mismatch")
+        previous = instance.get("release_key")
+        if not isinstance(previous, str) or not _KEY.fullmatch(previous):
+            raise ValueError("invalid registered release key")
+        if keys is not None:
+            keys.add(previous)
     return {
         "identity": {"schema_version": 1, "install_uuid": owner.install_uuid, "project": owner.docker.project},
-        "compute": {"gpu_mode": state.compute.gpu_mode, "gpu_device": state.compute.gpu_device},
-        "instance": instance.to_dict() if instance is not None else None,
+        "compute": {key: compute[key] for key in ("gpu_mode", "gpu_device") if key in compute},
+        "instance": instance,
         "releases": [release.to_dict() for release in recorded_available_releases(prefix, keys=keys)],
     }
 
