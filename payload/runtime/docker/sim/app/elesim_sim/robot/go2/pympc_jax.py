@@ -39,7 +39,9 @@ JAX is imported only when this explicitly selected backend is constructed.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import time
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -175,7 +177,13 @@ class JaxMppiSolver:
         from . import mppi_cuda
         self._batch_score = (mppi_cuda.load() if mppi_cuda.supported(
             self.device, self.samples, self.iterations, self.horizon, self.dt) else None)
-        configure_mppi_compilation_cache(jax.config)
+        if configure_mppi_compilation_cache(jax.config) and jax.__version__ == "0.4.38":
+            from jax._src import lru_cache
+
+            # JAX 0.4.38 prefers etils even for a local cache. Its stat fails
+            # for a numeric container UID/GID with no passwd/group entries.
+            # Use JAX's native local-filesystem path for this cache only.
+            lru_cache.pathlib = SimpleNamespace(Path=Path, epath_installed=False)
         self._jax, self._jnp = jax, jnp
         self._input_layout = _MppiInputLayout(self.horizon)
         self._optimize = jax.jit(

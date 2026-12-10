@@ -81,7 +81,7 @@ def test_mppi_cache_is_private_bounded_and_optional(monkeypatch, tmp_path, writa
         jax_enable_compilation_cache=True, jax_compilation_cache_dir=None,
         update=values.__setitem__,
     )
-    cache.configure_mppi_compilation_cache(config)
+    assert cache.configure_mppi_compilation_cache(config) is writable
     if writable:
         assert location.stat().st_mode & 0o777 == 0o700
         assert values == {
