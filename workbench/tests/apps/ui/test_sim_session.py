@@ -449,7 +449,7 @@ def test_media_stream_error_retries_only_the_failed_stream() -> None:
 
 
 @pytest.mark.parametrize("offer_fails", (False, True))
-def test_stream_retry_backoff_is_shared_bounded_and_reset_by_answer(offer_fails) -> None:
+def test_stream_retry_backoff_is_shared_and_bounded(offer_fails) -> None:
     Receiver.created.clear()
     clock = Clock()
     endpoint = Endpoint()
@@ -473,6 +473,11 @@ def test_stream_retry_backoff_is_shared_bounded_and_reset_by_answer(offer_fails)
         clock.now = session._stream_retry_at["observer"]
         session.run_cycle(endpoint)
         assert session._stream_retry_count["observer"] == min(attempt, 16)
+        if not offer_fails:
+            assert "observer" not in session._stream_retry_at
+            clock.now += 8.0
+            session.run_cycle(endpoint)
+            assert "observer WebRTC answer timed out" in session.last_error
         assert session._stream_retry_at["observer"] - clock.now == min(0.5 * 2**attempt, 5)
         assert session.snapshot.session_id == "session-a"
         assert session.connected_streams == ("hand_eye_preview",)
@@ -488,6 +493,75 @@ def test_stream_retry_backoff_is_shared_bounded_and_reset_by_answer(offer_fails)
     assert session.connected_streams == ("observer", "hand_eye_preview")
     assert "observer" not in session._stream_retry_count
     assert "observer" not in session._stream_retry_at
+
+
+def test_connecting_stream_uses_transport_deadline_and_retries_until_first_frame() -> None:
+    clock = Clock()
+    endpoint = Endpoint()
+    session = new_session(clock)
+    session.run_cycle(endpoint)
+    endpoint.inbox.append(opened(str(endpoint.sent[0][1]["payload"]["request_id"])))
+    session.run_cycle(endpoint)
+
+    first = session.receiver("observer")
+    first.connection_state = "connecting"
+    first.frame_age_s = lambda: None
+    endpoint.inbox.extend((answer("observer"), answer("hand_eye_preview")))
+    session.run_cycle(endpoint)
+
+    clock.now = 15.0
+    session.run_cycle(endpoint)
+    assert session.connected_streams == ("hand_eye_preview",)
+    assert not first.closed
+    assert "observer" not in session._stream_retry_at
+
+    clock.now = 30.0
+    session.run_cycle(endpoint)
+    assert "ICE/DTLS connection timed out" in session.last_error
+    clock.now = session._stream_retry_at["observer"]
+    session.run_cycle(endpoint)
+    second = session.receiver("observer")
+    assert first.closed and second is not first
+    second.connection_state = "connecting"
+    second.frame_age_s = lambda: None
+    endpoint.inbox.append(answer("observer"))
+    session.run_cycle(endpoint)
+    assert session._stream_retry_count["observer"] == 1
+    first.error_callback("connection: closed")
+    assert "observer" not in session._stream_retry_at
+
+    clock.now += 20.0
+    second.connection_state = "connected"
+    session.run_cycle(endpoint)
+    assert session.connected_streams == ("hand_eye_preview",)
+    clock.now += 7.9
+    session.run_cycle(endpoint)
+    assert "observer" not in session._stream_retry_at
+    second.frame_age_s = lambda: .1
+    session.run_cycle(endpoint)
+    assert session.connected_streams == ("observer", "hand_eye_preview")
+    assert "observer" not in session._stream_retry_count
+
+
+def test_connected_stream_has_separate_first_frame_deadline() -> None:
+    clock = Clock()
+    endpoint = Endpoint()
+    session = new_session(clock)
+    session.run_cycle(endpoint)
+    endpoint.inbox.append(opened(str(endpoint.sent[0][1]["payload"]["request_id"])))
+    session.run_cycle(endpoint)
+    observer = session.receiver("observer")
+    observer.connection_state = "connecting"
+    observer.frame_age_s = lambda: None
+    endpoint.inbox.extend((answer("observer"), answer("hand_eye_preview")))
+    session.run_cycle(endpoint)
+    clock.now = 20.0
+    observer.connection_state = "connected"
+    session.run_cycle(endpoint)
+    clock.now = 28.0
+    session.run_cycle(endpoint)
+    assert "observer WebRTC first frame timed out" in session.last_error
+    assert session.connected_streams == ("hand_eye_preview",)
 
 
 def test_connected_stream_without_decoded_frames_is_restarted_independently() -> None:

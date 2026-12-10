@@ -7,6 +7,10 @@ quadrants==1.3.3
 torch==2.12.1
 casadi==3.7.2
 aiortc==1.13.0
+# Validated together in the D100 two-camera DTLS replay. OpenSSL 4.1.1 in
+# cryptography 51.0.1 produces a ClientHello that aiortc 1.13 splits mid-record.
+cryptography==50.0.2
+pyOpenSSL==26.4.0
 av==14.2.0
 
 # Optional GPU MPC; keep Python 3.10 / NumPy 1.x compatible.

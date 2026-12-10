@@ -24,6 +24,10 @@ pyrealsense2==2.58.2.10647
 ultralytics==8.4.75
 casadi==3.7.2
 aiortc==1.13.0
+# Validated together in the D100 two-camera DTLS replay. OpenSSL 4.1.1 in
+# cryptography 51.0.1 produces a ClientHello that aiortc 1.13 splits mid-record.
+cryptography==50.0.2
+pyOpenSSL==26.4.0
 av==14.2.0
 pytest==8.4.2
 dulwich==0.22.8

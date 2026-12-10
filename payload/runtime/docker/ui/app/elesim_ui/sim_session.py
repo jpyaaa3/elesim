@@ -39,6 +39,7 @@ SIMULATION_STREAMS = ("observer", "hand_eye_preview")
 _MAX_STREAM_RETRY_DELAY_S = 5.0
 _STREAM_RETRY_COUNT_CAP = 16
 _STREAM_STARTUP_TIMEOUT_S = 8.0
+_STREAM_TRANSPORT_TIMEOUT_S = 30.0
 _STREAM_STALL_TIMEOUT_S = 5.0
 _MAX_OPEN_RETRY_DELAY_S = 5.0
 _MAX_OPEN_RETRY_EXPONENT = 16
@@ -108,6 +109,7 @@ class UiSimSession:
         self._receivers: dict[str, Any] = {}
         self._stream_retry_at: dict[str, float] = {}
         self._stream_retry_count: dict[str, int] = {}
+        self._stream_answered_at: dict[str, float] = {}
         self._stream_connected_at: dict[str, float] = {}
         self._stream_offer_sent_at: dict[str, float] = {}
         self._turn: Optional[TurnCredentials] = None
@@ -611,6 +613,7 @@ class UiSimSession:
                 self._connected_streams.clear()
                 self._stream_retry_at.clear()
                 self._stream_retry_count.clear()
+                self._stream_answered_at.clear()
                 self._stream_connected_at.clear()
                 now = self.clock()
                 self._stream_offer_sent_at = {
@@ -722,6 +725,7 @@ class UiSimSession:
             ):
                 return
             self._connected_streams.discard(name)
+            self._stream_answered_at.pop(name, None)
             self._stream_connected_at.pop(name, None)
             self._stream_offer_sent_at.pop(name, None)
         self._schedule_stream_retry(name)
@@ -740,12 +744,14 @@ class UiSimSession:
             session_id = self._session_id
             sim_id = self._active_sim_id
             receiver = self._receivers.get(signal.stream)
+            awaiting_answer = signal.stream in self._stream_offer_sent_at
         if (
             signal.signal != "answer"
             or signal.session_id != session_id
             or message.lease_id != session_id
             or message.source_id != sim_id
             or receiver is None
+            or not awaiting_answer
         ):
             return
         try:
@@ -761,17 +767,16 @@ class UiSimSession:
                 f"{signal.stream} WebRTC answer rejected: "
                 f"{str(exc).strip() or type(exc).__name__}"
             )
-            self._schedule_stream_retry(signal.stream)
-            # Keep the other stream and the DDS simulation lease alive.  A
-            # codec/ICE failure in one m-line must not make the whole session
-            # look disconnected or discard a healthy hand-eye stream.
+            self._handle_stream_error(signal.stream, receiver, f"answer rejected: {exc}")
             return
         with self._lock:
-            self._connected_streams.add(signal.stream)
-            self._stream_connected_at[signal.stream] = self.clock()
-            self._stream_offer_sent_at.pop(signal.stream, None)
-            self._stream_retry_at.pop(signal.stream, None)
-            self._stream_retry_count.pop(signal.stream, None)
+            if (
+                self._receivers.get(signal.stream) is not receiver
+                or signal.stream not in self._stream_offer_sent_at
+            ):
+                return
+            self._stream_offer_sent_at.pop(signal.stream)
+            self._stream_answered_at[signal.stream] = self.clock()
 
     def _schedule_stream_retry(
         self, stream: str, *, attempted_at: Optional[float] = None
@@ -795,91 +800,57 @@ class UiSimSession:
             self._stream_retry_at[name] = now + delay
 
     def _check_stream_liveness(self) -> None:
-        """Recover a named track which is connected but produces no frames.
-
-        ICE/DTLS can remain connected while an H.264 decoder is waiting for a
-        usable IDR after a burst loss.  Without this watchdog the UI reports a
-        stream as LIVE forever (or as WAIT after a one-shot receive error),
-        even though the DDS session and the other video track are healthy.
-        The retry is per stream and uses the same capped, latest-only recovery
-        path as explicit WebRTC errors.
-        """
+        """Give the SDP answer, media transport and decoder independent deadlines."""
 
         now = self.clock()
-        stalled: list[tuple[str, float]] = []
         with self._lock:
-            active = tuple(self._connected_streams)
-            connected_at = dict(self._stream_connected_at)
-            receivers = dict(self._receivers)
-            connected = set(self._connected_streams)
-            offer_sent_at = dict(self._stream_offer_sent_at)
-            retry_at = dict(self._stream_retry_at)
-        pending_answers: list[str] = []
-        for stream, sent_at in offer_sent_at.items():
-            if (
-                stream in receivers
-                and stream not in connected
-                and stream not in retry_at
-                and now - float(sent_at) >= _STREAM_STARTUP_TIMEOUT_S
-            ):
-                pending_answers.append(stream)
-        for stream in active:
-            receiver = receivers.get(stream)
-            age_getter = getattr(receiver, "frame_age_s", None)
-            if receiver is None or not callable(age_getter):
-                # Test/embedded receivers predating the watchdog have no
-                # decoder clock; their explicit connection callbacks remain
-                # authoritative.
-                continue
-            try:
-                age = decoded_frame_age(receiver)
-            except Exception as exc:
-                self._handle_stream_error(stream, receiver, f"invalid decoder clock: {exc}")
-                continue
-            has_decoded_frame = age is not None
-            if age is None:
-                age = now - float(connected_at.get(stream, now))
-                threshold = _STREAM_STARTUP_TIMEOUT_S
-            else:
-                threshold = _STREAM_STALL_TIMEOUT_S
-            if age >= threshold:
-                stalled.append((stream, age))
-            elif has_decoded_frame:
-                with self._lock:
-                    if (
-                        self._receivers.get(stream) is receiver
-                        and self._last_error == f"{stream} WebRTC negotiation retry sent"
-                    ):
-                        self._last_error = ""
-
-        for stream in pending_answers:
+            receivers = tuple(self._receivers.items())
+        for stream, receiver in receivers:
+            failure = ""
             with self._lock:
-                if (
-                    stream not in self._receivers
-                    or stream in self._connected_streams
-                    or stream in self._stream_retry_at
-                ):
+                if self._receivers.get(stream) is not receiver or stream in self._stream_retry_at:
                     continue
-            self._schedule_stream_retry(stream)
-            self._set_error(
-                f"{stream} WebRTC answer timed out; retrying"
-            )
-
-        for stream, age in stalled:
-            with self._lock:
-                if stream not in self._connected_streams or self._receivers.get(stream) is not receivers.get(stream):
+                sent_at = self._stream_offer_sent_at.get(stream)
+                answered_at = self._stream_answered_at.get(stream)
+                if sent_at is not None:
+                    if now - sent_at < _STREAM_STARTUP_TIMEOUT_S:
+                        continue
+                    failure = "answer timed out"
+                elif answered_at is not None:
+                    state = getattr(receiver, "connection_state", "connected")
+                    if state == "connected":
+                        self._stream_answered_at.pop(stream)
+                        self._connected_streams.add(stream)
+                        self._stream_connected_at[stream] = now
+                    elif now - answered_at < _STREAM_TRANSPORT_TIMEOUT_S:
+                        continue
+                    else:
+                        failure = f"ICE/DTLS connection timed out ({now - answered_at:.1f}s, {state})"
+                if not failure and stream not in self._connected_streams:
                     continue
-                self._connected_streams.discard(stream)
-                self._stream_connected_at.pop(stream, None)
-                self._stream_offer_sent_at.pop(stream, None)
-            self._schedule_stream_retry(stream)
-            receiver = receivers.get(stream)
-            stats_suffix = receiver_stats_suffix(receiver)
-            self._set_error(
-                f"{stream} WebRTC stalled ({age:.1f}s without a decoded frame)"
-                f"{stats_suffix}; "
-                "retrying"
-            )
+                connected_at = self._stream_connected_at.get(stream, now)
+            if not failure:
+                try:
+                    # Embedded receivers without a decoder clock report success on connection.
+                    decoder_clock = callable(getattr(receiver, "frame_age_s", None))
+                    age = decoded_frame_age(receiver) if decoder_clock else 0.0
+                except Exception as exc:
+                    self._handle_stream_error(stream, receiver, f"invalid decoder clock: {exc}")
+                    continue
+                if age is None:
+                    elapsed = now - connected_at
+                    if elapsed >= _STREAM_STARTUP_TIMEOUT_S:
+                        failure = f"first frame timed out ({elapsed:.1f}s without a decoded frame)"
+                elif age >= _STREAM_STALL_TIMEOUT_S:
+                    failure = f"stalled ({age:.1f}s without a decoded frame)"
+                else:
+                    with self._lock:
+                        if self._receivers.get(stream) is receiver and stream in self._connected_streams:
+                            self._stream_retry_count.pop(stream, None)
+                            if decoder_clock and self._last_error == f"{stream} WebRTC negotiation retry sent":
+                                self._last_error = ""
+            if failure:
+                self._handle_stream_error(stream, receiver, failure + receiver_stats_suffix(receiver))
 
     def _retry_failed_streams(self, client: Any) -> None:
         """Retry one failed WebRTC m-line without tearing down the session."""
@@ -926,11 +897,11 @@ class UiSimSession:
                     previous = self._receivers.get(stream)
                     self._receivers[stream] = receiver
                     self._connected_streams.discard(stream)
-                    self._stream_offer_sent_at[stream] = now
-                    # Keep trying while the DDS session is alive.  The delay
-                    # is capped and the counter itself is bounded, so a dead
-                    # media path cannot create an unbounded queue or timer.
-                    self._schedule_stream_retry(stream, attempted_at=now)
+                    self._stream_offer_sent_at[stream] = self.clock()
+                    self._stream_retry_at.pop(stream, None)
+                    self._stream_retry_count[stream] = min(
+                        self._stream_retry_count.get(stream, 0) + 1, _STREAM_RETRY_COUNT_CAP
+                    )
                 if previous is not None and previous is not receiver:
                     try:
                         previous.close()
@@ -944,7 +915,7 @@ class UiSimSession:
                         receiver.close()
                     except Exception:
                         pass
-                self._schedule_stream_retry(stream, attempted_at=now)
+                self._schedule_stream_retry(stream, attempted_at=self.clock())
                 self._set_error(
                     f"{stream} WebRTC retry failed: "
                     f"{str(exc).strip() or type(exc).__name__}"
@@ -1020,6 +991,7 @@ class UiSimSession:
         self._connected_streams.clear()
         self._stream_retry_at.clear()
         self._stream_retry_count.clear()
+        self._stream_answered_at.clear()
         self._stream_connected_at.clear()
         self._stream_offer_sent_at.clear()
         self._status = None

@@ -65,6 +65,7 @@ class WebRtcVideoReceiver:
         )
         self.thread.start()
         self.peer: Any = None
+        self._turn_configured = False
         self.latest_bgr: Optional[np.ndarray] = None
         self._frame_version = 0
         self._first_frame_at = 0.0
@@ -89,6 +90,7 @@ class WebRtcVideoReceiver:
         if self.peer is not None:
             await self.peer.close()
         await self._cancel_consumer_tasks()
+        self._turn_configured = turn is not None
         self.peer = RTCPeerConnection(configuration=_ice_configuration(turn))
         peer = self.peer
         peer.addTransceiver("video", direction="recvonly")
@@ -105,7 +107,8 @@ class WebRtcVideoReceiver:
             # liveness watchdog covers a peer that stays disconnected while
             # no decoded frames arrive.  Only terminal states retry here.
             if state in {"failed", "closed"}:
-                self._report_error("connection", RuntimeError(state))
+                details = ", ".join(f"{key}={value}" for key, value in self._transport_stats(peer).items())
+                self._report_error("connection", RuntimeError(details))
 
         @peer.on("track")
         def _track(track: Any) -> None:
@@ -260,7 +263,29 @@ class WebRtcVideoReceiver:
             return None
         return max(0.0, time.monotonic() - last)
 
-    def stats_snapshot(self, *, timeout_s: float = 0.2) -> dict[str, int | float]:
+    @property
+    def connection_state(self) -> str:
+        peer = self.peer
+        return "closed" if peer is None else str(peer.connectionState)
+
+    def _transport_stats(self, peer: Any) -> dict[str, str]:
+        result: dict[str, str] = {
+            "connection": str(peer.connectionState),
+            "ice": str(peer.iceConnectionState),
+            "turn_configured": str(self._turn_configured).lower(),
+        }
+        for side in ("local", "remote"):
+            description = getattr(peer, f"{side}Description", None)
+            types = set()
+            for line in getattr(description, "sdp", "").splitlines():
+                if line.startswith("a=candidate:"):
+                    fields = line.split()
+                    if len(fields) >= 8 and fields[6] == "typ" and fields[7] in {"host", "srflx", "prflx", "relay"}:
+                        types.add(fields[7])
+            result[f"{side}_candidate_types"] = "/".join(sorted(types)) or "none"
+        return result
+
+    def stats_snapshot(self, *, timeout_s: float = 0.2) -> dict[str, int | float | str]:
         """Return a small inbound-RTP snapshot for a stalled-stream log.
 
         The call stays on the peer's asyncio loop and is best-effort: a
@@ -275,8 +300,11 @@ class WebRtcVideoReceiver:
 
         peer = self.peer
         getter = getattr(peer, "getStats", None)
-        if peer is None or not callable(getter) or self._closed:
+        if peer is None or self._closed:
             return {}
+        result: dict[str, int | float | str] = dict(self._transport_stats(peer))
+        if not callable(getter):
+            return result
 
         async def collect() -> Any:
             return await getter()
@@ -286,29 +314,21 @@ class WebRtcVideoReceiver:
                 timeout=max(0.05, float(timeout_s))
             )
         except Exception:
-            return {}
+            return result
         values = getattr(report, "values", None)
         if not callable(values):
-            return {}
+            return result
         for stat in values():
-            if (
-                str(getattr(stat, "type", "")) == "inbound-rtp"
-                and str(
-                    getattr(stat, "kind", getattr(stat, "mediaType", ""))
-                )
-                == "video"
-            ):
-                result: dict[str, int | float] = {}
-                for name in ("packetsReceived", "packetsLost", "jitter"):
-                    value = getattr(stat, name, None)
-                    if value is None:
-                        continue
-                    try:
-                        result[name] = float(value) if name == "jitter" else int(value)
-                    except (TypeError, ValueError):
-                        continue
-                return result
-        return {}
+            stat_type = getattr(stat, "type", "")
+            if stat_type == "transport":
+                result["dtls"] = str(stat.dtlsState)
+                result["transport_packets_sent"] = int(stat.packetsSent)
+                result["transport_packets_received"] = int(stat.packetsReceived)
+            elif stat_type == "inbound-rtp" and getattr(stat, "kind", getattr(stat, "mediaType", "")) == "video":
+                result["video_packets_received"] = int(stat.packetsReceived)
+                result["video_packets_lost"] = int(stat.packetsLost)
+                result["video_jitter"] = float(stat.jitter)
+        return result
 
     def accept_answer(self, sdp: str, answer_type: str = "answer") -> None:
         if self.peer is None:
