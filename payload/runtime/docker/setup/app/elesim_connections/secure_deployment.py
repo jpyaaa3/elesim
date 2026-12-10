@@ -2477,7 +2477,8 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
         value = json.loads(result.stdout)
         if not isinstance(value, Mapping) or set(value) != {"identity", "compute", "instance", "releases"}:
             raise ValueError("invalid scoped planning response")
-        return value
+        identity = parse_scoped_identity(value["identity"])
+        return {**value, "identity": {"install_uuid": identity["install_uuid"], "project": identity["project"]}}
 
     def scoped_releases(
         self, session: SshSession, unit: DeploymentUnit

@@ -2879,6 +2879,25 @@ def test_scoped_status_uses_instance_turn_mode_for_coturn_readiness(
         assert "managed Coturn" in status["detail"]
 
 
+def test_scoped_plan_normalizes_versioned_identity_for_manager() -> None:
+    from elesim_connections.connections import ConnectionDeploymentRunner
+
+    topology = _scoped_remote_topology()
+    unit = topology.host("server").runtime_units[0]
+    payload = {
+        "identity": {"schema_version": 1, "install_uuid": SCOPED_INSTALL, "project": SCOPED_PROJECT},
+        "compute": {}, "instance": None, "releases": [],
+    }
+    session = SimpleNamespace(run=lambda *_args, **_kwargs: RemoteCommandResult(0, json.dumps(payload)))
+    lifecycle = InstalledElesimLifecycle(topology, scoped=True)
+    result = lifecycle.scoped_plan_snapshot(session, unit, "lab", "")
+
+    assert result is not None
+    assert ConnectionDeploymentRunner._validate_scoped_identity(result["identity"], unit) == (
+        SCOPED_INSTALL, SCOPED_PROJECT,
+    )
+
+
 @pytest.mark.parametrize("turn_mode", ("managed", "external", "none"))
 def test_scoped_verify_uses_instance_turn_mode_for_coturn_readiness(
     turn_mode: str, monkeypatch: pytest.MonkeyPatch,
