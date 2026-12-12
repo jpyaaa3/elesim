@@ -584,6 +584,7 @@ def test_safety_fault_records_all_shutdown_failures_without_raising() -> None:
     go2 = FakeGo2()
     value, arm = runtime(go2=go2)
     value.torque_enabled = True
+    value._command_go2_velocity((0.2, 0.0, 0.0))
     go2.velocity_error = RuntimeError("bridge unavailable")
     arm.torque_off_error = RuntimeError("arm bus unavailable")
 
@@ -597,3 +598,42 @@ def test_safety_fault_records_all_shutdown_failures_without_raising() -> None:
     assert "bridge unavailable" in value.safety_fault
     assert "arm torque disable" in value.safety_fault
     assert "arm bus unavailable" in value.safety_fault
+
+
+@pytest.mark.parametrize("driving", (False, True))
+def test_native_arm_fault_preserves_stationary_go2_posture(driving: bool) -> None:
+    go2 = FakeGo2()
+    value, _arm = runtime(go2=go2)
+    arm = FakeNativeArm()
+    value.hw = arm
+    if driving:
+        value._command_go2_velocity((0.2, 0.0, 0.0))
+    go2.velocities.clear()
+    arm.native_fault = "Dynamixel ID 3: Hardware error occurred."
+
+    value.tick()
+    value.tick()
+
+    assert value.safety_fault == arm.native_fault
+    assert arm.torque_off_count == 1
+    assert go2.velocities == ([(0.0, 0.0, 0.0)] if driving else [])
+
+
+def test_posture_retires_the_previous_go2_velocity_deadman() -> None:
+    clock = FakeClock()
+    go2 = FakeGo2()
+    poses = []
+    go2.call_sport_pose = poses.append
+    value, _arm = runtime(clock=clock, go2=go2)
+    value.grant_lease("pilot-a", "lease-a")
+    value._command_go2_velocity((0.2, 0.0, 0.0))
+    go2.velocities.clear()
+
+    assert value.apply(command({"command": "target", "go2_sport_pose": "stand_up"})) == (
+        True, "target_meta",
+    )
+    clock.advance(value.safety.command_deadman_s + 1.0)
+    value.tick()
+
+    assert poses == ["stand_up"]
+    assert go2.velocities == []

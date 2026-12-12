@@ -22,6 +22,7 @@ from elesim_robot.arm.dynamixel import (
     tick_to_deg_0_360,
 )
 from elesim_robot.config import SafetyConfig
+from elesim_robot.go2.sport_api import sport_pose_api_id
 from elesim_robot.imu.teensy import TeensyReader
 
 
@@ -166,14 +167,15 @@ class RobotRuntime:
         if failures:
             self._raise_failures("emergency stop", failures)
 
-    def _stop_safety_components(self) -> list[tuple[str, Exception]]:
+    def _stop_safety_components(self, *, stop_go2: bool = True) -> list[tuple[str, Exception]]:
         """Stop GO2 and disable arm torque while collecting all failures."""
 
         failures: list[tuple[str, Exception]] = []
-        try:
-            self._stop_go2()
-        except Exception as exc:
-            failures.append(("GO2 stop", exc))
+        if stop_go2:
+            try:
+                self._stop_go2()
+            except Exception as exc:
+                failures.append(("GO2 stop", exc))
         if self.hw is not None:
             try:
                 self.hw.torque_off_all()
@@ -182,7 +184,7 @@ class RobotRuntime:
         self.torque_enabled = False
         return failures
 
-    def _trip_safety_fault(self, reason: str) -> None:
+    def _trip_safety_fault(self, reason: str, *, stop_idle_go2: bool = False) -> None:
         if self.safety_fault:
             return
         self.safety_fault = str(reason)
@@ -192,7 +194,11 @@ class RobotRuntime:
         # any log.  Print before stopping, so a shutdown that itself hangs
         # still leaves the cause behind.
         print(f"[robot] safety fault latched: {self.safety_fault}", flush=True)
-        failures = self._stop_safety_components()
+        # Unitree StopMove resets posture even at rest. Stop an active drive,
+        # or attempt a stop if a GO2 command may have failed after taking effect.
+        failures = self._stop_safety_components(
+            stop_go2=self._go2_motion_active or stop_idle_go2,
+        )
         if failures:
             self.safety_fault += "; safety shutdown incomplete: " + self._format_failures(
                 failures
@@ -367,7 +373,13 @@ class RobotRuntime:
                 reason = f"{self.safety_fault}; {recovery} failed: {exc!r}"
                 print(f"[robot] {reason}", flush=True)
                 return False, reason
-            self._trip_safety_fault(f"hardware command failed: {exc!r}")
+            go2_command = command in {"go2_velocity", "torque_off"} or (
+                command == "target"
+                and any(key in payload for key in (
+                    "go2_vel", "go2_sport_pose", "go2_obstacles_avoid_enable",
+                ))
+            )
+            self._trip_safety_fault(f"hardware command failed: {exc!r}", stop_idle_go2=go2_command)
             return False, self.safety_fault
 
     def _dispatch(self, command: str, payload: dict[str, Any]) -> tuple[bool, str]:
@@ -473,7 +485,7 @@ class RobotRuntime:
         if self.go2 is not None:
             if "go2_sport_pose" in payload:
                 pose = str(payload["go2_sport_pose"]).strip()
-                if not pose:
+                if sport_pose_api_id(pose) is None:
                     return False, "bad_go2_sport_pose"
             if "go2_obstacles_avoid_enable" in payload:
                 obstacles_avoid = payload["go2_obstacles_avoid_enable"]
@@ -500,6 +512,8 @@ class RobotRuntime:
             )
         if pose is not None:
             self.go2.call_sport_pose(pose)
+            self._go2_motion_active = False
+            self._go2_command_at = None
         if obstacles_avoid is not None:
             self.go2.set_obstacles_avoid(obstacles_avoid)
         if velocity is not None:

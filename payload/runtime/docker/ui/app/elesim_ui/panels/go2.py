@@ -6,6 +6,7 @@ import time
 import glfw
 import imgui
 
+from elesim_protocol import CAPABILITY_GO2_SIT
 from elesim_ui.helpers import (
     _button,
     _color_u32,
@@ -417,17 +418,27 @@ def _draw_teleop_pad(panel, width: float) -> bool:
 
 
 def _draw_posture(panel, width: float) -> None:
-    scale = ui_scale(panel)
-    # Stand and Sit are explicit commands, not a toggle: go2_sport_pose is
-    # command history and does not reliably describe the robot's current pose.
-    btn_w = max(86.0, min(160.0, ((float(width) / scale) - 8.0) / 2.0))
-    if _button(panel, "Stand##go2_stand_up", btn_w):
-        _stop_go2(panel)
-        panel.service.send_go2_sport_pose(pose="stand_up")
-    imgui.same_line()
-    if _button(panel, "Sit##go2_stand_down", btn_w):
-        _stop_go2(panel)
-        panel.service.send_go2_sport_pose(pose="stand_down")
+    target = panel.service.active_endpoint
+    supports_sit = any(
+        descriptor.get("endpoint_id") == target
+        and CAPABILITY_GO2_SIT in descriptor.get("capabilities", ())
+        for descriptor in panel.service.available_endpoints
+    )
+    buttons = [("Stand (Lock)", "stand_up")]
+    if supports_sit:
+        buttons.append(("Sit", "sit_down"))
+    buttons.append(("Lie Down", "stand_down"))
+
+    available = float(width) / ui_scale(panel)
+    columns = 3 if supports_sit and available >= 320.0 else 2
+    button_width = min(160.0, (available - (columns - 1) * 8.0) / columns)
+    for index, (label, pose) in enumerate(buttons):
+        if index % columns:
+            imgui.same_line()
+        if _button(panel, f"{label}##go2_{pose}", button_width):
+            panel._go2_was_active = False
+            panel._go2_stop_sent = True
+            panel.service.send_go2_sport_pose(pose=pose)
 
 
 def draw_go2_panel(panel) -> None:

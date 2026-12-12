@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from elesim_pilot.connection import PilotConnection
 from elesim_protocol import (
+    CAPABILITY_GO2_SIT,
     EndpointDescriptor,
     Envelope,
     SimMappingConfig,
@@ -123,6 +124,29 @@ def test_robot_discovery_stays_selected_after_loss_and_never_falls_back_to_sim()
     assert [peer["endpoint_id"] for peer in value.motion_targets] == ["robot-a"]
     with pytest.raises(ValueError, match="Robot endpoints"):
         value.select_target("sim-a")
+
+
+@pytest.mark.parametrize("supports_sit", (False, True))
+def test_sit_is_capability_gated_and_supersedes_queued_velocity(supports_sit: bool):
+    value, sink, endpoint = connection()
+    capabilities = (CAPABILITY_GO2_SIT,) if supports_sit else ()
+    value.active_target = "robot-a"
+    value.lease_id = "lease-a"
+    descriptor = EndpointDescriptor("robot-a", "robot", capabilities).to_dict()
+    value.handle_envelope(endpoint, envelope("endpoint_list", {"endpoints": [descriptor]}))
+    value.submit({"t": "target", "go2_vel": [0.0, 0.0, 0.0]})
+    value.submit({"t": "target", "go2_sport_pose": "sit_down"}, force=True)
+
+    value.drain_outbox(endpoint, now=1.0)
+    value.flush_target(endpoint, now=2.0)
+
+    payloads = [message["payload"] for _, message in endpoint.sent]
+    if supports_sit:
+        assert payloads == [{"command": "target", "go2_sport_pose": "sit_down"}]
+        assert sink.errors == []
+    else:
+        assert payloads == [{"command": "target", "go2_vel": [0.0, 0.0, 0.0]}]
+        assert sink.errors == ["go2_sit_unsupported_by_target"]
 
 
 def test_presentation_route_is_sent_only_to_sims_advertising_new_contract():

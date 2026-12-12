@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from elesim_protocol import ControlU, MockObjectStatePayload, SimulationStatusPayload
+from elesim_protocol import CAPABILITY_GO2_SIT, ControlU, MockObjectStatePayload, SimulationStatusPayload
 from elesim_ui import control_panel
 from elesim_ui.panels import go2
 from elesim_ui.panels.go2 import (
@@ -93,8 +93,8 @@ def test_latched_go2_fault_stops_teleop_without_polling_held_keys(monkeypatch):
     assert sent == [dict(vx=0.,vy=0.,wz=0.)]
 
 
-@pytest.mark.parametrize("pose", ("", "stand_up", "balance_stand", "recovery_stand"))
-def test_go2_posture_only_shows_stand_and_sit(monkeypatch, pose) -> None:
+@pytest.mark.parametrize("supports_sit", (False, True))
+def test_go2_posture_shows_sit_only_for_the_capable_control_target(monkeypatch, supports_sit) -> None:
     labels: list[str] = []
     disabled: list[str] = []
     monkeypatch.setattr(
@@ -111,20 +111,30 @@ def test_go2_posture_only_shows_stand_and_sit(monkeypatch, pose) -> None:
         lambda _panel, label, _width: labels.append(str(label)) or False,
     )
     panel = SimpleNamespace(
-        _host_state=SimpleNamespace(go2_sport_pose=pose),
         service=SimpleNamespace(
-            send_go2_velocity=lambda **_kwargs: None,
-            send_go2_sport_pose=lambda **_kwargs: None,
+            active_endpoint="robot" if supports_sit else "sim",
+            available_endpoints=[
+                {"endpoint_id": "robot", "capabilities": [CAPABILITY_GO2_SIT]},
+                {"endpoint_id": "sim", "capabilities": []},
+            ],
         ),
     )
 
     _draw_posture(panel, 260.0)
 
-    assert labels == ["Stand##go2_stand_up", "Sit##go2_stand_down"]
+    expected = ["Stand (Lock)##go2_stand_up", "Lie Down##go2_stand_down"]
+    if supports_sit:
+        expected.insert(1, "Sit##go2_sit_down")
+    assert labels == expected
     assert disabled == []
 
 
-def test_go2_sit_button_sends_stand_down_even_without_pose_feedback(monkeypatch) -> None:
+@pytest.mark.parametrize(("label", "pose"), (
+    ("Stand (Lock)##go2_stand_up", "stand_up"),
+    ("Sit##go2_sit_down", "sit_down"),
+    ("Lie Down##go2_stand_down", "stand_down"),
+))
+def test_go2_posture_buttons_send_only_the_selected_pose(monkeypatch, label, pose) -> None:
     sent: list[tuple[str, object]] = []
     monkeypatch.setattr(
         go2,
@@ -134,11 +144,14 @@ def test_go2_sit_button_sends_stand_down_even_without_pose_feedback(monkeypatch)
     monkeypatch.setattr(
         go2,
         "_button",
-        lambda _panel, label, _width: str(label) == "Sit##go2_stand_down",
+        lambda _panel, candidate, _width: candidate == label,
     )
     panel = SimpleNamespace(
         _host_state=SimpleNamespace(go2_sport_pose=""),
+        _go2_was_active=True,
         service=SimpleNamespace(
+            active_endpoint="robot",
+            available_endpoints=[{"endpoint_id": "robot", "capabilities": [CAPABILITY_GO2_SIT]}],
             send_go2_velocity=lambda **kwargs: sent.append(("velocity", kwargs)),
             send_go2_sport_pose=lambda **kwargs: sent.append(("pose", kwargs)),
         ),
@@ -146,10 +159,8 @@ def test_go2_sit_button_sends_stand_down_even_without_pose_feedback(monkeypatch)
 
     _draw_posture(panel, 260.0)
 
-    assert sent == [
-        ("velocity", {"vx": 0.0, "vy": 0.0, "wz": 0.0}),
-        ("pose", {"pose": "stand_down"}),
-    ]
+    assert sent == [("pose", {"pose": pose})]
+    assert not panel._go2_was_active
 
 
 def test_mock_object_section_remains_visible_without_a_sim_session(monkeypatch) -> None:

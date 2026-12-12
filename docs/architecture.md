@@ -189,6 +189,13 @@ bridge는 다섯 번째 애플리케이션도 Router도 아니다. disconnect, m
 packet, replay, keepalive expiry는 GO2 stop을 유발하지만, Robot은 arm
 safe-hold·torque-off·hardware cleanup을 계속 수행한다.
 
+팔 fault는 팔 토크를 끄며, EleSim의 GO2 속도 명령이 진행 중이면 정지시킨다.
+GO2 속도 명령이 없는 상태에서 팔 fault만 발생하면 자세를 초기화할 수 있는
+`StopMove`를 보내지 않는다. 전체 비상정지는 두 장치에 계속 적용한다.
+GO2 자세 버튼은 `Stand (Lock)`(1004), `Lie Down`(1005),
+`Sit`(1009)을 따로 보낸다. 정지 상태에서는 자세 명령 앞에 `StopMove`를
+붙이지 않는다.
+
 ## 3. 프로세스와 의존성
 
 ```text

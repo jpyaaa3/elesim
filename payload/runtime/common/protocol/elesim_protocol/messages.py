@@ -271,6 +271,7 @@ def diagonal_direction(vx, vy):
 
 HOME_GAIT_CAPABILITY = "simulation.home_gait.v1"
 CAPABILITY_MOTION_GO2 = "motion.go2"
+CAPABILITY_GO2_SIT = "motion.go2.sit.v1"
 CAPABILITY_SIM_MOCK_HUG = "simulation.mock_hug.v1"
 CAPABILITY_SIM_SCENE_REBUILD = "simulation.scene-rebuild.v1"
 CAPABILITY_ROBOT_STATE_MIRROR = "presentation.robot-state.v1"

@@ -216,6 +216,11 @@ class SimulationStateSource:
             if markers is not None:
                 self._debug_markers = markers
             if pose is not None:
+                if parsed.go2_velocity is None:
+                    self._go2_velocity = (0.0, 0.0, 0.0)
+                    self._home_gait = None
+                    self._gait_segment = None
+                    self._gait_brake_circle = None
                 self._go2_sport_pose = pose
                 self._go2_sport_pose_seq += 1
             if "go2_obstacles_avoid_enable" in body:

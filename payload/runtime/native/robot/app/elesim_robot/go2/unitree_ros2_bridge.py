@@ -213,8 +213,11 @@ class UnitreeRos2Bridge:
         if api_id is None:
             raise ValueError(f"unknown GO2 sport pose: {pose}")
         with self._lock:
+            was_driving = not self._should_stop(*self._target_vel)
             self._target_vel = (0.0, 0.0, 0.0)
-        if bool(self._cfg.stop_on_zero_vel):
+        # StopMove resets the firmware posture. Preserve the starting posture
+        # when transitioning directly between seated, standing and prone.
+        if was_driving and self._cfg.stop_on_zero_vel:
             self._publish_api(API_STOP_MOVE, "")
         self._publish_api(int(api_id), "")
         self._t_last_cmd = time.time()

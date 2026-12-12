@@ -12,6 +12,7 @@ from typing import Any, Callable, Mapping, Optional
 
 from elesim_protocol.payloads import LINEAR_VELOCITY_CAPABILITY
 from elesim_protocol import (
+    CAPABILITY_GO2_SIT,
     CAPABILITY_OPERATOR_CONTROL,
     CAPABILITY_PRESENTATION_TARGET,
     CAPABILITY_SIM_MOCK_HUG,
@@ -739,7 +740,7 @@ class PilotConnection:
                     self._pending_target = payload
                 continue
             try:
-                self._send_motion(
+                sent = self._send_motion(
                     endpoint,
                     payload,
                     allow_without_lease=payload["command"] == "estop",
@@ -747,6 +748,12 @@ class PilotConnection:
             except DdsTransportError:
                 self._outbox.put(submission)
                 raise
+            if sent and "go2_sport_pose" in payload:
+                with self._outbox_lock:
+                    # An older velocity (including zero/StopMove) must not
+                    # take effect after this explicit posture command.
+                    if self._pending_target is not None and "go2_vel" in self._pending_target:
+                        self._pending_target = None
             if payload["command"] == "target":
                 self._last_target_sent_at = float(now)
 
@@ -828,6 +835,14 @@ class PilotConnection:
                 reason="no_active_lease",
             )
             return False
+        if payload.get("go2_sport_pose") == "sit_down":
+            descriptor = next(
+                (item for item in self.endpoints if item.get("endpoint_id") == self.active_target),
+                {},
+            )
+            if CAPABILITY_GO2_SIT not in descriptor.get("capabilities", ()):
+                self.state_sink.accept_error("go2_sit_unsupported_by_target")
+                return False
         mock_hug = payload.get("mock_hug")
         if isinstance(mock_hug, Mapping) and mock_hug.get("target_id"):
             descriptor = next(

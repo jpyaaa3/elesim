@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from elesim_protocol import (
+    CAPABILITY_GO2_SIT,
     CAPABILITY_MOTION_ARM,
     CAPABILITY_MOTION_GO2,
     CAPABILITY_ROBOT_STATE_MIRROR,
@@ -150,6 +151,8 @@ def _run() -> None:
         capabilities.append(CAPABILITY_STREAM_RGBD)
     if config.use_go2:
         capabilities.append(CAPABILITY_MOTION_GO2)
+    if config.go2.is_active(use_go2=config.use_go2):
+        capabilities.append(CAPABILITY_GO2_SIT)
     client: PeerClient | None = None
     runtime: RobotRuntime | None = None
     camera: CameraPublisherProcess | None = None

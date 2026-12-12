@@ -20,6 +20,7 @@ from collections.abc import Callable
 from typing import Any
 
 from elesim_protocol import (
+    CAPABILITY_GO2_SIT,
     CAPABILITY_MOTION_ARM,
     CAPABILITY_OPERATOR_CONTROL,
     CAPABILITY_ROBOT_STATE_MIRROR,
@@ -48,6 +49,7 @@ EXPECTED = {
     "robot:lease",
     "robot:motion",
     "robot:recovered-motion",
+    "robot:go2-sit",
     "robot:imu_model",
     "sim:command",
     "sim:ik-target", "sim:arm-ghost",
@@ -103,7 +105,7 @@ def _robot_process(barrier: Any, stop: Any, results: Any) -> None:
             EndpointDescriptor(
                 "robot-smoke",
                 "robot",
-                (CAPABILITY_MOTION_ARM,),
+                (CAPABILITY_MOTION_ARM, CAPABILITY_GO2_SIT),
             ),
             settings=_settings(),
         )
@@ -125,6 +127,8 @@ def _robot_process(barrier: Any, stop: Any, results: Any) -> None:
                             _report(results, "robot:recovered-motion")
                         if command.command == "set_imu_model":
                             _report(results, "robot:imu_model")
+                        if command.raw.get("go2_sport_pose") == "sit_down":
+                            _report(results, "robot:go2-sit")
                         peer.send(
                             "ack",
                             target_id=message.source_id,
@@ -258,11 +262,15 @@ def _controller_process(barrier: Any, stop: Any, results: Any) -> None:
                     and motion_attempts < 20
                     and now - last_motion_at >= 0.1
                 ):
+                    payload = {"command": "torque_off"}
+                    if renewal_lost and robot_peer is not None:
+                        assert CAPABILITY_GO2_SIT in robot_peer.descriptor.capabilities
+                        payload = {"command": "target", "go2_sport_pose": "sit_down"}
                     peer.send(
                         "motion_command",
                         target_id="robot-smoke",
                         lease_id=lease_id,
-                        payload={"command": "torque_off"},
+                        payload=payload,
                     )
                     motion_attempts += 1
                     last_motion_at = now

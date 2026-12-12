@@ -39,6 +39,15 @@ def test_legacy_u_is_rejected_at_sim_boundary() -> None:
         state.apply_target({"command": "target", "u": {"linear": 20.0}})
 
 
+def test_go2_posture_clears_an_older_velocity_target() -> None:
+    state = SimulationStateSource(SimMappingConfig())
+    state.apply_target({"command": "target", "go2_vel": [0.2, 0.0, 0.0]})
+    state.apply_target({"command": "target", "go2_sport_pose": "stand_down"})
+
+    assert state.go2_vel() == (0.0, 0.0, 0.0)
+    assert state.go2_sport_pose() == "stand_down"
+
+
 @pytest.mark.parametrize("bad_field", [
     {"target_dir": [1.0, 2.0]},
     {"claw_closed": "closed"},

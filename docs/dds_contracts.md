@@ -568,3 +568,10 @@ Pilot은 기능 광고와 실제 실행기 상태를 확인한 뒤 구간을 승
 위치·속도 목표의 수명과 DDS QoS는 그대로다.
 
 수동 Sim 고정발 이동은 기존 target의 source에 teleop-shift_forward, teleop-shift_backward, teleop-shift_left 또는 teleop-shift_right를 쓰고 go2_vel 세 성분을 모두 0으로 보낸다. 새 속도 단위나 와이어 필드는 추가하지 않는다. 기존 수신기에는 정지 명령이며 로봇에 보행 속도를 전달하지 않는다. 이동 권한과 입력 만료는 기존 계약을 따른다.
+
+GO2 실제 착석은 기존 lease-bound `target.go2_sport_pose`에 추가한
+`sit_down` 값으로 요청한다. UI와 Pilot은 선택한 Robot의
+`motion.go2.sit.v1` capability를 확인한다. Robot 및 Unitree bridge의
+기존 IPC sport-pose allowlist에서 `sit_down`은 Unitree Sit(1009)이다.
+이전 `sit` 별칭과 `stand_down`은 StandDown(1005) 의미를 유지한다.
+이 추가 값은 DDS v6와 Unix IPC의 메시지 구조, QoS, 권한을 그대로 사용한다.

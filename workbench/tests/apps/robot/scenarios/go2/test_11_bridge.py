@@ -13,6 +13,7 @@ from elesim_robot.go2.sport_api import (
     API_DAMP,
     API_MOVE,
     API_RECOVERY_STAND,
+    API_SIT,
     API_STAND_DOWN,
     API_STAND_UP,
     API_STATIC_WALK,
@@ -89,6 +90,7 @@ class TestSportApi(unittest.TestCase):
         self.assertEqual(sport_pose_api_id("static_walk"), API_STATIC_WALK)
         self.assertEqual(normalize_go2_sport_pose("stand"), "stand_up")
         self.assertEqual(normalize_go2_sport_pose("sit"), "stand_down")
+        self.assertEqual(sport_pose_api_id("sit_down"), API_SIT)
         self.assertEqual(normalize_go2_sport_pose("lie-down"), "stand_down")
         self.assertIsNone(sport_pose_api_id("dance"))
 
@@ -231,9 +233,22 @@ class TestBridgeMock(unittest.TestCase):
 
         bridge._publish_api = _capture  # type: ignore[method-assign]
 
+        bridge.set_velocity(0.2, 0.0, 0.0)
+        published.clear()
         bridge.call_sport_pose("recovery_stand")
         self.assertEqual(published[0][0], API_STOP_MOVE)
         self.assertEqual(published[-1][0], API_RECOVERY_STAND)
+
+    def test_sit_to_stand_lock_has_no_intermediate_stop_move(self) -> None:
+        bridge = UnitreeRos2Bridge(Go2HardwareConfig())
+        bridge._publish_api = MagicMock()
+        bridge.call_sport_pose("sit_down")
+        bridge.call_sport_pose("stand_up")
+        self.assertEqual(
+            [call.args for call in bridge._publish_api.call_args_list],
+            [(1009, ""), (1004, "")],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

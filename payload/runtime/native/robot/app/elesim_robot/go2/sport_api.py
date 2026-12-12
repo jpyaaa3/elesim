@@ -10,6 +10,7 @@ API_STAND_UP = 1004
 API_STAND_DOWN = 1005
 API_RECOVERY_STAND = 1006
 API_MOVE = 1008
+API_SIT = 1009
 API_STATIC_WALK = 1061
 API_TROT_RUN = 1062
 API_ECONOMIC_GAIT = 1063
@@ -18,6 +19,7 @@ GO2_SPORT_POSES: dict[str, int] = {
     "balance_stand": API_BALANCE_STAND,
     "stand_up": API_STAND_UP,
     "stand_down": API_STAND_DOWN,
+    "sit_down": API_SIT,
     "recovery_stand": API_RECOVERY_STAND,
     "static_walk": API_STATIC_WALK,
     "trot_run": API_TROT_RUN,
@@ -99,7 +101,7 @@ def normalize_go2_sport_pose(value: str) -> str:
     aliases = {
         "balance": "balance_stand",
         "stand": "stand_up",
-        "sit": "stand_down",
+        "sit": "stand_down",  # Historical alias. Actual Unitree Sit is sit_down.
         "lie_down": "stand_down",
         "prone": "stand_down",
         "stand_up_from_fall": "recovery_stand",
