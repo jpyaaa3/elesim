@@ -7,6 +7,7 @@ import json
 import os
 import secrets
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -270,7 +271,11 @@ class WizardApplication:
             with self._job_lock:
                 self.job.status = "failed"
                 self.job.error = str(exc)
+                detail = self.job.error or type(exc).__name__
+                if self.token:
+                    detail = detail.replace(self.token, "<redacted>")
                 self.job.finished_at = time.time()
+            print(f"[setup-gui] Installation failed: {detail}", file=sys.stderr, flush=True)
             return
         with self._job_lock:
             if any(role in {"sim", "pilot", "ui"} for role in request.roles):

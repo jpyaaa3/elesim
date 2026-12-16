@@ -1198,15 +1198,14 @@ class ContainerInstaller:
             )
             self._copy_role_payload_data(root, data_root, role)
 
-    @staticmethod
-    def _copy_role_payload_data(root: Path, data_root: Path, role: str) -> None:
+    def _copy_role_payload_data(self, root: Path, data_root: Path, role: str) -> None:
         """Copy only the immutable data consumed by one Docker role."""
 
         if role in {"pilot", "sim"}:
             _copy_tree(root / "payload/data/calibration", data_root / "calibration")
         if role == "pilot":
             from .completion_assets import supply
-            supply(data_root / "models/adapointr")
+            supply(data_root / "models/adapointr", log=self.log)
             _copy_tree(root / "payload/data/models/arm", data_root / "models/arm")
             _copy_tree(root / "payload/data/models/planning", data_root / "models/planning")
             _copy_tree(

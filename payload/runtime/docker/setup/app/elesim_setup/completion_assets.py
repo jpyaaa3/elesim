@@ -1,6 +1,11 @@
 """Pinned external completion assets, materialized into immutable Pilot data."""
 from pathlib import Path
 import hashlib
+import http.client
+import socket
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 import os
 import shutil
 import tempfile
@@ -20,7 +25,60 @@ def digest(path):
     return h.hexdigest()
 
 
-def supply(destination, *, cache=None, opener=urlopen):
+def _transient(error):
+    if isinstance(error, HTTPError):
+        return error.code in (408, 429, 500, 502, 503, 504)
+    reason = error.reason if isinstance(error, URLError) else error
+    if isinstance(reason, socket.gaierror):
+        return reason.errno == socket.EAI_AGAIN
+    return isinstance(reason, (TimeoutError, ConnectionError, http.client.IncompleteRead))
+
+
+def _save_verified(response, name, expected, cached):
+    with tempfile.NamedTemporaryFile(dir=cached.parent, delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            total = 0
+            while chunk := response.read(1024 * 1024):
+                total += len(chunk)
+                if total > MAX_BYTES:
+                    raise ValueError(f"Completion asset exceeds size limit: {name}")
+                output.write(chunk)
+            remaining = getattr(response, "length", None)
+            if remaining:
+                raise http.client.IncompleteRead(b"", remaining)
+            output.flush()
+            if digest(temporary) != expected:
+                raise ValueError(f"Completion asset checksum mismatch: {name}")
+            os.replace(temporary, cached)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def _download(name, url, expected, cached, opener, log):
+    # Always restart at the pinned URL, since redirects can be short-lived.
+    for attempt, delay in enumerate((2, 4, 8, 0), start=1):
+        host = urlsplit(url).hostname
+        try:
+            with opener(url, timeout=60) as response:
+                host = urlsplit(getattr(response, "url", url)).hostname
+                _save_verified(response, name, expected, cached)
+                return
+        except (URLError, socket.gaierror, TimeoutError, ConnectionError, http.client.HTTPException) as exc:
+            if isinstance(exc, HTTPError):
+                host = urlsplit(exc.geturl() or url).hostname
+                exc.close()
+            detail = f"{name} ({host}, attempt {attempt}/4): {exc}"
+            if not delay or not _transient(exc):
+                raise RuntimeError(f"Model download failed: {detail}") from exc
+            message = f"[models] {detail}. Retrying in {delay}s"
+            print(message, flush=True)
+            if log is not None and log is not print:
+                log(message)
+            time.sleep(delay)
+
+
+def supply(destination, *, cache=None, opener=urlopen, log=None):
     destination=Path(destination)
     cache=Path(cache or os.environ.get('ELESIM_COMPLETION_ASSET_CACHE',
         str(Path(os.environ.get('XDG_CACHE_HOME',Path.home()/'.cache'))/'elesim/model-assets')))
@@ -30,20 +88,8 @@ def supply(destination, *, cache=None, opener=urlopen):
         if target.is_file() and digest(target)==expected:continue
         cached=cache/(expected+'-'+name)
         if not cached.is_file() or digest(cached)!=expected:
-            print(f'[models] downloading verified completion asset: {name}',flush=True)
-            with tempfile.NamedTemporaryFile(dir=cache,delete=False) as f:
-                temporary=Path(f.name)
-                try:
-                    with opener(url,timeout=60) as response:
-                        total=0
-                        while chunk:=response.read(1024*1024):
-                            total+=len(chunk)
-                            if total>MAX_BYTES:raise ValueError('Completion asset exceeds size limit')
-                            f.write(chunk)
-                    f.flush()
-                    if digest(temporary)!=expected:raise ValueError(f'Completion asset checksum mismatch: {name}')
-                    os.replace(temporary,cached)
-                finally:temporary.unlink(missing_ok=True)
+            print(f"[models] downloading verified completion asset: {name}", flush=True)
+            _download(name, url, expected, cached, opener, log)
         with tempfile.NamedTemporaryFile(dir=destination,delete=False) as f:temporary=Path(f.name)
         try:
             shutil.copyfile(cached,temporary)

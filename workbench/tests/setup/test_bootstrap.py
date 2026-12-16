@@ -757,11 +757,31 @@ def test_download_source_handles_real_urllib_304_and_closes_it(
     assert error_body.closed
 
 
+def test_archive_retries_transient_errors(tmp_path, monkeypatch):
+    import socket
+    url = "https://example.test/archive?secret=private"
+    body = io.BytesIO()
+    opener = _URLSequence(
+        urllib.error.URLError(socket.gaierror(socket.EAI_AGAIN, "temporary DNS failure")),
+        urllib.error.HTTPError(url, 502, "Bad Gateway", {}, body),
+        _Response(b"valid"),
+    )
+    delays = []
+    monkeypatch.setattr(bootstrap_module.time, "sleep", delays.append)
+    monkeypatch.setattr(urllib.request, "urlopen", opener)
+    archive = tmp_path / "archive"
+    bootstrap_module._download_archive(url, archive, validators={"etag": "old"})
+    assert delays == [2, 4] and body.closed
+    assert archive.read_bytes() == b"valid"
+    assert all(r.get_header("If-none-match") == "old" for r in opener.requests)
+
+
 def test_download_source_wraps_interrupted_response_body(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    opener = _URLSequence(_BrokenResponse())
+    monkeypatch.setattr(bootstrap_module.time, "sleep", lambda _: None)
+    opener = _URLSequence(*(_BrokenResponse() for _ in range(4)))
     monkeypatch.setattr(urllib.request, "urlopen", opener)
     url = "https://archives.example/elesim.tar.gz"
 
@@ -1567,20 +1587,20 @@ def test_failed_shell_download_preserves_previous_bootstrap(tmp_path: Path) -> N
         encoding="utf-8",
     )
     docker.chmod(0o755)
+    sleep = fake_bin / "sleep"
+    sleep.write_text('#!/bin/sh\necho "delay=$1" >&2\n')
+    sleep.chmod(0o755)
     curl = fake_bin / "curl"
-    curl.write_text(
-        "#!/bin/sh\n"
-        "while [ \"$#\" -gt 0 ]; do\n"
-        "  if [ \"$1\" = \"-o\" ]; then\n"
-        "    shift\n"
-        "    printf partial >\"$1\" || exit 1\n"
-        "    echo partial-download-written\n"
-        "  fi\n"
-        "  shift\n"
-        "done\n"
-        "exit 22\n",
-        encoding="utf-8",
-    )
+    curl.write_text("""#!/bin/sh
+while [ "$1" != "-o" ]; do shift; done
+if [ ! -s "$2" ]; then
+  printf partial > "$2"
+  printf 000
+  exit 6
+fi
+printf 502
+exit 22
+""", encoding="utf-8")
     curl.chmod(0o755)
     home = tmp_path / "home"
     cache = home / ".cache/elesim/setup"
@@ -1607,7 +1627,11 @@ def test_failed_shell_download_preserves_previous_bootstrap(tmp_path: Path) -> N
     )
 
     assert completed.returncode == 22, completed.stdout
-    assert "partial-download-written" in completed.stdout
+    assert "curl 6 HTTP 000" in completed.stdout
+    assert completed.stdout.count("curl 22 HTTP 502") == 2
+    assert [line for line in completed.stdout.splitlines() if line.startswith("delay=")] == [
+        "delay=2", "delay=4", "delay=8",
+    ]
     assert bootstrap.read_text(encoding="utf-8") == "known good\n"
     assert not tuple(cache.glob(".bootstrap.py.*"))
 

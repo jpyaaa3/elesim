@@ -144,7 +144,21 @@ fi
 
 mkdir -p "$cache_dir" "$HOME/.local/share/elesim" "$HOME/.local/bin"
 bootstrap_tmp="$(mktemp "$cache_dir/.bootstrap.py.XXXXXX")"
-curl -fsSL "$raw_url" -o "$bootstrap_tmp"
+for attempt in 1 2 3 4; do
+  if status="$(curl -fsSL "$raw_url" -o "$bootstrap_tmp" -w '%{http_code}')"; then
+    break
+  else
+    result=$?
+  fi
+  case "$result:$status" in
+    5:*|6:*|7:*|18:*|28:*|52:*|55:*|56:*|22:408|22:429|22:500|22:502|22:503|22:504) ;;
+    *) exit "$result" ;;
+  esac
+  if (( attempt == 4 )); then exit "$result"; fi
+  delay=$((2 ** attempt))
+  echo "[bootstrap] curl $result HTTP $status (attempt $attempt/4). Retrying in ${delay}s" >&2
+  sleep "$delay"
+done
 # Publish a cache copy atomically, but execute only this invocation's unique
 # download.  A concurrent install may replace the shared cache after this
 # point without changing the bootstrap bytes mounted/executed below.

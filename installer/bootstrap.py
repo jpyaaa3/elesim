@@ -10,6 +10,8 @@ import json
 import os
 import re
 import shutil
+import socket
+import time
 import stat
 import subprocess
 import sys
@@ -810,6 +812,34 @@ def _safe_download_error(exc: BaseException, url: str) -> str:
 
 
 def _download_archive(
+    url: str,
+    archive: Path,
+    *,
+    validators: Mapping[str, str],
+) -> tuple[int, str | None, str | None, str | None]:
+    # This standalone bootstrap runs before elesim_setup can be imported.
+    for attempt in range(1, 5):
+        try:
+            return _download_archive_once(url, archive, validators=validators)
+        except BootstrapError as exc:
+            cause = exc.__cause__
+            if isinstance(cause, urllib.error.HTTPError):
+                retry = cause.code in (408, 429, 500, 502, 503, 504)
+            else:
+                reason = getattr(cause, "reason", cause)
+                retry = isinstance(reason, (TimeoutError, ConnectionError, http.client.IncompleteRead)) or (
+                    isinstance(reason, socket.gaierror) and reason.errno == socket.EAI_AGAIN
+                )
+            if not retry or attempt == 4:
+                raise
+            delay = 2 ** attempt
+            print(f"[bootstrap] {exc} (attempt {attempt}/4). Retrying in {delay}s",
+                  file=sys.stderr, flush=True)
+            time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
+def _download_archive_once(
     url: str,
     archive: Path,
     *,

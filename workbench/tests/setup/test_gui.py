@@ -637,3 +637,20 @@ def test_cancellation_after_commit_does_not_report_completed_install_as_cancelle
         assert time.monotonic() < deadline
         time.sleep(0.01)
     assert app.job_snapshot()["status"] == "completed"
+
+
+def test_install_failure_reaches_terminal_without_session_token(tmp_path, capsys):
+    def runner(_request, log):
+        log("[1/6] preparing")
+        raise RuntimeError("HTTP 502 test-token")
+
+    app = WizardApplication(
+        source_root=tmp_path, invocation_dir=tmp_path, capabilities=_capabilities(),
+        repository="owner/repo", ref="main", token="test-token", runner=runner,
+    )
+    app._run_install(SimpleNamespace())
+    job = app.job_snapshot()
+    assert job["status"] == "failed" and job["error"] == "HTTP 502 test-token"
+    terminal = capsys.readouterr().err
+    assert "Installation failed" in terminal and "HTTP 502" in terminal
+    assert "test-token" not in terminal
