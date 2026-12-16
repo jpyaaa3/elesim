@@ -23,6 +23,7 @@ def _load_document(document: dict) -> object:
 def test_checked_in_default_config_is_valid() -> None:
     config = load_config(ROOT / "payload/config/robot/default.yaml")
     assert config.dds.security_profile == "trusted-network"
+    assert config.arm.claw_enabled is True
     assert config.camera.topic.startswith("/")
     assert config.camera.backend == "zed"
     assert config.camera.right_topic == "/elesim/robot_go2/rgbd/right"

@@ -33,7 +33,6 @@ arm:
   command_direction: [1, 1, 1, -1]
   motor_direction: [1, 1, 1, -1]
   baudrate: 1000000
-  claw_enabled: true
   current_limit_ma: 2500
   claw_contact_load_permille: 250
   claw_contact_stall_s: 0.05
