@@ -538,7 +538,9 @@ class SimPorts:
     def _refine_floor_prepare(self,current,probes,model,seeds):
         from elesim_pilot.robot.arm.view_refinement import refine_view,frustum_clearances
         from elesim_pilot.arm_trajectory import (arm_base_pose_delta,require_stable_arm_base,
-            _ARM_BASE_POSITION_TOLERANCE_M,_ARM_BASE_ANGLE_TOLERANCE_RAD)
+            arm_base_tolerances)
+        general = getattr(self, 'reconstruction_only', False)
+        position_limit, angle_limit = arm_base_tolerances(reconstruction_only=general)
         intr=getattr(self,'mapping_intrinsics',None)
         if intr is None or not len(probes):return None
         half=self.grid.resolution*.5
@@ -563,8 +565,8 @@ class SimPorts:
         reference_base=self.collision.base.copy()
         def margins(q):
             return self.collision.configuration_margins(q,
-                base_position_error_m=_ARM_BASE_POSITION_TOLERANCE_M,
-                base_angle_error_rad=_ARM_BASE_ANGLE_TOLERANCE_RAD)
+                base_position_error_m=position_limit,
+                base_angle_error_rad=angle_limit)
         q,report=refine_view(anchor,points,bounds,model.camera_pose,
             margins,intrinsic,motion_rates=JointApproach.rates,
             seeds=starts,admissible=admissible,
@@ -581,7 +583,7 @@ class SimPorts:
             base_world_transform=self.collision.base)
         pose=live.camera_pose(q)
         position_delta,angle_delta=arm_base_pose_delta(reference_base,self.collision.base)
-        try:require_stable_arm_base(reference_base,self.collision.base);stable=True
+        try:require_stable_arm_base(reference_base,self.collision.base,reconstruction_only=general);stable=True
         except RuntimeError:stable=False
         endpoint=bool(self.collision.configuration_free(q));view=bool(admissible(q,pose))
         frustum=float(np.min(frustum_clearances(pose,points,intrinsic,padding_fraction=.05)))

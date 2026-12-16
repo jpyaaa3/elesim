@@ -1560,3 +1560,41 @@ def test_placement_checker_matches_literal_union_and_rejects_stale_map():
     grid.recenter([.5,.5])
     with pytest.raises(InterruptedError):
         check(np.zeros(3))
+
+
+@pytest.mark.parametrize('mm, degrees, accepted', [
+    (10., 1., True), (10.01, 0., False), (0., 1.001, False),
+])
+def test_reconstruction_only_base_budget(mm, degrees, accepted):
+    from elesim_pilot.arm_trajectory import ArmBaseMoved
+    p, _ = ports()
+    p.clock = lambda: 1.
+    p.reconstruction_only = True
+    motion = ScanMotion(p, {})
+    pose = np.eye(4)
+    angle = np.deg2rad(degrees)
+    pose[:2, :2] = [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]
+    pose[2, 3] = mm / 1000
+    if accepted:
+        motion._check_base(np.eye(4), pose)
+    else:
+        with pytest.raises(ArmBaseMoved, match='10.00 mm.*1.000 deg'):
+            motion._check_base(np.eye(4), pose)
+    p.reconstruction_only = False
+    with pytest.raises(ArmBaseMoved, match='2.00 mm.*0.250 deg'):
+        motion._check_base(np.eye(4), pose)
+
+
+def test_general_camera_route_reserves_base_motion_near_observed_surface():
+    from elesim_pilot.mobile_manipulation.see_collision_cache import SearchCollisionCache
+
+    p, snapshot = ports()
+    p.reconstruction_only = True
+    p.reconstruction_start_q = snapshot["joint"]["q"].copy()
+    view, _ = planner(p)
+    q = snapshot['joint']['q']
+    p.collision.add_observed([[.035, 0., .15]])
+    assert p.collision.certify_segment(q, q)['accepted']
+    with SearchCollisionCache.scope(view):
+        assert view.motion(snapshot['pose'], q, snapshot, cancelled=lambda: False) is None
+        assert view.last_motion_rejection == 'observed_surface_collision'

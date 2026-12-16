@@ -1252,8 +1252,10 @@ If cached floor samples provide no admissible endpoint, bounded continuous view
 IK can propose a nearby endpoint using the same FK, collision and tracking model.
 It is planning only: live endpoint admission, a continuous direct path certificate
 and an actual subsequent depth observation remain required.
-The continuous proposal reserves the existing 2 mm / 0.25 degree arm-base
-stability allowance against observed surfaces using each sphere's rigid-motion
+General 3D reconstruction allows 10 mm / 1 degree of arm-base drift in Sim.
+Stationary mobile camera paths reserve this displacement against observed surfaces.
+Grasp acquisition and other prepared arm paths retain 2 mm / 0.25 degree.
+The continuous proposal reserves the applicable arm-base stability allowance against observed surfaces using each sphere's rigid-motion
 displacement bound. Self-separation is base-invariant. Fresh base stability,
 endpoint admission, and path/view checks remain mandatory; this is a planning
 reserve rather than a relaxed execution tolerance.

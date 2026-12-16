@@ -188,17 +188,24 @@ class ArmBaseMoved(RuntimeError):
     """A valid plan no longer starts in the measured arm-base frame."""
 
 
-def require_stable_arm_base(reference, current):
+def arm_base_tolerances(*, reconstruction_only=False):
+    if reconstruction_only:
+        return .010, np.deg2rad(1.)
+    return _ARM_BASE_POSITION_TOLERANCE_M, _ARM_BASE_ANGLE_TOLERANCE_RAD
+
+
+def require_stable_arm_base(reference, current, *, reconstruction_only=False):
     """Reject meaningful base motion while tolerating measured pose jitter."""
+    position_limit, angle_limit = arm_base_tolerances(reconstruction_only=reconstruction_only)
     position_m, angle_rad = arm_base_pose_delta(reference, current)
-    if (position_m > _ARM_BASE_POSITION_TOLERANCE_M
-            or angle_rad > _ARM_BASE_ANGLE_TOLERANCE_RAD):
+    if (position_m > position_limit + 1e-12
+            or angle_rad > angle_limit + 1e-12):
         raise ArmBaseMoved(
             "arm base moved; replan "
             f"(translation {position_m * 1000:.2f} mm / "
-            f"{_ARM_BASE_POSITION_TOLERANCE_M * 1000:.2f} mm, "
+            f"{position_limit * 1000:.2f} mm, "
             f"rotation {np.rad2deg(angle_rad):.3f} deg / "
-            f"{np.rad2deg(_ARM_BASE_ANGLE_TOLERANCE_RAD):.3f} deg)"
+            f"{np.rad2deg(angle_limit):.3f} deg)"
         )
 
 

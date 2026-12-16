@@ -226,6 +226,7 @@ class LiveScan:
         self._motion = None
         self._bounds = bounds
         self._tracking_uncertainty = uncertainty.copy()
+        self._general_object = general_object and finish_drift_bounds is None
         self._finish_drift_bounds=finish_drift_bounds
         self._capture_finish_reason='';self._finish_hold_set=False
         self.connection.clear_pending_motion()
@@ -427,7 +428,7 @@ class LiveScan:
 
     def _check_capture_base(self,base):
         if self._capture_finish_reason:return
-        try:require_stable_arm_base(self._base,base)
+        try:require_stable_arm_base(self._base,base,reconstruction_only=self._general_object)
         except RuntimeError:
             if (self._finish_drift_bounds is None
                     or np.any(np.array(arm_base_pose_delta(self._base,base))>self._finish_drift_bounds)):

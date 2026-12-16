@@ -257,6 +257,9 @@ class MobileSeePlanner(SeeViewPlanner):
         budget = {'max_checks':96} if direct_only else {}
         if not moved:
             limit = {'self_max_checks': 96} if direct_only else {}
+            if getattr(p, 'reconstruction_only', False):
+                from elesim_pilot.arm_trajectory import arm_base_tolerances
+                limit['base_drift'] = arm_base_tolerances(reconstruction_only=True)
             certificate = checker.certify_segment(start_q, q, **budget, **limit)
             if not certificate['accepted']:
                 self.last_motion_rejection = certificate.get('reason') or 'arm_segment'

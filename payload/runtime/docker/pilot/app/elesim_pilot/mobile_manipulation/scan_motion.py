@@ -5,7 +5,7 @@ import uuid
 import numpy as np
 
 from elesim_protocol.payloads import MAX_LINEAR_VELOCITY_M_S
-from elesim_pilot.arm_trajectory import ArmBaseMoved, require_stable_arm_base, arm_base_pose_delta
+from elesim_pilot.arm_trajectory import ArmBaseMoved, require_stable_arm_base, arm_base_pose_delta, arm_base_tolerances
 from elesim_pilot.reconstruction.contracts import Measurement
 from elesim_pilot.reconstruction.pipeline import ObservationPending
 from elesim_pilot.reconstruction.scan import AcquisitionLimit, ParkedOpticalMiss, ParkedReturnMiss, ViewParkingMiss
@@ -36,6 +36,10 @@ class ScanMotion:
         self.error = None
         self.bounds = ports.arm.bounds.copy()
         self.rates = GENERAL_SCAN_RATES if getattr(ports,'reconstruction_only',False) else JointApproach.rates
+
+    def _check_base(self, reference, current):
+        require_stable_arm_base(reference, current,
+                                reconstruction_only=getattr(self.p, 'reconstruction_only', False))
 
     def make_planner(self, model, **options):
         configured_bounds = options.get('operating_bounds')
@@ -92,7 +96,7 @@ class ScanMotion:
         snapshot = p.feedback.snapshot(p.route()[:2])
         actual_base = p.service._go2_arm_mount.arm_base_world_transform(
             snapshot['base']['pos'], snapshot['base']['rpy'])
-        require_stable_arm_base(plan.start_arm_base, actual_base)
+        self._check_base(plan.start_arm_base, actual_base)
         if np.any(abs(snapshot['joint']['q']-plan.start_q)>JointApproach.tolerance):
             raise RuntimeError('scan motion start changed during planning')
         stationary = len(plan.base.path) == 1
@@ -459,7 +463,7 @@ class ScanMotion:
             base = self.p.service._go2_arm_mount.arm_base_world_transform(
                 snapshot['base']['pos'], snapshot['base']['rpy'])
             try:
-                require_stable_arm_base(self.last_settled['base'], base)
+                self._check_base(self.last_settled['base'], base)
             except ArmBaseMoved:
                 self.last_settled = None
             else:
@@ -484,7 +488,7 @@ class ScanMotion:
         except RuntimeError as exc:
             raise ObservationPending('capture-time base feedback unavailable') from exc
         base = p.service._go2_arm_mount.arm_base_world_transform(body['pos'], body['rpy'])
-        require_stable_arm_base(self.last_settled['base'], base)
+        self._check_base(self.last_settled['base'], base)
         sensor = SensorObservation(frame.color_bgr, frame.depth_raw, frame.depth_scale,
             frame.intrinsics, frame.seq, frame.ts, frame.source_id, frame.source_boot_id,
             frame.calibration_id, tuple(frame.arm_q))
@@ -510,7 +514,9 @@ class ScanMotion:
         for q in points[1:]:
             snapshot = p.feedback.snapshot(p.route()[:2])
             self.planner.update_base(snapshot)
-            certificate = p.collision.certify_segment(snapshot['joint']['q'], q)
+            drift = (arm_base_tolerances(reconstruction_only=True)
+                     if getattr(p, 'reconstruction_only', False) else None)
+            certificate = p.collision.certify_segment(snapshot['joint']['q'], q, base_drift=drift)
             if not certificate['accepted']:
                 raise RuntimeError('floor observation route lost admission')
             base_goal = BaseGoal(snapshot['pose'], snapshot['pose'][None], q, dict(kind='observation'))
@@ -600,7 +606,7 @@ class ScanMotion:
             return
         if 'hold_base' in request:
             try:
-                require_stable_arm_base(request['hold_base'], base)
+                self._check_base(request['hold_base'], base)
             except ArmBaseMoved:
                 request.pop('hold_base')
         if 'hold_base' not in request:
@@ -754,7 +760,7 @@ class ScanMotion:
                                  np.linalg.norm(body['angular']) < .05 and body['locomotion_stage'] == 'stand')
                     if 'replan_reason' not in request:
                         try:
-                            require_stable_arm_base(plan.start_arm_base, actual_base)
+                            self._check_base(plan.start_arm_base, actual_base)
                             if self.op.get('timed_id') and not base_done:
                                 raise ArmBaseMoved('body lost stationary hold during local camera motion')
                         except ArmBaseMoved as exc:

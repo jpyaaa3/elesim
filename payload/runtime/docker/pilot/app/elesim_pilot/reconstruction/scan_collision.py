@@ -148,7 +148,8 @@ class ScanCollision:
             environment-=position+2*reach*np.sin(angle/2)
         return np.r_[own,environment]
 
-    def certify_segment(self, start, goal, *, max_checks=512, self_max_checks=None):
+    def certify_segment(self, start, goal, *, max_checks=512, self_max_checks=None,
+                        base_drift=None):
         budget = {} if self_max_checks is None else {'max_checks': self_max_checks}
         own = self.arm.certify_segment(start, goal, **budget)
         if not own['accepted']:
@@ -156,7 +157,14 @@ class ScanCollision:
         if self.tree is None:
             return {**own, 'environment_scope': 'not_observed_yet'}
         start, goal = np.array(start), np.array(goal)
-        left, right = self._gaps(start), self._gaps(goal)
+        reserve = 0.
+        if base_drift is not None:
+            position, angle = base_drift
+            # Bound the lever arm throughout the segment, including interior bends.
+            reach = (np.linalg.norm(self._centers(start)-self.base[:3, 3], axis=1)
+                     + self._lipschitz @ np.abs(goal-start))
+            reserve = position + 2*reach*np.sin(angle/2)
+        left, right = self._gaps(start)-reserve, self._gaps(goal)-reserve
         pending = [(start, goal, left, right)]
         checks = 2
         if min(left.min(), right.min()) <= 0:
@@ -168,7 +176,7 @@ class ScanCollision:
             if checks >= max_checks:
                 return {'accepted': False, 'reason': 'observed_surface_certificate_budget'}
             mid = (a+b)*.5
-            cm = self._gaps(mid)
+            cm = self._gaps(mid)-reserve
             checks += 1
             if np.any(cm <= 0):
                 return {'accepted': False, 'reason': 'observed_surface_collision_on_path'}
