@@ -205,6 +205,9 @@ NVIDIA의 서명된 Jetson APT 저장소에서 CUDA 12.6·cuDNN user-space libra
 NumPy 연동과 CPU NMS를 검사하고 `pip check`를 유지한다. 실제 GPU 연산은
 별도 runtime probe로 확인한다. CPU 선택과 일반 amd64 이미지는 기존 Torch
 규약을 유지하며 지원하지 않는 Jetson GPU/L4T 조합은 파일 생성 전에 거부한다.
+Jetson GPU 이미지에는 AdaPoinTr 점 샘플링에 필요한 Triton 3.6.0 ARM64 휠을
+SHA-256으로 고정해 cuRobo 빌드 후 별도 설치한다. 이미지 빌드에서 Pilot의
+`adapointr_ops` 로딩을 검사한다. 실제 커널 컴파일과 모델 추론은 Orin에서 검증한다.
 JetPack CSV mode의 GPU 컨테이너는 Compose에 `runtime: nvidia`도 명시한다.
 `gpus: all`이나 특정 GPU의 `device_ids` 예약은 유지하고, CPU 모드는 이
 런타임을 요청하지 않는다. Tools에도 설치 host의 L4T 정보를 기록해 이후

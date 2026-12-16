@@ -36,6 +36,12 @@ def test_jetson_pilot_context_uses_pinned_cuda126_wheels(local_state, jetson_hos
     assert "torchvision-0.26.0-cp310-cp310-linux_aarch64.whl#sha256=d116f08d3d62417dc36cbf41923e491b8b49b77399575f0878ae391e6e77a159" in lock
     assert installer._role_build_args("pilot")["PILOT_TORCH_STACK"] == "jetson-cu126"
     assert (context / "install_jetson_cuda.sh").is_file()
+    recipe = (context / "Dockerfile").read_text()
+    triton = recipe.index("triton @ https://files.pythonhosted.org/")
+    assert recipe.index("install_curobo.sh") < triton < recipe.index("COPY app/")
+    assert 'if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]' in recipe[:triton].rsplit("RUN ", 1)[1]
+    assert "triton-3.6.0-cp310-cp310-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl#sha256=6c723cfb12f6842a0ae94ac307dba7e7a44741d720a40cf0e270ed4a4e3be781" in recipe
+    assert recipe.index("COPY app/") < recipe.index("from elesim_pilot.reconstruction import adapointr_ops")
 
 
 def test_jetson_cpu_pilot_keeps_cpu_dependencies(local_state, jetson_host):

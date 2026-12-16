@@ -153,6 +153,14 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       rm -rf /var/lib/apt/lists/*; \
     fi
 
+# Jetson's Torch wheel omits Triton. Keep the ARM64 wheel separate from the
+# Torch/cuRobo layers so updating the AdaPoinTr runtime does not rebuild them.
+RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked \
+    if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]; then \
+      python -m pip install --no-deps --retries 5 --timeout 60 \
+        'triton @ https://files.pythonhosted.org/packages/44/ba/b1b04f4b291a3205d95ebd24465de0e5bf010a2df27a4e58a9b5f039d8f2/triton-3.6.0-cp310-cp310-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl#sha256=6c723cfb12f6842a0ae94ac307dba7e7a44741d720a40cf0e270ed4a4e3be781'; \
+    fi
+
 # BuildKit has no GPU. Check the CUDA user-space linkage and CPU extension now;
 # an actual Orin CUDA/NMS/YOLO probe remains a separate runtime verification.
 RUN if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]; then \
@@ -197,6 +205,9 @@ COPY protocol/ /tmp/elesim/protocol/
 COPY app/ /tmp/elesim/app/
 RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install --no-deps /tmp/elesim/protocol /tmp/elesim/app && \
     python -m pip check && \
+    if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]; then \
+      python -c 'from elesim_pilot.reconstruction import adapointr_ops; print("AdaPoinTr Triton:", adapointr_ops.triton.__version__)'; \
+    fi && \
     rm -rf /tmp/elesim
 
 # The NVIDIA runtime mounts driver libraries but runc's --gpus hook may omit
