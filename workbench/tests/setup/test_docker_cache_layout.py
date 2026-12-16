@@ -148,6 +148,7 @@ def test_native_builder_fetches_ubuntu_over_https_only_in_its_image(name, tmp_pa
     source = tmp_path / 'sources.list'
     source.write_text('deb http://archive.ubuntu.com/ubuntu jammy main\n'
         'deb http://security.ubuntu.com/ubuntu jammy-security main\n'
+        'deb http://ports.ubuntu.com/ubuntu-ports jammy-updates main\n'
         'deb http://packages.ros.org/ros2/ubuntu jammy main\n')
     for original, replacement in [('/etc/apt/sources.list', source),
             ('/etc/apt/apt.conf.d/docker-clean', tmp_path/'docker-clean'),
@@ -165,6 +166,7 @@ def test_native_builder_fetches_ubuntu_over_https_only_in_its_image(name, tmp_pa
     assert result.returncode == 0, result.stderr
     assert source.read_text() == ('deb https://archive.ubuntu.com/ubuntu jammy main\n'
         'deb https://security.ubuntu.com/ubuntu jammy-security main\n'
+        'deb https://ports.ubuntu.com/ubuntu-ports jammy-updates main\n'
         'deb http://packages.ros.org/ros2/ubuntu jammy main\n')
 
 
