@@ -4141,3 +4141,21 @@ def test_bootstrap_filtered_sim_build_requires_native_stage(local_state, tmp_pat
     (source / "payload/runtime/docker/sim/Dockerfile.final").unlink()
     with pytest.raises(ValueError, match="Incomplete Sim engine build inputs: Dockerfile.final"):
         installer._write_role_context("sim")
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_operator_shortcut_at_install_root_never_adopts_existing_path(local_state, existing):
+    state = local_state(roles=("sim",), install_mode="container")
+    state = replace(state, bin_dir=str(state.prefix_path / "bin"))
+    shortcut = state.prefix_path / "elesim"
+    if existing:
+        state.prefix_path.mkdir(parents=True, exist_ok=True)
+        shortcut.symlink_to("bin/elesim")
+    for _ in range(2):
+        ContainerInstaller(state).run()
+        assert shortcut.readlink() == Path("bin/elesim")
+        assert shortcut.samefile(state.bin_path / "elesim")
+        for name in ("arm.urdf", "robot.yml", "metadata.json"):
+            assert (state.prefix_path / "data/models/planning/zed-mini" / name).is_file()
+        manifest = json.loads((state.prefix_path / "install-ownership.json").read_text())
+        assert (str(shortcut) in {i["path"] for i in manifest["owned_paths"]}) == (not existing)

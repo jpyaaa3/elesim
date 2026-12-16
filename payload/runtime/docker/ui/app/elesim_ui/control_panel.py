@@ -132,6 +132,7 @@ class ControlPanel:
         self._respawn_shortcut_window = None
         self._resolution_header_init_open = False
         self._glfw_window = None
+        self._num_lock_on = False
         self._camera_window = None
         self._camera_visible = False
         self._camera_next_draw_at = 0.0
@@ -209,8 +210,11 @@ class ControlPanel:
                 if key < 0:
                     return
                 renderer.keyboard_callback(callback_window, key, scancode, action, mods)
+                if window is getattr(self, "_glfw_window", None):
+                    # A lock-key event can carry the pre-toggle modifier state.
+                    self._num_lock_on = key != glfw.KEY_NUM_LOCK and bool(mods & glfw.MOD_NUM_LOCK)
                 self._handle_respawn_key(
-                    window, key, action, mods,
+                    window, key, action, mods & ~(glfw.MOD_NUM_LOCK | glfw.MOD_CAPS_LOCK),
                     want_text_input=bool(renderer.io.want_text_input),
                 )
             in_context(handle_key)
@@ -866,6 +870,7 @@ class ControlPanel:
             glfw.terminate()
             raise SystemExit("Failed to create GLFW window.")
         self._glfw_window = window
+        glfw.set_input_mode(window, glfw.LOCK_KEY_MODS, glfw.TRUE)
         file_dialog.set_glfw_window(window)
         glfw.set_window_size_limits(window, min(640, win_w), min(480, win_h),
                                     glfw.DONT_CARE, glfw.DONT_CARE)

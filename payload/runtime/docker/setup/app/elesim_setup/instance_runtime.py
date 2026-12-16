@@ -72,6 +72,31 @@ _THREAD_LOCKS: dict[str, threading.Lock] = {}
 _THREAD_LOCKS_GUARD = threading.Lock()
 
 
+def _gpu_start_guard(state, instance: InstanceState) -> str:
+    compute = instance.compute if instance.compute_is_explicit else state.compute
+    roles = []
+    for endpoint in instance.endpoints:
+        role = endpoint.role
+        if role not in {"ui", "pilot", "sim"}:
+            continue
+        policy = instance.role_compute.get(role, state.ui_compute if role == "ui" else compute)
+        if policy is not None and policy.gpu_mode != "cpu":
+            roles.append(role)
+    if not roles:
+        return ""
+    # Some Docker Desktop/Jetson hosts expose no host-side nvidia-smi.
+    return r"""gpu_probe=$(command -v nvidia-smi || true)
+if [[ -z "$gpu_probe" && -x /usr/lib/wsl/lib/nvidia-smi ]]; then gpu_probe=/usr/lib/wsl/lib/nvidia-smi; fi
+if [[ -n "$gpu_probe" ]] && ! gpu_result=$("$gpu_probe" -L 2>&1); then
+  printf 'GPU preflight failed on %s (ROLES): %s\n' "$(hostname)" "$gpu_result" >&2
+  if [[ "${gpu_result,,}" == *"driver/library version mismatch"* ]]; then
+    echo 'NVIDIA module and NVML differ. Save work, reboot this host and verify nvidia-smi before retrying.' >&2
+  fi
+  exit 1
+fi
+""".replace("ROLES", ", ".join(roles))
+
+
 class InstanceRuntime:
     """Manage several immutable-release instances in one new prefix.
 
@@ -902,6 +927,7 @@ class InstanceRuntime:
             "  printf 'usage: elesim-instance-up [--no-build|--preflight]\\n' >&2; exit 64\nfi\n"
             "preflight_only=0\n[[ ${1:-} != --preflight ]] || preflight_only=1\n"
             "if (( $# == 1 )); then shift; fi\n"
+            + _gpu_start_guard(self.state, instance)
             + viewer_setup
             + "if (( preflight_only )); then exit 0; fi\n"
             + (f"compose_status=0\n{compose_command} up -d --no-build {rendered} || compose_status=$?\n"

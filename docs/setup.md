@@ -385,6 +385,10 @@ Viewer를 끄면 Sim은 여전히 camera render와 WebRTC media worker를 실행
 
 사용자 명령의 공통 진입점은 설치된 `bin/elesim`이다. PATH 등록 전에는
 해당 bin 디렉터리에서 `./elesim`으로 실행한다.
+컨테이너 설치에서 bin이 설치 루트 바로 아래에 있으면 루트에도
+`elesim -> bin/elesim` 링크를 만든다. 같은 이름의 기존 파일이나 링크는 유지한다.
+UI에서 NVIDIA GLX 대신 llvmpipe가 감지되면 Connections에서 UI만 CPU로
+저장할 수 있다. 새 옵션 없이 재등록하면 이전 역할별 GPU 선택을 유지한다.
 
 ```bash
 elesim connections

@@ -415,3 +415,141 @@ def test_manual_roll_drag_and_home_click_emit_operator_intents(ui_context, monke
     frame()
     names = [call[0][1] for call in cache.requests]
     assert names[-1] == 'home_controls' and 'apply_partial_control_u' in names[:-1]
+
+
+@pytest.mark.parametrize("keypad", [False, True])
+@pytest.mark.parametrize("number,axis", list(enumerate(("linear", "roll", "s1", "s2"), 1)))
+def test_manual_slider_keyboard_selection_and_repeat(ui_context, monkeypatch, number, axis, keypad):
+    import glfw
+    from elesim_ui.panels import control_4dof
+    from elesim_ui.theme import TOGGLE_YELLOW
+
+    panel, _ = preview_panel(scenario="ready")
+    panel._host_state = panel.service.current_host_state()
+    panel._glfw_window = object()
+    ui_context.display_size = (1280, 800)
+    sent, yellow = [], []
+    now = [0.]
+    focused = [True]
+    monkeypatch.setattr(glfw, "get_window_attrib", lambda *_: focused[0])
+    monkeypatch.setattr(imgui, "get_time", lambda: now[0])
+    monkeypatch.setattr(panel.service, "apply_partial_control_u", sent.append)
+    slider = imgui.slider_float
+
+    def observe(label, *args, **kwargs):
+        color = imgui.get_style().colors[imgui.COLOR_SLIDER_GRAB]
+        if tuple(color)[:3] == pytest.approx(TOGGLE_YELLOW):
+            yellow.append(label)
+        return slider(label, *args, **kwargs)
+
+    monkeypatch.setattr(imgui, "slider_float", observe)
+
+    def frame(at, *keys):
+        now[0] = at
+        yellow.clear()
+        for key in (glfw.KEY_1, glfw.KEY_2, glfw.KEY_3, glfw.KEY_4, glfw.KEY_LEFT, glfw.KEY_RIGHT,
+                    glfw.KEY_KP_1, glfw.KEY_KP_2, glfw.KEY_KP_3, glfw.KEY_KP_4):
+            ui_context.keys_down[key] = key in keys
+        imgui.new_frame()
+        imgui.set_next_window_size(800, 700)
+        imgui.begin("Keyboard sliders")
+        control_4dof.draw_control_4dof_panel(panel)
+        imgui.end()
+        imgui.render()
+
+    key = (glfw.KEY_KP_1 if keypad else glfw.KEY_1) + number - 1
+    if keypad:
+        frame(0, key, glfw.KEY_RIGHT)
+        assert not yellow and not sent
+        panel._num_lock_on = True
+    frame(0, key)
+    assert yellow == [f"##{axis}_slider"]
+    assert not sent
+    frame(1, key, glfw.KEY_RIGHT)
+    frame(1.299, key, glfw.KEY_RIGHT)
+    assert sent == [{axis: 1.}]
+    frame(1.30, key, glfw.KEY_RIGHT)
+    frame(1.349, key, glfw.KEY_RIGHT)
+    frame(1.35, key, glfw.KEY_RIGHT)
+    assert sent[-2:] == [{axis: 2.}, {axis: 3.}]
+    frame(1.4, key, glfw.KEY_LEFT)
+    assert sent[-1] == {axis: 2.}
+    frame(1.5, glfw.KEY_LEFT)
+    assert not yellow
+    frame(1.6, key, glfw.KEY_LEFT, glfw.KEY_RIGHT)
+    frame(1.7, glfw.KEY_1, glfw.KEY_2, glfw.KEY_RIGHT)
+    focused[0] = False
+    frame(1.8, key, glfw.KEY_RIGHT)
+    focused[0] = True
+    panel.state.set_controls_locked(True)
+    frame(1.9, key, glfw.KEY_RIGHT)
+    assert not yellow
+    assert len(sent) == 4
+    panel.state.set_controls_locked(False)
+    panel._offset_editing = True
+    frame(2., key, glfw.KEY_RIGHT)
+    assert not yellow and len(sent) == 4
+    panel._offset_editing = False
+    frame(2.1, key, glfw.KEY_LEFT)
+    frame(2.2, key)
+    frame(2.3, key, glfw.KEY_LEFT)
+    frame(2.4, key)
+    frame(2.5, key, glfw.KEY_LEFT)
+    assert sent[4:] == [{axis: 1.}, {axis: 0.}]
+
+
+@pytest.mark.parametrize("tab,visible", [
+    ("Visual Servoing", True), ("Status", True), ("Manual", True), ("Manual", False),
+])
+def test_workspace_keyboard_control_without_manual_tab(ui_context, monkeypatch, tab, visible):
+    import glfw
+    from elesim_protocol import CAPABILITY_GO2_SIT
+
+    panel, cache = preview_panel(scenario="ready")
+    panel._host_state = panel.service.current_host_state()
+    panel._glfw_window = object()
+    panel._workspace_tab_request = panel._workspace_tab = tab
+    panel._workspace_controls_visible = visible
+    panel._draw_camera_contents = lambda: None
+    cache.services.update(available_endpoints=[
+        dict(endpoint_id="sim-preview", role="sim", capabilities=[CAPABILITY_GO2_SIT])])
+    ui_context.display_size = (1280, 800)
+    held = set()
+    focused = True
+    monkeypatch.setattr(glfw, "get_window_attrib", lambda *_: focused)
+    monkeypatch.setattr(glfw, "get_key", lambda _, key: int(key in held))
+    arm, velocities, poses = [], [], []
+    monkeypatch.setattr(panel.service, "apply_partial_control_u", arm.append)
+    monkeypatch.setattr(panel.service, "send_go2_velocity", lambda **kw: velocities.append(kw))
+    monkeypatch.setattr(panel.service, "send_go2_sport_pose", lambda pose: poses.append(pose))
+
+    def frame(*keys):
+        held.clear()
+        held.update(keys)
+        for code in (glfw.KEY_KP_2, glfw.KEY_RIGHT):
+            ui_context.keys_down[code] = code in held
+        imgui.new_frame()
+        panel._draw_controls_window()
+        imgui.render()
+
+    for _ in range(3):
+        frame()
+    assert panel._workspace_tab == tab
+    assert not arm and not velocities and not poses
+    panel._num_lock_on = True
+    frame(glfw.KEY_KP_2, glfw.KEY_RIGHT)
+    assert arm == [{"roll": 1.}]
+    frame(glfw.KEY_LEFT_CONTROL, glfw.KEY_W)
+    assert velocities == [dict(vx=0., vy=0., wz=0., shift="forward")]
+    frame()
+    assert velocities[-1] == dict(vx=0., vy=0., wz=0.)
+    frame(glfw.KEY_C)
+    frame(glfw.KEY_C)
+    frame(glfw.KEY_Z)
+    assert poses == ["stand_down", "sit_down"]
+    frame(glfw.KEY_A)
+    assert velocities[-1]["vy"] > 0
+    focused = False
+    frame(glfw.KEY_A, glfw.KEY_KP_2, glfw.KEY_RIGHT)
+    assert velocities[-1] == dict(vx=0., vy=0., wz=0.)
+    assert len(arm) == 1

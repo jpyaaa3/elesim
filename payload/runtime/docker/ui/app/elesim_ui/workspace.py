@@ -9,7 +9,8 @@ from .panels import (
     draw_hardware_panel, draw_ik_panel, draw_imu_model_panel, draw_resolution_panel,
     draw_status_panel, draw_visual_servoing_panel,
 )
-from .panels.go2 import _stop_go2
+from .panels.control_4dof import update_arm_input
+from .panels.go2 import _stop_go2, update_go2_input
 
 
 _TABS = {
@@ -32,7 +33,7 @@ def workspace_sizes(width: float, height: float, controls_width: float, scale: f
 
 
 def release_manual_input(panel):
-    """A hidden teleop pad must release its velocity command immediately."""
+    """Stop held motion on a layout change until the operator releases the keys."""
     if getattr(panel, '_go2_was_active', False):
         _stop_go2(panel)
     panel._go2_respawn_blocked = True
@@ -130,6 +131,15 @@ def _draw_camera(panel, width: float, height: float):
 
 def draw_workspace(panel):
     _draw_header(panel)
+    _draw_workspace_body(panel)
+    # Manual merges keyboard and pointer input while drawing its controls.
+    if not panel._workspace_controls_visible or panel._workspace_tab != "Manual":
+        update_arm_input(panel)
+        if panel._use_go2:
+            update_go2_input(panel)
+
+
+def _draw_workspace_body(panel):
     available = imgui.get_content_region_available()
     width, height = max(1., float(available.x)), max(1., float(available.y))
     if not panel._workspace_controls_visible:

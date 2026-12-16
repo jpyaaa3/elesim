@@ -531,13 +531,31 @@ class ContainerInstaller:
                 prefix=self.state.prefix_path,
                 bin_dir=self.state.bin_path,
             )
-            manifest = self._write_ownership_manifest(
-                bundle=bundle,
-                refresh=ownership_refresh,
-                prefix_created=prefix_created,
-                bin_created=bin_created,
-            )
-            transaction.commit()
+            # Keep bin/elesim as the single integrity-checked executable.
+            # Never adopt an operator-created shortcut, even if it points there.
+            shortcut = self.state.prefix_path / "elesim"
+            created_link = None
+            if self.state.bin_path == self.state.prefix_path / "bin":
+                try:
+                    shortcut.symlink_to("bin/elesim")
+                except FileExistsError:
+                    pass
+                else:
+                    created_link = shortcut.lstat()
+            try:
+                manifest = self._write_ownership_manifest(
+                    bundle=bundle,
+                    refresh=ownership_refresh,
+                    prefix_created=prefix_created,
+                    bin_created=bin_created,
+                    shortcut=shortcut if created_link is not None else None,
+                )
+                transaction.commit()
+            except BaseException:
+                if (created_link is not None and shortcut.is_symlink()
+                        and os.path.samestat(created_link, shortcut.lstat())):
+                    shortcut.unlink()
+                raise
             if self.on_commit is not None:
                 self.on_commit()
         self.log(f"[Complete] Installation state: {saved}")
@@ -816,6 +834,7 @@ class ContainerInstaller:
         refresh: OwnershipRefresh | None,
         prefix_created: bool,
         bin_created: bool,
+        shortcut: Path | None = None,
     ) -> OwnershipManifest:
         wrappers = self._wrapper_paths(include_uninstaller=True)
         inventory_roots: list[Path] = [
@@ -824,6 +843,8 @@ class ContainerInstaller:
             self.state.prefix_path / "data",
             bundle.root,
         ]
+        if shortcut is not None:
+            inventory_roots.append(shortcut)
         external_paths: list[Path] = []
         if _is_within(self.state_path, self.state.prefix_path):
             inventory_roots.append(self.state_path)
@@ -1152,14 +1173,14 @@ class ContainerInstaller:
             required.append(root / "payload/data/models/assemblies/zed-mini/bundle.json")
             required.append(root / "payload/data/models/assemblies/d435/bundle.json")
             required.append(root / "payload/data/models/objects/demo_box.obj")
+        if any(role in self.state.roles for role in ("pilot", "sim")):
+            required.extend(root / "payload/data/models/planning/zed-mini" / name
+                            for name in ("arm.urdf", "robot.yml", "metadata.json"))
         if "pilot" in self.state.roles:
             required.append(root / "payload/runtime/docker/pilot/requirements.jetson.lock")
             required.extend(root / relative for relative in (
                 "payload/config/pilot/world.yaml",
                 "payload/config/pilot/wrap_grasp.yaml",
-                "payload/data/models/planning/zed-mini/arm.urdf",
-                "payload/data/models/planning/zed-mini/robot.yml",
-                "payload/data/models/planning/zed-mini/metadata.json",
                 "payload/data/policies/wrap-grasp/policy.pt",
                 "payload/data/policies/wrap-grasp/interface.json",
             ))
@@ -1203,11 +1224,11 @@ class ContainerInstaller:
 
         if role in {"pilot", "sim"}:
             _copy_tree(root / "payload/data/calibration", data_root / "calibration")
+            _copy_tree(root / "payload/data/models/planning", data_root / "models/planning")
         if role == "pilot":
             from .completion_assets import supply
             supply(data_root / "models/adapointr", log=self.log)
             _copy_tree(root / "payload/data/models/arm", data_root / "models/arm")
-            _copy_tree(root / "payload/data/models/planning", data_root / "models/planning")
             _copy_tree(
                 root / "payload/data/models/perception",
                 data_root / "models/perception",

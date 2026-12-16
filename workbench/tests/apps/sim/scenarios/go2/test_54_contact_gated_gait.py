@@ -140,3 +140,13 @@ def test_paused_gait_holds_swing_position_without_velocity_feedforward():
     position, velocity = swing_foot_reference(.4, start, end, duration_s=.16, phase_rate=0.)
     np.testing.assert_array_equal(position, swing_foot_reference(.4, start, end, duration_s=.16)[0])
     np.testing.assert_array_equal(velocity, np.zeros(3))
+
+
+def test_overlap_loss_of_both_diagonals_brakes_and_reports_only_expired_feet():
+    gate = ready()
+    gate.update([0., 0., 50., 50.], dt=.02, gait_hz=2.5, duty=.6, horizon_dt=.02,
+                horizon=12, settling=False, foot_heights=[.08, .08, .02, .02], support_handover=True)
+    assert gate.recovering_support and gate.posture_hold and gate.phase_rate == 0.
+    gate.missing_age[0] = .30
+    with pytest.raises(TouchdownTimeout, match=r"0\.30s: FL; FL Fz=0.00N airborne=True.*missing_age=0.320s"):
+        tick(gate, [0., 0., 50., 50.], [.08, .08, .02, .02])

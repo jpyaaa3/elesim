@@ -103,14 +103,14 @@ def build_space_floor(directory: Path, owner: str) -> tuple[str, int]:
         subprocess.run(["docker", "buildx", "inspect", "--bootstrap", name],
                        check=True, stdout=subprocess.DEVNULL, timeout=120)
     initial = _worker_free_kib(worker)
-    # Keep device headroom. For an update with a published predecessor also
-    # limit net growth, so a cold build cannot silently consume tens of GiB.
+    # Device headroom is independent of the optional per-update growth limit.
     minimum = 8 * 1024**2
     releases = directory.parent.parent / "releases"
-    if any(releases.glob("*/manifest.json")):
-        budget = int(os.environ.get("ELESIM_UPDATE_BUILD_BUDGET_GIB", "8"))
-        if budget < 1:
-            raise ValueError("ELESIM_UPDATE_BUILD_BUDGET_GIB must be a positive integer")
+    configured = os.environ.get("ELESIM_UPDATE_BUILD_BUDGET_GIB", "").strip()
+    if configured and any(releases.glob("*/manifest.json")):
+        if not configured.isdecimal() or int(configured) < 1:
+            raise ValueError("ELESIM_UPDATE_BUILD_BUDGET_GIB must be a positive integer or unset")
+        budget = int(configured)
         minimum = max(minimum, initial - budget * 1024**2)
     if initial <= minimum:
         raise RuntimeError(f"Insufficient Docker space for build: {initial} KiB free, reserve {minimum} KiB")
@@ -132,7 +132,11 @@ def guarded_build(directory: Path, owner: str, command: list[str]) -> int:
             except subprocess.TimeoutExpired:
                 available = _worker_free_kib(worker)
                 if available <= minimum:
-                    raise RuntimeError(f"Docker build space limit: {available} KiB free, floor {minimum} KiB")
+                    reason = "8 GiB free-space reserve; free disk space"
+                    if minimum > 8 * 1024**2:
+                        reason = (f"ELESIM_UPDATE_BUILD_BUDGET_GIB={os.environ['ELESIM_UPDATE_BUILD_BUDGET_GIB']}; "
+                                  "unset to remove the growth limit")
+                    raise RuntimeError(f"Docker build space limit: {available} KiB free, floor {minimum} KiB ({reason})")
     finally:
         signal.signal(signal.SIGTERM, previous)
         if child.poll() is None:

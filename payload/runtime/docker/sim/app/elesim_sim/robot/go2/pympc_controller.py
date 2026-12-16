@@ -357,7 +357,12 @@ class ContactGatedGait:
             # A stance foot that disappears during diagonal support needs a
             # braking reference even if the operator still holds the key.
             # Ordinary unloading of the outgoing pair during overlap is expected.
-            if not np.all(old_planned) and np.any(old_planned & self.confirmed & loss_now):
+            # During overlap both diagonals can lose support together. Do
+            # not keep driving forward while neither can carry the next step.
+            if np.any(old_planned & self.confirmed & loss_now) and (
+                not np.all(old_planned)
+                or not any(np.all(loaded[_PHASE_OFFSETS == phase]) for phase in (0., .5))
+            ):
                 self.recovering_support = True
             elif np.all(loaded) and liftoff_ready:
                 self.recovering_support = False
@@ -408,7 +413,12 @@ class ContactGatedGait:
         self.missing_age = np.where(self.search, self.missing_age + dt, 0.0)
         if np.any(self.missing_age > 0.30):
             legs = ",".join(_LEGS[i].value for i in np.flatnonzero(self.missing_age > 0.30))
-            raise TouchdownTimeout(f"touchdown timeout after 0.30s: {legs}")
+            details = "; ".join(
+                f"{leg.value} Fz={normal[i]:.2f}N airborne={bool(airborne[i])} "
+                f"contact_age={self.contact_age[i]:.3f}s missing_age={self.missing_age[i]:.3f}s"
+                for i, leg in enumerate(_LEGS)
+            )
+            raise TouchdownTimeout(f"touchdown timeout after 0.30s: {legs}; {details}")
         unfinished_landing = support_handover and np.any(nominal & self._swinging)
         self.blocked = bool(deferred_liftoff or unfinished_landing
                             or np.any(planned & (self.load < 1.0)))
@@ -2422,6 +2432,8 @@ class PyMpcGenesisController:
             target = self._kin.stand_q
             if isinstance(exc, (TouchdownTimeout, NoFiniteTrajectory)):
                 gait = self._contact_gait
+                if isinstance(exc, TouchdownTimeout):
+                    print(f"[go2_pympc] sim_time={self._sim_time:.3f} command={self._cmd} {exc}", flush=True)
                 support = gait.confirmed & (gait.observed_normal > 5.)
                 target = current
                 if np.count_nonzero(support) >= 3:

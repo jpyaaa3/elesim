@@ -1898,9 +1898,9 @@ class ConnectionDeploymentRunner:
         starting: bool = False,
     ) -> ConnectionTopology:
         plans = self._scoped_unit_plans(topology, operations)
-        if (starting or action == 'rotate') and runtime_options is None:
-            # Security rotation replaces credentials and their release binding;
-            # retain the existing instance's explicitly selected GPU and viewer.
+        if runtime_options is None:
+            # Re-registering a release without new choices must retain the
+            # previous per-role policies, including software-rendered UI.
             plans = [
                 (host, unit, replace(instance, compute=previous.compute, compute_is_explicit=previous.compute_is_explicit,
                                      role_compute={role: policy for role, policy in previous.role_compute.items()

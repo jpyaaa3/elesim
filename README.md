@@ -16,6 +16,9 @@ Run the following command.
    curl -fsSL https://raw.githubusercontent.com/jpyaaa3/elesim/main/installer/install.sh | bash
    ```
 
+설치 후 아래 명령은 설치 경로의 `bin`에서 실행한다. 설치 루트에서는
+`./bin/elesim update`, `./bin/elesim connections`처럼 호출한다.
+
 ### 🐳 Tailscale with Docker Desktop
 
 While using Docker Desktop, you need to generate a emulated Tailscale IP for DDS communication.
@@ -55,13 +58,21 @@ Pilot에서 실측 도달이 확인된 경로는 `Save completed path`로 저장
 시작 자세가 다르면 `Return to start`로 복귀한 뒤 다시 불러온다.
 실제 재생은 `Execute path`를 눌러야 시작한다.
 
-UI는 기본적으로 작업 조작과 카메라를 한 창에 표시한다. 왼쪽의 `Scan / Manual /
-Legacy / Status` 탭에서 작업을 선택하며, 기존 HSV·YOLO·UV/LJI 조작은 `Legacy`에
-있다. 오른쪽 영상의 `Layout`으로 관찰 화면·핸드아이 확대·나란히 보기를 선택한다.
+UI는 기본적으로 작업 조작과 카메라를 한 창에 표시한다. 왼쪽의 `Visual Servoing`,
+`Manual`, `Status` 탭에서 작업을 선택한다.
+오른쪽 영상의 `Layout`으로 관찰 화면·핸드아이 확대·나란히 보기를 선택한다.
 Robot 카메라는 좌우 함께 또는 한쪽을 크게 볼 수 있다. 창 가장자리와 두 영역
 사이 경계를 끌어 크기를 조절하고, `Controls`를 끄면 영상이 전체 영역을 쓴다.
 별도 모니터에서는 `Pop out`으로 카메라를 분리하고 `Dock` 또는 창 닫기로 복귀한다.
 상단 제어 대상과 영상의 `View` 선택은 서로 독립이다.
+
+메인 창에 포커스가 있으면 모든 탭과 `Controls`를 숨긴 화면에서 팔과 Go2 단축키를
+사용할 수 있다. 텍스트 입력 중에는 조작이 차단된다. 탭 전환으로 Go2가 정지하면
+이동 키를 모두 놓았다가 다시 누른다.
+
+팔은 `1` Linear, `2` Roll, `3` Seg1, `4` Seg2 중 하나를 누른 채 `←` 또는 `→`로
+조절한다. Num Lock이 켜져 있으면 텐키도 쓸 수 있다. 한 번에 1.0씩 움직이며
+0.3초부터 0.05초 간격으로 반복한다. Lock 또는 오프셋 편집 중에는 조절할 수 없다.
 
 `Manual`의 팔 슬라이더와 `Home`은 Pilot이 실측 자세에서 목표까지 팔 자체,
 Go2 몸통·머리, 평지 바닥과의 간격을 CPU로 확인한 뒤 움직인다. 큰 드래그는
@@ -107,16 +118,22 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 
 ### Go2 수동 조작
 
-Manual → GO2 Locomotion에서 W/S는 전후진, A/D는 좌우 이동, Q/E는 회전이다.
+W/S는 전후진, A/D는 좌우 이동, Q/E는 회전이다.
+C는 Lie, Z는 Sit을 선택하며 같은 키를 다시 누르면 Stand로 돌아간다.
+Z는 Sit을 지원하는 대상에서만 작동한다.
 W/S와 A/D를 함께 누르면 대각선으로 이동한다. Space 또는 STOP으로 정지한 뒤
 이동 키를 모두 놓고 다시 누른다. **Arm Torque OFF는 팔 모터만 끈다.**
 Go2 수동 이동을 멈추려면 Space 또는 STOP을 사용한다.
 
 Sim에서 고정발 이동은 `robot.go2.locomotion.general.home_gait_enabled`가
-켜진 경우에만 사용할 수 있다(기본 설정은 켜짐). 평지, 4.5 kg, 팔 Home 자세에서
-Ctrl과 방향키 하나를 누르면 전방 10 mm, 후방 25 mm, 좌우 25 mm를 목표로 한다.
+켜진 경우에만 사용할 수 있다(기본 설정은 켜짐). Stand에서 팔 자세를 그대로 두고
+Ctrl과 W/A/S/D 중 하나를 누르면 전방 10 mm, 후방 25 mm, 좌우 25 mm를 목표로 한다.
 키를 놓으면 Stand 복귀를 요청한다. Ctrl을 먼저 놓아도 보행으로 전환되지 않는다.
 실물 Robot에는 이 고정발 이동 기능이 없다.
+
+Sim의 Stand와 Lie는 현재 위치와 방향을 유지한다. 4DOF의 Home은 팔을 복귀시킨다.
+Go2와 ZED Mini를 사용하는 Sim은 팔이 몸통·머리 또는 바닥에 20 mm 이내로
+접근하는 명령을 거부한다. 팔을 뻗은 상태의 고정발 이동 안정성은 검증되지 않았다.
 
 ### Sim 원기둥 감싸기 (D50~D200)
 

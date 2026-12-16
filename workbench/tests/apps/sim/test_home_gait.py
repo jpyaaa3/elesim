@@ -504,7 +504,8 @@ def test_manual_entry_withdrawal_releases_leg_writer(replacement):
     ("forward",[.8,0,0],"go2_teleop"), ("backward",[-.8,0,0],"go2_teleop"),
     *((f"shift_{d}",[0,0,0],f"teleop-shift_{d}") for d in ("left","right","forward","backward"))
 ])
-def test_transferred_motor_output_and_brake(mode, velocity, source, policy_torch):
+@pytest.mark.parametrize("arm_home", [True, False])
+def test_transferred_motor_output_and_brake(mode, velocity, source, policy_torch, arm_home):
     torch = policy_torch
     state=SimulationStateSource(SimMappingConfig(),home_gait_enabled=True)
     state.apply_command({"command":"torque_on"})
@@ -523,9 +524,14 @@ def test_transferred_motor_output_and_brake(mode, velocity, source, policy_torch
         # Exercise the original phase-calibrated trajectory in its scripted scope.
         # A stationary fixture cannot supply the dynamics needed by live CTS braking.
         segment = "scripted-" + mode
+    if not arm_home and not mode.startswith("shift_"):
+        gait.receive(request,0,segment)
+        assert not gait.drive(mpc,False,True)
+        assert not commands
+        return
     for t in range(296):
         gait.receive(request,t,segment)
-        gait.drive(mpc,True,any(velocity))
+        gait.drive(mpc,arm_home,any(velocity))
     assert gait.phase=="travel",gait.reason
     assert len(commands)>200 and np.ptp(np.stack(commands),axis=0).max()>1e-5
     for t in range(296,570):
@@ -535,7 +541,7 @@ def test_transferred_motor_output_and_brake(mode, velocity, source, policy_torch
             foot=gait.policy.stand.order[0,0]
             s.loads[0,foot] = 0. if 345<=t<351 else 50.
         gait.receive("brake",t,"teleop-brake")
-        gait.drive(mpc,True,False)
+        gait.drive(mpc,arm_home,False)
         if gait.phase=="landing":
             break
     assert gait.reason=="stand",gait.reason

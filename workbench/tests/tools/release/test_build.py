@@ -82,6 +82,8 @@ def test_sim_release_keeps_the_validated_mock_object_catalog(tmp_path: Path) -> 
     release = tmp_path / "release"
 
     copy_role_data("sim", release)
+    for name in ("arm.urdf", "robot.yml", "metadata.json"):
+        assert (release / "data/models/planning/zed-mini" / name).is_file()
 
     assert (release / "data/models/objects/demo_box.obj").read_bytes() == (
         ROOT / "payload/data/models/objects/demo_box.obj"

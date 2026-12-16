@@ -53,6 +53,19 @@ def test_two_r_presses_respawn_once_and_block_held_motion(keyboard, window):
     assert keyboard.resets == ["reset"]
 
 
+def test_keypad_tracks_num_lock_without_blocking_respawn(keyboard):
+    keyboard.panel._glfw_window = "main"
+    keyboard.event(9., key=glfw.KEY_KP_1, mods=glfw.MOD_NUM_LOCK)
+    assert keyboard.panel._num_lock_on
+    keyboard.event(9.1, key=glfw.KEY_NUM_LOCK, mods=glfw.MOD_NUM_LOCK)
+    assert not keyboard.panel._num_lock_on
+    keyboard.event(9.2, key=glfw.KEY_KP_1)
+    assert not keyboard.panel._num_lock_on
+    keyboard.event(10., mods=glfw.MOD_NUM_LOCK)
+    keyboard.event(10.2, mods=glfw.MOD_NUM_LOCK)
+    assert keyboard.resets == ["reset"]
+
+
 def test_holding_r_does_not_turn_key_repeat_into_a_double_press(keyboard):
     keyboard.event(10.)
     keyboard.event(10.1, action=glfw.REPEAT)

@@ -423,6 +423,27 @@ def test_start_drops_saved_gpu_and_viewer_policies_for_a_role_moved_off_host(tmp
     assert ('launch', 'local') in events and ('launch', 'remote') in events
 
 
+def test_deploy_new_release_preserves_ui_cpu_and_sim_device(tmp_path, monkeypatch):
+    from elesim_setup.state import ComputeSettings
+
+    topology = _registration_topology(tmp_path, "trusted-network")
+    roles = ("pilot", "sim", "ui")
+    plans = _registration_plans(topology, _release(LOCAL_UUID, roles, marker="b"))
+    old = _release(LOCAL_UUID, roles, marker="a")
+    host, unit, instance, release, _, _ = plans[1]
+    saved = {"ui": ComputeSettings("cpu"), "sim": ComputeSettings("specific", "2")}
+    previous = replace(instance, release_key=release_key(old), role_compute=saved)
+    plans[1] = (host, unit, instance, release, previous, old)
+    events = []
+    operations = {h.host_id: _BootOperations(events) for h in topology.hosts}
+    runner = ConnectionDeploymentRunner(tmp_path / "authority", local_install_root=tmp_path / "local")
+    _patch_scoped_runner(runner, topology, plans, operations, monkeypatch)
+    runner(topology, "deploy", lambda message: None)
+    registered = operations["remote"].registered[-1]
+    assert registered.role_compute == saved
+    assert registered.release_key == release_key(release)
+
+
 def test_gpu_inventory_is_available_before_instance_registration(tmp_path, monkeypatch):
     topology = _registration_topology(tmp_path, "trusted-network")
     runner = ConnectionDeploymentRunner(tmp_path / "authority")

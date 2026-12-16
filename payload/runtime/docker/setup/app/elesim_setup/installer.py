@@ -401,6 +401,9 @@ class Installer:
             required.append(root / "payload/data/models/assemblies/zed-mini/bundle.json")
             required.append(root / "payload/data/models/assemblies/d435/bundle.json")
             required.append(root / "payload/data/models/objects/demo_box.obj")
+        if any(role in self.state.roles for role in ("pilot", "sim")):
+            required.extend(root / "payload/data/models/planning/zed-mini" / name
+                            for name in ("arm.urdf", "robot.yml", "metadata.json"))
         if "pilot" in self.state.roles:
             required.append(root / "payload/config/pilot/imu_models/identity.json")
             required.append(root / "payload/data/models/arm/default.json")
@@ -485,12 +488,12 @@ class Installer:
                 root / "payload/data/calibration",
                 data_root / "calibration",
             )
+            _copy_tree(root / "payload/data/models/planning", data_root / "models/planning")
         if role == "pilot":
             _copy_tree(
                 root / "payload/data/models/arm",
                 data_root / "models/arm",
             )
-            _copy_tree(root / "payload/data/models/planning", data_root / "models/planning")
             _copy_tree(
                 root / "payload/data/models/perception",
                 data_root / "models/perception",

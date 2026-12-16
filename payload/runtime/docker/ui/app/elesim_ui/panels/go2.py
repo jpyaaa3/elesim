@@ -159,6 +159,61 @@ def _draw_turn_arrow(draw_list, x: float, y: float, size: float, *, direction: s
     _draw_arrow_head(draw_list, tip, points[1], color, size, extension=thickness * 2.0)
 
 
+def _draw_pad_icon(draw_list, kind, x, y, size, fg, bg):
+    # Icon coordinates use the 56 px key as the reference at every UI scale.
+    scale = size / 56.0
+
+    def point(u, v):
+        return x + u * scale, y + v * scale
+
+    if kind == "ctrl":
+        # Separate circular caps can land half a pixel off ImGui's line centres.
+        cx, cy = point(28, 23)
+        half = max(1, round(scale))
+        for sign in (-1, 1):
+            bar = cx + sign * round(16 * scale)
+            _draw_rect_filled(draw_list, bar - half, cy - 10 * scale,
+                              bar + half, cy + 10 * scale, fg)
+            tip = cx + sign * 11 * scale
+            wing = cx + sign * 5 * scale
+            draw_list.path_line_to(wing, cy - 6 * scale)
+            draw_list.path_line_to(tip, cy)
+            draw_list.path_line_to(wing, cy + 6 * scale)
+            draw_list.path_stroke(fg, 0, 2 * scale)
+        _draw_rect_filled(draw_list, cx - 11 * scale, cy - half,
+                          cx + 11 * scale, cy + half, fg)
+        return
+
+    sitting = kind == "sit"
+    hip = (14, 23) if sitting else (17, 21)
+    angle = -math.pi / 6 if sitting else 0.0
+    cos, sin = math.cos(angle), math.sin(angle)
+
+    def body(u, v):
+        return hip[0] + u * cos - v * sin, hip[1] + u * sin + v * cos
+
+    shoulder = body(22, 0)
+    knees = ((27, 28), (35, 23.7)) if sitting else ((24.5, 30), (31.5, 30))
+    ground = 34 if sitting else 30
+    for joint, knee, sign in zip((hip, shoulder), knees, (-1, 1)):
+        # Intersect the ground with a circle of radius one upper leg about the knee.
+        length = math.dist(joint, knee)
+        reach = math.sqrt(length**2 - (ground - knee[1])**2)
+        foot = (knee[0] + sign * reach, ground)
+        _draw_stroked_polyline(draw_list, [point(*p) for p in (joint, knee, foot)], fg, 3.6 * scale)
+
+    # Both poses share the same rounded body and front sensor, rotated about the hip.
+    for left, top, right, bottom, radius in ((-6, -5, 28, 4, 3), (26, -3, 30, 2, 1)):
+        corners = ((right - radius, top + radius), (right - radius, bottom - radius),
+                   (left + radius, bottom - radius), (left + radius, top + radius))
+        for i, corner in enumerate(corners):
+            start = angle + (i - 1) * math.pi / 2
+            draw_list.path_arc_to(*point(*body(*corner)), radius * scale, start, start + math.pi / 2, 4)
+        draw_list.path_fill_convex(fg)
+    for joint in (hip, shoulder):
+        _draw_circle_filled(draw_list, *point(*joint), 2 * scale, bg)
+
+
 def _shape_button(
     panel,
     kind: str,
@@ -226,6 +281,9 @@ def _shape_button(
         _draw_centered_text(draw_list, cx, y + size * 0.42, fg, glyph)
         glyph_w, _ = _calc_text_size(glyph)
         _draw_space_symbol(draw_list, cx, y + size * 0.64, size, fg, width=glyph_w)
+    elif kind in ("ctrl", "toggle_pose", "sit"):
+        _draw_pad_icon(draw_list, kind, x, y, size, fg, bg)
+        _draw_centered_text(draw_list, cx, y + size * 0.78, fg, glyph)
     else:
         tw, th = _calc_text_size(glyph)
         _draw_text(draw_list, cx - tw * 0.5, cy - th * 0.5, fg, glyph)
@@ -322,65 +380,40 @@ def _key_down(panel, key: int) -> bool:
         return False
 
 
-def _draw_teleop_pad(panel, width: float) -> bool:
-    if getattr(getattr(panel, '_host_state', None), 'go2_controller_fault', ''):
-        _stop_go2(panel)
-        return False
-    spacing_x = _style_spacing_x()
-    cell = max(scaled(panel, _PAD_MIN_CELL_W), min(scaled(panel, _PAD_MAX_CELL_W), (float(width) - spacing_x * 4.0) / 5.0))
-    row_w = cell * 5.0 + spacing_x * 4.0
-    active = False
-    vx = 0.0
-    vy = 0.0
-    wz = 0.0
-    key_forward = _key_down(panel, glfw.KEY_W)
-    key_back = _key_down(panel, glfw.KEY_S)
-    key_left = _key_down(panel, glfw.KEY_A)
-    key_right = _key_down(panel, glfw.KEY_D)
-    key_turn_left = _key_down(panel, glfw.KEY_Q)
-    key_turn_right = _key_down(panel, glfw.KEY_E)
-    key_stop = _key_down(panel, glfw.KEY_SPACE)
-    key_ctrl = _key_down(panel, glfw.KEY_LEFT_CONTROL) or _key_down(panel, glfw.KEY_RIGHT_CONTROL)
-    if getattr(panel, "_go2_respawn_blocked", False) or key_ctrl:
-        panel._go2_ctrl_latched = False
+def _draw_pad_buttons(panel, width, held, key_ctrl, supports_sit, last_pose):
+    spacing = _style_spacing_x()
+    cell = max(scaled(panel, _PAD_MIN_CELL_W),
+               min(scaled(panel, _PAD_MAX_CELL_W), (width - spacing * 4) / 5))
 
-    _center_next_item(row_w, width)
+    def direction(key, kind, widget_id):
+        _, active = _shape_button(panel, kind, widget_id, cell, force_active=key in held)
+        if active:
+            held.add(key)
+
+    _center_next_item(cell * 5 + spacing * 4, width)
     imgui.begin_group()
     imgui.dummy(cell, cell)
     imgui.same_line()
     imgui.dummy(cell, cell)
     imgui.same_line()
-    _, held = _shape_button(panel, "up", "go2_forward_shape", cell, force_active=key_forward)
-    if held:
-        vx += float(panel._go2_teleop_vx_mps)
-        active = True
+    direction(glfw.KEY_W, "up", "go2_forward_shape")
     imgui.same_line()
     imgui.dummy(cell, cell)
     imgui.same_line()
     imgui.dummy(cell, cell)
 
-    _, held = _shape_button(panel, "turn_left", "go2_turn_left_shape", cell, force_active=key_turn_left)
-    if held:
-        wz += float(panel._go2_teleop_wz_radps)
-        active = True
+    direction(glfw.KEY_Q, "turn_left", "go2_turn_left_shape")
     imgui.same_line()
-    _, held = _shape_button(panel, "left", "go2_left_shape", cell, force_active=key_left)
-    if held:
-        vy += float(panel._go2_teleop_vy_mps)
-        active = True
+    direction(glfw.KEY_A, "left", "go2_left_shape")
     imgui.same_line()
-    clicked, stop_held = _shape_button(panel, "stop", "go2_stop_shape", cell, force_active=key_stop)
-    key_stop = key_stop or clicked or stop_held
+    clicked, active = _shape_button(panel, "stop", "go2_stop_shape", cell,
+                                    force_active=glfw.KEY_SPACE in held)
+    if clicked or active:
+        held.add(glfw.KEY_SPACE)
     imgui.same_line()
-    _, held = _shape_button(panel, "right", "go2_right_shape", cell, force_active=key_right)
-    if held:
-        vy -= float(panel._go2_teleop_vy_mps)
-        active = True
+    direction(glfw.KEY_D, "right", "go2_right_shape")
     imgui.same_line()
-    _, held = _shape_button(panel, "turn_right", "go2_turn_right_shape", cell, force_active=key_turn_right)
-    if held:
-        wz -= float(panel._go2_teleop_wz_radps)
-        active = True
+    direction(glfw.KEY_E, "turn_right", "go2_turn_right_shape")
 
     # A mouse can only hold one button. Arm Ctrl until the next movement ends.
     latched = getattr(panel, "_go2_ctrl_latched", False)
@@ -390,24 +423,41 @@ def _draw_teleop_pad(panel, width: float) -> bool:
     imgui.same_line()
     imgui.dummy(cell, cell)
     imgui.same_line()
-    _, held = _shape_button(panel, "down", "go2_back_shape", cell, force_active=key_back)
-    if held:
-        vx -= float(panel._go2_teleop_vx_mps)
-        active = True
+    direction(glfw.KEY_S, "down", "go2_back_shape")
     imgui.same_line()
-    key_c = _key_down(panel, glfw.KEY_C)
-    key_z = _key_down(panel, glfw.KEY_Z)
+    click_c, _ = _shape_button(panel, "toggle_pose", "go2_c_shape", cell, text="C",
+                               force_active=glfw.KEY_C in held and not key_ctrl, selected=last_pose == "stand_down")
+    imgui.same_line()
+    click_z, _ = _shape_button(panel, "sit", "go2_z_shape", cell, text="Z",
+                               force_active=glfw.KEY_Z in held and not key_ctrl, enabled=supports_sit,
+                               selected=last_pose == "sit_down")
+    imgui.end_group()
+    return click_c, click_z
+
+
+_MOVE_KEYS = (glfw.KEY_W, glfw.KEY_S, glfw.KEY_A, glfw.KEY_D, glfw.KEY_Q, glfw.KEY_E)
+
+
+def update_go2_input(panel, width: float | None = None) -> bool:
+    """Merge keyboard input with the optional visible pad exactly once per frame."""
+    if getattr(getattr(panel, '_host_state', None), 'go2_controller_fault', ''):
+        _stop_go2(panel)
+        return False
+    held = {key for key in (*_MOVE_KEYS, glfw.KEY_SPACE, glfw.KEY_C, glfw.KEY_Z)
+            if _key_down(panel, key)}
+    key_ctrl = _key_down(panel, glfw.KEY_LEFT_CONTROL) or _key_down(panel, glfw.KEY_RIGHT_CONTROL)
+    if width is None or getattr(panel, "_go2_respawn_blocked", False) or key_ctrl:
+        panel._go2_ctrl_latched = False
+    key_c, key_z = glfw.KEY_C in held, glfw.KEY_Z in held
     supports_sit = _target_supports(panel, CAPABILITY_GO2_SIT)
     last_target, last_pose = getattr(panel, "_go2_last_pose", (None, ""))
     if panel.service.active_endpoint != last_target:
         last_pose = getattr(getattr(panel, "_host_state", None), "go2_sport_pose", "")
-    click_c, _ = _shape_button(panel, "toggle_pose", "go2_c_shape", cell, text="C",
-                               force_active=key_c and not key_ctrl, selected=last_pose == "stand_down")
-    imgui.same_line()
-    click_z, _ = _shape_button(panel, "sit", "go2_z_shape", cell, text="Z",
-                               force_active=key_z and not key_ctrl, enabled=supports_sit,
-                               selected=last_pose == "sit_down")
-    imgui.end_group()
+    click_c = click_z = False
+    if width is not None:
+        click_c, click_z = _draw_pad_buttons(panel, width, held, key_ctrl, supports_sit, last_pose)
+    key_stop = glfw.KEY_SPACE in held
+    active = not held.isdisjoint(_MOVE_KEYS)
 
     # Consume edges even when blocked so a held key cannot trigger a delayed pose.
     prev_c, prev_z = getattr(panel, "_go2_pose_keys", (False, False))
@@ -435,6 +485,9 @@ def _draw_teleop_pad(panel, width: float) -> bool:
     if active:
         # Send the first command of a new deadman interval immediately even
         # if the one-shot stop was emitted on the previous frame.
+        vx = ((glfw.KEY_W in held) - (glfw.KEY_S in held)) * panel._go2_teleop_vx_mps
+        vy = ((glfw.KEY_A in held) - (glfw.KEY_D in held)) * panel._go2_teleop_vy_mps
+        wz = ((glfw.KEY_Q in held) - (glfw.KEY_E in held)) * panel._go2_teleop_wz_radps
         shift = None
         if ctrl:
             if bool(vx) != bool(vy) and not wz:
@@ -507,10 +560,7 @@ def draw_go2_panel(panel) -> None:
         imgui.set_next_item_open(True, cond)
         panel._go2_header_init_open = True
     if not panel_header("GO2 Locomotion", visible=True)[0]:
-        # A collapsed panel must not leave a held keyboard/pad command alive
-        # until the remote deadman happens to expire.
-        if bool(getattr(panel, "_go2_was_active", False)):
-            _stop_go2(panel)
+        update_go2_input(panel)
         return
 
     width = max(scaled(panel, 220.0), float(imgui.get_content_region_available_width()))
@@ -519,5 +569,5 @@ def draw_go2_panel(panel) -> None:
         imgui.text_colored('GO2 controller stopped', 1., .3, .3)
         imgui.text_wrapped(fault)
         imgui.text_disabled('Reset simulation before retrying locomotion.')
-    _draw_teleop_pad(panel, width)
+    update_go2_input(panel, width)
     _draw_posture(panel, width)

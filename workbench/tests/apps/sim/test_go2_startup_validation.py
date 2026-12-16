@@ -50,3 +50,34 @@ def test_explicit_payload_links_must_exist() -> None:
     entity = SimpleNamespace(get_link=lambda name: (_ for _ in ()).throw(KeyError(name)))
     with pytest.raises(ValueError, match="missing_link"):
         ArmPayloadCompensator(entity, link_names={"missing_link"})
+
+
+def test_posture_transition_preserves_world_xy_and_heading_until_respawn():
+    from elesim_sim.runtime import Go2Locomotion
+
+    go2 = object.__new__(Go2Locomotion)
+    entity = _Go2Entity()
+    go2._entity = entity
+    go2._spawn_pos = np.array([0., 0., .32])
+    go2._spawn_quat = np.array([1., 0., 0., 0.])
+    go2._mirror = False
+    go2._controller = None
+    go2._kin = SimpleNamespace(stand_q=np.zeros(12), ready_q=np.zeros(12))
+    go2._leg_dof_idxs = list(range(12))
+    go2._posture_dt = .01
+    pos = np.array([2.1, -3.2, .32])
+    quat = np.array([np.cos(.65), 0., 0., np.sin(.65)])
+    entity.get_pos = lambda: pos.copy()
+    entity.get_quat = lambda: quat.copy()
+    entity.get_dofs_position = lambda **kwargs: np.zeros(12)
+    entity.set_pos = lambda value: np.copyto(pos, value)
+    entity.set_quat = lambda value: np.copyto(quat, value)
+    entity.zero_all_dofs_velocity = lambda: None
+    for pose, height in (("stand_down", .16), ("stand_up", .32),
+                          ("balance_stand", .32), ("recovery_stand", .32)):
+        assert go2.apply_sport_pose(pose)
+        for _ in range(180):
+            go2.step()
+            np.testing.assert_allclose(pos[:2], [2.1, -3.2])
+            np.testing.assert_allclose(quat, [np.cos(.65), 0., 0., np.sin(.65)], atol=1e-8)
+        assert pos[2] == pytest.approx(height)

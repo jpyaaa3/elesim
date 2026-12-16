@@ -4079,9 +4079,25 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                     saved = raw.get("ui_compute") or {}
                     if self._scoped:
                         try:
-                            saved = self._scoped_instance_state(session, unit).get("role_compute", {}).get("ui", saved)
+                            self._validate_scoped_target(session, unit, local=host.local)
+                            state = self._scoped_instance_state(session, unit)
+                            policies_by_role = state.get("role_compute", {})
+                            if not isinstance(policies_by_role, Mapping):
+                                raise ValueError("invalid role_compute")
+                            saved = policies_by_role.get("ui", saved)
+                            if not isinstance(saved, Mapping) or saved.get("gpu_mode", "cpu") not in (
+                                "inherit", "specific", "cpu"
+                            ):
+                                raise ValueError("invalid UI GPU policy")
                         except ScopedInstanceNotRegisteredError:
+                            # Prepare precedes registration. Only the ownership-checked
+                            # absence of the entire instance permits install defaults.
                             pass
+                        except (RuntimeError, ValueError, OSError) as exc:
+                            raise RuntimeError(
+                                f"{host.host_id}/{unit.unit_id} system={self._topology.system_id} "
+                                f"UI GPU policy lookup failed: {exc}"
+                            ) from exc
                     policies[role]["selected_mode"] = saved.get("gpu_mode", "cpu")
                     policies[role]["selected_device"] = saved.get("gpu_device", "")
         return policies, errors

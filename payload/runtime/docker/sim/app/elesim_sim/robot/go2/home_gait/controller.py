@@ -366,6 +366,12 @@ class HomeGait:
         x, y, radius = self.entry_circle
         return np.hypot(sample.pos[0, 0]-x, sample.pos[0, 1]-y) >= radius
 
+    @staticmethod
+    def arm_allows(mode, arm_home):
+        # Planted translations control only the legs. Walking policies still
+        # require their calibrated arm configuration, including during braking.
+        return arm_home or mode in SHIFTS
+
     def drive(self,mpc,arm_home,moving):
         req = self.request
         # Pilot reserves half a second of travel beyond its latest clearance
@@ -400,7 +406,7 @@ class HomeGait:
                 self.transfer.wait = 0
             # Other modes still require a measured Stand before entry.
             if (req in DIRECTION and self.segment == 'teleop-'+req
-                    and req != self.mode and arm_home and not mpc.fault_reason):
+                    and req != self.mode and self.arm_allows(req, arm_home) and not mpc.fault_reason):
                 mpc.set_command(Go2Command())
                 if mpc.locomotion_stage == 'stand':
                     packet, age = self.packet, self.packet_age
@@ -415,7 +421,7 @@ class HomeGait:
                 self.packet, self.packet_age = packet, age
             return False
         if self.phase=='idle':
-            if req not in DIRECTION or not arm_home or mpc.locomotion_stage!='stand' or mpc.fault_reason:
+            if req not in DIRECTION or not self.arm_allows(req, arm_home) or mpc.locomotion_stage!='stand' or mpc.fault_reason:
                 if moving:
                     self.phase='mpc'
                 return False
@@ -427,7 +433,7 @@ class HomeGait:
             if self.phase=='entry':
                 self.entry_ticks += 1
                 mpc.set_command(Go2Command())
-                if (req!=self.mode or self.segment!=self.entry_segment or not arm_home or mpc.fault_reason
+                if (req!=self.mode or self.segment!=self.entry_segment or not self.arm_allows(self.mode, arm_home) or mpc.fault_reason
                         or self.request_circle != self.entry_circle):
                     self.handoff(mpc,'entry withdrawn')
                     return False
@@ -467,7 +473,7 @@ class HomeGait:
             else:
                 s=self.sample()
             self.airborne_ticks = self.airborne_ticks+1 if np.max(s.loads)<1. else 0
-            if (not arm_home or req is None or mpc.fault_reason or self.airborne_ticks>=10 or
+            if (not self.arm_allows(self.mode, arm_home) or req is None or mpc.fault_reason or self.airborne_ticks>=10 or
                     np.max(abs(s.rpy[0,:2]))>.22 or s.pos[0,2]<.20):
                 self.handoff(mpc,'outside gait envelope')
                 return False

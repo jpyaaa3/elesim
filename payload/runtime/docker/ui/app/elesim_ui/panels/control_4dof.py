@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import glfw
 import imgui
 
 import elesim_protocol.messages as proto
@@ -17,6 +18,8 @@ _SWITCH_W = 58.0
 _WARN_W = 28.0
 _EXTEND_ARM_W = 104.0
 _RESPAWN_W = 84.0
+_SLIDER_REPEAT_DELAY = 0.30
+_SLIDER_REPEAT_PERIOD = 0.05
 
 
 def _push_locked_slider_style() -> int:
@@ -128,6 +131,43 @@ def _draw_offset_input(panel, *, row_id: str, draft_attr: str, editing: bool) ->
         setattr(panel, draft_attr, float(new_value))
 
 
+def _held_slider_keys(panel) -> tuple[str | None, int]:
+    window = getattr(panel, "_glfw_window", None)
+    if window is None or glfw.get_window_attrib(window, glfw.FOCUSED) != glfw.TRUE:
+        return None, 0
+    io = imgui.get_io()
+    if io.want_text_input or imgui.is_any_item_active() or io.key_ctrl or io.key_alt or io.key_super:
+        return None, 0
+
+    # The GLFW backend indexes ImGui's key state by GLFW key code.
+    keypad = panel._num_lock_on and not io.key_shift
+    axes = [axis for i, axis in enumerate(("linear", "roll", "s1", "s2"))
+            if io.keys_down[glfw.KEY_1 + i] or (keypad and io.keys_down[glfw.KEY_KP_1 + i])]
+    if len(axes) != 1:
+        return None, 0
+    left, right = io.keys_down[glfw.KEY_LEFT], io.keys_down[glfw.KEY_RIGHT]
+    return axes[0], int(right) - int(left)
+
+
+def _slider_shortcut(panel, enabled: bool) -> tuple[str | None, int]:
+    axis, direction = _held_slider_keys(panel) if enabled else (None, 0)
+    chord = (axis, direction)
+    previous = getattr(panel, "_slider_chord", None)
+    panel._slider_chord = chord
+    if not direction:
+        return axis, 0
+
+    now = imgui.get_time()
+    if chord != previous:
+        panel._slider_repeat_at = now + _SLIDER_REPEAT_DELAY
+    elif now < panel._slider_repeat_at:
+        return axis, 0
+    else:
+        # Keep the cadence across frame boundaries without replaying missed steps.
+        panel._slider_repeat_at = max(now, panel._slider_repeat_at + _SLIDER_REPEAT_PERIOD)
+    return axis, direction
+
+
 def _draw_control_row(
     panel,
     *,
@@ -139,6 +179,7 @@ def _draw_control_row(
     draft_attr: str,
     sliders_locked: bool,
     editing_offsets: bool,
+    keyboard_selected: bool = False,
 ) -> tuple[bool, float, bool]:
     avail_w = max(1.0, float(imgui.get_content_region_available_width()))
     label_w = scaled(panel, _CONTROL_LABEL_W)
@@ -155,6 +196,10 @@ def _draw_control_row(
     active = False
     disable_token = begin_disabled_ui(sliders_locked)
     pushed_slider_colors = _push_locked_slider_style() if sliders_locked else 0
+    if keyboard_selected and not sliders_locked:
+        for color in (imgui.COLOR_SLIDER_GRAB, imgui.COLOR_SLIDER_GRAB_ACTIVE):
+            imgui.push_style_color(color, *TOGGLE_YELLOW, 1.0)
+            pushed_slider_colors += 1
     imgui.push_item_width(slider_w)
     try:
         changed, new_value = imgui.slider_float(
@@ -257,13 +302,15 @@ def draw_control_4dof_panel(panel) -> None:
         cond = getattr(imgui, "ONCE", getattr(imgui, "FIRST_USE_EVER", 1))
         imgui.set_next_item_open(True, cond)
         panel._ctrl_header_init_open = True
-    if not panel_header("4-DOF Controls", visible=True)[0]:
-        # A collapsed panel can hide the release frame.  Do not leave the
-        # latest local draft unsent or keep the next snapshot suppressed.
-        panel._control_u_dragging = False
-        panel.flush_control_u_draft(force=True)
-        return
+    visible = panel_header("4-DOF Controls", visible=True)[0]
+    update_arm_input(panel, visible=visible)
+    if visible:
+        _draw_gripper_row(panel)
+        _draw_preset_row(panel)
+        _draw_respawn_row(panel)
 
+
+def update_arm_input(panel, *, visible=False) -> None:
     link_state = panel._host_state if panel._host_state is not None else None
     if link_state is not None and bool(link_state.torque_enabled) and bool(panel.state.torque_lock_bypass):
         panel.state.set_torque_lock_bypass(False)
@@ -284,81 +331,44 @@ def draw_control_4dof_panel(panel) -> None:
             )
         )
     )
-    u_now = panel.service.current_control_u()
-    u_draft = panel.sync_control_u_draft(u_now)
-    cfg = panel.service.control_mapping()
     editing_offsets = bool(getattr(panel, "_offset_editing", False))
+    selected, step = _slider_shortcut(panel, enabled=not (sliders_locked or editing_offsets))
+    if not visible and not step:
+        panel._control_u_dragging = False
+        panel.flush_control_u_draft(force=True)
+        return
 
-    changed_linear, u_linear, active_linear = _draw_control_row(
-        panel,
-        label="Linear",
-        row_id="linear",
-        value=float(u_draft["linear"]),
-        min_value=float(cfg.linear_u_min),
-        max_value=float(proto.linear_motor_u_limit(cfg)),
-        draft_attr="_offset_linear_draft",
-        sliders_locked=sliders_locked,
-        editing_offsets=editing_offsets,
-    )
+    draft = panel.sync_control_u_draft(panel.service.current_control_u())
+    cfg = panel.service.control_mapping()
+    partial = {}
+    dragging = False
+    for axis, label, lower, upper in (
+        ("linear", "Linear", cfg.linear_u_min, proto.linear_motor_u_limit(cfg)),
+        ("roll", "Roll", cfg.roll_u_min, cfg.roll_u_max),
+        ("s1", "Seg1", cfg.seg_u_min, cfg.seg_u_max),
+        ("s2", "Seg2", cfg.seg_u_min, cfg.seg_u_max),
+    ):
+        value = float(draft[axis])
+        if axis == selected and step:
+            value = min(upper, max(lower, value + step))
+            if value != draft[axis]:
+                partial[axis] = value
+        if visible:
+            changed, value, active = _draw_control_row(
+                panel, label=label, row_id=axis, value=value,
+                min_value=lower, max_value=upper, draft_attr=f"_offset_{axis}_draft",
+                sliders_locked=sliders_locked, editing_offsets=editing_offsets,
+                keyboard_selected=axis == selected,
+            )
+            dragging |= active
+            if changed and not sliders_locked:
+                partial[axis] = value
 
-    changed_rdeg, u_roll, active_roll = _draw_control_row(
-        panel,
-        label="Roll",
-        row_id="roll",
-        value=float(u_draft["roll"]),
-        min_value=float(cfg.roll_u_min),
-        max_value=float(cfg.roll_u_max),
-        draft_attr="_offset_roll_draft",
-        sliders_locked=sliders_locked,
-        editing_offsets=editing_offsets,
-    )
-
-    changed_s1, u_s1, active_s1 = _draw_control_row(
-        panel,
-        label="Seg1",
-        row_id="s1",
-        value=float(u_draft["s1"]),
-        min_value=float(cfg.seg_u_min),
-        max_value=float(cfg.seg_u_max),
-        draft_attr="_offset_s1_draft",
-        sliders_locked=sliders_locked,
-        editing_offsets=editing_offsets,
-    )
-
-    changed_s2, u_s2, active_s2 = _draw_control_row(
-        panel,
-        label="Seg2",
-        row_id="s2",
-        value=float(u_draft["s2"]),
-        min_value=float(cfg.seg_u_min),
-        max_value=float(cfg.seg_u_max),
-        draft_attr="_offset_s2_draft",
-        sliders_locked=sliders_locked,
-        editing_offsets=editing_offsets,
-    )
-
-    _draw_lock_and_offset_row(panel, editing_offsets=editing_offsets)
-
-    # Keep every row's active flag so a delayed remote snapshot cannot replace
-    # the value while any one of the sliders is under the mouse.
-    panel._control_u_dragging = bool(active_linear or active_roll or active_s1 or active_s2)
-    changed_any = bool((not sliders_locked) and (changed_linear or changed_rdeg or changed_s1 or changed_s2))
-    if panel.state.ik_running and changed_any:
-        panel.state.clear_ik_status()
-    if changed_any:
-        partial_u: dict[str, float] = {}
-        if changed_linear:
-            partial_u["linear"] = float(u_linear)
-        if changed_rdeg:
-            partial_u["roll"] = float(u_roll)
-        if changed_s1:
-            partial_u["s1"] = float(u_s1)
-        if changed_s2:
-            partial_u["s2"] = float(u_s2)
-        panel.update_control_u_draft(partial_u)
-    # Commit the final pointer position on release, otherwise send only the
-    # latest value at a bounded rate while dragging.
-    panel.flush_control_u_draft(force=not bool(panel._control_u_dragging))
-    _draw_gripper_row(panel)
-    _draw_preset_row(panel)
-    _draw_respawn_row(panel)
+    if visible:
+        _draw_lock_and_offset_row(panel, editing_offsets=editing_offsets)
+    panel._control_u_dragging = dragging
+    if partial:
+        if panel.state.ik_running:
+            panel.state.clear_ik_status()
+        panel.update_control_u_draft(partial)
+    panel.flush_control_u_draft(force=not dragging)

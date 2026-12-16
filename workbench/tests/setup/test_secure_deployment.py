@@ -3568,3 +3568,35 @@ def test_inspection_channel_rejects_invalid_response(reply):
     channel = _InspectionChannel(client, (("uname", "-m"),), 5)
     with pytest.raises((RuntimeError, ValueError)):
         channel.query(("uname", "-m"))
+
+
+@pytest.mark.parametrize("status,body", [
+    (3, None), (0, '{"system_id":"lab","role_compute":{"ui":{"gpu_mode":"inherit"}}}'),
+    (0, None), (0, '{'), (0, '{"system_id":"another"}'), (1, None), (255, None),
+])
+def test_prepare_ui_policy_before_registration(status, body):
+    topology = _scoped_remote_topology()
+    lifecycle = InstalledElesimLifecycle(topology, scoped=True)
+    reads = []
+
+    class Session:
+        def run(self, argv, *, check=True):
+            if argv[1] == "show":
+                return RemoteCommandResult(0, '{"compute":{"gpu_mode":"inherit"},"ui_compute":{"gpu_mode":"cpu"}}')
+            if argv[:2] == ("python3", "-c"):
+                return RemoteCommandResult(status)
+            assert argv[0] == "cat"
+            reads.append(argv)
+            if body is None:
+                raise secure_deployment.RemoteCommandError(argv, RemoteCommandResult(1, "", "missing"))
+            return RemoteCommandResult(0, body)
+
+    for _ in range(2):
+        if status == 3 or (body and '"lab"' in body):
+            policy, errors = lifecycle._gpu_policies(Session(), topology.host("laptop"))
+            assert not errors
+            assert policy["ui"]["selected_mode"] == ("cpu" if status == 3 else "inherit")
+        else:
+            with pytest.raises(RuntimeError, match="laptop/.*system=lab.*UI GPU"):
+                lifecycle._gpu_policies(Session(), topology.host("laptop"))
+    assert len(reads) == (2 if status == 0 else 0)

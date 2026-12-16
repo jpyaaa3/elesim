@@ -7,6 +7,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import time
@@ -95,7 +96,7 @@ GO2_STAND_DOWN_Q: Dict[str, float] = {
 @dataclass
 class _Go2PostureTransition:
     pose: str
-    start_wall_s: float
+    elapsed_s: float
     duration_s: float
     start_pos: np.ndarray
     target_pos: np.ndarray
@@ -458,6 +459,7 @@ class Go2Locomotion:
         self._camera_root_pos = self._spawn_pos.copy()
         self._camera_root_quat = self._spawn_quat.copy()
         self._camera_leg_q = np.asarray(self._kin.ready_q, dtype=float).reshape(-1).copy()
+        self._posture_dt = float(dt)
         self._posture_hold: str = ""
         self._posture_transition: Optional[_Go2PostureTransition] = None
         self._obstacles_avoid_enabled: bool = False
@@ -677,13 +679,8 @@ class Go2Locomotion:
         except Exception:
             pass
 
-    def _stand_down_root_pos(self) -> np.ndarray:
-        pos = np.asarray(self._spawn_pos, dtype=float).reshape(3).copy()
-        pos[2] = max(0.12, float(pos[2]) - 0.16)
-        return pos
-
     def _hold_stand_down(self) -> None:
-        self._set_root_pose(self._stand_down_root_pos(), self._spawn_quat)
+        self._set_root_pose(*self._lie_anchor)
         self._set_leg_position_hold(self._pose_array(GO2_STAND_DOWN_Q), kp=70.0, kv=5.0)
 
     def _zero_controller_command(self) -> None:
@@ -703,23 +700,35 @@ class Go2Locomotion:
         self,
         *,
         pose: str,
-        target_pos: np.ndarray,
-        target_quat: np.ndarray,
         target_q: np.ndarray,
         duration_s: float,
         kp: float,
         kv: float,
         hold_after: str = "",
     ) -> None:
+        # Read the live base before resetting MPC. Never substitute the spawn
+        # XY or a fallback origin when pose feedback is unavailable.
+        pos = _to_numpy_1d(self._entity.get_pos()).astype(float).reshape(3).copy()
+        quat = _to_numpy_1d(self._entity.get_quat()).astype(float).reshape(4).copy()
+        if not np.isfinite(pos).all() or not np.isfinite(quat).all() or np.linalg.norm(quat) < 1e-9:
+            raise ValueError("Go2 posture requires finite base feedback")
+        w, x, y, z = self._normalized_quat(quat)
+        yaw = math.atan2(2 * (w*z + x*y), 1 - 2 * (y*y + z*z))
+        target_quat = np.array([math.cos(yaw / 2), 0., 0., math.sin(yaw / 2)])
+        target_pos = pos.copy()
+        target_pos[2] = self._spawn_pos[2]
+        if hold_after == "stand_down":
+            target_pos[2] = max(0.12, target_pos[2] - 0.16)
+            self._lie_anchor = (target_pos.copy(), target_quat.copy())
         self._posture_hold = ""
         self._reset_controller_for_posture()
         self._posture_transition = _Go2PostureTransition(
             pose=str(pose),
-            start_wall_s=time.perf_counter(),
+            elapsed_s=0.,
             duration_s=max(1e-3, float(duration_s)),
-            start_pos=self._read_entity_pos(),
+            start_pos=pos,
             target_pos=np.asarray(target_pos, dtype=float).reshape(3),
-            start_quat=self._read_entity_quat(),
+            start_quat=quat,
             target_quat=self._normalized_quat(np.asarray(target_quat, dtype=float).reshape(4)),
             start_q=self._read_leg_q(),
             target_q=np.asarray(target_q, dtype=float).reshape(-1),
@@ -732,7 +741,8 @@ class Go2Locomotion:
         tr = self._posture_transition
         if tr is None:
             return False
-        raw_alpha = (time.perf_counter() - float(tr.start_wall_s)) / max(1e-3, float(tr.duration_s))
+        tr.elapsed_s += self._posture_dt
+        raw_alpha = tr.elapsed_s / tr.duration_s
         alpha = float(np.clip(raw_alpha, 0.0, 1.0))
         smooth = alpha * alpha * (3.0 - 2.0 * alpha)
         pos = (1.0 - smooth) * np.asarray(tr.start_pos, dtype=float) + smooth * np.asarray(tr.target_pos, dtype=float)
@@ -760,8 +770,6 @@ class Go2Locomotion:
         if key in ("balance", "balance_stand"):
             self._begin_posture_transition(
                 pose="balance_stand",
-                target_pos=self._spawn_pos,
-                target_quat=self._spawn_quat,
                 target_q=np.asarray(self._kin.stand_q, dtype=float),
                 duration_s=0.7,
                 kp=90.0,
@@ -771,8 +779,6 @@ class Go2Locomotion:
         if key in ("stand", "stand_up"):
             self._begin_posture_transition(
                 pose="stand_up",
-                target_pos=self._spawn_pos,
-                target_quat=self._spawn_quat,
                 target_q=np.asarray(self._kin.stand_q, dtype=float),
                 duration_s=0.7,
                 kp=90.0,
@@ -782,8 +788,6 @@ class Go2Locomotion:
         if key in ("recovery_stand", "recover", "get_up", "stand_up_from_fall"):
             self._begin_posture_transition(
                 pose="recovery_stand",
-                target_pos=self._spawn_pos,
-                target_quat=self._spawn_quat,
                 target_q=np.asarray(self._kin.ready_q, dtype=float),
                 duration_s=0.9,
                 kp=110.0,
@@ -793,8 +797,6 @@ class Go2Locomotion:
         if key in ("stand_down", "lie_down", "prone"):
             self._begin_posture_transition(
                 pose="stand_down",
-                target_pos=self._stand_down_root_pos(),
-                target_quat=self._spawn_quat,
                 target_q=self._pose_array(GO2_STAND_DOWN_Q),
                 duration_s=1.0,
                 kp=70.0,
@@ -935,7 +937,9 @@ class Go2Locomotion:
         }
         cts = getattr(self, "_flat_cts", None)
         gait = getattr(self, "_home_gait", None)
-        controller = None if (gait and gait.active or cts and cts.active) else self._controller
+        controller = None if (gait and gait.active or cts and cts.active
+                              or getattr(self, "_posture_transition", None)
+                              or getattr(self, "_posture_hold", "")) else self._controller
         bridge = getattr(controller, "_bridge", None)
         pin_q = getattr(bridge, "last_q", None)
         if pin_q is not None and getattr(controller, "_torque_mode_active", True):
@@ -1007,7 +1011,7 @@ class Go2Locomotion:
             gait.transfer.command = Go2Command(float(vx), float(vy), float(wz))
         if gait and (gait.phase in ('entry','travel','brake','landing') or (
                 gait.phase=='idle' and gait.request in DIRECTION
-                and self._gait_arm_home and self._controller.locomotion_stage=='stand'
+                and gait.arm_allows(gait.request, self._gait_arm_home) and self._controller.locomotion_stage=='stand'
                 and not self._posture_hold and self._posture_transition is None)):
             self._gait_moving = moving
             self._controller.set_command(Go2Command())

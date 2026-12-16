@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace
 
 import pytest
@@ -108,7 +109,7 @@ def test_latched_go2_fault_stops_teleop_without_polling_held_keys(monkeypatch):
         _go2_stop_sent=False,_go2_was_active=True,_go2_last_command_at=0.,
         service=SimpleNamespace(active_endpoint="sim", available_endpoints=[], send_go2_velocity=lambda **v:sent.append(v)))
     monkeypatch.setattr(go2, '_key_down', lambda *_:pytest.fail('faulted teleop polled held keys'))
-    assert not go2._draw_teleop_pad(panel, 280.)
+    assert not go2.update_go2_input(panel, 280.)
     assert sent == [dict(vx=0.,vy=0.,wz=0.)]
 
 
@@ -214,7 +215,7 @@ def test_keyboard_walk_and_fixed_displacement_commands(monkeypatch,keys,expected
     from elesim_ui.panels import go2
     sent = []
     panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_teleop_vy_mps=.1,
-                            _go2_was_active=False, _go2_stop_sent=True,
+                            _go2_teleop_wz_radps=.8, _go2_was_active=False, _go2_stop_sent=True,
                             service=SimpleNamespace(active_endpoint="sim", available_endpoints=[], send_go2_velocity=lambda **v:sent.append(v)))
     monkeypatch.setattr(go2, '_key_down',lambda _,key:key in {getattr(go2.glfw,k) for k in keys})
     monkeypatch.setattr(go2, '_shape_button',lambda *args,force_active,**kwargs:(False,force_active))
@@ -222,13 +223,14 @@ def test_keyboard_walk_and_fixed_displacement_commands(monkeypatch,keys,expected
     monkeypatch.setattr(go2, '_style_spacing_x',lambda:2.)
     for name in ('begin_group','end_group','dummy','same_line'):
         monkeypatch.setattr(go2.imgui,name,lambda *args:None)
-    assert go2._draw_teleop_pad(panel,280.)
+    assert go2.update_go2_input(panel,280.)
     assert sent == [expected]
 
 
 def test_mouse_ctrl_applies_to_one_direction_press(monkeypatch):
     sent = []
-    panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_was_active=False,
+    panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_teleop_vy_mps=.1,
+                            _go2_teleop_wz_radps=.8, _go2_was_active=False,
                             _go2_stop_sent=True, service=SimpleNamespace(
                                 active_endpoint="sim", available_endpoints=[], send_go2_velocity=lambda **v: sent.append(v)))
     mouse = "ctrl"
@@ -241,16 +243,16 @@ def test_mouse_ctrl_applies_to_one_direction_press(monkeypatch):
     monkeypatch.setattr(go2, "_style_spacing_x", lambda: 2.)
     for name in ("begin_group", "end_group", "dummy", "same_line"):
         monkeypatch.setattr(go2.imgui, name, lambda *args: None)
-    assert not go2._draw_teleop_pad(panel, 280.)
+    assert not go2.update_go2_input(panel, 280.)
     assert sent == []
     mouse = "up"
-    assert go2._draw_teleop_pad(panel, 280.)
+    assert go2.update_go2_input(panel, 280.)
     assert sent[-1] == dict(vx=0., vy=0., wz=0., shift="forward")
     mouse = None
-    assert not go2._draw_teleop_pad(panel, 280.)
+    assert not go2.update_go2_input(panel, 280.)
     assert sent[-1] == dict(vx=0., vy=0., wz=0.)
     mouse = "up"
-    assert go2._draw_teleop_pad(panel, 280.)
+    assert go2.update_go2_input(panel, 280.)
     assert sent[-1] == dict(vx=.15, vy=0., wz=0.)
 
 
@@ -260,7 +262,8 @@ def test_stop_cannot_turn_back_into_walk_with_direction_held(monkeypatch, stop):
     keys = {go2.glfw.KEY_W}
     if stop == "ctrl_release":
         keys.add(go2.glfw.KEY_LEFT_CONTROL)
-    panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_was_active=False,
+    panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_teleop_vy_mps=.1,
+                            _go2_teleop_wz_radps=.8, _go2_was_active=False,
                             _go2_stop_sent=True, service=SimpleNamespace(
                                 active_endpoint="sim", available_endpoints=[], send_go2_velocity=lambda **v: sent.append(v)))
     mouse_stop = False
@@ -274,21 +277,36 @@ def test_stop_cannot_turn_back_into_walk_with_direction_held(monkeypatch, stop):
     monkeypatch.setattr(go2, "_style_spacing_x", lambda: 2.)
     for name in ("begin_group", "end_group", "dummy", "same_line"):
         monkeypatch.setattr(go2.imgui, name, lambda *args: None)
-    assert go2._draw_teleop_pad(panel, 280.)
+    assert go2.update_go2_input(panel, 280.)
     mouse_stop = stop == "mouse"
     keys.discard(go2.glfw.KEY_LEFT_CONTROL)
     if stop == "space":
         keys.add(go2.glfw.KEY_SPACE)
-    assert not go2._draw_teleop_pad(panel, 280.)
+    assert not go2.update_go2_input(panel, 280.)
     mouse_stop = False
     keys.discard(go2.glfw.KEY_SPACE)
-    assert not go2._draw_teleop_pad(panel, 280.)
+    assert not go2.update_go2_input(panel, 280.)
     assert len(sent) == 2 and sent[-1] == dict(vx=0., vy=0., wz=0.)
     keys.clear()
-    assert not go2._draw_teleop_pad(panel, 280.)
+    assert not go2.update_go2_input(panel, 280.)
     keys.add(go2.glfw.KEY_W)
-    assert go2._draw_teleop_pad(panel, 280.)
+    assert go2.update_go2_input(panel, 280.)
     assert sent[-1] == dict(vx=.15, vy=0., wz=0.)
+
+
+@pytest.mark.parametrize("size", [36, 56, 67.2])
+@pytest.mark.parametrize("kind", ["toggle_pose", "sit"])
+def test_go2_icon_legs_have_equal_segments(monkeypatch, size, kind):
+    legs = []
+    monkeypatch.setattr(go2, "_draw_stroked_polyline",
+                        lambda _, points, *args: legs.append(points))
+    draw = SimpleNamespace(path_arc_to=lambda *args: None, path_fill_convex=lambda *_: None,
+                           add_circle_filled=lambda *args: None)
+    go2._draw_pad_icon(draw, kind, 10, 20, size, 1, 0)
+    assert len(legs) == 2
+    for joint, knee, foot in legs:
+        assert math.dist(joint, knee) == pytest.approx(math.dist(knee, foot))
+    assert legs[0][-1][1] == pytest.approx(legs[1][-1][1])
 
 
 @pytest.mark.parametrize("supports_sit", [False, True])
@@ -322,9 +340,9 @@ def test_go2_pose_keys_and_mouse_share_toggle(monkeypatch, supports_sit):
     def press(key):
         keys.add(key)
         for _ in range(3):
-            go2._draw_teleop_pad(panel, 280.)
+            go2.update_go2_input(panel, 280.)
         keys.clear()
-        go2._draw_teleop_pad(panel, 280.)
+        go2.update_go2_input(panel, 280.)
 
     keys.add(go2.glfw.KEY_LEFT_CONTROL)
     press(go2.glfw.KEY_C)
@@ -341,12 +359,12 @@ def test_go2_pose_keys_and_mouse_share_toggle(monkeypatch, supports_sit):
     assert selected == {"C": False, "Z": False}
     press(go2.glfw.KEY_Z)
     mouse = "toggle_pose"
-    go2._draw_teleop_pad(panel, 280.)
+    go2.update_go2_input(panel, 280.)
     mouse = "sit"
-    go2._draw_teleop_pad(panel, 280.)
+    go2.update_go2_input(panel, 280.)
     assert selected == {"C": True, "Z": False}
     mouse = None
-    go2._draw_teleop_pad(panel, 280.)
+    go2.update_go2_input(panel, 280.)
     assert selected == {"C": not supports_sit, "Z": supports_sit}
     assert sent[2:] == (["sit_down", "stand_up", "sit_down", "stand_down", "sit_down"]
                         if supports_sit else ["stand_down"])

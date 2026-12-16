@@ -32,7 +32,12 @@ def main() -> None:
                     f"found {vendor}: {renderer}"
                 )
         elif os.environ.get("__GLX_VENDOR_LIBRARY_NAME") == "nvidia" and "nvidia" not in vendor.lower():
-            raise RuntimeError(f"NVIDIA UI rendering requested, found {vendor}: {renderer}")
+            raise RuntimeError(
+                f"NVIDIA UI rendering requested, found {vendor}: {renderer} "
+                f"on DISPLAY={os.environ.get('DISPLAY', '')}. Check NVIDIA GLX and PRIME offload "
+                "on this display, or select CPU for UI in EleSim Connections and re-register "
+                "the instance to persist software rendering without changing Pilot or Sim."
+            )
         print(f"[ui-graphics] vendor={vendor} renderer={renderer}", flush=True)
     finally:
         if window:

@@ -525,6 +525,8 @@ def verify_release_layout(release: Path, role: str) -> tuple[Path, Path]:
         _require_path(release / "quadrants/newton-args.patch")
         _require_path(release / "quadrants/whole-kernel-cse.patch")
         _require_path(release / "quadrants/scene-compile.patch")
+        for name in ("arm.urdf", "robot.yml", "metadata.json"):
+            _require_path(release / "data/models/planning/zed-mini" / name)
         _require_path(release / "data/models/assemblies/zed-mini/bundle.json")
         _require_path(release / "data/models/assemblies/d435/bundle.json")
         _require_path(release / "data/models/objects/demo_box.obj")

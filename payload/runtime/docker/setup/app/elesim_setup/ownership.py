@@ -1249,7 +1249,9 @@ def prepare_ownership_refresh(
             raise OwnershipError(f"existing wrapper is not a regular file: {path}")
         if sha256_file(path) != wrapper.sha256:
             raise OwnershipError(
-                f"existing wrapper changed after installation: {path}"
+                f"existing wrapper changed after installation: {path}. "
+                "Restore the original wrapper from this installation before retrying. "
+                "Do not edit the ownership manifest."
             )
     return OwnershipRefresh(
         manifest_path=str(destination),
