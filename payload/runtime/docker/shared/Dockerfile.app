@@ -129,15 +129,21 @@ RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -
 COPY requirements.lock /opt/elesim/requirements.lock
 RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked python -m pip install -r /opt/elesim/requirements.lock
 
+# cuRobo imports Torch during metadata generation. Cache the Jetson toolchain
+# and install Torch's shared libraries before running any cuRobo build hooks.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]; then \
+      apt-get -o Acquire::Retries=5 update && \
+      apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
+        cuda-nvcc-12-6=12.6.68-1 cuda-libraries-dev-12-6=12.6.11-1 libnuma1 libatomic1 && \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
+
 COPY install_curobo.sh patch_curobo.py /tmp/elesim/
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked \
     if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]; then \
-      apt-get -o Acquire::Retries=5 update && \
-      apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
-        cuda-nvcc-12-6=12.6.68-1 cuda-libraries-dev-12-6=12.6.11-1 && \
-      /bin/sh /tmp/elesim/install_curobo.sh && \
-      rm -rf /var/lib/apt/lists/*; \
+      python -c 'import torch' && /bin/sh /tmp/elesim/install_curobo.sh; \
     elif [ "$ROLE:$TARGETARCH:$COMPUTE_MODE" = pilot:amd64:cuda ]; then \
       curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb -o /tmp/cuda-keyring.deb && \
       echo 'd93190d50b98ad4699ff40f4f7af50f16a76dac3bb8da1eaaf366d47898ff8df  /tmp/cuda-keyring.deb' | sha256sum -c - && \
@@ -149,10 +155,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 # BuildKit has no GPU. Check the CUDA user-space linkage and CPU extension now;
 # an actual Orin CUDA/NMS/YOLO probe remains a separate runtime verification.
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]; then \
-      apt-get -o Acquire::Retries=5 update && \
-      apt-get -o Acquire::Retries=5 install -y --no-install-recommends libnuma1 libatomic1 && \
-      rm -rf /var/lib/apt/lists/* && \
+RUN if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]; then \
       python -m pip check && \
       python -c 'import numpy as np, torch, torchvision; assert torch.__version__ == "2.11.0"; assert torch.version.cuda == "12.6"; assert torchvision.__version__ == "0.26.0"; assert torch.ops.torchvision._cuda_version() == 12060; torch.from_numpy(np.zeros(1, dtype=np.float32)); assert torchvision.ops.nms(torch.tensor([[0., 0., 1., 1.]]), torch.tensor([1.]), 0.5).tolist() == [0]; assert torchvision.io.encode_jpeg(torch.zeros((3, 8, 8), dtype=torch.uint8)).numel() > 0'; \
     fi

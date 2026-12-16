@@ -170,6 +170,16 @@ def test_native_builder_fetches_ubuntu_over_https_only_in_its_image(name, tmp_pa
         'deb http://packages.ros.org/ros2/ubuntu jammy main\n')
 
 
+def test_jetson_torch_libraries_precede_curobo_metadata():
+    commands = run_commands((ROOT / "shared/Dockerfile.app").read_text())
+    deps = next(i for i, cmd in enumerate(commands) if "cuda-nvcc-12-6=" in cmd)
+    build = next(i for i, cmd in enumerate(commands) if "/tmp/elesim/install_curobo.sh" in cmd)
+    assert deps < build
+    assert "jetson-cu126" in commands[deps]
+    assert "libnuma1" in commands[deps] and "libatomic1" in commands[deps]
+    assert commands[build].index("import torch") < commands[build].index("install_curobo.sh")
+
+
 def test_developer_identity_does_not_invalidate_dependencies():
     text = (ROOT / "dev/Dockerfile").read_text()
     for arg in ("USERNAME", "UID", "GID"):
