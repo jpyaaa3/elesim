@@ -3,6 +3,7 @@ from __future__ import annotations
 import imgui
 
 import elesim_protocol.messages as proto
+from elesim_ui.theme import TOGGLE_YELLOW
 from elesim_ui.helpers import begin_disabled_ui, end_disabled_ui, panel_header, scaled, toggle_switch
 
 
@@ -219,7 +220,7 @@ def _draw_gripper_row(panel) -> None:
         panel,
         "gripper_close_switch",
         claw_closed,
-        on_color=(0.94, 0.82, 0.42),
+        on_color=TOGGLE_YELLOW,
         on_hover_color=(1.0, 0.88, 0.48),
     ):
         next_closed = not claw_closed

@@ -17,7 +17,7 @@ from elesim_ui.models import (
 )
 from elesim_ui.helpers import scaled, set_panel_header_font
 from elesim_ui.sim_view import SimView, camera_icon_button
-from elesim_ui.theme import CONTENT_FONT_CANDIDATES, FONT_SPEC, TITLE_FONT, add_font_with_korean_ranges
+from elesim_ui.theme import BUTTON_GRAY, CONTENT_FONT_CANDIDATES, FONT_SPEC, TITLE_FONT, add_font_with_korean_ranges
 from elesim_ui import file_dialog
 from elesim_ui.workspace import draw_workspace
 from elesim_ui.visual_servoing import ServoingController
@@ -157,6 +157,7 @@ class ControlPanel:
     def respawn_simulation(self) -> None:
         self._clear_respawn_shortcut()
         self.service.reset_simulation()
+        self._go2_last_pose = (None, "")
         self._go2_respawn_blocked = True
         self._go2_was_active = False
 
@@ -586,7 +587,7 @@ class ControlPanel:
             "COLOR_CHECK_MARK": (0.00, 0.45, 0.95, 1.00),
             "COLOR_SLIDER_GRAB": (0.00, 0.48, 1.00, 1.00),
             "COLOR_SLIDER_GRAB_ACTIVE": (0.00, 0.36, 0.86, 1.00),
-            "COLOR_BUTTON": (0.90, 0.91, 0.93, 1.00),
+            "COLOR_BUTTON": (*BUTTON_GRAY, 1.00),
             "COLOR_BUTTON_HOVERED": (0.82, 0.89, 0.98, 1.00),
             "COLOR_BUTTON_ACTIVE": (0.70, 0.82, 0.98, 1.00),
             "COLOR_HEADER": (0.86, 0.88, 0.91, 1.00),

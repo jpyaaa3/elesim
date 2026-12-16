@@ -5,6 +5,8 @@ from pathlib import Path
 
 
 UI_ROOT = Path(__file__).resolve().parent
+BUTTON_GRAY = (0.90, 0.91, 0.93)
+TOGGLE_YELLOW = (0.94, 0.82, 0.42)
 
 
 @dataclass(frozen=True)

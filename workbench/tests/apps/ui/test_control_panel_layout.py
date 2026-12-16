@@ -106,7 +106,7 @@ def test_latched_go2_fault_stops_teleop_without_polling_held_keys(monkeypatch):
     sent = []
     panel = SimpleNamespace(_host_state=SimpleNamespace(go2_controller_fault='touchdown timeout'),
         _go2_stop_sent=False,_go2_was_active=True,_go2_last_command_at=0.,
-        service=SimpleNamespace(send_go2_velocity=lambda **v:sent.append(v)))
+        service=SimpleNamespace(active_endpoint="sim", available_endpoints=[], send_go2_velocity=lambda **v:sent.append(v)))
     monkeypatch.setattr(go2, '_key_down', lambda *_:pytest.fail('faulted teleop polled held keys'))
     assert not go2._draw_teleop_pad(panel, 280.)
     assert sent == [dict(vx=0.,vy=0.,wz=0.)]
@@ -215,9 +215,9 @@ def test_keyboard_walk_and_fixed_displacement_commands(monkeypatch,keys,expected
     sent = []
     panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_teleop_vy_mps=.1,
                             _go2_was_active=False, _go2_stop_sent=True,
-                            service=SimpleNamespace(send_go2_velocity=lambda **v:sent.append(v)))
+                            service=SimpleNamespace(active_endpoint="sim", available_endpoints=[], send_go2_velocity=lambda **v:sent.append(v)))
     monkeypatch.setattr(go2, '_key_down',lambda _,key:key in {getattr(go2.glfw,k) for k in keys})
-    monkeypatch.setattr(go2, '_shape_button',lambda *args,force_active:(False,force_active))
+    monkeypatch.setattr(go2, '_shape_button',lambda *args,force_active,**kwargs:(False,force_active))
     monkeypatch.setattr(go2, '_center_next_item',lambda *_:None)
     monkeypatch.setattr(go2, '_style_spacing_x',lambda:2.)
     for name in ('begin_group','end_group','dummy','same_line'):
@@ -230,10 +230,10 @@ def test_mouse_ctrl_applies_to_one_direction_press(monkeypatch):
     sent = []
     panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_was_active=False,
                             _go2_stop_sent=True, service=SimpleNamespace(
-                                send_go2_velocity=lambda **v: sent.append(v)))
+                                active_endpoint="sim", available_endpoints=[], send_go2_velocity=lambda **v: sent.append(v)))
     mouse = "ctrl"
 
-    def button(_panel, kind, *_args, force_active):
+    def button(_panel, kind, *_args, force_active, **kwargs):
         return kind == mouse, force_active or kind == mouse
 
     monkeypatch.setattr(go2, "_shape_button", button)
@@ -262,10 +262,10 @@ def test_stop_cannot_turn_back_into_walk_with_direction_held(monkeypatch, stop):
         keys.add(go2.glfw.KEY_LEFT_CONTROL)
     panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_was_active=False,
                             _go2_stop_sent=True, service=SimpleNamespace(
-                                send_go2_velocity=lambda **v: sent.append(v)))
+                                active_endpoint="sim", available_endpoints=[], send_go2_velocity=lambda **v: sent.append(v)))
     mouse_stop = False
 
-    def button(_panel, kind, *_args, force_active):
+    def button(_panel, kind, *_args, force_active, **kwargs):
         return False, force_active or (kind == "stop" and mouse_stop)
 
     monkeypatch.setattr(go2, "_key_down", lambda _, key: key in keys)
@@ -289,3 +289,64 @@ def test_stop_cannot_turn_back_into_walk_with_direction_held(monkeypatch, stop):
     keys.add(go2.glfw.KEY_W)
     assert go2._draw_teleop_pad(panel, 280.)
     assert sent[-1] == dict(vx=.15, vy=0., wz=0.)
+
+
+@pytest.mark.parametrize("supports_sit", [False, True])
+def test_go2_pose_keys_and_mouse_share_toggle(monkeypatch, supports_sit):
+    sent = []
+    panel = SimpleNamespace(
+        _go2_was_active=False, _go2_stop_sent=True,
+        service=SimpleNamespace(
+            active_endpoint="target",
+            available_endpoints=[{"endpoint_id": "target", "capabilities":
+                                  [CAPABILITY_GO2_SIT] if supports_sit else []}],
+            send_go2_sport_pose=lambda pose: sent.append(pose),
+        ),
+    )
+    keys = set()
+    mouse = None
+    monkeypatch.setattr(go2, "_key_down", lambda _, key: key in keys)
+    selected = {}
+
+    def button(_, kind, *args, force_active, **kwargs):
+        if "selected" in kwargs:
+            selected[kwargs["text"]] = kwargs["selected"]
+        return mouse == kind, force_active
+
+    monkeypatch.setattr(go2, "_shape_button", button)
+    monkeypatch.setattr(go2, "_center_next_item", lambda *_: None)
+    monkeypatch.setattr(go2, "_style_spacing_x", lambda: 2.)
+    for name in ("begin_group", "end_group", "dummy", "same_line"):
+        monkeypatch.setattr(go2.imgui, name, lambda *args: None)
+
+    def press(key):
+        keys.add(key)
+        for _ in range(3):
+            go2._draw_teleop_pad(panel, 280.)
+        keys.clear()
+        go2._draw_teleop_pad(panel, 280.)
+
+    keys.add(go2.glfw.KEY_LEFT_CONTROL)
+    press(go2.glfw.KEY_C)
+    assert not sent
+    assert selected == {"C": False, "Z": False}
+    press(go2.glfw.KEY_C)
+    assert selected == {"C": True, "Z": False}
+    press(go2.glfw.KEY_C)
+    assert sent == ["stand_down", "stand_up"]
+    assert selected == {"C": False, "Z": False}
+    press(go2.glfw.KEY_Z)
+    assert selected == {"C": False, "Z": supports_sit}
+    press(go2.glfw.KEY_Z)
+    assert selected == {"C": False, "Z": False}
+    press(go2.glfw.KEY_Z)
+    mouse = "toggle_pose"
+    go2._draw_teleop_pad(panel, 280.)
+    mouse = "sit"
+    go2._draw_teleop_pad(panel, 280.)
+    assert selected == {"C": True, "Z": False}
+    mouse = None
+    go2._draw_teleop_pad(panel, 280.)
+    assert selected == {"C": not supports_sit, "Z": supports_sit}
+    assert sent[2:] == (["sit_down", "stand_up", "sit_down", "stand_down", "sit_down"]
+                        if supports_sit else ["stand_down"])
