@@ -1,15 +1,9 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.config import PickConfig
 from elesim_pilot.pick.actions import ControlService
@@ -37,10 +31,10 @@ class TestReadyPoseAlign(unittest.TestCase):
         svc._pick_look_object_world_xyz = (0.5, 0.0, 0.2)
         svc._pick_look_ready_pose_world_xyz = (0.20, 0.0, 0.2)
         svc._pick_look_dir_world = (1.0, 0.0, 0.0)
-        svc._pick_cfg = PickConfig(ready_pose_resolve_dir=True)
+        svc._pick_cfg = PickConfig(ready_pose_resolve_dir=False)
         with patch.object(svc, "_start_ready_pose_resolve_and_solve") as mock_solve:
             svc.start_ready_pose()
-        self.assertTrue(mock_solve.call_args.kwargs["resolve_dir"])
+        self.assertIs(mock_solve.call_args.kwargs["resolve_dir"], False)
 
     def test_start_ready_corrected_uses_equal_sag_model(self) -> None:
         svc = ControlService(PanelState())

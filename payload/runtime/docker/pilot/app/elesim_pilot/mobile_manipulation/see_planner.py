@@ -1,5 +1,6 @@
 """SEE camera goals solved jointly over measured planar base and arm coordinates."""
 from dataclasses import dataclass, field
+from copy import copy, deepcopy
 from functools import partial
 import time
 
@@ -14,7 +15,7 @@ from .base_executor import CAMERA_PARK_DISTANCE, CAMERA_PARK_YAW, PLANTED_TRIM_D
 from .base_planner import body_frame, FloorObservationRequired
 from .contracts import BaseGoal, angle
 from .local_map import transport_footprint
-from .see_collision_cache import SearchCollisionCache
+from .see_collision_cache import SearchCollisionCache, array_key
 from .see_optics import _camera_errors, _planted_camera_trim
 
 
@@ -135,14 +136,57 @@ class MobileSeePlanner(SeeViewPlanner):
         local = np.linalg.inv(self.collision_checker.base) @ self.model.camera_pose(q)
         return base @ local
 
-    def _arm_seconds(self, start, goal):
+    def _ideal_timing(self):
+        cache = SearchCollisionCache.current(self)
+        return self._read_ideal_timing() if cache is None else cache.arm_timing
+
+    def _read_ideal_timing(self):
+        profile = getattr(self.ports, '_latest', {}).get('physics_profile') or {}
+        if (profile.get('arm_control_mode') != 'ideal' or profile.get('mirroring') is not False
+                or not getattr(self.ports, 'can_time_home', None)
+                or not self.ports.can_time_home(self.ports.route())):
+            return None
+        rates = np.asarray(profile.get('command_slew_per_s'), dtype=float)
+        dt = profile.get('dt_s')
+        if (rates.shape != (4,) or not np.isfinite(rates).all() or not (rates > 0).all()
+                or not isinstance(dt,(int,float)) or not .005 <= dt <= .05):
+            return None
+        return rates, dt
+
+    def _arm_seconds(self, start, goal, phase='coupled'):
+        timing = self._ideal_timing()
+        if timing is not None and phase != 'coupled':
+            rates, dt = timing
+            raw = float(np.max(np.abs(goal-start) / rates))
+            cruise = max(1, np.ceil((raw if phase == 'home' else max(.1,raw)) / dt)) * dt
+            if phase in ('camera', 'home'):
+                # Nominal straight segment, before physical stops or detours.
+                if phase == 'camera':
+                    cruise *= 2.
+                return float(np.ceil((cruise + min(.5,cruise))/dt) * dt)
+            return float(cruise)
         rates = getattr(getattr(self, 'mobility', None), 'rates', JointApproach.rates)
+        if timing is not None:
+            rates = np.minimum(rates, timing[0])
         times = np.abs(goal - start) / rates
         # D100 Sim telemetry measured outward slide travel at about 1.7 mm/s.
         # Only the forecast changes. Motor commands retain their configured rates.
         if not getattr(self, 'general_object', False) and goal[0] > start[0]:
             times[0] = max(times[0], (goal[0] - start[0]) / .0017)
         return float(times.max())
+
+    def _minimum_motion_seconds(self, current_base, current_q, base, q, timing):
+        s = self.ports.s
+        base_s = max(np.linalg.norm(base[:2]-current_base[:2]) / s.base_speed_mps,
+                     abs(angle(base[2]-current_base[2])) / s.yaw_speed_radps)
+        # A heuristic rate cannot prove a candidate loses. With an unknown
+        # actuator profile, allow even zero arm duration in the pruning bound.
+        if timing is None:
+            return base_s
+        rates, _ = timing
+        outward = np.max(abs(q-current_q)/rates)
+        inward = np.max(abs(q-self.return_q)/rates)
+        return max(base_s,outward) + inward
 
     def motion(self, base_pose, q, snapshot, *, cancelled, direct_only=False, return_via=None):
         cache = SearchCollisionCache.current(self)
@@ -156,6 +200,38 @@ class MobileSeePlanner(SeeViewPlanner):
             cache.routes[key] = result, self.last_motion_rejection
         result, self.last_motion_rejection = cache.routes[key]
         return result
+
+    def _walking_envelope(self, checker, start_q, goal_q, snapshot, count, displacement, cache):
+        p = self.ports
+        body = p._measured_body(snapshot)
+        fixed = np.array_equal(start_q, goal_q)
+        key = None
+        if fixed and cache is not None:
+            key = array_key(start_q), array_key(checker.base), array_key(body)
+            if key in cache.walking_envelopes:
+                return cache.walking_envelopes[key]
+        inverse_body = np.linalg.inv(body)
+        centers = (checker._centers(start_q) if fixed else
+                   np.concatenate([checker._centers(start_q+(goal_q-start_q)*f)
+                                   for f in np.linspace(0., 1., count+1)]))
+        reach = float(np.max(np.linalg.norm(centers-checker.base[:3,3],axis=1))+checker._radii.max())
+        centers = centers @ inverse_body[:3, :3].T + inverse_body[:3, 3]
+        # Every shape between adjacent samples lies inside these enlarged
+        # spheres, including the existing joint tracking allowance.
+        radii = np.tile(checker._radii+checker._tracking_margin+
+                        displacement/(2*count), 1 if fixed else count+1)
+        footprint = transport_footprint(centers, radii, spacing=p.grid.resolution/2)
+        radius = float(np.max(np.linalg.norm(footprint, axis=1)))
+        margin = p.s.base_position_tolerance_m+2*radius*np.sin(p.s.base_yaw_tolerance_rad/2)
+        # Reserve the body-height and attitude changes observed during
+        # D100 gait transitions, measured from the body's rotation centre.
+        # The live sweep still uses the actual measured deviation.
+        mount_radius = float(np.linalg.norm(p.arm_in_body[:3,3]))
+        margin += .025 + 2*(reach+mount_radius)*np.sin(np.deg2rad(6)/2)
+        envelope = footprint, reach, margin
+        if key is not None:
+            cache.walking_envelopes[key] = envelope
+        return envelope
 
     def _certify_motion(self, base_pose, q, snapshot, cancelled, direct_only, return_via, cache):
         """Certify all arm shapes independently of base/arm execution timing.
@@ -200,23 +276,8 @@ class MobileSeePlanner(SeeViewPlanner):
             if count > 128:
                 self.last_motion_rejection = 'swept_sample_budget'
                 return None
-            inverse_body = np.linalg.inv(p._measured_body(snapshot))
-            centers = np.concatenate([checker._centers(start_q+(q-start_q)*f)
-                                      for f in np.linspace(0., 1., count+1)])
-            reach = float(np.max(np.linalg.norm(centers-checker.base[:3,3],axis=1))+checker._radii.max())
-            centers = centers @ inverse_body[:3, :3].T + inverse_body[:3, 3]
-            # Every shape between adjacent samples lies inside these enlarged
-            # spheres, including the existing joint tracking allowance.
-            radii = np.tile(checker._radii+checker._tracking_margin+
-                            displacement/(2*count), count+1)
-            footprint = transport_footprint(centers, radii, spacing=p.grid.resolution/2)
-            radius = float(np.max(np.linalg.norm(footprint, axis=1)))
-            margin = p.s.base_position_tolerance_m+2*radius*np.sin(p.s.base_yaw_tolerance_rad/2)
-            # Reserve the body-height and attitude changes observed during
-            # D100 gait transitions, measured from the body's rotation centre.
-            # The live sweep still uses the actual measured deviation.
-            mount_radius = float(np.linalg.norm(p.arm_in_body[:3,3]))
-            margin += .025 + 2*(reach+mount_radius)*np.sin(np.deg2rad(6)/2)
+            footprint, reach, margin = self._walking_envelope(
+                checker, start_q, q, snapshot, count, displacement, cache)
             for position in (current, base_pose):
                 status = p.grid.footprint_status(position, footprint, margin_m=margin)
                 if status['blocked_cells']:
@@ -274,7 +335,7 @@ class MobileSeePlanner(SeeViewPlanner):
                 self.last_motion_rejection = 'return_segment'
                 return None
             certificate = {**certificate, 'return_via': np.asarray(return_via).tolist()}
-        arm_time = self._arm_seconds(start_q, q)
+        arm_time = self._arm_seconds(start_q, q, 'coupled' if moved else 'planted')
         goal = BaseGoal(base_pose, path, q, dict(kind='observation'))
         return ViewMotion(goal, start_q.copy(), footprint, certificate,
                           self.collision_checker.base.copy(), max(base_time, arm_time),reach)
@@ -283,82 +344,38 @@ class MobileSeePlanner(SeeViewPlanner):
         proposals = self.frontiers(observed_base, cancelled=cancelled)
         if proposals is None:
             return None
+        target = None
+        if not self.general_object and getattr(self.ports,'planner',None) is not None:
+            from .target_track import TargetTrack
+            try:
+                target = TargetTrack().update(observed_base, stamp=time.monotonic(),
+                                              source=getattr(self.ports, 'scan_source', ()))
+            except ValueError:
+                pass  # The patch may not identify a cylinder yet.
         while True:
             snapshot = self.ports.feedback.snapshot(self.ports.route()[:2])
             self.update_base(snapshot)
-            started = time.monotonic()
             self.grasp_preview = None
-            if not self.general_object and getattr(self.ports,'planner',None) is not None:
-                from .target_track import TargetTrack
-                # Fit the same currently registered object surface available to SEE.
-                # A partial patch can be too small to identify a cylinder yet.
-                try:
-                    target=TargetTrack().update(observed_base,stamp=started,
-                        source=getattr(self.ports,'scan_source',()))
-                except ValueError:
-                    target=None
-                if target is not None:
-                    self.grasp_preview=self.ports.planner.scan_grasp_preview(target,snapshot,cancelled)
-                self.last_search['grasp_preview_s']=time.monotonic()-started
-                self.last_search['grasp_preview_goals']=0 if self.grasp_preview is None else len(self.grasp_preview.poses)
-            self.last_search.pop('initial_search', None)
-            near_first = getattr(self, 'walk_stance', None) is not None
-            search_window = {'step_limit': 2*(CAMERA_PARK_DISTANCE + self.ports.s.base_position_tolerance_m)} if near_first else {}
-            alternatives = []
-            home_first = not self.general_object and self.ports.grid.assume_flat_floor
-            if home_first:
-                measured = snapshot['joint']['q']
-                at_home = np.all(abs(measured-self.return_q) <= JointApproach.tolerance)
-                transport = measured if at_home else self.return_q
-                # The walking endpoint keeps this arm shape in every base frame.
-                self.last_search['home_walk_self_free'] = bool(
-                    self.ports.arm.configuration_free(transport, uncertainty_scale=2.))
-            home_options = {'alternatives': alternatives} if home_first else {}
-            choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
-                                                   cancelled=cancelled, **search_window, **home_options)
-            refined = self.last_search.get('refined_proposals', [])
-            untried = len(refined) < len(proposals)
-            remaining = max(0., 5. - self.last_search.get('ik_s', 0.))
-            defer_wide_walk = near_first and home_first and not self.last_search['home_walk_self_free']
-            stationary_search = None
-            wide_walk_used = False
-            if (not self.general_object and choice is None and missing is None
-                    and (near_first or (untried and self.last_search.get('ik_budget_exhausted'))
-                         or (self.last_search.get('extent_rejections',0) and (untried or remaining > 0.)))):
-                initial = self.last_search.copy()
-                # Work on other SEE poses from this observation. Visibility
-                # is still scored against the entire upstream frontier cloud.
-                if defer_wide_walk:
-                    # A stationary capture can still be safe. Check it without solving
-                    # Go2 translations; keep the nearby ranked rows for transport B.
-                    choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
-                        cancelled=cancelled, keep_extent=True, stationary_only=True, alternatives=[])
-                    stationary_search = {k:self.last_search[k] for k in
-                        ('parked_ik_calls','coupled_ik_calls','ik_s','ranked_views')}
-                else:
-                    choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
-                        cancelled=cancelled, keep_extent=True, ik_seconds=5. if near_first or untried else remaining,
-                        skip_indices=frozenset(refined) if untried and not near_first else (), **home_options)
-                self.last_search['initial_search'] = initial
-            if choice is None and missing is None:
-                choice, missing = self._try_transport_alternatives(alternatives)
-            if defer_wide_walk and choice is None and missing is None:
-                wide_walk_used = True
-                wide = []
-                choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
-                    cancelled=cancelled, keep_extent=True, alternatives=wide)
-                alternatives.extend(wide)
-                if choice is None and missing is None:
-                    choice, missing = self._try_transport_alternatives(wide)
-            if stationary_search is not None:
-                self.last_search['stationary_retry'] = stationary_search
-                self.last_search['wide_walk_search_used'] = wide_walk_used
-            if home_first:
-                self.last_search['home_failed_windows'] = [
-                    dict(candidates=record['certificate_candidates'], reasons=record['home_rejections'],
-                         step_limit_m=record.get('walk_search_limit_m'), seconds=record['certification_s'])
-                    for _, record in alternatives
-                ]
+            self._pending_preview = None
+            if target is not None:
+                # IK needs only the capture and body pose. Parking cost is
+                # first consumed when the resulting poses are ranked.
+                planner = copy(self.ports.planner)
+                planner.grid = deepcopy(planner.grid)
+                planner._frame_cache = {}
+                planner.rows = dict(planner.rows)
+                def preview():
+                    start = time.monotonic()
+                    result = planner.scan_grasp_preview(target, snapshot, cancelled)
+                    return result, time.monotonic() - start
+                self._pending_preview = self.ports.pool.submit(preview)
+            try:
+                with SearchCollisionCache.scope(self):
+                    choice, missing = self._choose_snapshot(proposals, observed_base, snapshot, accepted_poses, cancelled)
+            finally:
+                pending, self._pending_preview = self._pending_preview, None
+                if pending is not None and not pending.cancel():
+                    pending.result()
             if choice is not None:
                 return choice
             if missing is None:
@@ -366,6 +383,67 @@ class MobileSeePlanner(SeeViewPlanner):
             # Floor recovery preserves this scan's accepted measurements and
             # SEE frontiers. It neither changes the target nor restarts a scan.
             self.mobility.observe_floor(missing, cancelled=cancelled)
+
+    def _choose_snapshot(self, proposals, observed_base, snapshot, accepted_poses, cancelled):
+        self.last_search.pop('initial_search', None)
+        near_first = getattr(self, 'walk_stance', None) is not None
+        search_window = {'step_limit': 2*(CAMERA_PARK_DISTANCE + self.ports.s.base_position_tolerance_m)} if near_first else {}
+        alternatives = []
+        home_first = not self.general_object and self.ports.grid.assume_flat_floor
+        if home_first:
+            measured = snapshot['joint']['q']
+            at_home = np.all(abs(measured-self.return_q) <= JointApproach.tolerance)
+            transport = measured if at_home else self.return_q
+            # The walking endpoint keeps this arm shape in every base frame.
+            self.last_search['home_walk_self_free'] = bool(
+                self.ports.arm.configuration_free(transport, uncertainty_scale=2.))
+        home_options = {'alternatives': alternatives} if home_first else {}
+        choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
+                                               cancelled=cancelled, **search_window, **home_options)
+        refined = self.last_search.get('refined_proposals', [])
+        untried = len(refined) < len(proposals)
+        remaining = max(0., 5. - self.last_search.get('ik_s', 0.))
+        defer_wide_walk = near_first and home_first and not self.last_search['home_walk_self_free']
+        stationary_search = None
+        wide_walk_used = False
+        if (not self.general_object and choice is None and missing is None
+                and (near_first or (untried and self.last_search.get('ik_budget_exhausted'))
+                     or (self.last_search.get('extent_rejections',0) and (untried or remaining > 0.)))):
+            initial = self.last_search.copy()
+            # Work on other SEE poses from this observation. Visibility
+            # is still scored against the entire upstream frontier cloud.
+            if defer_wide_walk:
+                # A stationary capture can still be safe. Check it without solving
+                # Go2 translations; keep the nearby ranked rows for transport B.
+                choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
+                    cancelled=cancelled, keep_extent=True, stationary_only=True, alternatives=[])
+                stationary_search = {k:self.last_search[k] for k in
+                    ('parked_ik_calls','coupled_ik_calls','ik_s','ranked_views')}
+            else:
+                choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
+                    cancelled=cancelled, keep_extent=True, ik_seconds=5. if near_first or untried else remaining,
+                    skip_indices=frozenset(refined) if untried and not near_first else (), **home_options)
+            self.last_search['initial_search'] = initial
+        if choice is None and missing is None:
+            choice, missing = self._try_transport_alternatives(alternatives)
+        if defer_wide_walk and choice is None and missing is None:
+            wide_walk_used = True
+            wide = []
+            choice, missing = self._choose_mobile(proposals, observed_base, snapshot, accepted_poses,
+                cancelled=cancelled, keep_extent=True, alternatives=wide)
+            alternatives.extend(wide)
+            if choice is None and missing is None:
+                choice, missing = self._try_transport_alternatives(wide)
+        if stationary_search is not None:
+            self.last_search['stationary_retry'] = stationary_search
+            self.last_search['wide_walk_search_used'] = wide_walk_used
+        if home_first:
+            self.last_search['home_failed_windows'] = [
+                dict(candidates=record['certificate_candidates'], reasons=record['home_rejections'],
+                     step_limit_m=record.get('walk_search_limit_m'), seconds=record['certification_s'])
+                for _, record in alternatives
+            ]
+        return choice, missing
 
     def _try_transport_alternatives(self, alternatives):
         for certify, search_record in alternatives:
@@ -391,7 +469,7 @@ class MobileSeePlanner(SeeViewPlanner):
                 return None
         choice, _ = self._choose_mobile(proposals, observed, snapshot, accepted,
                                         cancelled=cancelled, stationary_only=True,
-                                        single_candidate=missed.get('parked_rejection') == 'return_segment')
+                                        reserve_stationary_room=True, single_candidate=missed.get('parked_rejection') == 'return_segment')
         if choice is not None:
             choice['recovery'] = 'stationary_see_view'
             return choice
@@ -401,7 +479,7 @@ class MobileSeePlanner(SeeViewPlanner):
         stationary = dict(self.last_search)
         if not self.general_object:
             choice, _ = self._choose_mobile(proposals, observed, snapshot, accepted, cancelled=cancelled,
-                                            stationary_only=True, keep_extent=True, framed_stationary=True)
+                                            stationary_only=True, keep_extent=True, framed_stationary=True, reserve_stationary_room=True)
             self.last_search['fast_stationary'] = stationary
             if choice is not None:
                 choice['recovery'] = 'stationary_see_view'
@@ -737,14 +815,14 @@ class MobileSeePlanner(SeeViewPlanner):
             return walk,arm.travel_s
         return None
 
-    def _choose_mobile(self, proposals, observed, snapshot, accepted, *, cancelled, keep_extent=False, stationary_only=False, planted_only=False, framed_stationary=False, require_step=False, ik_seconds=5., single_candidate=False, skip_indices=(), step_limit=.50, alternatives=None):
+    def _choose_mobile(self, proposals, observed, snapshot, accepted, *, cancelled, keep_extent=False, stationary_only=False, planted_only=False, framed_stationary=False, reserve_stationary_room=False, require_step=False, ik_seconds=5., single_candidate=False, skip_indices=(), step_limit=.50, alternatives=None):
         with SearchCollisionCache.scope(self):
             return self._search_mobile(proposals, observed, snapshot, accepted, cancelled=cancelled,
                 keep_extent=keep_extent, stationary_only=stationary_only, planted_only=planted_only,
-                framed_stationary=framed_stationary, require_step=require_step, ik_seconds=ik_seconds,
+                framed_stationary=framed_stationary, reserve_stationary_room=reserve_stationary_room, require_step=require_step, ik_seconds=ik_seconds,
                 single_candidate=single_candidate, skip_indices=skip_indices, step_limit=step_limit, alternatives=alternatives)
 
-    def _search_mobile(self, proposals, observed, snapshot, accepted, *, cancelled, keep_extent=False, stationary_only=False, planted_only=False, framed_stationary=False, require_step=False, ik_seconds=5., single_candidate=False, skip_indices=(), step_limit=.50, alternatives=None):
+    def _search_mobile(self, proposals, observed, snapshot, accepted, *, cancelled, keep_extent=False, stationary_only=False, planted_only=False, framed_stationary=False, reserve_stationary_room=False, require_step=False, ik_seconds=5., single_candidate=False, skip_indices=(), step_limit=.50, alternatives=None):
         p = self.ports
         current, current_q = snapshot['pose'], snapshot['joint']['q']
         lower, upper = self.operating_bounds.T
@@ -768,7 +846,7 @@ class MobileSeePlanner(SeeViewPlanner):
         if framed_stationary:
             from .see_stationary import framed_stationary_candidates
             candidates, metrics = framed_stationary_candidates(self,proposals,snapshot,observed,cancelled,
-                                                              seconds=ik_seconds)
+                                                              seconds=ik_seconds, fit_limit=.8 if reserve_stationary_room else 1.)
             self.last_search['framed_stationary_fit'] = metrics
             parked_budget.calls = metrics['ik_calls']
             parked_budget.refined.update(metrics['refined_proposals'])
@@ -865,7 +943,7 @@ class MobileSeePlanner(SeeViewPlanner):
         self.last_search.update(mobile_candidates=len(candidates), unknown_floor=0,
                                 rejected_views=0, rejected_paths=0, extent_rejections=0,
                                 novelty_rejections=0, frontier_rejections=0,
-                                extent_in_objective=keep_extent)
+                                extent_in_objective=keep_extent, stationary_room_rejections=0)
         self.last_search.pop('certificate_budget_exhausted', None)
         ranking_start = time.monotonic()
         ranked = []
@@ -873,6 +951,12 @@ class MobileSeePlanner(SeeViewPlanner):
         for base_pose, q, index, position_error, aim_error in candidates:
             if cancelled():
                 raise InterruptedError('mobile SEE ranking cancelled')
+            # A stationary recovery has no subsequent planted correction. Reserve
+            # the same optical headroom as a staged arrival before committing.
+            if reserve_stationary_room and (position_error > .008 or
+                    np.sin(np.deg2rad(aim_error / 2)) > .8 * np.sin(np.deg2rad(2))):
+                self.last_search['stationary_room_rejections'] += 1
+                continue
             if (require_step and np.linalg.norm(base_pose[:2]-current[:2])<=PLANTED_TRIM_DISTANCE
                     and abs(angle(base_pose[2]-current[2]))<=PLANTED_TRIM_YAW):
                 continue
@@ -913,10 +997,10 @@ class MobileSeePlanner(SeeViewPlanner):
             if not visible[index]:
                 self.last_search['frontier_rejections'] += 1
                 continue
-            arm_time = self._arm_seconds(current_q, q)
+            arm_time = self._arm_seconds(current_q, q, 'coupled' if walking else 'camera')
             base_time = max(np.linalg.norm(base_pose[:2]-current[:2])/p.s.base_speed_mps,
                             abs(angle(base_pose[2]-current[2]))/p.s.yaw_speed_radps)
-            back_time = self._arm_seconds(q, self.return_q)
+            back_time = self._arm_seconds(q, self.return_q, 'home')
             score = count/(1.+max(arm_time, base_time)+back_time+p.s.settle_s)
             ranked.append((score, base_pose, q, pose, count, back_time, index, position_error, aim_error))
         # Expensive swept geometry is bounded; within either motion category,
@@ -958,39 +1042,65 @@ class MobileSeePlanner(SeeViewPlanner):
             ordered = first+later
         if single_candidate:
             ordered = sorted(ranked, key=lambda entry: -entry[0])[:1]
+        if getattr(self, '_pending_preview', None) is not None:
+            pending, self._pending_preview = self._pending_preview, None
+            wait = time.monotonic()
+            self.grasp_preview, elapsed = pending.result()
+            self.last_search.update(grasp_preview_s=elapsed, grasp_preview_wait_s=time.monotonic()-wait,
+                                    grasp_preview_goals=0 if self.grasp_preview is None else len(self.grasp_preview.poses))
         certified_at = time.monotonic()
         self.last_search['certificate_preparation_s'] = certified_at - preparation_start
         self.last_search['certificate_candidates'] = 0
         certified = []
         preview = getattr(self, 'grasp_preview', None)
         attempted_entries = set()
+        timing = self._ideal_timing()
+        self.last_search['arm_time_profile'] = 'planted_ideal' if timing is not None else 'fallback'
+        self.last_search['score_bound_skips'] = 0
+        minimum = {id(e): self._minimum_motion_seconds(current,current_q,e[1],e[2],timing)
+                   for e in ordered}
+        class OptionalCertificateExpired(Exception):
+            pass
+
         def certification_order():
             for entry in ordered:
                 if (transport_mode != 'home' or best is not None) and time.monotonic()-certified_at > (35. if wide_search and best is None else 5.):
                     self.last_search['certificate_budget_exhausted'] = True
                     break
-                if best is None or entry[0] > best['score']:
+                upper = entry[4] / (1. + minimum[id(entry)] + p.s.settle_s)
+                if best is None or upper > best['score']:
                     attempted_entries.add(id(entry))
-                    yield entry
+                    yield entry, (certified_at + 5. if best is not None else None)
+                else:
+                    self.last_search['score_bound_skips'] += 1
             if preview is None or best is None or single_candidate:
                 return
             # The original upper bound excludes parking. Give cheaper remaining
             # routes a bounded chance without displacing the original winner.
             def lower_bound(entry):
-                score, base_pose, _, _, count = entry[:5]
-                return count/score - 1. - p.s.settle_s + preview.nearest(base_pose)[0]
+                return minimum[id(entry)] + preview.nearest(entry[1])[0]
             cutoff = best['travel_s'] + best['return_s'] + preview.nearest(best['base_pose'])[0]
             remaining = [entry for entry in ordered if id(entry) not in attempted_entries
-                         and entry[4] >= best['visible_frontiers'] and lower_bound(entry) < cutoff]
+                         and entry[4] >= best['visible_frontiers'] and minimum[id(entry)] < cutoff]
             self.last_search['extra_total_cost_checks'] = 0
             extra_started = time.monotonic()
             for entry in sorted(remaining,key=lower_bound)[:2]:
                 if time.monotonic()-extra_started > 5.:
                     break
                 self.last_search['extra_total_cost_checks'] += 1
-                yield entry
+                yield entry, extra_started + 5.
 
-        for upper_score, base_pose, q, pose, count, back_time, index, position_error, aim_error in certification_order():
+        home_preparation_checked = False
+        home_preparation = None
+        def candidate_cancelled():
+            if cancelled():
+                return True
+            if optional_deadline is not None and time.monotonic() >= optional_deadline:
+                raise OptionalCertificateExpired
+            return False
+
+        for entry, optional_deadline in certification_order():
+            upper_score, base_pose, q, pose, count, back_time, index, position_error, aim_error = entry
             if cancelled():
                 raise InterruptedError('mobile SEE certification cancelled')
             self.last_search['certificate_candidates'] += 1
@@ -1008,7 +1118,7 @@ class MobileSeePlanner(SeeViewPlanner):
                 walked_forecast = forecast and np.max(np.abs(base_pose-current)) > 1e-6
                 walk_options = {'forecast': True} if walked_forecast else {}
                 staged_walk = walked_forecast or (transport_mode != 'standard' and walking)
-                motion = None if planted_only or staged_walk else self.motion(base_pose, q, snapshot, cancelled=cancelled, **options)
+                motion = None if planted_only or staged_walk else self.motion(base_pose, q, snapshot, cancelled=candidate_cancelled, **options)
                 transport_q = None
                 sequential = False
                 arm_seconds = 0.
@@ -1016,7 +1126,10 @@ class MobileSeePlanner(SeeViewPlanner):
                     walk_start = snapshot
                     prepare = None
                     if transport_mode == 'home' and np.any(abs(current_q-self.return_q) > JointApproach.tolerance):
-                        prepare = self.motion(current, self.return_q, snapshot, cancelled=cancelled)
+                        if not home_preparation_checked:
+                            home_preparation = self.motion(current, self.return_q, snapshot, cancelled=candidate_cancelled)
+                            home_preparation_checked = True
+                        prepare = home_preparation
                         if prepare is None:
                             self.last_search['rejected_paths'] += 1
                             continue
@@ -1024,7 +1137,7 @@ class MobileSeePlanner(SeeViewPlanner):
                     at_home = np.all(abs(current_q-self.return_q) <= JointApproach.tolerance) if transport_mode == 'alternate' else False
                     # The Home pass already tried the measured posture when it was at Home.
                     stages = (None if at_home else
-                              self._walk_then_arm(base_pose,q,walk_start,cancelled,**walk_options))
+                              self._walk_then_arm(base_pose,q,walk_start,candidate_cancelled,**walk_options))
                     if stages is not None and (not planted_only or len(stages[0].base.path)==2):
                         motion,arm_seconds = stages
                         if prepare is not None:
@@ -1034,10 +1147,13 @@ class MobileSeePlanner(SeeViewPlanner):
                         if planted_only:
                             motion.base.report['planted_only'] = True
                     elif not planted_only and transport_mode != 'home':
-                        via = self._via_capture_posture(base_pose,q,snapshot,cancelled,**walk_options)
+                        via = self._via_capture_posture(base_pose,q,snapshot,candidate_cancelled,**walk_options)
                         if via is not None:
                             motion,arm_seconds,transport_q = via
                             sequential = True
+            except OptionalCertificateExpired:
+                self.last_search['certificate_budget_exhausted'] = True
+                continue
             except FloorObservationRequired as request:
                 self.last_search['unknown_floor'] += 1
                 if missing is None:
@@ -1054,11 +1170,22 @@ class MobileSeePlanner(SeeViewPlanner):
                     reason = self.last_motion_rejection or 'uncertified'
                     reasons[reason] = reasons.get(reason, 0) + 1
                 continue
-            score = count/(1.+motion.travel_s+arm_seconds+back_time+p.s.settle_s)
-            candidate = dict(q=q.copy(), base_pose=base_pose.copy(), pose=pose,
+            travel = motion.travel_s + arm_seconds
+            if timing is not None and (not walking or (sequential and transport_q is None)):
+                # A camera move without an explicit transport posture uses
+                # the shaped stationary executor, including after a walk.
+                travel = self._arm_seconds(current_q, q, 'camera')
+                if walking:
+                    travel += motion.travel_s
+            via = motion.certificate.get('return_via')
+            if via is not None:
+                back_time = self._arm_seconds(q,np.asarray(via),'planted') + self._arm_seconds(
+                    np.asarray(via),self.return_q,'planted')
+            score = count/(1.+travel+back_time+p.s.settle_s)
+            candidate = dict(proposal_index=int(index), q=q.copy(), base_pose=base_pose.copy(), pose=pose,
                             motion=motion, path_certificate=motion.certificate, score=score,
                             expected_visibility_gain=count/len(proposals), visible_frontiers=count,
-                            transport_q=transport_q, walk_then_arm=sequential, travel_s=motion.travel_s+arm_seconds, return_s=back_time, policy='see',
+                            transport_q=transport_q, walk_then_arm=sequential, travel_s=travel, return_s=back_time, policy='see',
                             planted_only=planted_only,
                             see_proposal=dict(camera_xyz=proposals[index,:3].tolist(),
                                 view_vector=proposals[index,3:6].tolist(), frontier_xyz=proposals[index,6:9].tolist(),
@@ -1071,16 +1198,21 @@ class MobileSeePlanner(SeeViewPlanner):
         if best is not None and preview is not None:
             # Preserve the coverage of the original winner among admitted views.
             eligible = [c for c in certified if c['visible_frontiers'] >= best['visible_frontiers']]
-            for candidate in eligible:
-                via = candidate['path_certificate'].get('return_via')
-                if via is not None:
-                    candidate['return_s'] = (self._arm_seconds(candidate['q'], via)
-                                             + self._arm_seconds(via, self.return_q))
-                parking, _ = preview.nearest(candidate['base_pose'])
+            costs = []
+            for candidate in certified:
+                parking, parking_pose = preview.nearest(candidate['base_pose'])
                 candidate['parking_s'] = parking
                 candidate['total_motion_s'] = candidate['travel_s'] + candidate['return_s'] + parking
+                costs.append(dict(proposal_index=candidate['proposal_index'], camera_q=candidate['q'].tolist(),
+                    camera_base_pose=candidate['base_pose'].tolist(), preview_grasp_pose=parking_pose.tolist(),
+                    transport_q=(candidate['transport_q'].tolist() if candidate['transport_q'] is not None else None),
+                    visible_frontiers=candidate['visible_frontiers'], travel_s=candidate['travel_s'],
+                    return_s=candidate['return_s'], projected_grasp_travel_s=parking,
+                    projected_total_motion_s=candidate['total_motion_s']))
             best = min(eligible, key=lambda c: (c['total_motion_s'], -c['visible_frontiers']))
-            self.last_search.update(projected_grasp_travel_s=best['parking_s'],
+            self.last_search.update(certified_costs=costs,
+                                    selected_cost_index=next(i for i,c in enumerate(certified) if c is best),
+                                    projected_grasp_travel_s=best['parking_s'],
                                     projected_total_motion_s=best['total_motion_s'],
                                     eligible_certified_views=len(eligible))
         self.last_search['certification_s'] = time.monotonic() - certified_at

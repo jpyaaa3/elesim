@@ -114,6 +114,7 @@ def test_active_acquisition_records_silhouettes_and_exports_separate_scene_objec
     capture_previews = previews[:-2]
     assert len(capture_previews) == 3
     for older, newer in zip(capture_previews, capture_previews[1:]):
+        assert [obj['id'] for obj in newer] == [obj['id'] for obj in older]
         for before, after in zip(older, newer):
             assert before['id'] == after['id']
             assert after['points'][:len(before['points'])] == before['points']
@@ -126,7 +127,7 @@ def test_active_acquisition_records_silhouettes_and_exports_separate_scene_objec
     for obj in final:
         assert 'points' not in obj
         assert len(obj['triangles']) <= 384 and len(obj['vertices']) <= 384
-        assert np.max(obj['triangles']) < len(obj['vertices'])
+        assert 0 <= np.min(obj['triangles']) <= np.max(obj['triangles']) < len(obj['vertices'])
 
 
 def test_mobile_scan_retains_observations_across_measured_base_relocations(tmp_path,monkeypatch):
@@ -164,7 +165,10 @@ def test_mobile_scan_retains_observations_across_measured_base_relocations(tmp_p
     assert report['joint_fit'] is None
     np.testing.assert_allclose(scene_poses,poses)
     assert poses[0][0,3]==0. and poses[-1][0,3]==pytest.approx(.012)
-    assert all(np.array_equal(a,b) for a,b in certificates)
+    assert len(certificates) == len(captures)
+    for index, ((start, end), measured) in enumerate(zip(certificates, captures)):
+        np.testing.assert_array_equal(start, measured, err_msg=f"stationary scan {index} start")
+        np.testing.assert_array_equal(end, measured, err_msg=f"stationary scan {index} end")
     for index in range(5):
         with np.load(tmp_path/f'mobile/silhouettes/{index:03d}.npz') as raw:
             assert raw['base_world_transform'][0,3]==pytest.approx(.004*index)
@@ -203,6 +207,15 @@ def test_task_readiness_failure_cannot_publish_a_successful_scene(tmp_path):
 def test_handoff_uses_rgbd_observations_before_completion(tmp_path):
     engine = ActiveScan(pipeline(tmp_path), CameraModel(), Planner(), max_views=2)
     emitted = []
+    at_completion = []
+    model = engine.pipeline.models["completion"].implementation
+    complete = model.complete
+
+    def record_completion(cloud, task):
+        at_completion.append((cloud.object_id, len(emitted)))
+        return complete(cloud, task)
+
+    model.complete = record_completion
     attempts = iter(range(1, 3))
 
     def acquire(q, certificate):
@@ -212,6 +225,7 @@ def test_handoff_uses_rgbd_observations_before_completion(tmp_path):
         on_observation=lambda measurement, pose, points: emitted.append((measurement, pose, points)))
     assert [m.sensor.seq for m, _, _ in emitted] == [1, 2]
     assert all(len(points) == 400 for _, _, points in emitted)
+    assert sorted(at_completion) == [("apple-1", 2), ("tree-1", 2)]
     assert report['last_observation'] == {
         'seq': 2, 'timestamp_s': 102., 'source': ['sim', 'boot', 'calibration']}
     assert sum(len(obj.shape.predicted) for obj in result.objects) > 0
@@ -475,6 +489,7 @@ def test_retained_joint_fit_uses_one_camera_transform_set_for_every_object(tmp_p
     engine = ActiveScan(pipeline(tmp_path), CameraModel(), Planner(choices=4), max_views=5)
     result, report = engine.run(capture, np.zeros(4), Task('orchard', 'apple-1'), tmp_path/'scan')
     assert calls == [4, 5]
+    assert [item.shape.cloud.object_id for item in result.objects] == ["apple-1", "tree-1"]
     assert report['accepted_views'] == 4
     assert [v['fusion_used'] for v in report['views']] == [True]*4+[False]
     for item, channel in zip(result.objects, [1, 2]):

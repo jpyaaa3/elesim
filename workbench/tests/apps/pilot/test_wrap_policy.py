@@ -61,6 +61,12 @@ def test_manifest_is_the_only_sim_to_pilot_runtime_contract(tmp_path: Path) -> N
 def test_manifest_accepts_only_the_two_defined_legacy_layouts(tmp_path: Path) -> None:
     path = _manifest(tmp_path)
     raw = json.loads(path.read_text())
+    for dim in (12, 16):
+        raw["observation"] = {"dim": dim}
+        path.write_text(json.dumps(raw))
+        iface = Interface.from_manifest(path)
+        assert iface.obs_dim == dim
+        assert iface.expects_load is (dim == 16)
     raw["observation"] = {"dim": 13}
     path.write_text(json.dumps(raw))
     with pytest.raises(ValueError, match="12- or 16"):
@@ -135,7 +141,10 @@ def test_observation_rejects_non_finite_inputs_without_torch(tmp_path: Path) -> 
 def test_pilot_executes_exported_action_without_importing_sim(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    torch = pytest.importorskip("torch")
+    from importlib.util import find_spec
+    if find_spec("torch") is None:
+        pytest.skip("exported action requires Torch")
+    import torch
 
     class Policy:
         def eval(self):
@@ -159,8 +168,9 @@ def test_pilot_executes_exported_action_without_importing_sim(
 def test_lift_trajectory_preserves_exported_rate(tmp_path: Path) -> None:
     lift = LiftScript(Interface.from_manifest(_manifest(tmp_path)))
     lift.start(-math.pi / 2)
-    steps = 0
-    while lift.phase == "rolling":
-        lift.advance()
-        steps += 1
+    for steps in range(1, 109):
+        roll = lift.advance()
+        if lift.phase != "rolling":
+            break
+    assert lift.phase == "settling" and roll == pytest.approx(0.)
     assert steps * 0.01 == pytest.approx(1.05, abs=0.02)

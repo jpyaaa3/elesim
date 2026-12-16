@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
+import os
 import hashlib
 import importlib
 import json
@@ -25,6 +27,29 @@ class Model:
     provenance: dict
 
 
+def _identity(handle):
+    s = os.fstat(handle.fileno())
+    return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
+
+
+def _digest(handle):
+    digest = hashlib.sha256()
+    while part := handle.read(1024*1024):
+        digest.update(part)
+    return digest.hexdigest()
+
+
+@lru_cache(maxsize=32)
+def _readonly_digest(path, identity):
+    with path.open("rb") as handle:
+        if _identity(handle) != identity:
+            raise ValueError("asset changed before verification")
+        digest = _digest(handle)
+        if _identity(handle) != identity:
+            raise ValueError("asset changed during verification")
+        return digest
+
+
 def load_model(stage, spec, root: Path) -> Model:
     if stage not in METHODS or not isinstance(spec, dict) or set(spec) - {"factory", "options", "assets"}:
         raise ValueError(f"invalid {stage} model configuration")
@@ -45,13 +70,18 @@ def load_model(stage, spec, root: Path) -> Model:
         path = path if path.is_absolute() else root / path
         if not path.is_file():
             raise ValueError(f"missing {stage} model asset: {path}")
-        digest = hashlib.sha256()
+        path = path.resolve()
         with path.open("rb") as handle:
-            while part := handle.read(1024*1024):
-                digest.update(part)
-        if digest.hexdigest() != asset["sha256"]:
+            identity = _identity(handle)
+            if os.fstatvfs(handle.fileno()).f_flag & os.ST_RDONLY:
+                digest = _readonly_digest(path, identity)
+            else:
+                digest = _digest(handle)
+            if _identity(handle) != identity:
+                raise ValueError("asset changed during verification")
+        if digest != asset["sha256"]:
             raise ValueError(f"{stage} asset hash mismatch: {name}")
-        paths[name], hashes[name] = str(path.resolve()), digest.hexdigest()
+        paths[name], hashes[name] = str(path), digest
     module, name = factory.split(":")
     try:
         constructor = getattr(importlib.import_module(module), name)

@@ -1,16 +1,10 @@
 from __future__ import annotations
 
 import math
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from dataclasses import dataclass
 from typing import Optional
@@ -113,14 +107,14 @@ class TestResolveFeasibleReadyPose(unittest.TestCase):
             max_iters=10,
             max_dir_error_deg=10.0,
             skip_search_under_deg=1.0,
-            lateral_offsets_m=(0.0,),
+            lateral_offsets_m=(0.0, 0.05),
             height_offsets_m=(0.0,),
             solve_fn=solve_fn,
         )
         self.assertTrue(result.success)
         self.assertEqual(result.reason, "grid_search")
         self.assertGreater(result.evaluated_count, 1)
-        self.assertLessEqual(math.degrees(result.direction_angle_rad), 10.0)
+        self.assertAlmostEqual(math.degrees(result.direction_angle_rad), 3.0)
 
     def test_failure_when_no_candidate_passes_gate(self) -> None:
         obj = (0.5, 0.0, 0.2)

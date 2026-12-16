@@ -23,9 +23,13 @@ def test_refinement_finds_a_view_inside_both_frustum_and_clearance_constraints()
         motion_rates=np.ones(4),max_seconds=2.)
     assert q is not None and report['status']=='found'
     assert np.all(q>=bounds[:,0]) and np.all(q<=bounds[:,1])
-    assert np.all(margins(q)>0)
+    assert 0 < report['evaluations'] == len(calls) <= 1024
+    assert q[0] > -.25
+    x, y, z = (points - q[:3]).T
+    assert np.all((.1 <= z) & (z <= 2.))
+    assert np.all(np.abs(500*x/z) <= 288 + 1e-5)
+    assert np.all(np.abs(500*y/z) <= 216 + 1e-5)
     assert np.min(frustum_clearances(camera(q),points,intr))>=-1e-8
-    assert calls and report['evaluations']<=1024
 
 
 @pytest.mark.parametrize('clearance',[-1.,0.])
@@ -45,6 +49,8 @@ def test_exhausted_budget_never_returns_an_unchecked_partial_goal():
 
 def test_cancelled_refinement_does_not_read_camera_or_collision_models():
     start,bounds,points,intr,camera,margins,calls=problem()
+    def camera(q):
+        pytest.fail(f"camera read after cancellation: {q}")
     with pytest.raises(RuntimeError,match='cancelled'):
         refine_view(start,points,bounds,camera,margins,intr,
             motion_rates=np.ones(4),cancelled=lambda:True)
@@ -59,6 +65,8 @@ def test_invalid_refinement_inputs_fail_before_evaluating_geometry(invalid):
     if invalid=='intrinsics':intr[0]=0.
     if invalid=='rates':rates[0]=0.
     if invalid=='budget':kwargs['max_seconds']=float('inf')
-    with pytest.raises(ValueError):
+    def camera(q):
+        pytest.fail(f"camera read for invalid {invalid}: {q}")
+    with pytest.raises(ValueError, match=invalid):
         refine_view(start,points,bounds,camera,margins,intr,motion_rates=rates,**kwargs)
     assert not calls

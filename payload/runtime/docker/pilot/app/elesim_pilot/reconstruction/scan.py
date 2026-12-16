@@ -7,6 +7,8 @@ scan saturation or a frame budget.
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+import threading
 import json
 import time
 from pathlib import Path
@@ -62,7 +64,7 @@ class ActiveScan:
         self.minimum_fused_views = minimum_fused_views
 
     def run(self, acquire, start_q, task, output, *, cancelled=lambda: False, progress=lambda event: None,
-            finish_when=None, on_observation=None, relocate=None, scene_observer=None, on_preview=None):
+            finish_when=None, on_observation=None, relocate=None, scene_observer=None, on_preview=None, on_fused=None):
         if finish_when is not None and not callable(finish_when):
             raise ValueError('scan readiness must be a callable')
         if on_observation is not None and not callable(on_observation):
@@ -79,9 +81,24 @@ class ActiveScan:
         report = {'schema_version': 1, 'phase': 'acquiring', 'scene_id': task.scene_id,
                   'target_id': task.target_id, 'geometry_complete_claimed': False, 'views': [],
                   'view_policy': getattr(self.planner, 'policy', 'information')}
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="scan-prepare")
+        stop_prepare = threading.Event()
+        pending = None
+        def start_prepare():
+            nonlocal pending
+            if pending is None and self.minimum_fused_views > 1 and on_fused is not None:
+                # No user frames cross this boundary. Only the completion
+                # subprocess and CPU mesher dependencies are initialized here.
+                pending = pool.submit(self.pipeline.prepare, stages=('completion', 'mesher'),
+                    cancelled=lambda: stop_prepare.is_set() or cancelled())
+        def finish_prepare(callbacks):
+            if pending is not None:
+                pending.result()
+            stages = ('planner',) if pending is not None else ('completion', 'mesher', 'planner')
+            self.pipeline.prepare(stages=stages, **callbacks)
         try:
             result = self._run(acquire, start_q, task, root, report, cancelled, progress,
-                               finish_when, on_observation, relocate, scene_observer, on_preview)
+                               finish_when, on_observation, relocate, scene_observer, on_preview, on_fused, start_prepare, finish_prepare)
             report['phase'] = 'observation_incomplete' if result is None else 'completed'
             return result, report
         except BaseException as exc:
@@ -89,10 +106,12 @@ class ActiveScan:
             report['error'] = str(exc)[:512]
             raise
         finally:
+            stop_prepare.set()
+            pool.shutdown(wait=True, cancel_futures=True)
             (root/'scan.json').write_text(json.dumps(report, indent=2, allow_nan=False)+'\n')
 
     def _run(self, acquire, start_q, task, root, report, cancelled, progress, finish_when,
-             on_observation, relocate, scene_observer, on_preview):
+             on_observation, relocate, scene_observer, on_preview, on_fused, start_prepare, finish_prepare):
         mapper = ScanMap(max_views=self.max_views)
         current = np.array(start_q, dtype=float)
         attempted, accepted_poses, captures, labels = [], [], [], {}
@@ -319,6 +338,8 @@ class ActiveScan:
                     break
             if attempt == self.max_views-1:
                 break
+            if accepted_poses:
+                start_prepare()
             progress({'stage': 'choosing_view', 'view': index})
             planning_started=time.monotonic()
             if hasattr(self.planner, 'set_observations'):
@@ -423,8 +444,10 @@ class ActiveScan:
         if len(poses) < self.minimum_fused_views:
             report.update(required_fused_views=self.minimum_fused_views, predicted_points=0)
             return None
+        if on_fused is not None:
+            on_fused(target_points, dict(report['last_observation']))
         if self.minimum_fused_views > 1:
-            self.pipeline.prepare(stages=('completion', 'mesher', 'planner'), **callbacks)
+            finish_prepare(callbacks)
         progress({'stage': 'reconstructing', 'stop_reason': stop})
         preview_callbacks = dict(on_mesh=preview_mesh) if on_preview is not None else {}
         final_sensor = last_accepted_sensor if self.general_object else sensor
@@ -444,6 +467,7 @@ class ActiveScan:
             report['grasp_sections'] = grasp_section_preview(grasp_sections)
         if cancelled():
             raise PipelineCancelled('scan cancelled')
+        progress({'stage': 'exporting'})
         manifest = export_result(result, root/'scene', grasp_sections=grasp_sections)
         if cancelled():
             raise PipelineCancelled('scan cancelled during export')

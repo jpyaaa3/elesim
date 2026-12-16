@@ -124,10 +124,16 @@ class AdaPoinTrCompletion:
             child.close()
             ready = self._receive(deadline, cancelled)
             self._metadata.update(ready['metadata'], loaded=True)
+            self._loaded_metadata = dict(self._metadata)
+
+    def can_reuse(self, other):
+        return (type(self) is type(other) and self.spec == other.spec
+                and self._process is not None and self._process.is_alive())
 
     def prepare(self, *, cancelled=lambda: False):
         try:
             self._ensure_worker(time.monotonic()+self.timeout_s, cancelled)
+            self._metadata = dict(self._loaded_metadata)
         except BaseException:
             self.close()
             raise

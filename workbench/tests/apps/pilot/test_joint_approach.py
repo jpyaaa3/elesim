@@ -10,12 +10,16 @@ def test_linear_reference_is_signed_and_tapers_to_rest_at_both_endpoints(delta):
     motion = JointApproach(start, start + [delta, .7, .2, .4])
     actual = start.copy()
     velocities = [motion.linear_velocity_reference()]
-    while motion.fraction < 1.:
+    for _ in range(1000):
         actual = motion.step(actual, .05)
         velocities.append(motion.linear_velocity_reference())
+        if motion.fraction == 1.:
+            break
+    else:
+        pytest.fail(f"arm approach stalled at fraction {motion.fraction} for travel {delta} m")
     assert velocities[0] == 0.
     assert velocities[-1] == pytest.approx(0., abs=1e-12)
-    nominal = delta / motion.duration
+    nominal = np.sign(delta) * .005  # Linear travel is the limiting axis for both nonzero cases.
     assert max(np.abs(velocities)) == pytest.approx(abs(nominal))
     assert np.all(np.array(velocities) * delta >= 0)
 
@@ -38,7 +42,7 @@ def test_commands_wait_for_delayed_measurements_and_keep_the_same_tracking_gate(
     motion=JointApproach(start,goal)
     for _ in range(30):motion.step(start,.05)
     assert 0<motion.fraction<.1
-    assert np.all(abs(motion.command-start)<=motion.tolerance*.8+1e-12)
+    assert np.all(abs(motion.command-start) <= np.array([.0008, .012, .012, .012]) + 1e-12)
     fraction=motion.fraction
     for _ in range(30):motion.step(start,.05)
     assert motion.fraction==pytest.approx(fraction)

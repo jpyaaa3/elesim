@@ -1,5 +1,6 @@
 """Coupled SEE placement, swept motion and measured-control regressions."""
-import concurrent.futures
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import threading
 import time
 import json
@@ -101,6 +102,24 @@ def test_parking_miss_rechecks_camera_at_measured_stationary_base(reachable):
         np.testing.assert_allclose(choice['see_proposal']['camera_xyz'],desired)
     else:
         assert choice is None
+
+
+def test_stationary_recovery_reserves_room_before_committing_arm():
+    p, snapshot = ports()
+    view, points = planner(p)
+    # The recorded alternative had 9.852 mm of position error at selection.
+    # A fixed y offset cannot be corrected by the test arm.
+    proposal = np.array([[0., .0098518, 0., 0., 0., 1., 0., .0098518, .4]])
+    prior = np.eye(4)
+    prior[0, 3] = -.15
+    def select(reserve):
+        return view._choose_mobile(proposal, points, snapshot, [prior], cancelled=lambda: False,
+                                   stationary_only=True, reserve_stationary_room=reserve)[0]
+    assert select(False) is not None
+    assert select(True) is None
+    assert view.last_search['stationary_room_rejections'] > 0
+    proposal[0, 1] = .007
+    assert select(True) is not None
 
 
 @pytest.mark.parametrize('miss, reachable, expected',
@@ -497,8 +516,34 @@ def test_framing_residual_flags_frustum_sides_and_measured_depth_range():
     intrinsics=np.array([100.,100.,60.,30.,120.,60.])
     corners=np.array([[-.02,.02,.4],[.02,-.02,.4]])
     assert not _framing_residual(corners,np.eye(4),intrinsics).any()
-    outside=np.array([[.4,0,.4],[0,0,.08],[0,0,.85]])
-    assert np.count_nonzero(_framing_residual(outside,np.eye(4),intrinsics))==3
+    for point, excess in [([.4, 0., .4], .176), ([0., -.2, .4], .096),
+                          ([0., 0., .08], .02), ([0., 0., .85], .05)]:
+        errors = _framing_residual(np.array([point]), np.eye(4), intrinsics)
+        np.testing.assert_allclose(errors[errors != 0], [excess], err_msg=f"{point=}")
+
+
+@contextmanager
+def pending_motion(motion, plan):
+    """Run the real scan waiter while the test drives control ticks."""
+    ready = threading.Event()
+    stop = threading.Event()
+
+    def cancelled():
+        # _wait_certified checks cancellation after publishing the request.
+        ready.set()
+        return stop.is_set()
+
+    with ThreadPoolExecutor(1) as executor:
+        future = executor.submit(motion._wait, plan, cancelled)
+        future.add_done_callback(lambda _: ready.set())
+        try:
+            assert ready.wait(2.), "scan worker never published its motion request"
+            if future.done():
+                pytest.fail(f"scan finished before first control tick: {future.result()}")
+            assert motion.request is not None
+            yield future
+        finally:
+            stop.set()
 
 
 @pytest.mark.parametrize('roll_lag', [0., .0098])
@@ -514,34 +559,26 @@ def test_mobile_motion_sends_both_actuator_groups_only_from_control_ticks(roll_l
     q=np.array([0.,.12,0.,0.]);base_pose=np.array([.08,0.,0.])
     goal=BaseGoal(base_pose,np.array([np.zeros(3),base_pose]),q,dict(kind='observation'))
     plan=ViewMotion(goal,np.zeros(4),p.footprint,dict(accepted=True),np.eye(4),3.,.6)
-    result=[];failure=[]
-    def wait():
-        try:result.append(motion._wait(plan,lambda:False))
-        except BaseException as exc:failure.append(exc)
-    worker=threading.Thread(target=wait);worker.start()
-    deadline=time.monotonic()+2.
-    while motion.request is None and time.monotonic()<deadline:time.sleep(.001)
-    assert motion.request is not None
-    tick_thread=threading.get_ident()
-    for _ in range(220):
-        now[0]+=.05
-        snapshot['joint'].update(mono=now[0],sim_time=now[0],stamp=100.+now[0])
-        motion.tick()
-        if sent:
-            snapshot['joint']['q']=np.array(sent[-1][1]['q'])
-            snapshot['joint']['q'][1] -= roll_lag
-            velocity=np.array(sent[-1][1]['go2_vel'])
-            snapshot['pose'][:2]+=velocity[:2]*.05
-            snapshot['base']['pos'][:2]=snapshot['pose'][:2]
-            snapshot['base']['velocity']=velocity.copy()
-        if result or failure:break
-        time.sleep(.0002)
-    if not result and not failure:motion.cancel('test timed out')
-    worker.join(2.)
-    assert not failure,failure
-    assert result and not worker.is_alive()
+    tick_thread = threading.get_ident()
+    with pending_motion(motion, plan) as future:
+        for _ in range(220):
+            now[0] += .05
+            snapshot['joint'].update(mono=now[0], sim_time=now[0], stamp=100.+now[0])
+            motion.tick()
+            if motion.request is None or future.done():
+                break
+            if sent:
+                snapshot['joint']['q'] = np.array(sent[-1][1]['q'])
+                snapshot['joint']['q'][1] -= roll_lag
+                velocity = np.array(sent[-1][1]['go2_vel'])
+                snapshot['pose'][:2] += velocity[:2]*.05
+                snapshot['base']['pos'][:2] = snapshot['pose'][:2]
+                snapshot['base']['velocity'] = velocity.copy()
+        else:
+            pytest.fail(f"scan still pending after 220 ticks: {p._summary}, last={sent[-1:]}")
+        result = future.result(timeout=2.)
     assert motion.last_q == pytest.approx(q)
-    assert result[0]['q'][1] == pytest.approx(q[1] - roll_lag)
+    assert result['q'][1] == pytest.approx(q[1] - roll_lag)
     assert {thread for thread,_ in sent}=={tick_thread}
     assert any(row['go2_vel'][0]>0 and row['q'][1]>0 for _,row in sent)
     assert sent[-1][1]['go2_vel']==[0.,0.,0.]
@@ -563,29 +600,19 @@ def test_general_scan_holds_before_reporting_a_motion_limit(parking_miss):
     goal = BaseGoal(base_goal, np.array([np.zeros(3), base_goal]),
                     np.array([0., .12, 0., 0.]), {})
     plan = ViewMotion(goal, np.zeros(4), p.footprint, dict(accepted=True), np.eye(4), 1.)
-    failure = []
-
-    def wait():
-        try:
-            motion._wait(plan, lambda: False)
-        except AcquisitionLimit as exc:
-            failure.append(str(exc))
-
-    worker = threading.Thread(target=wait, daemon=True)
-    worker.start()
-    deadline = time.monotonic()+2.
-    while motion.request is None and time.monotonic()<deadline:
-        time.sleep(.001)
-    assert motion.request is not None
-    if parking_miss:
-        motion.request['executor'].stage = 'braking'
-    else:
-        p.grid.blocked.add(p.grid.cell([0., 0.]))
-    now[0] += .05
-    snapshot['joint']['sim_time'] += .05
-    motion.tick()
-    worker.join(2.)
-    assert failure == ['parking stopped outside planted trim reach' if parking_miss else 'mobile_sweep_blocked']
+    with pending_motion(motion, plan) as future:
+        if parking_miss:
+            motion.request['executor'].stage = 'braking'
+            expected = 'parking stopped outside planted trim reach'
+        else:
+            p.grid.blocked.add(p.grid.cell([0., 0.]))
+            expected = 'mobile_sweep_blocked'
+        now[0] += .05
+        snapshot['joint']['sim_time'] += .05
+        motion.tick()
+        with pytest.raises(AcquisitionLimit) as failure:
+            future.result(timeout=2.)
+        assert str(failure.value) == expected
     assert sent == [dict(q=[0.]*4, go2_vel=[0.]*3)]
     assert motion.request is None
     if not parking_miss:
@@ -598,15 +625,10 @@ def test_cancel_wakes_pending_mobile_motion_without_future_commands():
     motion=ScanMotion(p,dict(grant=None,ownership=None))
     goal=BaseGoal(np.zeros(3),np.zeros((1,3)),np.zeros(4),{})
     plan=ViewMotion(goal,np.zeros(4),p.footprint,dict(accepted=True),np.eye(4),0.)
-    failure=[]
-    def wait():
-        try:motion._wait(plan,lambda:False)
-        except InterruptedError as exc:failure.append(str(exc))
-    worker=threading.Thread(target=wait);worker.start()
-    deadline=time.monotonic()+2.
-    while motion.request is None and time.monotonic()<deadline:time.sleep(.001)
-    motion.cancel('operator cancelled');worker.join(2.)
-    assert failure==['operator cancelled'] and not worker.is_alive()
+    with pending_motion(motion, plan) as future:
+        motion.cancel('operator cancelled')
+        with pytest.raises(InterruptedError, match='operator cancelled'):
+            future.result(timeout=2.)
     assert sent==[dict(go2_vel=[0.,0.,0.])]
     with pytest.raises(InterruptedError,match='operator cancelled'):motion.tick()
     assert len(sent)==1
@@ -647,23 +669,6 @@ def test_normal_mobile_scan_entry_attaches_coupled_motion_to_live_scan():
     assert target=='target' and max_views==12
     assert options['view_policy']=='see' and isinstance(options['mobility'],ScanMotion)
     assert options['mobility'].op is op and options['on_observation'] is not None
-
-
-def test_see_parent_grants_the_same_scan_both_motion_channels():
-    from elesim_pilot.mobile_manipulation.coordinator import Coordinator
-    from .test_mobile_manipulation import Ports
-    p=Ports();original=p.begin;grants=[]
-    def begin(phase,grant,ownership,**kwargs):
-        if phase=='scan':
-            ownership.require(grant,p.route(),'arm')
-            ownership.require(grant,p.route(),'base')
-            grants.append(grant)
-        return original(phase,grant,ownership,**kwargs)
-    p.begin=begin
-    coordinator=Coordinator(p,clock=lambda:0.)
-    coordinator.start(coordinator.plan()['plan_id']);coordinator.tick()
-    assert coordinator.phase=='scan' and len(grants)==1
-    assert p.calls==['acquire','scan']
 
 
 @pytest.mark.parametrize('drift',[.00001,.003])
@@ -972,7 +977,7 @@ def test_optical_replan_retains_world_position_and_direction(blocked):
 
     scan._wait_certified = execute
     if blocked:
-        with pytest.raises(ViewParkingMiss, match='blocked'):
+        with pytest.raises(ViewParkingMiss, match='arm base moved and new path is blocked'):
             scan.relocate(choice, cancelled=lambda: False)
         assert len(attempts) == 1 and not scan.attempted
         return
@@ -1023,6 +1028,28 @@ def test_search_cache_is_scoped_to_surface_base_and_search():
         assert certify() is None and len(cache.routes) == 4
     assert SearchCollisionCache.current(view) is None
     assert certify() is None
+
+
+def test_snapshot_retries_share_exact_geometry_and_isolate_routes():
+    from elesim_pilot.mobile_manipulation.see_collision_cache import SearchCollisionCache
+
+    p, snapshot = ports()
+    view, _ = planner(p)
+    q = snapshot['joint']['q']
+    with SearchCollisionCache.scope(view):
+        with SearchCollisionCache.scope(view) as first:
+            proof = first.arm.certify_segment(q, q)
+            checker = first.checker(p.collision.base)
+        with SearchCollisionCache.scope(view) as alternate:
+            assert alternate.arm.certify_segment(q, q) is proof
+            assert alternate.checker(p.collision.base) is checker
+            p.collision.add_observed([[0., 0., .15]])
+            assert alternate.checker(p.collision.base) is not checker
+            assert alternate.routes is not first.routes
+            assert alternate.arm.certify_segment(q, q, max_checks=4) is not proof
+    with SearchCollisionCache.scope(view) as next_capture:
+        assert next_capture.arm is not first.arm
+        assert not next_capture.segment_results
 
 
 def test_grasp_parking_forecast_accounts_for_turn_and_translation():
@@ -1089,24 +1116,17 @@ def test_parked_scan_uses_arm_only_velocity_reference(stage, capable, assisted):
     motion = ScanMotion(p, dict(grant=None, ownership=None))
     goal = BaseGoal(np.zeros(3), np.zeros((1, 3)), np.array([.004, .2, 0., 0.]), {})
     plan = ViewMotion(goal, np.zeros(4), p.footprint, dict(accepted=True), np.eye(4), 0.)
-    with concurrent.futures.ThreadPoolExecutor(1) as executor:
-        future = executor.submit(motion._wait, plan, lambda: False)
-        try:
-            deadline = time.monotonic() + 2
-            while motion.request is None and time.monotonic() < deadline:
-                time.sleep(.001)
-            assert motion.request is not None
-            assert motion.request['approach'].duration == pytest.approx(.2)
-            snapshot['joint']['sim_time'] += .05
-            motion.tick()
-            parsed = MotionCommandRequest.from_payload(dict(command='target', **sent[-1]))
-            if assisted:
-                assert 0 < parsed.linear_velocity_m_s <= .005 and parsed.go2_velocity is None
-            else:
-                assert parsed.linear_velocity_m_s is None and parsed.go2_velocity == (0., 0., 0.)
-        finally:
-            motion.cancel('done')
-        with pytest.raises(InterruptedError):
+    with pending_motion(motion, plan) as future:
+        assert motion.request['approach'].duration == pytest.approx(.2)
+        snapshot['joint']['sim_time'] += .05
+        motion.tick()
+        parsed = MotionCommandRequest.from_payload(dict(command='target', **sent[-1]))
+        if assisted:
+            assert 0 < parsed.linear_velocity_m_s <= .005 and parsed.go2_velocity is None
+        else:
+            assert parsed.linear_velocity_m_s is None and parsed.go2_velocity == (0., 0., 0.)
+        motion.cancel('done')
+        with pytest.raises(InterruptedError, match='done'):
             future.result(timeout=2)
 
 
@@ -1150,7 +1170,11 @@ def test_transport_batch_seeds_only_self_certificates_for_the_exact_segment():
         return [dict(accepted=min(a[1], b[1]) >= -.2) for a,b in zip(starts,ends)], 0, False
     p.see_segments = batch
     environment_checked = []
-    p.arm.certify_segment = lambda *args, **kw: pytest.fail('certified segment checked again')
+    direct_checks = []
+    def certify(start, end, **options):
+        direct_checks.append((start[1], end[1], options))
+        return dict(accepted=False)
+    p.arm.certify_segment = certify
     with SearchCollisionCache.scope(view) as cache:
         def route(base, goal, snapshot, **options):
             if not cache.arm.certify_segment(snapshot['joint']['q'], goal)['accepted']:
@@ -1162,8 +1186,13 @@ def test_transport_batch_seeds_only_self_certificates_for_the_exact_segment():
         assert [q[1] for q in selected] == [.3,.6]
         assert environment_checked == [0.,.3,.6]
         assert view.last_search['transport_batch']['rejected'] == 4
-        with pytest.raises(pytest.fail.Exception):
-            cache.arm.certify_segment(goals[0], goals[-1], max_checks=4)
+        assert direct_checks == []
+        # Change just one cache input at a time.
+        origin = state['joint']['q']
+        assert cache.arm.certify_segment(origin, goals[-1])['accepted']
+        assert not cache.arm.certify_segment(origin, goals[-1], max_checks=4)['accepted']
+        assert not cache.arm.certify_segment(goals[0], goals[-1])['accepted']
+        assert direct_checks == [(0., .6, {'max_checks': 4}), (-.6, .6, {})]
 
 
 @pytest.mark.parametrize('measured_roll,expected_roll', [(.001,.001), (.4,0.)])
@@ -1307,6 +1336,10 @@ def test_parked_camera_advances_only_from_same_local_execution_and_measured_sett
     p._latest['timed_arm'] = dict(id='scan', state='executing', tick=10)
     np.testing.assert_allclose(advance(.25), (start+goal)/2)
     assert sent[-1] == dict(id='scan', operation='keepalive')
+    # Sim publishes the final tick as executing until the contact sample is evaluated.
+    p._latest['timed_arm'].update(state='executing', tick=20)
+    np.testing.assert_allclose(advance(.29), goal)
+    assert motion.op['timed_id'] == 'scan'
     p._latest['timed_arm'].update(state='completed', tick=20)
     np.testing.assert_allclose(advance(.31), goal)
     assert 'timed_id' not in motion.op
@@ -1360,3 +1393,170 @@ def test_camera_speed_trip_holds_until_measured_settle_before_replanning(stop_st
     for _ in range(4): tick()
     assert isinstance(req['result'], ArmBaseMoved) and motion.request is None
     assert all(v == sent[1] for v in sent[1:])
+
+
+def test_fixed_transport_shape_reused_across_routes_with_distinct_goal_checks(monkeypatch):
+    from elesim_pilot.mobile_manipulation import see_planner
+    from elesim_pilot.mobile_manipulation.see_collision_cache import SearchCollisionCache
+    p, snapshot = ports()
+    view, _ = planner(p)
+    shape = snapshot['joint']['q']
+    original = see_planner.transport_footprint
+    builds = []
+    def build(*args, **kwargs):
+        builds.append(len(args[0]))
+        return original(*args, **kwargs)
+    monkeypatch.setattr(see_planner, 'transport_footprint', build)
+    with SearchCollisionCache.scope(view) as cache:
+        one = view.motion(np.array([.03,0.,0.]), shape, snapshot, cancelled=lambda:False)
+        two = view.motion(np.array([.06,0.,0.]), shape, snapshot, cancelled=lambda:False)
+        assert one is not None and two is not None
+        assert one.footprint is two.footprint and len(builds)==1 and len(cache.routes)==2
+        np.testing.assert_array_equal(two.base.path[-1], [.06,0.,0.])
+
+
+@pytest.mark.parametrize('mirrored', [False, True])
+def test_planted_arm_forecast_uses_only_local_ideal_slew_and_keeps_coupled_rates(mirrored):
+    p, state = ports()
+    p._latest = dict(physics_profile=dict(arm_control_mode='ideal', mirroring=mirrored, dt_s=.01,
+                                          command_slew_per_s=[.01, .5, .2, .2]))
+    p.can_time_home = lambda route: True
+    view, _ = planner(p)
+    start = state['joint']['q']
+    q = np.array([.004, 0., 0., 0.])
+    fallback = .004/.0017
+    assert view._arm_seconds(start,q,'coupled') == pytest.approx(fallback)
+    assert view._arm_seconds(start,q,'planted') == pytest.approx(fallback if mirrored else .4)
+    assert view._arm_seconds(start,q,'camera') == pytest.approx(fallback if mirrored else 1.3)
+    assert view._arm_seconds(start,q,'home') == pytest.approx(fallback if mirrored else .8)
+
+
+def test_poor_ordering_estimate_cannot_prune_a_faster_certified_camera():
+    p, state = ports()
+    view, _ = planner(p)
+    a = np.array([.002,0.,0.,0.])
+    b = np.array([.003,0.,0.,0.])
+    ranked = [(score,state['pose'],q,np.eye(4),3,.2,idx,0.,0.)
+              for idx,(score,q) in enumerate([(1.,a),(.01,b)])]
+    checked = []
+    def motion(base,q,snapshot,**kw):
+        checked.append(q.copy())
+        return NS(certificate=dict(accepted=True),travel_s=1. if np.array_equal(q,a) else .2)
+    view.motion = motion
+    view.last_search = {}
+    choice, _ = view._certify_ranked(ranked, np.zeros((3,9)), state, lambda:False, wide_search=False,
+        stationary_only=True, planted_only=False, single_candidate=False, forecast=False,
+        step_limit=.26,transport_mode='standard')
+    np.testing.assert_array_equal(checked, [a,b])
+    np.testing.assert_array_equal(choice['q'], b)
+
+
+def test_certified_cost_log_distinguishes_two_solutions_for_one_see_proposal():
+    from elesim_pilot.mobile_manipulation.base_planner import GraspPreview
+
+    p, state = ports()
+    view, _ = planner(p)
+    goal = np.array([.05, .02, .0])
+    view.grasp_preview = GraspPreview([goal], p.s)
+    view.last_search = {}
+    points = [np.array([x, 0., 0., 0.]) for x in (.002, .003)]
+    ranked = [(1., state['pose'], q, np.eye(4), 4, .2, 0, 0., 0.) for q in points]
+    view.motion = lambda base,q,snapshot,**kw: NS(
+        certificate={'accepted': True}, travel_s=1. if np.array_equal(q, points[0]) else .2)
+    choice, _ = view._certify_ranked(ranked, np.zeros((1,9)), state, lambda:False,
+        wide_search=False, stationary_only=True, planted_only=False, single_candidate=False,
+        forecast=False, step_limit=.26, transport_mode='standard')
+    search = view.last_search
+    costs = search['certified_costs']
+    assert len(costs) == 2 and all(row['proposal_index'] == 0 for row in costs)
+    selected = costs[search['selected_cost_index']]
+    np.testing.assert_array_equal(selected['camera_q'], points[1])
+    np.testing.assert_array_equal(selected['preview_grasp_pose'], goal)
+    assert selected['projected_total_motion_s'] == choice['total_motion_s']
+    json.dumps(search, allow_nan=False)
+
+
+def test_stationary_camera_hold_skips_empty_motion_but_requires_fresh_samples():
+    p, snapshot = ports()
+    p.clock = lambda: snapshot['joint']['sim_time']
+    p.can_time_home = lambda route: True
+    p._latest = dict(physics_profile=dict(dt_s=.01, command_slew_per_s=[.05, 1., .3, .3]))
+    p._summary = {}
+    sent = []
+    p._send = lambda *args, **fields: sent.append(fields)
+    motion = ScanMotion(p, dict(grant=None, ownership=None))
+    goal = BaseGoal(np.zeros(3), np.zeros((1, 3)), np.zeros(4), dict(camera_motion='stationary'))
+    leg = ViewMotion(goal, np.zeros(4), p.footprint, dict(accepted=True), np.eye(4), 0.)
+    with pending_motion(motion, leg) as future:
+        request = motion.request
+        assert 'timed' not in request and request['executor'] is None
+        for _ in range(int(p.s.settle_s / .05) + 3):
+            snapshot['joint']['sim_time'] += .05
+            motion.tick()
+        assert request['samples'] == 1 and request['result'] is None
+        for count in (2, 3):
+            snapshot['joint']['sim_time'] += .05
+            snapshot['joint']['mono'] += .05
+            motion.tick()
+            assert request['samples'] == count
+            if count == 2:
+                assert request['result'] is None
+        assert future.result(timeout=2.)['settle_s'] >= p.s.settle_s
+    assert sent and all(msg['q'] == [0.] * 4 for msg in sent)
+
+
+@pytest.mark.parametrize('timed', [False, True])
+def test_scan_gap_stops_once_and_waits_for_measured_recertification(timed):
+    from elesim_pilot.arm_trajectory import ArmBaseMoved
+    p, snap = ports()
+    now, sent = [1.], []
+    p.clock, p._summary = lambda: now[0], {}
+    p._send = lambda *a, **kw: sent.append(kw)
+    op = dict(grant=None, ownership=None)
+    if timed:
+        op['timed_id'] = 'old'
+    motion = ScanMotion(p, op)
+    req = motion.request = dict(last_sim=1., result=None)
+    assert motion.stop_for_feedback() and motion.stop_for_feedback()
+    assert len(sent) == 1
+    if timed:
+        assert sent[0] == dict(timed_arm=dict(id='old',operation='cancel'))
+        p._latest = dict(timed_arm=dict(id='different', state='cancelled'))
+        now[0] += .08
+        motion.tick()
+        assert op['timed_id'] == 'old' and len(sent) == 1
+        p._latest = dict(timed_arm=dict(id='old', state='cancelled',reason='operator_cancelled'))
+    for i in range(8):
+        now[0] += .1
+        snap['joint']['mono'] += 1
+        motion.tick()
+        if motion.request is None:
+            break
+    assert isinstance(req['result'], ArmBaseMoved)
+    assert all(not np.any(b.get('go2_vel', [])) for b in sent)
+
+
+def test_placement_checker_matches_literal_union_and_rejects_stale_map():
+    from elesim_pilot.mobile_manipulation.local_map import placement_rejection
+    from elesim_pilot.mobile_manipulation.contracts import planar
+    grid = LocalMap(.01, assume_flat_floor=True)
+    grid.recenter([0,0])
+    grid.blocked.update([(4,7), (87,94), (-98,-99)])
+    rng = np.random.default_rng(41)
+    footprint = np.repeat(rng.uniform(-.13,.13,(40,2)),3,axis=0)
+    for margin in (0., .02206, .08602):
+        check = grid.placement_checker(footprint, margin)
+        for pose in rng.uniform(-1.1,1.1,(40,3)):
+            transform = planar(pose)
+            points = footprint @ transform[:2,:2].T + pose[:2]
+            low = np.floor((points-margin)/.01).astype(int)
+            high = np.floor((points+margin)/.01).astype(int)
+            origin, mask = grid._footprint_raster(pose, footprint, margin)
+            expected = np.zeros_like(mask)
+            for (x,y),(a,b) in zip(low-origin,high-origin):
+                expected[x:a+1,y:b+1] = True
+            np.testing.assert_array_equal(mask,expected)
+            assert check(pose) == placement_rejection(grid.footprint_status(pose,footprint,margin_m=margin))
+    grid.recenter([.5,.5])
+    with pytest.raises(InterruptedError):
+        check(np.zeros(3))

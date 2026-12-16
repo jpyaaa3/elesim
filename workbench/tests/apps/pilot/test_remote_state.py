@@ -1,10 +1,29 @@
 from __future__ import annotations
 
-import math
 import pytest
 
 from elesim_pilot.remote_state import RemoteState
 from elesim_protocol import SimMappingConfig
+
+
+@pytest.mark.parametrize('legacy', [False, True])
+def test_home_physics_clock_stays_with_body_when_next_joint_arrives(legacy):
+    state = RemoteState(SimMappingConfig())
+    state.target_changed('sim')
+    packet = dict(go2_base_pos=[0,0,.3], go2_base_timestamp_s=100., measurement_time_s=99.99,
+                  sim_time_s=2., q_source='simulated')
+    if not legacy:
+        packet['go2_base_sim_time_s'] = 2.
+    state.accept_telemetry(packet)
+    assert state.snapshot(tx_seq=0).go2_base_sim_time_s == 2.
+    packet.update(measurement_time_s=101., sim_time_s=2.4)
+    state.accept_telemetry(packet)
+    assert state.snapshot(tx_seq=0).go2_base_sim_time_s == 2.
+    state.target_changed('new-sim')
+    assert state.snapshot(tx_seq=0).go2_base_sim_time_s is None
+    packet.pop('go2_base_sim_time_s', None)
+    state.accept_telemetry(packet)
+    assert state.snapshot(tx_seq=0).go2_base_sim_time_s is None
 
 
 def test_go2_controller_fault_survives_operator_codec_and_explicit_reset():
@@ -125,6 +144,7 @@ def test_target_switch_clears_previous_robot_measurements() -> None:
     state = RemoteState(SimMappingConfig(), clock=lambda: 10.0)
     state.target_changed("robot-a")
     state.accept_telemetry({"q": [-0.1, 0.2, 0.3, -0.4]})
+    assert state.snapshot(tx_seq=0).q is not None
     state.target_changed("robot-b")
 
     snapshot = state.snapshot(tx_seq=0)
@@ -138,6 +158,8 @@ def test_stale_telemetry_is_not_reported_as_connected() -> None:
     state.peer_connected(True)
     state.target_changed("robot-a")
     state.accept_telemetry({"q": [0.0, 0.0, 0.0, 0.0]})
+    now[0] = 11.0
+    assert state.snapshot(tx_seq=0).connected is True
     now[0] = 11.1
 
     assert state.snapshot(tx_seq=0).connected is False
@@ -151,8 +173,6 @@ def test_snapshot_before_first_telemetry_uses_a_finite_unknown_age() -> None:
     assert snapshot.connected is False
     assert snapshot.rx_age_s == -1.0
     assert snapshot.host_state_age_s == -1.0
-    assert math.isfinite(snapshot.rx_age_s)
-    assert math.isfinite(snapshot.host_state_age_s)
 
 
 @pytest.mark.parametrize('reason',[

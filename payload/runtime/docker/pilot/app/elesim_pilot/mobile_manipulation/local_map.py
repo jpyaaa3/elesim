@@ -51,13 +51,20 @@ def integrate_observed_depth(grid, collision, measurement, camera_pose, base, bo
     rotation = Rotation.from_euler('xyz', body['rpy']).as_matrix()
     grid.recenter(center_xy)
 
+    # Points outside every inflated sphere's enclosing box are already clear.
+    # Round outward so a tangency still goes through the original distance test.
+    inflated = np.nextafter(collision._radii[:, None] + .015, np.inf)
+    lower = np.nextafter((centers - inflated).min(axis=0), -np.inf)
+    upper = np.nextafter((centers + inflated).max(axis=0), np.inf)
+
     def exclude_robot(points):
-        kept = []
-        for start in range(0, len(points), 256):
-            block = points[start:start+256]
-            gaps = np.linalg.norm(block[:, None]-centers[None], axis=2)-collision._radii
-            kept.append(block[np.all(gaps > .015, axis=1)])
-        environment = np.concatenate(kept) if kept else np.empty((0, 3))
+        candidates = np.flatnonzero(np.all((points >= lower) & (points <= upper), axis=1))
+        keep = np.ones(len(points), dtype=bool)
+        for start in range(0, len(candidates), 256):
+            indices = candidates[start:start+256]
+            gaps = np.linalg.norm(points[indices, None]-centers[None], axis=2)-collision._radii
+            keep[indices] = np.all(gaps > .015, axis=1)
+        environment = points[keep]
         body_local = (environment-position) @ rotation
         self_body = ((abs(body_local[:, 0]) < .4) & (abs(body_local[:, 1]) < .27)
                      & (body_local[:, 2] > -.4) & (body_local[:, 2] < .25))
@@ -99,14 +106,17 @@ class LocalMap:
     def observe(self,points,floor_z=0.):
         p=np.asarray(points,float)
         if p.ndim!=2 or p.shape[1]!=3 or len(p)>100000 or not np.isfinite(p).all():raise ValueError('invalid map points')
-        for row in p:
-            c=self.cell(row)
-            if not self._inside(c):continue
-            if abs(row[2]-floor_z)<.025:self.free.add(c)
-            elif floor_z+.04<row[2]<floor_z+1.7:self.blocked.add(c)
+        cells=np.floor((p[:,:2]-self.origin)/self.resolution).astype(int)
+        height=p[:,2]
+        if self.window is not None:
+            low, high=self.window
+            inside=np.all((cells>=low)&(cells<high),axis=1)
+            cells, height=cells[inside], height[inside]
+        self.revision+=1
+        self.free.update(map(tuple,cells[abs(height-floor_z)<.025].tolist()))
+        self.blocked.update(map(tuple,cells[(height>floor_z+.04)&(height<floor_z+1.7)].tolist()))
         self.free-=self.blocked
         if len(self.free|self.blocked)>self.max_cells:raise RuntimeError('local map budget exceeded')
-        self.revision+=1
     def footprint_free(self,pose,footprint,*,margin_m=0.):
         index = self._unsafe_integral()
         if index is not None and self._clear_boxes(np.array([pose]), self._local_box(footprint),
@@ -117,7 +127,7 @@ class LocalMap:
     def _cell_union_free(self, pose, footprint, margin_m):
         cells=self._footprint_cells(pose,footprint,margin_m=margin_m)
         return all(self._floor_supported(c) and c not in self.blocked for c in cells)
-    def _footprint_cells(self,pose,footprint,*,margin_m=0.):
+    def _footprint_raster(self,pose,footprint,margin_m):
         t=planar(pose);local=np.asarray(footprint,float)
         points=local@t[:2,:2].T+t[:2,3]
         if not np.isfinite(margin_m) or margin_m<0:raise ValueError('invalid footprint margin')
@@ -129,23 +139,90 @@ class LocalMap:
         if np.prod(shape)>4*self.max_cells:raise ValueError('transport footprint raster budget exceeded')
         # Exact union of the same inclusive cell rectangles, without sorting
         # hundreds of thousands of duplicate structured records at fine grids.
-        delta=np.zeros(tuple(shape),dtype=np.int32)
         lower=low-origin;upper=high-origin+1
-        for x,y,sign in ((lower[:,0],lower[:,1],1),(upper[:,0],lower[:,1],-1),
-                         (lower[:,0],upper[:,1],-1),(upper[:,0],upper[:,1],1)):
-            np.add.at(delta,(x,y),sign)
-        cells=np.argwhere(delta.cumsum(axis=0).cumsum(axis=1)>0)+origin
+        # Accumulate duplicate corners exactly, including coincident +/- cells.
+        x0, x1 = lower[:,0]*shape[1], upper[:,0]*shape[1]
+        y0, y1 = lower[:,1], upper[:,1]
+        size = int(np.prod(shape))
+        delta = np.bincount(x0+y0, minlength=size)
+        delta -= np.bincount(x0+y1, minlength=size)
+        delta -= np.bincount(x1+y0, minlength=size)
+        delta += np.bincount(x1+y1, minlength=size)
+        return origin, delta.reshape(shape).cumsum(axis=0).cumsum(axis=1)>0
+
+    def placement_checker(self, footprint, margin_m):
+        """Fast rejection class for a single frozen planning revision."""
+        revision = self.revision
+        index = self._unsafe_integral()
+        corners = self._local_box(footprint)
+        rotations = {}
+        local = np.asarray(footprint, float)
+        def check(pose):
+            if revision != self.revision:
+                raise InterruptedError('map changed during placement search')
+            if index is not None and self._clear_boxes(np.asarray([pose]), corners, margin_m, index)[0]:
+                return None
+            if not self.assume_flat_floor or self.window is None:
+                return placement_rejection(self.footprint_status(pose, footprint, margin_m=margin_m))
+            # On the flat map the integral contains only occupied cells.
+            # Test each inclusive sample rectangle against it directly. Keep
+            # the exact translation before rounding, including sub-cell shifts.
+            yaw = float(pose[2])
+            rotated = rotations.get(yaw)
+            if rotated is None:
+                rotated = np.ascontiguousarray((local @ planar(pose)[:2,:2].T).T)
+                if len(rotations) < 32:
+                    rotations[yaw] = rotated
+            origin, shape, sums = index
+            xy = rotated + np.asarray(pose[:2])[:,None] - np.asarray(self.origin)[:,None]
+            low = np.floor((xy - margin_m)/self.resolution).astype(int) - origin[:,None]
+            high = np.floor((xy + margin_m)/self.resolution).astype(int) - origin[:,None] + 1
+            lo = low.min(axis=1)
+            hi = high.max(axis=1)
+            if np.prod(hi-lo+1) > 4*self.max_cells:
+                raise ValueError('transport footprint raster budget exceeded')
+            outside = (lo < 0).any() or (hi > shape).any()
+            if outside:
+                np.clip(low, 0, shape[:,None], out=low)
+                np.clip(high, 0, shape[:,None], out=high)
+            x,y = low
+            u,v = high
+            if (sums[u,v]-sums[x,v]-sums[u,y]+sums[x,y]).any():
+                return 'blocked'
+            return 'unknown' if outside else None
+        return check
+
+    def _footprint_cells(self,pose,footprint,*,margin_m=0.):
+        origin, raster = self._footprint_raster(pose,footprint,margin_m)
+        cells = np.argwhere(raster) + origin
         return [(int(x),int(y)) for x,y in cells]
     def footprint_status(self,pose,footprint,*,margin_m=0.):
-        cells=self._footprint_cells(pose,footprint,margin_m=margin_m)
-        blocked=[c for c in cells if c in self.blocked]
-        unknown=[c for c in cells if not self._floor_supported(c) and c not in self.blocked]
+        if self.assume_flat_floor and self.window is not None:
+            # recenter() removes observations outside the window. Classify the
+            # exact occupied raster in bulk, retaining raster-order witnesses.
+            origin, raster = self._footprint_raster(pose,footprint,margin_m)
+            total = int(raster.sum())
+            shape = np.array(raster.shape)
+            blocked_mask = np.zeros_like(raster)
+            if self.blocked:
+                indices = np.array(tuple(self.blocked), dtype=int) - origin
+                x, y = indices[np.all((indices>=0) & (indices<shape), axis=1)].T
+                blocked_mask[x,y] = raster[x,y]
+            blocked = np.argwhere(blocked_mask) + origin
+            low, high = np.clip(np.asarray(self.window) - origin, 0, shape)
+            raster[low[0]:high[0], low[1]:high[1]] = False
+            unknown = np.argwhere(raster) + origin
+        else:
+            cells=self._footprint_cells(pose,footprint,margin_m=margin_m)
+            total = len(cells)
+            blocked=[c for c in cells if c in self.blocked]
+            unknown=[c for c in cells if not self._floor_supported(c) and c not in self.blocked]
         # _footprint_cells is in raster order. Keep the first rejection across
         # both categories, in addition to their existing world-space samples.
-        first = min(blocked[:1] + unknown[:1], default=None)
+        first = min((tuple(group[0]) for group in (blocked, unknown) if len(group)), default=None)
         first_unsafe = None if first is None else dict(cell=list(map(int, first)),
             reason='blocked' if first in self.blocked else 'unknown', xy_m=self.cell_centers([first])[0].tolist())
-        return dict(first_unsafe=first_unsafe,total_cells=len(cells),unknown_cells=len(unknown),blocked_cells=len(blocked),
+        return dict(first_unsafe=first_unsafe,total_cells=total,unknown_cells=len(unknown),blocked_cells=len(blocked),
             unknown_xy_m=self.cell_centers(unknown[:16]).tolist(),
             blocked_xy_m=self.cell_centers(blocked[:16]).tolist())
     def _unsafe_integral(self):
@@ -206,17 +283,32 @@ class LocalMap:
         clear[inside] = (summed[k,l]-summed[i,l]-summed[k,j]+summed[i,j]) == 0
         return clear
 
+    def sweep_snapshot(self, footprint):
+        """First unsafe pose for any margin using one index per map revision.
+
+        A motion operation owns this closure for its fixed transport footprint.
+        Rebuild lazily after an observation or a change to the map window.
+        """
+        revision = index = corners = None
+
+        def first_unsafe(a, b, *, margin_m=0.):
+            nonlocal revision, index, corners
+            if revision != self.revision:
+                revision = self.revision
+                index = self._unsafe_integral()
+                corners = self._local_box(footprint) if index is not None else None
+            return self._first_unsafe_pose(a, b, footprint, margin_m, index, corners)
+
+        return first_unsafe
+
     def sweep_checker(self, footprint, *, margin_m=0.):
-        """Share the current map index and footprint bounds during one control tick."""
         revision = self.revision
-        index = self._unsafe_integral()
-        corners = self._local_box(footprint) if index is not None else None
+        first_unsafe = self.sweep_snapshot(footprint)
 
         def clear(a, b):
             if self.revision != revision:
                 return False
-            failed = self._first_unsafe_pose(a, b, footprint, margin_m, index, corners)
-            return failed is None and self.revision == revision
+            return first_unsafe(a, b, margin_m=margin_m) is None and self.revision == revision
         return clear
 
     def _first_unsafe_pose(self,a,b,footprint,margin_m,index,corners=None):
@@ -350,3 +442,7 @@ def transport_footprint(centers, radii, body_bounds=((- .38,.38),(-.25,.25)),spa
             mark(cells.reshape(-1,2))
     occupied=(np.argwhere(dense)+low if dense is not None else np.asarray(sorted(sparse)))
     return occupied*spacing
+
+
+def placement_rejection(status):
+    return 'blocked' if status['blocked_cells'] else 'unknown' if status['unknown_cells'] else None

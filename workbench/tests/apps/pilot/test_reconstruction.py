@@ -2,6 +2,7 @@ from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -70,7 +71,9 @@ def test_external_models_keep_apple_tree_identity_and_prediction_separate(tmp_pa
     plan = json.loads((manifest.parent / "plan.json").read_text())
     assert plan["scene_revision"] == scene.revision and plan["executed"] is False
     provenance = json.loads(manifest.read_text())["provenance"]
-    assert provenance["models"]["completion"]["assets"]["weights"]
+    assert provenance["models"]["completion"]["assets"]["weights"] == hashlib.sha256(
+        (tmp_path / "weights.json").read_bytes()
+    ).hexdigest()
     with pytest.raises(FileExistsError, match="immutable"):
         export_result(result, manifest.parent)
 
@@ -118,26 +121,31 @@ def test_replay_or_mixed_calibration_never_fuses_clouds(tmp_path, change, messag
 def test_cancellation_stops_between_model_calls(tmp_path):
     pipeline = Pipeline.from_config(config_file(tmp_path))
     events = []
-    with pytest.raises(PipelineCancelled):
-        pipeline.run([measurement()], Task("s", "apple-1"),
-            progress=events.append, cancelled=lambda: bool(events))
+    with patch.object(pipeline.models["segmenter"].implementation, "segment") as segment:
+        with pytest.raises(PipelineCancelled):
+            pipeline.run([measurement()], Task("s", "apple-1"),
+                progress=events.append, cancelled=lambda: bool(events))
+        segment.assert_not_called()
     assert [e["stage"] for e in events] == ["pose"]
 
 
-@pytest.mark.parametrize("name, message", [
-    ("WrongApi", "API version"), ("WrongStage", "does not implement"),
-    ("Broken", "external model dependency missing"),
+@pytest.mark.parametrize("name, error, message", [
+    ("WrongApi", ValueError, "pose model API version"),
+    ("WrongStage", ValueError, "pose model does not implement estimate"),
+    ("Broken", RuntimeError, "could not load: external model dependency missing"),
 ])
-def test_model_factory_reports_incompatible_or_unavailable_model(tmp_path, name, message):
-    with pytest.raises((ValueError, RuntimeError), match=message):
+def test_model_factory_reports_incompatible_or_unavailable_model(tmp_path, name, error, message):
+    with pytest.raises(error, match=message):
         load_model("pose", {"factory": "pilot.reconstruction_fixtures:" + name}, tmp_path)
 
 
 def test_changed_weights_fail_before_factory_runs(tmp_path):
     path = config_file(tmp_path)
     (tmp_path / "weights.json").write_text("changed")
-    with pytest.raises(ValueError, match="asset hash mismatch"):
-        Pipeline.from_config(path)
+    with patch("pilot.reconstruction_fixtures.Completion") as factory:
+        with pytest.raises(ValueError, match="completion asset hash mismatch: weights"):
+            Pipeline.from_config(path)
+        factory.assert_not_called()
 
 
 @pytest.mark.parametrize("options, message", [
@@ -201,8 +209,6 @@ def test_shipped_config_loads_without_learned_dependencies():
 
 
 def test_integrated_profile_loads_the_floor_and_real_completion_factories(tmp_path):
-    import hashlib
-    import yaml
     from elesim_pilot.reconstruction.floor import FloorTilt
     from elesim_pilot.reconstruction.adapointr import AdaPoinTrCompletion
     root = next(p for p in Path(__file__).resolve().parents if (p/'payload').is_dir())/'payload/config/pilot'

@@ -45,9 +45,16 @@ class TargetTrack:
         radial=np.linalg.norm(points[:,:2]-centers,axis=1)
         return np.quantile(abs(radial-diameter/2),.95)
 
+    def fit(self, points):
+        cached = getattr(self, '_last_fit', None)
+        if cached is None or not np.array_equal(cached[0], points):
+            self._last_fit = (np.array(points, copy=True), fit_observed_cylinder(points))
+        return self._last_fit[1]
+
     def update(self,points,*,stamp,source,pose_error=.003,reuse_previous=False):
         points=np.asarray(points,float)
-        origin,axis,diameter,residual,coverage=fit_observed_cylinder(points)
+        fit = self.fit(points)
+        origin,axis,diameter,residual,coverage=fit
         error=self._allowance(residual,coverage,pose_error)
         old=self.estimate
         self.reused_views=False

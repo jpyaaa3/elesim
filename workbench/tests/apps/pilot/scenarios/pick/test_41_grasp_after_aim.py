@@ -1,19 +1,12 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 from elesim_pilot.config import PickConfig
 from elesim_pilot.pick.actions import ControlService
-from elesim_pilot.vision.pick.core import ObjectPickPhase
 from elesim_pilot.pick.state import HostState, PanelState
 from elesim_protocol import SimQ
 
@@ -69,10 +62,9 @@ class TestGraspAfterAim(unittest.TestCase):
             svc.start_grasp()
         mock_grasp.assert_called_once_with()
 
-    def test_close_gripper_blocked_when_precontact_not_reached(self) -> None:
-        svc = ControlService(PanelState(), use_hardware=True)
-        svc.client = MagicMock()
-        host_state = HostState(
+    @staticmethod
+    def _precontact_state() -> HostState:
+        return HostState(
             connected=True,
             tx_seq=1,
             rx_age_s=0.0,
@@ -95,6 +87,11 @@ class TestGraspAfterAim(unittest.TestCase):
             q=SimQ(linear_m=0.1, roll_rad=0.0, theta1_rad=0.0, theta2_rad=0.0),
             u=None,
         )
+
+    def test_close_gripper_blocked_when_precontact_not_reached(self) -> None:
+        svc = ControlService(PanelState(), use_hardware=True)
+        svc.client = MagicMock()
+        host_state = self._precontact_state()
         with patch.object(
             svc,
             "_wait_until_grasp_target_reached",
@@ -116,29 +113,7 @@ class TestGraspAfterAim(unittest.TestCase):
     def test_close_gripper_only_after_precontact_reached(self) -> None:
         svc = ControlService(PanelState(), use_hardware=True)
         svc.client = MagicMock()
-        host_state = HostState(
-            connected=True,
-            tx_seq=1,
-            rx_age_s=0.0,
-            device="test",
-            ports=(),
-            torque_enabled=True,
-            claw_current=0,
-            motor_currents_ma={},
-            safety_fault="",
-            actual_tip_xyz=None,
-            actual_tip_dir=None,
-            perceived_object_label="",
-            perceived_object_confidence=0.0,
-            perceived_object_camera_xyz=None,
-            perceived_center_uv=None,
-            perceived_scale=None,
-            perceived_timestamp_s=0.0,
-            reply_ok=True,
-            reply_reason="ok",
-            q=SimQ(linear_m=0.1, roll_rad=0.0, theta1_rad=0.0, theta2_rad=0.0),
-            u=None,
-        )
+        host_state = self._precontact_state()
         with patch.object(
             svc,
             "_wait_until_grasp_target_reached",

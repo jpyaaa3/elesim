@@ -257,19 +257,24 @@ def test_preflight_failure_never_moves(rig, change, message):
 ])
 def test_target_session_change_stops_before_another_command(rig, change, message):
     rig.scan.start()
+    rig.pump(lambda: bool(rig.sent))
     count = len(rig.sent)
+    assert {row[1] for row in rig.sent} == {('sim', 'boot', 'lease')}
+    rig.feedback()  # The next tick is due to send unless ownership or status blocks it.
     change(rig)
     rig.scan.tick()
     assert rig.scan.status()['phase'] == 'failed'
     assert message in rig.scan.status()['reason']
     assert len(rig.sent) == count
-    assert all(row[1][0] == 'sim' for row in rig.sent)
+    assert rig.released == [('sim', 'boot', 'lease')]
 
 
 def test_cancel_releases_original_route_and_prevents_late_worker_completion(rig):
     rig.scan.start()
     rig.scan.cancel()
-    rig.scan._worker.join(timeout=1.)
+    worker = rig.scan._worker
+    worker.join(timeout=1.)
+    assert not worker.is_alive()
     assert rig.scan.status()['phase'] == 'cancelled'
     assert rig.released == [('sim', 'boot', 'lease')]
     before = len(rig.sent)
@@ -288,8 +293,22 @@ def test_repeated_feedback_does_not_count_as_three_settled_samples(rig):
         rig.now[0] += .05
         rig.scan.tick()  # No new source-monotonic sample.
     # Wall time alone cannot finish a motion when the Sim clock is frozen.
-    assert rig.scan._motion['stable'] == 0
+    motion = rig.scan._motion
+    assert motion['stable'] == 0
     assert not rig.frames
+
+    # Once the commanded pose is reached, hold the first measurement over two ticks.
+    rig.pump(lambda: motion['stable'] >= 1)
+    for _ in range(2):
+        rig.now[0] += .05
+        rig.scan.tick()
+        assert motion['stable'] == 1, "reused Sim measurement counted toward scan settling"
+    assert motion['settled_wall'] is None and not rig.frames
+    for count in (2, 3):
+        rig.feedback()
+        rig.scan.tick()
+        assert motion['stable'] == count
+        assert (motion['settled_wall'] is not None) == (count == 3)
 
 
 def test_manual_and_competing_workflows_are_blocked_until_cancelled(rig):
@@ -386,7 +405,7 @@ def test_scan_never_sends_a_view_outside_an_operating_cap(rig):
     rig.pump()
     assert rig.scan.status()['phase'] == 'failed'
     assert 'operating bounds' in rig.scan.status()['reason']
-    assert all(q[0] == 0. for q, *_ in rig.sent)
+    assert rig.sent and all(q[0] == 0. for q, *_ in rig.sent)
 
 
 def test_completed_status_merges_progress_with_final_report(rig):
@@ -442,7 +461,7 @@ def test_repeated_calibration_captures_do_not_restart_the_same_motion(rig):
     rig.scan.start()
     rig.pump()
     assert rig.scan.status()['phase'] == 'completed'
-    assert len(settled) == 2
+    np.testing.assert_allclose(settled, [[0., 0., 0., 0.], [-.001, 0., 0., 0.]])
 
 
 def test_close_keeps_a_pending_worker_owned_until_cleanup_finishes(rig):
@@ -487,3 +506,58 @@ def test_cached_settle_requires_a_current_camera_timestamp(rig, clock_offset_s):
     rig.pump()
     assert rig.scan.status()['phase'] == 'completed'
     assert [sample.sensor.seq for sample in accepted] == [1, 3]
+
+
+def test_borrowed_camera_remains_owned_by_mobile_task(rig):
+    camera = rig.camera()
+    events = []
+    camera.start = lambda: events.append('start')
+    camera.stop = lambda: events.append('stop')
+    rig.scan.start(max_views=2, shared_camera=camera)
+    rig.pump()
+    rig.scan.tick()
+    assert rig.scan.status()['phase'] == 'completed'
+    assert camera.sequence == 2 and events == []
+
+
+def test_completion_reuse_requires_matching_verified_model_and_live_worker(rig):
+    released = []
+    def model(key, live):
+        impl = NS(can_reuse=lambda other: live,close=lambda: released.append(key))
+        return NS(implementation=impl, provenance={'hash':key})
+    old = model('same',True)
+    rig.scan._completion = old
+    pipeline = NS(models={'completion':model('same',False)})
+    rig.scan._reuse_completion(pipeline)
+    assert pipeline.models['completion'] is old and rig.scan._completion is None
+    rig.scan._completion = old
+    different = model('changed',True)
+    pipeline.models['completion'] = different
+    rig.scan._reuse_completion(pipeline)
+    assert pipeline.models['completion'] is different
+    assert released == ['same','same']
+
+
+def test_frozen_scene_handoff_does_not_overwrite_home_cancel_or_keepalive(rig):
+    scan = rig.scan
+    motion = NS(request=None, error=None)
+    scan._retain_lease = True
+    scan._mobility = motion
+    scan._job_id = 'fused'
+    scan._progress['accepted_views'] = 2
+    scan._phase = 'observed'
+    scan._started = rig.now[0]
+    assert not scan.handoff_fused_arm('fused', motion)
+    scan._frozen = True
+    assert not scan.handoff_fused_arm('stale', motion)
+    motion.request = {'moving': True}
+    assert not scan.handoff_fused_arm('fused', motion)
+    motion.request = None
+    assert scan.handoff_fused_arm('fused', motion)
+    assert not scan.handoff_fused_arm('fused', motion)
+    rig.c.clear_pending_motion = lambda: pytest.fail('cleared timed Home')
+    scan.tick()
+    scan.request_cancel('operator')
+    scan.tick()
+    assert not scan.active and not scan.finalizing
+    assert not rig.sent and not rig.released

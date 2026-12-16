@@ -159,6 +159,7 @@ class RemoteState:
             if "device" in body:
                 for key in (
                     "go2_base_pos",
+                    "go2_base_sim_time_s",
                     "go2_base_rpy",
                     "go2_base_lin_vel_body",
                     "go2_base_ang_vel",
@@ -168,6 +169,19 @@ class RemoteState:
                     "go2_leg_torque_nm",
                 ):
                     self._data.pop(key, None)
+            if ("go2_base_timestamp_s" in body
+                    and body["go2_base_timestamp_s"] != self._data.get("go2_base_timestamp_s")):
+                self._data.pop("go2_base_sim_time_s", None)
+            # Legacy Sim publishes the joint sample, then the body from the same
+            # physics step. A newer joint stamp means the base is still from the
+            # preceding step; its clock must never advance with the arm alone.
+            if ("go2_base_sim_time_s" not in body and "go2_base_pos" in body
+                    and body.get("q_source") == "simulated" and "sim_time_s" in body
+                    and _number(body.get("measurement_time_s"), math.nan)
+                    <= _number(body.get("go2_base_timestamp_s"), math.nan)):
+                legacy_time = _number(body["sim_time_s"], math.nan)
+                if legacy_time >= 0:
+                    body["go2_base_sim_time_s"] = legacy_time
             self._data.update(body)
             if "q" in body:
                 try:
@@ -288,6 +302,7 @@ class RemoteState:
                 go2_base_lin_vel_body=None if base_velocity is None else tuple(base_velocity),
                 go2_base_ang_vel=None if angular_velocity is None else tuple(angular_velocity),
                 go2_base_timestamp_s=_number(data.get("go2_base_timestamp_s")),
+                go2_base_sim_time_s=data.get("go2_base_sim_time_s"),
                 go2_controller_fault=str(data.get('go2_controller_fault', ''))[:512],
                 go2_gait_phase=(None if data.get("go2_gait_phase") is None else _number(data.get("go2_gait_phase"))),
                 go2_gait_period_s=(None if data.get("go2_gait_period_s") is None else _number(data.get("go2_gait_period_s"))),

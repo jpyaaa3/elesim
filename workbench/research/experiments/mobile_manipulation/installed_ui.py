@@ -72,6 +72,7 @@ def is_transient_initial_home_error(message):
     return isinstance(message, str) and message.startswith((
         'Home base moved during execution', 'Home base moved during certification',
         'fresh measured joint telemetry required (<=350 ms)',
+        'manual arm check needs fresh Go2 body pose',
     ))
 
 

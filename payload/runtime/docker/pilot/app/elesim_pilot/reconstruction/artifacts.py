@@ -10,7 +10,7 @@ import tempfile
 
 import numpy as np
 
-from elesim_protocol.scene_artifact import MAX_MESH_BYTES, SceneArtifact, validate_obj
+from elesim_protocol.scene_artifact import MAX_MESH_BYTES, SceneArtifact
 
 
 def default_scene_output_root():
@@ -45,7 +45,7 @@ def export_result(result, destination, *, grasp_sections=None):
             payload = "".join(lines).encode()
             if len(payload) > MAX_MESH_BYTES:
                 raise ValueError("mesh exceeds scene artifact budget")
-            validate_obj(payload)
+            # SceneArtifact.load validates the exact hashed bytes before publication.
             filename = cloud.object_id + ".obj"
             (root / filename).write_bytes(payload)
             # Measurement and model prediction never overwrite one another.

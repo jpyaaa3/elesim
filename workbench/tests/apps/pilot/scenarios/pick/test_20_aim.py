@@ -1,16 +1,8 @@
 from __future__ import annotations
 
-import sys
 import time
 import unittest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
-
-import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.config import PickConfig
 from elesim_pilot.pick.actions import ControlService
@@ -75,89 +67,28 @@ class TestAimGainFallback(unittest.TestCase):
 
 
 class TestAimCoupledAxes(unittest.TestCase):
-    def test_v_only_freezes_roll_and_boosts_seg(self) -> None:
+    def test_v_only_freezes_roll_and_scales_segment_step(self) -> None:
         svc = ControlService(PanelState())
         cfg = PickConfig(
-            target_uv_u=0.4,
-            target_uv_v=0.0,
-            center_tol=0.04,
-            center_u_gain=12.0,
-            center_v_gain=12.0,
-            center_roll_max=6.0,
-            center_seg_max=6.0,
+            target_uv_u=0.4, target_uv_v=0.0, center_tol=0.04,
+            center_u_gain=12.0, center_v_gain=12.0,
+            center_roll_max=6.0, center_seg_max=6.0,
         )
         current = ControlU(u_linear=0.0, u_roll=5.0, u_s1=50.0, u_s2=50.0)
-        # u within tol, v still out -> seg-only finish (no roll fighting v).
-        obs = _obs(u=0.387, v=-0.22)
-
-        next_u, mode, roll_req, seg_req = svc._apply_pick_center_step(
-            obs,
-            current,
-            cfg=cfg,
-            fallback_gains=True,
-            coupled_axes=True,
-        )
-
-        self.assertEqual(mode, "gain_v_only")
-        self.assertAlmostEqual(float(roll_req), 0.0, places=6)
-        self.assertAlmostEqual(float(next_u.u_roll), float(current.u_roll), places=6)
-        self.assertGreaterEqual(float(seg_req), float(svc._pick_aim_v_min_seg_step))
-        self.assertLess(float(next_u.u_s1), float(current.u_s1))
-
-    def test_roll_keeps_correcting_when_u_in_tol_but_v_out(self) -> None:
-        svc = ControlService(PanelState())
-        cfg = PickConfig(
-            target_uv_u=0.4,
-            target_uv_v=0.0,
-            center_tol=0.04,
-            center_u_gain=12.0,
-            center_v_gain=12.0,
-            center_roll_max=6.0,
-            center_seg_max=6.0,
-        )
-        current = ControlU(u_linear=0.0, u_roll=5.0, u_s1=50.0, u_s2=50.0)
-        # u within tol -> v-only; roll frozen, seg drives v.
-        obs = _obs(u=0.363, v=-0.29)
-
-        next_u, mode, roll_req, seg_req = svc._apply_pick_center_step(
-            obs,
-            current,
-            cfg=cfg,
-            fallback_gains=True,
-            coupled_axes=True,
-        )
-
-        self.assertEqual(mode, "gain_v_only")
-        self.assertAlmostEqual(float(roll_req), 0.0, places=6)
-        self.assertGreaterEqual(float(seg_req), float(svc._pick_aim_v_min_seg_step))
-
-    def test_v_only_respects_reduced_step_scale(self) -> None:
-        svc = ControlService(PanelState())
-        cfg = PickConfig(
-            target_uv_u=0.4,
-            target_uv_v=0.0,
-            center_tol=0.04,
-            center_u_gain=12.0,
-            center_v_gain=12.0,
-            center_roll_max=6.0,
-            center_seg_max=6.0,
-        )
-        current = ControlU(u_linear=0.0, u_roll=5.0, u_s1=50.0, u_s2=50.0)
-        obs = _obs(u=0.387, v=-0.22)
-
-        next_u, mode, roll_req, seg_req = svc._apply_pick_center_step(
-            obs,
-            current,
-            cfg=cfg,
-            fallback_gains=True,
-            coupled_axes=True,
-            step_scale=0.25,
-        )
-
-        self.assertEqual(mode, "gain_v_only")
-        self.assertAlmostEqual(float(roll_req), 0.0, places=6)
-        self.assertLessEqual(float(seg_req), float(cfg.center_seg_max) * 0.25 + 1e-6)
-        self.assertLess(float(abs(next_u.u_s1 - current.u_s1)), 2.0)
+        for u, v, scale in ((0.387, -0.22, 1.0), (0.363, -0.29, 1.0), (0.387, -0.22, 0.25)):
+            with self.subTest(u=u, v=v, step_scale=scale):
+                next_u, mode, roll_req, seg_req = svc._apply_pick_center_step(
+                    _obs(u=u, v=v), current, cfg=cfg, fallback_gains=True,
+                    coupled_axes=True, step_scale=scale,
+                )
+                self.assertEqual(mode, "gain_v_only")
+                self.assertAlmostEqual(roll_req, 0.0, places=6)
+                self.assertAlmostEqual(next_u.u_roll, current.u_roll, places=6)
+                self.assertGreaterEqual(seg_req, 0.8 * scale)
+                self.assertLessEqual(seg_req, cfg.center_seg_max * scale + 1e-6)
+                self.assertLess(next_u.u_s1, current.u_s1)
+                if scale == 0.25:
+                    self.assertLess(current.u_s1 - next_u.u_s1, 2.0)
 
     def test_aim_step_cap_tapers_with_remaining_uv_error(self) -> None:
         svc = ControlService(PanelState())
@@ -226,25 +157,40 @@ class TestLookPreAimRough(unittest.TestCase):
 
         self.assertTrue(ok, reason)
         self.assertEqual(seen_targets, [(0.10, 0.0, 0.04)])
-        apply_mock.assert_called_once()
+        apply_mock.assert_called_once_with(u_linear=0.0, u_roll=5.1, u_s1=49.9, u_s2=50.1, apply_offset=True)
         send_mock.assert_called_once_with(source="look_pre_aim")
 
 
 class TestAimProgressStall(unittest.TestCase):
     def test_stuck_counter_resets_on_improvement(self) -> None:
         svc = ControlService(PanelState())
-        svc._pick_aim_best_uv_err = 0.60
-        svc._pick_aim_stuck_iters = 5
+        svc.client = MagicMock()
+        svc.client.refresh_state.return_value = None
+        svc._pick_look_object_world_xyz = (0.5, 0.0, 0.2)
+        svc._pick_look_ready_pose_world_xyz = (0.2, 0.0, 0.2)
+        svc._pick_look_dir_world = (1.0, 0.0, 0.0)
+        svc.state.visual_target_uv_u = svc.state.visual_target_uv_v = 0.0
+        svc._pick_cfg = PickConfig(max_iters=3, center_stuck_iters=3)
         svc._pick_aim_progress_eps = 0.015
+        # First observation is taken before lock. Then plateau once and improve.
+        observations = [None, *(_obs(u=u, v=0.0) for u in (0.60, 0.59, 0.50))]
+        progress = []
 
-        err_mag = 0.50
-        eps = float(svc._pick_aim_progress_eps)
-        if err_mag < float(svc._pick_aim_best_uv_err) - eps:
-            svc._pick_aim_best_uv_err = float(err_mag)
-            svc._pick_aim_stuck_iters = 0
+        def record_command(*args, **kwargs):
+            progress.append((svc._pick_aim_best_uv_err, svc._pick_aim_stuck_iters))
 
-        self.assertEqual(svc._pick_aim_stuck_iters, 0)
-        self.assertAlmostEqual(svc._pick_aim_best_uv_err, 0.50, places=6)
+        with (
+            patch("elesim_pilot.pick.aim.threading") as threads,
+            patch("elesim_pilot.pick.aim.time"),
+            patch.object(svc, "_maybe_start_local_perception"),
+            patch.object(svc, "_wait_for_track_lock", return_value=True),
+            patch.object(svc, "current_visual_observation", side_effect=observations),
+            patch.object(svc, "_send_display_control_u_and_wait", side_effect=record_command),
+        ):
+            svc.start_aim()
+            threads.Thread.call_args.kwargs["target"]()
+
+        self.assertEqual(progress, [(0.60, 0), (0.60, 1), (0.50, 0)], "Aim (best UV error, stuck iterations)")
 
     def test_divergence_detection_and_step_scale_reduction(self) -> None:
         svc = ControlService(PanelState())

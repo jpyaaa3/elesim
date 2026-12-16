@@ -99,15 +99,19 @@ def test_optical_pose_and_floor_overlay_do_not_require_a_detector_or_motion_clie
         service.close()
 
 
-def test_missing_pose_and_bad_capture_time_are_reported_without_fabricating_a_timestamp():
-    f = frame(0)
+@pytest.mark.parametrize("stamp,reason", [
+    (0, "invalid_or_stale_capture_time"),
+    (100, "capture_pose_unavailable"),
+])
+def test_missing_pose_and_bad_capture_time_are_reported_without_fabricating_a_timestamp(stamp, reason):
+    f = frame(stamp)
     f.camera_world_origin = f.camera_world_look = f.camera_world_right = None
     service = FloorCalibrationService(wall_clock=lambda: 100)
     try:
         service.submit(f)
         result = wait_processed(service, 1)
         assert not result["valid"]
-        assert result["reason"] == "invalid_or_stale_capture_time"
+        assert result["reason"] == reason
     finally:
         service.close()
 
@@ -155,7 +159,12 @@ def test_operator_floor_reference_operations_never_call_motion_commands():
     from elesim_pilot.operator import OperatorDispatcher
     from elesim_pilot.pick import ControlService, PanelState
     from elesim_protocol import decode_value, dumps_envelope, loads_envelope, make_envelope
-    service = ControlService(PanelState())
+    from elesim_pilot.pick import ControlClient
+    from unittest.mock import Mock
+    sender = Mock()
+    client = ControlClient()
+    client.attach_sender(sender)
+    service = ControlService(PanelState(), client=client)
     service._floor_calibration = FloorCalibrationService(reference_height_m=0, wall_clock=lambda: 100,
         settings=FloorSettings(stable_frames=1))
     observer = service._floor_calibration
@@ -175,7 +184,7 @@ def test_operator_floor_reference_operations_never_call_motion_commands():
         result = dispatcher.handle({"request_id": "floor-reset", "operation": "service_call",
             "name": "reset_floor_calibration", "args": []})
         assert result["ok"]
-        assert service.client is None
+        sender.assert_not_called()
     finally:
         observer.close()
 
@@ -199,7 +208,14 @@ def test_preview_overlay_never_changes_original_rgb_or_depth():
 def test_reset_during_fit_discards_old_epoch_instead_of_restoring_reference(monkeypatch):
     import threading
     from elesim_pilot.vision import floor_service
-    started, release = threading.Event(), threading.Event()
+    started, release, finished = threading.Event(), threading.Event(), threading.Event()
+    process = FloorCalibrationService._process
+
+    def observe_completion(service, job):
+        process(service, job)
+        finished.set()
+
+    monkeypatch.setattr(FloorCalibrationService, "_process", observe_completion)
     original = floor_service.detect_planes
     def delayed(*args):
         started.set()
@@ -213,11 +229,14 @@ def test_reset_during_fit_discards_old_epoch_instead_of_restoring_reference(monk
         assert started.wait(2)
         service.reset()
         release.set()
+        assert finished.wait(3), service.snapshot()
+        result = service.snapshot()
+        assert not result["error"]
+        assert result["processed"] == 0
+        assert not result["valid"]
     finally:
         release.set()
         service.close()
-    assert service.snapshot()["processed"] == 0
-    assert not service.snapshot()["valid"]
 
 
 def test_source_pose_pairing_interpolates_source_clock_not_arrival_time(monkeypatch):
@@ -246,8 +265,8 @@ def test_saved_float_depth_preserves_submetre_values_and_calibration_metadata(tm
     f = frame()
     save_perception_frame_bundle(out_dir=tmp_path, color_bgr=f.color_bgr,
         depth_raw=f.depth_raw, stem="float", meta={"depth_scale": f.depth_scale, "capture_time_s": f.ts})
-    raw = np.load(tmp_path / "float_depth.npz", allow_pickle=False)
-    np.testing.assert_array_equal(raw["depth"], f.depth_raw)
+    with np.load(tmp_path / "float_depth.npz", allow_pickle=False) as raw:
+        np.testing.assert_array_equal(raw["depth"], f.depth_raw)
     assert json.loads((tmp_path / "float_meta.json").read_text())["depth_scale"] == 1
 
 

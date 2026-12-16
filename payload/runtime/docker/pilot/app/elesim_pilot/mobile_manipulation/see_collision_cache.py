@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import copy
+from functools import cached_property
 
 import numpy as np
 
@@ -35,12 +36,25 @@ class SearchCollisionCache:
         self.planner = planner
         # Only the search's private copy receives memoized methods. Link geometry
         # and tracking uncertainty are fixed for the lifetime of this planner.
-        self.arm = copy(planner.ports.arm)
-        self.arm.link_poses = _memoize_vectors(self.arm.link_poses, 2048)
-        self.segment_results = {}
-        self.arm.certify_segment = _memoize_vectors(self.arm.certify_segment, 512, self.segment_results)
-        self.checkers = {}
+        parent = self.current(planner)
+        if parent is None:
+            self.arm = copy(planner.ports.arm)
+            self.arm.link_poses = _memoize_vectors(self.arm.link_poses, 2048)
+            self.segment_results = {}
+            self.checkers = {}
+            self.arm.certify_segment = _memoize_vectors(self.arm.certify_segment, 512, self.segment_results)
+        else:
+            # A checker is keyed by the exact base transform and tree. Route
+            # objects carry pass-specific parking annotations and stay local.
+            self.arm = parent.arm
+            self.segment_results = parent.segment_results
+            self.checkers = parent.checkers
         self.routes = {}
+        self.walking_envelopes = {}
+
+    @cached_property
+    def arm_timing(self):
+        return self.planner._read_ideal_timing()
 
     @classmethod
     @contextmanager

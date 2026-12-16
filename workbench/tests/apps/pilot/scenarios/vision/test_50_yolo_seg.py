@@ -1,16 +1,10 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.config import PerceptionConfig
 from elesim_pilot.vision.perception.capture import PerceptionCapture, TrackerPhase
@@ -76,13 +70,13 @@ class TestYoloSegPipeline(unittest.TestCase):
     def _run_loop(
         self,
         *,
-        cap: PerceptionCapture,
         det_schedule: list,
+        published_masks=None,
         aux_tracker: _FakeTracker | None = None,
         track_aux_csrt: bool = True,
         track_lost_frames: int = 5,
         reacquire_on_lost: bool = True,
-    ) -> None:
+    ) -> PerceptionCapture:
         frame_count = 0
 
         class _Cam:
@@ -95,13 +89,12 @@ class TestYoloSegPipeline(unittest.TestCase):
             def capture(self):
                 nonlocal frame_count
                 frame_count += 1
-                if frame_count >= len(det_schedule) + 1:
+                if frame_count >= len(det_schedule):
                     cap._stop_event.set()
                 return _Frame()
 
         def _list_dets(_detector, _color):
-            idx = min(frame_count - 1, len(det_schedule) - 1)
-            item = det_schedule[idx]
+            item = det_schedule[frame_count - 1]
             return [] if item is None else [item]
 
         def _pick(dets, _label):
@@ -117,7 +110,7 @@ class TestYoloSegPipeline(unittest.TestCase):
                 p_camera_object=np.array([0.01, 0.0, 0.5]),
             )
 
-        cap._config = PerceptionConfig(
+        config = PerceptionConfig(
             pipeline="yolo_seg",
             publish_hz=100.0,
             track_lost_frames=int(track_lost_frames),
@@ -125,6 +118,15 @@ class TestYoloSegPipeline(unittest.TestCase):
             track_coast_max_frames=12,
             reacquire_on_lost=bool(reacquire_on_lost),
         )
+        cap = PerceptionCapture(config, publish_fn=lambda **kwargs: (0.0, 0.0, 0.5))
+        if published_masks is not None:
+            original = cap._publish_observation
+
+            def capture_publish(*args, **kwargs):
+                published_masks.append(kwargs["det"].mask.copy())
+                return original(*args, **kwargs)
+
+            cap._publish_observation = capture_publish
         cap._run_camera_yolo_seg(
             detector=MagicMock(),
             detector_cfg={"mask_erode_px": 0, "z_min_m": 0.1, "z_max_m": 2.0},
@@ -144,6 +146,8 @@ class TestYoloSegPipeline(unittest.TestCase):
             aux_tracker=aux_tracker,
         )
 
+        return cap
+
     def test_normalize_pipeline(self) -> None:
         self.assertEqual(PerceptionCapture._normalize_pipeline("yolo_seg"), "yolo_seg")
         self.assertEqual(PerceptionCapture._normalize_pipeline("yolo-seg"), "yolo_seg")
@@ -155,55 +159,32 @@ class TestYoloSegPipeline(unittest.TestCase):
         self.assertFalse(PerceptionCapture._uses_yolo_mask_pipeline("search_track"))
 
     def test_yolo_seg_loop_increments_track_ok(self) -> None:
-        cap = PerceptionCapture(
-            PerceptionConfig(pipeline="yolo_seg", publish_hz=100.0, track_lost_frames=5),
-            publish_fn=lambda **kwargs: (0.0, 0.0, 0.5),
-        )
         det = _make_det()
-        self._run_loop(cap=cap, det_schedule=[det, det, det], track_aux_csrt=False)
+        cap = self._run_loop(det_schedule=[det, det, det], track_aux_csrt=False)
 
         snap = cap.snapshot()
         self.assertEqual(str(snap.tracker_phase), TrackerPhase.TRACK.value)
-        self.assertGreaterEqual(int(snap.track_ok_frames), 2)
+        self.assertEqual(snap.track_ok_frames, 3)
         self.assertEqual(str(snap.tracker_backend), "yolo-seg")
 
-    def test_yolo_seg_coast_maintains_track_ok_on_csrt_miss(self) -> None:
-        cap = PerceptionCapture(
-            PerceptionConfig(
-                pipeline="yolo_seg",
-                track_aux_csrt=True,
-                track_coast_max_frames=12,
-                track_lost_frames=5,
-            ),
-            publish_fn=lambda **kwargs: (0.0, 0.0, 0.5),
-        )
+    def test_yolo_seg_coast_maintains_track_ok_on_yolo_miss(self) -> None:
         det = _make_det()
         tracker = _FakeTracker(drift_px=2)
-        self._run_loop(
-            cap=cap,
+        cap = self._run_loop(
             det_schedule=[det, det, None, None, det],
             aux_tracker=tracker,
         )
 
         snap = cap.snapshot()
         self.assertEqual(str(snap.tracker_phase), TrackerPhase.TRACK.value)
-        self.assertGreaterEqual(int(snap.track_ok_frames), 3)
+        self.assertEqual(snap.track_ok_frames, 5)
         self.assertIn("csrt", str(snap.tracker_backend).lower())
 
     def test_yolo_seg_dual_miss_resets_track_ok(self) -> None:
-        cap = PerceptionCapture(
-            PerceptionConfig(
-                pipeline="yolo_seg",
-                track_aux_csrt=True,
-                track_lost_frames=5,
-            ),
-            publish_fn=lambda **kwargs: (0.0, 0.0, 0.5),
-        )
         det = _make_det()
         tracker = _FakeTracker(drift_px=2)
         tracker._fail_after = 0
-        self._run_loop(
-            cap=cap,
+        cap = self._run_loop(
             det_schedule=[det, det, None, None],
             aux_tracker=tracker,
         )
@@ -212,18 +193,8 @@ class TestYoloSegPipeline(unittest.TestCase):
         self.assertEqual(int(snap.track_ok_frames), 0)
 
     def test_yolo_seg_target_lost_does_not_mark_camera_failed(self) -> None:
-        cap = PerceptionCapture(
-            PerceptionConfig(
-                pipeline="yolo_seg",
-                track_aux_csrt=False,
-                track_lost_frames=1,
-                reacquire_on_lost=False,
-            ),
-            publish_fn=lambda **kwargs: (0.0, 0.0, 0.5),
-        )
         det = _make_det()
-        self._run_loop(
-            cap=cap,
+        cap = self._run_loop(
             det_schedule=[det, None, None],
             track_aux_csrt=False,
             track_lost_frames=1,
@@ -231,41 +202,46 @@ class TestYoloSegPipeline(unittest.TestCase):
         )
 
         snap = cap.snapshot()
-        self.assertFalse(bool(snap.failed))
+        self.assertFalse(snap.failed)
+        self.assertEqual(snap.tracker_phase, TrackerPhase.SEARCH.value)
+        self.assertEqual(snap.track_ok_frames, 0)
 
     def test_coast_publish_mask_not_full_rectangle(self) -> None:
-        published_masks: list[np.ndarray] = []
-
-        def _publish(**kwargs):
-            return (0.0, 0.0, 0.5)
-
-        cap = PerceptionCapture(
-            PerceptionConfig(pipeline="yolo_seg", track_aux_csrt=True),
-            publish_fn=_publish,
-        )
-        original_publish = cap._publish_observation
-
-        def _capture_publish(*args, **kwargs):
-            det = kwargs.get("det")
-            if det is not None and getattr(det, "mask", None) is not None:
-                published_masks.append(np.asarray(det.mask))
-            return original_publish(*args, **kwargs)
-
-        cap._publish_observation = _capture_publish  # type: ignore[method-assign]
-
         det = _make_det()
-        tracker = _FakeTracker(drift_px=1)
-        self._run_loop(
-            cap=cap,
-            det_schedule=[det, None, None],
-            aux_tracker=tracker,
-        )
+        det.mask[20:28, 28:36] = 0  # A rectangle replacement would fill this hole.
+        original = det.mask.copy()
+        masks = []
+        self._run_loop(det_schedule=[det, None, None], aux_tracker=_FakeTracker(drift_px=1),
+                       published_masks=masks)
+        self.assertEqual(len(masks), 3)
+        for shift, mask in enumerate(masks):
+            np.testing.assert_array_equal(mask, np.roll(original, shift, axis=1), err_msg=f"frame {shift}")
 
-        self.assertGreaterEqual(len(published_masks), 2)
-        for mask in published_masks[1:]:
-            nz = int(np.count_nonzero(mask))
-            h, w = mask.shape
-            self.assertLess(nz, h * w)
+
+def test_yolo_single_target_only_expands_ranked_matching_masks(monkeypatch):
+    from elesim_pilot.vision.perception import yolo_detector as yolo
+
+    class Boxes:
+        data = np.array([[0, 0, 3, 3, 93, .95, 0],
+                         [0, 0, 3, 3, 22, .85, 1],
+                         [0, 0, 3, 3, 17, .85, 1],
+                         [0, 0, 3, 3, 42, .70, 1]])
+        def __len__(self):
+            return len(self.data)
+
+    detector = yolo.YoloDetector.__new__(yolo.YoloDetector)
+    detector._conf, detector._min_area, detector._mask_threshold = .2, 4, .5
+    detector._target_label = 'target'
+    detector._predict_raw = lambda _: [SimpleNamespace(boxes=Boxes(), names={0: 'Other', 1: 'Target'})]
+    extracted = []
+    def mask(result, index, height, width, **_kwargs):
+        extracted.append(index)
+        return np.full((height, width), index != 1, np.uint8)
+    monkeypatch.setattr(yolo, '_extract_seg_mask', mask)
+    image = np.zeros((4, 4, 3), np.uint8)
+    assert detector.detect(image).confidence == .85
+    assert extracted == [1, 2]
+    assert [row.confidence for row in detector.list_detections(image)] == [.95, .85, .70]
 
 
 if __name__ == "__main__":

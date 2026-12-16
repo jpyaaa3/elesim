@@ -39,7 +39,7 @@ def _framed_fit(camera, optical, seed, bounds, corners, intrinsics):
     return unpack(result.x) if np.isfinite(result.x).all() else seed
 
 
-def framed_stationary_candidates(planner, proposals, snapshot, observed, cancelled, *, seconds):
+def framed_stationary_candidates(planner, proposals, snapshot, observed, cancelled, *, seconds, fit_limit=1.):
     """Refine distinct upstream rays within a deadline, keeping completed candidates."""
     deadline = time.monotonic() + seconds
     candidates = []
@@ -101,7 +101,9 @@ def framed_stationary_candidates(planner, proposals, snapshot, observed, cancell
                 position_m = float(.01*errors[0])
                 aim_deg = float(np.rad2deg(2*np.arcsin(errors[1]*np.sin(np.deg2rad(2)))))
                 candidates.append((snapshot['pose'].copy(), q, index, position_m, aim_deg))
-                admitted.add(index)
+                # Retry the measured seed when the closest sample used up the drift reserve.
+                if max(errors) <= fit_limit:
+                    admitted.add(index)
     except _Deadline:
         stats['ik_budget_exhausted'] = True
     stats['refined_proposals'] = sorted(refined)

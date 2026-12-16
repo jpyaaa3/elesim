@@ -30,8 +30,9 @@ def test_publication_uses_relative_reference_and_binds_the_exact_sim_boot(tmp_pa
 
 def test_publication_rejects_a_bundle_outside_the_exchange_root_or_modified_mesh(tmp_path):
     path = bundle(tmp_path/'outside')
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as outside:
         scene_publication(path, tmp_path/'exchange', 'sim-test', 'boot-test')
+    assert str(path) in str(outside.value) and str(tmp_path/'exchange') in str(outside.value)
     (path.parent/'target.obj').write_text('invalid changed mesh')
     with pytest.raises(ValueError, match='digest'):
         scene_publication(path, tmp_path, 'sim-test', 'boot-test')

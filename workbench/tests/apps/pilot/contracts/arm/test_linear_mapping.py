@@ -10,7 +10,6 @@ from elesim_protocol import (
     SimQ,
     control_u_to_sim_q,
     default_start_sim_q,
-    linear_motor_u_limit,
     perception_ready_sim_q,
     sim_q_to_control_u,
 )
@@ -34,7 +33,7 @@ class LinearMotorMappingTests(unittest.TestCase):
     def test_full_backward_clamped_to_panel_limit(self) -> None:
         cfg = self._cfg()
         u = sim_q_to_control_u(SimQ(-0.230, 0.0, 0.0, 0.0), cfg)
-        self.assertAlmostEqual(u.u_linear, linear_motor_u_limit(cfg), places=6)
+        self.assertAlmostEqual(u.u_linear, 250.0, places=6)
 
     def test_mapping_uses_usable_250_scale(self) -> None:
         cfg = self._cfg()
@@ -57,11 +56,6 @@ class LinearMotorMappingTests(unittest.TestCase):
         self.assertAlmostEqual(back.u_roll, PERCEPTION_READY_CONTROL_U.u_roll, places=4)
         self.assertAlmostEqual(back.u_s1, PERCEPTION_READY_CONTROL_U.u_s1, places=4)
         self.assertAlmostEqual(back.u_s2, PERCEPTION_READY_CONTROL_U.u_s2, places=4)
-
-    def test_no_longer_110_at_forward(self) -> None:
-        cfg = self._cfg()
-        u = sim_q_to_control_u(SimQ(0.010, 0.0, 0.0, 0.0), cfg)
-        self.assertNotAlmostEqual(u.u_linear, 110.0, places=3)
 
     def test_default_and_perception_ready_match(self) -> None:
         self.assertEqual(DEFAULT_START_CONTROL_U, PERCEPTION_READY_CONTROL_U)

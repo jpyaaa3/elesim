@@ -11,7 +11,7 @@ class PickConvergenceTests(unittest.TestCase):
     def test_reports_uv_delta_not_raw_uv(self) -> None:
         cfg = PickConfig(
             target_uv_u=0.5,
-            target_uv_v=0.0,
+            target_uv_v=-0.2,
             center_tol=0.1,
             target_scale=0.16,
             scale_tol=0.02,
@@ -19,7 +19,7 @@ class PickConvergenceTests(unittest.TestCase):
         obs = VisualObservation(
             label="ball",
             confidence=0.9,
-            center_uv=(0.62, -0.08),
+            center_uv=(0.62, -0.28),
             scale=0.10,
             timestamp_s=1.0,
         )

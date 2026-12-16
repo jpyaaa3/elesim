@@ -2,10 +2,10 @@
 import numpy as np
 
 
-def stationary_arm_fractions(count, dt, *, duration_scale=2.):
+def stationary_arm_fractions(count, dt, *, duration_scale=2., max_ramp_s=.5):
     """Retain the certified joint segment and limit its cruise rate and acceleration."""
     cruise_duration = duration_scale * count * dt
-    ramp = min(.5, cruise_duration)
+    ramp = min(max_ramp_s, cruise_duration)
     end = cruise_duration + ramp
     t = np.linspace(0., end, int(np.ceil(end / dt)) + 1)
     distance = np.where(t < ramp, t*t/(2*ramp),

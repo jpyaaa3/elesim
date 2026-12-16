@@ -57,6 +57,8 @@ profiles:
             )
             bundle = load_app_config(str(path))
             self.assertAlmostEqual(bundle.sim_param.dt, 0.02)
+            with self.assertRaisesRegex(ConfigValidationError, "this_key_is_only_valid_when_jetson_is_selected"):
+                load_app_config(str(path), mode="jetson")
 
     def test_extends_deep_merges_mappings_and_replaces_lists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -161,16 +163,16 @@ behaviors:
 
     def test_unknown_duplicate_and_invalid_types_fail_fast(self) -> None:
         cases = {
-            "unknown.yaml": "schema_version: 1\nsimulation:\n  runtime:\n    typo: true\n",
-            "duplicate.yaml": "schema_version: 1\nsimulation: {}\nsimulation: {}\n",
-            "type.yaml": "schema_version: 1\nsimulation:\n  physics:\n    dt: fast\n",
+            "unknown.yaml": ("simulation[.]runtime[.]typo: unknown config key", "schema_version: 1\nsimulation:\n  runtime:\n    typo: true\n"),
+            "duplicate.yaml": ("duplicate YAML key 'simulation'", "schema_version: 1\nsimulation: {}\nsimulation: {}\n"),
+            "type.yaml": ("simulation[.]physics[.]dt: expected number", "schema_version: 1\nsimulation:\n  physics:\n    dt: fast\n"),
         }
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            for name, text in cases.items():
+            for name, (reason, text) in cases.items():
                 with self.subTest(name=name):
                     path = self._write(directory, name, text)
-                    with self.assertRaises(ConfigValidationError):
+                    with self.assertRaisesRegex(ConfigValidationError, reason):
                         load_app_config(str(path))
 
     def test_extends_cycle_fails_fast(self) -> None:

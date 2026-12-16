@@ -1,14 +1,8 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.vision.visual_servoing.local_image_jacobian import (
     compute_dq_lji,
@@ -38,8 +32,9 @@ class TestLjiSignFlipRegression(unittest.TestCase):
         )
         ds = j @ dq
 
-        self.assertLess(float(s[1] * ds[1]), 0.0)
-        self.assertLess(float(s[2] * ds[2]), 0.0)
+        for i, feature in ((1, "v"), (2, "z")):
+            with self.subTest(feature=feature):
+                self.assertLess(abs(s[i] + ds[i]), abs(s[i]), f"{feature} error after LJI step")
         self.assertLessEqual(abs(float(dq[0])), 0.01)
         self.assertLessEqual(float(np.max(np.abs(dq[1:]))), 0.012)
 

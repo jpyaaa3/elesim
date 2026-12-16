@@ -64,7 +64,8 @@ def test_plan_is_not_motion_and_execute_consumes_once(rig):
         rig.c.telemetry_received_at = rig.time[0]
         r.tick()
     assert r.status()["phase"] == "completed"
-    assert len(rig.sent) == 5
+    assert [q[0] for q, _ in rig.sent] == [-.1, -.0998, -.0996, -.0996, -.0996]
+    assert [route for _, route in rig.sent] == [("robot", "boot", "lease")] * 5
     with pytest.raises(RuntimeError, match="unconsumed"):
         r.execute_arm_trajectory("plan")
 
@@ -87,6 +88,29 @@ def test_final_goal_accepts_stable_feedback_inside_path_tracking_limit(rig):
         r.tick()
     assert r._phase == "completed"
     np.testing.assert_allclose(r._tracking["goal_error"], [.006, .10, 0., 0.])
+
+
+def test_settling_requires_three_distinct_measurements_not_three_control_ticks(rig):
+    r = rig.r
+    r.execute_arm_trajectory("plan")
+    for _ in range(3):
+        rig.time[0] = r._next_at
+        rig.c.telemetry_received_at = rig.time[0]
+        r.tick()
+    assert r.status()["phase"] == "settling"
+
+    rig.h.q = SimQ(-.0996, 0., 0., 0.)
+    # The last two polls reuse one measurement within the 350 ms freshness window.
+    for sample, fresh in [(1, True), (1, False), (1, False), (2, True), (3, True)]:
+        rig.time[0] = r._next_at
+        if fresh:
+            rig.c.telemetry_received_at = rig.time[0]
+        r.tick()
+        expected = "completed" if sample == 3 else "settling"
+        assert r.status()["phase"] == expected, (
+            f"expected {expected} after {sample}/3 distinct measured samples, "
+            f"last received at {rig.c.telemetry_received_at:.3f}, tick {rig.time[0]:.3f}"
+        )
 
 
 def test_execute_tolerates_measured_go2_pose_jitter(rig):
@@ -270,8 +294,9 @@ def test_motor_recovery_cancels_trajectory_without_releasing_robot_lease(rig):
 def test_cancel_discards_late_cuda_result(rig):
     rig.r._phase = "planning"
     generation = rig.r._generation
+    plan = rig.r._plan
     rig.r.cancel_arm_trajectory()
-    rig.r._result = generation, rig.r._plan
+    rig.r._result = generation, plan
     rig.r.tick()
     assert rig.r.status()["phase"] == "cancelled"
     assert not rig.sent
@@ -420,6 +445,7 @@ def test_spawned_curobo_worker_reports_errors_and_accepts_shutdown(tmp_path):
         assert parent.poll(10.)
         result = parent.recv()
         assert result["type"] == "result" and not result["ok"]
+        assert str(tmp_path / "missing-model" / "metadata.json") in result["error"]
         parent.send({"type": "stop"})
         process.join(5.)
         assert not process.is_alive()
@@ -501,11 +527,11 @@ def test_cancel_releases_original_route(rig):
 
 def test_preflight_failure_is_published_instead_of_silent_idle(rig):
     rig.c.active_target = ""
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="Robot is not connected") as error:
         rig.r.plan_arm_to_target()
     status = rig.r.status()
     assert status["phase"] == "failed"
-    assert "fresh measured" in status["reason"] or "not connected" in status["reason"]
+    assert status["reason"] == str(error.value)
     assert "not connected" in status["blocked_reason"]
     assert not status["can_plan"]
     assert not rig.sent
@@ -593,7 +619,7 @@ def test_stationary_robot_follow_wait_is_bounded_and_releases_lease(rig):
         if rig.r._phase=='failed':break
     assert rig.r._phase=='failed'
     assert 'within 3 seconds' in rig.r._reason
-    assert rig.released
+    assert rig.released == [("robot", "boot", "lease")]
     assert max(q[0] for q,route in rig.sent)<=-.098
 
 

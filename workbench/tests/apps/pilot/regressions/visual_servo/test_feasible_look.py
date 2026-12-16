@@ -1,18 +1,12 @@
 from __future__ import annotations
 
 import math
-import sys
 import unittest
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Optional
 from unittest.mock import patch
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.vision.visual_servoing.feasible_look_pose import resolve_feasible_look_pose
 from elesim_pilot.vision.visual_servoing.pick_view_pregrasp import ViewPregraspCandidate
@@ -127,7 +121,7 @@ class TestFeasibleLookPose(unittest.TestCase):
         self.assertEqual(result.reason, "grid_search")
         self.assertEqual(result.candidate_tag, "other")
         self.assertEqual(result.evaluated_count, 2)
-        self.assertLessEqual(math.degrees(result.direction_angle_rad), 10.0)
+        self.assertAlmostEqual(math.degrees(result.direction_angle_rad), 3.0)
 
     def test_failure_when_no_candidate_passes_gate(self) -> None:
         desired = (1.0, 0.0, 0.0)

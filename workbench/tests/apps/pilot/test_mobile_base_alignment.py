@@ -106,7 +106,7 @@ def test_parking_dwell_does_not_advance_if_sim_measurements_stop_advancing():
         return e.step([0.,0.,0.],0.,0.,lambda *a:True,posture_ready=True,
                       measurement_time=seconds)[1]
     assert not measured(3.)
-    wall[0]=5.
+    wall[0]=e.s.feedback_timeout_s / 2
     assert not measured(3.)
     assert measured(3.51)
 
@@ -118,6 +118,10 @@ def test_parking_dwell_does_not_advance_if_sim_measurements_stop_advancing():
 def test_mobile_passes_actual_stand_and_level_readiness_to_arrival(stage,tilt,ready):
     p=SimPorts.__new__(SimPorts);p.s=Settings();p.clock=lambda:0.;p._summary={}
     p.route=lambda:('sim','boot','lease');home=np.array([-.12,0.,-.59,.59])
+    from elesim_pilot.mobile_manipulation.local_map import LocalMap
+    p.grid = LocalMap(.02, assume_flat_floor=True)
+    p.grid.recenter([0., 0.])
+    p.footprint = np.zeros((1, 2))
     p.model=NS(meta=dict(home=home))
     p.feedback=NS(snapshot=lambda *a:dict(pose=np.zeros(3),joint=dict(q=home),
         base=dict(velocity=np.zeros(3),angular=np.zeros(3),rpy=np.array([tilt,0.,0.]),locomotion_stage=stage)))
@@ -143,7 +147,7 @@ def test_missing_stage_cannot_reuse_a_preceding_standing_claim():
 
 
 def test_blocked_diagonal_grasp_uses_two_independently_checked_legs():
-    e, _ = executor()
+    e, now = executor()
     a = np.array([.387807, -.191181, -.509155])
     b = np.array([.442426, -.167523, .058466])
     e.goal.path[0] = b
@@ -154,7 +158,9 @@ def test_blocked_diagonal_grasp_uses_two_independently_checked_legs():
         segments.append((start.copy(), end.copy()))
         return not (np.allclose(start, a) and np.allclose(end, b))
     cmd, done = e.step(a, .02, 0., clear, posture_ready=False)
-    assert not done and not cmd.any() and e.stage == 'turn_before_translation'
+    assert not done and not cmd.any() and e.stage == 'brake_before_turn'
+    assert not e.step(a, 0., 0., clear, posture_ready=True)[0].any()
+    now[0] += e.s.settle_s + .01
     np.testing.assert_allclose(segments[-2:], [[a, pivot], [pivot, b]])
     cmd, done = e.step(a, 0., 0., clear, posture_ready=True)
     assert not done and np.array_equal(cmd[:2], [0., 0.]) and cmd[2] > 0.
@@ -228,6 +234,29 @@ def test_camera_brakes_when_diagonal_coast_enters_planted_reach(direction, stage
         assert not cmd.any() and e.brake_event['reason'] == 'camera_coast'
 
 
+@pytest.mark.parametrize('coast_clear', [True, False])
+def test_recorded_camera_approach_keeps_full_collision_sweep_during_velocity_spike(coast_clear):
+    goal = np.array([.04164915, .26008553, -.12477991])
+    pose = np.array([.01599210, .17993054, -.09593693])
+    coast = np.array([.07341080, .22950137, pose[2]])
+    c, s = np.cos(pose[2]), np.sin(pose[2])
+    velocity = np.array([[c, s], [-s, c]]) @ ((coast[:2] - pose[:2]) / .30)
+    start = np.zeros(3)
+    e = BaseExecutor(Settings(), lambda: 0.)
+    e.start(BaseGoal(goal, [start, goal], np.zeros(4), dict(kind='observation')),
+            start, 2, park=True, camera_alignment=True)
+    def clear(a, b):
+        return coast_clear or not np.allclose(b, coast)
+    cmd, done = e.step(pose, np.linalg.norm(velocity), 0., clear,
+                       posture_ready=False, body_velocity=velocity)
+    assert not done
+    if coast_clear:
+        assert e.stage == 'approach' and np.linalg.norm(cmd[:2]) > 0.
+    else:
+        assert e.stage == 'braking' and e.brake_event['reason'] == 'coast_blocked'
+        np.testing.assert_array_equal(cmd, np.zeros(3))
+
+
 def test_planted_view_uses_remaining_optical_room_before_settling():
     now = [0.]
     e = BaseExecutor(Settings(), lambda: now[0])
@@ -242,3 +271,133 @@ def test_planted_view_uses_remaining_optical_room_before_settling():
     assert not done and not np.any(cmd)
     now[0] += e.s.settle_s
     assert e.step(goal, 0., 0., lambda *_: True, posture_ready=True)[1]
+
+
+def test_home_gait_requires_grasp_and_a_reserved_single_axis_corridor():
+    from types import SimpleNamespace
+    from elesim_pilot.mobile_manipulation.base_executor import BaseExecutor
+
+    executor = BaseExecutor(None, None)
+    start = np.zeros(3)
+    executor.grasp = True
+    executor.stage = 'approach'
+    executor.active = True
+    executor.index = 1
+    executor.goal = SimpleNamespace(pose=np.array([0., -.8, 0.]),path=[start,start])
+    assert executor.home_gait_request(start,[0,-.1,0],lambda *_:True)=='right'
+    assert executor.home_gait_request(start,[0,-.1,0],lambda *_:False)=='brake'
+    executor.goal.pose[:2] = [.2,-.8]
+    assert executor.home_gait_request(start,[0,-.1,0],lambda *_:True)=='brake'
+    executor.stage = 'turn_before_translation'
+    executor.goal.pose[2] = 1.2
+    assert executor.home_gait_request(start,[0,0,.2],lambda *_:True)=='ccw'
+    executor.grasp = False
+    assert executor.home_gait_request(start,[0,0,.2],lambda *_:True)=='brake'
+
+
+def test_camera_approach_uses_physics_time_for_progress_and_wall_time_for_stale_clock():
+    now = [0.]
+    executor = BaseExecutor(Settings(), lambda: now[0])
+    start = np.zeros(3)
+    target = np.array([.4, 0., 0.])
+    executor.start(BaseGoal(target, [start, target], np.zeros(4), dict(kind='observation')),
+                   start, 1, park=True, camera_alignment=True)
+    def tick(stamp):
+        return executor.step(start, 0., 0., lambda *_: True, posture_ready=False,
+                             measurement_time=stamp)
+    tick(0.)
+    now[0] = 10.2
+    assert tick(1.5)[0][0] > 0.
+    now[0] += executor.s.feedback_timeout_s + .01
+    with pytest.raises(RuntimeError, match='measurement clock stalled'):
+        tick(1.5)
+
+
+def test_diagonal_parking_checks_both_corridors_and_preserves_d100_trim():
+    from types import SimpleNamespace
+    from elesim_pilot.mobile_manipulation.base_executor import BaseExecutor
+    from elesim_protocol.messages import DIAGONAL_VELOCITIES
+
+    start = np.zeros(3)
+    executor = BaseExecutor(None, None)
+    executor.grasp = executor.active = True
+    executor.index = 1
+    executor.stage = "approach"
+    for mode, (vx, vy) in DIAGONAL_VELOCITIES.items():
+        executor.goal = SimpleNamespace(pose=np.array([2*vx, 2.5*vy, 0.]), path=[start,start])
+        velocity = [vx, vy, 0.]
+        request = executor.home_gait_request
+        assert request(start, velocity, lambda *_: True) == 'brake'
+        edges = []
+        assert request(start, velocity, lambda a,b: edges.append((a,b)) is None, diagonal=True) == mode
+        assert len(edges) == 2
+        np.testing.assert_allclose(edges[0][1], [2*vx,2*vy,0])
+        np.testing.assert_equal(edges[0][1], edges[1][0])
+        np.testing.assert_allclose(edges[1][1], executor.goal.pose)
+        for blocked in (0, 1):
+            def clear(a, b):
+                return not np.array_equal(a, edges[blocked][0])
+            assert request(start, velocity, clear, diagonal=True) == 'brake', (mode, blocked)
+    executor.goal.pose[:] = [.395294,-.242593,0.]
+    assert request(start,[.05,-.03,0.],lambda *_: True,diagonal=True) == 'brake'
+
+
+def test_short_side_step_requires_local_cutoff_and_checked_corridor():
+    e,_ = executor()
+    e.stage = 'approach'
+    e.lateral_entry = np.array([0., -.334, 0.])
+    def request(enabled, clear):
+        return e.home_gait_request(np.zeros(3), [0., -.08, 0.], lambda *args:clear,
+                                   diagonal=True, local_brake=enabled)
+    assert request(False, True) == 'brake'
+    assert request(True, False) == 'brake'
+    assert request(True, True) == 'right'
+    np.testing.assert_allclose(e.gait_brake_circle, [0., 0., .0335])
+
+
+def test_short_diagonal_certifies_both_legs_before_local_cutoff():
+    e,_ = executor()
+    e.stage = 'approach'
+    e.lateral_entry = np.array([.4, -.175, 0.])
+    pose = np.zeros(3)
+    velocity = [.08, -.035, 0.]
+    checks = []
+    def clear(a, b):
+        checks.append((a.copy(), b.copy()))
+        return True
+    assert e.home_gait_request(pose, velocity, clear, diagonal=True) == 'brake'
+    assert e.home_gait_request(pose, velocity, clear, diagonal=True, local_brake=True) == 'forward_right'
+    assert len(checks) == 2
+    assert e.gait_brake_circle[2] == pytest.approx(.49*np.hypot(.8,.35)-.245)
+
+
+@pytest.mark.parametrize('route_free', [False, True])
+def test_moving_grasp_pivot_brakes_then_certifies_from_settled_xy(route_free):
+    from elesim_pilot.mobile_manipulation.base_executor import RestartClearanceMiss
+    e, now = executor()
+    goal = [.43759, -.132, -.02172]
+    e.goal.path[0] = goal
+    pose = np.array([.275, .0302, .15734])
+    # Exercise the fallback to a pivot when the diagonal is obstructed.
+    def free(a, b):
+        return np.allclose(a[:2], b[:2]) or abs(a[2] - b[2]) < 1e-6
+    cmd, done = e.step(pose, .113, .08, free, posture_ready=False)
+    assert e.stage == 'brake_before_turn' and not done and not cmd.any()
+    slid = pose + [.028, -.004, 0.]
+    cmd, _ = e.step(slid, .11, .06, free, posture_ready=False)
+    assert not cmd.any()
+    now[0] += 1.
+    assert not e.step(slid, .0, .0, free, posture_ready=True)[0].any()
+    now[0] += e.s.settle_s + .01
+    checked = []
+    def check(a, b):
+        checked.append((a.copy(), b.copy()))
+        return route_free
+    if route_free:
+        cmd, _ = e.step(slid, .0, .0, check, posture_ready=True)
+        assert cmd[2] < 0. and not cmd[:2].any()
+        np.testing.assert_allclose(checked[1][1], goal)
+    else:
+        with pytest.raises(RestartClearanceMiss):
+            e.step(slid, .0, .0, check, posture_ready=True)
+    np.testing.assert_allclose(checked[0][0], slid)

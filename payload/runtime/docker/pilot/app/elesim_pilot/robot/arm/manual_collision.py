@@ -64,9 +64,10 @@ class ManualArmCollision:
             return external - g.margin_m - g._tracking_margin, external == floor
 
         def clearances(q):
-            centers = g._centers(q)
+            centers, gaps = g.arm.centers_and_clearances(q)
+            centers = centers @ g.base[:3, :3].T + g.base[:3, 3]
             env, floor_closest = external_gaps(q, centers, np.zeros_like(centers), 0.)
-            own = g.arm.pair_clearances(q) - g.arm.required_gap
+            own = gaps - g.arm.required_gap
             if np.any(own <= 0):
                 a, b = g.arm.pairs[int(np.argmin(own))]
                 raise ArmClearanceViolation(f'manual arm path blocked: self-collision margin between {a} and {b}', q)
@@ -130,7 +131,9 @@ class ManualArmCollision:
                     for corner in product(*[(a, b) if a < b else (a,) for a, b in zip(root_low, root_high)]):
                         if time.monotonic() > deadline:
                             break
-                        clearances(np.asarray(corner))
+                        # The initial multi-axis check already covered this corner.
+                        if not np.array_equal(corner, points[0]):
+                            clearances(np.asarray(corner))
                     check_corners = False
                 axis = np.argmax(np.max(self.motion[uncertain] * radii, axis=0))
                 left, right = high.copy(), low.copy()

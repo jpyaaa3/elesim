@@ -63,9 +63,18 @@ class HugModel:
         m=self.meta
         if m.get('schema')!='elesim-hug-interpolation' or m.get('version')!=1 or m.get('scope')!='sim-experimental':
             raise ValueError('Unsupported hug model')
-        for name in ('anchors.npz','kernel.js'):
-            if hashlib.sha256((self.root/name).read_bytes()).hexdigest()!=m['files'][name]:
+        self.capture = None
+        for name in ("anchors.npz", "kernel.js", "capture.json"):
+            if name == "capture.json" and name not in m["files"]:
+                continue
+            data = (self.root/name).read_bytes()
+            if hashlib.sha256(data).hexdigest()!=m['files'][name]:
                 raise ValueError('Hug model checksum mismatch')
+            if name == 'kernel.js':
+                self.kernel = data.decode('utf-8')
+            elif name == 'capture.json':
+                from .capture import CaptureTable
+                self.capture = CaptureTable(json.loads(data), m)
         with np.load(self.root/'anchors.npz',allow_pickle=False) as d:self.paths=d['commands'].copy()
         if self.paths.ndim!=3 or self.paths.shape[0]!=3 or self.paths.shape[2]!=4 or not np.isfinite(self.paths).all():
             raise ValueError('Invalid anchor paths')
@@ -93,10 +102,48 @@ class HugModel:
         if not check(required,profile):raise ValueError('Sim physics differ from the hug model contract')
 
     def _kernel(self, payload, body):
-        code='const INPUT='+json.dumps(payload)+';\n'+(self.root/'kernel.js').read_text()+body
+        code='const INPUT='+json.dumps(payload)+';\n'+self.kernel+body
         try:r=subprocess.run(['node','--max-old-space-size=128'],input=code,text=True,capture_output=True,check=True,timeout=8)
         except FileNotFoundError as exc:raise RuntimeError('Pilot needs Node.js for the bundled exact hug solver') from exc
         return json.loads(r.stdout)
+
+    def entry_clearance_samples(self):
+        """Free disk radii for approach ranking only, in solver millimetres."""
+        # Probe beyond the outermost fan so the disks span several nearby
+        # policies. Distance to any rigid envelope decreases by at most travel.
+        points = self.capture.centers + self.capture.vertices.min(axis=1)
+        left = float(points[:,0].min())
+        y = self.capture.centers[:,1]
+        probes = np.array([[left,v] for v in np.arange(y.min()-30, y.max()+35, 5)])
+        clearance = self._kernel(probes.tolist(), r"""
+console.log(JSON.stringify(INPUT.map(([x,y])=>{
+ const prep=preparationReport({x,y},100);
+ return Math.min(prep.minimum_gap_mm-prep.required_clearance_mm,
+                 ...collisionBodies.map(poly=>diskGap(poly,[-x,y-144.5],50)-1));
+})));
+""")
+        return probes, np.asarray(clearance, float)
+
+    def capture_solution(self, xy, allowance_mm, *, diagnostic=None):
+        row = self.capture.select(xy, allowance_mm)
+        if row is None:
+            if diagnostic is not None:
+                diagnostic['reason'] = 'outside_capture'
+            return None
+        # Test the incoming object against the Home/Extend envelope and rigid
+        # housing. Closing contacts are evaluated at the policy's nominal pose.
+        rejection = self._kernel(dict(xy=list(map(float, xy)), radius=50+float(allowance_mm),
+                                  nominal=row['xy_mm'], q=row['q_deg']), r"""
+const [x,y]=INPUT.xy,[u,v]=INPUT.nominal;
+const p=collisionGeometry(...INPUT.q);
+console.log(JSON.stringify(preparationCollision({x,y},2*INPUT.radius) ? "extend_collision"
+  : selfCollision(p) ? "self_collision" : objectCollision(p,{x:u,y:v},100,-90) ? "object_collision"
+  : collisionBodies.every(poly=>diskGap(poly,[-x,y-144.5],INPUT.radius)>1) ? null : "housing_collision"));
+""")
+        if rejection and diagnostic is not None:
+            diagnostic.update(reason=rejection, rejected_point=row['point'],
+                              capture_margin_mm=row['capture_margin_mm'])
+        return row if rejection is None else None
 
     def solve_many(self,points):
         points=np.asarray(points,float)
@@ -107,15 +154,17 @@ class HugModel:
             seeds=[dict(q4=c['q_deg'][1],kind=c['feature'],branch=c['root']) for c in m['anchors']],
             vertices=[c['q_deg'] for c in m['anchors']]),r'''
 const out=[],D=INPUT.diameter,roll=-90;
+const [a,b,d]=INPUT.vertices,ux=b[0]-a[0],uy=b[1]-a[1],vx=d[0]-a[0],vy=d[1]-a[1];
+const det=ux*vy-uy*vx;
 for(const [x,y] of INPUT.points){let best=null;
  if(x<=0&&y>=0&&Math.hypot(x,y)<=500)for(const seed of INPUT.seeds){
  const h=inverseContactPose(x,y,D,roll,seed);if(!h||h.q3>=0||h.q4>=0)continue;
- const c=h.c,p=collisionGeometry(h.q3,h.q4);
- if(c.mu>INPUT.mu||selfCollision(p)||objectCollision(p,c,D,roll)||preparationReport(c,D).blocked)continue;
- const [a,b,d]=INPUT.vertices,ux=b[0]-a[0],uy=b[1]-a[1],vx=d[0]-a[0],vy=d[1]-a[1];
- const det=ux*vy-uy*vx,px=h.q3-a[0],py=h.q4-a[1];
+ const c=h.c;if(c.mu>INPUT.mu||(best&&c.mu>=best.mu_min))continue;
+ const px=h.q3-a[0],py=h.q4-a[1];
  const wb=(px*vy-py*vx)/det,wc=(ux*py-uy*px)/det;
  if(Math.min(1-wb-wc,wb,wc)<-1e-9)continue;
+ const p=collisionGeometry(h.q3,h.q4);
+ if(selfCollision(p)||objectCollision(p,c,D,roll)||preparationReport(c,D).blocked)continue;
  const row={q_deg:[h.q3,h.q4],xy_mm:[x,y],mu_min:c.mu,feature:c.kind,root:c.branch};
  if(!best||c.mu<best.mu_min)best=row;
  }out.push(best);

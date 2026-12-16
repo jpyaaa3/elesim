@@ -17,7 +17,7 @@ class TrackWatchdogTests(unittest.TestCase):
         need, streak = cap._track_needs_redetect(
             track_ok=10,
             current_scale=0.02,
-            bbox_area=500,
+            bbox_area=2000,
             init_bbox_area=2000,
             last_scale=0.02,
             scale_stale_streak=0,
@@ -34,8 +34,7 @@ class TrackWatchdogTests(unittest.TestCase):
             publish_fn=lambda **_: None,
         )
         streak = 0
-        need = False
-        for _ in range(3):
+        for index in range(1, 4):
             need, streak = cap._track_needs_redetect(
                 track_ok=10,
                 current_scale=0.12,
@@ -44,8 +43,7 @@ class TrackWatchdogTests(unittest.TestCase):
                 last_scale=0.12,
                 scale_stale_streak=streak,
             )
-        self.assertTrue(need)
-        self.assertGreaterEqual(streak, 3)
+            self.assertEqual((need, streak), (index == 3, index))
 
 
 if __name__ == "__main__":

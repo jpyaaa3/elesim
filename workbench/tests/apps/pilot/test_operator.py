@@ -85,6 +85,7 @@ def test_dispatcher_executes_only_allowlisted_operations() -> None:
         {"request_id": "r2", "operation": "service_call", "name": "__getattribute__", "args": [], "kwargs": {}}
     )
     assert rejected["ok"] is False
+    assert "not allowlisted: service_call __getattribute__" in rejected["error"]
 
 
 def test_dispatcher_rejects_new_operator_commands_until_respawn_cleanup_finishes() -> None:
@@ -136,6 +137,7 @@ def test_state_set_is_limited_to_the_protocol_allowlist() -> None:
     )
 
     assert result["ok"] is False
+    assert "not allowlisted: state_set unpublished_internal_value" in result["error"]
     assert not hasattr(state, "unpublished_internal_value")
 
 

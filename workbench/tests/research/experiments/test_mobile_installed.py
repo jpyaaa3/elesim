@@ -118,6 +118,7 @@ def test_initial_home_retry_accepts_guard_details_only_for_transient_errors():
     from workbench.research.experiments.mobile_manipulation.installed_ui import is_transient_initial_home_error
 
     assert is_transient_initial_home_error('Home base moved during execution (translation_mm=2.001)')
+    assert is_transient_initial_home_error('manual arm check needs fresh Go2 body pose')
     assert not is_transient_initial_home_error('manual arm path blocked: floor')
 
 

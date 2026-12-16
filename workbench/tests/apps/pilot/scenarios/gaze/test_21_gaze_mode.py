@@ -16,7 +16,7 @@ class ResolveWalkingGazeModeTests(unittest.TestCase):
 
     def test_pitch_preview_requires_enable(self) -> None:
         cfg = GazeStabilizerConfig(preview_enable=False, walking_gaze_mode="pitch_preview")
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "pitch_preview requires gaze_preview_enable"):
             resolve_walking_gaze_mode(cfg)
 
 

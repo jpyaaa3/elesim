@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+import numpy as np
 
 from elesim_pilot.vision.visual_servoing.grasp_trajectory import GraspWaypoint, build_grasp_trajectory_markers
 
@@ -43,7 +39,11 @@ class TestGraspTrajectoryMarkers(unittest.TestCase):
             object_world=(0.32, 0.0, 0.9),
             waypoints=[],
         )
-        self.assertGreaterEqual(len(markers), 3)
+        by_name = {m["name"]: m for m in markers}
+        segment = by_name["grasp_traj_to_nominal"]
+        np.testing.assert_allclose(segment["pos"], [0.1, 0.0, 0.9])
+        np.testing.assert_allclose(np.add(segment["pos"], segment["dir"]), [0.3, 0.0, 0.9])
+        self.assertTrue({"grasp_traj_start", "grasp_traj_nominal", "grasp_traj_object"} <= by_name.keys())
 
 
 if __name__ == "__main__":

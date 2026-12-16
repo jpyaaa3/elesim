@@ -1,5 +1,6 @@
 """External model package stand-ins, imported through the public factory API."""
 import json
+from pathlib import Path
 
 import numpy as np
 
@@ -57,7 +58,7 @@ class Completion:
     api_version, stage, version = 1, "completion", "test-completion-v1"
 
     def __init__(self, *, options, assets):
-        self.offset = json.loads(open(assets["weights"]).read())["offset_m"] if assets else .2
+        self.offset = json.loads(Path(assets["weights"]).read_text())["offset_m"] if assets else .2
 
     def complete(self, cloud, task):
         return cloud.observed.mean(axis=0, keepdims=True) + [0., 0., self.offset]

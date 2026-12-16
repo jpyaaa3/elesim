@@ -23,7 +23,7 @@ class PreviewMpcLiteTests(unittest.TestCase):
         )
         self.assertTrue(result.ok)
         self.assertAlmostEqual(float(result.preview_term_v), 0.05, places=6)
-        self.assertTrue(np.all(np.isfinite(result.du)))
+        np.testing.assert_allclose(result.du, [-0.1 / 1.01, -0.25 / 1.01, 0.])
 
     def test_solve_non_finite_fails(self) -> None:
         j = np.eye(2, 3, dtype=float)
@@ -38,32 +38,19 @@ class PreviewMpcLiteTests(unittest.TestCase):
             r_s2=0.01,
         )
         self.assertFalse(result.ok)
-        self.assertIn("solve_fail", result.reason)
+        self.assertEqual(result.reason, "solve_fail:FloatingPointError")
+        np.testing.assert_array_equal(result.du, np.zeros(3))
 
     def test_preview_term_sign(self) -> None:
         j = np.eye(2, 3, dtype=float)
-        pos = solve_preview_du(
-            jacobian=j,
-            s=np.zeros(2, dtype=float),
-            preview_term=np.array([0.0, 0.1], dtype=float),
-            q_u=1.0,
-            q_v=1.0,
-            r_roll=0.1,
-            r_s1=0.1,
-            r_s2=0.1,
-        )
-        neg = solve_preview_du(
-            jacobian=j,
-            s=np.zeros(2, dtype=float),
-            preview_term=np.array([0.0, -0.1], dtype=float),
-            q_u=1.0,
-            q_v=1.0,
-            r_roll=0.1,
-            r_s1=0.1,
-            r_s2=0.1,
-        )
-        self.assertTrue(pos.ok and neg.ok)
-        self.assertFalse(np.allclose(pos.du, neg.du))
+        for value in (0.1, -0.1):
+            with self.subTest(preview=value):
+                result = solve_preview_du(
+                    jacobian=j, s=np.zeros(2), preview_term=np.array([0., value]),
+                    q_u=1., q_v=1., r_roll=.1, r_s1=.1, r_s2=.1,
+                )
+                self.assertTrue(result.ok, result.reason)
+                np.testing.assert_allclose(result.du, [0., -value / 1.1, 0.])
 
 
 class PitchLeadEstimatorTests(unittest.TestCase):

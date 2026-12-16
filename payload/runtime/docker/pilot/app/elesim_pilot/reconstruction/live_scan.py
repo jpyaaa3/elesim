@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from elesim_protocol import linear_effective_q_bounds
 
+from elesim_pilot.mobile_manipulation.feedback import StaleFeedback
 from elesim_pilot.arm_trajectory import require_stable_arm_base,arm_base_pose_delta
 from elesim_pilot.robot.arm.iklib.kinematics import base_world_transform_from_context
 from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
@@ -45,7 +46,22 @@ class LiveScan:
         self._release_pending = False
         self._cancel_reason = ''
         self._retain_lease = False
+        self._arm_returning = False
+        self._frozen = False
         self._mobility = None
+        self._completion = None
+
+    def _reuse_completion(self, pipeline):
+        previous, self._completion = self._completion, None
+        if previous is None:
+            return
+        current = pipeline.models["completion"]
+        if (current.provenance == previous.provenance and
+                previous.implementation.can_reuse(current.implementation)):
+            current.implementation.close()
+            pipeline.models["completion"] = previous
+        else:
+            previous.implementation.close()
 
     @property
     def active(self):
@@ -148,7 +164,7 @@ class LiveScan:
     def start(self, target_id='target', max_views=12, *, roi_height_m=None, retain_lease=False,
               tracking_uncertainty=None,finish_drift_bounds=None,finish_when=None,
               on_observation=None, view_policy=None, return_q=None, scene_points=None, mobility=None,
-              general_object=False, minimum_fused_views=1):
+              general_object=False, minimum_fused_views=1, on_fused=None, shared_camera=None):
         if self.active or self.finalizing:
             raise RuntimeError('scan session already active or stopping')
         if self._busy():
@@ -195,6 +211,8 @@ class LiveScan:
             raise RuntimeError('scan requires encoded RGB-D with source identity, calibration and measured q')
         self._generation += 1
         self._retain_lease = bool(retain_lease)
+        self._arm_returning = False
+        self._frozen = False
         self._mobility = mobility
         generation = self._generation
         self._stop.clear()
@@ -235,6 +253,7 @@ class LiveScan:
                 if self.engine_factory is None:
                     pipeline = Pipeline.from_config(self.models_path, mapping=self.connection.mapping,
                                                     general_object=general_object)
+                    self._reuse_completion(pipeline)
                     model = ArmCameraModel(self.model_dir.parents[1]/'arm/default.json', self.hand_eye,
                         base_world_transform=base)
                     arm = ArmSelfCollision(self.model_dir, joint_uncertainty=self._tracking_uncertainty)
@@ -259,10 +278,12 @@ class LiveScan:
                     engine = self.engine_factory(max_views, cancelled)
                 if cancelled():
                     raise PipelineCancelled('scan cancelled')
-                camera = self.camera_factory(topic=stream['endpoint'], timeout_ms=100,
-                    endpoint_id=self.connection.pilot_id+'-scan', dds_settings=self.connection.dds_settings,
-                    expected_source_id=route[0], expected_boot_id=route[1], wire_format=stream['format'])
-                camera.start()
+                camera = shared_camera
+                if camera is None:
+                    camera = self.camera_factory(topic=stream['endpoint'], timeout_ms=100,
+                        endpoint_id=self.connection.pilot_id+'-scan', dds_settings=self.connection.dds_settings,
+                        expected_source_id=route[0], expected_boot_id=route[1], wire_format=stream['format'])
+                    camera.start()
                 last_seq, calibration = -1, None
                 settled_goal, settled_wall = None, None
 
@@ -318,6 +339,13 @@ class LiveScan:
                 run_options=dict(cancelled=cancelled,progress=progress)
                 if self.engine_factory is None:run_options['on_preview'] = preview
                 if finish_when is not None:run_options['finish_when']=finish_when
+                if on_fused is not None:
+                    def fused(points, observation):
+                        on_fused(points, observation)
+                        with self._condition:
+                            if not cancelled():
+                                self._frozen = True
+                    run_options['on_fused'] = fused
                 if on_observation is not None:run_options['on_observation']=on_observation
                 if mobility is not None:
                     def relocate(choice):
@@ -353,10 +381,16 @@ class LiveScan:
                         self._release_pending = True
             finally:
                 try:
-                    if camera is not None:
+                    if camera is not None and camera is not shared_camera:
                         camera.stop()
                 finally:
                     if pipeline is not None:
+                        from .adapointr import AdaPoinTrCompletion
+                        completion = pipeline.models["completion"].implementation
+                        if (not cancelled() and self._phase == 'completed'
+                                and isinstance(completion, AdaPoinTrCompletion)
+                                and completion.can_reuse(completion)):
+                            self._completion = pipeline.models.pop("completion")
                         pipeline.close()
                 with self._condition:
                     self._condition.notify_all()
@@ -405,6 +439,17 @@ class LiveScan:
                 self._capture_finish_reason='base_pose_budget_reached'
                 self._condition.notify_all()
 
+    def handoff_fused_arm(self, job_id, mobility):
+        """Called on the DDS owner thread only after the final fused callback."""
+        with self._condition:
+            if (not self._frozen or not self._retain_lease or self._mobility is not mobility or mobility is None
+                    or self._job_id != job_id or self._arm_returning or not self.active
+                    or self._stop.is_set() or mobility.request is not None or mobility.error
+                    or self._progress.get('accepted_views', 0) < 2):
+                return False
+            self._arm_returning = True
+            return True
+
     def request_cancel(self, reason='operator cancelled'):
         with self._condition:
             if self.active:
@@ -425,7 +470,7 @@ class LiveScan:
             self._motion = None
             self._release_pending = True
             self._condition.notify_all()
-        if self._mobility is not None:
+        if self._mobility is not None and not self._arm_returning:
             try:
                 self._mobility.cancel(reason)
             except Exception as exc:
@@ -434,12 +479,25 @@ class LiveScan:
     def tick(self):
         if self._stop.is_set() and self.active:
             self._stop_on_tick('cancelled', self._cancel_reason or 'scan cancelled')
+        if self.active and self._arm_returning:
+            # Mobile coordinator owns the same retained lease, fresh feedback,
+            # motion and cancellation. The worker now only processes frozen data.
+            if self.clock() - self._started > 600.:
+                self._stop_on_tick('failed', 'scan session exceeded 600 seconds')
+            return
         if self.active:
             try:
                 now = self.clock()
-                feedback, base, status = (self._checked_feedback() if self._mobility is None else
-                                           self._checked_feedback(stationary=False,
-                                               paired_feedback=self._mobility.paired_feedback))
+                try:
+                    feedback, base, status = (self._checked_feedback() if self._mobility is None else
+                                               self._checked_feedback(stationary=False,
+                                                   paired_feedback=self._mobility.paired_feedback))
+                except StaleFeedback:
+                    status = self.simulation_status()
+                    if (self._mobility is None or self.route() != self._route or status is None
+                            or status.epoch != self._epoch or status.paused or not self._mobility.stop_for_feedback()):
+                        raise
+                    return
                 if self.route() != self._route or status.epoch != self._epoch:
                     raise RuntimeError('scan target boot/lease or simulation epoch changed')
                 if self._mobility is not None:
@@ -490,6 +548,9 @@ class LiveScan:
                 self._stop_on_tick('failed', str(exc))
         if self._release_pending:
             self._release_pending = False
+            if self._arm_returning:
+                # Do not clear a pending Home keepalive or cancel.
+                return
             if self._mobility is not None:
                 try:
                     self._mobility.cancel(self._reason or 'scan finished')
@@ -534,3 +595,6 @@ class LiveScan:
             worker.join(timeout=max(0., float(timeout_s)))
             if worker.is_alive():
                 raise TimeoutError('object scan worker has not stopped')
+        if self._completion is not None:
+            self._completion.implementation.close()
+            self._completion = None

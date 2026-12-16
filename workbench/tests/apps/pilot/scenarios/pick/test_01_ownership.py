@@ -23,11 +23,9 @@ def test_acquire_release() -> None:
 def test_reject_conflicting_acquire() -> None:
     gate = ControlOwnership()
     gate.acquire(ControlOwner.AIM)
-    try:
+    with pytest.raises(ControlOwnershipError, match="cannot acquire gaze_track: current owner is aim"):
         gate.acquire(ControlOwner.GAZE_TRACK)
-        raise AssertionError("expected ControlOwnershipError")
-    except ControlOwnershipError:
-        pass
+    assert gate.owner == ControlOwner.AIM
 
 
 def test_heartbeat_timeout() -> None:
@@ -71,7 +69,8 @@ def test_heartbeat_refreshes_only_current_owner() -> None:
     gate.acquire(ControlOwner.AIM)
     now[0] = 0.75
     gate.heartbeat(ControlOwner.AIM)
-    with pytest.raises(ControlOwnershipError):
+    now[0] = 1.25
+    with pytest.raises(ControlOwnershipError, match="heartbeat from look but owner is aim"):
         gate.heartbeat(ControlOwner.LOOK)
     now[0] = 1.5
     assert gate.owner == ControlOwner.AIM

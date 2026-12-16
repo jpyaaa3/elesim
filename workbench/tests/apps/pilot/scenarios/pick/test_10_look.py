@@ -1,62 +1,28 @@
 from __future__ import annotations
 
 import math
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from dataclasses import dataclass
-from typing import Optional
+from types import SimpleNamespace
 
 from elesim_pilot.pick.actions import ControlService
 from elesim_pilot.pick.state import PanelState
 from elesim_pilot.vision.visual_servoing.feasible_ready_pose import resolve_feasible_ready_pose
 
 
-@dataclass
-class _StubIkResult:
-    success: bool
-    q: Optional[np.ndarray]
-    position_error_m: float
-    direction_angle_rad: float = 0.0
-    reason: str = ""
-
-
-def _ok_result(*, q: np.ndarray, dir_deg: float, pos_err: float = 0.001) -> _StubIkResult:
-    return _StubIkResult(
-        success=True,
-        q=np.asarray(q, dtype=float).reshape(4).copy(),
-        position_error_m=float(pos_err),
-        direction_angle_rad=math.radians(float(dir_deg)),
-        reason="position_converged_align_improved",
-    )
-
-
 class TestLookViewPoseResolver(unittest.TestCase):
     def test_look_standoff_moves_to_pregrasp_not_tip(self) -> None:
         obj = (0.5, 0.0, 0.2)
         preferred = (1.0, 0.0, 0.0)
-        tip = np.array([0.1, 0.0, 1.0], dtype=float)
         targets: list[np.ndarray] = []
 
-        def solve_fn(**kwargs) -> _StubIkResult:
-            target = np.asarray(kwargs["target_world"], dtype=float).reshape(3)
-            targets.append(target.copy())
-            if abs(float(target[0]) - 0.20) < 1e-6 and abs(float(target[2]) - 0.2) < 1e-6:
-                return _ok_result(q=np.array([0.1, 0.0, 0.2, 0.3]), dir_deg=2.0)
-            return _StubIkResult(
-                success=False,
-                q=None,
-                position_error_m=1.0,
-                reason="miss",
-            )
+        def solve_fn(**kwargs):
+            targets.append(np.asarray(kwargs["target_world"]).copy())
+            return SimpleNamespace(success=True, q=np.array([0.1, 0., 0.2, 0.3]),
+                                   position_error_m=.001, direction_angle_rad=math.radians(2), reason="ok")
 
         result = resolve_feasible_ready_pose(
             object_world=obj,
@@ -73,12 +39,8 @@ class TestLookViewPoseResolver(unittest.TestCase):
             solve_fn=solve_fn,
         )
         self.assertTrue(result.success)
-        self.assertIsNotNone(result.resolved_target)
-        assert result.resolved_target is not None
-        self.assertAlmostEqual(float(result.resolved_target[0]), 0.20, places=3)
-        self.assertTrue(targets)
-        for target in targets:
-            self.assertFalse(np.allclose(target, tip, atol=1e-3))
+        np.testing.assert_allclose(result.resolved_target, [0.20, 0., 0.2])
+        np.testing.assert_allclose(targets, [[0.20, 0., 0.2]])
 
     def test_start_ready_requires_look_latch(self) -> None:
         svc = ControlService(PanelState())
@@ -109,7 +71,7 @@ class TestLookViewPoseResolver(unittest.TestCase):
         svc = ControlService(PanelState())
         svc.client = MagicMock()
         svc._pick_look_object_world_xyz = (0.5, 0.0, 0.2)
-        svc._pick_look_ready_pose_world_xyz = (0.30, 0.0, 0.2)
+        svc._pick_look_ready_pose_world_xyz = (0.18, 0.0, 0.2)
         svc._pick_look_dir_world = (1.0, 0.0, 0.0)
         with patch.object(svc, "_start_ready_pose_resolve_and_solve") as mock_solve:
             svc.start_ready_pose()
@@ -117,7 +79,7 @@ class TestLookViewPoseResolver(unittest.TestCase):
         kwargs = mock_solve.call_args.kwargs
         self.assertTrue(kwargs["resolve_dir"])
         self.assertEqual(kwargs["label"], "pre-grasp")
-        # Look and Ready now share the same 0.20m standoff.
+        # Recompute from the object instead of repeating the latched Look pose.
         self.assertEqual(kwargs["target_world"], (0.30, 0.0, 0.2))
         self.assertEqual(tuple(float(v) for v in kwargs["preferred_dir"]), (1.0, 0.0, 0.0))
 

@@ -154,7 +154,8 @@
   "command_convention": "linear_m,roll_rad,bend1_per_node_rad,bend2_per_node_rad",
   "files": {
     "anchors.npz": "25e1ae2f6375cf9293096467b3dbfda42fb83e2de54d527f335b4e7012864d38",
-    "kernel.js": "e6712cd27802e75e76c5d850548136ab3ee581d3cd61f985ba3f3c58b80fbcd9"
+    "kernel.js": "e6712cd27802e75e76c5d850548136ab3ee581d3cd61f985ba3f3c58b80fbcd9",
+    "capture.json": "fb3d057dbff1bde753478d4a938c24601de6673646088f83f7f870b19acac9fe"
   },
   "lower": [
     -0.13,

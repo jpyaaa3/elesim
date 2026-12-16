@@ -43,13 +43,14 @@ class StructuredTraceLoggerTests(unittest.TestCase):
 
 
 class TracingContractTests(unittest.TestCase):
-    def tearDown(self) -> None:
-        tracing.shutdown_tracing()
-        tracing._CONFIGURED = False
-        tracing._TRACER = None
-        tracing._PROPAGATE = None
-        tracing._SPAN_KIND = None
-        tracing._SAMPLE_COUNTS.clear()
+    def setUp(self) -> None:
+        isolated = mock.patch.multiple(
+            tracing, _CONFIGURED=False, _TRACER=None, _PROVIDER=None, _LOGGER=None,
+            _PROPAGATE=None, _SPAN_KIND=None, _SAMPLE_COUNTS={},
+        )
+        isolated.start()
+        self.addCleanup(isolated.stop)
+        self.addCleanup(tracing.shutdown_tracing)
 
     def test_disabled_is_noop(self) -> None:
         with mock.patch.dict(os.environ, {}, clear=True):

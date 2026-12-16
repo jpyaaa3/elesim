@@ -7,14 +7,17 @@ simulator, which is the only way these get run at all.
 
 from __future__ import annotations
 
-import sys
+from importlib.util import find_spec
+from types import SimpleNamespace
+
+import numpy as np
 from pathlib import Path
 from typing import Sequence
 
 import pytest
 
 from elesim_pilot.pick.wrap import (
-    WrapActions, WrapGraspConfig, WrapGraspOutcome, WrapGraspRunner,
+    WrapActions, WrapGraspConfig, WrapGraspOutcome, WrapGraspRunner, wrap_summary,
 )
 
 REPOSITORY_ROOT = next(
@@ -23,32 +26,14 @@ REPOSITORY_ROOT = next(
 DEPLOY = REPOSITORY_ROOT / "payload/data/policies/wrap-grasp"
 
 
-@pytest.fixture(autouse=True)
-def _require_export_for_policy_tests(request):
-    policy_tests = {
-        "test_a_step_that_never_settles_stops_the_attempt",
-        "test_a_lift_asked_for_before_the_arm_is_curled_is_held_back",
-        "test_the_gate_admits_the_curl_a_wrap_actually_reaches",
-        "test_a_motor_over_the_load_limit_stops_the_attempt",
-        "test_the_load_limit_can_be_disabled",
-        "test_the_lift_holds_the_grasp_and_only_unwinds_roll",
-        "test_motor_load_opens_the_lift_gate_on_its_own",
-        "test_an_overload_is_not_turned_into_a_lift",
-        "test_contact_inside_the_ramp_ends_the_step_where_it_happened",
-        "test_the_curl_command_is_capped_short_of_the_joint_limit",
-        "test_the_cap_can_be_disabled",
-        "test_a_step_does_not_wait_for_the_arm_to_come_to_rest",
-    }
-    if request.node.name in policy_tests and not (DEPLOY / "policy.pt").is_file():
-        pytest.skip("exported policy is unavailable")
-    if request.node.name in policy_tests:
-        pytest.importorskip("torch")
+def _require_export():
+    if find_spec("torch") is None:
+        pytest.skip("exported Wrap policy requires Torch")
+    assert (DEPLOY / "policy.pt").is_file(), f"missing shipped policy under {DEPLOY}"
 
 
 def _cfg(**kw) -> WrapGraspConfig:
-    pytest.importorskip("torch")
-    if not (DEPLOY / "policy.pt").is_file():
-        pytest.skip("shipped policy.pt is missing")
+    _require_export()
     return WrapGraspConfig(
         policy_path=str(DEPLOY / "policy.pt"),
         manifest_path=str(DEPLOY / "interface.json"),
@@ -56,28 +41,27 @@ def _cfg(**kw) -> WrapGraspConfig:
     )
 
 
-def test_missing_files_say_where_they_were_looked_for(tmp_path):
+def test_missing_files_say_where_they_were_looked_for(tmp_path, monkeypatch):
     """`torch.jit.load` on a missing path raises without naming the search, and
     the pilot's working directory is not obvious from inside a container.
     """
-    import pytest as _pytest
-    from elesim_pilot.pick.wrap import WrapGraspRunner
 
+    monkeypatch.chdir(tmp_path)
     cfg = WrapGraspConfig(
         policy_path="nope/policy.pt", manifest_path="nope/interface.json",
         search_roots=(str(tmp_path),),
     )
-    with _pytest.raises(FileNotFoundError, match="Searched:"):
+    with pytest.raises(FileNotFoundError, match="Searched:") as error:
         WrapGraspRunner(cfg, read_joints=lambda: (0, 0, 0, 0),
                         command_waypoint=lambda w, t: True)
+    assert str(tmp_path / cfg.policy_path) in str(error.value)
 
 
-@pytest.mark.skipif(not (DEPLOY / "policy.pt").is_file(), reason="exported policy is unavailable")
-def test_bare_filenames_under_a_search_root_are_found(tmp_path):
+def test_bare_filenames_under_a_search_root_are_found(tmp_path, monkeypatch):
     """An explicit legacy policy path remains supported."""
     import shutil
-    pytest.importorskip("torch")
-    from elesim_pilot.pick.wrap import WrapGraspRunner
+    monkeypatch.chdir(tmp_path.parent)
+    _require_export()
 
     for name in ("policy.pt", "interface.json"):
         shutil.copy2(DEPLOY / name, tmp_path / name)
@@ -381,10 +365,6 @@ def test_a_step_that_never_settles_stops_the_attempt():
     from a pose the arm was still travelling toward.
     """
 
-    from elesim_pilot.pick.wrap import WrapGraspRunner
-    if not (DEPLOY / "policy.pt").is_file():
-        pytest.skip("exported policy is unavailable")
-
     calls: list[tuple[float, ...]] = []
 
     def command(waypoint, timeout_s):
@@ -392,7 +372,7 @@ def test_a_step_that_never_settles_stops_the_attempt():
         return False                      # never settles
 
     runner = WrapGraspRunner(
-        WrapGraspConfig(search_roots=(str(DEPLOY),)),
+        _cfg(),
         read_joints=lambda: (-0.166, 0.0, 0.0, 0.0),
         command_waypoint=command,
         command_roll=lambda roll: None,
@@ -414,15 +394,11 @@ def test_a_lift_asked_for_before_the_arm_is_curled_is_held_back():
     steps a given checkpoint asks on is not what this test is about.
     """
 
-    from elesim_pilot.pick.wrap import WrapGraspRunner
-    if not (DEPLOY / "policy.pt").is_file():
-        pytest.skip("exported policy is unavailable")
-
     lifted: list[float] = []
     q = [-0.166, 0.0, 0.0, 0.0]            # straight, nowhere near a wrap
 
     runner = WrapGraspRunner(
-        WrapGraspConfig(search_roots=(str(DEPLOY),), max_steps=3),
+        _cfg(max_steps=3),
         read_joints=lambda: tuple(q),
         command_waypoint=lambda waypoint, timeout_s: True,
         command_roll=lambda roll: lifted.append(roll),
@@ -432,18 +408,13 @@ def test_a_lift_asked_for_before_the_arm_is_curled_is_held_back():
     assert lifted == []                     # the roll-back never ran
     assert outcome.lift_requested is False
     assert outcome.lift_requests_held > 0
-    assert "lift requests held" in __import__(
-        "elesim_pilot.pick.wrap", fromlist=["wrap_summary"]
-    ).wrap_summary(outcome)
+    assert "lift requests held" in wrap_summary(outcome)
 
 
 def test_the_gate_admits_the_curl_a_wrap_actually_reaches():
-    from elesim_pilot.pick.wrap import WrapGraspRunner
-    if not (DEPLOY / "policy.pt").is_file():
-        pytest.skip("exported policy is unavailable")
 
     runner = WrapGraspRunner(
-        WrapGraspConfig(search_roots=(str(DEPLOY),)),
+        _cfg(),
         read_joints=lambda: (-0.09, -1.57, -0.24, -0.25),
         command_waypoint=lambda waypoint, timeout_s: True,
         command_roll=lambda roll: None,
@@ -458,133 +429,118 @@ def test_the_gate_admits_the_curl_a_wrap_actually_reaches():
     assert runner._wrap_gate((-0.17, 0.0, -0.59, 0.59)) is False
 
 
-@pytest.mark.parametrize("roll", [-0.6, 0.6])
-def test_default_roll_preserves_policy_observation_waypoint_and_lift(monkeypatch, roll):
-    """Exercise the adapter callbacks: wrap must share IK/Robot's Roll sense."""
-    from types import SimpleNamespace
+def _adapter(monkeypatch, cfg, *, settled=True):
+    """Capture the real operator callbacks at the policy boundary."""
     from elesim_pilot.pick import wrap
 
-    sent = []
-    cfg = WrapGraspConfig(approach_substeps=1)
-    assert cfg.roll_sign == 1.0
-    measured_q = (-0.1, roll, -0.2, 0.2)
-    state = SimpleNamespace(set_q=lambda *q: sent.append(q))
-    service = SimpleNamespace(
-        state=state,
-        wrap_grasp_config=lambda: cfg,
-        current_host_state=lambda: SimpleNamespace(q=SimpleNamespace(
-            linear_m=measured_q[0], roll_rad=roll,
-            theta1_rad=measured_q[2], theta2_rad=measured_q[3],
-        )),
-        _clamp_q=lambda q: q,
-        send_current_target=lambda **kw: None,
-        _wait_until_q_settled=lambda *a, **kw: (None, True),
+    host = SimpleNamespace(
+        q=SimpleNamespace(linear_m=-.1, roll_rad=.6, theta1_rad=-.2, theta2_rad=.2),
+        motor_currents_ma={},
     )
+    sent, waits, callbacks = [], [], {}
+    state = SimpleNamespace(linear=0., roll=0., theta1=0., theta2=0.)
+    state.set_q = lambda *q: setattr(state, "target", q)
 
-    class ProbeRunner:
-        def __init__(self, config, **callbacks):
-            self.callbacks = callbacks
+    def send(*, source):
+        assert source == "wrap_policy"
+        sent.append(state.target)
 
-        def run(self):
-            callbacks = self.callbacks
-            assert tuple(callbacks["read_joints"]()) == measured_q
-            target = (-0.1, roll / 2, -0.2, 0.2)
-            assert callbacks["command_waypoint"](target, 1.0)
-            assert sent[-1] == target
-            callbacks["command_roll"](roll / 4)
-            assert sent[-1] == (target[0], roll / 4, target[2], target[3])
-            return WrapGraspOutcome()
+    def settle(q, **options):
+        waits.append((len(sent), tuple(q), options))
+        return host, settled
 
-    monkeypatch.setattr(wrap, "WrapGraspRunner", ProbeRunner)
-    service._wrap_cancelled = lambda: False
+    def capture(config, **actions):
+        assert config is cfg
+        callbacks.update(actions)
+        return SimpleNamespace(run=WrapGraspOutcome)
+
+    monkeypatch.setattr(wrap, "WrapGraspRunner", capture)
+    monkeypatch.setattr(wrap, "time", SimpleNamespace(sleep=lambda _: None))
+    service = SimpleNamespace(
+        state=state, wrap_grasp_config=lambda: cfg, current_host_state=lambda: host,
+        _clamp_q=lambda q: q, send_current_target=send, _wait_until_q_settled=settle,
+        _wrap_cancelled=lambda: False,
+    )
     WrapActions._wrap_grasp_attempt(service)
+    return SimpleNamespace(**callbacks, sent=sent, waits=waits, host=host)
 
 
-def test_the_adapter_applies_the_sign_to_read_command_and_lift():
-    """Guard the three places, so one of them cannot be forgotten."""
-    import inspect
-
-    from elesim_pilot.pick import wrap
-
-    src = inspect.getsource(wrap.WrapActions._wrap_grasp_attempt)
-    assert src.count("roll_sign") >= 4       # binding + read + command + lift
-    assert "raw[1] * roll_sign" in src
-    assert "target[1] *= roll_sign" in src
-    assert "float(roll) * roll_sign" in src
-
-
-def test_a_waypoint_is_walked_as_a_ramp_not_a_step():
-    """Commanding the whole waypoint at once is an impulse.
-
-    The training env interpolates over the first `move_fraction` of the macro
-    step; against an object a step input shoves before it closes.  The adapter
-    has to walk intermediate targets and only judge settling at the end.
-    """
-    import inspect
-
-    from elesim_pilot.pick.wrap import WrapGraspConfig, WrapActions
-
-    cfg = WrapGraspConfig()
-    assert cfg.approach_substeps == 12        # halved off the env's 40 x 0.6
-    assert cfg.approach_substep_s > 0.0
-
-    src = inspect.getsource(WrapActions._wrap_grasp_attempt)
-    # the ramp, then one settle check -- not a settle check per intermediate
-    assert "approach_substeps" in src
-    assert "start + (q_cmd - start)" in src
-    assert src.count("_wait_until_q_settled") == 1
+@pytest.mark.parametrize("sign", [1., -1.])
+@pytest.mark.parametrize("roll", [-.6, .6])
+def test_roll_convention_covers_measured_pose_waypoint_and_lift(monkeypatch, sign, roll):
+    assert WrapGraspConfig().roll_sign == 1.
+    arm = _adapter(monkeypatch, WrapGraspConfig(roll_sign=sign, approach_substeps=1))
+    arm.host.q.roll_rad = roll
+    assert arm.read_joints() == (-.1, sign * roll, -.2, .2)
+    assert arm.command_waypoint((-.08, roll / 2, -.3, .1), 1.)
+    arm.host.q.linear_m = -.09
+    assert arm.read_joints() == (-.09, sign * roll, -.2, .2)
+    arm.command_roll(roll / 4)
+    assert arm.sent == [(-.08, sign * roll / 2, -.3, .1), (-.08, sign * roll / 4, -.3, .1)]
+    assert len(arm.waits) == 1
 
 
-def test_the_ramp_starts_where_the_previous_one_ended():
-    """A ramp from a stale origin re-traverses ground the arm already covered."""
-    import inspect
-
-    from elesim_pilot.pick.wrap import WrapActions
-
-    src = inspect.getsource(WrapActions._wrap_grasp_attempt)
-    assert "held[0] = q_cmd" in src
-    assert "start = held[0]" in src
+@pytest.mark.parametrize("settled", [True, False])
+def test_each_ramp_continues_from_last_target_and_settles_only_at_end(monkeypatch, settled):
+    cfg = WrapGraspConfig(roll_sign=-1.)
+    assert cfg.approach_substeps == 12 and cfg.approach_substep_s > 0.
+    assert cfg.settle_consecutive == 1
+    assert cfg.settle_linear_tol_m > .002 and cfg.settle_angle_tol_rad > .0349
+    arm = _adapter(monkeypatch, cfg, settled=settled)
+    start = (-.1, .6, -.2, .2)
+    first = (-.08, .3, -.3, .1)
+    second = (-.06, .1, -.4, -.1)
+    assert arm.command_waypoint(first, 1.) is settled
+    target = (-.08, -.3, -.3, .1)
+    np.testing.assert_allclose(arm.sent, np.linspace(start, target, 13)[1:], atol=1e-12)
+    options = dict(timeout_s=1., linear_tol_m=cfg.settle_linear_tol_m,
+                   angle_tol_rad=cfg.settle_angle_tol_rad, consecutive=1)
+    assert arm.waits == [(12, target, options)]
+    if settled:
+        assert arm.command_waypoint(second, 1.)
+        final = (-.06, -.1, -.4, -.1)
+        np.testing.assert_allclose(arm.sent[12:], np.linspace(target, final, 13)[1:], atol=1e-12)
+        assert arm.waits == [(12, target, options), (24, final, options)]
 
 
 def test_a_motor_over_the_load_limit_stops_the_attempt():
     """Stop before the robot's own latch does.
 
     The robot cuts arm torque at 2500 mA and needs a restart to clear, since
-    nothing sends it `clear_fault`.  Stopping at 1500 leaves the arm holding
+    nothing sends it `clear_fault`.  Stopping above 2400 leaves the arm holding
     position and names the motor.
     """
 
-    from elesim_pilot.pick.wrap import WrapGraspRunner, wrap_summary
-
     runner = WrapGraspRunner(
-        WrapGraspConfig(search_roots=(str(DEPLOY),)),
+        _cfg(),
         read_joints=lambda: (-0.166, 0.0, 0.0, 0.0),
         command_waypoint=lambda waypoint, timeout_s: True,
         command_roll=lambda roll: None,
-        overloaded=lambda: {"1": -1820},
+        overloaded=lambda: {"1": -2450},
     )
     outcome = runner.run()
 
     assert outcome.reason == "load limit"
     assert outcome.steps == 0                 # refused before commanding a move
-    assert outcome.overload_ma == {"1": -1820}
-    assert "1820" in wrap_summary(outcome)
+    assert outcome.overload_ma == {"1": -2450}
+    assert "2450" in wrap_summary(outcome)
 
 
-def test_the_load_limit_can_be_disabled():
-    from elesim_pilot.pick.wrap import WrapGraspRunner
+def test_the_load_limit_can_be_disabled(monkeypatch):
+    arm = _adapter(monkeypatch, WrapGraspConfig(abort_current_ma=0.))
+    arm.host.motor_currents_ma = {1: -2496}
+    assert arm.overloaded() == {}
+    assert arm.command_waypoint((-.08, .3, -.3, .1), 1.)
+    assert len(arm.waits) == 1
 
-    calls: list[int] = []
-    runner = WrapGraspRunner(
-        WrapGraspConfig(search_roots=(str(DEPLOY),), abort_current_ma=0.0,
-                        max_steps=1),
-        read_joints=lambda: (-0.166, 0.0, 0.0, 0.0),
-        command_waypoint=lambda waypoint, timeout_s: (calls.append(1), True)[1],
-        command_roll=lambda roll: None,
-        overloaded=lambda: {},
-    )
-    runner.run()
-    assert calls == [1]
+
+def test_runner_advances_one_step_with_load_limit_disabled():
+    arm = _Arm()
+    outcome = WrapGraspRunner(
+        _cfg(abort_current_ma=0., max_steps=1), read_joints=arm.read,
+        command_waypoint=arm.command, overloaded=lambda: {},
+    ).run()
+    assert outcome.steps == len(arm.commanded) == 1
 
 
 def test_the_lift_holds_the_grasp_and_only_unwinds_roll():
@@ -595,13 +551,11 @@ def test_the_lift_holds_the_grasp_and_only_unwinds_roll():
     the arm back to Home while ramping roll, dropping what it had wrapped.
     """
 
-    from elesim_pilot.pick.wrap import WrapGraspRunner, WrapGraspOutcome
-
     WRAPPED = (-0.140, -1.360, -0.230, -0.628)
     sent: list[tuple[float, ...]] = []
 
     runner = WrapGraspRunner(
-        WrapGraspConfig(search_roots=(str(DEPLOY),)),
+        _cfg(),
         read_joints=lambda: WRAPPED,
         command_waypoint=lambda waypoint, timeout_s: True,
         command_roll=lambda roll: sent.append((roll,)),
@@ -613,47 +567,12 @@ def test_the_lift_holds_the_grasp_and_only_unwinds_roll():
     assert sent[-1][0] == pytest.approx(0.0, abs=1e-6)         # roll came home
 
 
-def test_the_adapter_bases_the_roll_ramp_on_the_last_commanded_waypoint():
-    import inspect
-
-    from elesim_pilot.pick import wrap
-
-    src = inspect.getsource(wrap.WrapActions._wrap_grasp_attempt)
-    body = src.split("def command_roll")[1].split("runner = WrapGraspRunner")[0]
-    assert "base = held[0]" in body
-    # the Home-valued attribute the ramp used to start from is gone entirely
-    assert "policy_waypoint" not in src.replace(
-        "a `policy_waypoint` attribute", ""
-    )
-
-
-def test_the_adapter_reads_the_arm_and_not_its_own_last_command():
-    """The policy must plan from where the arm is, not from what it asked for.
-
-    `host_state` is only ever a parameter name on the service; reading it as an
-    attribute silently yielded None, so both the joint estimate and the motor
-    currents fell back -- the estimate to the commanded pose, and the currents
-    to an empty dict, which left the load guard inert through every attempt.
-    """
-    import inspect
-
-    from elesim_pilot.pick import wrap
-
-    src = inspect.getsource(wrap.WrapActions._wrap_grasp_attempt)
-    assert 'getattr(self, "host_state"' not in src
-    assert src.count("self.current_host_state()") >= 2   # joints and currents
-    # the measured pose uses SimQ's field names, not the panel state's
-    assert "q.linear_m" in src and "q.theta2_rad" in src
-
-
 def test_motor_load_opens_the_lift_gate_on_its_own():
     """Load is the closest thing this arm has to the contact sensing training used."""
 
-    from elesim_pilot.pick.wrap import WrapGraspRunner
-
     lifted: list[float] = []
     runner = WrapGraspRunner(
-        WrapGraspConfig(search_roots=(str(DEPLOY),)),
+        _cfg(),
         read_joints=lambda: (-0.166, 0.0, 0.0, 0.0),   # nowhere near curled
         command_waypoint=lambda waypoint, timeout_s: True,
         command_roll=lambda roll: lifted.append(roll),
@@ -686,94 +605,64 @@ def test_only_the_bend_motors_count_as_a_grasp():
     assert "2" not in cfg.grasp_current_motor_ids   # roll
 
 
-def test_contact_inside_the_ramp_ends_the_step_where_it_happened():
-    """Load is sampled between intermediate targets, not only between steps.
-
-    Motor 4 went 422 -> 2496 mA within one step on the bench, so a check that
-    only runs at the step boundary sees neither threshold in time: the grasp
-    reading is missed and the abort lands after the robot has already latched.
-    """
-    import inspect
-
+@pytest.mark.parametrize("motor,ma,grasp,overload", [
+    (4, -1500, True, {}), (3, 2400, True, {}), (4, 2496, True, {"4": 2496}),
+    (1, -2496, False, {"1": -2496}), (2, 1500, False, {}), (3, 1499, False, {}),
+], ids=["bend-contact", "abort-boundary", "bend-overload", "linear-overload",
+        "roll-only", "below-contact"])
+def test_contact_inside_the_ramp_ends_the_step_where_it_happened(monkeypatch, motor, ma, grasp, overload):
+    arm = _adapter(monkeypatch, WrapGraspConfig(approach_substeps=4))
     from elesim_pilot.pick import wrap
-
-    src = inspect.getsource(wrap.WrapActions._wrap_grasp_attempt)
-    ramp = src.split("steps = max(1, int(cfg.approach_substeps))")[1]
-    ramp = ramp.split("def command_roll")[0]
-    assert "loaded() or overloaded()" in ramp
-    # stopping on contact is not a failure to reach -- the attempt continues
-    assert "reached_target = False" in ramp
+    assert arm.currents() == {}
+    def contact(_):
+        arm.host.motor_currents_ma = {motor: ma}
+    monkeypatch.setattr(wrap.time, "sleep", contact)
+    assert arm.command_waypoint((-.06, .2, -.4, -.2), 1.)
+    assert arm.currents() == {str(motor): ma}
+    assert arm.loaded() is grasp
+    assert arm.overloaded() == overload
+    if grasp or overload:
+        assert not arm.waits, f"motor {motor} at {ma} mA must stop after first target, sent={arm.sent}"
+        np.testing.assert_allclose(arm.sent, [[-.09, .5, -.25, .1]])
+        if not overload:
+            arm.command_roll(.25)
+            np.testing.assert_allclose(arm.sent[-1], [-.09, .25, -.25, .1])
+    else:
+        assert len(arm.sent) == 4 and len(arm.waits) == 1
 
 
 def test_an_overload_is_not_turned_into_a_lift():
     """Past the abort threshold the attempt stops, even though 1500 also passed."""
 
-    from elesim_pilot.pick.wrap import WrapGraspRunner
-
+    readings = iter([{}, {"4": 2496}])
     lifted: list[float] = []
     runner = WrapGraspRunner(
-        WrapGraspConfig(search_roots=(str(DEPLOY),)),
+        _cfg(),
         read_joints=lambda: (-0.146, -1.43, -0.21, -0.50),
         command_waypoint=lambda waypoint, timeout_s: True,
         command_roll=lambda roll: lifted.append(roll),
         sleep=lambda seconds: None,
         loaded=lambda: True,                 # would open the gate on its own
-        overloaded=lambda: {"4": 2496},      # but this outranks it
+        overloaded=lambda: next(readings),      # but this outranks it
     )
-    outcome = runner.run()
+    outcome = _force_lift(runner).run()
 
-    assert outcome.reason == "load limit"
-    assert lifted == []
-
-
-def test_the_curl_command_is_capped_short_of_the_joint_limit():
-    """Commanding past where the arm reaches turns the motor into a press.
-
-    theta2 was commanded to the -0.6283 joint limit while the object stopped it
-    near -0.52; the motor then pushed against that stop at 2238 mA rising to
-    2755, against the robot's own 2500 latch.  The cap keeps the load in a range
-    this side can still react to -- its telemetry is 10 Hz against the robot's
-    20 Hz monitor.
-    """
-    import inspect
-
-    from elesim_pilot.pick import wrap
-
-    cfg = WrapGraspConfig()
-    assert cfg.theta_command_max_rad is not None
-    assert 0.0 < cfg.theta_command_max_rad < 0.6283      # inside the joint limit
-
-    src = inspect.getsource(wrap.WrapActions._wrap_grasp_attempt)
-    body = src.split("def command(waypoint")[1].split("def command_roll")[0]
-    assert "theta_command_max_rad" in body
-    assert "for i in (2, 3):" in body                    # both curl joints
-    assert "target[1]" not in body.split("cap =")[1].split("q_cmd")[0]  # not roll
+    assert outcome.steps == 1 and outcome.reason == "load limit"
+    assert not outcome.lift_requested and lifted == []
 
 
-def test_the_cap_can_be_disabled():
-    cfg = WrapGraspConfig(theta_command_max_rad=None)
-    assert cfg.theta_command_max_rad is None
-
-
-def test_a_step_does_not_wait_for_the_arm_to_come_to_rest():
-    """The settle gate must bound the step, not stop the arm at every waypoint.
-
-    Its default is 2 mm / 2 deg held for three consecutive samples, which the
-    arm only satisfies once it has stopped -- so the approach read as
-    go-stop-go-stop.  Training had no such gate: a fixed 0.4 s macro step, and
-    the next one started from wherever the arm had reached.
-    """
-    import inspect
-
-    from elesim_pilot.pick import wrap
-
-    cfg = WrapGraspConfig()
-    assert cfg.settle_consecutive == 1                  # not a rest condition
-    assert cfg.settle_linear_tol_m > 2e-3               # looser than the default
-    assert cfg.settle_angle_tol_rad > 0.0349            # looser than 2 deg
-
-    src = inspect.getsource(wrap.WrapActions._wrap_grasp_attempt)
-    assert "consecutive=max(1, int(cfg.settle_consecutive))" in src
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("direction", [1., -1.])
+def test_curl_cap_applies_only_to_bend_joints(monkeypatch, enabled, direction):
+    cfg = WrapGraspConfig() if enabled else WrapGraspConfig(theta_command_max_rad=None)
+    if enabled:
+        assert 0. < cfg.theta_command_max_rad < .6283
+    else:
+        assert cfg.theta_command_max_rad is None
+    arm = _adapter(monkeypatch, cfg)
+    assert arm.command_waypoint((-.11, -.95, direction*.6283, -direction*.6283), 1.)
+    bound = cfg.theta_command_max_rad if enabled else .6283
+    assert arm.sent[-1] == (-.11, -.95, direction*bound, -direction*bound)
 
 
 def test_the_config_block_can_move_the_object():

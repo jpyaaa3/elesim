@@ -1,4 +1,6 @@
+import importlib.metadata
 import importlib.util
+import subprocess
 import json
 import shutil
 import sys
@@ -17,11 +19,28 @@ from elesim_pilot.robot.arm.curobo import CuRoboError, CuRoboPlanner, _world_wit
 ROOT = Path(__file__).resolve().parents[6]
 
 
+def require_torch():
+    if importlib.util.find_spec("torch") is None:
+        pytest.skip("cuRobo tensor checks require torch")
+    import torch
+    return torch
+
+
 def test_pilot_import_does_not_require_cuda():
-    # cuRobo is optional even on a machine where the package is not installed.
-    if importlib.util.find_spec("curobo") is None:
-        with pytest.raises(CuRoboError, match="documented Jetson"):
-            CuRoboPlanner(ROOT / "payload/data/models/planning/zed-mini", world={})
+    subprocess.run([sys.executable, "-c",
+        "import sys; sys.modules.update(curobo=None, torch=None); "
+        "from elesim_pilot.robot.arm.curobo import CuRoboPlanner"
+    ], check=True, timeout=15)
+
+
+def test_missing_curobo_distribution_fails_before_cuda(monkeypatch):
+    def unavailable(name):
+        assert name == "nvidia-curobo"
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", unavailable)
+    with pytest.raises(CuRoboError, match="documented Jetson"):
+        CuRoboPlanner(ROOT / "payload/data/models/planning/zed-mini", world={})
 
 
 def test_changed_artifact_is_rejected_before_loading_cuda(tmp_path):
@@ -59,7 +78,7 @@ def test_selected_backend_converts_moving_base_and_checks_result(monkeypatch):
     result = solver.solve_ik(target_world=target, context=context, current_seed=expected_q)
     assert result.success
     assert result.q == pytest.approx(expected_q)
-    assert len(validated) == 1
+    np.testing.assert_allclose(validated, [expected_q])
 
 
 def test_orientation_refinement_cannot_bypass_collision_check(monkeypatch):
@@ -99,7 +118,7 @@ def test_backend_paths_are_config_relative_and_custom_limits_require_rebuild(tmp
 
 
 def test_static_path_checks_do_not_integrate_poses_as_control_actions(monkeypatch):
-    torch = pytest.importorskip("torch")
+    torch = require_torch()
     module = ModuleType("curobo.types.state")
 
     class JointState:
@@ -158,7 +177,7 @@ def test_target_sphere_world_is_per_request_and_keeps_static_world_unchanged():
 
 
 def test_target_sphere_clearance_accounts_for_robot_sphere_radius():
-    torch = pytest.importorskip("torch")
+    torch = require_torch()
     planner = CuRoboPlanner.__new__(CuRoboPlanner)
     planner.tensor_args = SimpleNamespace(
         to_device=lambda value: torch.as_tensor(value, dtype=torch.float32))
@@ -217,13 +236,14 @@ def test_object_goal_rejects_standoff_in_ik_or_trajectory_endpoint(bad_ik):
     planner.validate_configuration = lambda *args, **kwargs: None
     planner.solve_position = lambda *_args, **_kwargs: [.17 if bad_ik else .2, 0., 0., 0.]
     planner.plan_joint = lambda *_args, **_kwargs: SimpleNamespace(positions=[[.17, 0., 0., 0.]])
-    with pytest.raises(CuRoboError, match="(does not reach|between the claws)"):
+    reason = "planned grasp centre does not reach" if bad_ik else "trajectory endpoint does not place"
+    with pytest.raises(CuRoboError, match=reason):
         planner.plan_to_target([0., 0., 0., 0.], [.2, 0., 0.])
 
 
 @pytest.mark.parametrize("solver_fails", [False, True])
 def test_position_ik_includes_target_obstacle_and_restores_world(monkeypatch, solver_fails):
-    torch = pytest.importorskip("torch")
+    torch = require_torch()
     class World(dict):
         def get_collision_check_world(self):
             return self
@@ -270,7 +290,7 @@ def test_position_ik_includes_target_obstacle_and_restores_world(monkeypatch, so
 
 
 def test_planned_path_checked_in_device_order_and_returned_in_public_order():
-    torch = pytest.importorskip("torch")
+    torch = require_torch()
     planner = CuRoboPlanner.__new__(CuRoboPlanner)
     planner.joint_names = ['linear', 'roll', 'bend1', 'bend2']
     planner.bounds = np.array([[-.142, 0.], [-1., 1.], [-.6, .6], [-.6, .6]])

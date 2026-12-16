@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 
 import pytest
 
@@ -79,7 +80,11 @@ def test_solver_rejects_absent_attached_and_oversized_objects() -> None:
     empty = SimulationStatusPayload(0, False, 1.0, True, 0.0)
     with pytest.raises(MockHugError, match="no spawned"):
         solve_mock_hug(empty, current_q=SimQ(0, 0, 0, 0), mapping=SimMappingConfig())
-    with pytest.raises(MockHugError, match="no feasible|fixed 0.25"):
+    spawned = status()
+    attached = replace(spawned.mock_object, state="attached", attached=True, solution_id="held")
+    with pytest.raises(MockHugError, match="already attached"):
+        solve_mock_hug(replace(spawned, mock_object=attached), current_q=SimQ(0, 0, 0, 0), mapping=SimMappingConfig())
+    with pytest.raises(MockHugError, match="no feasible section"):
         solve_mock_hug(
             status(x_size=0.3, z_size=0.3),
             current_q=SimQ(0, 0, 0, 0),
@@ -113,18 +118,23 @@ def test_coordinator_stops_before_sending_again_when_lifecycle_revision_changes(
         period_s=0.01,
     )
     solution = coordinator.compute()
-    coordinator.execute(str(solution["solution_id"]))
-    assert first_sent.wait(timeout=1.0)
-    assert coordinator._thread is not None
-    coordinator._thread.join(timeout=1.0)
-    coordinator.close()
+    try:
+        coordinator.execute(str(solution["solution_id"]))
+        assert first_sent.wait(timeout=1.0), coordinator._error
+        assert coordinator._thread is not None
+        coordinator._thread.join(timeout=1.0)
+        assert not coordinator._thread.is_alive()
+    finally:
+        coordinator.close()
 
-    assert not coordinator._thread.is_alive()
     assert len(sent) == 1
     assert "changed" in coordinator._error
 
 
-def test_coordinator_fences_every_waypoint_to_exact_target_boot_and_lease(fixed_contact_solution) -> None:
+@pytest.mark.parametrize("index, replacement", [(0, "sim-b"), (1, "boot-b"), (2, "lease-b")])
+def test_coordinator_fences_every_waypoint_to_exact_target_boot_and_lease(
+    fixed_contact_solution, index, replacement,
+) -> None:
     latest = [status()]
     context = [["sim-a", "boot-a", "lease-a"]]
     sent: list[object] = []
@@ -132,8 +142,8 @@ def test_coordinator_fences_every_waypoint_to_exact_target_boot_and_lease(fixed_
 
     class Client:
         def send_mock_hug_target(self, *, q, solution, execution_context=None) -> None:
-            sent.append(q)
-            context[0][2] = "lease-b"
+            sent.append(execution_context)
+            context[0][index] = replacement
             first_sent.set()
 
     coordinator = MockHugCoordinator(
@@ -145,11 +155,14 @@ def test_coordinator_fences_every_waypoint_to_exact_target_boot_and_lease(fixed_
         execution_context=lambda: tuple(context[0]),
     )
     solution = coordinator.compute()
-    coordinator.execute(str(solution["solution_id"]))
-    assert first_sent.wait(timeout=1.0)
-    assert coordinator._thread is not None
-    coordinator._thread.join(timeout=1.0)
-    coordinator.close()
+    try:
+        coordinator.execute(str(solution["solution_id"]))
+        assert first_sent.wait(timeout=1.0), coordinator._error
+        assert coordinator._thread is not None
+        coordinator._thread.join(timeout=1.0)
+        assert not coordinator._thread.is_alive()
+    finally:
+        coordinator.close()
 
-    assert len(sent) == 1
-    assert "lease changed" in coordinator._error
+    assert sent == [("sim-a", "boot-a", "lease-a")]
+    assert "target boot or motion lease changed" in coordinator._error

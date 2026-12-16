@@ -52,6 +52,17 @@ def test_input_sampling_and_axis_inverse_preserve_metric_world_coordinates(norma
     before = observed.copy()
     prepared, center, scale = prepare(observed, normalization=normalization,
         radius=radius, axis_order='world-z-up', seed=0)
+    if normalization == 'native':
+        np.testing.assert_array_equal(center, np.zeros(3))
+    else:
+        np.testing.assert_allclose(center, observed.mean(axis=0))
+    if normalization == 'observed-radius':
+        assert np.linalg.norm(prepared, axis=1).max() == pytest.approx(radius)
+    else:
+        assert scale == 1.
+    # A symmetric axis swap in prepare and restore would also pass a round trip.
+    np.testing.assert_allclose(prepared.min(axis=0),
+        ((observed.min(axis=0) - center) / scale)[[0, 2, 1]], atol=1e-7)
     restored = restore(prepared, center, scale, axis_order='world-z-up', expected_points=2048)
     np.testing.assert_allclose(restored.mean(axis=0), observed.mean(axis=0), atol=.004)
     from scipy.spatial import cKDTree
@@ -84,10 +95,23 @@ def test_cancelled_native_inference_stops_the_owned_process(tmp_path, monkeypatc
     monkeypatch.setattr(backend, 'worker_main', _blocked_inference_fixture)
     model = AdaPoinTrCompletion(options={}, assets=assets(tmp_path))
     began = time.monotonic()
-    with pytest.raises(PipelineCancelled):
-        model.complete(cloud(), Task('scene', 'target'), cancelled=lambda: model._metadata['loaded'])
-    assert model._process is None and model._pipe is None
-    assert not model.diagnostics()['applied'] and time.monotonic()-began < 8.
+    workers = []
+
+    def cancel_after_start():
+        if not model.diagnostics()['loaded']:
+            return False
+        workers.append(model._process)
+        return True
+
+    try:
+        with pytest.raises(PipelineCancelled, match="AdaPoinTr completion cancelled"):
+            model.complete(cloud(), Task('scene', 'target'), cancelled=cancel_after_start)
+        assert workers and not workers[0].is_alive()
+        assert model._process is None and model._pipe is None
+        assert not model.diagnostics()['applied']
+        assert time.monotonic() - began < 8.
+    finally:
+        model.close()
 
 
 def test_source_asset_rejects_traversal_and_never_reuses_mutable_source(tmp_path):

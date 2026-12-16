@@ -1,16 +1,9 @@
 from __future__ import annotations
 
 import math
-import sys
 import unittest
-from pathlib import Path
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.pick import ControlService, PanelState
-from elesim_pilot.config import PerceptionConfig
 from elesim_pilot.pick.state import HostState
 from elesim_protocol import SimQ
 
@@ -60,6 +53,16 @@ class MobilePickPipelineTests(unittest.TestCase):
         )
         self.assertTrue(ready)
         self.assertAlmostEqual(float(dist or 0.0), 0.3, places=6)
+
+    def test_missing_base_pose_cannot_handoff_even_after_timeout(self) -> None:
+        svc = ControlService(PanelState(), client=None)
+        host = _host(base_pos=None)
+        target = (0.1, 0.0, 0.1)
+        self.assertEqual(svc._mobile_pick_handoff_ready(host, target, handoff_distance_m=0.55), (False, None))
+        self.assertEqual(
+            svc._mobile_pick_timeout_handoff_ready(host, target, handoff_distance_m=0.55, timeout_slack_m=0.2),
+            (False, None),
+        )
 
     def test_timeout_soft_handoff_accepts_near_distance(self) -> None:
         svc = ControlService(PanelState(), client=None)

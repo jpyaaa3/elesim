@@ -14,6 +14,7 @@ from elesim_pilot.core.trajectory import (
 class QuinticTrajectoryTests(unittest.TestCase):
     def test_quintic_scale_endpoints(self) -> None:
         self.assertAlmostEqual(quintic_scale(0.0), 0.0)
+        self.assertAlmostEqual(quintic_scale(0.25), 0.103515625)
         self.assertAlmostEqual(quintic_scale(1.0), 1.0)
         self.assertAlmostEqual(quintic_scale(-1.0), 0.0)
         self.assertAlmostEqual(quintic_scale(2.0), 1.0)
@@ -36,8 +37,7 @@ class QuinticTrajectoryTests(unittest.TestCase):
         runner.start(q_start=q0, q_goal=q1, now_s=10.0)
         mid = runner.step(now_s=10.5)
         self.assertFalse(mid.done)
-        self.assertGreater(mid.q_cmd.linear_m, 0.0)
-        self.assertLess(mid.q_cmd.linear_m, 1.0)
+        self.assertEqual(mid.q_cmd, proto.SimQ(0.5, 0.25, 0.1, -0.1))
         end = runner.step(now_s=11.1)
         self.assertTrue(end.done)
         self.assertAlmostEqual(end.q_cmd.linear_m, 1.0)

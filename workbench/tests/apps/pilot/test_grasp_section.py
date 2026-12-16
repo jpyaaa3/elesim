@@ -38,7 +38,10 @@ def test_sections_pass_through_volume_center_and_choose_narrow_supported_jaws():
     pinch=sections['candidates']['pinch']
     assert pinch['jaw_span_m']==pytest.approx(.06)
     assert pinch['observed_contacts']==2
-    for mode,section in grasp_section_preview(sections)['candidates'].items():
+    preview = grasp_section_preview(sections)['candidates']
+    assert set(preview) == {'pinch', 'embrace'}
+    for mode, section in preview.items():
+        assert 'contour_plane_m' not in section, mode
         contour=np.asarray(section['outline_world_m'])
         np.testing.assert_allclose((contour-expected)@section['normal_world'],0.,atol=1e-5)
         assert 3<=len(contour)<=48

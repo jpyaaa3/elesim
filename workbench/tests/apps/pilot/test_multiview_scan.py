@@ -42,6 +42,7 @@ def test_view_candidates_respect_operating_cap_and_a_locked_joint():
     bounds = np.array([[-.10, -.05], [0., 0.], [-.2, .2], [-.2, .2]])
     planner = ViewPlanner(model, collision_checker=ArmSelfCollision(root/'models/planning/zed-mini'),
         candidates=100, operating_bounds=bounds)
+    assert planner.q.shape == (100, 4)
     assert np.all(planner.q >= bounds[:, 0]) and np.all(planner.q <= bounds[:, 1])
     assert np.all(planner.q[:, 1] == 0.)
 
@@ -129,17 +130,17 @@ def test_reference_is_the_first_optical_frame_not_an_injected_world_truth():
     first[:3, 3] = [3, -2, .8]
     mapper.add(p, first, identity=('cam', 'boot', 'cal'), seq=1)
     np.testing.assert_allclose(mapper.points(), voxel_points(p, .003), atol=1e-12)
-    assert mapper.reference_pose is not None
+    np.testing.assert_array_equal(mapper.reference_pose, first)
 
 
-@pytest.mark.parametrize('identity,seq', [(('cam', 'other', 'cal'), 2), (('cam', 'boot', 'other'), 2), (('cam', 'boot', 'cal'), 1)])
+@pytest.mark.parametrize('identity,seq', [(('other', 'boot', 'cal'), 2), (('cam', 'other', 'cal'), 2), (('cam', 'boot', 'other'), 2), (('cam', 'boot', 'cal'), 1)])
 def test_epochs_and_duplicate_sequences_cannot_mix_scans(identity, seq):
     mapper = ScanMap()
     p = corner()
     mapper.add(p, np.eye(4), identity=('cam', 'boot', 'cal'), seq=1)
     before = mapper.points().copy()
     result = mapper.add(p, np.eye(4), identity=identity, seq=seq)
-    assert not result['accepted']
+    assert not result['accepted'] and result['reason'] == 'identity_or_sequence'
     np.testing.assert_array_equal(mapper.points(), before)
 
 
@@ -151,6 +152,7 @@ def test_repeated_views_do_not_create_new_geometry_or_unbounded_raw_storage():
     count = len(mapper.points())
     for seq in range(2, 8):
         result = mapper.add(p, np.eye(4), identity=('cam', 'boot', 'cal'), seq=seq)
+        assert result['accepted'], (seq, result['reason'])
         assert result['new_voxels'] == 0
         assert len(mapper.points()) == count
     np.testing.assert_array_equal(p, original)
@@ -251,3 +253,4 @@ def test_view_preparation_services_cancellation_from_another_thread():
         sys.setswitchinterval(previous)
         requested.set()
         thread.join(5.)
+    assert not thread.is_alive()

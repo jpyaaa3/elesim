@@ -1,5 +1,4 @@
 """SEE boundaries: measured frames, camera frustum, occlusion and worker errors."""
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -81,7 +80,9 @@ def test_native_failure_is_contained_in_child_process(tmp_path):
                         [100, 100, 60, 30, 120, 60])
 
 
-def test_invalid_and_cancelled_inputs_do_not_launch_worker(tmp_path):
+def test_invalid_and_cancelled_inputs_do_not_launch_worker(tmp_path, monkeypatch):
+    from multiprocessing.process import BaseProcess
+    monkeypatch.setattr(BaseProcess, "start", lambda self: pytest.fail("unexpected SEE worker launch"))
     library = tmp_path/'placeholder.so'; library.touch()
     backend = SeeBackend(library=library)
     intr = [100, 100, 60, 30, 120, 60]
@@ -89,7 +90,7 @@ def test_invalid_and_cancelled_inputs_do_not_launch_worker(tmp_path):
         backend.propose([], intr)
     with pytest.raises(ValueError, match='sensor origin'):
         backend.propose([(np.zeros((3, 3)), np.eye(4))], intr)
-    with pytest.raises(InterruptedError):
+    with pytest.raises(InterruptedError, match='SEE cancelled'):
         backend.propose([(np.ones((3, 3)), np.eye(4))], intr, cancelled=lambda: True)
 
 
@@ -177,7 +178,7 @@ def test_native_deadline_reaps_the_worker():
 
 def test_see_density_parameters_reject_unusable_neighbourhood():
     from elesim_pilot.vision.see import SeeOptions
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='invalid SEE density'):
         SeeOptions(density_per_m3=1)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='invalid SEE density'):
         SeeOptions(view_distance_m=float('nan'))

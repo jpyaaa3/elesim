@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import tempfile
 import unittest
 
 import numpy as np
@@ -22,14 +21,14 @@ class PreviewMpcDimTests(unittest.TestCase):
 
     def test_mpc_solve_one_step(self) -> None:
         j = np.eye(2, 3, dtype=float)
-        b = np.zeros((2, 1), dtype=float)
+        b = np.eye(2, 1)
         model = PreviewGazeModel(jacobian_uv=j, b_base=b)
         w = PreviewMpcWeights(Q=np.eye(2), R=np.eye(3), S=np.eye(1))
         ctrl = PreviewMpcController(model, w)
         state = PreviewGazeState(u_err=0.1, v_err=-0.05, d_hat=np.zeros(1))
         du = ctrl.solve(state, disturbance_horizon=np.array([0.2]))
         self.assertEqual(du.shape, (3,))
-        self.assertTrue(np.all(np.isfinite(du)))
+        np.testing.assert_allclose(du, [-0.15, 0.025, 0.])
 
 
 if __name__ == "__main__":

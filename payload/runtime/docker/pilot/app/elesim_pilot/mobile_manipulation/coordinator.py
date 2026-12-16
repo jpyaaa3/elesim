@@ -141,6 +141,8 @@ class Coordinator:
                 if self.corrections > self.s.max_corrections:
                     raise RuntimeError('transport recovery budget exhausted')
                 self._begin('post_scan_acquire', {'arm'})
+            elif result.get('prepared') is not None:
+                self._begin('hug',{'arm'},prepared=result['prepared'])
             else:
                 self._begin('reacquire',{'arm'})
         elif phase=='check_grasp':

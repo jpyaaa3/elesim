@@ -1,14 +1,8 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.vision.visual_servoing.pick_visual_servo import (
     JacobianLookGains,
@@ -72,8 +66,8 @@ class TestLookDeltaQ(unittest.TestCase):
         lin, roll, t1, t2 = apply_q_delta(0.5, 0.1, 0.2, 0.3, delta)
         self.assertAlmostEqual(lin, 0.5)
         self.assertAlmostEqual(roll, 0.1)
-        self.assertNotAlmostEqual(t1, 0.2)
-        self.assertNotAlmostEqual(t2, 0.3)
+        self.assertAlmostEqual(t1, 0.18)
+        self.assertAlmostEqual(t2, 0.31)
 
     def test_look_heuristic_roll_for_ex(self) -> None:
         limits = LookAlignLimits()
@@ -114,7 +108,7 @@ class TestJacobianMath(unittest.TestCase):
     def test_stack_jacobian_shape(self) -> None:
         cols = [np.array([1.0, 0.0]), np.array([0.0, 1.0]), np.array([0.5, 0.5])]
         j = stack_jacobian(cols)
-        self.assertEqual(j.shape, (2, 3))
+        np.testing.assert_array_equal(j, [[1.0, 0.0, 0.5], [0.0, 1.0, 0.5]])
 
     def test_jacobian_column_usable(self) -> None:
         self.assertTrue(jacobian_column_usable([0.01, 0.0], norm_min=1e-5))
@@ -144,7 +138,7 @@ class TestJacobianMath(unittest.TestCase):
     def test_apply_q_delta_to_tuple(self) -> None:
         q = (0.5, 0.1, 0.2, 0.3)
         out = apply_q_delta_to_tuple(q, compute_advance_delta_q(0.01))
-        self.assertAlmostEqual(out[0], 0.51)
+        np.testing.assert_allclose(out, (0.51, 0.1, 0.2, 0.3))
 
 
 if __name__ == "__main__":

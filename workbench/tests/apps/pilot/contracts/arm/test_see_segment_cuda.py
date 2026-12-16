@@ -1,4 +1,5 @@
 """Compare the worker's collision decisions and FP64 point transforms to the CPU model."""
+import importlib.util
 import os
 from pathlib import Path
 
@@ -6,11 +7,20 @@ import numpy as np
 import pytest
 
 
-def test_batch_matches_cpu_paths_and_gaps():
-    torch = pytest.importorskip("torch")
-    pytest.importorskip("triton")
+@pytest.fixture(scope="module")
+def kernels():
+    for package in ("torch", "triton"):
+        if importlib.util.find_spec(package) is None:
+            pytest.skip(f"segment CUDA kernels require {package}")
+    import torch
+    import triton
     if not torch.cuda.is_available() and os.environ.get("TRITON_INTERPRET") != "1":
         pytest.skip("run on CUDA or with TRITON_INTERPRET=1")
+    return torch, triton
+
+
+def test_batch_matches_cpu_paths_and_gaps(kernels):
+    torch, _ = kernels
     from elesim_pilot.robot.arm.see_segment_cuda import SegmentBatch
     model = Path(__file__).resolve().parents[6] / "payload/data/models/planning/zed-mini"
     guard = SegmentBatch(model, (0., 0., 0., 0.), 0.003, True,
@@ -25,15 +35,13 @@ def test_batch_matches_cpu_paths_and_gaps():
     np.testing.assert_allclose(gaps.cpu().numpy(), expected, rtol=1e-11, atol=1e-12)
     np.testing.assert_allclose(minima, expected.min(axis=1), rtol=1e-11, atol=1e-12)
     decisions, _, _ = guard.certify(starts, goals)
+    assert len(decisions) == len(starts)
     for start, goal, decision in zip(starts, goals, decisions):
         assert decision["accepted"] == guard.arm.certify_segment(start, goal)["accepted"]
 
 
-def test_point_and_clearance_kernels_with_distinct_rows():
-    torch = pytest.importorskip("torch")
-    triton = pytest.importorskip("triton")
-    if not torch.cuda.is_available() and os.environ.get("TRITON_INTERPRET") != "1":
-        pytest.skip("run on CUDA or with TRITON_INTERPRET=1")
+def test_point_and_clearance_kernels_with_distinct_rows(kernels):
+    torch, triton = kernels
     from elesim_pilot.robot.arm.see_segment_cuda import _place_points, _clearances
     device = "cuda" if torch.cuda.is_available() else "cpu"
     points = torch.tensor([[.25, 0, 0], [0., 0, 0], [.25, 0, 0], [0., 0, 0]],

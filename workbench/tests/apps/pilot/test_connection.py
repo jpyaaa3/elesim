@@ -344,18 +344,20 @@ def test_imu_model_selection_retries_until_exact_robot_telemetry_confirms() -> N
     sent = endpoint.sent[-1][1]["payload"]
     assert sent["model"] == model
     token = sent["selection_id"]
-    value.handle_envelope(endpoint, envelope("telemetry", {
-        "imu_model": {"id": "identity", "version": 1},
-        "imu_model_selection_id": "old-token",
-    }, source_id="robot-a", lease_id="lease-a"))
-    assert value.imu_model_status()["active"] is False
+    def confirm(source="robot-a", lease="lease-a", selection=token, version=1):
+        value.handle_envelope(endpoint, envelope("telemetry", {
+            "imu_model": {"id": "identity", "version": version},
+            "imu_model_selection_id": selection,
+        }, source_id=source, lease_id=lease))
+
+    for mismatch in (dict(selection="old-token"), dict(lease="old-lease"),
+                     dict(source="robot-b"), dict(version=2)):
+        confirm(**mismatch)
+        assert value.imu_model_status()["active"] is False, mismatch
     value.flush_imu_model(endpoint, now=11.0)
     assert len(endpoint.sent) == 2
     assert endpoint.sent[-1][1]["payload"]["selection_id"] == token
-    value.handle_envelope(endpoint, envelope("telemetry", {
-        "imu_model": {"id": "identity", "version": 1},
-        "imu_model_selection_id": token,
-    }, source_id="robot-a", lease_id="lease-a"))
+    confirm()
     assert value.imu_model_status()["active"] is True
     value.flush_imu_model(endpoint, now=12.0)
     assert len(endpoint.sent) == 2
@@ -386,24 +388,26 @@ def test_simulation_status_is_typed_and_delivered_only_from_the_active_target() 
     value.active_target = "sim-a"
     received: list[SimulationStatusPayload] = []
     value.simulation_status_handler = received.append
-    payload = SimulationStatusPayload(
+    status = SimulationStatusPayload(
         epoch=2,
         paused=True,
         speed=0.5,
         debug_visible=False,
         sim_time_s=3.0,
-    ).to_payload()
+    )
+    payload = status.to_payload()
 
     value.handle_envelope(
         endpoint,
         envelope("simulation_status", payload, source_id="sim-b"),
     )
+    assert received == []
     value.handle_envelope(
         endpoint,
         envelope("simulation_status", payload, source_id="sim-a"),
     )
 
-    assert received == [SimulationStatusPayload.from_payload(payload)]
+    assert received == [status]
 
 
 @pytest.mark.parametrize('failure', [ValueError, RuntimeError, OSError])
@@ -452,7 +456,7 @@ def test_target_submission_is_canonical_and_latest_rate_limited_value_is_retaine
 
     assert endpoint.sent == []
     value.flush_target(endpoint, now=10.1)
-    message_type, kwargs = endpoint.sent[-1]
+    (message_type, kwargs), = endpoint.sent
     assert message_type == "motion_command"
     assert kwargs["target_id"] == "robot-a"
     assert kwargs["lease_id"] == "lease-a"
@@ -461,6 +465,17 @@ def test_target_submission_is_canonical_and_latest_rate_limited_value_is_retaine
         "source": "slider",
         "q": [-0.2, 0.1, 0.2, -0.2],
     }
+
+    # A real second transmission is necessary to exercise the rate limit.
+    assert value.send_period_s > 0
+    later = [-0.05, 0.0, 0.1, 0.1]
+    value.submit({"t": "target", "source": "slider", "q": later})
+    value.drain_outbox(endpoint, now=10.1)
+    value.flush_target(endpoint, now=10.1 + value.send_period_s / 2)
+    assert len(endpoint.sent) == 1
+    value.flush_target(endpoint, now=10.1 + 1.1 * value.send_period_s)
+    assert len(endpoint.sent) == 2
+    assert endpoint.sent[1][1]["payload"]["q"] == later
 
 
 def test_sim_reset_overtakes_and_discards_queued_motion_targets() -> None:
@@ -507,7 +522,12 @@ def test_queued_sim_reset_is_sent_before_later_motion() -> None:
 
 
 def test_estop_bypasses_lease_but_requires_a_known_target() -> None:
-    value, _sink, endpoint = connection()
+    value, sink, endpoint = connection()
+    value.submit({"t": "estop"}, force=True)
+    value.drain_outbox(endpoint, now=0.0)
+    assert endpoint.sent == []
+    assert sink.errors == ["no_active_target"]
+
     value.active_target = "robot-a"
     value.submit({"t": "estop"}, force=True)
     value.drain_outbox(endpoint, now=1.0)
@@ -630,6 +650,7 @@ def test_base_only_samples_do_not_erase_joint_freshness(monkeypatch):
     value.handle_envelope(endpoint,envelope('telemetry',dict(q=[0,0,0,0],q_source='simulated',
         measurement_monotonic_s=5.,measurement_time_s=100.),source_id='sim-a'))
     stamp=value.telemetry_received_at
+    monkeypatch.setattr('elesim_pilot.connection.time.monotonic',lambda:11.)
     value.handle_envelope(endpoint,envelope('telemetry',dict(go2_base_pos=[0,0,.32],
         go2_base_rpy=[0,0,0],go2_base_timestamp_s=100.),source_id='sim-a'))
     assert value.telemetry_received_at==stamp==10.

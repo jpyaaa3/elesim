@@ -95,6 +95,9 @@ def test_pilot_relays_left_depth_and_right_stereo_topics(monkeypatch, tmp_path):
     ]
     assert created[0].kwargs.get("strip_depth", False) is False
     assert created[1].kwargs["strip_depth"] is True
-    assert all(relay.started for relay in created)
+    for relay in created:
+        assert relay.started
+        assert relay.kwargs["expected_source_id"] == "robot-go2"
+        assert relay.kwargs["expected_boot_id"] == "robot-boot"
     facade.close()
     assert all(relay.closed for relay in created)

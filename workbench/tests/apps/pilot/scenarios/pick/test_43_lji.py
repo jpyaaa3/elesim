@@ -1,20 +1,17 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 
 import numpy as np
 
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
+from elesim_pilot.config import PickConfig
+from elesim_pilot.pick.actions import ControlService
+from elesim_pilot.pick.state import PanelState
 from elesim_pilot.vision.visual_servoing.local_image_jacobian import (
     ImageJacobianEstimator3D,
     LocalImageJacobianServo3D,
     LocalImageJacobianServoGains,
-    check_sample_quality,
+    SampleRejectReason,
     default_j_lji_seed,
 )
 
@@ -67,7 +64,7 @@ class TestLjiGraspGate(unittest.TestCase):
         self.assertTrue(available)
         self.assertGreaterEqual(rank, 3)
         self.assertTrue(np.isfinite(cond))
-        self.assertTrue(np.allclose(j[2, :], z_row))
+        np.testing.assert_allclose(j[2, :], z_row)
         self.assertLessEqual(abs(float(dq[0])), 0.01)
         self.assertLessEqual(float(np.max(np.abs(dq[1:]))), 0.012)
 
@@ -79,7 +76,7 @@ class TestLjiGraspGate(unittest.TestCase):
         self.assertFalse(available)
         self.assertLess(rank, 3)
         self.assertFalse(np.isfinite(cond))
-        self.assertTrue(np.allclose(j[2, :], 0.0))
+        np.testing.assert_allclose(j[2, :], 0.0)
 
     def test_bad_measured_samples_fall_back_to_seed_then_fk_patch(self) -> None:
         servo = self._servo()
@@ -95,19 +92,25 @@ class TestLjiGraspGate(unittest.TestCase):
         self.assertTrue(available)
         self.assertGreaterEqual(rank, 3)
         self.assertTrue(np.isfinite(cond))
-        self.assertTrue(np.allclose(j[2, :], z_row))
+        np.testing.assert_allclose(j[2, :], z_row)
 
     def test_grasp_sample_gate_rejects_tiny_motion_before_update(self) -> None:
-        ok, reason = check_sample_quality(
-            delta_q=[1e-8, 0.0, 0.0, 0.0],
-            min_dq_norm=1e-4,
-            object_lost=False,
-            settle_ok=True,
-            joint_saturated=False,
+        svc = ControlService(PanelState())
+        estimator = ImageJacobianEstimator3D(window_size=8)
+        svc._grasp_lji_estimator_3d = estimator
+        svc._grasp_lji_pending_sample = {
+            "q_before": np.zeros(4),
+            "q_after": np.array([1e-8, 0.0, 0.0, 0.0]),
+            "dq_cmd": np.array([1e-8, 0.0, 0.0, 0.0]),
+            "s_before": np.zeros(3),
+            "s_after": np.array([0.01, 0.0, 0.0]),
+        }
+        reason = svc._grasp_lji_record_measured_sample(
+            pk=PickConfig(lij_sample_min_dq_norm=1e-4), settle_ok=True, object_lost=False,
         )
-
-        self.assertFalse(ok)
-        self.assertEqual(reason.value, "dq_too_small")
+        self.assertIs(reason, SampleRejectReason.DQ_TOO_SMALL)
+        self.assertEqual(estimator.sample_count(), 0)
+        self.assertIsNone(svc._grasp_lji_pending_sample)
 
 
 if __name__ == "__main__":

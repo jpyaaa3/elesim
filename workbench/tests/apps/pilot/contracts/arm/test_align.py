@@ -1,16 +1,10 @@
 from __future__ import annotations
 
 import math
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.robot.arm import ik as ik_pipeline
 from elesim_pilot.robot.arm.iklib import aligner as ik_aligner
@@ -139,7 +133,7 @@ class TestLiteAlignMode(unittest.TestCase):
             )
             lite_fn.assert_called_once()
             full_fn.assert_not_called()
-            self.assertEqual(int(out.iterations), 1)
+            self.assertIs(out, lite_result)
 
 
 class TestSolvePositionOnly(unittest.TestCase):

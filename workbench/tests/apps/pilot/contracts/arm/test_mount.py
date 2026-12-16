@@ -4,6 +4,7 @@ import unittest
 from types import SimpleNamespace as NS
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 from elesim_pilot.pick.actions import ControlService
 from elesim_pilot.remote_state import RemoteState
@@ -93,13 +94,11 @@ class TestGo2Mount(unittest.TestCase):
         service._go2_arm_mount = self._mount()
 
         actual = ControlService._current_arm_base_world_T(service, host)
-        expected = self._mount().arm_base_world_transform(
-            host.go2_base_pos, host.go2_base_rpy
-        )
-        spawn_pos, spawn_rpy = self._mount().default_go2_pose()
-        spawn = self._mount().arm_base_world_transform(spawn_pos, spawn_rpy)
+        rotation = Rotation.from_euler("xyz", [0.1, -0.15, 0.6]).as_matrix()
+        expected = np.eye(4)
+        expected[:3, :3] = rotation
+        expected[:3, 3] = [1., -.2, .44] + rotation @ [.35, 0., .08]
         np.testing.assert_allclose(actual, expected, atol=1e-9)
-        assert not np.allclose(actual, spawn)
 
     def test_pilot_ik_rejects_partial_go2_pose_instead_of_using_spawn_pose(self) -> None:
         service = object.__new__(ControlService)

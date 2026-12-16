@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import threading
+import zlib
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -13,7 +15,6 @@ from elesim_pilot.vision.rgbd import (
 )
 from elesim_pilot.vision.rgbd.edge import _without_depth_for_preview
 from elesim_pilot.vision.rgbd.edge import DdsRgbdEdgePublisher, DdsRgbdRelay
-from types import SimpleNamespace
 from elesim_pilot.vision.rgbd.types import RgbdFrame, RgbdIntrinsics
 from elesim_protocol.encoded_rgbd import RgbdEncodedMetadata, encode_payload
 
@@ -78,18 +79,24 @@ def test_worker_keeps_one_latest_pending_source() -> None:
             assert release.wait(1.0)
         return _encoded(frame.seq)
 
-    broker = RgbdEdgeBroker(encoder=encoder)
-    assert broker.submit(_frame(1))
-    assert started.wait(1.0)
-    assert broker.submit(_frame(2))
-    assert broker.submit(_frame(3))
-    release.set()
-    result = broker.recv_latest(timeout_s=1.0)
-    assert result is not None
-    assert result.seq == 3
-    assert calls == [1, 3]
-    assert broker.stats().replaced == 1
-    broker.close()
+    published = []
+    broker = RgbdEdgeBroker(encoder=encoder, on_frame=lambda frame: published.append(frame.seq))
+    try:
+        assert broker.submit(_frame(1))
+        assert started.wait(1.0)
+        assert broker.submit(_frame(2))
+        assert broker.submit(_frame(3))
+        release.set()
+        result = broker.recv_latest(timeout_s=1.0)
+        assert result is not None, broker.last_error
+        assert result.seq == 3
+        assert calls == [1, 3]
+        assert published == [3]
+        assert broker.stats().replaced == 1
+        assert broker.stats().failed == 0
+    finally:
+        release.set()
+        broker.close()
 
 
 def test_submit_does_not_mutate_source_or_copy_before_encoder() -> None:
@@ -106,19 +113,22 @@ def test_submit_does_not_mutate_source_or_copy_before_encoder() -> None:
     assert broker.submit(source)
     assert np.array_equal(source.color_bgr, original_color)
     assert np.array_equal(source.depth_raw, original_depth)
-    assert seen == [source]
+    original, = seen
+    assert original is source
     broker.close()
 
 
-def test_default_policy_encodes_color_and_depth_once() -> None:
+def test_raw_color_and_zlib_depth_roundtrip() -> None:
+    frame = _frame(5)
+    frame.depth_raw[:] = [[0, 1, 255], [256, 1000, 65535]]
     encoded = encode_rgbd_frame(
-        _frame(5),
+        frame,
         policy=RgbdEncodingPolicy(color="raw", depth="zlib"),
     )
     assert encoded.color_codec == "raw"
     assert encoded.depth_codec == "zlib"
-    assert encoded.color_payload == _frame(5).color_bgr.tobytes()
-    assert encoded.depth_payload != _frame(5).depth_raw.tobytes()
+    assert encoded.color_payload == frame.color_bgr.tobytes()
+    assert zlib.decompress(encoded.depth_payload) == frame.depth_raw.tobytes()
     assert encoded.seq == 5
 
 
@@ -153,9 +163,10 @@ def test_close_keeps_native_publisher_alive_until_callback_has_stopped(monkeypat
     monkeypatch.setattr(encoded_rgbd,'DdsEncodedRgbdPublisher',Publisher)
     publisher = DdsRgbdEdgePublisher('/rgbd',endpoint_id='test')
     publisher.submit(_encoded(7))
-    assert entered.wait(1.)
     try:
-        with pytest.raises(TimeoutError): publisher.close(timeout_s=.001)
+        assert entered.wait(1.)
+        with pytest.raises(TimeoutError, match="publisher callback has not stopped"):
+            publisher.close(timeout_s=.001)
         assert publisher.broker._thread.is_alive() and not publisher._publisher.closed
     finally:
         release.set()
@@ -177,9 +188,10 @@ def test_relay_close_cannot_destroy_a_subscriber_still_spinning():
     relay._publisher = SimpleNamespace(close=lambda:closed.append('publisher'))
     relay._thread = threading.Thread(target=relay._run)
     relay.start()
-    assert entered.wait(1.)
     try:
-        with pytest.raises(TimeoutError): relay.close(timeout_s=.001)
+        assert entered.wait(1.)
+        with pytest.raises(TimeoutError, match="relay receiver has not stopped"):
+            relay.close(timeout_s=.001)
         assert relay._thread.is_alive() and closed == []
     finally:
         release.set()

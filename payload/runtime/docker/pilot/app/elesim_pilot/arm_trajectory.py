@@ -41,6 +41,10 @@ _CUROBO_STAGE_TIMEOUTS_S = {
 }
 
 
+class StaleArmMeasurement(RuntimeError):
+    """The selected endpoint is connected but its sample needs refreshing."""
+
+
 def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_digest=None, see_channel=None) -> None:
     """Keep the CUDA context in an isolated, restartable process.
 
@@ -377,8 +381,9 @@ class ArmTrajectory:
     def _measured_state(self):
         s = self.connection.state_sink.get_state()
         received = self.connection.telemetry_received_at
-        if (not s.connected or received is None or self.clock()-received > 0.35
-                or s.q is None or not np.isfinite(q_values(s.q)).all()):
+        if s.connected and (received is None or self.clock()-received > 0.35):
+            raise StaleArmMeasurement("fresh measured joint telemetry required (<=350 ms)")
+        if not s.connected or s.q is None or not np.isfinite(q_values(s.q)).all():
             raise RuntimeError("fresh measured joint telemetry required (<=350 ms)")
         return s
 
@@ -802,7 +807,7 @@ class ArmTrajectory:
         self._next_at = self.clock()
         self._execution_started_at = self._next_at
         self._timed_hug_sent = False
-        self._last_hug_feedback = None
+        self._last_settle_feedback = None
         self._wait_started_at = None
         self._settle_stable_samples = 0
         self._tracking = None
@@ -894,9 +899,9 @@ class ArmTrajectory:
                 self._settle_stable_samples = 0
                 return
             stamp = self.connection.telemetry_received_at
-            if stamp == self._last_hug_feedback:
+            if stamp == self._last_settle_feedback:
                 return
-            self._last_hug_feedback = stamp
+            self._last_settle_feedback = stamp
             self._settle_stable_samples += 1
             if self._settle_stable_samples >= _TRAJECTORY_GOAL_SETTLE_STABLE_SAMPLES:
                 self._phase, self._plan_id = "completed", ""
@@ -984,7 +989,10 @@ class ArmTrajectory:
             advance = True
             if self._phase == "settling":
                 if np.all(self._tracking["goal_error"] <= limits):
-                    self._settle_stable_samples += 1
+                    stamp = self.connection.telemetry_received_at
+                    if stamp != self._last_settle_feedback:
+                        self._last_settle_feedback = stamp
+                        self._settle_stable_samples += 1
                     if self._settle_stable_samples >= _TRAJECTORY_GOAL_SETTLE_STABLE_SAMPLES:
                         self._phase, self._plan_id = "completed", ""
                         self._stage = "Measured goal stable within tracking tolerance"

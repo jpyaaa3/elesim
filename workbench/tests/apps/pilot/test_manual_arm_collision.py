@@ -47,9 +47,10 @@ def rig(checker):
     connection.motion_guard = facade._home_allows_motion
     operator = OperatorDispatcher(service.state, facade)
 
-    def measure(q, *, z=.30, pitch=0):
-        stamp = time.time()
+    def measure(q, *, z=.30, pitch=0, stamp=None, sim_time=None):
+        stamp = time.time() if stamp is None else stamp
         client.accept_telemetry(dict(q=q, claw_closed=False, go2_base_timestamp_s=stamp,
+                                go2_base_sim_time_s=stamp if sim_time is None else sim_time,
                                 go2_base_rpy=[0, pitch, 0], go2_base_pos=[0, 0, z],
                                 go2_base_lin_vel_body=[0]*3, go2_base_ang_vel=[0]*3))
         connection.trajectory_telemetry['measurement_time_s'] = stamp
@@ -129,6 +130,7 @@ def test_home_with_two_clear_endpoints_cannot_sweep_through_the_folded_arm(rig, 
         if rig.facade._home_return is None:
             break
     assert rig.facade._home_return is None
+    assert rig.service.state.ik_status_msg == 'No certified Home detour found'
     assert not rig.messages
 
 
@@ -167,16 +169,19 @@ def test_detour_cannot_resume_after_lease_change(rig):
     rig.measure(start)
     assert rig.call('home_controls')['ok']
     assert rig.facade._home_return is not None
-    assert not rig.roll(.5)['ok']
+    blocked = rig.roll(.5)
+    assert not blocked['ok'] and 'Home return in progress' in blocked['error'], blocked
     rig.connection.lease_id = 'replacement'
     rig.facade.tick_home()
     assert rig.facade._home_return is None and not rig.messages
+    assert rig.service.state.ik_status_msg == 'Home return lost its control route'
 
 
 def test_old_measurement_cannot_start_move(rig):
     rig.measure([-.12, 0, -.59, .59])
     rig.connection.telemetry_received_at -= 1.
-    assert not rig.call('home_controls')['ok']
+    result = rig.call('home_controls')
+    assert not result['ok'] and 'fresh measured joint telemetry' in result['error'], result
     assert not rig.messages
 
 
@@ -253,12 +258,18 @@ def test_resident_home_certifies_whole_route_before_motion(rig, monkeypatch, uns
     def plan(left, right):
         calls.append((left.copy(), right.copy()))
         yield None
-        return points
+        return np.repeat(points, 2, axis=0)
     monkeypatch.setattr(ArmTrajectory, 'resident_available', property(lambda _: True))
     monkeypatch.setattr(rig.facade._arm_trajectory, 'resident_home_path', plan)
     rig.measure(start.tolist())
     assert rig.call('home_controls')['ok']
-    for _ in range(300):
+    rig.facade.tick_home()
+    assert rig.facade._home_return.waiting_for_planner
+    assert not rig.messages
+    # The planner cooperatively yields on an 8ms slice. A fixed poll count
+    # varies with CPU contention and does not model an operator deadline.
+    end = time.monotonic() + 20.
+    while time.monotonic() < end:
         run = rig.facade._home_return
         if run is None:
             break
@@ -274,6 +285,7 @@ def test_resident_home_certifies_whole_route_before_motion(rig, monkeypatch, uns
     assert len(calls) == 1
     if unsafe:
         assert not rig.messages
+        assert 'manual arm path blocked' in rig.service.state.ik_status_msg
     else:
         assert 1 < len(rig.messages) < len(points)
         assert rig.messages[-1]['q'] == pytest.approx(goal)
@@ -335,6 +347,7 @@ def test_fourth_home_command_retries_original_indices(rig, monkeypatch, adjacent
     else:
         assert targets[3] == pytest.approx(points[4])
         assert targets[-1] == pytest.approx(goal)
+        assert sum(np.array_equal(q, goal) for q in targets) == 1
 
 
 def test_home_preflight_reuses_only_contained_sweeps_in_matching_frames(checker, monkeypatch):
@@ -412,18 +425,22 @@ def test_home_prepares_during_motion_but_waits_for_measured_arrival(rig, monkeyp
     assert rig.facade._home_return is None
 
 
-@pytest.mark.parametrize("after_scan", [False, True])
-def test_timed_home_sends_one_path_and_requires_measured_completion(rig,tmp_path,after_scan):
+@pytest.mark.parametrize("after_scan,mode,mirroring", [
+    (False, 'ideal', False), (True, 'ideal', False), (True, 'position', False),
+    (True, 'ideal', True),
+])
+def test_timed_home_sends_one_path_and_requires_measured_completion(rig,tmp_path,after_scan,mode,mirroring):
     from elesim_pilot.robot.arm.timed_home import run_home
     world=tmp_path/'world.yaml'
     world.write_text('{}')
     goal=q_values(rig.service.home_control_goal())
-    start=goal+[.002,.06,.01,-.01]
+    start=goal+[.002,.25,.01,-.01]
     rig.measure(start.tolist())
     sent=[];report={}
     observed = rig.facade._manual_collision.geometry if after_scan else None
     job=run_home(NS(world_path=world),rig.facade._manual_collision,rig.facade._manual_feedback,
-        goal,{'dt_s':.01,'command_slew_per_s':[.05,1.,.3,.3]},sent.append,lambda:report,observed=observed)
+        goal,{'dt_s':.01,'command_slew_per_s':[.05,1.,.3,.3],
+              'arm_control_mode':mode,'mirroring':mirroring},sent.append,lambda:report,observed=observed)
     next(job)
     assert sent==[]
     next(job)
@@ -431,6 +448,7 @@ def test_timed_home_sends_one_path_and_requires_measured_completion(rig,tmp_path
     samples=np.array(sent[0]['q'])
     assert np.all(abs(np.diff(samples,axis=0))<=[.000501,.010001,.003001,.003001])
     if after_scan:
+        assert len(samples)-1 == (50 if mode == 'ideal' and not mirroring else 150)
         increments = np.abs(np.diff(samples[:,1]))
         assert max(increments[0], increments[-1]) < max(increments)*.1
     assert samples[-1]==pytest.approx(goal)
@@ -495,3 +513,283 @@ def test_straight_home_rejects_midpoint_collision_without_subdivision():
     with pytest.raises(ArmClearanceViolation):
         certify_straight(check, np.zeros(4), np.ones(4))
     assert len(calls) == 1
+
+
+def test_scan_home_recertifies_after_confirmed_stop(rig, tmp_path):
+    from elesim_pilot.robot.arm.timed_home import run_home
+
+    world = tmp_path / 'world.yaml'
+    world.write_text('{}')
+    goal = q_values(rig.service.home_control_goal())
+    start = goal + [.002, .06, .01, -.01]
+    stopped = (start + goal) / 2
+    rig.measure(start.tolist())
+    commands, status = [], {}
+    guard = rig.facade._manual_collision
+    job = run_home(NS(world_path=world), guard, rig.facade._manual_feedback, goal,
+                   {'dt_s': .01, 'command_slew_per_s': [.05, 1., .3, .3]},
+                   commands.append, lambda: status, observed=guard.geometry)
+    next(job)
+    next(job)
+    old_id = commands[0]['id']
+    # Recorded rotation norm was .003106, above the .003 threshold.
+    pitch = 2*np.arcsin(.003106/(2*np.sqrt(2)))
+    rig.measure(stopped.tolist(), pitch=pitch)
+    next(job)
+    assert commands[-1] == dict(id=old_id, operation='cancel')
+    status.update(id='stale', state='cancelled', reason='operator_cancelled', tick=1)
+    next(job)
+    assert len(commands) == 2
+    status['id'] = old_id
+    next(job)
+    assert commands[-1]['operation'] == 'cancel'
+    # A slow / reset Sim can produce many fresh wall timestamps before the
+    # body has spent .20 physical seconds inside the stationarity envelope.
+    wall = time.time() + 1.
+    for offset, physics in enumerate((5., 5.03, 5.11, 5.05, 5.19, 5.24)):
+        rig.measure(stopped.tolist(), pitch=pitch, stamp=wall+offset, sim_time=physics)
+        next(job)
+        assert commands[-1]['operation'] == 'cancel'
+    rig.measure(stopped.tolist(), pitch=pitch, stamp=wall+6., sim_time=5.26)
+    next(job)
+    next(job)
+    resumed = commands[-1]
+    assert resumed['operation'] == 'start_home' and resumed['id'] != old_id
+    assert resumed['q'][0] == pytest.approx(stopped)
+    assert resumed['q'][-1] == pytest.approx(goal)
+    rig.measure(goal.tolist(), pitch=pitch)
+    status.update(id=resumed['id'], state='completed', tick=len(resumed['q'])-1)
+    with pytest.raises(StopIteration):
+        next(job)
+
+
+@pytest.mark.parametrize("after_scan", [False, True])
+def test_first_home_certificate_invalidated_before_dispatch(rig, tmp_path, after_scan):
+    from elesim_pilot.robot.arm.timed_home import run_home
+    world = tmp_path / 'world.yaml'
+    world.write_text('{}')
+    goal = q_values(rig.service.home_control_goal())
+    start = goal + [.002, .06, .01, -.01]
+    guard = rig.facade._manual_collision
+    rig.measure(start.tolist())
+    sent = []
+    job = run_home(NS(world_path=world), guard, rig.facade._manual_feedback, goal,
+                   dict(dt_s=.01, command_slew_per_s=[.05, 1., .3, .3]),
+                   sent.append, dict, observed=guard.geometry if after_scan else None)
+    next(job)
+    rig.measure(start.tolist(), z=.303)
+    next(job)
+    next(job)
+    assert not sent
+    rig.measure(start.tolist(), z=.303, stamp=time.time()+.21)
+    next(job)
+    next(job)
+    assert sent[0]['operation'] == 'start_home'
+    job.close()
+
+
+def test_long_scan_home_keeps_ramps_across_wire_limit(rig, tmp_path):
+    from elesim_pilot.robot.arm.timed_home import run_home
+    world = tmp_path / 'world.yaml'
+    world.write_text('{}')
+    goal = q_values(rig.service.home_control_goal())
+    start = goal + [.002, .06, .01, -.01]
+    guard = rig.facade._manual_collision
+    rig.measure(start.tolist())
+    sent, report = [], {}
+    rate = .004
+    job = run_home(NS(world_path=world), guard, rig.facade._manual_feedback, goal,
+                   dict(dt_s=.01, command_slew_per_s=[.05, rate, .3, .3]),
+                   sent.append, lambda: report, observed=guard.geometry)
+    next(job)
+    next(job)
+    for part in range(3):
+        cmd = sent[-1]
+        assert cmd['operation'] == 'start_home'
+        samples = np.array(cmd['q'])
+        steps = abs(np.diff(samples[:, 1]))
+        assert len(samples) <= 2401 and steps.max() <= rate*.01/4 + 1e-10
+        assert steps[0] < steps.max()*.1 and steps[-1] < steps.max()*.1
+        rig.measure(samples[-1].tolist())
+        report.update(id=cmd['id'], state='completed', tick=len(samples)-1)
+        if part < 2:
+            assert not np.allclose(samples[-1], goal)
+            next(job)
+            # A completed chunk keeps the normal acceleration profile and
+            # immediately starts certification without the cancellation dwell.
+            next(job)
+            assert sent[-1]['id'] != cmd['id']
+        else:
+            np.testing.assert_allclose(samples[-1], goal)
+            with pytest.raises(StopIteration):
+                next(job)
+
+
+def test_twice_interrupted_home_certifies_slide_before_roll(rig, tmp_path, monkeypatch):
+    from elesim_pilot.robot.arm.timed_home import run_home
+    world = tmp_path / 'world.yaml'
+    world.write_text('{}')
+    goal = q_values(rig.service.home_control_goal())
+    start = goal + [.004, .06, .01, -.01]
+    guard = rig.facade._manual_collision
+    rig.measure(start.tolist())
+    sent, report = [], {}
+    job = run_home(NS(world_path=world), guard, rig.facade._manual_feedback, goal,
+                   dict(dt_s=.01, command_slew_per_s=[.05, 1., .3, .3]),
+                   sent.append, lambda: report, observed=guard.geometry)
+    next(job)
+    next(job)
+    from elesim_pilot.robot.arm import timed_home
+    check = timed_home.certify_straight
+    angular = []
+    def record(checker, a, b, uncertainty):
+        if a[0] == b[0] == goal[0] and np.any(a[1:] != b[1:]):
+            angular.append(a.copy())
+        return check(checker, a, b, uncertainty)
+    monkeypatch.setattr(timed_home, 'certify_straight', record)
+    for z, checks in ((.303, 0), (.306, 1), (.309, 1), (.320, 2)):
+        command = sent[-1]
+        assert command['operation'] == 'start_home'
+        start = np.array(command['q'][2])
+        rig.measure(start.tolist(), z=z)
+        next(job)
+        assert sent[-1] == dict(operation='cancel', id=command['id'])
+        report.update(id=command['id'], state='cancelled', reason='operator_cancelled', tick=2)
+        next(job)
+        rig.measure(start.tolist(), z=z, stamp=time.time()+.21)
+        next(job)
+        next(job)
+        assert len(angular) == checks
+    final = np.array(sent[-1]['q'])
+    retracted = np.flatnonzero(np.isclose(final[:,0], goal[0], atol=1e-10, rtol=0))[0]
+    assert retracted > 0
+    assert np.allclose(final[:retracted+1, 1:], start[1:])
+    assert np.allclose(final[retracted:, 0], goal[0])
+    assert np.allclose(final[-1], goal)
+    job.close()
+
+def test_timed_home_stale_base_stops_and_recovers_after_fresh_feedback(rig, tmp_path):
+    from elesim_pilot.robot.arm.timed_home import run_home
+    world = tmp_path/'world.yaml'
+    world.write_text('{}')
+    goal = q_values(rig.service.home_control_goal())
+    start = goal + [.002, .06, .01, -.01]
+    rig.measure(start.tolist())
+    commands, report = [], {}
+    job = run_home(NS(world_path=world), rig.facade._manual_collision, rig.facade._manual_feedback,
+                   goal, dict(dt_s=.01, command_slew_per_s=[.05, 1., .3, .3]),
+                   commands.append, lambda: report)
+    next(job)
+    next(job)
+    first = commands[-1]
+    rig.connection.trajectory_telemetry['measurement_time_s'] += .36
+    next(job)
+    assert commands[-1] == dict(id=first['id'], operation='cancel')
+    report.update(id=first['id'], state='cancelled', reason='operator_cancelled', tick=0)
+    next(job)
+    stamp = time.time()
+    rig.measure(start.tolist(), stamp=stamp)
+    next(job)
+    rig.measure(start.tolist(), stamp=stamp+.21)
+    next(job)
+    next(job)
+    assert commands[-1]['operation'] == 'start_home' and commands[-1]['id'] != first['id']
+    job.close()
+
+@pytest.mark.parametrize('changed', ['joint', 'base'])
+def test_home_checks_the_exact_pair_used_by_mobile(rig, changed):
+    from elesim_pilot.arm_trajectory import StaleArmMeasurement
+    q = [-.12, 0., -.59, .59]
+    rig.measure(q, stamp=10.)
+    pair = dict(joint=dict(stamp=10.), base=dict(stamp=10.))
+    host, measured, _, _ = rig.facade._manual_feedback(pair)
+    assert host.go2_base_timestamp_s == 10.
+    assert measured == pytest.approx(q)
+    pair[changed]['stamp'] -= .1
+    with pytest.raises(StaleArmMeasurement, match='changed during pairing'):
+        rig.facade._manual_feedback(pair)
+
+
+@pytest.mark.parametrize('spare_available', [True, False])
+def test_scan_home_drift_uses_only_proved_clearance(rig, tmp_path, monkeypatch, spare_available):
+    from elesim_pilot.reconstruction.scan_collision import ScanCollision
+    from elesim_pilot.robot.arm.timed_home import run_home
+
+    world = tmp_path / 'world.yaml'
+    world.write_text('{}')
+    goal = q_values(rig.service.home_control_goal())
+    start = goal + [.002, .06, .01, -.01]
+    guard = rig.facade._manual_collision
+    original = ScanCollision.certify_segment
+
+    geo = guard.geometry
+    reach = max(np.linalg.norm(geo._centers(guard.bounds.mean(axis=1)), axis=1)
+                + geo._lipschitz @ (np.ptp(guard.bounds, axis=1)/2) + geo._tracking_margin)
+    ordinary_margin = geo.margin_m + .002 + .003*reach
+
+    def near_surface(checker, left, right):
+        if not spare_available and checker.margin_m > ordinary_margin + .005:
+            return {'accepted': False, 'reason': 'observed obstacle'}
+        return original(checker, left, right)
+
+    monkeypatch.setattr(ScanCollision, 'certify_segment', near_surface)
+    rig.measure(start.tolist())
+    sent = []
+    job = run_home(NS(world_path=world), guard, rig.facade._manual_feedback, goal,
+                   dict(dt_s=.01, command_slew_per_s=[.05, 1., .3, .3]),
+                   sent.append, dict, observed=guard.geometry)
+    next(job)
+    # Frame moves before dispatch, then in individually admissible increments.
+    for millimeters in range(1, 15):
+        rig.measure(start.tolist(), z=.30 + millimeters*.001)
+        next(job)
+        if sent[-1]['operation'] == 'cancel':
+            break
+    assert sent[0]['operation'] == 'start_home'
+    assert sent[-1] == dict(id=sent[0]['id'], operation='cancel')
+    # A tight scene uses the original 2 mm. In an open scene the original
+    # 10 mm proof plus the ordinary 2 mm envelope still has a finite boundary.
+    assert millimeters in ((11, 12, 13) if spare_available else (2, 3))
+    job.close()
+
+
+def test_manual_sweep_shares_fk_for_body_and_self_checks(checker, monkeypatch):
+    arm = checker.geometry.arm
+    q = np.array([-.12, 0., 0., 0.])
+    expected = arm.pair_clearances(q)
+    monkeypatch.setattr(arm, '_cache', {})
+    calls = []
+    original = arm.link_poses
+
+    def record(pose):
+        calls.append(pose.copy())
+        return original(pose)
+
+    monkeypatch.setattr(arm, 'link_poses', record)
+    world = np.eye(4)
+    world[2, 3] = 1.
+    checker.require_path(q, q, world)
+    assert len(calls) == 1
+    np.testing.assert_array_equal(arm.pair_clearances(q), expected)
+
+
+def test_prepared_home_rechecks_frame_before_dispatch(rig, tmp_path):
+    from elesim_pilot.robot.arm.timed_home import prepare_home_proofs, run_home
+    world = tmp_path / 'world.yaml'
+    world.write_text('{}')
+    goal = q_values(rig.service.home_control_goal())
+    start = goal + [.002, .06, .01, -.01]
+    guard = rig.facade._manual_collision
+    rig.measure(start.tolist())
+    profile = dict(dt_s=.01, command_slew_per_s=[.05, 1., .3, .3])
+    planner = NS(world_path=world)
+    proofs = prepare_home_proofs(planner, guard, rig.facade._manual_feedback(), goal, profile, guard.geometry)
+    assert proofs
+    sent = []
+    job = run_home(planner, guard, rig.facade._manual_feedback, goal, profile,
+                   sent.append, dict, observed=guard.geometry, proofs=proofs)
+    next(job)
+    rig.measure(start.tolist(), z=.31)
+    next(job)
+    assert not sent
+    job.close()

@@ -1,13 +1,7 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import MagicMock
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.config import PerceptionConfig
 from elesim_pilot.vision.perception.capture import PerceptionCapture
@@ -27,7 +21,7 @@ class TestResolveMockWorld(unittest.TestCase):
 
     def test_mock_mode_uses_panel_override(self) -> None:
         cap = self._capture(mode="mock")
-        self.assertEqual(cap._resolve_mock_world({}), (0.5, 0.0, 1.2))
+        self.assertEqual(cap._resolve_mock_world({"mock_world_xyz": [0.1, 0.2, 0.3]}), (0.5, 0.0, 1.2))
 
     def test_mock_mode_falls_back_to_detector_json(self) -> None:
         cap = PerceptionCapture(

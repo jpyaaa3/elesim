@@ -1,13 +1,7 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.pick.actions import ControlService
 from elesim_pilot.vision.pick.core import ObjectPickPhase
@@ -65,8 +59,10 @@ class TestPickE2E(unittest.TestCase):
             "start_pick_forward",
         ) as mock_pick:
             svc.start_look_aim_grasp_e2e()
-            if svc._pick_e2e_worker is not None:
-                svc._pick_e2e_worker.join(timeout=2.0)
+            worker = svc._pick_e2e_worker
+            if worker is not None:
+                worker.join(timeout=2.0)
+                self.assertFalse(worker.is_alive(), f"workflow still running after {calls}")
 
         self.assertEqual(calls, ["look", "aim", "grasp"])
         mock_ready.assert_not_called()

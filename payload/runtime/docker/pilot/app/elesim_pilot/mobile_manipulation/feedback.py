@@ -6,7 +6,7 @@ from .contracts import vector
 
 
 class StaleFeedback(RuntimeError):
-    """A coherent pair exists but its measured age exceeds the motion limit."""
+    """The selected source has both channels, but no fresh coherent pair."""
 
 
 class Feedback:
@@ -36,19 +36,23 @@ class Feedback:
             if not self.bases or stamp>self.bases[-1]['stamp']:
                 self.bases.append(dict(pos=pos,rpy=rpy,velocity=velocity,angular=angular,stamp=stamp,received=now,
                     locomotion_stage=payload.get('go2_locomotion_stage','unknown')))
-    def snapshot(self,source,max_age=.5):
-        with self.lock:return self._snapshot(source,max_age)
-    def _snapshot(self,source,max_age=.5):
+    def snapshot(self,source,max_age=.5,*,latest=False):
+        with self.lock:return self._snapshot(source,max_age,latest)
+    def _snapshot(self,source,max_age,latest):
         if source!=self.source or not self.joints or not self.bases:raise RuntimeError('missing source-matched arm/base feedback')
         ji,bi=len(self.joints)-1,len(self.bases)-1
         j,b=self.joints[ji],self.bases[bi]
-        # Sim emits arm and body fields separately. A new half-frame must not
+        # Older peers may emit separate channels. A new half-frame must not
         # invalidate a still-fresh coherent pair while its other half arrives.
         # Walk the bounded histories backwards without widening either gate.
         while abs(j['stamp']-b['stamp'])>.2:
+            if latest:
+                # Home monitors the current frame continuously. An older pair
+                # could hide a newly measured excursion from its certificate.
+                raise StaleFeedback('latest arm/base samples are not coherent')
             if j['stamp']>b['stamp']:ji-=1
             else:bi-=1
-            if min(ji,bi)<0:raise RuntimeError('arm/base samples are not coherent')
+            if min(ji,bi)<0:raise StaleFeedback('arm/base samples are not coherent')
             j,b=self.joints[ji],self.bases[bi]
         arm_age=self.clock()-j['received'];base_age=self.clock()-b['received']
         if max(arm_age,base_age)>max_age:

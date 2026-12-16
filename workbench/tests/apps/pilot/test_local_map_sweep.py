@@ -56,3 +56,30 @@ def test_control_tick_sweep_fails_closed_on_map_update():
     grid.observe(np.array([[.15, 0., .1]]))
     assert not guard(start, goal)
     assert not grid.sweep_checker([[0.,0.]])(start, goal)
+
+
+def test_sweep_snapshot_varies_margin_and_rebuilds_after_change(monkeypatch):
+    grid = LocalMap(.01, assume_flat_floor=True)
+    grid.recenter([0., 0.])
+    a, b = np.zeros(3), np.array([.12, 0., 0.])
+    foot = np.array([[0., 0.]])
+    grid.observe(np.array([[.065, .035, .25]]))
+    count = 0
+    build = grid._unsafe_integral
+    def counted():
+        nonlocal count
+        count += 1
+        return build()
+    monkeypatch.setattr(grid, '_unsafe_integral', counted)
+    query = grid.sweep_snapshot(foot)
+    assert query(a, b) is None
+    hit = query(a, b, margin_m=.04)
+    assert hit is not None
+    assert count == 1
+    np.testing.assert_array_equal(hit, grid.first_unsafe_pose(a, b, foot, margin_m=.04))
+    grid.observe(np.array([[.035, .005, .25]]))
+    assert query(a, b) is not None
+    assert query(a, b) is not None  # Stable map reuses the rebuilt snapshot.
+    assert count == 3  # Initial snapshot, independent reference query, changed map.
+    grid.recenter([2., 2.])
+    np.testing.assert_array_equal(query(a, b), a)

@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from dataclasses import replace
 from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+
 
 from elesim_pilot.config import PickConfig, load_app_config
+from elesim_pilot.pick import ControlService, PanelState
 
 
 class TestPickConfigEffectivePattern(unittest.TestCase):
@@ -21,12 +19,14 @@ class TestPickConfigEffectivePattern(unittest.TestCase):
             grasp_waypoint_max_approach_drift_deg=12.0,
             grasp_skip_aim_recover_in_mock=True,
         )
-        effective = replace(
-            loaded,
-            target_scale=0.14,
-            center_tol=0.16,
-            look_pose_standoff_m=0.30,
-        )
+        service = ControlService(PanelState(), pick_cfg=loaded)
+        service.state.visual_target_scale = .14
+        service.state.visual_center_tol = .16
+        service.state.visual_look_distance_m = .30
+        effective = service._pick_config_effective()
+        self.assertEqual(effective.target_scale, .14)
+        self.assertEqual(effective.center_tol, .16)
+        self.assertEqual(effective.look_pose_standoff_m, .30)
         self.assertAlmostEqual(effective.grasp_waypoint_max_dir_error_deg, 5.0)
         self.assertAlmostEqual(effective.grasp_waypoint_max_approach_drift_deg, 12.0)
         self.assertTrue(effective.grasp_skip_aim_recover_in_mock)

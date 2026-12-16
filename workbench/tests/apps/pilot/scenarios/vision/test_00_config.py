@@ -1,20 +1,16 @@
 from __future__ import annotations
 
-import sys
 import unittest
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 from elesim_pilot.config import load_app_config
 from elesim_pilot.vision.perception.detector import HsvDetector, create_detector, load_detector_config
 from elesim_pilot.vision.perception.pipeline import resolve_detector_cfg, run_mock_frame
 
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
 
 class TestDetectorConfig(unittest.TestCase):
     def test_config_yaml_resolves_detector_preset_path(self) -> None:
@@ -35,7 +31,6 @@ class TestDetectorConfig(unittest.TestCase):
         color, _depth, _intr, _scale = run_mock_frame(cfg)
         det = detector.detect(color)
         self.assertIsNotNone(det)
-        assert det is not None
         self.assertEqual(str(det.label), "sim_sphere")
 
     def test_real_green_hsv_preset_accepts_shadow_green_largest_blob(self) -> None:
@@ -53,7 +48,6 @@ class TestDetectorConfig(unittest.TestCase):
 
         det = detector.detect(bgr)
         self.assertIsNotNone(det)
-        assert det is not None
         self.assertGreater(int(det.mask[60, 84]), 0)
         x0, _y0, x1, _y1 = det.bbox_xyxy
         self.assertGreaterEqual(x0, 45)
@@ -105,11 +99,16 @@ class TestDetectorConfig(unittest.TestCase):
         }
         detector = create_detector(cfg)
         self.assertIsInstance(detector, HsvDetector)
-        color, _depth, _intr, _scale = run_mock_frame(cfg)
-        det = detector.detect(color)
+        hsv = np.zeros((30, 60, 3), dtype=np.uint8)
+        hsv[:, :20] = (5, 255, 255)
+        hsv[:, 20:40] = (175, 255, 255)
+        hsv[:, 40:] = (90, 255, 255)
+        det = detector.detect(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR))
         self.assertIsNotNone(det)
-        assert det is not None
-        self.assertEqual(str(det.label), "sim_sphere")
+        self.assertEqual(det.label, "sim_sphere")
+        self.assertGreater(det.mask[15, 10], 0, "lower red range")
+        self.assertGreater(det.mask[15, 30], 0, "upper red range")
+        self.assertEqual(det.mask[15, 50], 0, "hue outside both ranges")
 
 
 if __name__ == "__main__":

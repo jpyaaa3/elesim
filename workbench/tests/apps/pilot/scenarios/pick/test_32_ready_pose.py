@@ -18,7 +18,7 @@ class ReadyPoseTests(unittest.TestCase):
         self.assertAlmostEqual(target[2], 3.0)
 
     def test_ready_pose_rejects_zero_direction(self) -> None:
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "target direction must be nonzero"):
             compute_ready_pose_target(
                 (1.0, 2.0, 3.0),
                 (0.0, 0.0, 0.0),

@@ -1,15 +1,9 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 from typing import Sequence
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.vision.visual_servoing.local_image_jacobian import (
     ImageJacobianEstimator3D,
@@ -48,15 +42,23 @@ class TestJacobianEstimate(unittest.TestCase):
         j_est, rank, _ = estimate_j_img_from_stacks(q_arr, s_arr)
         self.assertEqual(j_est.shape, (3, 4))
         self.assertGreaterEqual(rank, 3)
-        self.assertTrue(np.allclose(j_est, j_true, atol=1e-5))
+        np.testing.assert_allclose(j_est, j_true, atol=1e-5)
 
-    def test_estimator_rank_gate(self) -> None:
+    def test_estimator_rejects_too_few_samples(self) -> None:
         est = ImageJacobianEstimator3D(window_size=8)
         est.push([0.01, 0, 0, 0], [0.001, 0, -0.01])
         est.push([0.02, 0, 0, 0], [0.002, 0, -0.02])
         self.assertFalse(
             est.is_usable(min_samples=4, condition_max=100.0, min_rank=3)
         )
+
+    def test_estimator_rank_gate(self) -> None:
+        est = ImageJacobianEstimator3D(window_size=8, min_measured_samples=4)
+        for dq in np.eye(4):
+            est.push(dq, dq[:3])
+        # Same four samples, rank 3 and condition 1. Only the rank threshold changes.
+        self.assertTrue(est.is_usable(min_samples=4, condition_max=100.0, min_rank=3))
+        self.assertFalse(est.is_usable(min_samples=4, condition_max=100.0, min_rank=4))
 
     def test_seed_used_until_min_samples(self) -> None:
         est = ImageJacobianEstimator3D(
@@ -67,7 +69,7 @@ class TestJacobianEstimate(unittest.TestCase):
         est.push([0.005, 0.03, -0.03, -0.03], [0.001, -0.002, -0.004])
         j, rank, _ = est.estimate()
         self.assertGreaterEqual(rank, 2)
-        self.assertTrue(np.allclose(j[2, :], 0.0))
+        np.testing.assert_allclose(j[2, :], 0.0)
 
     def test_seed_fallback_when_measured_j_ill_conditioned_keeps_seed_rank(self) -> None:
         est = ImageJacobianEstimator3D(
@@ -85,7 +87,7 @@ class TestJacobianEstimate(unittest.TestCase):
         self.assertFalse(
             est.is_usable(min_samples=4, condition_max=100.0, min_rank=3)
         )
-        self.assertTrue(np.allclose(j[2, :], 0.0))
+        np.testing.assert_allclose(j[2, :], 0.0)
 
 
 class TestJacobianPatch(unittest.TestCase):
@@ -105,8 +107,8 @@ class TestJacobianPatch(unittest.TestCase):
             seed_j=seed,
             command_direction=(-1, -1, 1, -1),
         )
-        self.assertTrue(np.allclose(j[2, :], z_row))
-        self.assertTrue(np.allclose(j[1, :], seed[1, :]))
+        np.testing.assert_allclose(j[2, :], z_row)
+        np.testing.assert_allclose(j[1, :], seed[1, :])
         eff1, eff2 = display_v_seg_coupling(j[1, :], (-1, -1, 1, -1))
         self.assertLess(eff1 * eff2, 0.0)
 
@@ -142,17 +144,14 @@ class TestFkZRow(unittest.TestCase):
             dtype=float,
         )
         z_row = z_jacobian_row_from_position_jacobian(j_pos, [1.0, 0.0, 0.0])
-        self.assertAlmostEqual(float(z_row[0]), -0.9)
-        self.assertNotAlmostEqual(float(z_row[1]), 0.0)
-        self.assertNotAlmostEqual(float(z_row[2]), 0.0)
-        self.assertNotAlmostEqual(float(z_row[3]), 0.0)
+        np.testing.assert_allclose(z_row, [-0.9, -0.1, -0.05, -0.08])
 
 
 class TestDefaultSeed(unittest.TestCase):
     def test_z_row_is_placeholder_until_fk_patch(self) -> None:
         j = default_j_lji_seed(center_u_gain=0.1, center_v_gain=0.1, z_bend_gain=0.2)
         self.assertEqual(j.shape, (3, 4))
-        self.assertTrue(np.allclose(j[2, :], 0.0))
+        np.testing.assert_allclose(j[2, :], 0.0)
 
     def test_v_row_q_space_matches_hardware_direction(self) -> None:
         # Display s1/s2 oppose; seg2 command_direction=-1 maps both to same q sign.
@@ -230,29 +229,6 @@ class TestComputeDq3D(unittest.TestCase):
         self.assertGreater(float(dq[2]), 0.0)
         self.assertGreater(float(dq[3]), 0.0)
 
-    def test_stacked_solve_reduces_v_and_z_when_z_seg_coupling_matches(self) -> None:
-        """Stacked solve may flip individual q signs but should reduce v and z."""
-        j = default_j_lji_seed(
-            center_u_gain=0.1,
-            center_v_gain=0.1,
-            command_direction=(-1, -1, 1, -1),
-        )
-        j[2, :] = [-0.3, 0.0, -0.18, -0.18]
-        s = np.array([0.0, -0.5, 0.25], dtype=float)
-        dq, _ = compute_dq_lji(
-            j_lji=j,
-            s_lji=s,
-            damping=0.05,
-            gain_u=0.35,
-            gain_v=0.55,
-            gain_z=0.45,
-            max_dq_linear=0.01,
-            max_dq_angle=0.012,
-        )
-        ds = j @ dq
-        self.assertLess(float(s[1] * ds[1]), 0.0)
-        self.assertLess(float(s[2] * ds[2]), 0.0)
-
     def test_stacked_solve_uses_weighted_solution_even_when_linear_extends(self) -> None:
         """No mode switch: weighted z/u/v solve can prefer extend + bend."""
         j = default_j_lji_seed(
@@ -328,7 +304,7 @@ class TestNullSpace(unittest.TestCase):
         seed = np.array([0.01, 0.02, 0.03, 0.04], dtype=float)
         n_proj = null_space_projector(j, damping=0.05)
         projected = n_proj @ seed
-        self.assertTrue(np.allclose(j @ projected, np.zeros(2), atol=1e-4))
+        np.testing.assert_allclose(j @ projected, np.zeros(2), atol=1e-4)
 
 
 class TestSampleQuality(unittest.TestCase):

@@ -7,6 +7,10 @@ import pytest
 from scipy.spatial import cKDTree
 
 from elesim_pilot.reconstruction.scan_collision import ScanCollision
+from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
+
+
+MODEL_ROOT = Path(__file__).resolve().parents[4] / 'payload/data/models/planning/zed-mini'
 
 
 def test_observed_obstacle_between_safe_endpoints_rejects_the_whole_segment():
@@ -28,10 +32,8 @@ def test_observed_obstacle_between_safe_endpoints_rejects_the_whole_segment():
 
 
 def test_view_arrival_reserves_room_for_the_next_normal_certificate():
-    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
-    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
     uncertainty=np.array([.001,.015,.015,.015])
-    arm=ArmSelfCollision(root,joint_uncertainty=uncertainty)
+    arm=ArmSelfCollision(MODEL_ROOT,joint_uncertainty=uncertainty)
     normal=ScanCollision(arm,np.eye(4))
     reserve=ScanCollision(arm,np.eye(4),reserve_tracking=True)
     # An in-range arrival perturbation can still leave the reusable safe set.
@@ -65,9 +67,7 @@ def test_view_arrival_also_reserves_tracking_room_from_observed_surfaces():
 
 
 def test_reserved_view_does_not_reject_an_inconclusive_coarse_lower_bound():
-    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
-    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
-    arm=ArmSelfCollision(root,joint_uncertainty=[.001,.015,.015,.015])
+    arm=ArmSelfCollision(MODEL_ROOT,joint_uncertainty=[.001,.015,.015,.015])
     q=np.array([-.01995679,.70105778,-.50421117,.01301177])
     assert arm.configuration_free(q)  # Populate the ordinary broad-phase cache.
     assert not arm.configuration_free(q,uncertainty_scale=2.)
@@ -78,11 +78,9 @@ def test_reserved_view_does_not_reject_an_inconclusive_coarse_lower_bound():
 
 
 def test_scaled_uncertainty_queries_keep_the_original_model_and_bounds():
-    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
-    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
     uncertainty=np.array([.001,.015,.015,.015])
-    arm=ArmSelfCollision(root,joint_uncertainty=uncertainty)
-    doubled=ArmSelfCollision(root,joint_uncertainty=2*uncertainty)
+    arm=ArmSelfCollision(MODEL_ROOT,joint_uncertainty=uncertainty)
+    doubled=ArmSelfCollision(MODEL_ROOT,joint_uncertainty=2*uncertainty)
     q=np.array([-.006590856694603825,-.6570298016601465,.028914449545615617,.4881227225048461])
     original=arm.required_gap.copy()
     arm.pair_clearances(q)
@@ -94,9 +92,7 @@ def test_scaled_uncertainty_queries_keep_the_original_model_and_bounds():
 @pytest.mark.parametrize('reserved',[False,True])
 @pytest.mark.parametrize('obstacle',[False,True])
 def test_numerical_view_constraints_use_the_unchanged_configuration_admission(reserved,obstacle):
-    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
-    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
-    arm=ArmSelfCollision(root,joint_uncertainty=[.001,.015,.015,.015])
+    arm=ArmSelfCollision(MODEL_ROOT,joint_uncertainty=[.001,.015,.015,.015])
     safety=ScanCollision(arm,np.eye(4),reserve_tracking=reserved)
     interior=np.array([-.08,.4,-.2,.4])
     if obstacle:safety.tree=cKDTree([safety._centers(interior)[-1]])
@@ -137,9 +133,7 @@ def test_invalid_frame_uncertainty_fails_before_geometry_queries(position,angle)
 
 
 def test_floor_endpoint_refines_the_same_tracking_box_after_the_fast_gate_fails():
-    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
-    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
-    arm=ArmSelfCollision(root,joint_uncertainty=[.001,.015,.015,.015])
+    arm=ArmSelfCollision(MODEL_ROOT,joint_uncertainty=[.001,.015,.015,.015])
     safety=ScanCollision(arm,np.eye(4),reserve_tracking=True)
     q=np.array([-.011036135354147852,-.005692828834768626,.20352681993812927,.368387267805244])
     assert not safety.configuration_free(q)
@@ -153,9 +147,7 @@ def test_floor_endpoint_refines_the_same_tracking_box_after_the_fast_gate_fails(
 
 
 def test_floor_endpoint_does_not_relax_or_skip_observed_surface_clearance(monkeypatch):
-    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
-    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
-    arm=ArmSelfCollision(root,joint_uncertainty=[.001,.015,.015,.015])
+    arm=ArmSelfCollision(MODEL_ROOT,joint_uncertainty=[.001,.015,.015,.015])
     safety=ScanCollision(arm,np.eye(4),reserve_tracking=True)
     q=np.array([-.011036135354147852,-.005692828834768626,.20352681993812927,.368387267805244])
     safety.tree=cKDTree([safety._centers(q)[-1]])
@@ -166,12 +158,11 @@ def test_floor_endpoint_does_not_relax_or_skip_observed_surface_clearance(monkey
 
 
 def test_floor_endpoint_fast_result_matches_existing_admission():
-    from elesim_pilot.robot.arm.self_collision import ArmSelfCollision
-    root=Path(__file__).resolve().parents[4]/'payload/data/models/planning/zed-mini'
-    arm=ArmSelfCollision(root,joint_uncertainty=[.001,.015,.015,.015])
+    arm=ArmSelfCollision(MODEL_ROOT,joint_uncertainty=[.001,.015,.015,.015])
     for reserved in (False,True):
         for obstacle in (False,True):
             safety=ScanCollision(arm,np.eye(4),reserve_tracking=reserved)
             if obstacle:safety.tree=cKDTree([[.5,0.,.2],[-.1,.2,.35]])
             for q in (np.array([-.08,.4,-.2,.4]),np.zeros(4),np.array([-.12,0.,-.59,.59])):
-                assert safety.floor_endpoint(q)['accepted']==safety.configuration_free(q)
+                report = safety.floor_endpoint(q)
+                assert report['accepted'] == safety.configuration_free(q), (reserved, obstacle, q, report)

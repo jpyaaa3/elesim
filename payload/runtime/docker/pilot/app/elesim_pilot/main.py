@@ -4,11 +4,17 @@
 from __future__ import annotations
 
 import argparse
+import os
 import time
 from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
+
+# Pilot fits tall, narrow Jacobians while the control thread services DDS.
+# Avoid a host-wide BLAS team per small solve. Respect operator overrides.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 import numpy as np
 
@@ -22,7 +28,7 @@ from elesim_protocol import (
 )
 
 from elesim_pilot.connection import PilotConnection
-from elesim_pilot.arm_trajectory import ArmTrajectory, measured_planning_start, q_values
+from elesim_pilot.arm_trajectory import ArmTrajectory, StaleArmMeasurement, measured_planning_start, q_values
 from elesim_pilot.robot.arm import return_path
 from elesim_pilot.robot.arm.manual_collision import HomePreflightCollision, ManualArmCollision
 from elesim_pilot.robot.arm.iklib.kinematics import base_world_transform_from_context
@@ -62,6 +68,7 @@ class _HomeReturn:
     pending: deque[int] | None = None
     last_sent: int = -1
     timed: bool = False
+    waiting_for_planner: bool = False
     retry_end: int = -1
     sent_at: float = 0.
     measurement_stamp: float | None = None
@@ -186,13 +193,22 @@ class _ControlFacade:
         return any(d.get('endpoint_id')==route[0] and d.get('role')=='sim' and
                    HOME_CAPABILITY in d.get('capabilities',()) for d in self._connection.endpoints)
 
-    def _timed_home(self, goal, send, observed=None, previous=None, pool=None, return_via=None):
+    def _prepare_mobile_home(self, pool, snapshot, goal, observed):
+        from .robot.arm.timed_home import prepare_home_proofs
+        measured = self._manual_feedback(snapshot)
+        profile = dict(self._connection.trajectory_telemetry['physics_profile'])
+        return pool.submit(prepare_home_proofs, self._arm_trajectory, self._manual_collision,
+                           measured, goal, profile, observed)
+
+    def _timed_home(self, goal, send, observed=None, previous=None, pool=None, return_via=None, mobile_snapshot=None,
+                    proofs=None):
         from elesim_pilot.robot.arm.timed_home import run_home
         telemetry=self._connection.trajectory_telemetry
-        return run_home(self._arm_trajectory,self._manual_collision,self._manual_feedback,
+        feedback = self._manual_feedback if mobile_snapshot is None else lambda: self._manual_feedback(mobile_snapshot())
+        return run_home(self._arm_trajectory,self._manual_collision,feedback,
                         goal,telemetry['physics_profile'],send,
                         lambda:self._connection.trajectory_telemetry.get('timed_arm',{}),
-                        observed=observed,previous=previous,pool=pool,return_via=return_via)
+                        observed=observed,previous=previous,pool=pool,return_via=return_via,proofs=proofs)
 
     def _send_manual_controls(self, partial_u):
         home = partial_u is None
@@ -201,14 +217,16 @@ class _ControlFacade:
             if service.sim_reset_in_progress or service.state.controls_locked:
                 raise RuntimeError('manual arm controls are locked')
             route = self._connection.motion_route()
-            host, start, world, body = self._manual_feedback()
             prior = service.client.last_commanded_q
-            goal = service.home_control_goal() if home else service.partial_control_goal(
-                partial_u, reference_q=prior or host.q)
-            target = q_values(goal)
             previous = None if prior is None else q_values(prior)
-            guard = self._manual_collision
             if home and self._supports_timed_home(route):
+                try:
+                    self._manual_feedback()
+                except StaleArmMeasurement:
+                    # Connected Sim still owes a matching arm/base sample.
+                    # The timed executor performs this check before dispatch.
+                    pass
+                target = q_values(service.home_control_goal())
                 def send(command):
                     payload = dict(command='target', source='slider', timed_arm=command)
                     self._home_payload = payload
@@ -221,6 +239,11 @@ class _ControlFacade:
                 self._home_return=_HomeReturn(route,search,time.monotonic()+180.,timed=True)
                 service.state.set_ik_status(True,False,False,0.,'Preparing continuous Home')
                 return
+            host, start, world, body = self._manual_feedback()
+            goal = service.home_control_goal() if home else service.partial_control_goal(
+                partial_u, reference_q=prior or host.q)
+            target = q_values(goal)
+            guard = self._manual_collision
             try:
                 guard.require_path(start, target, world, body, previous=previous)
             except ValueError:
@@ -234,8 +257,10 @@ class _ControlFacade:
                 run = _HomeReturn(route, search, time.monotonic()+30.)
                 if self._arm_trajectory.resident_available:
                     def certified_home():
+                        run.waiting_for_planner = True
                         points = yield from self._arm_trajectory.resident_home_path(start, target)
-                        steps = [*points[1:], target]
+                        run.waiting_for_planner = False
+                        steps = return_path.home_waypoints(start, points[1:], target)
                         before = len(steps)
                         run.world_boxes = home_world_boxes(self._arm_trajectory.world_path)
                         preflight = HomePreflightCollision(guard, world, body)
@@ -260,23 +285,29 @@ class _ControlFacade:
             if home:
                 service.state.clear_ik_status()
 
-    def _manual_feedback(self):
+    def _manual_feedback(self, paired=None):
         service = self._service
         host = self._arm_trajectory._measured_state()
         if host.safety_fault:
             raise RuntimeError(host.safety_fault)
+        stamp = self._connection.trajectory_telemetry.get('measurement_time_s')
+        if paired is not None and (paired['joint']['stamp'] != stamp
+                                   or paired['base']['stamp'] != host.go2_base_timestamp_s):
+            # The motion certificate can only use the same latest measured
+            # pair admitted by the mobile source, age and coherence checks.
+            raise StaleArmMeasurement('Home arm/base feedback changed during pairing')
         mount = service._go2_arm_mount
         body_from_arm = None
         if mount is not None:
-            stamp = self._connection.trajectory_telemetry.get('measurement_time_s')
             if (host.go2_base_pos is None or host.go2_base_rpy is None or stamp is None
                     or not abs(host.go2_base_timestamp_s - stamp) <= .35):
-                raise RuntimeError('manual arm check needs fresh Go2 body pose')
+                raise StaleArmMeasurement('manual arm check needs fresh Go2 body pose')
             commanded = max(map(abs, host.go2_vel))
             linear = None if host.go2_base_lin_vel_body is None else float(np.linalg.norm(host.go2_base_lin_vel_body))
             angular = None if host.go2_base_ang_vel is None else float(np.linalg.norm(host.go2_base_ang_vel))
             if linear is None or angular is None or commanded > 1e-4 or linear > .01 or angular > .05:
-                raise RuntimeError(f'stop Go2 before a manual arm move (command={host.go2_vel}, '
+                from .robot.arm.timed_home import HomeBodyMoving
+                raise HomeBodyMoving(f'stop Go2 before a manual arm move (command={host.go2_vel}, '
                                    f'linear_m_s={linear}, angular_rad_s={angular}, '
                                    f'body_timestamp_s={host.go2_base_timestamp_s})')
             body_from_arm = mount.arm_base_world_transform((0.,)*3, (0.,)*3)
@@ -343,7 +374,7 @@ class _ControlFacade:
                     budget_end = time.monotonic() + .008
                     while True:
                         run.steps = next(run.search)
-                        if run.steps is not None or time.monotonic() >= budget_end:
+                        if run.waiting_for_planner or run.steps is not None or time.monotonic() >= budget_end:
                             break
                 except StopIteration:
                     raise RuntimeError('No certified Home detour found') from None
@@ -704,6 +735,7 @@ def _run() -> None:
         settings=mobile_settings)
     mobile_ports.see_segments = trajectory.see_segments
     mobile_ports.home_executor = facade._timed_home
+    mobile_ports.prepare_home = facade._prepare_mobile_home
     mobile_ports.can_time_home = facade._supports_timed_home
     mobile = Coordinator(mobile_ports, settings=mobile_settings, clock=time.monotonic)
     facade._mobile = mobile

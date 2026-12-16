@@ -4,6 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+from dataclasses import replace
+
+import numpy as np
 
 from elesim_pilot.pick.state import HostState
 from elesim_pilot.experiment.walking_trial import (
@@ -57,37 +60,12 @@ class WalkingTrialGeometryTests(unittest.TestCase):
         d = host_horizontal_object_distance_m(host, (1.2, 0.0, 0.08))
         self.assertAlmostEqual(float(d), 0.3, places=6)
 
-    def test_standoff_stop_condition(self) -> None:
+    def test_standoff_distance_within_stop_threshold(self) -> None:
         d = host_horizontal_object_distance_m(_host_with_base((0.95, 0.0, 0.3)), (1.2, 0.0, 0.08))
-        self.assertTrue(float(d or 999) <= 0.30)
+        self.assertAlmostEqual(d, 0.25)
 
     def test_standoff_prefers_sim_base_pos(self) -> None:
-        host = HostState(
-            connected=True,
-            tx_seq=0,
-            rx_age_s=0.0,
-            device="",
-            ports=(),
-            torque_enabled=False,
-            claw_current=0,
-            motor_currents_ma={},
-            safety_fault="",
-            actual_tip_xyz=None,
-            actual_tip_dir=None,
-            perceived_object_label="",
-            perceived_object_confidence=0.0,
-            perceived_object_camera_xyz=None,
-            perceived_center_uv=None,
-            perceived_scale=None,
-            perceived_timestamp_s=0.0,
-            go2_vel=(0.0, 0.0, 0.0),
-            reply_ok=True,
-            reply_reason="",
-            q=SimQ(0.0, 0.0, 0.0, 0.0),
-            u=None,
-            go2_base_pos=(0.0, 0.0, 0.3),
-            go2_sim_base_pos=(0.95, 0.0, 0.3),
-        )
+        host = replace(_host_with_base((0.0, 0.0, 0.3)), go2_sim_base_pos=(0.95, 0.0, 0.3))
         self.assertEqual(standoff_base_pos(host), (0.95, 0.0, 0.3))
         d = host_horizontal_object_distance_m(host, (1.2, 0.0, 0.08))
         self.assertAlmostEqual(float(d or 0.0), 0.25, places=6)
@@ -104,18 +82,19 @@ class TrialEyeCameraVideoRecorderTests(unittest.TestCase):
                 fps=20.0,
             )
             frame = MagicMock()
-            frame.color_bgr = object()
-            with patch.object(rec, "_ensure_subscriber"), patch.object(
-                rec, "_write_bgr", side_effect=lambda _img: setattr(rec, "_frame_count", rec._frame_count + 1)
-            ) as write_mock:
-                rec._subscriber = MagicMock()
-                rec._subscriber.recv_latest.side_effect = [frame, None, None]
-                self.assertTrue(rec.poll_and_write(timeout_ms=0, hold_last=True))
-                self.assertTrue(rec.poll_and_write(timeout_ms=0, hold_last=True))
-                self.assertTrue(rec.poll_and_write(timeout_ms=0, hold_last=True))
+            frame.color_bgr = np.full((3, 4, 3), 17, dtype=np.uint8)
+            rec._subscriber = MagicMock()
+            rec._subscriber.recv_latest.side_effect = [frame, None, None, None]
+            with patch("cv2.VideoWriter") as writer:
+                for _ in range(3):
+                    self.assertTrue(rec.poll_and_write(timeout_ms=0, hold_last=True))
+                self.assertFalse(rec.poll_and_write(timeout_ms=0, hold_last=False))
                 self.assertEqual(rec.unique_frame_count, 1)
                 self.assertEqual(rec.frame_count, 3)
-                self.assertEqual(write_mock.call_count, 3)
+                writes = writer.return_value.write.call_args_list
+                self.assertEqual(len(writes), 3)
+                for call in writes:
+                    np.testing.assert_array_equal(call.args[0], frame.color_bgr)
             rec.close()
 
     def test_close_removes_empty_file(self) -> None:
@@ -126,8 +105,7 @@ class TrialEyeCameraVideoRecorderTests(unittest.TestCase):
                 use_jpeg=True,
                 out_path=out,
             )
-            with patch.object(rec, "poll_and_write", return_value=False):
-                pass
+            out.touch()
             self.assertIsNone(rec.close())
             self.assertFalse(out.exists())
 

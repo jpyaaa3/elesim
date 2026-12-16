@@ -1,15 +1,10 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
+from dataclasses import replace
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.config import IkConfig, PickConfig
 from elesim_pilot.pick.actions import ControlService
@@ -19,6 +14,7 @@ from elesim_protocol import SimMappingConfig, SimQ
 from elesim_pilot.vision.visual_servoing.grasp_trajectory import GraspWaypoint
 
 
+@patch.dict("os.environ", ELESIM_LJI_LOG="0")
 class TestGraspGuidedHelpers(unittest.TestCase):
     def _host_state(
         self,
@@ -67,16 +63,18 @@ class TestGraspGuidedHelpers(unittest.TestCase):
             q=SimQ(linear_m=0.10, roll_rad=0.0, theta1_rad=0.0, theta2_rad=0.0),
             sim_q=SimQ(linear_m=0.004, roll_rad=0.0, theta1_rad=0.0, theta2_rad=0.0),
         )
-        svc.client.refresh_state.return_value = state
-        svc.client.refresh_lji_state.return_value = state
-        with patch("elesim_pilot.pick.actions.time.sleep"):
+        waiting = replace(state, sim_q=SimQ(0.001, 0.0, 0.0, 0.0))
+        svc.client.host_native_control = False
+        svc.client.refresh_state.side_effect = [waiting, state]
+        with patch("elesim_pilot.pick.grasp.time") as clock:
+            clock.time.side_effect = [0.0, 0.0, 0.015, 0.06]
             out = svc._grasp_lji_wait_motion_fraction(
                 q_before=np.zeros(4),
                 dq_cmd=np.array([0.01, 0.0, 0.0, 0.0]),
                 timeout_s=0.05,
                 min_frac=0.30,
             )
-        self.assertIsNotNone(out)
+        self.assertIs(out, state, "wait for measured 4 mm, not commanded 100 mm or initial 1 mm")
 
     def test_host_native_lji_accumulates_command_q_not_stale_measured_q(self) -> None:
         stale = self._host_state(
@@ -241,33 +239,46 @@ class TestGraspGuidedHelpers(unittest.TestCase):
     def test_waypoint_step_capped_by_blind_margin(self) -> None:
         tip = (0.10, 0.0, 0.90)
         obj = (0.16, 0.0, 0.90)
-        blind_start = 0.06
-        step_m = 0.03
         remain = ControlService._grasp_approach_remaining_m(tip, obj, 0.0)
-        travel = min(step_m, max(0.0, remain - blind_start))
         self.assertAlmostEqual(remain, 0.06, places=4)
-        self.assertAlmostEqual(travel, 0.0, places=4)
+        svc = ControlService(PanelState())
+        for end_x, expected in ((0.16, 0.0), (0.17, 0.01), (0.22, 0.03)):
+            with self.subTest(nominal_x=end_x), patch.object(
+                svc, "_grasp_cartesian_advance_along_dir",
+                return_value=(False, 0.0, None, None),
+            ) as advance:
+                # Reject the proposal at the IK boundary. Any retries must stay inside the margin.
+                ok, _, _ = svc._grasp_advance_waypoint_ik(
+                    tip_world=tip, nominal_world=(end_x, 0.0, 0.90),
+                    object_world=(end_x + 0.02, 0.0, 0.90), approach_dir=np.array([1.0, 0.0, 0.0]),
+                    step_m=0.03, guided_handoff_m=0.06, sag_model={}, host_state=None, waypoint_idx=1,
+                )
+                if expected == 0:
+                    self.assertTrue(ok)
+                    advance.assert_not_called()
+                else:
+                    self.assertFalse(ok)
+                    distances = [call.args[0] for call in advance.call_args_list]
+                    self.assertTrue(distances, "expected an IK proposal")
+                    self.assertAlmostEqual(distances[0], expected)
+                    self.assertLessEqual(max(distances), expected + 1e-9)
 
-    def test_visual_recover_disabled_in_mock_mode(self) -> None:
+    def test_visual_recover_requires_live_hardware_camera(self) -> None:
         from elesim_pilot.config import PerceptionConfig
 
-        svc = ControlService(PanelState())
-        svc._pick_cfg = PickConfig(grasp_skip_aim_recover_in_mock=True)
-        svc._perception_cfg = PerceptionConfig(mode="mock")
-        svc._perception_capture = MagicMock()
-        svc._perception_capture.is_running.return_value = True
-        self.assertFalse(svc._grasp_visual_recover_supported())
-
-    def test_visual_recover_disabled_in_sim(self) -> None:
-        from elesim_pilot.config import PerceptionConfig
-
-        svc = ControlService(PanelState())
-        svc._pick_cfg = PickConfig(grasp_skip_aim_recover_in_mock=True)
-        svc._perception_cfg = PerceptionConfig(mode="camera")
-        svc._use_hardware = False
-        svc._perception_capture = MagicMock()
-        svc._perception_capture.is_running.return_value = True
-        self.assertFalse(svc._grasp_visual_recover_supported())
+        for mode, hardware, running, expected in (
+            ("mock", True, True, False),
+            ("camera", False, True, False),
+            ("camera", True, False, False),
+            ("camera", True, True, True),
+        ):
+            with self.subTest(mode=mode, hardware=hardware, running=running):
+                svc = ControlService(PanelState(), use_hardware=hardware)
+                svc._pick_cfg = PickConfig(grasp_skip_aim_recover_in_mock=True)
+                svc._perception_cfg = PerceptionConfig(mode=mode)
+                svc._perception_capture = MagicMock()
+                svc._perception_capture.is_running.return_value = running
+                self.assertEqual(svc._grasp_visual_recover_supported(), expected)
 
     def test_aim_latched_direction_prefers_resolved(self) -> None:
         svc = ControlService(PanelState())
@@ -480,6 +491,7 @@ class TestGraspGuidedHelpers(unittest.TestCase):
                 nominal_world=(0.31, 0.0, 0.90),
             )
         mock_stop.assert_not_called()
+        self.assertEqual(svc.state.pick_status_msg, "grasp stopped")
         self.assertFalse(bool(svc.state.pick_running))
         self.assertFalse(bool(svc.state.pick_failed))
 
@@ -503,6 +515,7 @@ class TestGraspGuidedHelpers(unittest.TestCase):
                 nominal_world=(0.31, 0.0, 0.90),
             )
         mock_stop.assert_not_called()
+        self.assertEqual(svc.state.pick_status_msg, "grasp stopped")
         self.assertFalse(bool(svc.state.pick_running))
         self.assertFalse(bool(svc.state.pick_failed))
 
@@ -642,15 +655,7 @@ class TestGraspGuidedHelpers(unittest.TestCase):
             lij_approach_bias_gain=0.0,
             lij_approach_seed_q_delta=(0.0, 0.0, 0.02, 0.02),
         )
-        bias_pk = PickConfig(
-            lij_uv_handoff_m=0.10,
-            lij_far_linear_cap_m=0.01,
-            lij_far_z_gain=0.2,
-            lij_max_dq_theta1=0.02,
-            lij_max_dq_angle=0.02,
-            lij_approach_bias_gain=1.0,
-            lij_approach_seed_q_delta=(0.0, 0.0, 0.02, 0.02),
-        )
+        bias_pk = replace(base_pk, lij_approach_bias_gain=1.0)
         dq_base, z_row = compute(base_pk)
         dq_bias, _ = compute(bias_pk)
         base_seg = float(np.linalg.norm(dq_base[2:4]))
@@ -667,7 +672,8 @@ class TestGraspGuidedHelpers(unittest.TestCase):
             q_before=np.zeros(4, dtype=float),
             pk=pk,
         )
-        np.testing.assert_allclose(got, 3.0 * dq)
+        np.testing.assert_allclose(got, [0.0, 0.006, 0.009, -0.012])
+        np.testing.assert_array_equal(dq, [0.0, 0.002, 0.003, -0.004])
 
     def test_lji_command_horizon_clamps_to_joint_limits(self) -> None:
         svc = ControlService(PanelState())
@@ -721,6 +727,14 @@ class TestGraspGuidedHelpers(unittest.TestCase):
             )
         self.assertLess(float(dq[2]), 0.0)
         self.assertLess(float(dq[3]), 0.0)
+
+    @staticmethod
+    def _lji_snapshot() -> PerceptionSnapshot:
+        return PerceptionSnapshot(
+            running=True, failed=False, status_msg="ok", frame_idx=1,
+            label="obj", confidence=0.9, p_camera=(0.0, 0.0, 0.5),
+            p_world=(0.33, 0.0, 0.90), last_update_s=0.0, depth_valid=True,
+        )
 
     def test_lji_worker_skips_legacy_axial_ik(self) -> None:
         svc = ControlService(PanelState())
@@ -781,18 +795,7 @@ class TestGraspGuidedHelpers(unittest.TestCase):
         ), patch.object(
             svc,
             "perception_snapshot",
-            return_value=PerceptionSnapshot(
-                running=True,
-                failed=False,
-                status_msg="ok",
-                frame_idx=1,
-                label="obj",
-                confidence=0.9,
-                p_camera=(0.0, 0.0, 0.5),
-                p_world=(0.33, 0.0, 0.90),
-                last_update_s=0.0,
-                depth_valid=True,
-            ),
+            return_value=self._lji_snapshot(),
         ), patch.object(
             svc,
             "_grasp_update_filtered_tracking",
@@ -862,18 +865,7 @@ class TestGraspGuidedHelpers(unittest.TestCase):
         ), patch.object(
             svc,
             "perception_snapshot",
-            return_value=PerceptionSnapshot(
-                running=True,
-                failed=False,
-                status_msg="ok",
-                frame_idx=1,
-                label="obj",
-                confidence=0.9,
-                p_camera=(0.0, 0.0, 0.5),
-                p_world=(0.33, 0.0, 0.90),
-                last_update_s=0.0,
-                depth_valid=True,
-            ),
+            return_value=self._lji_snapshot(),
         ), patch.object(
             svc,
             "_grasp_update_filtered_tracking",
@@ -888,7 +880,7 @@ class TestGraspGuidedHelpers(unittest.TestCase):
                 approach_dir=np.array([1.0, 0.0, 0.0]),
                 nominal_world=(0.31, 0.0, 0.90),
             )
-        self.assertIn("blind_finish", calls)
+        self.assertEqual(calls, ["blind_finish"])
 
     def test_lji_blind_finish_prefers_learned_axial_jacobian(self) -> None:
         svc = ControlService(PanelState(), client=MagicMock())
@@ -1013,32 +1005,26 @@ class TestGraspGuidedHelpers(unittest.TestCase):
         ), patch.object(
             svc,
             "perception_snapshot",
-            return_value=PerceptionSnapshot(
-                running=True,
-                failed=False,
-                status_msg="ok",
-                frame_idx=1,
-                label="obj",
-                confidence=0.9,
-                p_camera=(0.0, 0.0, 0.5),
-                p_world=(0.33, 0.0, 0.90),
-                last_update_s=0.0,
-                depth_valid=True,
-            ),
+            return_value=self._lji_snapshot(),
         ), patch.object(
             svc,
             "_grasp_update_filtered_tracking",
             return_value=((0.33, 0.01, 0.92), (1.0, 0.0, 0.0)),
         ), patch.object(
             svc, "_grasp_wait_waypoint_settle", side_effect=lambda **kw: kw.get("host_state")
-        ), patch.object(svc, "stop_perception_capture"):
+        ), patch.object(svc, "_grasp_lji_blind_finish_if_needed") as blind, patch.object(
+            svc, "_grasp_complete_precontact_and_close"
+        ) as close, patch.object(svc, "stop_perception_capture"):
             svc._run_grasp_guided_approach_worker(
                 object_world=(0.33, 0.01, 0.92),
                 approach_dir=np.array([1.0, 0.0, 0.0]),
                 nominal_world=(0.31, 0.0, 0.90),
             )
         self.assertIn("lji_apply", calls)
+        blind.assert_not_called()
+        close.assert_not_called()
         self.assertTrue(svc.state.pick_failed)
+        self.assertIn("remain=280mm > blind_at 60mm", svc.state.pick_status_msg)
 
     def test_lji_depth_z_std_stable_camera_z(self) -> None:
         svc = ControlService(PanelState())
@@ -1147,7 +1133,10 @@ class TestGraspGuidedHelpers(unittest.TestCase):
         )
         svc._pick_cfg = pk
         svc.client = MagicMock()
-        svc.client.refresh_lji_state.return_value = None
+        svc.client.host_native_control = False
+        # Start inside the linear limits so both directions are allowed.
+        position = np.array([-0.10, 0.0, 0.0, 0.0])
+        svc.client.refresh_state.side_effect = lambda: self._host_state(q=SimQ(*position))
         svc._ik_cfg = IkConfig(tol=0.001)
         svc._grasp_traj_start = (0.10, 0.0, 0.90)
         svc._grasp_look_anchor = (0.03, 0.0, 0.90)
@@ -1161,7 +1150,8 @@ class TestGraspGuidedHelpers(unittest.TestCase):
         def _apply(dq, **_kwargs):
             arr = np.asarray(dq, dtype=float).reshape(4).copy()
             applied.append(arr)
-            return np.zeros(4) + arr, MagicMock()
+            position[:] += arr
+            return position.copy(), svc.client.refresh_state()
 
         def _obs(*_args, **_kwargs):
             obs_calls["n"] += 1
@@ -1174,7 +1164,7 @@ class TestGraspGuidedHelpers(unittest.TestCase):
         ), patch.object(
             svc, "_grasp_axial_distance", return_value=0.15
         ), patch.object(
-            svc, "_grasp_visual_recover_supported", return_value=False
+            svc, "_pick_apply_lost_follow_step", return_value=False
         ), patch.object(
             svc, "_grasp_lji_fk_z_row", return_value=np.array([1.0, 0.0, 0.0, 0.0])
         ), patch.object(
@@ -1184,18 +1174,7 @@ class TestGraspGuidedHelpers(unittest.TestCase):
         ), patch.object(
             svc,
             "perception_snapshot",
-            return_value=PerceptionSnapshot(
-                running=True,
-                failed=False,
-                status_msg="ok",
-                frame_idx=1,
-                label="obj",
-                confidence=0.9,
-                p_camera=(0.0, 0.0, 0.5),
-                p_world=(0.33, 0.0, 0.90),
-                last_update_s=0.0,
-                depth_valid=True,
-            ),
+            return_value=self._lji_snapshot(),
         ), patch.object(
             svc,
             "_grasp_update_filtered_tracking",
@@ -1213,14 +1192,16 @@ class TestGraspGuidedHelpers(unittest.TestCase):
                 approach_dir=np.array([1.0, 0.0, 0.0]),
                 nominal_world=(0.31, 0.0, 0.90),
             )
-        self.assertGreaterEqual(len(applied), 1)
+        self.assertGreaterEqual(len(applied), 2, (applied, svc.state.pick_status_msg))
+        self.assertGreater(np.linalg.norm(applied[0]), 0.0)
+        np.testing.assert_allclose(applied[1], -applied[0], atol=1e-8, err_msg="return to last tracked pose")
 
     def test_null_space_compose_via_module(self) -> None:
         from elesim_pilot.vision.visual_servoing.local_image_jacobian import compose_dq_align_and_approach
 
         j = np.array([[0.0, 2.0, 0.0, 0.0], [0.0, 0.0, 1.0, 1.0]], dtype=float)
         seed = np.array([0.01, 0.02, 0.03, 0.04], dtype=float)
-        dq, _, dq_app = compose_dq_align_and_approach(
+        dq, dq_align, dq_app = compose_dq_align_and_approach(
             j_uv=j,
             s_uv=[0.01, 0.0],
             dq_approach_seed=seed,
@@ -1233,10 +1214,8 @@ class TestGraspGuidedHelpers(unittest.TestCase):
             max_dq_angle=0.05,
         )
         self.assertGreater(float(np.linalg.norm(dq_app)), 0.0)
-        from elesim_pilot.vision.visual_servoing.local_image_jacobian import null_space_projector
-
-        n_proj = null_space_projector(j, damping=0.05)
-        self.assertTrue(np.allclose(j @ (n_proj @ seed), np.zeros(2), atol=1e-4))
+        np.testing.assert_allclose(j @ dq_app, np.zeros(2), atol=1e-4)
+        np.testing.assert_allclose(dq, dq_align + dq_app, atol=1e-8)
 
 
 if __name__ == "__main__":

@@ -13,8 +13,11 @@ something the dispatcher can actually call.
 
 from __future__ import annotations
 
+import importlib.util
 import inspect
 import threading
+
+import pytest
 
 from elesim_protocol import SERVICE_CALLS, STATE_VALUES, STATE_CALLS
 
@@ -39,12 +42,6 @@ def test_no_service_call_is_a_staticmethod_taking_self():
         "these resolve to unbound functions, so the dispatcher cannot call them: "
         f"{offenders}"
     )
-
-
-def test_reset_simulation_binds_to_the_instance():
-    raw = inspect.getattr_static(ControlService, "reset_simulation")
-    assert not isinstance(raw, staticmethod)
-    assert list(inspect.signature(raw).parameters)[:1] == ["self"]
 
 
 def test_respawn_sends_sim_reset_before_cleanup_and_fences_old_commands():
@@ -93,34 +90,23 @@ def test_respawn_sends_sim_reset_before_cleanup_and_fences_old_commands():
     service.stop_object_pick = lambda: events.append("stop_object_pick")
     service._schedule_sim_reset_cleanup = lambda: events.append("schedule_cleanup")
 
-    service.reset_simulation()
+    from elesim_pilot.operator import OperatorDispatcher
+
+    result = OperatorDispatcher(service.state, service).handle(
+        {"request_id": "respawn", "operation": "service_call", "name": "reset_simulation"}
+    )
+    assert result["ok"], result
 
     assert events[0] == "sim_reset"
     assert "schedule_cleanup" in events
     assert "signal_gaze_stop" in events
     assert "stop_object_pick" in events
     assert service._sim_reset_in_progress.is_set()
-    assert not any(
-        isinstance(event, tuple) and event[0] == "go2_velocity"
-        for event in events
-    )
-    assert not any(
-        isinstance(event, tuple) and event[0] == "arm_target"
-        for event in events
-    )
-
-    # A cancelled IK/pick worker must not write a stale arm target either.
+    # Check both the reset itself and stale commands from a cancelled worker.
     service.send_current_target(source="target", force=True)
-    assert not any(
-        isinstance(event, tuple) and event[0] == "arm_target"
-        for event in events
-    )
-
     service.send_go2_velocity(vx=0.1, vy=0.0, wz=0.0)
-    assert not any(
-        isinstance(event, tuple) and event[0] == "go2_velocity"
-        for event in events
-    )
+    assert [event for event in events if isinstance(event, tuple)
+            and event[0] in {"arm_target", "go2_velocity"}] == []
 
     service._sim_reset_in_progress.clear()
     service.send_go2_velocity(vx=0.1, vy=0.0, wz=0.0)
@@ -164,11 +150,19 @@ def test_respawn_cleanup_keeps_motion_fenced_until_workers_exit():
     service._sim_reset_cleanup_thread = threading.current_thread()
     service._gaze_service = type("Gaze", (), {"stop": lambda self: None})()
     service.stop_pick_e2e = lambda: None
-    service._sim_reset_live_workers = lambda: []
-    service._reset_pilot_readback_after_sim_reset = lambda: None
+    events = []
+
+    class Worker:
+        def join(self, timeout):
+            assert service._sim_reset_in_progress.is_set()
+            events.append("joined")
+
+    service._sim_reset_live_workers = lambda: [] if "joined" in events else [Worker()]
+    service._reset_pilot_readback_after_sim_reset = lambda: events.append("readback")
 
     service._finish_sim_reset_cleanup()
 
+    assert events == ["joined", "readback"]
     assert service._sim_reset_in_progress.is_set() is False
     assert service._sim_reset_cleanup_pending is False
     assert service._sim_reset_cleanup_thread is None
@@ -176,24 +170,17 @@ def test_respawn_cleanup_keeps_motion_fenced_until_workers_exit():
 
 def test_every_service_call_the_pilot_advertises_exists():
     """A name in the allowlist the pilot cannot resolve fails only when pressed."""
-    missing = [
-        name for name in sorted(SERVICE_CALLS)
-        if not hasattr(ControlService, name)
-    ]
-    # `select_endpoint` and the mock-hug calls live on the facade, not the
-    # service, so they are expected to be absent here.  Importing the facade
-    # pulls in the hug geometry stack, which needs shapely; skip rather than
-    # fail where it is not installed.
-    pytest = __import__("pytest")
-    try:
-        from elesim_pilot.main import _ControlFacade
-    except ImportError as exc:
-        pytest.skip(f"facade import unavailable: {exc}")
-    unresolved = [name for name in missing if not hasattr(_ControlFacade, name)]
-    assert unresolved == [], f"no pilot object provides: {unresolved}"
+    if importlib.util.find_spec("shapely") is None:
+        pytest.skip("Pilot facade requires Shapely 2 for hug geometry")
+    from elesim_pilot.main import _ControlFacade
+
+    facade = object.__new__(_ControlFacade)
+    facade._service = object.__new__(ControlService)
+    unresolved = [name for name in sorted(SERVICE_CALLS) if not callable(getattr(facade, name, None))]
+    assert not unresolved, f"not callable on Pilot facade: {unresolved}"
 
 
-def test_the_dispatcher_reports_a_failing_call_rather_than_swallowing_it():
+def test_the_dispatcher_reports_a_failing_call_rather_than_swallowing_it(capsys):
     from elesim_pilot.operator import OperatorDispatcher
 
     class _Boom:
@@ -205,6 +192,9 @@ def test_the_dispatcher_reports_a_failing_call_rather_than_swallowing_it():
     )
     assert result["ok"] is False
     assert "nope" in result["error"]
+    output = capsys.readouterr().out
+    assert "service_call torque_off FAILED" in output
+    assert "nope" in output
 
 
 def test_allowlists_do_not_overlap():

@@ -17,4 +17,5 @@ def test_arm_presets_do_not_replay_gripper_but_workflows_can_send_it(source, exp
                                     target_vx=1, target_vy=0, target_vz=0, claw_closed=True)
     service.client = SimpleNamespace(send_target_values=lambda **kw: sent.append(kw))
     service.send_current_target(source=source)
-    assert sent[0]["claw_closed"] is expected
+    message, = sent
+    assert message["claw_closed"] is expected

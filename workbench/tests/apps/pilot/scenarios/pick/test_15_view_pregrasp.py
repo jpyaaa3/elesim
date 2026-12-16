@@ -1,15 +1,8 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
-
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from elesim_pilot.vision.visual_servoing.pick_view_pregrasp import (
     ViewCandidateMetrics,
@@ -38,6 +31,7 @@ class TestViewPregraspCandidates(unittest.TestCase):
             height_offsets_m=(0.0, 0.05),
         )
         self.assertGreaterEqual(len(cands), 3)
+        self.assertEqual(len({c.pregrasp_world for c in cands}), len(cands))
         tags = {c.tag for c in cands}
         self.assertIn("base_offset", tags)
         self.assertTrue(any(t.startswith("view_d") for t in tags))
@@ -106,7 +100,6 @@ class TestCameraVisibility(unittest.TestCase):
         scored = [(cands[0], -1.0), (cands[-1], 0.5)]
         best = pick_best_visible_candidate(scored)
         self.assertIsNotNone(best)
-        assert best is not None
         self.assertEqual(best[0].tag, cands[-1].tag)
         self.assertAlmostEqual(best[1], 0.5)
 
@@ -135,23 +128,8 @@ def _metrics(
 class TestViewCandidateStrictPass(unittest.TestCase):
     def setUp(self) -> None:
         self.limits = ViewPregraspLimits()
-        self.metrics_ok = ViewCandidateMetrics(
-            p_camera=(0.0, 0.0, 0.50),
-            visible_pred=True,
-            look_dot=0.9,
-            score=-0.01,
-            camera_world=(0.0, 0.0, 0.0),
-            camera_look=(0.0, 0.0, 1.0),
-            object_dir=(0.0, 0.0, 1.0),
-        )
-        self.metrics_bad_look = ViewCandidateMetrics(
-            p_camera=(0.0, 0.0, 0.50),
-            visible_pred=True,
-            look_dot=0.3,
-            score=-0.01,
-            camera_world=(0.0, 0.0, 0.0),
-            camera_look=(0.0, 0.0, 1.0),
-            object_dir=(0.0, 0.0, 1.0),
+        self.metrics_bad_look = _metrics(
+            p_camera=(0., 0., .5), visible_pred=True, look_dot=.3, score=-.01
         )
 
     def test_live_hold_current_pose(self) -> None:
@@ -190,12 +168,16 @@ class TestViewCandidateStrict(unittest.TestCase):
         self.assertTrue(view_candidate_passes(m, limits=self.limits, look_dot_min=0.85))
 
     def test_look_dot_gate_reject(self) -> None:
-        m = _metrics(p_camera=(0.0, 0.0, 0.50), visible_pred=True, look_dot=0.50)
-        self.assertFalse(view_candidate_passes(m, limits=self.limits, look_dot_min=0.85))
+        for x in (0., .30):
+            with self.subTest(x=x):
+                m = _metrics(p_camera=(x, 0., .50), visible_pred=True, look_dot=.50)
+                self.assertFalse(view_candidate_passes(m, limits=self.limits, look_dot_min=.85))
 
     def test_visible_pred_gate_reject(self) -> None:
-        m = _metrics(p_camera=(0.30, 0.0, 0.50), visible_pred=False, look_dot=0.99)
-        self.assertFalse(view_candidate_passes(m, limits=self.limits, look_dot_min=0.85))
+        for x in (0., .30):
+            with self.subTest(x=x):
+                m = _metrics(p_camera=(x, 0., .50), visible_pred=False, look_dot=.99)
+                self.assertFalse(view_candidate_passes(m, limits=self.limits, look_dot_min=.85))
 
     def test_pick_best_strict_candidate_none_when_empty(self) -> None:
         self.assertIsNone(pick_best_strict_candidate([]))
@@ -216,24 +198,12 @@ class TestViewCandidateStrict(unittest.TestCase):
         m1 = _metrics(p_camera=(0.0, 0.0, 0.50), visible_pred=True, look_dot=0.9, score=-0.01)
         best = pick_best_strict_candidate([(c0, q, m0), (c1, q, m1)])
         self.assertIsNotNone(best)
-        assert best is not None
         self.assertEqual(best[0].tag, "b")
 
-    @patch("elesim_pilot.vision.visual_servoing.pick_view_pregrasp.evaluate_view_candidate")
-    def test_strict_only_no_visible_returns_none(self, mock_eval: object) -> None:
-        del mock_eval
-        rows: list[tuple[ViewPregraspCandidate, np.ndarray, ViewCandidateMetrics]] = []
-        for tag, visible, look_dot in [("bad_fov", False, 0.99), ("bad_look", True, 0.5)]:
-            cand = ViewPregraspCandidate(
-                pregrasp_world=(0.0, 0.0, 0.0),
-                look_dir_world=(1.0, 0.0, 0.0),
-                tag=tag,
-            )
-            m = _metrics(p_camera=(0.3, 0.0, 0.50), visible_pred=visible, look_dot=look_dot)
-            if view_candidate_passes(m, limits=self.limits, look_dot_min=0.85):
-                rows.append((cand, np.zeros(4), m))
-        self.assertEqual(len(rows), 0)
-        self.assertIsNone(pick_best_strict_candidate(rows))
+    def test_nonfinite_score_cannot_win_strict_selection(self):
+        candidate = ViewPregraspCandidate((0., 0., 0.), (1., 0., 0.), "bad-score")
+        metrics = _metrics(p_camera=(0., 0., .5), visible_pred=True, look_dot=.95, score=np.inf)
+        self.assertIsNone(pick_best_strict_candidate([(candidate, np.zeros(4), metrics)]))
 
 
 if __name__ == "__main__":

@@ -57,6 +57,9 @@ class ArmSelfCollision:
                 raise ValueError('invalid collision spheres')
         ignored = {frozenset((a,b)) for a,bs in kin['self_collision_ignore'].items() for b in bs}
         self.pairs = [(a,b) for i,a in enumerate(self.names) for b in self.names[i+1:] if frozenset((a,b)) not in ignored]
+        link_index = {name: i for i, name in enumerate(self.names)}
+        self._pair_a = np.array([link_index[a] for a, _ in self.pairs], dtype=np.intp)
+        self._pair_b = np.array([link_index[b] for _, b in self.pairs], dtype=np.intp)
         active = {n:i for i,n in enumerate(meta['joint_names'])}
         self.joints = []
         ancestry = {self.base:[]}
@@ -77,6 +80,7 @@ class ArmSelfCollision:
         self.ancestry=ancestry
         self.local_center={n:self.local[n].mean(0) for n in self.names}
         self.local_bound={n:float(np.max(np.linalg.norm(self.local[n]-self.local_center[n],axis=1)+self.radii[n])) for n in self.names}
+        self._link_radii = np.array([self.local_bound[name] for name in self.names])
         # A rotation's point-speed bound is the total downstream translation
         # length plus the link-local sphere reach. Common ancestor motions
         # cancel from pair distances and are omitted from that pair's bound.
@@ -135,15 +139,29 @@ class ArmSelfCollision:
         required=self._scaled_required_gap(uncertainty_scale)
         q=self._q(q);key=(float(uncertainty_scale),*tuple(q))
         if key in self._cache:return self._cache[key].copy()
-        poses=self.link_poses(q)
-        centers={n:self.local[n]@poses[n][:3,:3].T+poses[n][:3,3] for n in self.names}
-        bounds={n:self.local_center[n]@poses[n][:3,:3].T+poses[n][:3,3] for n in self.names}
-        result=np.empty(len(self.pairs))
-        for i,(a,b) in enumerate(self.pairs):
-            lower=np.linalg.norm(bounds[a]-bounds[b])-self.local_bound[a]-self.local_bound[b]
-            if lower > required[i]+.03:
-                result[i]=lower
-                continue
+        poses = self.link_poses(q)
+        return self._pair_gaps(poses, self._sphere_centers(poses), key, required)
+
+    def _sphere_centers(self, poses):
+        return {n: self.local[n] @ poses[n][:3, :3].T + poses[n][:3, 3] for n in self.names}
+
+    def centers_and_clearances(self, q):
+        """Use the same FK sample for external and self-collision checks."""
+        q = self._q(q)
+        poses = self.link_poses(q)
+        centers = self._sphere_centers(poses)
+        key = (1., *q)
+        gaps = self._cache.get(key)
+        if gaps is None:
+            gaps = self._pair_gaps(poses, centers, key, self.required_gap)
+        return np.concatenate(list(centers.values())), gaps.copy()
+
+    def _pair_gaps(self, poses, centers, key, required):
+        bounds=np.array([self.local_center[n]@poses[n][:3,:3].T+poses[n][:3,3] for n in self.names])
+        left, right = self._pair_a, self._pair_b
+        result = np.linalg.norm(bounds[left]-bounds[right], axis=1)-self._link_radii[left]-self._link_radii[right]
+        for i in np.flatnonzero(result <= required+.03):
+            a,b = self.pairs[i]
             delta=centers[a][:,None,:]-centers[b][None,:,:]
             result[i]=np.min(np.sqrt(np.sum(delta**2,axis=-1))-self.radii[a][:,None]-self.radii[b][None,:])
         if len(self._cache)>=20_000:self._cache.clear()

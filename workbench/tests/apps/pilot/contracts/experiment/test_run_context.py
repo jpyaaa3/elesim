@@ -56,7 +56,7 @@ class RunContextTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"ELESIM_RUN_ID": "exp_match"}):
             self.assertTrue(ctx.validate_env_run_id())
         with mock.patch.dict(os.environ, {"ELESIM_RUN_ID": "other"}):
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, 'run_id mismatch.*exp_match.*other'):
                 ctx.validate_env_run_id(strict=True)
 
 

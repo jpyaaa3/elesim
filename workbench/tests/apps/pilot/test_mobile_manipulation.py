@@ -60,6 +60,16 @@ def fake_floor_endpoint(free):
     return evaluate
 
 
+def test_mobile_ports_can_start_before_endpoint_discovery(tmp_path):
+    from elesim_pilot.mobile_manipulation.runtime import SimPorts
+
+    ports = SimPorts(None, None, None, None, simulation_status=lambda: None, model_root=tmp_path)
+    try:
+        assert not ports.home_gait_available
+    finally:
+        ports.pool.shutdown()
+
+
 def test_operator_calibrated_home_is_admitted_without_redefining_the_policy_start():
     from elesim_protocol import SimMappingConfig
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
@@ -163,11 +173,11 @@ def test_split_feedback_and_capture_time_matching():
     f.accept(dict(go2_base_pos=[0,0,.32],go2_base_rpy=[0,0,0],go2_base_timestamp_s=100.),source)
     assert f.snapshot(source)['joint']['stamp']==100.
     assert f.associate(NS(ts=100.),source)['pos'][2]==.32
-    with pytest.raises(RuntimeError):f.associate(NS(ts=102.),source)
+    with pytest.raises(RuntimeError, match='no capture-time base measurement'):f.associate(NS(ts=102.),source)
     now[0]=2.
     with pytest.raises(RuntimeError,match='stale'):f.snapshot(source)
     f.accept(dict(go2_base_pos=[0,0,.32],go2_base_rpy=[0,0,0],go2_base_timestamp_s=102.),('sim','newboot'))
-    with pytest.raises(RuntimeError):f.snapshot(('sim','newboot'))
+    with pytest.raises(RuntimeError, match='missing source-matched'):f.snapshot(('sim','newboot'))
 
 
 def test_split_half_frame_uses_the_last_coherent_pair_without_extending_freshness():
@@ -181,6 +191,8 @@ def test_split_half_frame_uses_the_last_coherent_pair_without_extending_freshnes
     arm(100.);body(100.)
     now[0]=1.3;arm(100.3)
     assert feedback.snapshot(source)['joint']['stamp']==100.
+    with pytest.raises(RuntimeError,match='latest arm/base samples are not coherent'):
+        feedback.snapshot(source,latest=True)
     now[0]=1.6;arm(100.6)
     with pytest.raises(RuntimeError,match='stale'):
         feedback.snapshot(source)
@@ -190,11 +202,11 @@ def test_split_half_frame_uses_the_last_coherent_pair_without_extending_freshnes
 
 def test_unknown_space_and_swept_body_cannot_be_walked_through():
     m=LocalMap(.1);foot=rectangular_footprint([[-.1,.1],[-.1,.1]],spacing=.05,padding=0)
-    with pytest.raises(ValueError):m.path([0,0,0],[1,0,0],foot)
+    with pytest.raises(ValueError, match='current footprint not observed free'):m.path([0,0,0],[1,0,0],foot)
     m.observe(np.array([[x,y,0.] for x in np.arange(-.5,1.6,.025) for y in np.arange(-.5,.6,.025)]))
     assert len(m.path([0,0,0],[1,0,0],foot))==2
     m.observe(np.array([[.5,y,.2] for y in np.arange(-.5,.6,.025)]))
-    with pytest.raises(ValueError):m.path([0,0,0],[1,0,0],foot)
+    with pytest.raises(ValueError, match='no observed-free local base path'):m.path([0,0,0],[1,0,0],foot)
 
 
 def test_footprint_diagnostics_distinguish_unknown_floor_from_obstacles():
@@ -433,14 +445,14 @@ def test_path_margin_requires_measured_room_for_small_tracking_errors():
     # required by planning, while measured-motion checks retain the true pose.
     assert not grid.segment_free(start,goal,foot,margin_m=.025)
     assert grid.free==before
-    with pytest.raises(ValueError):grid.path(start,goal,foot,margin_m=.025)
+    with pytest.raises(ValueError, match='current footprint not observed free'):grid.path(start,goal,foot,margin_m=.025)
     needed=set()
     for t in np.linspace(0,1,30):needed.update(grid._footprint_cells(start+t*delta,foot,margin_m=.025))
     grid.observe(np.array([[*(np.array(c)+.5)*grid.resolution,0.] for c in needed]))
     assert grid.segment_free(start,goal,foot,margin_m=.025)
     for dx,dy,yaw in ((-.003,0.,-.002),(.008,-.006,.02),(-.008,.006,-.02)):
         assert grid.segment_free(start+[dx,dy,yaw],goal+[dx,dy,yaw],foot)
-    outside=next(iter(needed-before))
+    outside = min(needed - before)
     grid.observe(np.array([[*(np.array(outside)+.5)*grid.resolution,.2]]))
     assert grid.segment_free(start,goal,foot)
     assert not grid.segment_free(start,goal,foot,margin_m=.025)
@@ -472,23 +484,42 @@ def test_floor_request_targets_missing_tracking_room_without_creating_free_cells
     assert ports.grid.free==before
 
 
-def test_floor_candidate_audit_records_rejections_and_refines_before_selecting(monkeypatch,tmp_path,capsys):
-    import json
+def floor_search_ports(monkeypatch, tmp_path, linear_samples):
+    """Downward camera and stationary base. Each case supplies its own clearance and path checks."""
     from scipy.stats import qmc
     from elesim_pilot.mobile_manipulation import runtime
-    from elesim_pilot.robot.arm import joint_path
-    monkeypatch.setattr(qmc,'Halton',lambda *a,**k:NS(random=lambda n:np.array([[x,0,0,0] for x in [0,.05,.1]])))
+
+    samples = np.array([[x, 0., 0., 0.] for x in linear_samples])
+    monkeypatch.setattr(qmc, "Halton", lambda *a, **kw: NS(random=lambda n: samples.copy()))
+
     class CameraModel:
-        def camera_pose(self,q):
-            pose=np.diag([1.,-1.,-1.,1.]);pose[:3,3]=[.45+q[0],0,.5];return pose
-    monkeypatch.setattr(runtime,'ArmCameraModel',lambda *a,**k:CameraModel())
-    ports=runtime.SimPorts.__new__(runtime.SimPorts)
-    ports.arm=NS(bounds=np.array([[0.,1.]]*4),uncertainty=np.array([.001,.015,.015,.015]))
-    ports.scan=NS(model_dir=tmp_path/'assembly',hand_eye=tmp_path/'eye.json',_job_id='test-job')
-    ports.service=NS(_ik_context_for_host=lambda h:dict(base_world_T=np.eye(4)))
-    ports.connection=NS(state_sink=NS(get_state=lambda:None));ports.route=lambda:('sim','boot','lease')
-    ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=np.zeros(4)),pose=np.zeros(3)))
-    ports.grid=LocalMap(.1);ports.mapping_views=[];ports._summary={};ports.generation=0;ports.stopped=False;ports.history=[]
+        def camera_pose(self, q):
+            pose = np.diag([1., -1., -1., 1.])
+            pose[:3, 3] = [.45 + q[0], 0., .5]
+            return pose
+
+    monkeypatch.setattr(runtime, "ArmCameraModel", lambda *a, **kw: CameraModel())
+    ports = runtime.SimPorts.__new__(runtime.SimPorts)
+    ports.arm = NS(bounds=np.array([[0., 1.]] * 4), uncertainty=np.array([.001, .015, .015, .015]))
+    ports.scan = NS(model_dir=tmp_path/'assembly', hand_eye=tmp_path/'eye.json', _job_id='test-job')
+    ports.service = NS(_ik_context_for_host=lambda h: dict(base_world_T=np.eye(4)))
+    ports.connection = NS(state_sink=NS(get_state=lambda: None))
+    ports.route = lambda: ('sim', 'boot', 'lease')
+    ports.feedback = NS(snapshot=lambda *a: dict(joint=dict(q=np.zeros(4)), pose=np.zeros(3)))
+    ports.grid = LocalMap(.1)
+    ports.mapping_views = []
+    ports._summary = {}
+    ports.generation = 0
+    ports.stopped = False
+    ports.history = []
+    return ports
+
+
+def test_floor_candidate_audit_records_rejections_and_refines_before_selecting(monkeypatch,tmp_path,capsys):
+    import json
+    from elesim_pilot.mobile_manipulation import runtime
+    from elesim_pilot.robot.arm import joint_path
+    ports = floor_search_ports(monkeypatch, tmp_path, [0., .05, .1])
     refinement_calls=[]
     def endpoint(q,*,refine=False,**kwargs):
         if q[0]<.01:
@@ -529,20 +560,8 @@ def test_floor_candidate_audit_records_rejections_and_refines_before_selecting(m
 
 
 def test_floor_fast_detour_precedes_refining_rejected_candidates(monkeypatch,tmp_path):
-    from scipy.stats import qmc
     from elesim_pilot.mobile_manipulation import runtime
-    monkeypatch.setattr(qmc,'Halton',lambda *a,**k:NS(random=lambda n:np.array([[0.,0,0,0],[.1,0,0,0]])))
-    class CameraModel:
-        def camera_pose(self,q):
-            pose=np.diag([1.,-1.,-1.,1.]);pose[:3,3]=[.45+q[0],0,.5];return pose
-    monkeypatch.setattr(runtime,'ArmCameraModel',lambda *a,**k:CameraModel())
-    ports=runtime.SimPorts.__new__(runtime.SimPorts)
-    ports.arm=NS(bounds=np.array([[0.,1.]]*4),uncertainty=np.array([.001,.015,.015,.015]))
-    ports.scan=NS(model_dir=tmp_path/'assembly',hand_eye=tmp_path/'eye.json')
-    ports.service=NS(_ik_context_for_host=lambda h:dict(base_world_T=np.eye(4)))
-    ports.connection=NS(state_sink=NS(get_state=lambda:None));ports.route=lambda:('sim','boot','lease')
-    ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=np.zeros(4)),pose=np.zeros(3)))
-    ports.grid=LocalMap(.1);ports.mapping_views=[];ports._summary={};ports.generation=0;ports.stopped=False
+    ports = floor_search_ports(monkeypatch, tmp_path, [0., .1])
     refinements=[]
     def endpoint(q,*,refine=False,**kwargs):
         if q[0]<.05:
@@ -564,20 +583,7 @@ def test_floor_fast_detour_precedes_refining_rejected_candidates(monkeypatch,tmp
 
 def test_floor_candidate_losing_its_live_reserve_is_not_selected(monkeypatch,tmp_path,capsys):
     import json
-    from scipy.stats import qmc
-    from elesim_pilot.mobile_manipulation import runtime
-    monkeypatch.setattr(qmc,'Halton',lambda *a,**k:NS(random=lambda n:np.array([[0.,0,0,0],[.05,0,0,0]])))
-    class CameraModel:
-        def camera_pose(self,q):
-            pose=np.diag([1.,-1.,-1.,1.]);pose[:3,3]=[.45+q[0],0,.5];return pose
-    monkeypatch.setattr(runtime,'ArmCameraModel',lambda *a,**k:CameraModel())
-    ports=runtime.SimPorts.__new__(runtime.SimPorts)
-    ports.arm=NS(bounds=np.array([[0.,1.]]*4),uncertainty=np.array([.001,.015,.015,.015]))
-    ports.scan=NS(model_dir=tmp_path/'assembly',hand_eye=tmp_path/'eye.json',_job_id='test-job')
-    ports.service=NS(_ik_context_for_host=lambda h:dict(base_world_T=np.eye(4)))
-    ports.connection=NS(state_sink=NS(get_state=lambda:None));ports.route=lambda:('sim','boot','lease')
-    ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=np.zeros(4)),pose=np.zeros(3)))
-    ports.grid=LocalMap(.1);ports.mapping_views=[];ports._summary={};ports.generation=0;ports.stopped=False
+    ports = floor_search_ports(monkeypatch, tmp_path, [0., .05])
     calls={0:0,1:0}
     def endpoint(q,*,refine=False,**kwargs):
         i=int(q[0]>.01)
@@ -597,19 +603,8 @@ def test_floor_candidate_losing_its_live_reserve_is_not_selected(monkeypatch,tmp
 
 @pytest.mark.parametrize('invalid_first',[False,True])
 def test_floor_looks_choose_a_new_camera_view_after_an_unproductive_capture(monkeypatch,tmp_path,invalid_first):
-    from scipy.stats import qmc
-    from elesim_pilot.mobile_manipulation import runtime
-    monkeypatch.setattr(qmc,'Halton',lambda *a,**k:NS(random=lambda n:np.array([[x,0,0,0] for x in [0,.05,.1]])))
-    class CameraModel:
-        def camera_pose(self,q):
-            pose=np.diag([1.,-1.,-1.,1.]);pose[:3,3]=[.45+q[0],0,.5];return pose
-    monkeypatch.setattr(runtime,'ArmCameraModel',lambda *a,**k:CameraModel())
-    ports=runtime.SimPorts.__new__(runtime.SimPorts)
-    ports.arm=NS(bounds=np.array([[0.,1.]]*4),uncertainty=np.array([.001,.015,.015,.015]));ports.scan=NS(model_dir=tmp_path/'assembly',hand_eye=tmp_path/'eye.json')
-    ports.service=NS(_ik_context_for_host=lambda h:dict(base_world_T=np.eye(4)))
-    ports.connection=NS(state_sink=NS(get_state=lambda:None));ports.route=lambda:('sim','boot','lease')
-    ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=np.zeros(4)),pose=np.zeros(3)))
-    ports.grid=LocalMap(.1);ports.mapping_views=[];ports._summary={};ports._arm_prepare=lambda qs:[np.zeros(4),*qs]
+    ports = floor_search_ports(monkeypatch, tmp_path, [0., .05, .1])
+    ports._arm_prepare = lambda qs: [np.zeros(4), *qs]
     free=lambda q:not invalid_first or q[0]>0
     ports.collision=NS(base=None,configuration_free=free,floor_endpoint=fake_floor_endpoint(free))
     first=ports._map_search_prepare(1)[-1]
@@ -763,7 +758,7 @@ def test_base_executor_requires_measured_settle_and_stops_on_blockage():
     e.step([.1,0,0],0,0,lambda *a:True,posture_ready=True);now[0]=1.6
     assert e.step([.1,0,0],0,0,lambda *a:True,posture_ready=True)[1]
     e.start(goal,[0,0,0],1)
-    with pytest.raises(RuntimeError):e.step([0,0,0],0,0,lambda *a:False,posture_ready=False)
+    with pytest.raises(RuntimeError, match='base path no longer observed free'):e.step([0,0,0],0,0,lambda *a:False,posture_ready=False)
 
 
 def test_reached_observation_goal_holds_without_demanding_a_corrective_grid_sweep():
@@ -798,6 +793,21 @@ class Ports:
         if phase=='check_grasp':return dict(accepted=True)
         if phase=='verify':return dict(verified=False,reason='no independent hold observation')
         return {}
+
+
+def test_see_parent_grants_the_same_scan_both_motion_channels():
+    p=Ports();original=p.begin;grants=[]
+    def begin(phase,grant,ownership,**kwargs):
+        if phase=='scan':
+            ownership.require(grant,p.route(),'arm')
+            ownership.require(grant,p.route(),'base')
+            grants.append(grant)
+        return original(phase,grant,ownership,**kwargs)
+    p.begin=begin
+    coordinator=Coordinator(p,clock=lambda:0.)
+    coordinator.start(coordinator.plan()['plan_id']);coordinator.tick()
+    assert coordinator.phase=='scan' and len(grants)==1
+    assert p.calls==['acquire','scan']
 
 
 def test_general_reconstruction_owns_scan_motion_and_ends_at_the_mesh():
@@ -1011,18 +1021,35 @@ def test_grasp_geometry_can_request_floor_observation_without_marking_unknown_ce
     assert not grid.free and not grid.blocked
 
 
-def test_parent_route_change_and_cancel_cannot_continue_into_hug():
-    p=Ports();c=Coordinator(p,clock=lambda:0.);c.start(c.plan()['plan_id']);p.identity=('sim','other','lease')
-    c.tick();assert c.phase=='failed' and p.stops
-    assert 'hug' not in p.calls
-    p=Ports();c=Coordinator(p,clock=lambda:0.);c.start(c.plan()['plan_id'])
-    c.cancel();c.tick();assert c.phase=='cancelled' and len(p.calls)==1
+@pytest.mark.parametrize("change", ["target", "boot", "lease", "scene", "cancel"])
+def test_parent_route_change_and_cancel_cannot_continue_into_hug(change):
+    ports = Ports()
+    coordinator = Coordinator(ports, clock=lambda: 0.)
+    coordinator.start(coordinator.plan()["plan_id"])
+    if change == "cancel":
+        coordinator.cancel()
+    elif change == "scene":
+        ports.scene += 1
+    else:
+        index = ("target", "boot", "lease").index(change)
+        route = list(ports.identity)
+        route[index] = "replacement"
+        ports.identity = tuple(route)
+    coordinator.tick()
+    if change == "cancel":
+        assert coordinator.phase == "cancelled"
+        assert ports.stops == ["operator_cancelled"]
+    else:
+        assert coordinator.phase == "failed"
+        assert ports.stops == ["mobile route/scene changed"]
+    assert ports.calls == ["acquire"]
+    assert coordinator.ownership.session is None
 
 
 def test_motion_grant_revocation_fences_old_children():
     o=Ownership();r=('sim','boot','lease');o.acquire(r);g=o.grant('scan',{'arm'})
     o.release();o.acquire(r)
-    with pytest.raises(RuntimeError):o.require(g,r,'arm')
+    with pytest.raises(RuntimeError, match='stale or conflicting workflow motion grant'):o.require(g,r,'arm')
 
 
 def test_parent_cancel_intent_delivers_one_stop_and_preserves_terminal_result():
@@ -1094,7 +1121,7 @@ def test_two_same_named_child_stages_cannot_reuse_a_finished_grant():
     old=o.grant('plan_grasp',{'arm'});o.finish(old)
     current=o.grant('plan_grasp',{'arm'})
     assert old!=current
-    with pytest.raises(RuntimeError):o.require(old,route,'arm')
+    with pytest.raises(RuntimeError, match='stale or conflicting workflow motion grant'):o.require(old,route,'arm')
 
 
 def test_mobile_waits_for_scan_cleanup_before_handoff_and_retry():
@@ -1262,9 +1289,10 @@ def test_a_short_parking_correction_keeps_walking_past_the_coarse_brake_radius()
     path=np.array([[0.,0.,0.],[.4,0.,0.]])
     goal=BaseGoal(path[-1],path,np.zeros(4),dict(kind='grasp',target_reach_m=.48))
     executor.start(goal,path[0],1)
+    timestamps = iter([.8, 1., 1.4, 1.6])
     would_walk=lambda pose,stand:executor.step(pose,.05 if not stand else 0.,0.,
         lambda *a:True,posture_ready=stand,body_velocity=[.05 if not stand else 0.,0.,0.],
-        measurement_time=1. if stand else 1.4)[0]
+        measurement_time=next(timestamps))[0]
     assert not would_walk([.366,0,0],False).any()
     assert not would_walk([.343,0,0],True).any()
     assert executor.stage=='reposition'
@@ -1303,21 +1331,33 @@ def test_grasp_parking_uses_the_velocity_projected_along_the_approach(body_veloc
     assert (velocity[0]==0.)==brakes
 
 
-def test_combined_motion_requires_both_child_channels_before_sending():
+@pytest.mark.parametrize("channels", [{"arm"}, {"base"}, {"arm", "base"}],
+                         ids=["missing-base", "missing-arm", "both"])
+def test_combined_motion_requires_both_child_channels_before_sending(channels):
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
-    ports=SimPorts.__new__(SimPorts);route=('sim','boot','lease');sent=[]
-    ports.route=lambda:route
-    ports.connection=NS(send_workflow_motion=lambda *args:sent.append(args))
-    owner=Ownership();owner.acquire(route);grant=owner.grant('scan',{'arm'})
-    with pytest.raises(RuntimeError,match='motion grant'):
-        ports._send(grant,owner,q=[0,0,0,0],go2_vel=[.05,0,0])
-    assert not sent
+    ports = SimPorts.__new__(SimPorts)
+    route = ("sim", "boot", "lease")
+    sent = []
+    ports.route = lambda: route
+    ports.connection = NS(send_workflow_motion=lambda *args: sent.append(args))
+    owner = Ownership()
+    owner.acquire(route)
+    grant = owner.grant("scan", channels)
+    body = dict(q=[0, 0, 0, 0], go2_vel=[.05, 0, 0])
+    if channels == {"arm", "base"}:
+        ports._send(grant, owner, **body)
+        assert sent == [(dict(command="target", source="mobile_manipulation", **body), route)]
+    else:
+        with pytest.raises(RuntimeError, match="motion grant"):
+            ports._send(grant, owner, **body)
+        assert not sent
 
 
 @pytest.mark.parametrize('finished,hold_error',[(False,0.),(True,0.),(False,.02)])
 def test_base_motion_and_home_hold_share_one_latest_only_frame(finished,hold_error):
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
     ports=SimPorts.__new__(SimPorts);home=np.array([-.12,0.,-.59,.59]);actual=home.copy();actual[2]+=hold_error
+    ports.grid=LocalMap();ports.footprint=np.array([[0.,0.]])
     ports.clock=lambda:.2;ports.last_send=0.;ports.last_command=None;ports._summary={};ports.s=Settings()
     ports.route=lambda:('sim','boot','lease');ports.model=NS(meta={'home':home})
     ports.feedback=NS(snapshot=lambda *a:dict(joint=dict(q=actual.copy()),pose=np.zeros(3),
@@ -1397,17 +1437,19 @@ def test_transport_home_cancel_is_sent_once(fail_before_stop):
     assert cleared == [True]
 
 
-def test_completed_commands_with_stale_success_evidence_remain_unverified():
+@pytest.mark.parametrize("path_id,tick", [("path", 1999), ("other", 2000)],
+                         ids=["stale-tick", "wrong-path"])
+def test_completed_commands_with_stale_success_evidence_remain_unverified(path_id, tick):
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
     ports=SimPorts.__new__(SimPorts);ports._summary={}
     ports._check_hug_body=lambda *a:None
     ports._latest=dict(timed_arm=dict(id='path',state='completed',tick=2000),
-        manipulation_evaluation=dict(id='path',tick=1999,success=True,hold_s=5.))
+        manipulation_evaluation=dict(id=path_id,tick=tick,success=True,hold_s=5.))
     op=dict(timed_id='path',final_tick=2000)
     assert ports._poll_hug(op,None,0.) is None
     result=ports._poll_hug(op,None,1.1)
     assert not result['verified'] and not result['evaluated_failure']
-    ports._latest['manipulation_evaluation'].update(tick=2000)
+    ports._latest['manipulation_evaluation'].update(id='path',tick=2000)
     assert ports._poll_hug(op,None,1.1)['verified']
 
 
@@ -1662,8 +1704,9 @@ def test_return_velocity_tracks_each_certified_leg_on_supported_sim(strategy, ca
     future.set_result(path)
     op = dict(phase="transport", future=future, started=0., grant=None, ownership=None, args={})
     ports.operation = op
-    result = None
-    while result is None:
+    reached = []
+    assisted = set()
+    for _ in range(2000):
         leg = op.get("index", 1)
         feedback["sim_time"] += .05
         result = ports.poll(op)
@@ -1673,7 +1716,17 @@ def test_return_velocity_tracks_each_certified_leg_on_supported_sim(strategy, ca
         else:
             assert "linear_velocity_m_s" not in body
         feedback["q"] = np.asarray(body["q"])
+        if body.get("linear_velocity_m_s", 0.) < 0.:
+            assisted.add(leg)
+        if len(reached) < len(path) - 1 and np.allclose(feedback["q"], path[len(reached) + 1]):
+            reached.append(leg)
+        if result is not None:
+            break
+    else:
+        pytest.fail(f"Home return stalled after 100 Sim seconds, leg={leg}, last={body}")
+    assert reached == list(range(1, len(path)))
     if expected:
+        assert assisted == set(reached)
         assert any(body.get("linear_velocity_m_s", 0.) < -.004 for body in sent)
     np.testing.assert_allclose(feedback["q"], home)
 
@@ -1802,12 +1855,12 @@ def test_history_return_shortens_and_recertifies_instead_of_replaying_every_bend
         return dict(accepted=ok)
     ports.collision=NS(base=None,certify_segment=certify)
     result=ports._return_prepare(goal)
-    np.testing.assert_array_equal(result,[start,start,a,b,c,goal] if live_shortcut_lost else [start,b,c,goal])
+    np.testing.assert_array_equal(result,[start,a,b,c,goal] if live_shortcut_lost else [start,b,c,goal])
     # One check authorizes the new edge; a second checks it at fresh feedback.
     assert sum(np.array_equal(x,start) and np.array_equal(y,b) for x,y in checked)>=2
     report=ports.summary()['arm_return']
-    assert report['segments']==(5 if live_shortcut_lost else 3)
-    assert report['shortening']['original_segments']==5
+    assert report['segments']==(4 if live_shortcut_lost else 3)
+    assert report['shortening']['original_segments']==4
 
 
 def test_actual_body_tilt_changes_final_solver_coordinates():
@@ -1894,35 +1947,78 @@ def test_flat_workflow_rejects_floor_requests_before_reserving_or_commanding_a_v
     assert p.floor_attempts==0 and p._summary=={}
 
 
-def test_home_preparation_waits_for_fresh_pair_before_dispatch_only():
-    from types import SimpleNamespace
-    from elesim_pilot.mobile_manipulation.feedback import StaleFeedback
+def test_mobile_home_keeps_polling_cancel_ack_and_waits_for_fresh_pair():
+    from elesim_pilot.arm_trajectory import StaleArmMeasurement
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
 
     now = [0.]
-    fresh = [False]
-    def snapshot(*args):
-        if not fresh[0]:
-            raise StaleFeedback('stale arm/base feedback')
-    host = SimpleNamespace(connected=True, torque_enabled=True, claw_closed=False,
-                           safety_fault=None, reply_ok=True)
-    p = SimpleNamespace(connection=SimpleNamespace(state_sink=SimpleNamespace(get_state=lambda: host),
-                        telemetry_received_at=0.), simulation_status=lambda: SimpleNamespace(paused=False),
-                        model=None, _latest={}, operation={'home_execution': object()},
-                        route=lambda: ('sim','boot','lease'), clock=lambda: now[0],
-                        feedback=SimpleNamespace(snapshot=snapshot), s=Settings())
-    assert SimPorts.guard(p) is False
-    fresh[0] = True
-    assert SimPorts.guard(p) is None
-    fresh[0] = False
-    p.operation['timed_id'] = 'sent'
-    with pytest.raises(StaleFeedback):
-        SimPorts.guard(p)
-    p.operation.pop('timed_id')
-    assert SimPorts.guard(p) is False
-    now[0] += 2.1
-    with pytest.raises(StaleFeedback):
-        SimPorts.guard(p)
+    route = ('sim','boot','lease')
+    host = NS(connected=True, torque_enabled=True, claw_closed=False, safety_fault=None, reply_ok=True)
+    p = SimPorts.__new__(SimPorts)
+    p.clock = lambda: now[0]
+    p.route = lambda: route
+    p.feedback = Feedback(p.clock)
+    p._latest = {}
+    p.connection = NS(state_sink=NS(get_state=lambda:host), telemetry_received_at=0.)
+    p.simulation_status = lambda: NS(paused=False)
+    p.operation = None
+    p.generation = 0
+    p.s = Settings()
+    p._initialize = lambda: None
+    p.can_time_home = lambda _: True
+    p.model = NS(meta={'home':np.zeros(4)}, validate_physics=lambda _: None)
+    p.collision = p.pool = p.scan_return_via = None
+    p._summary = {}
+    sent = []
+    p._send = lambda *_, **payload: sent.append(payload['timed_arm'])
+    ack = []
+    def home(_goal, send, *, mobile_snapshot, **_):
+        mobile_snapshot()
+        send(dict(id='old', operation='start_home'))
+        yield
+        with pytest.raises(StaleArmMeasurement):
+            mobile_snapshot()
+        send(dict(id='old', operation='cancel'))
+        yield
+        ack.append('old')
+        with pytest.raises(StaleArmMeasurement):
+            mobile_snapshot()
+        yield
+        mobile_snapshot()
+        send(dict(id='new', operation='start_home'))
+        yield
+    p.home_executor = home
+    def sample():
+        p.connection.telemetry_received_at = now[0]
+        p.feedback.accept(dict(q=[0]*4, q_source='simulated', measurement_time_s=now[0],
+                               measurement_monotonic_s=now[0], go2_base_pos=[0,0,.3],
+                               go2_base_rpy=[0,0,0], go2_base_timestamp_s=now[0]),route[:2])
+    sample()
+    op = p.begin('transport', NS(route=route), None)
+    def tick():
+        assert p.guard() is None
+        return p.poll(op)
+    tick()
+    now[0] = .36
+    tick()
+    # The cancellation acknowledgement must be polled while joint/base
+    # feedback remains stale and the wrapper has released its old timed ID.
+    now[0] = .8
+    tick()
+    assert ack == ['old'] and len(sent) == 2
+    sample()
+    tick()
+    assert [cmd['operation'] for cmd in sent] == ['start_home','cancel','start_home']
+    assert op['timed_id'] == 'new' and not op.get('home_cancel_sent')
+    p.feedback.source = ('sim','another-boot')
+    with pytest.raises(RuntimeError, match='source-matched'):
+        p.guard()
+    p.feedback.source = route[:2]
+    now[0] = 1.4
+    with pytest.raises(StaleArmMeasurement):p._home_snapshot(op)
+    now[0] = 3.5
+    with pytest.raises(RuntimeError, match='2 seconds'):p._home_snapshot(op)
+    op['home_execution'].close()
 
 
 @pytest.mark.parametrize('reason,next_phase', [('target_expired','reacquire'),
@@ -2064,7 +2160,7 @@ def test_flat_grasp_refines_when_coarse_centers_exist_but_routes_fail():
 
 @pytest.mark.parametrize('clear,certified', [(True,True),(False,True),(True,False)])
 def test_transport_recovery_certifies_stopped_home_and_replans(clear, certified):
-    from elesim_pilot.mobile_manipulation.runtime import SimPorts
+    from elesim_pilot.mobile_manipulation.runtime import ArmPathBlocked, SimPorts
     ports=SimPorts.__new__(SimPorts)
     now=[0.]
     ports.clock=lambda:now[0]
@@ -2099,7 +2195,7 @@ def test_transport_recovery_certifies_stopped_home_and_replans(clear, certified)
     assert poll(1.) is None
     assert poll(1.3, arm_time=1., body_time=1.) is None
     assert poll(1.55, body_time=1.1) is None
-    assert all(c['q']==entry.tolist() for c in commands)
+    assert commands and all(c['q']==entry.tolist() for c in commands)
     if clear and certified:
         assert poll(1.6) is None and commands[-1]['q']==home.tolist()
         snap['joint']['q']=home.copy()
@@ -2107,7 +2203,9 @@ def test_transport_recovery_certifies_stopped_home_and_replans(clear, certified)
         assert poll(2.22, arm_time=1.8) is None
         assert poll(2.3)==dict(replan_transport=True)
     else:
-        with pytest.raises(RuntimeError, match='blocked'):
+        error, reason = ((ArmPathBlocked, 'measured transport recovery to Home blocked') if clear
+                         else (RuntimeError, 'transport recovery footprint blocked'))
+        with pytest.raises(error, match=reason):
             poll(1.6)
         assert commands[-1]['q']==entry.tolist()
         if not clear:
@@ -2132,3 +2230,99 @@ def test_reposition_refuses_route_that_only_fits_without_measured_braking_sweep(
         executor.step(moving,0.,0.,corridor,posture_ready=True)
     assert executor.walk_reserve_m == pytest.approx(.054)
     assert executor.stage=='braking'
+
+
+def test_flat_footprint_status_keeps_each_raster_order_witness():
+    grid = LocalMap(.03, max_cells=400, assume_flat_floor=True)
+    grid.recenter([.1,-.2])
+    grid.observe(np.array([[x,y,.25] for x in np.arange(-.30,.45,.07)
+                           for y in np.arange(-.55,.2,.1)]))
+    footprint = rectangular_footprint([[-.09,.09],[-.06,.06]], spacing=.02)
+    for pose in ([.1,-.2,.2], [.32,-.42,1.2], [1.,.4,-.7]):
+        cells = grid._footprint_cells(pose, footprint, margin_m=.018)
+        blocked = [c for c in cells if c in grid.blocked]
+        unknown = [c for c in cells if not grid._floor_supported(c) and c not in grid.blocked]
+        report = grid.footprint_status(pose, footprint, margin_m=.018)
+        assert (report['total_cells'], report['blocked_cells'], report['unknown_cells']) == (
+            len(cells), len(blocked), len(unknown))
+        assert report['blocked_xy_m'] == grid.cell_centers(blocked[:16]).tolist()
+        assert report['unknown_xy_m'] == grid.cell_centers(unknown[:16]).tolist()
+        assert report['first_unsafe']['cell'] == list(min(blocked+unknown))
+
+
+def test_grasp_interior_short_circuits_only_unsupported_probe_rings():
+    from elesim_pilot.mobile_manipulation.base_planner import BasePlanner
+    rows = [dict(xy_mm=[i*10.,0.]) for i in range(100)]
+    checked = []
+    def solve(points):
+        checked.extend(points)
+        return [None if x < 200 else dict(feature='side', root=int(x>501.))
+                for x, _ in points]
+    model = NS(meta={}, sample_triangle=lambda n: rows, solve_many=solve)
+    p = BasePlanner(model, None, None, np.eye(4), .3, Settings())
+    # A 1.1 mm ring at 200 crosses the support edge and at 500 crosses the root boundary.
+    expected = rows[21:50] + rows[51:]
+    assert p._interior(.0011, 20, lambda:False) == expected
+    assert len(checked) < len(rows) * 17  # centre plus 16 directions
+
+
+def test_grasp_brake_finishes_on_plant_clock_and_keeps_wall_feedback_guard():
+    wall = [0.]
+    executor = BaseExecutor(Settings(), lambda: wall[0])
+    path = np.array([[0., 0., 0.], [.4, 0., 0.]])
+    goal = BaseGoal(path[-1], path, np.zeros(4), dict(kind='grasp', target_reach_m=.48))
+    executor.start(goal, path[0], 1)
+    def sample(plant, *, standing=False):
+        return executor.step([.35, 0., 0.], 0., 0., lambda a, b: b[1] < .02,
+                             posture_ready=standing, measurement_time=plant,
+                             body_velocity=[0., .1, 0.])
+    sample(73.)
+    assert executor.stage == 'braking'
+    wall[0] = 91.
+    sample(87., standing=True)
+    assert executor.stage == 'reposition'
+    wall[0] += executor.s.feedback_timeout_s + .01
+    with pytest.raises(RuntimeError, match='measurement clock stalled'):
+        sample(87.)
+    with pytest.raises(RuntimeError, match='base approach timeout'):
+        sample(164.)
+
+
+def test_grasp_takes_lateral_entry_only_with_tight_end_and_two_clear_legs():
+    path = np.array([[0., 0., 0.], [.42, -.33, 0.]])
+    goal = BaseGoal(path[-1], path, np.zeros(4), dict(kind='grasp', target_reach_m=.48))
+    via = np.array([0., -.33, 0.])
+    for tight, clear_via in [(False, True), (True, False), (True, True)]:
+        def swept(a, b):
+            return b[0] <= (.42 if tight else 1.) and (clear_via or not np.array_equal(a, via))
+        e = BaseExecutor(Settings(), lambda: 0.)
+        e.start(goal, path[0], 1, turn_path_free=swept)
+        if tight and clear_via:
+            np.testing.assert_allclose(e.lateral_entry, via)
+            v, done = e.step(path[0], 0., 0., swept, posture_ready=True)
+            assert not done and v[0] == 0. and v[1] < 0.
+            with pytest.raises(RuntimeError, match='no longer observed free'):
+                e.step(path[0], 0., 0., lambda a,b: not np.array_equal(b, via), posture_ready=True)
+        else:
+            assert e.lateral_entry is None
+
+
+def test_depth_robot_filter_preserves_near_sphere_decisions_and_order(monkeypatch):
+    from elesim_pilot.mobile_manipulation import local_map
+
+    centers = np.array([[1., 0., 0.], [2., 0., 0.]])
+    radii = np.array([.035, .085])
+    points = np.array([[x, 0., 0.] for x in (0.5, 1.05, 1., 1.5, 2.1, 2.1001, 3.)])
+    saved = []
+    checker = NS(_centers=lambda q: centers, _radii=radii, add_observed=saved.append)
+    monkeypatch.setattr(local_map, 'reconstruct_view', lambda *a, **kw: NS(points_before=points))
+    monkeypatch.setattr(local_map, 'floor_cell_points', lambda *a, **kw: points[::-1])
+    sensor = NS(encoder_q=np.zeros(4), depth_raw=np.ones((1, 1)))
+    grid = NS(resolution=.01, max_cells=1000, window=None, origin=np.zeros(2),
+              recenter=lambda xy: None, observe=saved.append)
+    local_map.integrate_observed_depth(grid, checker, NS(sensor=sensor), np.eye(4),
+                                       np.eye(4), dict(pos=np.zeros(3), rpy=np.zeros(3)), np.zeros(2))
+    inside = np.linalg.norm(points[:, None]-centers, axis=2)-radii <= .015
+    expected = points[~np.any(inside, axis=1)]
+    np.testing.assert_array_equal(saved[0], expected)
+    np.testing.assert_array_equal(saved[1], np.concatenate((expected, expected[::-1])))

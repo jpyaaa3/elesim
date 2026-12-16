@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from math import radians
+
 import pytest
 
 from elesim_pilot.pick import ControlClient, ControlService, PanelState
@@ -20,6 +22,7 @@ def test_client_is_disconnected_until_target_telemetry_arrives() -> None:
 
     client.peer_connected(True)
     client.target_changed("robot-a")
+    assert client.get_state().connected is False
     client.accept_telemetry({"q": [0.0, 0.0, 0.0, 0.0]})
     assert client.get_state().connected is True
 
@@ -37,11 +40,11 @@ def test_partial_display_update_sends_one_full_canonical_q() -> None:
 
     service.apply_partial_control_u({"roll": 200.0, "s1": 30.0}, source="slider")
 
-    message, force = sender.messages[-1]
+    (message, force), = sender.messages
     assert message["t"] == "target"
     assert message["source"] == "slider"
     assert isinstance(message["q"], list)
-    assert len(message["q"]) == 4
+    assert message["q"] == pytest.approx([0., radians(10), radians(-30), 0.])
     assert "u" not in message
     assert force is False
 
@@ -110,8 +113,6 @@ def test_clear_safety_fault_sends_recovery_without_enabling_torque():
 
 
 def test_one_axis_command_keeps_previous_goals_after_measured_sag():
-    from elesim_protocol import ControlU, control_u_to_sim_q
-
     mapping = SimMappingConfig()
     sender = Sender()
     client = ControlClient(cfg=mapping)
@@ -121,8 +122,7 @@ def test_one_axis_command_keeps_previous_goals_after_measured_sag():
     client.accept_telemetry({"q": [-0.06, -0.01, 0.08, -0.08], "torque_enabled": True})
     service.refresh_host_state()
     service.apply_partial_control_u({"roll": 200.0}, source="slider")
-    expected_roll = control_u_to_sim_q(ControlU(0, 200, 180, 180), mapping).roll_rad
-    assert sender.messages[-1][0]["q"] == pytest.approx([-0.05, expected_roll, 0.1, -0.1])
+    assert sender.messages[-1][0]["q"] == pytest.approx([-0.05, radians(10), 0.1, -0.1])
     assert client.get_state().q.linear_m == pytest.approx(-0.06)
 
 
@@ -145,3 +145,31 @@ def test_goal_cache_is_discarded_when_authority_or_torque_changes(change):
     else:
         client.estop()
     assert client.last_commanded_q is None
+
+
+@pytest.mark.parametrize("direction", ["forward", "backward", "left", "right"])
+def test_operator_shift_preserves_direction_across_arm_torque_changes(direction):
+    from elesim_pilot.connection import canonical_motion_payload
+    from elesim_pilot.operator import OperatorDispatcher
+
+    sender = Sender()
+    client = ControlClient()
+    client.attach_sender(sender)
+    state = PanelState()
+    dispatcher = OperatorDispatcher(state, ControlService(state, client=client))
+    zero = dict(vx=0., vy=0., wz=0.)
+    for index, (name, kwargs) in enumerate([
+        ("send_go2_velocity", dict(zero, shift=direction)),
+        ("torque_on", {}),
+        ("torque_off", {}),
+        ("send_go2_velocity", zero),
+    ]):
+        result = dispatcher.handle(dict(request_id=str(index), operation="service_call",
+                                        name=name, args=[], kwargs=kwargs))
+        assert result["ok"], result
+    assert [canonical_motion_payload(msg) for msg, _ in sender.messages] == [
+        dict(command="target", go2_vel=[0., 0., 0.], source="teleop-shift_" + direction),
+        dict(command="torque_on", resume=False),
+        dict(command="torque_off"),
+        dict(command="target", go2_vel=[0., 0., 0.], source="go2_teleop"),
+    ]

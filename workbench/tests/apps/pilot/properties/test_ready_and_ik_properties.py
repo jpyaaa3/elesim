@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
@@ -69,6 +70,7 @@ def test_random_view_candidates_are_finite_and_point_at_the_object() -> None:
         lambda: compute_ready_pose_target((0.0, 0.0, 0.0), (float("inf"), 0.0, 0.0), standoff_m=0.2),
         lambda: compute_ready_pose_target((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), standoff_m=float("nan")),
     ],
+    ids=["object", "direction", "standoff"],
 )
 def test_geometry_boundaries_reject_non_finite_inputs(call: object) -> None:
     with pytest.raises(ValueError, match="finite"):
@@ -143,13 +145,18 @@ def test_runtime_loader_reads_arm_model_from_isolated_release(
     shutil.copytree(REPO_ROOT / "payload/data/models/arm", release / "data/models/arm")
     _bundle, expected = load_solver_context(str(CONFIG_PATH))
 
+    # A fallback model can have identical geometry. Mark only the isolated copy.
+    model = release / "data/models/arm/default.json"
+    data = json.loads(model.read_text())
+    data["context"]["release_probe"] = "isolated"
+    model.write_text(json.dumps(data))
+
     _bundle, actual = load_solver_context(str(release / "config/config.yaml"))
 
-    assert actual == expected
+    assert actual == {**expected, "release_probe": "isolated"}
 
 
 def test_loaded_geometry_uses_runtime_fixed_arm_placement(tmp_path,monkeypatch):
-    import json
     from scipy.spatial.transform import Rotation
     from elesim_pilot.robot.arm.iklib.kinematics import base_world_transform_from_context
 

@@ -51,7 +51,9 @@ def test_invalid_history_shortening_fails_before_certification(invalid):
     if invalid=='path':path[0,0]=np.nan
     if invalid=='seconds':kwargs['max_seconds']=np.inf
     if invalid=='checks':kwargs['max_checks']=True
-    with pytest.raises(ValueError):shorten_joint_path(path,lambda *a:checked.append(a),**kwargs)
+    reason = 'finite certified four-axis path' if invalid == 'path' else 'path shortening budget'
+    with pytest.raises(ValueError, match=reason):
+        shorten_joint_path(path, lambda *a:checked.append(a), **kwargs)
     assert not checked
 
 
@@ -128,6 +130,7 @@ def test_invalid_or_unbounded_queries_fail_before_search(invalid):
     if invalid=='sample':samples[0,0]=2.
     if invalid=='bounds':bounds[0]=[1.,-1.]
     if invalid=='budget':kwargs['max_seconds']=float('inf')
-    with pytest.raises(ValueError):
+    reason = {'bounds': 'four-axis bounds', 'budget': 'joint search budget'}.get(invalid, 'outside finite bounds')
+    with pytest.raises(ValueError, match=reason):
         connect_joint_path(start,[goal],bounds,certify,samples=samples,**kwargs)
     assert not checked

@@ -75,6 +75,8 @@ def test_plane_transform_roundtrip_with_rotation_and_translation():
     pose = camera_pose(pitch=0.17)
     world = Plane((0, 0, 1), -0.2)
     observed = plane_in_camera(world, pose)
+    np.testing.assert_allclose(observed.normal, [0, -np.sin(.17), -np.cos(.17)], atol=1e-12)
+    assert observed.offset_m == pytest.approx(.6)
     recovered = plane_in_world(observed, pose)
     np.testing.assert_allclose(recovered.normal, world.normal, atol=1e-12)
     assert recovered.offset_m == pytest.approx(world.offset_m)
@@ -157,12 +159,15 @@ def test_lost_stale_duplicate_and_future_frames_do_not_supply_corrections():
     identity = ("sim", "boot", "calib")
     assert estimator.update([measured_floor(pose)], pose, stamp=10,
                             identity=identity, now=10)["valid"]
-    assert not estimator.update([], pose, stamp=10.1, identity=identity, now=10.1)["valid"]
-    assert estimator.snapshot(now=11)["state"] == "lost"
-    assert not estimator.update([measured_floor(pose)], pose, stamp=10,
-                                identity=identity, now=11)["valid"]
-    assert not estimator.update([measured_floor(pose)], pose, stamp=13,
-                                identity=identity, now=11)["valid"]
+    # Duplicate, then stale but strictly newer, then future.
+    for stamp, now in [(10, 10.1), (10.01, 11), (13, 11)]:
+        result = estimator.update([measured_floor(pose)], pose, stamp=stamp, identity=identity, now=now)
+        assert not result["valid"], (stamp, now, result)
+        assert result["capture_time_s"] == 10, (stamp, now, result)
+        assert estimator.corrected_pose(now=now) is None
+    assert estimator.update([measured_floor(pose)], pose, stamp=11.1, identity=identity, now=11.1)["valid"]
+    assert not estimator.update([], pose, stamp=11.2, identity=identity, now=11.2)["valid"]
+    assert estimator.snapshot(now=12)["state"] == "lost"
 
 
 def test_pose_history_interpolates_at_capture_time_and_rejects_gaps():
@@ -183,7 +188,7 @@ def test_pose_history_interpolates_at_capture_time_and_rejects_gaps():
 def test_rank_deficient_stationary_data_cannot_calibrate_all_hand_eye_parameters():
     from elesim_pilot.vision.hand_eye_calibration import fit_hand_eye
     pose = camera_pose()
-    with pytest.raises(ValueError, match="observable|motion|rank"):
+    with pytest.raises(ValueError, match="not observable.*rank deficient"):
         fit_hand_eye([pose]*10, [measured_floor(pose)]*10, np.eye(4))
 
 

@@ -142,7 +142,7 @@ def analyze_pick_log(
                 )
 
         look_match = _LOOK_ERROR_RE.search(line)
-        if look_match is not None and "[Grasp]" in line:
+        if look_match is not None and "[Grasp]" in line and "blind" in line.lower():
             look_error = abs(float(look_match.group(1)))
             blind_errors.append(look_error)
             tolerance_match = _LOOK_TOL_RE.search(line)

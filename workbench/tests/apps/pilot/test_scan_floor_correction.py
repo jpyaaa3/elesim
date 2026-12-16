@@ -45,11 +45,11 @@ def test_missing_plane_and_changed_boot_never_reuse_an_old_correction():
     model = FloorTilt(options={'reference_normal': [0., 0., 1.]}, assets={})
     _, pose = poses()
     task = Task('scene', 'target')
-    for seq in (1, 2, 3):
-        try:
+    for seq in (1, 2):
+        with pytest.raises(ObservationPending):
             model.correct(observation(seq), pose, task)
-        except ObservationPending:
-            pass
+    model.correct(observation(3), pose, task)
+    assert model.diagnostics()['applied']
     with pytest.raises(ObservationPending):
         model.correct(observation(4, valid=False), pose, task)
     assert not model.diagnostics()['applied']

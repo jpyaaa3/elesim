@@ -1,4 +1,5 @@
 import importlib.util
+from functools import partial
 import multiprocessing
 import os
 import time
@@ -51,7 +52,14 @@ def test_generated_support_does_not_drop_observations_or_mutate_original_complet
     {'remesh_resolution_m':0.,'remesh_max_resolution_m':.008},
 ])
 def test_invalid_surface_parameters_fail_before_native_import(options):
-    with pytest.raises(ValueError):
+    reason = next(iter(options))
+    if "unknown" in options:
+        reason = "invalid Poisson surface options"
+    elif options.get("density_trim_quantile") == .01:
+        reason = "density trimming must be disabled"
+    elif "remesh_max_resolution_m" in options:
+        reason = "remesh_max_resolution_m"
+    with pytest.raises(ValueError, match=reason):
         PoissonSurface(options=options, assets={})
 
 
@@ -78,7 +86,9 @@ def exit_139(*args):
     os._exit(139)
 
 
-def hang(*args):
+def hang(*args, started=None):
+    if started is not None:
+        started.set()
     time.sleep(20)
 
 
@@ -112,15 +122,13 @@ def test_deadline_terminates_only_the_owned_worker(monkeypatch):
 
 
 def test_cancellation_during_native_work_terminates_the_child(monkeypatch):
-    before = worker_context(monkeypatch, hang)
-    model = PoissonSurface(options={}, assets={})
+    started = multiprocessing.get_context('spawn').Event()
+    before = worker_context(monkeypatch, partial(hang, started=started))
+    model = PoissonSurface(options={'timeout_s': 10.}, assets={})
     monkeypatch.setattr(model, 'prepare', lambda: None)
-    calls = []
-    def cancelled():
-        calls.append(True)
-        return len(calls) >= 4
-    with pytest.raises(PipelineCancelled):
-        model.mesh(spatial_cloud(), Task('cancelled', 'target'), cancelled=cancelled)
+    with pytest.raises(PipelineCancelled, match="surface reconstruction cancelled"):
+        model.mesh(spatial_cloud(), Task('cancelled', 'target'), cancelled=started.is_set)
+    assert started.is_set()
     assert {process.pid for process in multiprocessing.active_children()} == before
 
 
@@ -133,6 +141,11 @@ def test_pipeline_prepare_uses_the_same_cooperative_cancellation_contract(tmp_pa
     monkeypatch.setattr(meshing.importlib.util, 'find_spec', lambda _: object())
     model = load_model('mesher', {'factory': 'elesim_pilot.reconstruction.meshing:PoissonSurface'}, tmp_path)
     call_model(model, 'prepare')
+    # Request cancellation after pipeline entry, before the adapter probes Open3D.
+    checks = iter([False, True])
+    monkeypatch.setattr(meshing.importlib.util, 'find_spec', lambda _: pytest.fail("probe after cancellation"))
+    with pytest.raises(PipelineCancelled, match="surface reconstruction cancelled"):
+        call_model(model, 'prepare', cancelled=lambda: next(checks))
 
 
 def test_topology_distinguishes_vertex_contact_from_shared_triangle_edges():
@@ -159,10 +172,23 @@ def test_zero_surface_interpolates_a_plane_and_shares_edges_across_cells():
         marching_tetrahedra(grid[:,:,:,2]-.0041, origin, .005, max_triangles=1)
 
 
+def test_triangle_budget_matches_emitted_faces_for_all_cube_sign_patterns():
+    from elesim_pilot.reconstruction.isosurface import triangle_count
+    bits = np.arange(8).reshape(2, 2, 2).T
+    for mask in range(256):
+        negative = (mask >> bits) & 1
+        count = triangle_count(negative)
+        if mask in (0,255):
+            assert count == 0
+            continue
+        _, faces = marching_tetrahedra(.5-negative,np.zeros(3),.005,max_triangles=count)
+        assert len(faces) == count, f"cube sign mask {mask:08b}"
+
+
 def test_budget_retry_stays_inside_declared_resolution_and_records_the_effective_step(monkeypatch):
     from elesim_pilot.reconstruction.isosurface import SurfaceBudgetExceeded
     steps=[]
-    def fit(surface,options):
+    def fit(surface,options,ray_scene):
         steps.append(options['remesh_resolution_m'])
         if steps[-1]<.006:raise SurfaceBudgetExceeded('triangle budget')
         return surface,dict(grid_bound_unchanged=True)
@@ -174,9 +200,25 @@ def test_budget_retry_stays_inside_declared_resolution_and_records_the_effective
     assert diagnostics['remesh_attempts_m']==steps
 
 
+@pytest.mark.skipif(importlib.util.find_spec('open3d') is None, reason='Open3D meshing extra unavailable')
+def test_remesh_retries_share_one_native_scene(monkeypatch):
+    import open3d as o3d
+    from elesim_pilot.reconstruction.isosurface import SurfaceBudgetExceeded
+    surface = o3d.geometry.TriangleMesh.create_sphere(radius=.05)
+    scenes = []
+    def fit(surface, options, ray_scene):
+        scenes.append(ray_scene())
+        if len(scenes) < 3:
+            raise SurfaceBudgetExceeded('triangle budget')
+        return surface, {}
+    monkeypatch.setattr(meshing,'_regularize_at_resolution',fit)
+    meshing._regularize_surface(surface, dict(remesh_resolution_m=.004,remesh_max_resolution_m=.008,threads=1))
+    assert len(scenes) == 3 and all(item is scenes[0] for item in scenes)
+
+
 def test_geometry_errors_are_never_hidden_by_budget_coarsening(monkeypatch):
     steps=[]
-    def failed(surface,options):
+    def failed(surface,options,ray_scene):
         steps.append(options['remesh_resolution_m']);raise ValueError('invalid surface')
     monkeypatch.setattr(meshing,'_regularize_at_resolution',failed)
     with pytest.raises(ValueError,match='invalid surface'):
@@ -188,7 +230,7 @@ def test_geometry_errors_are_never_hidden_by_budget_coarsening(monkeypatch):
 def test_budget_retry_stops_at_the_limit_and_requires_an_explicit_opt_in(monkeypatch,maximum,expected):
     from elesim_pilot.reconstruction.isosurface import SurfaceBudgetExceeded
     steps=[]
-    def failed(surface,options):
+    def failed(surface,options,ray_scene):
         steps.append(options['remesh_resolution_m']);raise SurfaceBudgetExceeded('triangle budget')
     monkeypatch.setattr(meshing,'_regularize_at_resolution',failed)
     with pytest.raises(SurfaceBudgetExceeded):

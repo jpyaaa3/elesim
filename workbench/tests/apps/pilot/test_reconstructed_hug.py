@@ -1,5 +1,4 @@
 """Reconstruction -> solver -> three-anchor command interpolation contracts."""
-import json
 import hashlib
 from pathlib import Path
 import shutil
@@ -27,14 +26,18 @@ def test_fits_geometry_not_mock_pose(center):
 
 @pytest.mark.parametrize('diameter',[.08,.12])
 def test_wrong_diameter_is_not_rounded_to_supported_model(diameter):
-    with pytest.raises(ValueError):fit_cylinder(cloud(diameter=diameter))
+    with pytest.raises(ValueError, match='not a supported 100 mm cylinder'):
+        fit_cylinder(cloud(diameter=diameter))
 
 
 def test_rejects_box_and_nonfinite():
     p=cloud();p[:,0]=np.where(p[:,0]>.42,.47,.37)
-    with pytest.raises(ValueError):fit_cylinder(p)
-    p[0]=np.nan
-    with pytest.raises(ValueError):fit_cylinder(p)
+    with pytest.raises(ValueError, match="not a supported 100 mm cylinder"):
+        fit_cylinder(p)
+    invalid = cloud()
+    invalid[0] = np.nan
+    with pytest.raises(ValueError, match="finite reconstructed vertices"):
+        fit_cylinder(invalid)
 
 
 @pytest.mark.skipif(not shutil.which('node'),reason='Node solver unavailable')
@@ -45,9 +48,12 @@ def test_exact_anchor_inverse_and_full_hold_budget():
         assert path.shape==(2001,4)
         assert np.allclose(result['weights'],np.eye(3)[i],atol=1e-9)
         assert np.allclose(path[:m.paths.shape[1]],m.paths[i],atol=1e-9)
-        assert np.allclose(path[m.paths.shape[1]:],m.paths[i,-1])
+        hold = path[m.paths.shape[1]:]
+        assert len(hold) * m.meta['dt_s'] >= 5.
+        np.testing.assert_allclose(hold, np.broadcast_to(m.paths[i,-1], hold.shape), atol=1e-8)
         assert result['physical_success_verified'] is False
-    with pytest.raises(ValueError):m.resolve([300,300])
+    with pytest.raises(ValueError, match='outside the supported'):
+        m.resolve([300,300])
 
 
 def test_changed_model_is_rejected(tmp_path):
@@ -71,10 +77,13 @@ def test_physics_contract_rejects_kinematic_or_mirroring_sim():
     profile=copy.deepcopy(model.meta['required_physics']);profile['mirroring']=False
     model.validate_physics(profile)
     for replacement in ({'arm_control_mode':'kinematic'},{'substeps':2},{'mirroring':True}):
-        with pytest.raises(ValueError):model.validate_physics(dict(profile,**replacement))
+        reason = 'source-matched' if 'mirroring' in replacement else 'physics differ'
+        with pytest.raises(ValueError, match=reason):
+            model.validate_physics(dict(profile, **replacement))
     changed=copy.deepcopy(profile)
     changed['urdf_options']['decompose_robot_error_threshold']=float('inf')
-    with pytest.raises(ValueError):model.validate_physics(changed)
+    with pytest.raises(ValueError, match='physics differ'):
+        model.validate_physics(changed)
 
 
 def test_ideal_hug_checks_physics_and_mirroring_with_servo_gains():
@@ -82,7 +91,8 @@ def test_ideal_hug_checks_physics_and_mirroring_with_servo_gains():
     profile = dict(model.meta['required_physics'], arm_control_mode='ideal', mirroring=False)
     model.validate_physics(profile)
     for replacement in ({'mirroring': True}, {'model_sha256': 'other'}, {'gains': {}}):
-        with pytest.raises(ValueError):
+        reason = 'source-matched' if 'mirroring' in replacement else 'physics differ'
+        with pytest.raises(ValueError, match=reason):
             model.validate_physics(dict(profile, **replacement))
 
 

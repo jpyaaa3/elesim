@@ -9,6 +9,19 @@ import yaml
 from scipy.spatial.transform import Rotation
 
 
+def home_waypoints(start, points, goal):
+    """Drop only consecutive identical targets. Preserve nonzero final corrections."""
+    previous = start
+    steps = []
+    for point in points:
+        if not np.array_equal(previous, point):
+            steps.append(point)
+            previous = point
+    if not steps or not np.array_equal(previous, goal):
+        steps.append(goal)
+    return steps
+
+
 def retracted_return_paths(current, goal, retract_limit):
     if goal[0] < current[0] - 1e-9:
         before = current.copy()

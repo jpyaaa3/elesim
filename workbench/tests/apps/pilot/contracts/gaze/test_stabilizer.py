@@ -21,4 +21,4 @@ def test_gaze_stabilizer_additive_ff() -> None:
         jacobian=np.eye(2, 3),
         base_ang_vel_body=np.array([0.0, 1.0, 0.0]),
     )
-    assert du[1] < 0.0
+    np.testing.assert_allclose(du, [0, -0.1, 0])

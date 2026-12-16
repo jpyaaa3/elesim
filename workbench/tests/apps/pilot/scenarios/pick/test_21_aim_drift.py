@@ -1,53 +1,28 @@
 from __future__ import annotations
 
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "payload").is_dir())
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 from elesim_pilot.pick.actions import ControlService
 from elesim_pilot.pick.state import PanelState
-from elesim_pilot.vision.visual_servoing.ready_pose import compute_ready_pose_target
 
 
 class TestAimDriftDirection(unittest.TestCase):
     def test_same_object_gives_zero_drift_with_pick_standoff(self) -> None:
         svc = ControlService(PanelState())
-        direction = (1.0, 0.0, 0.0)
+        svc.state.visual_look_distance_m = 0.30
+        svc.state.visual_ready_distance_m = 0.20
         obj = (0.5, 0.0, 0.2)
-
-        with patch.object(svc, "_pick_ready_direction", return_value=direction):
-            pack = svc._pick_ready_pose_drift_vectors(
-                initial_object=obj,
-                centered_object=obj,
-            )
+        with patch.object(svc, "_pick_ready_direction", return_value=(1.0, 0.0, 0.0)):
+            pack = svc._pick_ready_pose_drift_vectors(initial_object=obj, centered_object=obj)
 
         self.assertIsNotNone(pack)
-        _, _, drift = pack
-        self.assertAlmostEqual(float(np.linalg.norm(drift)), 0.0, places=6)
-
-    def test_look_standoff_must_not_be_used_for_drift(self) -> None:
-        obj = (0.5, 0.0, 0.2)
-        direction = (1.0, 0.0, 0.0)
-        look_ready = compute_ready_pose_target(obj, direction, standoff_m=0.30)
-        pick_ready = compute_ready_pose_target(obj, direction, standoff_m=0.20)
-        wrong_drift = np.asarray(look_ready, dtype=float) - np.asarray(pick_ready, dtype=float)
-        self.assertAlmostEqual(float(wrong_drift[0]), -0.10, places=6)
-
-        svc = ControlService(PanelState())
-        with patch.object(svc, "_pick_ready_direction", return_value=direction):
-            pack = svc._pick_ready_pose_drift_vectors(
-                initial_object=obj,
-                centered_object=obj,
-            )
-        self.assertIsNotNone(pack)
-        _, _, drift = pack
+        initial, centered, drift = pack
+        for stage, ready in (("initial", initial), ("centered", centered)):
+            with self.subTest(stage=stage):
+                np.testing.assert_allclose(ready, (0.30, 0.0, 0.2), atol=1e-6)
         np.testing.assert_allclose(drift, 0.0, atol=1e-6)
 
     def test_object_shift_yields_nonzero_drift(self) -> None:

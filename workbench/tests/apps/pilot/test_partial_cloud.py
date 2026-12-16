@@ -33,6 +33,9 @@ def test_point_cloud_keeps_visible_surface_points_and_pixel_correspondence(tmp_p
     view=reconstruct_view(observed,mask,pose,pose)
     assert len(view.points_camera)==2500
     assert view.pixels_uv.shape==(2500,2)
+    np.testing.assert_array_equal(view.pixels_uv[[0, -1]], [[55, 35], [104, 84]])
+    np.testing.assert_allclose(view.points_camera[[0, -1]],
+        [[-.196, -.196, .8], [.196, .196, .8]], atol=1e-7)
     np.testing.assert_allclose(view.points_after[:,2],0,atol=1e-7)
     assert np.ptp(view.points_after[:,0])>0.35
 

@@ -19,7 +19,8 @@ def test_straight_arm_is_free_and_folded_arm_is_rejected():
 def test_invalid_joint_data_cannot_be_certified():
     guard = ArmSelfCollision(MODEL)
     for q in ([0,0,0], [0,0,float('nan'),0], [0,0,2,0]):
-        with pytest.raises(ValueError):guard.configuration_free(q)
+        with pytest.raises(ValueError, match="invalid collision joint configuration"):
+            guard.configuration_free(q)
 
 
 def test_repeated_free_pose_has_a_zero_motion_certificate():

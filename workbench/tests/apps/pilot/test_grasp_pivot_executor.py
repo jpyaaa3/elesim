@@ -67,18 +67,28 @@ def test_negligible_turn_does_not_grant_two_legs():
     assert ex.stage=='approach' and ex.deadline==90.
 
 
+def test_blocked_translation_while_turning_brakes_without_starting_the_second_leg():
+    ex, clock = controller()
+    tick(ex, START)
+    clock[0] = 25.
+    command, done = tick(ex, PIVOT, lambda a,b: not np.array_equal(b, GOAL))
+    np.testing.assert_array_equal(command, np.zeros(3))
+    assert not done and ex.stage == "brake_before_turn"
+    assert ex.grasp_translation_started is None and ex.deadline == 90.
+
+
 def test_measured_pivot_handoff_requires_clear_translation_and_cannot_be_renewed():
     ex,clock=controller()
     tick(ex,START)
     clock[0]=25.
-    with pytest.raises(RuntimeError,match='observed free'):
-        tick(ex,PIVOT,lambda a,b:not np.array_equal(b,GOAL))
+    with pytest.raises(RuntimeError, match='following translation no longer observed free'):
+        ex.step(PIVOT, 0., 0., lambda a,b: not np.array_equal(b, GOAL), posture_ready=True)
     assert ex.grasp_translation_started is None and ex.deadline==90.
     tick(ex,PIVOT)
     assert ex.deadline==115.
     # A later heading deviation can trigger the original controller's fallback.
     clock[0]=30.
-    tick(ex,START)
+    ex.step(START, 0., 0., lambda *_: True, posture_ready=True)
     assert ex.stage=='turn_before_translation'
     clock[0]=45.
     tick(ex,PIVOT)
@@ -99,7 +109,7 @@ def test_stationary_feedback_still_trips_progress_watchdog_in_both_legs():
     clock[0]=20.
     tick(ex,PIVOT)
     clock[0]=30.1
-    with pytest.raises(RuntimeError,match='no measured progress'):
+    with pytest.raises(ParkingMiss, match='no measured progress'):
         tick(ex,PIVOT)
 
 
@@ -148,8 +158,30 @@ def test_slow_sim_still_allows_the_measured_gait_its_ten_seconds_of_progress():
         clock[0]=4.+n
         ex.step(PIVOT,.05,0.,lambda a,b:True,posture_ready=False,measurement_time=5.+.2*n)
     clock[0]+=1.
-    with pytest.raises(RuntimeError,match='no measured progress'):
+    with pytest.raises(ParkingMiss, match='no measured progress'):
         ex.step(PIVOT,.05,0.,lambda a,b:True,posture_ready=False,measurement_time=15.2)
+
+
+def test_direct_grasp_uses_measured_direction_and_plant_clock_without_a_pivot():
+    # D100 direct parking. The UI reported >10 wall seconds in only ~1.5 plant seconds.
+    start = np.array([.05204,.23085,-.12258])
+    goal = np.array([.41703,-.07757,-.12258])
+    pose = np.array([.12626,.15478,-.15919])
+    clock = [0.]
+    ex = BaseExecutor(Settings(), lambda: clock[0])
+    ex.start(BaseGoal(goal,[start,goal],np.zeros(4),dict(kind='grasp',target_reach_m=.5)),start,1)
+    c, s = np.cos(pose[2]), np.sin(pose[2])
+    delta = goal[:2] - pose[:2]
+    expected = np.array([[c,s],[-s,c]]) @ delta * ex.s.base_speed_mps / np.linalg.norm(delta)
+    for wall, plant in [(0.,107.8), (6.,108.7), (11.,109.3)]:
+        clock[0] = wall
+        cmd, done = ex.step(pose,.1,0.,lambda a,b: True,posture_ready=False,
+            body_velocity=[-.02,.11],measurement_time=plant)
+        np.testing.assert_allclose(cmd[:2],expected)
+        assert not done and ex.deadline == ex.s.base_timeout_s
+    clock[0] = 12.
+    with pytest.raises(ParkingMiss, match='no measured progress'):
+        ex.step(pose,.1,0.,lambda a,b:True,posture_ready=False,measurement_time=117.9)
 
 
 @pytest.mark.parametrize('last_timestamp,reason',[(5.,'stalled'),(4.9,'invalid'),(np.nan,'invalid')])
@@ -173,6 +205,7 @@ def test_overlap_certifies_both_legs_and_returns_to_original_final_controller(bl
         return not ((blocked=='first' and near(b)) or (blocked=='last' and near(a)))
     v,_ = tick(ex,pose,clear)
     if blocked:
+        assert ex.grasp_translation_started is None and ex.deadline == 90.
         assert not v[:2].any() and ex.stage=='turn_before_translation'
         return
     assert ex.stage=='turn_and_approach' and np.linalg.norm(v[:2])>0 and 0<v[2]<=.04

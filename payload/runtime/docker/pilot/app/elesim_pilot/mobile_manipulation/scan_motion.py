@@ -28,6 +28,7 @@ class ScanMotion:
         self.p, self.op = ports, operation
         self.condition = threading.Condition()
         self.request = None
+        self.idle_gap = None
         self.last_q = ports.feedback.snapshot(ports.route()[:2])['joint']['q'].copy()
         self.last_send = ports.clock()
         self.last_settled = None
@@ -94,25 +95,29 @@ class ScanMotion:
         require_stable_arm_base(plan.start_arm_base, actual_base)
         if np.any(abs(snapshot['joint']['q']-plan.start_q)>JointApproach.tolerance):
             raise RuntimeError('scan motion start changed during planning')
-        executor = BaseExecutor(p.s, p.clock)
-        def turn_path_free(start, end):
-            return p.grid.segment_free(start, end, plan.footprint, margin_m=plan.certificate['swept_margin_m'])
-        executor.start(plan.base, snapshot['pose'], p.grid.revision, park=True,
-                       camera_alignment=camera_alignment, turn_path_free=turn_path_free)
-        assisted = (len(plan.base.path) == 1 and getattr(p, 'return_linear_assist', False)
+        stationary = len(plan.base.path) == 1
+        executor = None
+        if not stationary:
+            executor = BaseExecutor(p.s, p.clock)
+            def turn_path_free(start, end):
+                return p.grid.segment_free(start, end, plan.footprint, margin_m=plan.certificate['swept_margin_m'])
+            executor.start(plan.base, snapshot['pose'], p.grid.revision, park=True,
+                           camera_alignment=camera_alignment, turn_path_free=turn_path_free)
+        assisted = (stationary and getattr(p, 'return_linear_assist', False)
                     and not getattr(p, 'reconstruction_only', False))
         rates = JointApproach.return_rates if assisted else self.rates
-        if len(plan.base.path) == 1:
-            profile = getattr(p, '_latest', {}).get('physics_profile') or {}
-            if 'command_slew_per_s' in profile:
-                rates = profile['command_slew_per_s']
+        profile = getattr(p, '_latest', {}).get('physics_profile') or {}
+        if stationary:
+            rates = profile.get('command_slew_per_s', rates)
         request = dict(plan=plan, executor=executor, linear_assist=assisted,
                        approach=JointApproach(plan.start_q, plan.base.arm_q, rates=rates),
                        last_sim=snapshot['joint']['sim_time'], started=p.clock(),
                        stable=None, sample=None, samples=0, result=None)
         can_time = getattr(p, 'can_time_home', None)
-        if (len(plan.base.path) == 1 and can_time and can_time(p.route())
-                and 'command_slew_per_s' in profile):
+        if stationary and np.array_equal(plan.start_q, goal) and np.array_equal(snapshot['joint']['q'], goal):
+            # Hold the certified target and collect fresh settle samples in tick().
+            request['approach'].fraction = 1.
+        elif stationary and can_time and can_time(p.route()) and 'command_slew_per_s' in profile:
             # Reuse the local tracking clock on the very same certified segment.
             dt = float(profile['dt_s'])
             count = max(1, int(np.ceil(request['approach'].duration / dt)))
@@ -523,7 +528,8 @@ class ScanMotion:
         timed = request['timed']
         approach = request['approach']
         ident = timed['id']
-        if approach.fraction == 1.:
+        # The last position tick can precede the terminal contact evaluation.
+        if approach.fraction == 1. and not self.op.get('timed_id'):
             return approach.goal
         if not settled:
             return approach.start
@@ -557,6 +563,7 @@ class ScanMotion:
                     if report['tick'] != timed['count']:
                         raise RuntimeError('incomplete parked camera trajectory')
                     self.op.pop('timed_id', None)
+                    print(f'[scan-motion] arm_completed id={ident} monotonic={now:.6f}', flush=True)
                 elif now - timed['heartbeat'] >= .1:
                     send('keepalive')
                     timed['heartbeat'] = now
@@ -606,6 +613,42 @@ class ScanMotion:
             self.request = None
             self.condition.notify_all()
 
+    def stop_for_feedback(self):
+        """Both DDS tick owners can observe the same gap. Cancel only once."""
+        p = self.p
+        now = p.clock()
+        with self.condition:
+            request = self.request
+            if self.error or now - self.last_send > .5:
+                return False
+            if request is None:
+                if self.op.get('timed_id'):
+                    return False
+                if self.idle_gap is None:
+                    p._send(self.op['grant'], self.op['ownership'],
+                            q=self.last_q.tolist(), go2_vel=[0., 0., 0.])
+                    self.idle_gap = self.last_send = p.last_send = now
+                    self.last_settled = None
+                    p._summary['scan_feedback_stops'] = p._summary.get('scan_feedback_stops', 0) + 1
+                return now-self.idle_gap < .5
+            if 'gap_since' not in request:
+                if 'replan_reason' in request:
+                    return False
+                ident = self.op.get('timed_id')
+                if ident:
+                    p._send(self.op['grant'], self.op['ownership'],
+                            timed_arm=dict(id=ident, operation='cancel'))
+                    request.update(cancel_sent=True, stop_started=now)
+                else:
+                    p._send(self.op['grant'], self.op['ownership'],
+                            q=self.last_q.tolist(), go2_vel=[0., 0., 0.])
+                request.update(gap_since=now, replan_reason=ArmBaseMoved('scan feedback interrupted'))
+                self.last_settled = None
+                self.last_send = p.last_send = now
+                p._summary['scan_feedback_stops'] = p._summary.get('scan_feedback_stops', 0) + 1
+            # Do not refresh a deadman with unobserved motion.
+            return now - request['gap_since'] < .5
+
     def tick(self):
         p = self.p
         now = p.clock()
@@ -628,11 +671,23 @@ class ScanMotion:
         q = self.last_q.copy()
         with self.condition:
             request = self.request
+            if self.idle_gap is not None:
+                if request is not None:
+                    request.update(gap_since=self.idle_gap, replan_reason=ArmBaseMoved('feedback gap during planning'))
+                self.idle_gap = None
             if request is not None:
                 if joint['sim_time'] is None or joint['sim_time']<request['last_sim']:
                     raise RuntimeError('mobile scan Sim clock missing or reset')
                 dt = min(.1, joint['sim_time']-request['last_sim'])
                 request['last_sim'] = joint['sim_time']
+                if 'gap_since' in request:
+                    # No continuation of the old trajectory, even if the base
+                    # happens to match again. _wait must certify a new path.
+                    base = p.service._go2_arm_mount.arm_base_world_transform(body['pos'],body['rpy'])
+                    stopped = (np.linalg.norm(body['velocity']) < .01 and
+                               np.linalg.norm(body['angular']) < .05 and body['locomotion_stage'] == 'stand')
+                    self._hold_for_replan(request, joint, base, stopped, now)
+                    return
                 if 'timed' not in request:
                     q = request['approach'].step(joint['q'], dt)
                 plan = request['plan']
@@ -710,7 +765,7 @@ class ScanMotion:
                 if 'timed' in request:
                     q = self._advance_parked(request, joint, body, base_done, now)
                 close = np.all(abs(joint['q']-plan.base.arm_q)<=JointApproach.tolerance)
-                if base_done and request['approach'].fraction==1. and close:
+                if base_done and request['approach'].fraction==1. and close and not self.op.get('timed_id'):
                     if request['stable'] is None:
                         request['stable'] = now
                     if request['sample']!=joint['mono']:
@@ -741,6 +796,9 @@ class ScanMotion:
                             else dict(go2_vel=velocity.tolist()))
             if not self.op.get('timed_id'):
                 p._send(self.op['grant'], self.op['ownership'], q=q.tolist(), **body_command)
+                if request is not None and velocity[2] and not request.get('reported_yaw_command'):
+                    request['reported_yaw_command'] = True
+                    print(f'[scan-motion] first_yaw_sent rate_rad_s={velocity[2]:.6f} monotonic={p.clock():.6f}', flush=True)
             self.last_q, self.last_send = q.copy(), now
             p.last_send = now
 

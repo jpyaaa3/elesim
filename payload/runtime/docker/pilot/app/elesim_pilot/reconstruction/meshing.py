@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+from functools import lru_cache
 import math
 import multiprocessing
 import time
@@ -149,11 +150,19 @@ def _regularize_surface(surface, options):
     from .isosurface import SurfaceBudgetExceeded
     requested=options['remesh_resolution_m']
     maximum=options.get('remesh_max_resolution_m') or requested
+    @lru_cache(maxsize=1)
+    def ray_scene():
+        # Every retry samples the same immutable mesh. Create its spatial index
+        # only once, after a grid has passed the node budget.
+        import open3d as o3d
+        scene = o3d.t.geometry.RaycastingScene(nthreads=options['threads'])
+        scene.add_triangles(o3d.t.geometry.TriangleMesh.from_legacy(surface))
+        return scene
     step=requested;attempts=[]
     while True:
         attempts.append(step)
         try:
-            result,diagnostics=_regularize_at_resolution(surface,{**options,'remesh_resolution_m':step})
+            result,diagnostics=_regularize_at_resolution(surface,{**options,'remesh_resolution_m':step},ray_scene)
             return result,dict(diagnostics,remesh_resolution_m=step,
                 remesh_requested_resolution_m=requested,remesh_attempts_m=attempts)
         except SurfaceBudgetExceeded:
@@ -161,7 +170,7 @@ def _regularize_surface(surface, options):
             step=min(maximum,step*1.25)
 
 
-def _regularize_at_resolution(surface, options):
+def _regularize_at_resolution(surface, options, ray_scene):
     """Extract the zero level of a sampled Poisson-mesh signed distance field.
 
     Parity voting is an inferred solid-proxy assumption, not camera free-space
@@ -169,7 +178,7 @@ def _regularize_at_resolution(surface, options):
     The resulting proxy must pass all the usual geometry checks before export.
     """
     import open3d as o3d
-    from .isosurface import marching_tetrahedra,SurfaceBudgetExceeded
+    from .isosurface import MAX_TRIANGLES, SurfaceBudgetExceeded, marching_tetrahedra, triangle_count
     step = options['remesh_resolution_m']
     points = np.asarray(surface.vertices)
     origin = (np.floor(points.min(axis=0)/step)-2)*step
@@ -178,14 +187,29 @@ def _regularize_at_resolution(surface, options):
     nodes = math.prod(map(int, dimensions))
     if nodes > options['max_grid_points']:
         raise SurfaceBudgetExceeded('Poisson regularization grid budget exceeded; increase remesh_resolution_m')
-    scene = o3d.t.geometry.RaycastingScene(nthreads=options['threads'])
-    scene.add_triangles(o3d.t.geometry.TriangleMesh.from_legacy(surface))
+    scene = ray_scene()
     field = np.empty(nodes, dtype=float)
+    plane_size = int(dimensions[1]*dimensions[2])
+    first_plane = 0
+    counted_faces = 0
     for start in range(0, nodes, 65_536):
         stop = min(nodes, start+65_536)
         coordinates = np.column_stack(np.unravel_index(np.arange(start,stop), dimensions))
         query = o3d.core.Tensor(origin+coordinates*step, dtype=o3d.core.Dtype.Float32)
         field[start:stop] = scene.compute_signed_distance(query, nthreads=options['threads'], nsamples=3).numpy()
+        # Only complete cells contribute. Shared slice vertices are read twice,
+        # but each cell contributes once. Remaining slabs cannot remove a face.
+        end_plane = stop // plane_size
+        if stop < nodes and end_plane > first_plane+1:
+            slab = field[first_plane*plane_size:end_plane*plane_size].reshape(-1,*dimensions[1:]) < 0
+            if first_plane == 0:
+                slab[0] = False
+            slab[:,[0,-1],:] = False
+            slab[:,:,[0,-1]] = False
+            counted_faces += triangle_count(slab)
+            if counted_faces > MAX_TRIANGLES:
+                raise SurfaceBudgetExceeded('isosurface triangle budget exceeded; increase remesh_resolution_m')
+            first_plane = end_plane - 1
     field = field.reshape(tuple(dimensions))
     boundary = np.zeros(field.shape, dtype=bool)
     boundary[[0,-1],:,:] = True
