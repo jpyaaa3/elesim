@@ -50,6 +50,7 @@ _SWING_TOUCHDOWN_DEPTH_M = .008
 # local offset cannot support the body once its frame clears 30 mm.
 _MAX_GROUND_FOOT_HEIGHT_M = .03
 _MIN_SUPPORT_FORCE_N = 10.0
+_STAND_SHIFT_S = .55
 # Retain leading hip height and lower the trailing body reference by 1 cm.
 # This is a body reference trim, not a change to the ground/contact geometry.
 _WALK_TRAILING_CROUCH_M = .01
@@ -997,6 +998,7 @@ class PyMpcGenesisController:
         self._set_stand_actuation()
 
     def _begin_ready_pose(self) -> None:
+        self._stand_recovery = False
         # No samples are taken during position control. Do not differentiate
         # across that gap or reuse the previous walking horizon.
         self._bridge.reset()
@@ -1097,6 +1099,12 @@ class PyMpcGenesisController:
         self._begin_stand_pose()
 
     def _begin_stand_pose(self) -> None:
+        self._stand_shift = np.zeros(3)
+        self._stand_contacts = ContactGatedGait()
+        self._walking_recovery = False
+        self._recovery_stable_since = None
+        self._stand_weak = np.zeros(4)
+        self._stand_recovery = False
         self._stand_trim_anchor=None
         self._brake_force_pending=False
         self._stand_check_started = None
@@ -1196,6 +1204,60 @@ class PyMpcGenesisController:
             self._braking_supported_since = self._sim_time
         return self._sim_time-self._braking_supported_since >= .12
 
+    def _guard_stand_return(self):
+        """Keep watching actual support throughout position control, including releveling."""
+        loads = self._normal_contact_forces()
+        self._stand_weak = np.where(loads <= 5., self._stand_weak + self._dt, 0.)
+        rotation = Rotation.from_quat(to_numpy_1d(self._entity.get_quat())[[1,2,3,0]])
+        tilt = rotation.as_euler("xyz")[:2]
+        rates = rotation.inv().apply(to_numpy_1d(self._entity.get_ang()))[:2]
+        if (np.count_nonzero(self._stand_weak >= .04 - 1e-9) >= 2
+                or np.max(np.abs(tilt)) > .15
+                or np.max(np.abs(tilt + .12*rates)) > .15
+                or np.max(self._stand_weak) >= .25):
+            self._resume_stand_balance()
+            return
+        # Continue observing loaded feet while PD owns the actuator.
+        self._stand_contacts.prime(loads, dt=self._dt)
+
+        if not self._stand_recovery and loads.min() < _MIN_SUPPORT_FORCE_N and loads.sum() > 100.:
+            # With an asymmetric final footprint a vertical foot extension
+            # alone cannot move the gravity line back inside the stance.
+            angles = self._current_leg_pose().reshape(4,3)
+            feet = np.array([foot_position_body(i, q) for i, q in enumerate(angles)])
+            shift = feet.mean(0) - np.average(feet, axis=0, weights=loads)
+            shift[2] = 0.
+            self._stand_shift = shift * min(.18, .035 / max(1e-9, np.linalg.norm(shift)))
+            self._stand_shift_start = self._sim_time
+            self._stand_recovery = True
+
+    def _resume_stand_balance(self):
+        # Abort interpolation before writing any PD command this tick.
+        self._bridge.reset()
+        if self._payload is not None:
+            self._payload.reset()
+        self._prediction = None
+        self._solver.reset()
+        self._contact_gait = self._stand_contacts
+        self._was_searching.fill(False)
+        self._brake_step = None
+        self._brake_support_lost = False
+        self._walking_recovery = self._brake_force_pending = self._settling = True
+        self._braking_supported_since = self._recovery_stable_since = None
+        # The legs already carry the body. Preserve full torque authority.
+        self._walk_started_s = (self._sim_time - self._config.torque_warmup_s
+                                - self._config.torque_ramp_s)
+        self._active = True
+        self._pose_stage = 'walk'
+        self._stand_recovery = False
+
+    def _support_stand_pose(self, pose):
+        # Translate the loaded joint references, preserving the PD preload.
+        blend = smoothstep_quintic((self._sim_time - self._stand_shift_start) / _STAND_SHIFT_S)
+        feet = np.array([foot_position_body(i, q) for i, q in enumerate(pose.reshape(4, 3))])
+        return anchored_joint_target(feet, blend*self._stand_shift, np.eye(3),
+                                     self._foot_lower, self._foot_upper)
+
     def _check_stand_handoff(self) -> None:
         """Verify posture after closed-loop support, with one planted re-level."""
         if self._stand_check_started is None:
@@ -1215,11 +1277,14 @@ class PyMpcGenesisController:
             if self._stand_quiet_since is None:
                 self._stand_quiet_since = self._sim_time
             if self._sim_time-self._stand_quiet_since >= .12:
+                if getattr(self, '_stand_recovery', False) and support.all():
+                    self._standing_q = self._support_stand_pose(self._standing_q)
+                    self._stand_recovery = False
                 if support.all() and np.max(np.abs(tilt)) <= .06:
                     self._pose_stage = 'stand'
                     self._stance_hold_enabled = True
                     return
-                if not self._stand_releveled:
+                if not self._stand_releveled and not getattr(self, '_stand_recovery', False):
                     try:
                         start = q[7:19]
                         if support.all():
@@ -1313,6 +1378,7 @@ class PyMpcGenesisController:
         self._arm_q = tuple(float(x) for x in arm_q)
 
     def reset(self) -> None:
+        self._stand_recovery = False
         reader = getattr(self, '_state_reader', None)
         if reader is not None:
             reader.clear_physics_contacts()
@@ -2383,8 +2449,16 @@ class PyMpcGenesisController:
             )
             return
 
+        if gpu and self._pose_stage == 'to_stand' and hasattr(self, '_stand_weak'):
+            self._guard_stand_return()
         if self._pose_stage in {"to_ready", "to_stand"}:
             pose, done = self._pose_transition.update(self._dt)
+            if gpu and self._pose_stage == 'to_stand' and getattr(self, '_stand_recovery', False):
+                try:
+                    pose = self._support_stand_pose(pose)
+                except ValueError:
+                    self._resume_stand_balance()
+        if self._pose_stage in {"to_ready", "to_stand"}:
             self._entity.control_dofs_position(pose, dofs_idx_local=self._leg_control_dofs)
             if done and self._pose_stage == "to_ready":
                 self._pose_stage = "ready_hold"

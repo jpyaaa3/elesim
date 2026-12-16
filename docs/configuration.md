@@ -437,7 +437,9 @@ values further restrict Sim. Robot and Sim have separate installation configs.
 모두 검사하고, 명령 유효시간 0.5초에 해당하는 이동량과 제동·미세주차 여유를 확보한다.
 4.5 kg ZED Mini 물리 모델과 10 ms/4서브스텝 조건을 검사한다.
 별도 flat CTS 전진 드라이버와는 동시에 설정할 수 없다. Pilot이 요청한
-방향과 실제 정책 진입은 별개이며, Sim은 네 발 접지와 실측 자세를 검사한다.
+방향과 실제 정책 진입은 별개이며, Sim은 네 발 접지와 몸통 자세를 검사한다.
+Home Gait라는 이름은 정책 묶음을 가리킨다. Sim은 팔 Home 여부와 관계없이
+보행·회전·고정발 이동 정책을 선택한다. Pilot의 자동 파지 시작 자세 조건은 별도다.
 
 ### Robot 하드웨어와 자세 진단
 

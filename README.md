@@ -125,6 +125,8 @@ W/S와 A/D를 함께 누르면 대각선으로 이동한다. Space 또는 STOP�
 이동 키를 모두 놓고 다시 누른다. **Arm Torque OFF는 팔 모터만 끈다.**
 Go2 수동 이동을 멈추려면 Space 또는 STOP을 사용한다.
 
+Sim의 Go2 수동 보행·회전·고정발 이동과 Stand·Lie 전환은 팔을 Home으로
+보내지 않고 사용할 수 있다. 팔을 뻗으면 무게중심과 발별 하중이 달라진다.
 Sim에서 고정발 이동은 `robot.go2.locomotion.general.home_gait_enabled`가
 켜진 경우에만 사용할 수 있다(기본 설정은 켜짐). Stand에서 팔 자세를 그대로 두고
 Ctrl과 W/A/S/D 중 하나를 누르면 전방 10 mm, 후방 25 mm, 좌우 25 mm를 목표로 한다.

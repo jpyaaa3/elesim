@@ -606,6 +606,8 @@ def test_idle_clears_previous_gait_force_and_rearms_torque_mode(moving,monkeypat
     controller._torques = lambda *_args: np.ones(12)
     controller._entity = SimpleNamespace(
         get_dofs_position=lambda **_kwargs: np.ones(12),
+        get_quat=lambda: np.array([1., 0., 0., 0.]),
+        get_ang=lambda: np.zeros(3),
         control_dofs_position=record_controlled_pose,
         control_dofs_force=lambda *_args, **_kwargs: None,
     )

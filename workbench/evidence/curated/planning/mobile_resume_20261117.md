@@ -1,5 +1,20 @@
 # Mobile task: exact continuation checkpoint
 
+## 2026-12-16 Sim Go2 팔 자세 제약 해제
+
+GPU1 com13/14에서 초기 팔 고정으로 전용 정책·급전환·자세 전환을 검증했다.
+동작별 결과(로컬 `workbench/evidence/generated/go2-com1-1216/ARM_FREE.md`)를 참조한다.
+Pilot의 자동 파지 경로와 실기, 설치판은 변경하지 않았다. 임의 환경 Goal은 계속 중단 상태다.
+
+## 2026-12-16 com1 수동 보행 진단
+
+사용자 요청으로 임의 환경 Goal을 일시 중단했다. com1 do 읽기 전용 조사와 GPU1
+com05/06 원본 검산을 마쳤다. 물리시간과 조건표(로컬 `workbench/evidence/generated/go2-com1-1216/REPORT.md`)를
+참조한다. 급전환 WSWADS의 초기 팔에서 3.58초 to_stand, 5.29초 전도다.
+후속 GPU1 com07/12에서 WSWADS의 Stand 복귀를 수정·검산했다.
+결과와 영상(로컬 `workbench/evidence/generated/go2-com1-1216/STAND.md`)을 확인한다.
+재개 시 위 조건과 Home 고정 restart를 회귀 사례로 사용한다. 설치판은 변경하지 않았다.
+
 ## 수동 W/S 출발·제동 · 2026-12-08
 
 수동 직진·후진은 실측 Home에서 CTS 이력을 채우고 몸체 기준 속도 (±0.8, 0) m/s를 추종한다. 키 해제부터 같은 실행기가 접촉을 반영해 제동하고 기존 네 발 Stand 조건을 연속 100틱 만족하면 MPC에 인계한다. 기록된 출발·제동 위상에 맞춘 전후진 실행기는 별도로 유지한다. GPU2 merry/test 설치 이미지에 수정 모듈을 읽기 전용으로 마운트해 서버 UI로 각각 Home부터 독립 재생했다. W/S 0.75초와 16초 요청 모두 정책 출력 후 Stand 인계를 확인했다. 최대 절대 롤은 W 단/장 7.2°/2.7°, S 단/장 4.2°/3.6°였다. 전후진 정밀제동의 접지 중 최대 발 밀림은 이번 UI 데이터로 판정하지 않았다. 보행 회귀시험 51개 통과. 원본과 요약은 `workbench/evidence/generated/merry-server-ui/sagittal.tz26EAV4/`에 있다.

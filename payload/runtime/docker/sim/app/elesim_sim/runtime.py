@@ -1011,7 +1011,7 @@ class Go2Locomotion:
             gait.transfer.command = Go2Command(float(vx), float(vy), float(wz))
         if gait and (gait.phase in ('entry','travel','brake','landing') or (
                 gait.phase=='idle' and gait.request in DIRECTION
-                and gait.arm_allows(gait.request, self._gait_arm_home) and self._controller.locomotion_stage=='stand'
+                and self._controller.locomotion_stage=='stand'
                 and not self._posture_hold and self._posture_transition is None)):
             self._gait_moving = moving
             self._controller.set_command(Go2Command())

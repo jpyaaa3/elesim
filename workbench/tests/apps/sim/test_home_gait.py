@@ -56,7 +56,8 @@ def setup_gait():
 
 
 @pytest.mark.parametrize('mode',['left','right','cw','ccw'])
-def test_one_writer_then_measured_handoff(mode):
+@pytest.mark.parametrize('arm_home', [True, False])
+def test_one_writer_then_measured_handoff(mode, arm_home):
     gait,s,commands = setup_gait()
     # The actor trim is isolated here. The actual transferred equations and
     # packaged brake tables run in both directions.
@@ -64,30 +65,46 @@ def test_one_writer_then_measured_handoff(mode):
     mpc = Mpc()
     gait.request = mode
     for _ in range(24):
-        assert not gait.drive(mpc,True,True)
-    assert gait.drive(mpc,True,True)
+        assert not gait.drive(mpc,arm_home,True)
+    assert gait.drive(mpc,arm_home,True)
     assert len(commands)==1
     gait.request = 'brake'
     for _ in range(240):
-        if not gait.drive(mpc,True,False):
+        if not gait.drive(mpc,arm_home,False):
             break
     assert gait.phase=='landing' and gait.reason=='stand'
     assert np.isfinite(commands).all()
     np.testing.assert_allclose(commands[-1], STAND_Q[LEG_ORDER],atol=1e-8)
     assert mpc.locomotion_stage=='to_stand'
     gait.request=mode
-    assert not gait.drive(mpc,True,True)
+    assert not gait.drive(mpc,arm_home,True)
     mpc.locomotion_stage='stand'
-    assert not gait.drive(mpc,True,True)
-    assert not gait.drive(mpc,True,True)
+    assert not gait.drive(mpc,arm_home,True)
+    assert not gait.drive(mpc,arm_home,True)
     assert gait.phase=='mpc'
+
+
+def test_non_home_arm_can_transfer_from_running_mppi():
+    gait, _, _ = setup_gait()
+    gait.phase = "mpc"
+    gait.receive("forward", 1, "teleop-forward")
+    mpc = Mpc()
+    mpc.locomotion_stage = 'walk'
+    mpc._solver = SimpleNamespace(backend="jax_mppi")
+    mpc.take_running_gait = lambda: None
+    attempts = []
+    gait.transfer.enter = lambda owner, controller, request: attempts.append(request) or True
+    assert not gait.drive(mpc, False, True)
+    assert attempts == ["forward"]
 
 
 def test_failed_admission_and_emergency_latch():
     gait,s,commands = setup_gait()
     mpc=Mpc()
     gait.request='left'
+    mpc.locomotion_stage='walk'
     assert not gait.drive(mpc,False,True)
+    mpc.locomotion_stage='stand'
     assert not gait.drive(mpc,True,True)
     assert gait.phase=='mpc'
     gait.request=None
@@ -524,11 +541,6 @@ def test_transferred_motor_output_and_brake(mode, velocity, source, policy_torch
         # Exercise the original phase-calibrated trajectory in its scripted scope.
         # A stationary fixture cannot supply the dynamics needed by live CTS braking.
         segment = "scripted-" + mode
-    if not arm_home and not mode.startswith("shift_"):
-        gait.receive(request,0,segment)
-        assert not gait.drive(mpc,False,True)
-        assert not commands
-        return
     for t in range(296):
         gait.receive(request,t,segment)
         gait.drive(mpc,arm_home,any(velocity))
