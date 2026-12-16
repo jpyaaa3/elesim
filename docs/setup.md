@@ -611,6 +611,17 @@ Scoped 설치의 generic `elesim-up`, `elesim-down`, `elesim-logs`, `elesim-stat
 wrapper는 fail-closed로 거부된다. 이 명령들은 legacy fixed `elesim-runtime`
 설치에서만 유지된다.
 
+연결 관리자는 설치 UUID가 등록된 원격 호스트에서 Sim을 포함하는 컨테이너
+배포 단위가 하나뿐이면 `elesim-net runtime-preflight`, `elesim-net identity`,
+`uname -m`을 한 SSH 요청으로 실행한다. 각 결과에 대해 기존 네임스페이스,
+소유권과 플랫폼 검사를 수행하며 시작 직전 실행 상태는 별도로 조회한다.
+이 경로에서 Paramiko는 작업 전용 SSH 채널 하나로 설치 정보, 등록 계획,
+사전 검사, UUID, 경로, 상태 파일, 인스턴스 상태를 조회한다. 채널에는 고정된
+명령의 번호만 보내며 매번 대상에서 명령을 다시 실행한다. 조회 결과를 다음
+검사에 사용하지 않는다. 인자나 릴리스가 바뀌어 목록과 일치하지 않는 명령,
+파일 전송과 실행·복구 명령은 기존 경로를 사용한다. 응답이 잘리거나 번호가
+다르면 작업을 실패시키고 세션 종료 시 채널을 닫는다.
+
 ### Down, logs, status
 
 ```bash
@@ -679,8 +690,9 @@ EleSim은 auth/OAuth key를 저장하지 않고 sidecar node state만 prefix의
 mode-0700 secrets 아래 보관한다. `status`의 sidecar DDS IP와 host/WSL SSH
 주소는 서로 다른 값일 수 있다.
 
-Connections의 start/prepare는 namespace preflight 전에 `start`를 호출한다.
-이미지는 pull하지 않고 기존 sidecar의 준비를 기다린다. Docker Desktop 복원 직후
+Connections의 start/prepare는 namespace preflight 전에 sidecar의 상태와 IPv4를
+한 번에 조회한다. 이미 준비된 sidecar의 IPv4를 사용하며, 준비되지 않았으면
+기존 `start` 경로에서 이미지 pull 없이 준비를 기다린다. Docker Desktop 복원 직후
 host의 저장 state는 있지만 container에서 2 byte 이하의 빈 state만 보이는 경우,
 그 namespace를 사용하는 실행 중 container가 없을 때 기존 sidecar를 한 번만
 restart한다. state·container ID는 유지하며 인증이 실제로 없으면 명시적인

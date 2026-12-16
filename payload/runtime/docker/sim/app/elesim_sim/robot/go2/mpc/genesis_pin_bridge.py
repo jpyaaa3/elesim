@@ -55,6 +55,7 @@ class GenesisPinBridge:
         self._leg_dof_idxs = [int(i) for i in leg_dof_idxs]
         self._payload = payload
         self._previous_base_pose: tuple[np.ndarray, Rot] | None = None
+        self.used_pose_difference = False
         self._warned_stale_twist = False
         self.last_q: np.ndarray | None = None
         self.last_dq: np.ndarray | None = None
@@ -62,6 +63,7 @@ class GenesisPinBridge:
     def reset(self) -> None:
         """Discard cached kinematics so a reset cannot create a velocity spike."""
         self._previous_base_pose = None
+        self.used_pose_difference = False
         self._warned_stale_twist = False
         self.last_q = None
         self.last_dq = None
@@ -139,7 +141,8 @@ class GenesisPinBridge:
         ang_body, angular_fallback = self._prefer_pose_difference(
             ang_body, finite_difference_angular, min_motion=0.05
         )
-        if (linear_fallback or angular_fallback) and not self._warned_stale_twist:
+        self.used_pose_difference = linear_fallback or angular_fallback
+        if self.used_pose_difference and not self._warned_stale_twist:
             print(
                 "[go2_mpc] Genesis base twist readback is stale/zero; "
                 "using pose-difference velocity feedback"

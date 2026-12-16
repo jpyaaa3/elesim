@@ -98,7 +98,7 @@ def test_catalog_rejects_symlinked_root_and_asset(tmp_path: Path) -> None:
     try:
         root_link.symlink_to(source, target_is_directory=True)
         asset_link.symlink_to(source / "cube.obj")
-    except (OSError, NotImplementedError):
+    except NotImplementedError:
         pytest.skip("symlinks unavailable")
 
     with pytest.raises(MockObjectError, match="symlink"):
@@ -198,12 +198,17 @@ def test_catalog_freezes_the_artifact_used_by_the_built_scene(tmp_path: Path) ->
 
 def test_builtin_demo_box_faces_point_outward_for_genesis_backface_culling() -> None:
     artifact = MockObjectCatalog(DEMO_BOX.parent).load(DEMO_BOX.name)
+    import numpy as np
+
+    center = np.mean(artifact.vertices, axis=0)
     signed_volume = 0.0
     for face in artifact.faces:
         anchor = artifact.vertices[face[0]]
         for index in range(1, len(face) - 1):
             left = artifact.vertices[face[index]]
             right = artifact.vertices[face[index + 1]]
+            normal = np.cross(np.subtract(left, anchor), np.subtract(right, anchor))
+            assert np.dot(normal, anchor - center) > 0., f"inward demo box face {face}"
             cross = (
                 left[1] * right[2] - left[2] * right[1],
                 left[2] * right[0] - left[0] * right[2],

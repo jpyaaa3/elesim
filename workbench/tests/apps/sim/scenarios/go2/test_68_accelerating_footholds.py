@@ -38,8 +38,10 @@ def test_preview_integrates_acceleration_braking_reversal_and_saturation(
 @pytest.mark.parametrize('dt', [-.1, float('nan'), float('inf')])
 def test_invalid_preview_time_is_rejected(dt):
     s = Go2CommandShaper()
-    with pytest.raises(ValueError): s.preview(dt)
-    with pytest.raises(ValueError): s.preview_planar_displacement(dt)
+    with pytest.raises(ValueError, match="command-shaper dt must be finite and non-negative"):
+        s.preview(dt)
+    with pytest.raises(ValueError, match="command preview dt must be finite and non-negative"):
+        s.preview_planar_displacement(dt)
 
 
 FEET = np.array([[.1934, .178, -.27], [.1934, -.178, -.27],
@@ -193,7 +195,8 @@ def sample_controller():
     c._normal_contact_forces = lambda: np.full(4, 40.)
     schedule = contact_schedule(.07, gait_hz=c._config.gait_hz,
                                 duty=c._config.gait_duty, dt=.02, horizon=30)
-    c._contact_gait = SimpleNamespace(update=lambda *args, **kw: schedule.copy(),
+    c._contact_gait = SimpleNamespace(update=lambda *args, need_horizon, **kw: (
+        schedule.copy() if need_horizon(schedule[:, 0]) else schedule[:, :1].copy()),
         blocked=False, load=schedule[:,0].copy(), search=np.zeros(4,dtype=bool),
         swing_remaining=np.where(schedule[:,0] == 0., .15, 0.), time=.07)
     c._cmd = Go2Command(vx=.168)
@@ -226,7 +229,6 @@ def test_actual_sample_predicts_liftoff_and_next_stance_but_keeps_a_latched_swin
 
 
 def test_between_solves_sample_retains_actuation_state_without_unused_foothold_predictions(monkeypatch):
-    from dataclasses import fields
     c, q, schedule = sample_controller()
     first, *_ = c._sample()
     c._last_contacts = schedule[:,0].copy()
@@ -238,9 +240,11 @@ def test_between_solves_sample_retains_actuation_state_without_unused_foothold_p
     with monkeypatch.context() as patch:
         patch.setattr(c,'_force_solve_due',lambda contacts:True)
         reference = c._sample()
-    for field in fields(actual[0]):
-        if field.name != 'preview_footholds_world':
-            np.testing.assert_equal(getattr(actual[0],field.name),getattr(reference[0],field.name))
+    np.testing.assert_array_equal(actual[0].contacts, reference[0].contacts[:, :1])
+    assert actual[0].com_velocity is None
+    for name in ('rpy', 'angular_velocity_body', 'footholds_world'):
+        np.testing.assert_array_equal(getattr(actual[0], name), getattr(reference[0], name))
+    assert len(actual) == len(reference) == 5
     for measured, expected in zip(actual[1:],reference[1:]):
         np.testing.assert_array_equal(measured,expected)
     assert np.any(reference[0].preview_footholds_world!=reference[0].footholds_world)

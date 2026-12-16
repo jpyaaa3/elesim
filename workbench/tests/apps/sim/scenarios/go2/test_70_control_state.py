@@ -104,8 +104,10 @@ def test_ready_and_walk_read_the_same_preserved_physics_contacts(snapshot):
     controller = PyMpcGenesisController.__new__(PyMpcGenesisController)
     controller._entity = entity
     controller._state_reader = reader(entity)
-    controller._contact_link_idxs = [1, 4, 8, 12]
-    expected = entity.values['contact_force'][controller._contact_link_idxs, 2].copy()
+    indices = [1, 4, 8, 12]
+    for index, name in zip(indices, ('FL_foot', 'FR_foot', 'RL_foot', 'RR_foot')):
+        entity.links[index].name = name
+    expected = entity.values['contact_force'][indices, 2].copy()
     controller.capture_physics_contacts()
     entity.values['contact_force'][:] = 0.
     state = controller._state_reader.read() if snapshot else None
@@ -132,6 +134,23 @@ def test_tensor_fields_use_one_host_transfer_and_match_numpy_fields(preserve_con
     assert len(calls)==1
     for name in entity.values:
         np.testing.assert_array_equal(getattr(actual,name),getattr(expected,name))
+
+
+@pytest.mark.parametrize('dtype', ['float32', 'float64'])
+def test_reused_cuda_staging_cannot_modify_an_earlier_snapshot(dtype):
+    torch = pytest.importorskip('torch')
+    if not torch.cuda.is_available():
+        pytest.skip('CUDA snapshot staging requires a GPU')
+    entity = Entity()
+    entity.values = {key: torch.as_tensor(v, device='cuda', dtype=getattr(torch, dtype))
+                     for key, v in entity.values.items()}
+    capture = reader(entity)
+    first = capture.read()
+    original = first.pos.copy()
+    entity.values['pos'].add_(1)
+    second = capture.read()
+    np.testing.assert_array_equal(second.pos, entity.values['pos'].cpu().numpy())
+    np.testing.assert_array_equal(first.pos, original)
 
 
 def test_bridge_and_full_payload_share_a_snapshot_with_no_further_gpu_queries():
@@ -238,7 +257,8 @@ def test_contact_feedback_reuses_snapshot_and_preserves_the_foot_order():
     for name,index in zip(('FL','FR','RL','RR'),indices):entity.links[index].name=name+'_foot'
     control=PyMpcGenesisController.__new__(PyMpcGenesisController)
     control._entity=entity
-    expected=control._normal_contact_forces()
+    expected = entity.values['contact_force'][indices, 2].copy()
+    np.testing.assert_array_equal(control._normal_contact_forces(), expected)
     snapshot=reader(entity).read()
     entity.calls.clear()
     actual=control._normal_contact_forces(snapshot=snapshot)
@@ -251,3 +271,36 @@ def test_contact_feedback_reuses_snapshot_and_preserves_the_foot_order():
 def test_small_entities_keep_the_existing_getter_path():
     from elesim_sim.simulation.genesis.control_state import EntityControlStateReader
     assert EntityControlStateReader.for_entity(SimpleNamespace()) is None
+
+
+def test_walking_feedback_uses_the_control_packet_without_reading_base_again():
+    from elesim_sim.telemetry import RuntimeTelemetry
+
+    entity = Entity()
+    emitted = []
+    telemetry = RuntimeTelemetry(emitted.append)
+    telemetry.send_go2_base(entity)
+    snapshot = reader(entity).read()
+    base = entity.get_link("base")
+    for field in ("pos", "quat", "vel", "ang"):
+        setattr(base, "get_" + field, lambda: pytest.fail("duplicate base read"))
+    telemetry.send_go2_base(entity, snapshot=snapshot)
+    for key in ("go2_base_pos", "go2_base_rpy", "go2_base_lin_vel_body", "go2_base_ang_vel"):
+        np.testing.assert_array_equal(emitted[0][key], emitted[1][key])
+    with pytest.raises(ValueError, match="different entities"):
+        snapshot.base_fields(Entity())
+
+
+def test_feedback_prefetch_failure_leaves_control_read_to_the_fault_handler():
+    from unittest.mock import Mock
+    from elesim_sim.robot.go2.pympc_controller import PyMpcGenesisController
+
+    controller = PyMpcGenesisController.__new__(PyMpcGenesisController)
+    controller._state_reader = Mock()
+    controller._state_reader.read.side_effect = RuntimeError("readback failed")
+    controller._pose_stage = "stand"
+    assert controller.read_walk_snapshot() is None
+    controller._state_reader.read.assert_not_called()
+    controller._pose_stage = "walk"
+    assert controller.read_walk_snapshot() is None
+    controller._state_reader.read.assert_called_once_with()

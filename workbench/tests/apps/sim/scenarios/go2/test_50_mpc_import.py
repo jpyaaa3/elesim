@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -24,16 +25,29 @@ class Go2MpcImportTests(unittest.TestCase):
             raise TypeError("CUDA tensor cannot be converted directly")
 
     def test_genesis_pin_bridge_import_without_convex_mpc(self) -> None:
-        sys.modules.pop("convex_mpc", None)
-        sys.modules.pop("elesim_sim.robot.go2.mpc.genesis_pin_bridge", None)
-        mod = importlib.import_module("elesim_sim.robot.go2.mpc.genesis_pin_bridge")
-        self.assertTrue(callable(mod._quat_wxyz_to_xyzw))
-        self.assertNotIn("convex_mpc", sys.modules)
+        code = """
+import sys
+from elesim_sim.robot.go2.mpc import genesis_pin_bridge
+assert callable(genesis_pin_bridge._quat_wxyz_to_xyzw)
+assert 'convex_mpc' not in sys.modules
+"""
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def _preserve_mpc_settings(self):
+        import convex_mpc.centroidal_mpc as centroidal
+        import convex_mpc.go2_robot_data as data
+
+        for module, keys in ((centroidal, ("MU", "SOLVER_NAME", "OPTS")),
+                             (data, ("URDF_PATH", "PACKAGE_DIRS"))):
+            for key in keys:
+                self.addCleanup(setattr, module, key, getattr(module, key))
 
     def test_controller_patches_convex_mpc_go2_urdf_path(self) -> None:
         controller = importlib.import_module("elesim_sim.robot.go2.mpc.controller")
         root = Path(__file__).resolve().parents[6]
         expected = root / "payload/data/models/assemblies/zed-mini/assets/go2/go2.urdf"
+        self._preserve_mpc_settings()
         controller._require_convex_mpc(go2_urdf_path=expected)
         data = importlib.import_module("convex_mpc.go2_robot_data")
         urdf_path = Path(data.URDF_PATH)
@@ -47,6 +61,7 @@ class Go2MpcImportTests(unittest.TestCase):
     def test_controller_patches_conservative_mpc_friction(self) -> None:
         controller = importlib.import_module("elesim_sim.robot.go2.mpc.controller")
         root = Path(__file__).resolve().parents[6]
+        self._preserve_mpc_settings()
         controller._require_convex_mpc(
             go2_urdf_path=root / "payload/data/models/assemblies/zed-mini/assets/go2/go2.urdf",
             optimization_friction=0.55,
@@ -62,6 +77,7 @@ class Go2MpcImportTests(unittest.TestCase):
         controller = importlib.import_module("elesim_sim.robot.go2.mpc.controller")
         centroidal = importlib.import_module("convex_mpc.centroidal_mpc")
         root = Path(__file__).resolve().parents[6]
+        self._preserve_mpc_settings()
         centroidal.SOLVER_NAME = "missing_solver_for_test"
         controller._require_convex_mpc(
             go2_urdf_path=root / "payload/data/models/assemblies/zed-mini/assets/go2/go2.urdf"

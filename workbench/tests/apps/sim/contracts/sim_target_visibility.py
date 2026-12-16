@@ -21,11 +21,9 @@ class SimTargetProjection:
 
 
 def _optical_axes_from_world(
-    origin: np.ndarray,
     look: np.ndarray,
     right: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    o = np.asarray(origin, dtype=float).reshape(3)
     z_axis = np.asarray(look, dtype=float).reshape(3)
     x_axis = np.asarray(right, dtype=float).reshape(3)
     z_n = float(np.linalg.norm(z_axis))
@@ -51,7 +49,7 @@ def world_point_to_optical(
 ) -> np.ndarray:
     o = np.asarray(origin, dtype=float).reshape(3)
     p = np.asarray(point_world, dtype=float).reshape(3)
-    x_axis, y_axis, z_axis = _optical_axes_from_world(o, np.asarray(look), np.asarray(right))
+    x_axis, y_axis, z_axis = _optical_axes_from_world(np.asarray(look), np.asarray(right))
     d = p - o
     return np.array(
         [
@@ -75,9 +73,14 @@ def project_world_point(
     margin_px: float = 0.0,
     min_z_m: float = 0.05,
 ) -> SimTargetProjection:
-    p_cam = world_point_to_optical(camera_origin, camera_look, camera_right, object_world)
+    intr = intrinsics_from_fov(width=width, height=height, fov_deg=fov_deg)
+    return _project(intr, object_world, camera_origin, camera_look, camera_right, margin_px, min_z_m)
+
+
+def _project(intr, point, origin, look, right, margin_px, min_z_m):
+    width, height = intr.width, intr.height
+    p_cam = world_point_to_optical(origin, look, right, point)
     z = float(p_cam[2])
-    intr = intrinsics_from_fov(width=int(width), height=int(height), fov_deg=float(fov_deg))
     if z <= float(min_z_m):
         return SimTargetProjection(
             in_frame=False,
@@ -115,18 +118,4 @@ def project_from_eye_camera(
     axes = eye_camera.camera_axes_world()
     if axes is None:
         return None
-    origin, look, right = axes
-    intr = eye_camera.intrinsics
-    fov_deg = 60.0
-    if intr.width > 0 and intr.fx > 0:
-        fov_deg = float(np.degrees(2.0 * np.arctan(0.5 * intr.width / intr.fx)))
-    return project_world_point(
-        object_world=object_world,
-        camera_origin=origin,
-        camera_look=look,
-        camera_right=right,
-        width=int(intr.width),
-        height=int(intr.height),
-        fov_deg=fov_deg,
-        margin_px=margin_px,
-    )
+    return _project(eye_camera.intrinsics, object_world, *axes, margin_px, 0.05)

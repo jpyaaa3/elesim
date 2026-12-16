@@ -21,15 +21,20 @@ def request(value):
         command='set_arm_ghost',arguments={'preview':value}))
 
 
-@pytest.mark.parametrize('mutation',[
-    lambda p:p.update(times_s=[0.,0.]), lambda p:p.update(times_s=[0.,121.]),
-    lambda p:p.update(positions=[[0]*4]*97), lambda p:p['positions'][0].__setitem__(0,float('nan')),
-    lambda p:p['base'][0].__setitem__(0,2), lambda p:p['base'][0].__setitem__(0,-1),
-    lambda p:p.update(torque_enabled=True), lambda p:p.update(plan_id=''),
+@pytest.mark.parametrize("reason,change", [
+    ("times must increase", dict(times_s=[0., 0.])),
+    ("times must increase", dict(times_s=[0., 121.])),
+    ("visual samples", dict(positions=[[0]*4]*97, times_s=list(range(97)))),
+    ("times must match", dict(times_s=[0.])),
+    ("ghost q must be a finite number", dict(positions=[[float("nan"), 0, 0, 0], [0]*4])),
+    ("rotation must be orthonormal", dict(base=np.diag([2, 1, 1, 1]).tolist())),
+    ("rotation must be proper", dict(base=np.diag([-1, 1, 1, 1]).tolist())),
+    ("unknown ghost preview payload fields: torque_enabled", dict(torque_enabled=True)),
+    ("ghost plan_id", dict(plan_id="")),
 ])
-def test_preview_is_bounded_finite_and_has_no_motion_surface(mutation):
-    value=preview();mutation(value)
-    with pytest.raises(ProtocolError):request(value)
+def test_preview_is_bounded_finite_and_has_no_motion_surface(reason, change):
+    with pytest.raises(ProtocolError, match=reason):
+        request({**preview(), **change})
 
 
 def test_playback_uses_timestamps_pause_and_expiry():

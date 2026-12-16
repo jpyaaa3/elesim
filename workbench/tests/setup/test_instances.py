@@ -67,21 +67,36 @@ def test_instance_compute_policy_rejects_non_exact_device_selector():
         )
 
 
-def test_validation_is_strict():
-    with pytest.raises(ValueError):
-        InstanceState("alpha", "A" * 64, (), 0)
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize(
+    "changes, field",
+    [
+        pytest.param({"release_key": "A" * 64}, "release_key", id="uppercase-digest"),
+        pytest.param({"release_key": None}, "release_key", id="null-digest"),
+        pytest.param({"system_id": 1}, "system_id", id="numeric-system"),
+        pytest.param({"endpoints": ()}, "endpoints", id="empty-endpoints"),
+    ],
+)
+def test_instance_rejects_invalid_field(changes, field):
+    values = dict(system_id="alpha", release_key=KEY,
+                  endpoints=(InstanceEndpoint("pilot", "ep"),), domain_id=0)
+    with pytest.raises(ValueError, match=field):
+        InstanceState(**(values | changes))
+
+
+def test_instance_rejects_invalid_endpoint():
+    with pytest.raises(ValueError, match="robot instances"):
         InstanceEndpoint("robot", "robot")
-    with pytest.raises(ValueError):
-        InstanceState.from_dict({"schema": 1, "system_id": "alpha"})
-    with pytest.raises(ValueError):
-        InstanceState(1, KEY, (InstanceEndpoint("pilot", "ep"),), 0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="endpoint_id"):
         InstanceEndpoint("pilot", "A" * 63)
-    with pytest.raises(ValueError):
-        InstanceState("alpha", None, (InstanceEndpoint("pilot", "ep"),), 0)
-    with pytest.raises(ValueError):
-        InstanceState.from_dict({"schema_version": True, "system_id": "alpha", "release_key": KEY, "endpoints": [{"role": "pilot", "endpoint_id": "ep"}], "domain_id": 0})
+
+
+def test_instance_rejects_malformed_schema():
+    with pytest.raises(ValueError, match="instance state schema"):
+        InstanceState.from_dict({"schema": 1, "system_id": "alpha"})
+    payload = instance("alpha").to_dict()
+    payload["schema_version"] = True
+    with pytest.raises(ValueError, match="instance state schema"):
+        InstanceState.from_dict(payload)
 
 
 def test_distinct_systems_can_share_domain_id(tmp_path: Path):
@@ -93,7 +108,7 @@ def test_distinct_systems_can_share_domain_id(tmp_path: Path):
 
 def test_selection_requires_one_unambiguous_instance(tmp_path: Path):
     registry = InstanceRegistry(tmp_path / "prefix")
-    with pytest.raises(LookupError):
+    with pytest.raises(LookupError, match="no registered instances"):
         registry.select()
     registry.save(instance("alpha"))
     registry.save(instance("beta", 8))
@@ -109,7 +124,7 @@ def test_symlinked_managed_directory_is_rejected(tmp_path: Path):
     (prefix / "instances").symlink_to(outside, target_is_directory=True)
     with pytest.raises(ValueError, match="symlink"):
         InstanceRegistry(prefix).save(instance("alpha"))
-    assert not (outside / "instances").exists()
+    assert not list(outside.iterdir()), "Registry wrote through the instances symlink"
 
 
 def test_directory_name_and_state_must_agree(tmp_path: Path):
@@ -123,19 +138,23 @@ def test_directory_name_and_state_must_agree(tmp_path: Path):
         registry.load("alpha")
 
 
+def _fail_state_replace(*_args):
+    raise OSError("injected state replacement failure")
+
+
 def test_corrupt_replace_and_replace_failure_preserve_old_state(tmp_path: Path, monkeypatch):
     registry = InstanceRegistry(tmp_path / "prefix")
     old = instance("alpha")
     registry.save(old)
     path = tmp_path / "prefix" / "instances" / "alpha" / "state.json"
     path.write_text("not json")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="malformed instance state"):
         registry.save(instance("alpha", key="b" * 64), replace=True)
     assert path.read_text() == "not json"
     path.write_text(json.dumps(old.to_dict()))
     original = path.read_bytes()
-    monkeypatch.setattr("elesim_setup.instances.os.replace", lambda *_: (_ for _ in ()).throw(OSError("nope")))
-    with pytest.raises(OSError):
+    monkeypatch.setattr("elesim_setup.instances.os.replace", _fail_state_replace)
+    with pytest.raises(OSError, match="injected state replacement failure"):
         registry.save(instance("alpha", key="b" * 64), replace=True)
     assert path.read_bytes() == original
     assert not list(path.parent.glob(".state.*"))
@@ -166,8 +185,8 @@ def test_first_publication_failure_does_not_poison_registry(tmp_path: Path, monk
     registry = InstanceRegistry(tmp_path / "prefix")
     registry.save(instance("alpha"))
     with monkeypatch.context() as patch:
-        patch.setattr("elesim_setup.instances.os.replace", lambda *_: (_ for _ in ()).throw(OSError("nope")))
-        with pytest.raises(OSError, match="nope"):
+        patch.setattr("elesim_setup.instances.os.replace", _fail_state_replace)
+        with pytest.raises(OSError, match="injected state replacement failure"):
             registry.save(instance("beta", 8))
     assert registry.list() == (instance("alpha"),)
     registry.save(instance("beta", 8))

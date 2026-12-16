@@ -12,7 +12,7 @@ from elesim_sim.robot.go2.pympc_controller import (
 )
 from elesim_sim.robot.go2.foot_workspace import reachable
 from workbench.tests.apps.sim.scenarios.go2.test_55_foot_workspace import LO, HI
-from workbench.tests.apps.sim.scenarios.go2.test_59_touchdown_tracking import search_controller
+from workbench.tests.apps.sim.scenarios.go2.torque_support import search_controller
 
 
 @pytest.mark.parametrize('height', [.08, .094, .13])
@@ -78,7 +78,7 @@ def test_motion_preview_integrates_simultaneous_linear_and_yaw_acceleration():
 
 @pytest.mark.parametrize('bad', [[-.1], [float('nan')], [[.1]]])
 def test_motion_preview_rejects_invalid_times(bad):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="motion preview requires finite nonnegative 1D times"):
         Go2CommandShaper().preview_planar_motion(bad)
 
 
@@ -102,13 +102,15 @@ def test_stance_reachability_uses_both_future_orientations(monkeypatch):
     np.testing.assert_array_equal(observed, [end, landing])
 
 
-def test_turning_foothold_is_reachable_in_predicted_landing_and_end_poses():
-    bases = np.array([[.10,.01,.3], [.28,.06,.3]])
+@pytest.mark.parametrize("end_x,expected", [(.28, True), (1.2, False)])
+def test_turning_foothold_is_reachable_in_predicted_landing_and_end_poses(end_x, expected):
+    bases = np.array([[.10,.01,.3], [end_x,.06,.3]])
     rotations = Rotation.from_euler('z', [.15,.4]).as_matrix()
     result, feasible = stance_end_foothold(2, np.array([-.13,.17,.025]),
         np.array([0.,0.,.3]), np.eye(3), np.array([.8,0.,0.]), np.array([.8,0.,0.]),
         .16, .24, LO+.04, HI-.04, predicted_base_positions=bases,
         predicted_base_rotations=rotations)
+    assert feasible == expected
     if feasible:
         for base, rotation in zip(bases, rotations):
             assert reachable(2, result, base, rotation, LO+.04, HI-.04)

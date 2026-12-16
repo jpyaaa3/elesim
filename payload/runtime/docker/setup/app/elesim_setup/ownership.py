@@ -1453,6 +1453,7 @@ def install_host_uninstaller_bundle(
         "build_progress.py",
         "build_cache.py",
         "source_retention.py",
+        "sim_quadrants_install.py",
         "image_cleanup.py",
         "releases.py",
         "shell.py",

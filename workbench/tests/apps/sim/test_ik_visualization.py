@@ -30,16 +30,16 @@ def test_goal_display_does_not_reset_or_move_simulation():
     assert snapshot.debug_visible is False
 
 
-@pytest.mark.parametrize("arguments", [
-    {"position": [float("nan"), 0, 0], "direction": [0, 0, 1]},
-    {"position": [11, 0, 0], "direction": [0, 0, 1]},
-    {"position": [0, 0], "direction": [0, 0, 1]},
-    {"position": [0, 0, 0], "direction": [0, 0, 2]},
-    {"position": [0, 0, 0], "direction": [0, 0, 1], "q": [0]*4},
+@pytest.mark.parametrize("change,reason", [
+    ({"position": [float("nan"), 0, 0]}, "position must be a finite number"),
+    ({"position": [11, 0, 0]}, "position values must be within"),
+    ({"position": [0, 0]}, "position must contain exactly three"),
+    ({"direction": [0, 0, 2]}, "direction values must be within"),
+    ({"q": [0]*4}, "unknown set_ik_target arguments payload fields: q"),
 ])
-def test_display_command_rejects_nonfinite_unbounded_and_motion_fields(arguments):
-    with pytest.raises(ProtocolError):
-        request(arguments)
+def test_display_command_rejects_nonfinite_unbounded_and_motion_fields(change, reason):
+    with pytest.raises(ProtocolError, match=reason):
+        request({"position": [0, 0, 0], "direction": [0, 0, 1], **change})
 
 
 def test_scene_markers_update_and_clear_without_growing_each_frame():

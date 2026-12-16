@@ -453,6 +453,7 @@ def test_runtime_status_preserves_partial_registration(tmp_path, monkeypatch):
         host.host_id: Partial([]) for host in topology.hosts
     })
     result = runner.runtime_status(topology)
+    assert sorted(host["host_id"] for host in result["hosts"]) == ["local", "remote"]
     assert all(host["reachable"] and not host["registered"] for host in result["hosts"])
     assert all(host["running_roles"] for host in result["hosts"])
 
@@ -563,8 +564,8 @@ def _patch_scoped_runner(
     monkeypatch.setattr(runner, "_operations", lambda _topology: operations)
 
 
-@pytest.mark.parametrize("running", [False, True])
-def test_registered_start_checks_both_hosts_without_gpu_inventory(tmp_path, monkeypatch, running):
+@pytest.mark.parametrize("remote_state", ["stopped", "running", "unreachable"])
+def test_unchanged_start_checks_stopped_once_after_preflight(tmp_path, monkeypatch, remote_state):
     topology = _registration_topology(tmp_path, "trusted-network")
     release = _release(LOCAL_UUID, ("pilot", "sim", "ui"))
     plans = [
@@ -576,15 +577,13 @@ def test_registered_start_checks_both_hosts_without_gpu_inventory(tmp_path, monk
 
     class Operations(_BootOperations):
         def status_without_inventory(self, host):
-            self.events.append(("stop-check", host.host_id))
-            both_hosts.wait()
-            if running and host.host_id == "remote":
-                return {"state": "running", "running_roles": list(host.roles)}
-            return {"state": "stopped", "running_roles": []}
+            pytest.fail("read-only registration reuse should not query status twice")
 
         def status_after_runtime_preflight(self, host):
             self.events.append(("fresh-status", host.host_id))
-            return {"state": "stopped", "running_roles": []}
+            both_hosts.wait()
+            state = remote_state if host.host_id == "remote" else "stopped"
+            return {"state": state, "running_roles": list(host.roles) if state == "running" else []}
 
         def cleanup_after_launch(self, host):
             self.events.append(("cleanup", host.host_id))
@@ -597,19 +596,20 @@ def test_registered_start_checks_both_hosts_without_gpu_inventory(tmp_path, monk
     _patch_scoped_runner(runner, topology, plans, operations, monkeypatch)
     monkeypatch.setattr(runner, "_report_runtime_readiness", lambda *args: events.append(("dds", "both")))
 
-    if running:
-        with pytest.raises(RuntimeError, match="stop all roles on remote"):
-            runner(topology, "start", lambda _message: None)
-    else:
+    expected = ["local", "remote"] if remote_state == "stopped" else []
+    if expected:
         runner(topology, "start", lambda _message: None)
+    else:
+        reason = ("remote already has running roles" if remote_state == "running"
+                  else "cannot confirm all roles on remote are stopped")
+        with pytest.raises(RuntimeError, match=reason):
+            runner(topology, "start", lambda _message: None)
 
-    assert sorted(host_id for event, host_id in events if event == "stop-check") == ["local", "remote"]
     assert not any(event == "register" for event, _ in events)
-    expected = [] if running else ["local", "remote"]
-    assert sorted(host_id for event, host_id in events if event == "fresh-status") == expected
+    assert sorted(host_id for event, host_id in events if event == "fresh-status") == ["local", "remote"]
     assert sorted(host_id for event, host_id in events if event == "launch") == expected
 
-    if not running:
+    if expected:
         assert events.index(("dds", "both")) < min(i for i, event in enumerate(events) if event[0] == "cleanup")
 
 
@@ -773,10 +773,10 @@ def test_scoped_replacement_rollback_restores_prior_release_and_security(
         runner(topology, "deploy", lambda _message: None)
 
     assert calls[0] == (plans[0][2], new_release, True)
-    # This is intentionally an ordinary regression assertion: the current
-    # runner passes release=None during compensation, so it cannot restore a
-    # prior release manifest when replacement crosses release generations.
-    assert calls[-1] == (prior, old_release, True)
+    assert calls[-1] == (prior, old_release, True), (
+        "Remote registration failed: local replacement must restore the prior "
+        "instance, security generation and matching release manifest"
+    )
 
 
 def test_scoped_rollback_failure_is_reported_with_original_failure(
@@ -799,8 +799,12 @@ def test_scoped_rollback_failure_is_reported_with_original_failure(
         runner, topology, _registration_plans(topology, release), operations, monkeypatch
     )
 
-    with pytest.raises(RuntimeError, match="cleanup failed on local"):
+    with pytest.raises(RuntimeRollbackError, match="cleanup failed on local") as captured:
         runner(topology, "deploy", lambda _message: None)
+    assert "register failed on remote" in str(captured.value.cause)
+    assert [(host, str(error)) for host, error in captured.value.rollback_errors] == [
+        ("local/runtime", "cleanup failed on local")
+    ]
 
 
 def _scoped_prior(
@@ -1316,10 +1320,20 @@ def test_scoped_actions_include_native_robot_transaction(
         },
     )
 
-    if failure:
-        with pytest.raises(RuntimeError, match="failed"):
+    if failure == "rollback":
+        with pytest.raises(RuntimeRollbackError) as error:
             runner(topology, action, lambda _message: None)
-        assert current == before if failure != "rollback" else current != before
+        assert str(error.value.cause) == "register failed"
+        assert [(host, str(exc)) for host, exc in error.value.rollback_errors] == [
+            ("robot-host", "native restore failed"),
+        ]
+        assert current != before
+    elif failure:
+        expected = "native apply failed after mutation" if failure == "native-apply" else "register failed"
+        with pytest.raises(RuntimeError, match=expected):
+            runner(topology, action, lambda _message: None)
+        assert ("native-rollback", "robot-host") in events
+        assert current == before
     else:
         runner(topology, action, lambda _message: None)
         assert current != before
@@ -1330,7 +1344,11 @@ def test_scoped_actions_include_native_robot_transaction(
     # Load through the real validator, including snapshots used after restart.
     journal = runner._load_scoped_journal(topology)
     assert journal["schema_version"] == 3
-    assert journal["status"] == ("blocked" if failure == "rollback" else "rolled-back" if failure else "completed")
+    if failure == "rollback":
+        assert journal["status"] == "blocked"
+        assert journal["rollback_errors"] == [{"target": "robot-host", "error": "native restore failed"}]
+    else:
+        assert journal["status"] == ("rolled-back" if failure else "completed")
 
 
 def _recovery_journal(
@@ -1777,10 +1795,12 @@ def test_scoped_recovery_forward_reapplies_native_robot_target(
         lambda _message: None,
     )
 
-    assert ("native-stage", "jetson") in events
-    assert ("native-activate", "jetson") in events
-    assert ("native-verify", "jetson") in events
-    assert events[-2:] == [("register", "local", True), ("register", "jetson", True)]
+    assert events == [
+        ("native-stage", "jetson"), ("native-activate", "jetson"), ("native-verify", "jetson"),
+        ("register", "local", True), ("register", "jetson", True),
+    ]
+    assert operations.native == target_native
+    assert operations.states == targets
     assert journal["status"] == "completed"
 
 

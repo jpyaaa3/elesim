@@ -91,6 +91,7 @@ def _register(prefix, system, release, roles=("pilot",), *, schema=3):
         endpoints=tuple(InstanceEndpoint(role, f"{system}-{role}") for role in roles),
         domain_id=7,
     ).to_dict()
+    assert value["schema_version"] == 3
     if schema == 2:
         value["schema_version"] = 2
         del value["role_ids"]
@@ -206,21 +207,21 @@ def test_skips_retained_directories_from_removed_instances(installation, retaine
 
 
 @pytest.mark.parametrize(
-    "change",
+    "change, reason",
     [
-        "malformed_json",
-        "unsupported_schema",
-        "boolean_schema",
-        "mismatched_system",
-        "traversal_release",
-        "empty_endpoints",
-        "duplicate_role",
-        "duplicate_endpoint",
-        "robot_endpoint",
-        "missing_role_image",
+        ("malformed_json", "Expecting property name"),
+        ("unsupported_schema", "unsupported instance state"),
+        ("boolean_schema", "unsupported instance state"),
+        ("mismatched_system", "system_id does not match"),
+        ("traversal_release", "invalid instance release pin"),
+        ("empty_endpoints", "endpoints must be a non-empty list"),
+        ("duplicate_role", "duplicate instance endpoint"),
+        ("duplicate_endpoint", "duplicate instance endpoint"),
+        ("robot_endpoint", "invalid instance endpoint"),
+        ("missing_role_image", "pinned release has no sim image"),
     ],
 )
-def test_rejects_malformed_or_inconsistent_instance_metadata(installation, change, capsys):
+def test_rejects_malformed_or_inconsistent_instance_metadata(installation, change, reason, capsys):
     release = _release(installation, {"pilot": "lion"})
     path = _register(installation, "alpha", release)
     value = json.loads(path.read_text(encoding="utf-8"))
@@ -251,7 +252,7 @@ def test_rejects_malformed_or_inconsistent_instance_metadata(installation, chang
     assert instance_listing.main(["--prefix", str(installation), "--json"]) != 0
     output = capsys.readouterr()
     assert output.out == ""
-    assert output.err.strip()
+    assert reason in output.err
     assert _snapshot(installation) == before
 
 
@@ -260,7 +261,7 @@ def test_rejects_pinned_release_from_another_installation(installation, capsys):
     _register(installation, "alpha", release)
 
     assert instance_listing.main(["--prefix", str(installation)]) != 0
-    assert capsys.readouterr().err.strip()
+    assert "pinned release belongs to another installation" in capsys.readouterr().err
 
 
 def test_rejects_missing_pinned_manifest(installation, capsys):
@@ -269,7 +270,7 @@ def test_rejects_missing_pinned_manifest(installation, capsys):
     (installation / "releases" / release_key(release) / "manifest.json").unlink()
 
     assert instance_listing.main(["--prefix", str(installation)]) != 0
-    assert capsys.readouterr().err.strip()
+    assert str(installation / "releases" / release_key(release) / "manifest.json") in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("ownership", ["native", "legacy"])
@@ -285,7 +286,7 @@ def test_rejects_ownership_without_a_scoped_container_install(installation, owne
     before = _snapshot(installation)
 
     assert instance_listing.main(["--prefix", str(installation)]) != 0
-    assert capsys.readouterr().err.strip()
+    assert "no scoped instances" in capsys.readouterr().err
     assert _snapshot(installation) == before
 
 

@@ -108,20 +108,6 @@ def _normalise_leg_map(
     return normalised
 
 
-def _read_foot_pose_velocity(link: object, offset_local: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Read a calf link and transform its fixed foot offset into world space."""
-
-    position_origin = _vector3(link.get_pos(), name="link position")
-    quaternion_wxyz = _quaternion4(link.get_quat(), name="link quaternion")
-    velocity_origin = _vector3(link.get_vel(), name="link linear velocity")
-    angular_velocity_world = _vector3(link.get_ang(), name="link angular velocity")
-
-    offset_world = _rotate_wxyz(quaternion_wxyz, offset_local)
-    position_world = position_origin + offset_world
-    velocity_world = velocity_origin + np.cross(angular_velocity_world, offset_world)
-    return position_world, velocity_world
-
-
 def _read_net_contact_forces(entity: object, links: Sequence[object]) -> dict[LegId, np.ndarray]:
     """Read one link-indexed net-contact-force tensor for the four calf links."""
 
@@ -247,10 +233,13 @@ class GenesisContactDiagnostics:
         for leg, link in zip(ALL_LEGS, links):
             is_stance = bool(stance_by_leg[leg])
             desired = _vector3(grf_by_leg[leg], name=f"{leg.value} desired GRF")
-            position, velocity = _read_foot_pose_velocity(
-                link,
-                self._foot_local_offsets[leg],
-            )
+            position = _vector3(link.get_pos(), name="link position")
+            offset_world = None
+            offset = self._foot_local_offsets[leg]
+            if offset.any():
+                quat = _quaternion4(link.get_quat(), name="link quaternion")
+                offset_world = _rotate_wxyz(quat, offset)
+                position = position + offset_world
             if self._position_difference_velocity:
                 # Average world velocity across diagnostic samples. Link velocity
                 # readbacks can be stale/zero; the first sample is unavailable.
@@ -259,6 +248,11 @@ class GenesisContactDiagnostics:
                             if previous is not None and elapsed > 0.0
                             else np.full(3, np.nan))
                 self._previous_positions[leg] = position.copy()
+            else:
+                velocity = _vector3(link.get_vel(), name="link linear velocity")
+                if offset_world is not None:
+                    angular = _vector3(link.get_ang(), name="link angular velocity")
+                    velocity = velocity + np.cross(angular, offset_world)
             slip_speed = float(np.linalg.norm(velocity[:2])) if is_stance else 0.0
             if is_stance and np.isfinite(slip_speed):
                 self._slip_distance_m[leg] += slip_speed * elapsed

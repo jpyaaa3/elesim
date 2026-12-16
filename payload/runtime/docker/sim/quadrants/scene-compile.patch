@@ -1,0 +1,646 @@
+# EleSim compiler changes for Quadrants 00423caa after Newton and #1013.
+--- a/quadrants/transforms/lower_ast.cpp
++++ b/quadrants/transforms/lower_ast.cpp
+@@ -14,6 +14,27 @@
+ 
+ using FlattenContext = Expression::FlattenContext;
+ 
++// Pure frontend IR uses expressions and identifiers, not statement operands.
++// Lowering creates operands referring to lowered definitions. Mixed IR can
++// already have direct users, so retain the original replacement walk there.
++class CheckOperands : public BasicStmtVisitor {
++ public:
++  using BasicStmtVisitor::visit;
++  bool found = false;
++
++  CheckOperands() {
++    invoke_default_visitor = true;
++  }
++
++  void visit(Stmt *stmt) override {
++    found |= stmt->num_operands() != 0;
++  }
++
++  void preprocess_container_stmt(Stmt *stmt) override {
++    visit(stmt);
++  }
++};
++
+ template <typename Vec>
+ std::vector<typename Vec::value_type::pointer> make_raw_pointer_list(const Vec &unique_pointers) {
+   std::vector<typename Vec::value_type::pointer> raw_pointers;
+@@ -29,6 +50,7 @@
+ // AST SSA.
+ class LowerAST : public IRVisitor {
+  private:
++  bool replace_usages_ = true;
+   Stmt *capturing_loop_;
+   std::unordered_set<Stmt *> detected_fors_with_break_;
+   Block *current_block_;
+@@ -78,11 +100,11 @@
+       auto lowered =
+           std::make_unique<AllocaStmt>(tensor_type->get_shape(), tensor_type->get_element_type(), stmt->is_shared);
+       block->local_var_to_stmt.insert(std::make_pair(ident, lowered.get()));
+-      stmt->parent->replace_with(stmt, std::move(lowered));
++      stmt->parent->replace_with(stmt, std::move(lowered), replace_usages_);
+     } else {
+       auto lowered = std::make_unique<AllocaStmt>(alloca_type);
+       block->local_var_to_stmt.insert(std::make_pair(ident, lowered.get()));
+-      stmt->parent->replace_with(stmt, std::move(lowered));
++      stmt->parent->replace_with(stmt, std::move(lowered), replace_usages_);
+     }
+   }
+ 
+@@ -95,7 +117,7 @@
+       args.push_back(flatten_rvalue(arg, &fctx));
+     }
+     auto lowered = fctx.push_back<FuncCallStmt>(stmt->func, args);
+-    stmt->parent->replace_with(stmt, std::move(fctx.stmts));
++    stmt->parent->replace_with(stmt, std::move(fctx.stmts), replace_usages_);
+     if (const auto &ident = stmt->ident) {
+       QD_ASSERT(block->local_var_to_stmt.find(ident.value()) == block->local_var_to_stmt.end());
+       block->local_var_to_stmt.insert(std::make_pair(ident.value(), lowered));
+@@ -116,7 +138,7 @@
+     }
+     auto pif = new_if.get();
+     fctx.push_back(std::move(new_if));
+-    stmt->parent->replace_with(stmt, std::move(fctx.stmts));
++    stmt->parent->replace_with(stmt, std::move(fctx.stmts), replace_usages_);
+     pif->accept(this);
+   }
+ 
+@@ -145,7 +167,7 @@
+       }
+     }
+     fctx.push_back<PrintStmt>(new_contents, stmt->formats);
+-    stmt->parent->replace_with(stmt, std::move(fctx.stmts));
++    stmt->parent->replace_with(stmt, std::move(fctx.stmts), replace_usages_);
+   }
+ 
+   void visit(FrontendBreakStmt *stmt) override {
+@@ -153,11 +175,11 @@
+     VecStatement stmts;
+     auto const_true = stmts.push_back<ConstStmt>(TypedConstant((int32)0));
+     stmts.push_back<WhileControlStmt>(while_stmt->mask, const_true);
+-    stmt->parent->replace_with(stmt, std::move(stmts));
++    stmt->parent->replace_with(stmt, std::move(stmts), replace_usages_);
+   }
+ 
+   void visit(FrontendContinueStmt *stmt) override {
+-    stmt->parent->replace_with(stmt, Stmt::make<ContinueStmt>());
++    stmt->parent->replace_with(stmt, Stmt::make<ContinueStmt>(), replace_usages_);
+   }
+ 
+   void visit(FrontendWhileStmt *stmt) override {
+@@ -180,7 +202,7 @@
+     stmt->insert_before_me(std::move(const_stmt));
+     stmt->insert_before_me(std::make_unique<LocalStoreStmt>(new_while->mask, const_stmt_ptr));
+     auto pwhile = new_while.get();
+-    stmt->parent->replace_with(stmt, std::move(new_while));
++    stmt->parent->replace_with(stmt, std::move(new_while), replace_usages_);
+     pwhile->accept(this);
+     // insert an alloca for the mask
+   }
+@@ -354,7 +376,7 @@
+       }
+     }
+     auto pfor = fctx.stmts.back().get();
+-    stmt->parent->replace_with(stmt, std::move(fctx.stmts));
++    stmt->parent->replace_with(stmt, std::move(fctx.stmts), replace_usages_);
+     pfor->accept(this);
+   }
+ 
+@@ -387,7 +409,7 @@
+       return_ele.push_back(flatten_rvalue(x, &fctx));
+     }
+     fctx.push_back<ReturnStmt>(return_ele);
+-    stmt->parent->replace_with(stmt, std::move(fctx.stmts));
++    stmt->parent->replace_with(stmt, std::move(fctx.stmts), replace_usages_);
+   }
+ 
+   void visit(FrontendAssignStmt *assign) override {
+@@ -423,7 +445,7 @@
+       fctx.push_back<GlobalStoreStmt>(dest_stmt, expr_stmt);
+     }
+     fctx.stmts.back()->dbg_info = assign->dbg_info;
+-    assign->parent->replace_with(assign, std::move(fctx.stmts));
++    assign->parent->replace_with(assign, std::move(fctx.stmts), replace_usages_);
+   }
+ 
+   void visit(FrontendSNodeOpStmt *stmt) override {
+@@ -457,7 +479,7 @@
+       QD_NOT_IMPLEMENTED
+     }
+ 
+-    stmt->parent->replace_with(stmt, std::move(fctx.stmts));
++    stmt->parent->replace_with(stmt, std::move(fctx.stmts), replace_usages_);
+   }
+ 
+   void visit(FrontendAssertStmt *stmt) override {
+@@ -474,13 +496,13 @@
+       args_stmts[i] = flatten_rvalue(fargs[i], &fctx);
+     }
+     fctx.push_back<AssertStmt>(val_stmt, stmt->text, args_stmts, stmt->dbg_info);
+-    stmt->parent->replace_with(stmt, std::move(fctx.stmts));
++    stmt->parent->replace_with(stmt, std::move(fctx.stmts), replace_usages_);
+   }
+ 
+   void visit(FrontendExprStmt *stmt) override {
+     auto fctx = make_flatten_ctx();
+     flatten_rvalue(stmt->val, &fctx);
+-    stmt->parent->replace_with(stmt, std::move(fctx.stmts));
++    stmt->parent->replace_with(stmt, std::move(fctx.stmts), replace_usages_);
+   }
+ 
+   void visit(FrontendExternalFuncStmt *stmt) override {
+@@ -509,11 +531,16 @@
+                                                            stmt->bc_filename, stmt->bc_funcname, arg_statements,
+                                                            output_statements));
+     }
+-    stmt->parent->replace_with(stmt, std::move(ctx.stmts));
++    stmt->parent->replace_with(stmt, std::move(ctx.stmts), replace_usages_);
+   }
+ 
+   static void run(IRNode *node) {
+     LowerAST inst(irpass::analysis::detect_fors_with_break(node));
++    if (node->is<Block>() && node->get_parent() == nullptr) {
++      CheckOperands check;
++      node->accept(&check);
++      inst.replace_usages_ = check.found;
++    }
+     node->accept(&inst);
+   }
+ };
+--- a/quadrants/transforms/constant_fold.cpp
++++ b/quadrants/transforms/constant_fold.cpp
+@@ -2,6 +2,8 @@
+ #include <deque>
+ #include <set>
+ #include <thread>
++#include <unordered_map>
++#include <unordered_set>
+ 
+ #include "quadrants/ir/ir.h"
+ #include "quadrants/ir/snode.h"
+@@ -22,6 +24,36 @@
+ T shr(T value, unsigned int shift) {
+   return static_cast<T>(static_cast<typename std::make_unsigned<T>::type>(value) >> shift);
+ }
++}  // namespace
++
++namespace {
++// Each fold round defers structural edits. Index direct users once, on the
++// first constant replacement. Keep the original visitor for cross-block
++// references and containers, whose traversal rules differ by statement kind.
++class FoldUsers : public BasicStmtVisitor {
++ public:
++  using BasicStmtVisitor::visit;
++  std::unordered_map<Stmt *, std::vector<Stmt *>> users;
++
++  std::unordered_set<Stmt *> redirected;
++
++  FoldUsers() {
++    invoke_default_visitor = true;
++  }
++
++  void visit(Stmt *stmt) override {
++    for (int i = 0; i < stmt->num_operands(); ++i) {
++      auto *op = stmt->operand(i);
++      if (op && (op->is<UnaryOpStmt>() || op->is<BinaryOpStmt>())) {
++        users[op].push_back(stmt);
++      }
++    }
++  }
++
++  void preprocess_container_stmt(Stmt *stmt) override {
++    visit(stmt);
++  }
++};
+ }  // namespace
+ 
+ class ConstantFold : public BasicStmtVisitor {
+@@ -239,6 +271,10 @@
+ 
+   void visit(UnaryOpStmt *stmt) override {
+     if (stmt->is_cast() && stmt->cast_type == stmt->operand->ret_type) {
++      // Removing an identity cast can introduce new users of an existing
++      // operation. Fall back just for that definition until the next round.
++      if (index_)
++        index_->redirected.insert(stmt->operand);
+       stmt->replace_usages_with(stmt->operand);
+       modifier.erase(stmt);
+       return;
+@@ -275,6 +311,7 @@
+     bool modified = false;
+ 
+     while (true) {
++      folder.index_.reset();
+       node->accept(&folder);
+       if (folder.modifier.modify_ir()) {
+         modified = true;
+@@ -287,9 +324,34 @@
+   }
+ 
+  private:
++  std::unique_ptr<FoldUsers> index_;
++
++  void replace_by_constant(Stmt *stmt, Stmt *value) {
++    if (!index_) {
++      index_ = std::make_unique<FoldUsers>();
++      stmt->get_ir_root()->accept(index_.get());
++    }
++    if (index_->redirected.count(stmt)) {
++      stmt->replace_usages_with(value);
++      return;
++    }
++    auto it = index_->users.find(stmt);
++    if (it == index_->users.end())
++      return;
++    for (auto *user : it->second) {
++      if (user->parent != stmt->parent || user->is_container_statement()) {
++        stmt->replace_usages_with(value);
++        return;
++      }
++    }
++    // A fresh constant cannot become a new unary or binary fold candidate.
++    for (auto *user : it->second)
++      user->replace_operand_with(stmt, value);
++  }
++
+   void insert_and_erase(Stmt *stmt, const TypedConstant &new_constant) {
+     auto evaluated = Stmt::make<ConstStmt>(new_constant);
+-    stmt->replace_usages_with(evaluated.get());
++    replace_by_constant(stmt, evaluated.get());
+     modifier.insert_before(stmt, std::move(evaluated));
+     modifier.erase(stmt);
+   }
+@@ -305,7 +367,7 @@
+     auto evaluated = Stmt::make<MatrixInitStmt>(values);
+     evaluated->ret_type = stmt->ret_type;
+ 
+-    stmt->replace_usages_with(evaluated.get());
++    replace_by_constant(stmt, evaluated.get());
+     modifier.insert_before(stmt, std::move(evaluated));
+     modifier.erase(stmt);
+   }
+# Quadrants PR #1138, faca399f84db0d9d2c3803e6fe9de831e50cdfa0
+--- a/quadrants/transforms/whole_kernel_cse.cpp
++++ b/quadrants/transforms/whole_kernel_cse.cpp
+@@ -249,37 +249,53 @@ class WholeKernelCSE : public BasicStmtVisitor {
+     scope_inserts_.pop_back();
+   }
+ 
+-  void hoist_matching_branch_statement(IfStmt *if_stmt, bool from_front) {
+-    auto &true_clause = if_stmt->true_statements;
+-    auto &false_clause = if_stmt->false_statements;
+-    if (true_clause->statements.empty() || false_clause->statements.empty()) {
+-      return;
+-    }
+-    const int true_index = from_front ? 0 : (int)true_clause->size() - 1;
+-    const int false_index = from_front ? 0 : (int)false_clause->size() - 1;
+-    auto *true_stmt = true_clause->statements[true_index].get();
+-    auto *false_stmt = false_clause->statements[false_index].get();
+-    if (!irpass::analysis::same_statements(true_stmt, false_stmt)) {
+-      return;
+-    }
+-
+-    // Keep the true-branch copy and discard the false-branch copy. Redirect the false copy's users before removal,
+-    // updating the use index and marking those users dirty for another CSE check.
+-    replace_uses_and_mark_users_dirty(false_stmt, true_stmt);
+-    auto common_stmt = true_clause->extract(true_index);
+-    if (from_front) {
+-      modifier_.insert_before(if_stmt, std::move(common_stmt));
+-    } else {
+-      modifier_.insert_after(if_stmt, std::move(common_stmt));
+-    }
+-    false_clause->erase(false_index);
+-  }
+-
+   void hoist_common_branch_statements(IfStmt *if_stmt) {
+     // Skip in pointers-only mode to avoid relocating other computation.
+     if (!ptrs_only_ && if_stmt->true_statements && if_stmt->false_statements) {
+-      hoist_matching_branch_statement(if_stmt, /*from_front=*/true);
+-      hoist_matching_branch_statement(if_stmt, /*from_front=*/false);
++      auto &true_clause = if_stmt->true_statements;
++      auto &false_clause = if_stmt->false_statements;
++      // Both hoists keep the true-branch copy and discard the false-branch copy. Redirect the false copy's users to
++      // the true copy before removal, updating the use index and marking those users dirty for another CSE check.
++      // Rewrite each matching pair before comparing the next, so dependent expressions can match too.
++      std::size_t prefix_size = 0;
++      while (prefix_size < true_clause->size() && prefix_size < false_clause->size() &&
++             irpass::analysis::same_statements(true_clause->statements[prefix_size].get(),
++                                               false_clause->statements[prefix_size].get())) {
++        replace_uses_and_mark_users_dirty(false_clause->statements[prefix_size].get(),
++                                          true_clause->statements[prefix_size].get());
++        ++prefix_size;
++      }
++      if (prefix_size != 0) {
++        // Move the prefix in order and compact each branch once, avoiding a vector shift per statement.
++        VecStatement prefix;
++        for (std::size_t i = 0; i < prefix_size; ++i) {
++          prefix.push_back(std::move(true_clause->statements[i]));
++        }
++        true_clause->statements.erase(true_clause->statements.begin(), true_clause->statements.begin() + prefix_size);
++        false_clause->erase_range(false_clause->statements.begin(), false_clause->statements.begin() + prefix_size);
++        modifier_.insert_before(if_stmt, std::move(prefix));
++      }
++      // Discover the suffix backward, then move it forward to preserve execution order.
++      std::size_t suffix_size = 0;
++      while (suffix_size < true_clause->size() && suffix_size < false_clause->size()) {
++        auto *true_stmt = true_clause->statements[true_clause->size() - suffix_size - 1].get();
++        auto *false_stmt = false_clause->statements[false_clause->size() - suffix_size - 1].get();
++        if (!irpass::analysis::same_statements(true_stmt, false_stmt)) {
++          break;
++        }
++        replace_uses_and_mark_users_dirty(false_stmt, true_stmt);
++        ++suffix_size;
++      }
++      if (suffix_size != 0) {
++        VecStatement suffix;
++        auto true_begin = true_clause->statements.end() - suffix_size;
++        for (auto it = true_begin; it != true_clause->statements.end(); ++it) {
++          suffix.push_back(std::move(*it));
++        }
++        true_clause->statements.erase(true_begin, true_clause->statements.end());
++        false_clause->erase_range(false_clause->statements.end() - suffix_size, false_clause->statements.end());
++        modifier_.insert_after(if_stmt, std::move(suffix));
++      }
+     }
+   }
+ 
+--- a/tests/cpp/transforms/whole_kernel_cse_test.cpp
++++ b/tests/cpp/transforms/whole_kernel_cse_test.cpp
+@@ -284,4 +284,210 @@ TEST(WholeKernelCSE, HoistedContainersKeepNestedUsersValid) {
+   EXPECT_FALSE(irpass::whole_kernel_cse(ir.get()));
+ }
+ 
++// Prefix stores make statement order observable; the differing stores stop prefix hoisting before a shared suffix.
++class WholeKernelCSEPrefix : public ::testing::TestWithParam<int> {};
++
++TEST_P(WholeKernelCSEPrefix, DependentPrefixPreservesOrderAndStopsAtMismatch) {
++  TestProgram test_prog;
++  test_prog.setup();
++  IRBuilder b;
++  auto *zero = b.get_int32(0);
++  auto *one = b.get_int32(1);
++  auto *two = b.get_int32(2);
++  auto *arr = b.create_ndarray_arg_load({0}, PrimitiveType::i32, 1);
++  auto *out = b.create_external_ptr(arr, {zero});
++  auto *true_out = b.create_external_ptr(arr, {one});
++  auto *false_out = b.create_external_ptr(arr, {two});
++  auto *x = b.create_arg_load({1}, PrimitiveType::i32, false);
++  auto *scale = b.create_arg_load({2}, PrimitiveType::i32, false);
++  auto *branch = b.create_if(b.create_arg_load({3}, PrimitiveType::i32, false));
++  std::vector<Stmt *> retained_prefix, retained_suffix;
++  GlobalStoreStmt *true_store = nullptr, *false_store = nullptr;
++  Stmt *result = x;
++  for (bool true_branch : {true, false}) {
++    auto guard = b.get_if_guard(branch, true_branch);
++    auto *body = true_branch ? branch->true_statements.get() : branch->false_statements.get();
++    Stmt *value = x;
++    for (int i = 0; i < GetParam(); ++i) {
++      value = b.create_mul(value, scale);
++      b.create_global_store(out, value);
++      auto *store = body->statements.back()->as<GlobalStoreStmt>();
++      if (true_branch) {
++        retained_prefix.push_back(value);
++        retained_prefix.push_back(store);
++      }
++    }
++    b.create_global_store(true_branch ? true_out : false_out, value);
++    auto *different = body->statements.back()->as<GlobalStoreStmt>();
++    for (auto *stored_value : {value, static_cast<Stmt *>(scale), value}) {
++      b.create_global_store(out, stored_value);
++      if (true_branch) {
++        retained_suffix.push_back(body->statements.back().get());
++      }
++    }
++    if (true_branch) {
++      true_store = different;
++      result = value;
++    } else {
++      false_store = different;
++    }
++  }
++
++  auto ir = b.extract_ir();
++  irpass::type_check(ir.get(), test_prog.prog()->compile_config());
++  EXPECT_TRUE(irpass::whole_kernel_cse(ir.get()));
++  irpass::analysis::verify(ir.get());
++
++  const int branch_position = ir->locate(branch);
++  ASSERT_GE(branch_position, static_cast<int>(retained_prefix.size()));
++  for (int i = 0; i < static_cast<int>(retained_prefix.size()); ++i) {
++    EXPECT_EQ(ir->statements[branch_position - retained_prefix.size() + i].get(), retained_prefix[i]);
++  }
++  ASSERT_NE(branch->true_statements, nullptr);
++  ASSERT_NE(branch->false_statements, nullptr);
++  ASSERT_EQ(branch->true_statements->size(), 1);
++  ASSERT_EQ(branch->false_statements->size(), 1);
++  EXPECT_EQ(branch->true_statements->statements[0].get(), true_store);
++  EXPECT_EQ(branch->false_statements->statements[0].get(), false_store);
++  EXPECT_EQ(true_store->val, result);
++  EXPECT_EQ(false_store->val, result);
++  for (int i = 0; i < static_cast<int>(retained_suffix.size()); ++i) {
++    EXPECT_EQ(ir->locate(retained_suffix[i]), branch_position + 1 + i);
++  }
++  EXPECT_FALSE(irpass::whole_kernel_cse(ir.get()));
++}
++
++INSTANTIATE_TEST_SUITE_P(EmptySingleAndLongChain, WholeKernelCSEPrefix, ::testing::Values(0, 1, 32));
++
++TEST(WholeKernelCSE, PrefixCanExhaustOneBranch) {
++  TestProgram test_prog;
++  test_prog.setup();
++  IRBuilder b;
++  auto *zero = b.get_int32(0);
++  auto *arr = b.create_ndarray_arg_load({0}, PrimitiveType::i32, 1);
++  auto *out = b.create_external_ptr(arr, {zero});
++  auto *x = b.create_arg_load({1}, PrimitiveType::i32, false);
++  auto *branch = b.create_if(b.create_arg_load({2}, PrimitiveType::i32, false));
++  Stmt *retained = nullptr;
++  GlobalStoreStmt *remaining_store = nullptr;
++  for (bool true_branch : {true, false}) {
++    auto guard = b.get_if_guard(branch, true_branch);
++    auto *body = true_branch ? branch->true_statements.get() : branch->false_statements.get();
++    Stmt *value = x;
++    for (int i = 0; i < 8; ++i) {
++      value = b.create_add(value, x);
++    }
++    b.create_global_store(out, value);
++    if (true_branch) {
++      retained = value;
++    } else {
++      b.create_global_store(out, x);
++      remaining_store = body->statements.back()->as<GlobalStoreStmt>();
++    }
++  }
++
++  auto ir = b.extract_ir();
++  irpass::type_check(ir.get(), test_prog.prog()->compile_config());
++  EXPECT_TRUE(irpass::whole_kernel_cse(ir.get()));
++  irpass::analysis::verify(ir.get());
++  EXPECT_EQ(retained->parent, ir.get());
++  EXPECT_EQ(branch->true_statements, nullptr);
++  ASSERT_NE(branch->false_statements, nullptr);
++  ASSERT_EQ(branch->false_statements->size(), 1);
++  EXPECT_EQ(branch->false_statements->statements[0].get(), remaining_store);
++  EXPECT_FALSE(irpass::whole_kernel_cse(ir.get()));
++}
++
++class WholeKernelCSESuffix : public ::testing::TestWithParam<int> {};
++
++TEST_P(WholeKernelCSESuffix, PreservesStoreOrderAndStopsAtMismatch) {
++  TestProgram test_prog;
++  test_prog.setup();
++  IRBuilder b;
++  auto *zero = b.get_int32(0);
++  auto *one = b.get_int32(1);
++  auto *two = b.get_int32(2);
++  auto *arr = b.create_ndarray_arg_load({0}, PrimitiveType::i32, 1);
++  auto *out = b.create_external_ptr(arr, {zero});
++  auto *branch = b.create_if(b.create_arg_load({1}, PrimitiveType::i32, false));
++  std::vector<Stmt *> retained_suffix;
++  for (bool true_branch : {true, false}) {
++    auto guard = b.get_if_guard(branch, true_branch);
++    auto *body = true_branch ? branch->true_statements.get() : branch->false_statements.get();
++    b.create_global_store(out, true_branch ? one : two);  // Neither scan may cross this mismatch.
++    for (int i = 0; i < GetParam(); ++i) {
++      b.create_global_store(out, i % 2 == 0 ? zero : one);
++      if (true_branch) {
++        retained_suffix.push_back(body->statements.back().get());
++      }
++    }
++  }
++
++  auto ir = b.extract_ir();
++  irpass::type_check(ir.get(), test_prog.prog()->compile_config());
++  EXPECT_EQ(irpass::whole_kernel_cse(ir.get()), GetParam() != 0);
++  irpass::analysis::verify(ir.get());
++  ASSERT_NE(branch->true_statements, nullptr);
++  ASSERT_NE(branch->false_statements, nullptr);
++  ASSERT_EQ(branch->true_statements->size(), 1);
++  ASSERT_EQ(branch->false_statements->size(), 1);
++  EXPECT_EQ(branch->true_statements->statements[0]->as<GlobalStoreStmt>()->val, one);
++  EXPECT_EQ(branch->false_statements->statements[0]->as<GlobalStoreStmt>()->val, two);
++  const int branch_position = ir->locate(branch);
++  for (int i = 0; i < GetParam(); ++i) {
++    EXPECT_EQ(ir->locate(retained_suffix[i]), branch_position + 1 + i);
++  }
++  EXPECT_FALSE(irpass::whole_kernel_cse(ir.get()));
++}
++
++INSTANTIATE_TEST_SUITE_P(EmptySingleAndLongSuffix, WholeKernelCSESuffix, ::testing::Values(0, 1, 32));
++
++class WholeKernelCSESuffixExhaustion : public ::testing::TestWithParam<bool> {};
++
++TEST_P(WholeKernelCSESuffixExhaustion, CanExhaustEitherBranch) {
++  TestProgram test_prog;
++  test_prog.setup();
++  IRBuilder b;
++  auto *zero = b.get_int32(0);
++  auto *one = b.get_int32(1);
++  auto *two = b.get_int32(2);
++  auto *arr = b.create_ndarray_arg_load({0}, PrimitiveType::i32, 1);
++  auto *out = b.create_external_ptr(arr, {zero});
++  auto *branch = b.create_if(b.create_arg_load({1}, PrimitiveType::i32, false));
++  std::vector<Stmt *> retained_suffix;
++  Stmt *remaining_store = nullptr;
++  for (bool true_branch : {true, false}) {
++    auto guard = b.get_if_guard(branch, true_branch);
++    auto *body = true_branch ? branch->true_statements.get() : branch->false_statements.get();
++    if (true_branch == GetParam()) {
++      b.create_global_store(out, two);  // The longer branch starts differently, preventing prefix hoisting.
++      remaining_store = body->statements.back().get();
++    }
++    for (int i = 0; i < 6; ++i) {
++      b.create_global_store(out, i % 2 == 0 ? zero : one);
++      if (true_branch) {
++        retained_suffix.push_back(body->statements.back().get());
++      }
++    }
++  }
++
++  auto ir = b.extract_ir();
++  irpass::type_check(ir.get(), test_prog.prog()->compile_config());
++  EXPECT_TRUE(irpass::whole_kernel_cse(ir.get()));
++  irpass::analysis::verify(ir.get());
++  auto *longer = GetParam() ? branch->true_statements.get() : branch->false_statements.get();
++  auto *shorter = GetParam() ? branch->false_statements.get() : branch->true_statements.get();
++  ASSERT_NE(longer, nullptr);
++  EXPECT_EQ(shorter, nullptr);
++  ASSERT_EQ(longer->size(), 1);
++  EXPECT_EQ(longer->statements[0].get(), remaining_store);
++  const int branch_position = ir->locate(branch);
++  for (int i = 0; i < static_cast<int>(retained_suffix.size()); ++i) {
++    EXPECT_EQ(ir->locate(retained_suffix[i]), branch_position + 1 + i);
++  }
++  EXPECT_FALSE(irpass::whole_kernel_cse(ir.get()));
++}
++
++INSTANTIATE_TEST_SUITE_P(LongerTrueOrFalseBranch, WholeKernelCSESuffixExhaustion, ::testing::Bool());
++
+ }  // namespace quadrants::lang
+--- /dev/null
++++ b/tests/cpp/transforms/scene_ir_test.cpp
+@@ -0,0 +1,60 @@
++#include "gtest/gtest.h"
++#include "quadrants/ir/frontend_ir.h"
++#include "quadrants/ir/ir_builder.h"
++#include "quadrants/ir/statements.h"
++#include "quadrants/ir/transforms.h"
++#include "tests/cpp/program/test_program.h"
++
++namespace quadrants::lang {
++
++TEST(SceneIR, LowerPureFrontend) {
++  Block root;
++  root.push_back<FrontendAllocaStmt>(Identifier(0), PrimitiveType::i32);
++  irpass::lower_ast(&root);
++  ASSERT_EQ(root.size(), 1);
++  EXPECT_TRUE(root.back()->is<AllocaStmt>());
++  EXPECT_EQ(root.lookup_var(Identifier(0)), root.back());
++}
++
++TEST(SceneIR, LowerMixedIRUpdatesDirectUse) {
++  Block root;
++  auto *old = root.push_back<FrontendAllocaStmt>(Identifier(1), PrimitiveType::i32);
++  auto *load = root.push_back<LocalLoadStmt>(old);
++  irpass::lower_ast(&root);
++  EXPECT_NE(load->as<LocalLoadStmt>()->src, old);
++  EXPECT_EQ(load->as<LocalLoadStmt>()->src, root.lookup_var(Identifier(1)));
++}
++
++TEST(SceneIR, FoldRepeatedOperandsAndChainedUses) {
++  IRBuilder b;
++  auto *one = b.get_int32(1);
++  auto *sum = b.create_add(one, one);
++  b.create_return(b.create_add(sum, sum));
++  auto root = b.extract_ir();
++  irpass::type_check(root.get(), CompileConfig());
++  ASSERT_TRUE(irpass::constant_fold(root.get()));
++  auto *result = root->as<Block>()->back()->as<ReturnStmt>()->values.at(0);
++  ASSERT_TRUE(result->is<ConstStmt>());
++  EXPECT_EQ(result->as<ConstStmt>()->val.val_i32, 4);
++}
++
++TEST(SceneIR, FoldContainerAndNestedUses) {
++  IRBuilder b;
++  auto *one = b.get_int32(1);
++  auto *end = b.create_add(one, one);
++  auto *loop = b.create_range_for(one, end);
++  Stmt *op;
++  {
++    auto guard = b.get_loop_guard(loop);
++    op = b.create_add(b.get_loop_index(loop, 0), end);
++  }
++  auto root = b.extract_ir();
++  irpass::type_check(root.get(), CompileConfig());
++  ASSERT_TRUE(irpass::constant_fold(root.get()));
++  auto *new_end = loop->as<RangeForStmt>()->end;
++  ASSERT_TRUE(new_end->is<ConstStmt>());
++  EXPECT_EQ(new_end->as<ConstStmt>()->val.val_i32, 2);
++  EXPECT_EQ(op->as<BinaryOpStmt>()->rhs, new_end);
++}
++
++}  // namespace quadrants::lang

@@ -180,7 +180,12 @@ def test_invalid_physical_mu_and_incomplete_inputs_are_rejected() -> None:
 
 
 
-def test_preserved_feet_use_position_difference_when_velocity_readback_is_zero():
+def test_preserved_feet_use_only_positions_for_difference_velocity(monkeypatch):
+    def unexpected_read(_link):
+        pytest.fail("Foot-origin position differences only require position readbacks")
+
+    for name in ("get_quat", "get_vel", "get_ang"):
+        monkeypatch.setattr(_Link, name, unexpected_read)
     entity = _Entity()
     diagnostic = GenesisContactDiagnostics(entity, cadence_steps=1)
     kwargs = dict(elapsed_s=0.1, stance=_stance(), desired_grf_world=_grf(), physical_mu=0.5)

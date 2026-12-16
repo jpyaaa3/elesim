@@ -95,26 +95,30 @@ def test_append_instance_container_is_exact_and_preserves_manifest(tmp_path: Pat
     )
 
 
-def test_append_is_scoped_and_pinned_only(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "project, context, engine, reason",
+    [
+        pytest.param("elesim-runtime", "desktop-linux", ENGINE, "legacy", id="legacy-project"),
+        pytest.param("elesim-other", "desktop-linux", ENGINE, "foreign", id="foreign-project"),
+        pytest.param(project_name(UUID), "other-context", ENGINE, "foreign", id="foreign-context"),
+        pytest.param(project_name(UUID), "desktop-linux", "engine-456", "foreign", id="foreign-engine"),
+    ],
+)
+def test_append_is_scoped_and_pinned_only(tmp_path: Path, project, context, engine, reason) -> None:
     manifest = _manifest(tmp_path)
-    with pytest.raises(OwnershipError, match="legacy"):
+    before = manifest.path.read_bytes()
+    with pytest.raises(OwnershipError, match=reason):
         append_instance_docker_ownership(
             manifest_path=manifest.path,
             install_uuid=UUID,
-            project="elesim-runtime",
-            docker_context="desktop-linux",
-            docker_engine_id=ENGINE,
+            project=project,
+            docker_context=context,
+            docker_engine_id=engine,
             instance=_instance("alpha"),
         )
-    with pytest.raises(OwnershipError, match="foreign"):
-        append_instance_docker_ownership(
-            manifest_path=manifest.path,
-            install_uuid=UUID,
-            project=project_name(UUID),
-            docker_context="other-context",
-            docker_engine_id=ENGINE,
-            instance=_instance("alpha"),
-        )
+    assert manifest.path.read_bytes() == before, (
+        f"Rejected Docker binding {project}/{context}/{engine} changed the ownership manifest"
+    )
 
 
 def test_append_manager_uses_exact_system_identity(tmp_path: Path) -> None:
@@ -130,7 +134,8 @@ def test_append_manager_uses_exact_system_identity(tmp_path: Path) -> None:
     assert manager_container_name(UUID, "lab_alpha") in updated.docker.containers
     assert manager_container_name(UUID, "manager") not in updated.docker.containers
 
-    with pytest.raises(ValueError):
+    before = manifest.path.read_bytes()
+    with pytest.raises(ValueError, match="system_id"):
         append_manager_docker_ownership(
             manifest_path=manifest.path,
             install_uuid=UUID,
@@ -139,6 +144,9 @@ def test_append_manager_uses_exact_system_identity(tmp_path: Path) -> None:
             docker_engine_id=ENGINE,
             system_id="Lab",
         )
+    assert manifest.path.read_bytes() == before, "Rejected manager changed the ownership manifest"
+
+
 def test_concurrent_appenders_do_not_lose_each_other(tmp_path: Path) -> None:
     manifest = _manifest(tmp_path)
     instances = (_instance("alpha"), _instance("bravo"), _instance("charlie"))

@@ -24,6 +24,7 @@ from .instance_identity import (
     service_key,
 )
 from .releases import ReleaseManifest, load_release, release_key, runtime_data_digest
+from .sim_quadrants_install import seed_path as quadrants_seed_path
 from .instance_compose import render_instance_services
 from .instance_security import active_instance_security_path
 from .state import InstallState
@@ -242,6 +243,21 @@ def prepare_instance_services(
         )
         if role == "sim":
             service["environment"]["ELESIM_SIM_VIEWER"] = "1" if instance.viewer else "0"
+            floor_seed = (
+                state.prefix_path / "cache" / "sim-floor-numba"
+                / manifest.image_ids[role].removeprefix("sha256:")
+            )
+            if floor_seed.is_dir() and not any(
+                path.is_symlink() for path in (floor_seed, *floor_seed.parents)
+            ):
+                service["volumes"].append(f"{floor_seed}:/opt/elesim/sim-floor-numba:ro")
+            quadrants_seed = quadrants_seed_path(
+                scoped.prefix_path, manifest.image_ids[role], manifest.runtime_data_digest
+            )
+            if quadrants_seed.is_dir() and not any(
+                path.is_symlink() for path in (quadrants_seed, *quadrants_seed.parents)
+            ):
+                service["volumes"].append(f"{quadrants_seed}:/opt/elesim/sim-quadrants:ro")
             # The transaction may render under a temporary prefix which is
             # replaced with the installed prefix only after Compose is staged.
             # Derive the fallback identity from the final endpoint cache path

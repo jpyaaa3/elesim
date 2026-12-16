@@ -5,29 +5,14 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
+from elesim_sim.robot.go2.locomotion.command import Go2CommandShaper
 from elesim_sim.robot.go2.locomotion.types import Go2Command
 from elesim_sim.robot.go2.pympc_controller import (
-    PyMpcGenesisController,
     commanded_progress_velocity,
     trailing_crouch_reference,
     landing_velocity_reference,
 )
-from workbench.tests.apps.sim.scenarios.go2.test_51_pympc_adapter import (
-    _init_torque_controller, _torque_config, sample,
-)
-
-
-def controller():
-    c = PyMpcGenesisController.__new__(PyMpcGenesisController)
-    _init_torque_controller(c, elapsed_s=.32,
-        config=_torque_config(aux_kv=2.))
-    c._base_velocity_world = np.array([.3, .1, .2])
-    c._stance_reference = np.zeros(12)
-    c._dt = .01
-    state = replace(sample(), rpy=np.zeros(3))
-    state.contacts[:] = 1.
-    c._last_contacts[:] = 1.
-    return c, state
+from workbench.tests.apps.sim.scenarios.go2.torque_support import controller, sample
 
 
 @pytest.mark.parametrize('actual,command,expected', [
@@ -94,10 +79,60 @@ def test_landing_load_scales_support_force_and_not_the_unscaled_damping_referenc
     np.testing.assert_allclose(net, expected, atol=1e-12)
 
 
+@pytest.mark.parametrize("direction", [-1., 1.])
+def test_forward_turn_keeps_only_attained_yaw_on_confirmed_feet(direction):
+    c, state = controller()
+    c._cmd = Go2Command(vx=.8, yaw_rate=direction*.8)
+    c._command_shaper = Go2CommandShaper(current=c._cmd, target=c._cmd)
+    c._contact_gait.blocked = True
+    c._bridge.last_q[:3] = [2., -1., .3]
+    offsets = np.array([[.2, .12, -.3], [.2, -.12, -.3],
+                        [-.2, .12, -.3], [-.2, -.12, -.3]])
+    state.contacts[1:3] = 0.
+    state = replace(state, footholds_world=offsets+c._bridge.last_q[:3])
+    matrices = np.tile(np.eye(3), (4, 1, 1))
+    for measured, retained in [(-.25, 0.), (.4, .4), (1.2, .8)]:
+        sample = replace(state, angular_velocity_body=np.array([0., 0., direction*measured]))
+        torque = c._stance_damping_reference(sample, matrices)
+        expected = np.cross([0., 0., direction*retained], offsets) + [.3, 0., 0.]
+        expected[1:3] = 0.
+        np.testing.assert_allclose(torque.reshape(4, 3), -3.6*expected, atol=1e-12)
+
+
+def test_forward_turn_compensation_follows_shaped_speed_and_world_heading():
+    c, state = controller()
+    c._cmd = Go2Command(vx=.4, yaw_rate=.8)
+    c._command_shaper = Go2CommandShaper(current=c._cmd, target=Go2Command(vx=.8, yaw_rate=.8))
+    rpy = np.array([.1, -.08, .7])
+    rot = Rotation.from_euler('xyz', rpy)
+    heading = Rotation.from_euler('z', rpy[2])
+    c._base_velocity_world = heading.apply([.3, .1, .2])
+    feet = np.array([[.2, .12, -.3], [.2, -.12, -.3],
+                     [-.2, .12, -.3], [-.2, -.12, -.3]])
+    sample = replace(state, rpy=rpy, angular_velocity_body=rot.inv().apply([0., 0., .6]),
+                     footholds_world=heading.apply(feet))
+    matrices = np.tile(heading.as_matrix(), (4, 1, 1))
+    torque = c._stance_damping_reference(sample, matrices)
+    expected = np.cross([0., 0., .3], feet) + [.3, 0., 0.]
+    np.testing.assert_allclose(torque.reshape(4, 3), -3.6*expected, atol=1e-12)
+
+
+@pytest.mark.parametrize('hold', ['recovery', 'posture', 'brake'])
+def test_forward_turn_never_drives_through_hold(hold):
+    c, state = controller()
+    c._cmd = Go2Command(vx=.8, yaw_rate=.8)
+    c._contact_gait.posture_hold = hold == 'posture'
+    c._walking_recovery = hold == 'recovery'
+    c._settling = hold == 'brake'
+    torque = c._stance_damping_reference(state, np.tile(np.eye(3), (4, 1, 1)))
+    np.testing.assert_array_equal(torque, np.zeros(12))
+
+
 def test_world_heading_rotation_preserves_joint_reference_torque():
     c, state = controller()
     jacobians = np.tile(np.diag([.2, .15, .1]), (4, 1, 1))
     expected = c._stance_damping_reference(state, jacobians)
+    assert np.any(expected)
     r = Rotation.from_euler('z', .7).as_matrix()
     c._base_velocity_world = r@c._base_velocity_world
     turned = replace(state, rpy=np.array([0., 0., .7]))
@@ -127,7 +162,7 @@ def test_swing_diagnostic_does_not_change_the_native_stance_reference(monkeypatc
 @pytest.mark.parametrize('actual,command', [([float('nan'), 0., 0.], [.8, 0., 0.]),
                                          ([.3, 0., 0.], [float('inf'), 0., 0.])])
 def test_nonfinite_measured_or_commanded_progress_is_rejected(actual, command):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="commanded progress needs finite"):
         commanded_progress_velocity(actual, command)
 
 

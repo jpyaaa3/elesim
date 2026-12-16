@@ -251,18 +251,12 @@ def _make_urdf_morph(
 
 
 def _genesis_init_kwargs(gs: Any, *, use_gpu: bool) -> dict[str, Any]:
-    """Use dynamic arrays for the visual replica to minimize cold startup.
+    """CPU replica FK avoids a second CUDA compute context per camera.
 
-    The authoritative physics process can opt into static arrays for
-    steady-state stepping. The camera replica never steps physics, so paying
-    for a second scene-specific static-kernel compilation only delays startup
-    and competes with the physics build on the same GPU.
+    Rendering still uses the explicitly requested OpenGL device, checked
+    separately by check_camera_renderer. No physics runs in this process.
     """
-
-    return {
-        "backend": gs.gpu if bool(use_gpu) else gs.cpu,
-        "logging_level": "warning",
-    }
+    return {"backend": gs.cpu, "logging_level": "warning"}
 
 
 def movable_urdf_joint_names(urdf_path: str) -> tuple[str, ...]:
@@ -434,7 +428,9 @@ def _add_base_entity(scene, descriptions, key, factory):
     return entity
 
 
-def _build_camera_scene(gs, spec, streams, base_descriptions):
+def _build_camera_scene(
+    gs, spec, streams, base_descriptions, *, wait_for_physics: Callable[[], bool] | None = None,
+):
     """Construct a visual scene in an already initialized render process."""
     from elesim_sim.vision.sim_camera.mount import Node9EyeInHandCamera, ObserverCamera
 
@@ -544,6 +540,11 @@ def _build_camera_scene(gs, spec, streams, base_descriptions):
                 pos=tuple(float(v) for v in spec.observer_pos),
                 lookat=tuple(float(v) for v in spec.observer_lookat),
             )
+        # Static GPU replicas can load their models during physics startup.
+        # Keep Genesis compilation behind the physical scene's build barrier.
+        if wait_for_physics is not None and not wait_for_physics():
+            scene.destroy()
+            return None
         t_build = time.perf_counter()
         scene.build()
         if spec.scene_manifest:
@@ -566,6 +567,25 @@ def _build_camera_scene(gs, spec, streams, base_descriptions):
         raise
 
 
+def warm_render_cache(gs, spec: CameraRenderSpec, *, observer: bool, hand_eye: bool) -> None:
+    """Compile the shared renderer once, without a mailbox or a runtime session."""
+    streams = tuple(name for name, enabled in (
+        ("observer", observer), ("hand_eye_preview", hand_eye)
+    ) if enabled)
+    if not streams:
+        return
+    gs.init(**_genesis_init_kwargs(gs, use_gpu=spec.use_gpu))
+    scene, _, _, _, eye, view, _ = _build_camera_scene(gs, spec, streams, {})
+    try:
+        if view is not None:
+            view.capture(prefer_gpu=spec.gpu_convert, force_render=True)
+        if eye is not None:
+            eye.capture(rgb_enabled=spec.hand_eye_rgb, depth_enabled=spec.hand_eye_depth,
+                        prefer_gpu=spec.gpu_convert, force_render=True)
+    finally:
+        scene.destroy()
+
+
 def _camera_render_process_main(
     spec: CameraRenderSpec,
     streams: tuple[str, ...],
@@ -575,6 +595,7 @@ def _camera_render_process_main(
     frame_results: Mapping[str, Queue],
     ready: Any,
     stop: Any,
+    build_allowed: Any = None,
 ) -> None:
     """Spawn target; all Genesis imports and device work stay here."""
 
@@ -583,12 +604,26 @@ def _camera_render_process_main(
     try:
         import genesis as gs
 
+        if stop.is_set():
+            return
         t_startup = time.perf_counter()
         gs.init(**_genesis_init_kwargs(gs, use_gpu=bool(spec.use_gpu)))
         print(f"[sim-camera-worker] {streams} Genesis initialized in {time.perf_counter() - t_startup:.2f}s", flush=True)
 
+        def wait_for_physics() -> bool:
+            while not build_allowed.wait(0.1):
+                if stop.is_set():
+                    return False
+            return not stop.is_set()
+
         base_descriptions = {}
-        scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices = _build_camera_scene(gs, spec, streams, base_descriptions)
+        replica = _build_camera_scene(
+            gs, spec, streams, base_descriptions,
+            wait_for_physics=wait_for_physics if build_allowed is not None else None,
+        )
+        if replica is None:
+            return
+        scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices = replica
         results.put_nowait({"type": "ready", "ok": True})
         ready.set()
         startup_complete = True
@@ -852,6 +887,7 @@ class CameraRenderWorker:
         on_frame: Callable[[str, SimCameraFrame], None],
         *,
         context: Optional[mp.context.BaseContext] = None,
+        defer_build: bool = False,
     ) -> None:
         if not streams:
             raise ValueError("camera render worker requires at least one stream")
@@ -869,6 +905,7 @@ class CameraRenderWorker:
             )
             for name, size in streams.items()
         }
+        self._build_allowed = self._context.Event() if defer_build else None
         self._processes: dict[str, _CameraProcessState] = {}
         for name in self.streams:
             stream_spec = self._spec_for_stream(name)
@@ -888,6 +925,7 @@ class CameraRenderWorker:
                     {name: frame_results},
                     ready,
                     stop,
+                    self._build_allowed,
                 ),
                 name=f"elesim-sim-camera-{name}",
                 daemon=True,
@@ -973,6 +1011,7 @@ class CameraRenderWorker:
     def ready(self) -> bool:
         return bool(
             self._ready_ok.is_set()
+            and not self._failure
             and not self._editing
             and all(state.process.is_alive() for state in self._processes.values())
         )
@@ -1016,6 +1055,10 @@ class CameraRenderWorker:
         if dead_streams:
             self._set_failure("camera render worker exited: " + ", ".join(dead_streams))
             self._ready_ok.set()
+
+    def allow_scene_build(self) -> None:
+        if self._build_allowed is not None:
+            self._build_allowed.set()
 
     def start(self, *, timeout_s: float = 180.0, wait: bool = True) -> None:
         if self._closed:

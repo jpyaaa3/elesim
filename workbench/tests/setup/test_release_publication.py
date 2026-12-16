@@ -376,21 +376,30 @@ def test_ownership_failure_after_publication_is_explicit_and_retryable(
 
 
 @pytest.mark.parametrize(
-    "mutate",
-    (
-        lambda payload: payload["roles"].update({"extra": payload["roles"]["pilot"]}),
-        lambda payload: payload["roles"].pop("sim"),
-        lambda payload: payload["roles"]["pilot"].update({"image_reference": "elesim/pilot:local"}),
-        lambda payload: payload["roles"]["pilot"].update({"image_id": "sha256:short"}),
-        lambda payload: payload["roles"]["pilot"].update({"build_fingerprint": "A" * 64}),
-    ),
+    "mutate, expected_error",
+    [
+        pytest.param(lambda roles: roles.update(extra=roles["pilot"]), "roles must exactly match", id="extra-role"),
+        pytest.param(lambda roles: roles.pop("sim"), "roles must exactly match", id="missing-sim"),
+        pytest.param(
+            lambda roles: roles["pilot"].update(image_reference="elesim/pilot:local"),
+            "pilot image reference", id="wrong-image-reference",
+        ),
+        pytest.param(
+            lambda roles: roles["pilot"].update(image_id="sha256:short"),
+            r"pilot\.image_id", id="short-image-id",
+        ),
+        pytest.param(
+            lambda roles: roles["pilot"].update(build_fingerprint="A" * 64),
+            r"pilot\.build_fingerprint", id="uppercase-fingerprint",
+        ),
+    ],
 )
-def test_rejects_malformed_or_non_exact_evidence(local_state, tmp_path: Path, mutate):
+def test_rejects_malformed_or_non_exact_evidence(local_state, tmp_path: Path, mutate, expected_error):
     state, ownership, snapshot, evidence = _inputs(local_state, tmp_path)
     payload = json.loads(evidence.read_text(encoding="utf-8"))
-    mutate(payload)
+    mutate(payload["roles"])
     evidence.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ReleasePublicationError):
+    with pytest.raises(ReleasePublicationError, match=expected_error):
         publish_from_evidence(
             state,
             ownership,
@@ -400,28 +409,56 @@ def test_rejects_malformed_or_non_exact_evidence(local_state, tmp_path: Path, mu
         )
 
 
-def test_rejects_foreign_identity_and_revision(local_state, tmp_path: Path):
+@pytest.mark.parametrize(
+    "install_uuid, revision, expected_error",
+    [
+        pytest.param(
+            "fedcba98-7654-3210-fedc-ba9876543210", "git-" + "d" * 40,
+            "another install/project", id="foreign-evidence-install",
+        ),
+        pytest.param(INSTALL, "not-a-revision", "source_revision", id="invalid-revision"),
+    ],
+)
+def test_rejects_foreign_identity_and_revision(
+    local_state, tmp_path: Path, install_uuid, revision, expected_error,
+):
     state, ownership, snapshot, evidence = _inputs(local_state, tmp_path)
     payload = json.loads(evidence.read_text(encoding="utf-8"))
-    payload["install_uuid"] = "fedcba98-7654-3210-fedc-ba9876543210"
+    payload["install_uuid"] = install_uuid
     evidence.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ReleasePublicationError):
+    with pytest.raises(ReleasePublicationError, match=expected_error):
         publish_from_evidence(
             state,
             ownership,
-            source_revision="not-a-revision",
+            source_revision=revision,
             runtime_snapshot=snapshot,
             evidence_path=evidence,
         )
 
 
-def test_rejects_symlink_hardlink_and_snapshot_escape(local_state, tmp_path: Path):
+@pytest.mark.parametrize(
+    "invalid, expected_error",
+    [
+        ("symlink", "symlink"),
+        ("fifo", "build evidence must be an unlinked regular file"),
+        ("hardlink", "build evidence must be an unlinked regular file"),
+        ("outside-snapshot", "runtime snapshot must be inside the install prefix"),
+    ],
+)
+def test_rejects_unsafe_publication_path(local_state, tmp_path: Path, invalid, expected_error):
     state, ownership, snapshot, evidence = _inputs(local_state, tmp_path)
-    outside = tmp_path / "outside.json"
-    outside.write_text(evidence.read_text(encoding="utf-8"), encoding="utf-8")
-    evidence.unlink()
-    evidence.symlink_to(outside)
-    with pytest.raises(ReleasePublicationError):
+    if invalid == "outside-snapshot":
+        snapshot = tmp_path
+    else:
+        outside = evidence.rename(tmp_path / "outside.json")
+        if invalid == "symlink":
+            evidence.symlink_to(outside)
+        elif invalid == "fifo":
+            os.mkfifo(evidence)
+        else:
+            evidence.hardlink_to(outside)
+
+    with pytest.raises(ReleasePublicationError, match=expected_error):
         publish_from_evidence(
             state,
             ownership,
@@ -429,34 +466,4 @@ def test_rejects_symlink_hardlink_and_snapshot_escape(local_state, tmp_path: Pat
             runtime_snapshot=snapshot,
             evidence_path=evidence,
         )
-
-    evidence.unlink()
-    os.mkfifo(evidence)
-    with pytest.raises(ReleasePublicationError):
-        publish_from_evidence(
-            state,
-            ownership,
-            source_revision="git-" + "a" * 40,
-            runtime_snapshot=snapshot,
-            evidence_path=evidence,
-        )
-
-    evidence.unlink()
-    os.link(outside, evidence)
-    with pytest.raises(ReleasePublicationError):
-        publish_from_evidence(
-            state,
-            ownership,
-            source_revision="git-" + "a" * 40,
-            runtime_snapshot=snapshot,
-            evidence_path=evidence,
-        )
-
-    with pytest.raises(ReleasePublicationError):
-        publish_from_evidence(
-            state,
-            ownership,
-            source_revision="git-" + "a" * 40,
-            runtime_snapshot=tmp_path,
-            evidence_path=evidence,
-        )
+    assert not (state.prefix_path / "releases").exists()

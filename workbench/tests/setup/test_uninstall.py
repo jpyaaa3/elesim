@@ -226,8 +226,8 @@ def test_explicit_keep_flags_preserve_logs_and_authority(tmp_path: Path) -> None
     )
     execute_uninstall(plan, confirm_prefix=manifest.prefix)
 
-    assert logs.is_dir()
-    assert authority.is_dir()
+    assert (logs / "runs/one/pilot.log").read_text() == "owned\n"
+    assert (authority / "private/identity_ca.key.pem").read_text() == "owned\n"
 
 
 def test_changed_wrapper_aborts_before_any_mutation(tmp_path: Path) -> None:
@@ -1060,79 +1060,42 @@ def test_tailscale_cleanup_rejects_stale_container_bind_inode(
     )
 
 
-def test_tailscale_container_remove_failure_resumes_quiesced_sidecar(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    "resume_failure, start_failure",
+    [
+        pytest.param(False, False, id="resume"),
+        pytest.param(True, False, id="fallback-start"),
+        pytest.param(True, True, id="both-failed"),
+    ],
+)
+def test_tailscale_container_remove_failure_recovers_exact_sidecar(
+    tmp_path: Path, resume_failure: bool, start_failure: bool,
 ) -> None:
     manifest, docker, state_path = _tailscale_manifest(tmp_path)
     runner = _TailscaleDockerRunner(
-        docker,
-        state_path,
-        running=True,
-        remove_failure=True,
+        docker, state_path, running=True, remove_failure=True,
+        resume_failure=resume_failure, start_failure=start_failure,
     )
     plan = plan_uninstall(manifest.path, runner=runner)
-
-    with pytest.raises(UninstallSafetyError, match="sidecar removal failed"):
+    with pytest.raises(UninstallSafetyError, match="sidecar removal failed: injected remove failure") as error:
         execute_uninstall(plan, confirm_prefix=manifest.prefix, runner=runner)
 
+    expected = [
+        ("docker", "container", "rm", "--force", runner.container_id),
+        ("docker", "container", "kill", "--signal", "CONT", runner.container_id),
+    ]
+    if resume_failure:
+        expected.append(("docker", "container", "start", runner.container_id))
+    assert [cmd for cmd in runner.commands if cmd[1:3] in {
+        ("container", "rm"), ("container", "kill"), ("container", "start"),
+    }] == expected
+    if start_failure:
+        assert "sidecar resume/start also failed: injected start failure" in str(error.value)
+    else:
+        assert "resume/start also failed" not in str(error.value)
+        assert runner.running
+    assert runner.pid_stopped is start_failure
     assert runner.present
-    assert runner.running
-    assert not runner.pid_stopped
-    assert manifest.path.is_file()
-    assert any(
-        values[:3] == ("docker", "container", "kill")
-        for values in runner.commands
-    )
-
-
-def test_tailscale_container_remove_failure_starts_sidecar_when_resume_fails(
-    tmp_path: Path,
-) -> None:
-    manifest, docker, state_path = _tailscale_manifest(tmp_path)
-    runner = _TailscaleDockerRunner(
-        docker,
-        state_path,
-        running=True,
-        remove_failure=True,
-        resume_failure=True,
-    )
-    plan = plan_uninstall(manifest.path, runner=runner)
-
-    with pytest.raises(UninstallSafetyError, match="sidecar removal failed"):
-        execute_uninstall(plan, confirm_prefix=manifest.prefix, runner=runner)
-
-    assert runner.present
-    assert runner.running
-    assert not runner.pid_stopped
-    assert manifest.path.is_file()
-    assert any(
-        values[:3] == ("docker", "container", "start")
-        for values in runner.commands
-    )
-
-
-def test_tailscale_container_remove_failure_reports_resume_and_start_failure(
-    tmp_path: Path,
-) -> None:
-    manifest, docker, state_path = _tailscale_manifest(tmp_path)
-    runner = _TailscaleDockerRunner(
-        docker,
-        state_path,
-        running=True,
-        remove_failure=True,
-        resume_failure=True,
-        start_failure=True,
-    )
-    plan = plan_uninstall(manifest.path, runner=runner)
-
-    with pytest.raises(
-        UninstallSafetyError,
-        match="sidecar resume/start also failed: injected start failure",
-    ):
-        execute_uninstall(plan, confirm_prefix=manifest.prefix, runner=runner)
-
-    assert runner.present
-    assert runner.pid_stopped
     assert manifest.path.is_file()
 
 
@@ -1353,9 +1316,7 @@ def test_scoped_instance_container_rejects_arbitrary_compose(
     manifest, *_ = _manifest(tmp_path, docker=docker)
     runner = _DockerRunner(
         docker,
-        container_compose=container_compose.replace(
-            "compose.foreign.yaml", str(tmp_path / "install/containers/compose.foreign.yaml")
-        ),
+        container_compose=",".join(str(compose.with_name(name)) for name in container_compose.split(",")),
         container_labels={
             "io.elesim.system_id": "alpha",
             "io.elesim.endpoint_id": "pilot-1",
@@ -1599,8 +1560,9 @@ def test_cli_uninstall_validates_then_executes(
 def test_cli_rejects_removed_plan_option(tmp_path: Path) -> None:
     manifest, *_ = _manifest(tmp_path)
 
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as error:
         main(("--manifest", str(manifest.path), "--plan"))
+    assert error.value.code == 2
 
     assert manifest.path.is_file()
 

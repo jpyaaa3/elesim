@@ -86,7 +86,10 @@ def test_controller_recovery_bounds_target_motion_and_preserves_ground_height():
     assert 0 < np.linalg.norm(recovered-start) <= .030000001
     assert recovered[2] == pytest.approx(start[2])
     for _ in range(20):
+        previous = recovered.copy()
         recovered = c._reachable_target(2, recovered, max_shift=.03)
+        assert np.linalg.norm(recovered-previous) <= .030000001
+        assert recovered[2] == pytest.approx(start[2])
     assert reachable(2, recovered, c._bridge.last_q[:3], np.eye(3), LO+.04, HI-.04)
 
 

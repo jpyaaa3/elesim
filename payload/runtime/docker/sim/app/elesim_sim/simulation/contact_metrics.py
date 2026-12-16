@@ -71,28 +71,55 @@ def assembly_contact_pairs(by_name):
     return pairs+[(a,b) for i,a in enumerate(rigid) for b in rigid[i+1:]]
 
 
-def arm_contact_faults(raw,roles,objects,assembly_pairs,*,max_penetration=.005,xp=np):
-    """Roles: 0 environment, 1/2 arm, 3 protected body, 4 camera.
+def arm_pair_rules(roles, objects, a, b, adjacent):
+    """Return forbidden, penetration-checked and arm/object pairs.
 
-    Leg/floor contacts are allowed. Moving arm/environment and protected-body/
-    object contacts are forbidden. Exact adjacent assembly pairs are exempt.
+    The same predicates work on live contact IDs and on a scene's fixed
+    Cartesian product of link IDs. Only exact assembly pairs are exempt.
     """
-    a=xp.clip(raw['link_a'],0,len(roles)-1);b=xp.clip(raw['link_b'],0,len(roles)-1)
-    ma=(roles[a]==1)|(roles[a]==2);mb=(roles[b]==1)|(roles[b]==2)
-    pa=(roles[a]>=3);pb=(roles[b]>=3)
-    ca=roles[a]==4;cb=roles[b]==4;oa=objects[a];ob=objects[b]
-    force=xp.sqrt((raw['force_a']**2).sum(-1));valid=raw['valid_mask']
-    adjacent=xp.zeros_like(valid)
-    for left,right in assembly_pairs:adjacent|=((a==left)&(b==right))|((a==right)&(b==left))
-    forbidden=(ma&~ob)|(mb&~oa)|(oa&pb)|(ob&pa)|(ca&~ob)|(cb&~oa)
-    # An ordinary arm/object contact is admissible, including between nodes.
-    active=valid&(force>1e-4)
-    bad=(active&forbidden&~adjacent).any(-1)
-    relevant=ma|mb|ca|cb|(oa&pb)|(ob&pa)
-    penetration=raw.get('penetration',xp.zeros_like(force))
-    bad|=(valid&relevant&~adjacent&(penetration>max_penetration)).any(-1)
-    bad|=(valid&~xp.isfinite(force)).any(-1)
-    arm_object=(ma&ob)|(mb&oa)
-    bad|=(active&arm_object&(~xp.isfinite(raw['normal']).all(-1)
-        |~xp.isfinite(raw['position']).all(-1)|((raw['normal']**2).sum(-1)<.25))).any(-1)
+    ra, rb = roles[a], roles[b]
+    ma, mb = (ra == 1) | (ra == 2), (rb == 1) | (rb == 2)
+    pa, pb = ra >= 3, rb >= 3
+    ca, cb = ra == 4, rb == 4
+    oa, ob = objects[a], objects[b]
+    forbidden = (ma & ~ob) | (mb & ~oa) | (oa & pb) | (ob & pa) | (ca & ~ob) | (cb & ~oa)
+    relevant = ma | mb | ca | cb | (oa & pb) | (ob & pa)
+    return forbidden & ~adjacent, relevant & ~adjacent, (ma & ob) | (mb & oa)
+
+
+def arm_contact_fault_mask(raw, roles, objects, assembly_pairs, *, max_penetration=.005,
+                           xp=np, adjacency=None, pair_rules=None):
+    """One decision per solve row, retaining order for the first fault report."""
+    a = xp.clip(raw['link_a'], 0, len(roles) - 1)
+    b = xp.clip(raw['link_b'], 0, len(roles) - 1)
+    valid = raw['valid_mask']
+    if pair_rules is not None:
+        forbidden, relevant, arm_object = (rule[a, b] for rule in pair_rules)
+    else:
+        if adjacency is not None:
+            adjacent = adjacency[a, b]
+        else:
+            adjacent = xp.zeros_like(valid)
+            for left, right in assembly_pairs:
+                adjacent |= ((a == left) & (b == right)) | ((a == right) & (b == left))
+        forbidden, relevant, arm_object = arm_pair_rules(roles, objects, a, b, adjacent)
+    force = xp.sqrt((raw['force_a'] ** 2).sum(-1))
+    active = valid & (force > 1e-4)
+    bad = (active & forbidden) | (valid & ~xp.isfinite(force))
+    penetration = raw.get('penetration')
+    if penetration is None:
+        penetration = xp.zeros_like(force)
+    bad |= valid & relevant & (penetration > max_penetration)
+    inspect = active & arm_object
+    if xp is np and not inspect.any():
+        return bad
+    bad |= inspect & (~xp.isfinite(raw['normal']).all(-1)
+                      | ~xp.isfinite(raw['position']).all(-1)
+                      | ((raw['normal'] ** 2).sum(-1) < .25))
     return bad
+
+
+def arm_contact_faults(raw, roles, objects, assembly_pairs, *, max_penetration=.005, xp=np, adjacency=None):
+    """Roles are 0 environment, 1/2 arm, 3 protected body and 4 camera."""
+    return arm_contact_fault_mask(raw, roles, objects, assembly_pairs, max_penetration=max_penetration,
+                                  xp=xp, adjacency=adjacency).any(-1)

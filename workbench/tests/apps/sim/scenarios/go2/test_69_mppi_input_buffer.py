@@ -47,7 +47,9 @@ def test_packet_round_trip_preserves_each_field_and_owns_its_storage(horizon, us
     original = packet.copy()
     assert packet.ndim == 1 and packet.flags.c_contiguous
     assert packet.dtype == np.float32
-    for expected, actual in zip(values, layout.unpack(packet)):
+    fields = layout.unpack(packet)
+    assert len(fields) == len(values)
+    for expected, actual in zip(values, fields):
         np.testing.assert_array_equal(actual, np.asarray(expected, dtype=np.float32))
     values[0][0] = -999.
     layout.pack(values)

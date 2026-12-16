@@ -26,6 +26,7 @@ def test_reset_restores_cached_spawn_and_copies_position():
     scene = SimScene(sim_target_entity=target, sim_target_xyz=pos.copy())
     assert scene.reset_sim_target(pos)
     assert [name for name, _ in target.calls] == ["position", "orientation", "velocity"]
+    np.testing.assert_array_equal(target.calls[0][1], pos)
     np.testing.assert_array_equal(target.calls[1][1], [1.0, 0.0, 0.0, 0.0])
     pos[:] = 9
     np.testing.assert_array_equal(scene.sim_target_xyz, [0.5, 0.0, 0.4])

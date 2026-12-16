@@ -1267,7 +1267,33 @@ class ContainerInstaller:
         _reset_generated_context(context)
         source = root / "payload/runtime/docker" / role
         _copy_source_tree(source, context)
-        shutil.copy2(root / "payload/runtime/docker/shared/Dockerfile.app", context / "Dockerfile")
+        # The native compiler stage consumes only SEE sources. Keep its COPY
+        # input valid for roles where the shared Dockerfile skips compilation.
+        native = context / "see-native"
+        if role == "pilot":
+            _copy_source_tree(source / "app/elesim_pilot/vision/see_native", native)
+        else:
+            native.mkdir()
+        dockerfile = context / "Dockerfile"
+        shared_recipe = root / "payload/runtime/docker/shared/Dockerfile.app"
+        recipes = [shared_recipe]
+        if role == "sim":
+            # Fail before fingerprinting. A partial source tree otherwise builds
+            # a valid-looking image with stock Genesis and no stationary hold.
+            genesis = context / "app/elesim_sim/simulation/genesis"
+            builder = context / "quadrants/Dockerfile.stage"
+            tail = context / "Dockerfile.final"
+            import_recipe = genesis / "Dockerfile.import"
+            inputs = (builder, tail, import_recipe, genesis / "verify_engine.py",
+                      genesis / "stationary_joints.patch", genesis / "rigid_substeps.patch",
+                      genesis / "frozen_import.patch", context / "quadrants/build.sh",
+                      context / "quadrants/newton-args.patch", context / "quadrants/whole-kernel-cse.patch",
+                      context / "quadrants/scene-compile.patch")
+            missing = [str(path.relative_to(context)) for path in inputs if not path.is_file() or not path.stat().st_size]
+            if missing:
+                raise ValueError("Incomplete Sim engine build inputs: " + ", ".join(missing))
+            recipes = [builder, shared_recipe, tail, import_recipe]
+        dockerfile.write_bytes(b"\n".join(recipe.read_bytes() for recipe in recipes))
         shutil.copy2(root / "payload/runtime/docker/shared/robotpkg.asc", context / "robotpkg.asc")
         for name in ("install_go2_pympc.sh", "generate_go2_pympc.py", "install_jetson_cuda.sh", "install_curobo.sh", "patch_curobo.py"):
             shutil.copy2(root / "payload/runtime/docker/shared" / name, context / name)
@@ -1463,6 +1489,9 @@ class ContainerInstaller:
             "network_mode": self._runtime_network_mode(),
             "labels": {DOCKER_INSTALL_UUID_LABEL: self._install_uuid},
             "restart": "unless-stopped" if role != "ui" else "no",
+            # GPU processes can hold hundreds of GiB. Ubuntu apport uses this
+            # hard limit when deciding whether to write the raw process core.
+            "ulimits": {"core": {"soft": 0, "hard": 0}},
             "logging": {
                 "driver": DOCKER_LOGGING["driver"],
                 "options": dict(DOCKER_LOGGING["options"]),
@@ -2136,6 +2165,7 @@ class ContainerInstaller:
             )
             + build_cache_wrapper(self.state.prefix_path, self._install_uuid)
             + render_compose_build_progress(self.state.prefix_path)
+            + 'if (( ${#elesim_build_guard[@]} )); then exec "${elesim_build_guard[@]}" docker compose "$@"; fi\n'
             + 'exec docker compose "$@"\n',
         )
         application_guard = launch_guard(provisioning_required_path(self.state))
@@ -3634,6 +3664,54 @@ _TAILSCALE_START_CASE = r'''
     ;;
 '''
 
+_TAILSCALE_STATUS_CASE = r'''
+  status)
+    if (( $# > 2 )) || (( $# == 2 )) && [[ $2 != --json ]]; then
+      printf 'Usage: elesim-tailscale status [--json]\n' >&2
+      exit 64
+    fi
+    if status_json="$("${tailscale_compose[@]}" exec -T tailscale tailscale --socket=/tmp/tailscaled.sock status --json 2>/dev/null)"; then
+      status_ok=1
+    else
+      status_ok=0
+      if [[ -z $status_json ]] && { ! sidecar_id="$("${tailscale_compose[@]}" ps -q tailscale 2>/dev/null)" || [[ -z $sidecar_id ]]; }; then
+        printf '{"BackendState":"Stopped","IPv4":""}\n'
+        exit 0
+      fi
+    fi
+    python3 -c '
+import ipaddress
+import json
+import re
+import sys
+
+try:
+    status = json.load(sys.stdin)
+except (ValueError, UnicodeError):
+    status = {}
+if not isinstance(status, dict):
+    status = {}
+backend = status.get("BackendState")
+if not isinstance(backend, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", backend):
+    backend = "Unavailable"
+ipv4 = ""
+self_status = status.get("Self")
+addresses = self_status.get("TailscaleIPs") if isinstance(self_status, dict) else None
+if sys.argv[1] == "1" and isinstance(addresses, list):
+    for value in addresses:
+        if isinstance(value, str):
+            try:
+                address = ipaddress.IPv4Address(value)
+            except ValueError:
+                continue
+            if not address.is_unspecified and not address.is_loopback:
+                ipv4 = str(address)
+                break
+print(json.dumps({"BackendState": backend, "IPv4": ipv4}, separators=(",", ":")))
+' "$status_ok" <<< "$status_json"
+    ;;
+'''
+
 
 def _tailscale_wrapper(
     *,
@@ -3785,25 +3863,7 @@ def _tailscale_wrapper(
         + "    trap - EXIT TERM INT\n"
         + "    exit \"$login_status\"\n"
         + "    ;;\n"
-        + "  status)\n"
-        + "    if (( $# > 2 )) || (( $# == 2 )) && [[ $2 != --json ]]; then\n"
-        + "      printf 'Usage: elesim-tailscale status [--json]\\n' >&2\n"
-        + "      exit 64\n"
-        + "    fi\n"
-        + "    if ! sidecar_id=\"$(\"${tailscale_compose[@]}\" ps -q tailscale 2>/dev/null)\" || [[ -z $sidecar_id ]]; then\n"
-        + "      printf '{\"BackendState\":\"Stopped\",\"IPv4\":\"\"}\\n'\n"
-        + "      exit 0\n"
-        + "    fi\n"
-        + "    status_json=\"$(\"${tailscale_compose[@]}\" exec -T tailscale "
-        + "tailscale --socket=/tmp/tailscaled.sock status --json 2>/dev/null || true)\"\n"
-        + "    backend_state=\"$(printf '%s\\n' \"$status_json\" | "
-        + "sed -n 's/.*\"BackendState\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p' | head -n1)\"\n"
-        + "    ipv4=\"$(\"${tailscale_compose[@]}\" exec -T tailscale "
-        + "tailscale --socket=/tmp/tailscaled.sock ip -4 2>/dev/null | head -n1 || true)\"\n"
-        + "    [[ $backend_state =~ ^[A-Za-z][A-Za-z0-9_-]{0,63}$ ]] || backend_state=Unavailable\n"
-        + "    [[ $ipv4 =~ ^[0-9]{1,3}(\\.[0-9]{1,3}){3}$ ]] || ipv4=\n"
-        + "    printf '{\"BackendState\":\"%s\",\"IPv4\":\"%s\"}\\n' \"$backend_state\" \"$ipv4\"\n"
-        + "    ;;\n"
+        + _TAILSCALE_STATUS_CASE
         + "  update)\n"
         + "    if (( $# != 1 )); then\n"
         + "      printf 'Usage: elesim-tailscale update\\n' >&2\n"

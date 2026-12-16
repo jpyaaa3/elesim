@@ -289,11 +289,14 @@ def test_large_release_data_is_read_only_and_not_staged(local_state, tmp_path: P
     def inject(step: str) -> None:
         if step == "before-commit":
             observed.extend(state.prefix_path.glob(".instance-alpha-*"))
+            assert len(observed) == 1
+            stage = observed[0]
+            assert not (stage / "releases").exists()
+            assert not list(stage.rglob("large-sentinel.bin"))
             raise RuntimeError(step)
 
     with pytest.raises(RuntimeError, match="before-commit"):
         runtime.register(instance, fail=inject)
-    assert observed and all(not (stage / "releases").exists() for stage in observed)
     assert all(not stage.exists() for stage in observed)
     assert (state.prefix_path / "releases" / release_key(release) / "data" / "data" / "large-sentinel.bin").is_file()
 
@@ -363,29 +366,8 @@ def test_different_release_replace_refuses_active_security(local_state, tmp_path
 
 
 def test_sros2_register_publishes_external_security_result_atomically(local_state, tmp_path: Path):
-    state = _state(local_state,
-        roles=("pilot", "sim", "ui"),
-        dds=DdsSettings(security_profile="sros2", security_provisioning="managed"),
-    )
-    state.prefix_path.mkdir(parents=True)
-    for role in state.roles:
-        shutil.copytree(state.source_path / "payload/config" / role, state.prefix_path / "apps" / role / "config", dirs_exist_ok=True)
-    generate_role_configs(state)
-    release = _release(state, tmp_path)
-    instance = replace(_instance("alpha", release, 11), security_profile="sros2", security_generation="g1")
-    source = tmp_path / "security-source"
-    views = {}
-    for endpoint in instance.endpoints:
-        view = source / endpoint.role / "keystore"
-        (view / "public").mkdir(parents=True)
-        (view / "public" / "identity_ca.cert.pem").write_text("public", encoding="utf-8")
-        enclave = view / "enclaves" / "elesim" / "alpha" / endpoint.role / endpoint.endpoint_id.replace("-", "_")
-        enclave.mkdir(parents=True)
-        (enclave / "cert.pem").write_text("cert", encoding="utf-8")
-        (enclave / "key.pem").write_text("key", encoding="utf-8")
-        views[endpoint.role] = view
-    result = stage_instance_security(tmp_path / "security-published", INSTALL, instance, "g1", views)
-    runtime = InstanceRuntime(state, INSTALL)
+    state, runtime, _, make = _managed_runtime(local_state, tmp_path)
+    instance, result = make("alpha", 11, "g1")
     runtime.register(instance, security_result=result)
     current = state.prefix_path / "instances/alpha/security/current"
     assert current.is_symlink() and current.readlink() == Path("generations/g1")
@@ -393,46 +375,8 @@ def test_sros2_register_publishes_external_security_result_atomically(local_stat
 
 
 def test_sros2_register_revalidates_external_generation_contents(local_state, tmp_path: Path):
-    state = _state(
-        local_state,
-        roles=("pilot", "sim", "ui"),
-        dds=DdsSettings(security_profile="sros2", security_provisioning="managed"),
-    )
-    state.prefix_path.mkdir(parents=True)
-    for role in state.roles:
-        shutil.copytree(
-            state.source_path / "payload/config" / role,
-            state.prefix_path / "apps" / role / "config",
-            dirs_exist_ok=True,
-        )
-    generate_role_configs(state)
-    release = _release(state, tmp_path)
-    instance = replace(
-        _instance("alpha", release, 11),
-        security_profile="sros2",
-        security_generation="g1",
-    )
-    source = tmp_path / "security-source"
-    views = {}
-    for endpoint in instance.endpoints:
-        view = source / endpoint.role / "keystore"
-        (view / "public").mkdir(parents=True)
-        (view / "public" / "identity_ca.cert.pem").write_text("public")
-        enclave = (
-            view
-            / "enclaves"
-            / "elesim"
-            / "alpha"
-            / endpoint.role
-            / endpoint.endpoint_id.replace("-", "_")
-        )
-        enclave.mkdir(parents=True)
-        (enclave / "cert.pem").write_text("cert")
-        (enclave / "key.pem").write_text("key")
-        views[endpoint.role] = view
-    result = stage_instance_security(
-        tmp_path / "security-published", INSTALL, instance, "g1", views
-    )
+    state, runtime, _, make = _managed_runtime(local_state, tmp_path)
+    instance, result = make("alpha", 11, "g1")
     private = result.root / "apps/pilot/keystore/public/ca.key.pem"
     private.write_text("authority-private")
     payload = json.loads(result.manifest.read_text(encoding="utf-8"))
@@ -441,7 +385,7 @@ def test_sros2_register_revalidates_external_generation_contents(local_state, tm
     result.manifest.write_text(json.dumps(payload), encoding="utf-8")
 
     with pytest.raises(SecurityAuthorityError, match="private material"):
-        InstanceRuntime(state, INSTALL).register(instance, security_result=result)
+        runtime.register(instance, security_result=result)
     assert not (state.prefix_path / "instances/alpha/state.json").exists()
 
 
@@ -561,7 +505,7 @@ def test_unpinned_docker_backend_is_rejected(local_state):
         InstanceRuntime(state, INSTALL)
 
 
-@pytest.mark.parametrize("failure", [None, "after-instance", "after-compose"])
+@pytest.mark.parametrize("failure", [None, "after-instance", "after-compose"], ids=["success", "after-instance", "after-compose"])
 def test_release_replacement_preserves_endpoint_cache_inodes(local_state, tmp_path, failure):
     state = _state(local_state, roles=("pilot", "sim", "ui"))
     state.prefix_path.mkdir(parents=True)
@@ -583,14 +527,26 @@ def test_release_replacement_preserves_endpoint_cache_inodes(local_state, tmp_pa
     next_root.mkdir()
     next_release = _release(state, next_root, tokens_text="def")
     changed = replace(original, release_key=release_key(next_release), domain_id=12)
+    assert changed.release_key != original.release_key
+    assert runtime._read_instances()["alpha"].release_key == original.release_key, (
+        "Publishing a release must preserve the registered pin until explicit replacement"
+    )
+
     def inject(step):
         if step == failure:
             raise RuntimeError(step)
+
     if failure:
         with pytest.raises(RuntimeError, match=failure):
             runtime.replace(changed, fail=inject)
     else:
         runtime.replace(changed)
+    expected = original if failure else changed
+    registered = runtime._read_instances()["alpha"]
+    assert registered.release_key == expected.release_key, (
+        f"alpha after {failure or 'successful replacement'}: expected pin "
+        f"{expected.release_key}, got {registered.release_key}"
+    )
     for cache, inode, kernel, before in caches:
         assert cache.stat().st_ino == inode
         assert kernel.read_bytes() == b"cached kernel must survive"
@@ -638,8 +594,13 @@ def test_failed_replace_restores_target_and_aggregate(local_state, tmp_path: Pat
     compose_before = (state.prefix_path / "containers/compose.instances.yaml").read_bytes()
     state_before = (state.prefix_path / "instances/alpha/state.json").read_bytes()
     changed = InstanceState("alpha", release_key(release), original.endpoints, 12)
+
+    def fail_after_compose(step: str) -> None:
+        if step == "after-compose":
+            raise RuntimeError(step)
+
     with pytest.raises(RuntimeError, match="after-compose"):
-        runtime.replace(changed, fail=lambda step: (_ for _ in ()).throw(RuntimeError(step)) if step == "after-compose" else None)
+        runtime.replace(changed, fail=fail_after_compose)
     assert compose_before == (state.prefix_path / "containers/compose.instances.yaml").read_bytes()
     assert state_before == (state.prefix_path / "instances/alpha/state.json").read_bytes()
 
@@ -668,30 +629,32 @@ def test_failed_replace_preserves_race_winner_inside_wrapper_tree(local_state, t
     assert (state.prefix_path / "instances/alpha/bin/up").read_bytes() == original_up
 
 
-def test_invalid_release_and_symlink_fail_before_registry_mutation(local_state, tmp_path: Path):
+@pytest.mark.parametrize("invalid", ["missing-release", "symlink-registry"])
+def test_invalid_release_and_symlink_fail_before_registry_mutation(local_state, tmp_path: Path, invalid):
     state = _state(local_state, roles=("pilot",))
     state.prefix_path.mkdir(parents=True)
     for role in state.roles:
         shutil.copytree(state.source_path / "payload/config" / role, state.prefix_path / "apps" / role / "config", dirs_exist_ok=True)
     generate_role_configs(state)
-    missing = InstanceState("alpha", "f" * 64, (InstanceEndpoint("pilot", "alpha-p"),), 1)
     runtime = InstanceRuntime(state, INSTALL)
-    with pytest.raises((ValueError, FileNotFoundError)):
-        runtime.register(missing)
     instances = state.prefix_path / "instances"
-    assert {path.name for path in instances.iterdir()} == {".locks"}
+    if invalid == "missing-release":
+        missing = InstanceState("alpha", "f" * 64, (InstanceEndpoint("pilot", "alpha-p"),), 1)
+        with pytest.raises(FileNotFoundError) as error:
+            runtime.register(missing)
+        assert error.value.args == (state.prefix_path / "releases" / missing.release_key,)
+        assert {path.name for path in instances.iterdir()} == {".locks"}
+    else:
+        release = _release(state, tmp_path)
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        instances.symlink_to(outside, target_is_directory=True)
+        with pytest.raises(ValueError, match="symlink|real directory") as error:
+            runtime.register(InstanceState("alpha", release_key(release), (InstanceEndpoint("pilot", "alpha-p"),), 1))
+        assert str(instances) in str(error.value)
+        assert not any(outside.iterdir())
     assert not (instances / "alpha").exists()
     assert not (state.prefix_path / "containers/compose.instances.yaml").exists()
-    for lock in (instances / ".locks").iterdir():
-        lock.unlink()
-    (instances / ".locks").rmdir()
-    instances.rmdir()
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    (state.prefix_path / "instances").symlink_to(outside, target_is_directory=True)
-    with pytest.raises(ValueError, match="symlink|real directory"):
-        runtime.register(missing)
-    assert not any(outside.iterdir())
 
 
 def test_remove_requires_exact_read_only_stop_verifier(local_state, tmp_path: Path):
@@ -722,7 +685,7 @@ def test_remove_requires_exact_read_only_stop_verifier(local_state, tmp_path: Pa
             or {service: False for service in services}
         ),
     )
-    assert len(checked) == 1 and len(checked[0]) == 1 and checked[0][0].startswith("svc-alpha-")
+    assert checked == [(service_key("alpha", "alpha-p"),)]
 
 
 def _instance_security_result(tmp_path: Path, instance: InstanceState, generation: str, marker: str):

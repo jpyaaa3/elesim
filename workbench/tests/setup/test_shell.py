@@ -35,11 +35,15 @@ def test_operator_update_orders_backends_and_stops_on_failure(tmp_path, sidecar,
     assert result.stdout.splitlines() == (["tailscale-update"] if sidecar else []) + ([] if status else ["source-update"])
 
 
-def test_operator_rejects_invalid_update_before_mutation(tmp_path):
+@pytest.mark.parametrize("arguments", [("update", "--bogus"), ("tailscale", "update"), ("up",)])
+def test_operator_rejects_invalid_update_before_mutation(tmp_path, arguments):
     write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=True, tailscale=True))
-    for arguments in [("update", "--bogus"), ("tailscale", "update"), ("up",)]:
-        result = subprocess.run([tmp_path / "elesim", *arguments], capture_output=True, text=True)
-        assert result.returncode == 64
+    for backend in ("elesim-update", "elesim-tailscale", "elesim-instance"):
+        write_executable(tmp_path / backend, '#!/bin/bash\nprintf "%s\\n" "$0 $*" >> calls\n')
+    result = subprocess.run([tmp_path / "elesim", *arguments], cwd=tmp_path, capture_output=True, text=True)
+    calls = tmp_path / "calls"
+    assert not calls.exists(), f"Invalid {arguments} invoked {calls.read_text()}"
+    assert result.returncode == 64, result.stderr
 
 
 def test_operator_native_info_and_remove(tmp_path):
@@ -171,5 +175,5 @@ def test_bashrc_symlinked_parent_is_rejected(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("value", ["/tmp/bad\npath", "/tmp/bad\rpath"])
 def test_path_registration_rejects_line_injection(value: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="line break"):
         managed_path_block(Path(value))

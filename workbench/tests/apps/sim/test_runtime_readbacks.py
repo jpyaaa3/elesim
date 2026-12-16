@@ -23,7 +23,8 @@ def test_measured_pose_bypasses_command_smoothing_but_sim_commands_do_not():
     q = SimQ(-0.1, 0.2, 0.3, -0.3)
     scene.apply_sim_q(q, measured=True)
     scene.apply_sim_q(q)
-    assert [kind for kind, _ in calls] == ["measured", "command"]
+    expected = (-0.1, 0.2, 0.3, -0.3)
+    assert calls == [("measured", expected), ("command", expected)]
 
 
 def test_dds_motion_target_reaches_runtime_arm_gripper_and_go2(monkeypatch):
@@ -39,9 +40,11 @@ def test_dds_motion_target_reaches_runtime_arm_gripper_and_go2(monkeypatch):
     command=dict(command='target',q=[-.1,.2,.3,-.3],
                  go2_vel=[.2,-.1,.3],claw_closed=True)
     def send(payload,seq):
+        client.send.reset_mock()
         endpoint.handle_envelope(client,Envelope(message_type='motion_command',
             source_id='pilot-motor',target_id='sim-motor',payload=payload,
             seq=seq,timestamp=1.,message_id=f'motor-{seq}',lease_id='lease-motor'))
+        client.send.assert_called_once()
         assert client.send.call_args.kwargs['payload']['ok'] is True
 
     entity=_Entity()
@@ -70,6 +73,9 @@ def test_dds_motion_target_reaches_runtime_arm_gripper_and_go2(monkeypatch):
     np.testing.assert_array_equal(entity.velocities[6:],untouched)
 
     send(dict(command='torque_off'),2)
+    runtime.run()
+    go2.set_planar_velocity.assert_called_with(*command['go2_vel'])
+    send(dict(command='estop'),3)
     runtime.run()
     go2.set_planar_velocity.assert_called_with(0.,0.,0.)
     assert mover._last_q_target_cmd==tuple(command['q'])
@@ -390,41 +396,15 @@ def test_received_respawn_forces_fresh_camera_snapshots_and_feedback() -> None:
     assert observer["sim_time_s"] == 0.0
 
 
-def test_headless_scene_step_skips_redundant_visualizer_sync() -> None:
-    class Scene:
-        kwargs: dict[str, bool] | None = None
+@pytest.mark.parametrize("refresh", [False, True], ids=["headless", "viewer"])
+def test_scene_step_syncs_visualizer_only_for_viewer(refresh):
+    from unittest.mock import Mock
 
-        def step(self, **kwargs: bool) -> None:
-            self.kwargs = kwargs
-
-    genesis_scene = Scene()
-    scene = SimScene(scene=genesis_scene, update_visualizer_on_step=False)
-
+    genesis_scene = Mock()
+    scene = SimScene(scene=genesis_scene, update_visualizer_on_step=refresh)
     scene.step()
-
-    assert genesis_scene.kwargs == {
-        "update_visualizer": False,
-        "refresh_visualizer": False,
-    }
+    genesis_scene.step.assert_called_once_with(update_visualizer=refresh, refresh_visualizer=refresh)
     assert scene.sim_step_count == 1
-
-
-def test_viewer_scene_step_keeps_visualizer_sync() -> None:
-    class Scene:
-        kwargs: dict[str, bool] | None = None
-
-        def step(self, **kwargs: bool) -> None:
-            self.kwargs = kwargs
-
-    genesis_scene = Scene()
-    scene = SimScene(scene=genesis_scene, update_visualizer_on_step=True)
-
-    scene.step()
-
-    assert genesis_scene.kwargs == {
-        "update_visualizer": True,
-        "refresh_visualizer": True,
-    }
 
 
 @pytest.mark.parametrize("refresh_on_step", [False, True])
@@ -486,3 +466,62 @@ def test_idle_camera_uses_feedback_instead_of_stale_mpc_pose():
     go2.refresh_camera_feedback([3., 1., .32], [1., 0., 0., 0.])
     _, pos, _ = go2.camera_render_state()
     assert pos == (3., 1., .32)
+
+
+def test_walk_feedback_reuses_current_entity_link_pose_without_another_device_read():
+    entity = _Entity()
+    scene = SimScene(mover=SimpleNamespace(entity=entity))
+    layout = JointLayout(tip_link_name="tip", tip_local_offset=np.zeros(3),
+                         approach_axis_local=np.array([0., 0., -1.]))
+    idx = entity.get_link("tip").idx_local
+    snapshot = SimpleNamespace(entity=entity, pos=np.zeros((idx + 1, 3)), quat=np.zeros((idx + 1, 4)))
+    snapshot.pos[idx] = [3., 2., 1.]
+    snapshot.quat[idx] = [1., 0., 0., 0.]
+    tip, direction = scene.actual_tip_pose_world(layout, snapshot=snapshot)
+    np.testing.assert_array_equal(tip, [3., 2., 1.])
+    np.testing.assert_array_equal(direction, [0., 0., -1.])
+    assert not entity.bulk_pos_reads and not entity.bulk_quat_reads
+    snapshot.entity = object()
+    np.testing.assert_array_equal(scene.actual_tip_pose_world(layout, snapshot=snapshot)[0], [1., 2., 3.])
+
+
+def test_camera_graph_reads_every_deadline_and_rebinds_when_target_changes(monkeypatch):
+    from elesim_sim.simulation.genesis import camera_pose
+
+    bindings = []
+    solver = SimpleNamespace(
+        _prescribed_view=SimpleNamespace(is_cuda=True), n_envs=0, _requires_grad=False,
+        _subscribers=set(), dyn_state=object(), _links_offset_pos=None, _links_offset_quat=None,
+    )
+    robot = SimpleNamespace(_solver=solver, get_pos=lambda: np.array([4., 0., 0.]),
+                            get_quat=lambda: np.array([1., 0., 0., 0.]),
+                            get_dofs_position=lambda: np.array([1., 2.]))
+    target = SimpleNamespace(_solver=solver)
+    scene = SimScene(mover=SimpleNamespace(entity=robot, joint_names=("a", "b"),
+                                           _direct_tensor_options={"device": "cuda"}))
+    scene.camera_joint_names = ("b", "a")
+    scene.mock_object_entities = {"cylinder_100mm": target}
+    monkeypatch.setattr("elesim_sim.vision.sim_camera.scene_snapshot.resolve_single_dof_indices", lambda *args: (1, 0))
+
+    def bind(reader, key):
+        bindings.append(key)
+        reader.binding_key = key
+
+    tick = iter([1., 2., 3.])
+
+    def read(reader):
+        x = next(tick)
+        return [np.array(row) for row in ((x, 0, 0), (1, 0, 0, 0), (x, 10), (0, x, 0), (1, 0, 0, 0))]
+
+    monkeypatch.setattr(camera_pose.CameraPoseReader, "__init__", bind)
+    monkeypatch.setattr(camera_pose.CameraPoseReader, "read", read)
+    for x in (1., 2., 3.):
+        if x == 3.:
+            scene.mock_object_entities["cylinder_100mm"] = SimpleNamespace(_solver=solver)
+        mock = {"asset_id": "cylinder_100mm"}
+        values, root, *_ = scene._camera_visual_state(measured=True, mock=mock)
+        assert (values, root, mock["position"]) == ((10., x), (x, 0., 0.), [0., x, 0.])
+    assert len(bindings) == 2
+    solver._subscribers.add("diagnostic")
+    assert scene._camera_visual_state(measured=True)[0] == (2., 1.)
+    assert scene._camera_pose_reader is None

@@ -80,13 +80,9 @@ def test_short_and_legacy_image_names(install_name: str, image_name: str) -> Non
 
 
 def test_readable_image_reference_keeps_validated_internal_identity() -> None:
-    assert image_reference(
-        INSTALL, "sim", "a" * 64,
-        install_name="quiet_otter", image_name="calm_eagle",
-    ) == "elesim/sim:quiet_otter-calm_eagle"
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="image_name"):
         image_reference(INSTALL, "sim", "a" * 64, install_name="quiet_otter")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="fingerprint"):
         image_reference(INSTALL, "sim", "bad", install_name="quiet_otter", image_name="calm_eagle")
 
 
@@ -117,18 +113,18 @@ def test_scoped_identity_accepts_optional_readable_name_and_legacy_shape() -> No
 
 
 @pytest.mark.parametrize(
-    "function,args",
+    "function,args,field",
     [
-        (project_name, ("01234567-89AB-cdef-0123-456789abcdef",)),
-        (project_name, ("0123456789abcdef0123456789abcdef",)),
-        (service_key, ("Pilot", "endpoint")),
-        (service_key, ("pilot", "endpoint/slash")),
-        (container_name, (INSTALL, "bad service")),
-        (image_reference, (INSTALL, "pilot", "tag:local")),
-        (image_reference, (INSTALL, "pilot", "A" * 64)),
-        (manager_container_name, (INSTALL, "System")),
+        (project_name, ("01234567-89AB-cdef-0123-456789abcdef",), "install_uuid"),
+        (project_name, ("0123456789abcdef0123456789abcdef",), "install_uuid"),
+        (service_key, ("Pilot", "endpoint"), "system_id"),
+        (service_key, ("pilot", "endpoint/slash"), "endpoint_id"),
+        (container_name, (INSTALL, "bad service"), "service"),
+        (image_reference, (INSTALL, "pilot", "tag:local"), "fingerprint"),
+        (image_reference, (INSTALL, "pilot", "A" * 64), "fingerprint"),
+        (manager_container_name, (INSTALL, "System"), "system_id"),
     ],
 )
-def test_identity_inputs_fail_closed(function, args) -> None:
-    with pytest.raises(ValueError):
+def test_identity_inputs_fail_closed(function, args, field) -> None:
+    with pytest.raises(ValueError, match=field):
         function(*args)

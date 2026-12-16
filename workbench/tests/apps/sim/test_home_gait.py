@@ -11,6 +11,17 @@ from elesim_sim.robot.go2.home_gait.controller import HomeGait, ROOT, Sample
 from elesim_sim.robot.go2.home_gait.equations import LEG_ORDER, STAND_Q
 
 
+@pytest.fixture
+def policy_torch():
+    torch = pytest.importorskip("torch")
+    previous = torch.get_num_threads()
+    torch.set_num_threads(1)
+    try:
+        yield torch
+    finally:
+        torch.set_num_threads(previous)
+
+
 class Mpc:
     locomotion_stage = 'stand'
     fault_reason = ''
@@ -105,9 +116,20 @@ def test_motion_lease_and_command_expiry_clear_intent():
     state.apply_target(target)
     state.revoke_control()
     assert state.gait_motion()[:2]==((0.,0.,0.),None)
-    for fields in ({'home_gait':'forward'}, {'go2_vel':[0,0,0]}, {'home_gait':'cw'}, {'source':'teleop'}, {'command':'estop'}):
-        with pytest.raises(ValueError):
-            MotionCommandRequest.from_payload(dict(target,**fields))
+
+
+@pytest.mark.parametrize("fields,reason", [
+    ({"home_gait": "forward"}, "requires a mobile base target"),
+    ({"go2_vel": [0, 0, 0]}, "direction must agree"),
+    ({"home_gait": "cw"}, "direction must agree"),
+    ({"source": "teleop"}, "requires a mobile base target"),
+    ({"command": "estop"}, "requires a mobile base target"),
+])
+def test_rejected_home_gait_command(fields, reason):
+    target = dict(command="target", source="mobile_manipulation", q=[-.12, 0, -.59, .59],
+                  go2_vel=[0, 0, .1], home_gait="ccw")
+    with pytest.raises(ValueError, match=reason):
+        MotionCommandRequest.from_payload(dict(target, **fields))
 
 
 def test_fast_sim_cannot_outrun_the_last_corridor_authorization():
@@ -178,10 +200,12 @@ def test_optional_gait_segment_and_motor_count_contract():
     state.apply_target(target)
     assert state.gait_motion()[3]=='pivot1'
     target.pop('home_gait')
-    with pytest.raises(ValueError): MotionCommandRequest.from_payload(target)
+    with pytest.raises(ValueError, match="segment requires gait request"):
+        MotionCommandRequest.from_payload(target)
     report=dict(phase='travel',segment='pivot1',outputs=123,reason='')
     TelemetryPayload.from_payload(dict(home_gait_status=report))
-    with pytest.raises(ValueError): TelemetryPayload.from_payload(dict(home_gait_status=dict(report,outputs=-1)))
+    with pytest.raises(ValueError, match="home gait outputs"):
+        TelemetryPayload.from_payload(dict(home_gait_status=dict(report,outputs=-1)))
 
 
 @pytest.mark.parametrize(('vx','vy','expected'),[(1,1,'forward_left'),(1,-1,'forward_right'),
@@ -198,7 +222,7 @@ def test_diagonal_teleop_and_capability_motion(vx, vy, expected):
     assert state.gait_motion()[1] is None
     automatic = dict(motion,source='mobile_manipulation',q=[-.12,0,-.59,.59],home_gait=expected)
     state.apply_target(automatic)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="diagonal must agree"):
         state.apply_target(dict(automatic,go2_vel=[-vx*.12,vy*.12,0]))
 
 
@@ -381,7 +405,7 @@ def test_automatic_brake_circle_delivery_and_expiry():
     assert state.gait_motion()[-1] is None
     for fields in [dict(home_gait='brake'), dict(home_gait_brake_circle=[0,0,-1]),
                    dict(home_gait_brake_circle=[0,0,float('nan')])]:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="brake circle"):
             MotionCommandRequest.from_payload(dict(target, **fields))
 
 
@@ -480,9 +504,8 @@ def test_manual_entry_withdrawal_releases_leg_writer(replacement):
     ("forward",[.8,0,0],"go2_teleop"), ("backward",[-.8,0,0],"go2_teleop"),
     *((f"shift_{d}",[0,0,0],f"teleop-shift_{d}") for d in ("left","right","forward","backward"))
 ])
-def test_transferred_motor_output_and_brake(mode,velocity,source):
-    torch=pytest.importorskip("torch")
-    torch.set_num_threads(1)
+def test_transferred_motor_output_and_brake(mode, velocity, source, policy_torch):
+    torch = policy_torch
     state=SimulationStateSource(SimMappingConfig(),home_gait_enabled=True)
     state.apply_command({"command":"torque_on"})
     state.apply_target(dict(command="target",go2_vel=velocity,source=source))
@@ -518,13 +541,12 @@ def test_transferred_motor_output_and_brake(mode,velocity,source):
     assert gait.reason=="stand",gait.reason
     assert np.isfinite(commands).all()
 
-def test_planted_lateral_matches_transferred_common_stand_trace():
+def test_planted_lateral_matches_transferred_common_stand_trace(policy_torch):
     from pathlib import Path
     path = Path(__file__).resolve().parents[3]/'evidence/generated/planted-left-mirror/common-stand/trace.npz'
     if not path.is_file():
         pytest.skip("optional recorded common-Stand trace is unavailable")
-    torch=pytest.importorskip("torch")
-    torch.set_num_threads(1)
+    torch = policy_torch
     with np.load(path) as archive:
         goals=archive["goals"]
     actor=torch.jit.load(str(ROOT/"planted.pt")).eval()
@@ -575,7 +597,6 @@ def test_planted_support_reports_load_and_slip_independently():
 
 def test_fore_aft_release_preserves_supporting_effort_at_switch():
     from elesim_sim.robot.go2.home_gait.planted import PlantedShift
-    from elesim_sim.robot.go2.home_gait.straight import bounded_effort
 
     gait, sample, commands = setup_gait()
     gait.mode = 'shift_backward'
@@ -585,8 +606,8 @@ def test_fore_aft_release_preserves_supporting_effort_at_switch():
     policy = PlantedShift(gait, sample)
     sample.dq = np.full((1, 12), .03)
     policy.target = sample.q + .05
-    old = bounded_effort(20*(policy.target-sample.q)-.5*sample.dq, sample.dq)
+    # Unsaturated effort for 0.05 rad error at 0.03 rad/s is 20*.05 - .5*.03.
     policy.advance(gait, sample)
     torque = gait.ref['kp'][LEG_ORDER]*(commands[-1]-sample.q[0,LEG_ORDER])
     torque -= gait.ref['kd'][LEG_ORDER]*sample.dq[0,LEG_ORDER]
-    np.testing.assert_allclose(torque, old[0,LEG_ORDER], atol=1.e-10)
+    np.testing.assert_allclose(torque, np.full(12, .985), atol=1.e-10)

@@ -93,21 +93,24 @@ def test_setup_wheel_contains_browser_assets_and_cjk_font(tmp_path: Path) -> Non
         entry_points = archive.read(
             next(name for name in members if name.endswith(".dist-info/entry_points.txt"))
         ).decode("utf-8")
-    assert "elesim_setup/setup_web/index.html" in members
-    assert "elesim_setup/setup_web/app.js" in members
-    assert "elesim_setup/setup_web/i18n.json" in members
-    assert "elesim_setup/setup_web/icon.svg" in members
-    assert "elesim_setup/setup_web/fonts/NotoSansCJKkr-Regular.otf" in members
-    assert "elesim_connections/connection_manager_web/index.html" in members
-    assert "elesim_connections/connection_manager_web/app.js" in members
-    assert "elesim_connections/connection_manager_web/i18n.json" in members
-    assert "elesim_connections/connection_manager_web/icon.svg" in members
-    assert "elesim_connections/connection_manager_web/pencil.svg" in members
-    assert "elesim_connections/connection_manager_web/private-key-warning.svg" in members
-    assert "elesim_setup/ownership.py" in members
-    assert "elesim_setup/instance_listing.py" in members
-    assert "elesim_setup/uninstall.py" in members
-    assert "elesim_setup/shell.py" in members
+    required = {
+        "elesim_setup/setup_web/index.html",
+        "elesim_setup/setup_web/app.js",
+        "elesim_setup/setup_web/i18n.json",
+        "elesim_setup/setup_web/icon.svg",
+        "elesim_setup/setup_web/fonts/NotoSansCJKkr-Regular.otf",
+        "elesim_connections/connection_manager_web/index.html",
+        "elesim_connections/connection_manager_web/app.js",
+        "elesim_connections/connection_manager_web/i18n.json",
+        "elesim_connections/connection_manager_web/icon.svg",
+        "elesim_connections/connection_manager_web/pencil.svg",
+        "elesim_connections/connection_manager_web/private-key-warning.svg",
+        "elesim_setup/ownership.py",
+        "elesim_setup/instance_listing.py",
+        "elesim_setup/uninstall.py",
+        "elesim_setup/shell.py",
+    }
+    assert not required - members, sorted(required - members)
     assert "elesim-setup = elesim_setup.cli:main" in entry_points
     assert "elesim-connections = elesim_connections.connections:main" in entry_points
     assert "elesim-uninstall = elesim_setup.uninstall:main" in entry_points

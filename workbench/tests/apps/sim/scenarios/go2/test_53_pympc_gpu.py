@@ -24,6 +24,7 @@ class RecordingBackend:
         self.resets += 1
 
     def compute_control(self, state, reference, contacts, **parameters):
+        self.reference = reference
         self.received.append(parameters)
         return np.tile([0., 0., 50.], 4), None, None, 0
 
@@ -69,31 +70,23 @@ def test_support_load_horizon_matches_contact_gate_ramp_and_liftoff():
 
 
 def test_gpu_passes_measured_support_load_without_changing_cpu_contract():
-    class RecordingReferenceBackend(RecordingBackend):
-        def compute_control(self, state, reference, contacts, **parameters):
-            self.reference = reference
-            return super().compute_control(state, reference, contacts, **parameters)
 
     sample = replace(standing(), support_loads=np.array([1/3, 1., 1., 0.]))
-    gpu = RecordingReferenceBackend()
+    gpu = RecordingBackend()
     PyMpcForceSolver(backend='jax_mppi', solver_factory=lambda: gpu).solve(sample)
     np.testing.assert_allclose(gpu.reference['support_loads'][0], sample.support_loads)
     np.testing.assert_allclose(gpu.reference['support_loads'][1, 0], 2/3)
-    cpu = RecordingReferenceBackend()
+    cpu = RecordingBackend()
     PyMpcForceSolver(solver_factory=lambda: cpu).solve(sample)
     assert 'support_loads' not in cpu.reference
 
 
 def test_gpu_passes_support_force_floor_without_changing_cpu_contract():
-    class ReferenceBackend(RecordingBackend):
-        def compute_control(self, state, reference, contacts, **parameters):
-            self.reference = reference
-            return super().compute_control(state, reference, contacts, **parameters)
     sample = replace(standing(), support_force_floor_n=10.)
-    gpu = ReferenceBackend()
+    gpu = RecordingBackend()
     PyMpcForceSolver(backend='jax_mppi', solver_factory=lambda: gpu).solve(sample)
     assert gpu.reference['support_force_floor_n'] == 10.
-    cpu = ReferenceBackend()
+    cpu = RecordingBackend()
     PyMpcForceSolver(solver_factory=lambda: cpu).solve(sample)
     assert 'support_force_floor_n' not in cpu.reference
 
@@ -108,17 +101,13 @@ def test_bad_support_force_floor_is_rejected_before_gpu_dispatch(floor):
 
 
 def test_gpu_receives_search_reach_mask_without_promising_ground_force():
-    class ReferenceBackend(RecordingBackend):
-        def compute_control(self, state, reference, contacts, **parameters):
-            self.reference = reference
-            return super().compute_control(state, reference, contacts, **parameters)
     sample = replace(standing(), landing_search=np.array([0., 0., 1., 1.]))
     sample.contacts[2:] = 0.
-    gpu = ReferenceBackend()
+    gpu = RecordingBackend()
     force = PyMpcForceSolver(backend='jax_mppi', solver_factory=lambda: gpu).solve(sample)
     np.testing.assert_array_equal(gpu.reference['landing_search'], sample.landing_search)
     np.testing.assert_array_equal(force[2:], 0.)
-    cpu = ReferenceBackend()
+    cpu = RecordingBackend()
     PyMpcForceSolver(solver_factory=lambda: cpu).solve(sample)
     assert 'landing_search' not in cpu.reference
 
@@ -204,7 +193,7 @@ def test_sampling_budget_rejected_before_initializing_jax(field, value):
     args = dict(horizon=12, dt=.02, friction=.55, max_normal_force_n=180.,
                 samples=64, iterations=1, seed=42)
     args[field] = value
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=f"gpu_{field} must be an integer"):
         JaxMppiSolver(**args)
 
 
@@ -360,16 +349,12 @@ def test_support_extension_penalty_matches_urdf_limit_and_ignores_swing():
 
 
 def test_gpu_receives_com_relative_hip_geometry_without_changing_cpu_contract():
-    class GeometryBackend(RecordingBackend):
-        def compute_control(self, state, reference, contacts, **parameters):
-            self.reference = reference
-            return super().compute_control(state, reference, contacts, **parameters)
     hips = np.arange(12, dtype=float).reshape(4, 3)/100.
     sample = replace(standing(), hip_offsets_com_body=hips)
-    gpu = GeometryBackend()
+    gpu = RecordingBackend()
     PyMpcForceSolver(backend='jax_mppi', solver_factory=lambda: gpu).solve(sample)
     np.testing.assert_array_equal(gpu.reference['hip_offsets_com_body'], hips)
-    cpu = GeometryBackend()
+    cpu = RecordingBackend()
     PyMpcForceSolver(solver_factory=lambda: cpu).solve(sample)
     assert 'hip_offsets_com_body' not in cpu.reference
 
@@ -471,7 +456,7 @@ def test_acados_iteration_status_is_not_a_gpu_success():
         def compute_control(self, *args, **kwargs):
             return np.zeros(12), None, None, 2
     adapter = PyMpcForceSolver(backend='jax_mppi', solver_factory=FailedGpu)
-    with pytest.raises(RuntimeError, match='jax_mppi solve failed'):
+    with pytest.raises(RuntimeError, match='jax_mppi solve failed with status 2'):
         adapter.solve(standing())
 
 

@@ -52,6 +52,10 @@ def test_untrusted_or_unmeasured_state_does_not_change_pose(changes):
     before = state.estimate_q()
     endpoint.handle_envelope(client, replace(message, **changes))
     assert state.estimate_q() == before
+    assert not state.robot_mirror_active
+    # A rejected envelope cannot consume the valid sample's sequence.
+    endpoint.handle_envelope(client, message)
+    assert state.estimate_q().roll_rad == .2
 
 
 def test_sequence_replay_old_boot_and_new_robot_boot():
@@ -107,6 +111,8 @@ def test_discovered_robot_blocks_sim_motion_before_first_telemetry_and_after_los
     client.node.discover = lambda **kwargs: []
     client.node.resolve = lambda identity: None
     endpoint.handle_envelope(client, replace(motion, seq=2))
+    assert len(replies) == 2
+    assert replies[-1]["reason"] == "robot_present_sim_is_presentation_only"
     assert replies[-1]["ok"] is False
     assert state.estimate_q() == before
 
@@ -182,4 +188,5 @@ def test_available_go2_pose_is_displayed_without_forwarding_velocity_or_torque()
     }))
     assert state.go2_base_pos() == (1.0, 2.0, 0.3)
     assert state.go2_base_rpy() == (0.0, 0.0, 0.4)
+    assert state.control_feedback()["torque_enabled"] is False
     assert state.go2_vel() == (0.0, 0.0, 0.0)

@@ -27,11 +27,14 @@ def test_capture_deadline_advances_when_rounding_places_it_just_after_now() -> N
     assert math.isclose(advanced, 1.0 / 3.0)
 
 
-def test_perf_logger_empty_path_reports_without_creating_a_file() -> None:
+def test_perf_logger_empty_path_reports_without_creating_a_file(capsys) -> None:
     logger = PerfLogger(enabled=True, interval_s=0.25, log_path="")
     try:
         assert logger._log_file is None
         assert logger._writer is None
+        logger._last_report_t -= 1
+        logger.report_if_due()
+        assert "[perf] loop_hz=" in capsys.readouterr().out
     finally:
         logger.close()
 
@@ -61,7 +64,6 @@ def test_perf_logger_writes_camera_substage_metrics(tmp_path) -> None:
     assert len(rows) == 1
     row = rows[0]
     assert float(row["process_cpu_pct"]) >= 0.0
-    assert float(row["camera_render_avg_ms"]) > 0.0
     assert math.isclose(float(row["camera_render_avg_ms"]), 2.0, rel_tol=0.05)
     assert float(row["camera_rgb_convert_avg_ms"]) > 0.0
     assert row["camera_depth_convert_avg_ms"] == "0.0"
@@ -76,7 +78,8 @@ def test_perf_logger_writes_camera_substage_metrics(tmp_path) -> None:
     assert float(row["sim_realtime_factor"]) > 0.0
 
 
-def test_perf_logger_includes_pympc_solver_events_in_canonical_metrics(tmp_path) -> None:
+def test_perf_logger_includes_pympc_solver_events_in_canonical_metrics(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(time, "perf_counter", lambda: 100.0)
     path = tmp_path / "perf.csv"
     logger = PerfLogger(enabled=True, interval_s=0.25, log_path=str(path))
     try:

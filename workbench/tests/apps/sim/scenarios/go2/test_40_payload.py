@@ -1,34 +1,10 @@
 from __future__ import annotations
 
 import unittest
-import sys
-import types
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
-
-try:
-    import scipy.spatial.transform  # noqa: F401
-except ModuleNotFoundError:
-    scipy_mod = types.ModuleType("scipy")
-    spatial_mod = types.ModuleType("scipy.spatial")
-    transform_mod = types.ModuleType("scipy.spatial.transform")
-
-    class _IdentityRotation:
-        @classmethod
-        def from_quat(cls, _quat):
-            return cls()
-
-        def as_matrix(self):
-            return np.eye(3, dtype=float)
-
-    transform_mod.Rotation = _IdentityRotation
-    spatial_mod.transform = transform_mod
-    scipy_mod.spatial = spatial_mod
-    sys.modules["scipy"] = scipy_mod
-    sys.modules["scipy.spatial"] = spatial_mod
-    sys.modules["scipy.spatial.transform"] = transform_mod
 
 from elesim_sim.robot.go2.mpc.payload_model import ArmPayloadCompensator
 from scipy.spatial.transform import Rotation
@@ -206,6 +182,30 @@ class PayloadModelTests(unittest.TestCase):
         payload.reset()
         entity.states[11][0][0] += .5
         np.testing.assert_array_equal(payload.measure(dt=.02).vel_world, np.zeros(3))
+
+    def test_deferred_payload_uses_immediately_preceding_pose_for_stale_velocity(self):
+        link = _FakeLink('plate', 2., [0., 0., .2], inertial_pos=[.02, 0., 0.])
+        link.idx_local = 0
+        entity = _FakeEntity([link])
+        full = ArmPayloadCompensator(entity)
+        gated = ArmPayloadCompensator(entity)
+        for tick in range(6):
+            snapshot = SimpleNamespace(
+                entity=entity, pos=np.array([[.001*tick**2, 0., .2]]),
+                quat=Rotation.from_euler('z', [.1*tick]).as_quat()[:, [3, 0, 1, 2]],
+                vel=np.zeros((1, 3)), ang=np.zeros((1, 3)),
+            )
+            expected = full.measure(dt=.01, snapshot=snapshot)
+            if tick in (1, 2, 4):
+                gated.observe_without_dynamics(dt=.01, snapshot=snapshot)
+            else:
+                actual = gated.measure(dt=.01, snapshot=snapshot, include_inertia=tick == 5)
+                np.testing.assert_array_equal(actual.com_world, expected.com_world)
+                np.testing.assert_array_equal(actual.vel_world, expected.vel_world)
+                if tick == 5:
+                    np.testing.assert_array_equal(actual.inertia_world, expected.inertia_world)
+                else:
+                    self.assertIsNone(actual.inertia_world)
 
     def test_bulk_payload_rejects_invalid_array_instead_of_using_scalar_fallback(self):
         entity = _BulkEntity([_FakeLink('plate', 2., [0., 0., .2])])

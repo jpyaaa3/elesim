@@ -23,8 +23,12 @@ def test_uses_simulation_time_not_network_poll_rate():
     assert s.estimate_q().linear_m==pytest.approx(-.1198)
 
 
-@pytest.mark.parametrize('failure',['heartbeat','lease','torque','dt','start'])
-def test_interruptions_hold_and_never_resume_old_path(failure):
+@pytest.mark.parametrize('failure,reason', [
+    ('heartbeat', 'heartbeat_expired'), ('lease', 'lease_revoked'),
+    ('torque', 'torque_off'), ('dt', 'physics_dt_mismatch'),
+    ('start', 'start_not_measured_home'),
+])
+def test_interruptions_hold_and_never_resume_old_path(failure, reason):
     s,home,start,now=rig();s.apply_command(start)
     if failure=='heartbeat':now[0]=1.
     elif failure=='lease':s.revoke_control()
@@ -32,14 +36,20 @@ def test_interruptions_hold_and_never_resume_old_path(failure):
     elif failure=='start':home=SimQ(-.1,0.,0.,0.)
     s.advance_sim_time(10.,home,.02 if failure=='dt' else .01)
     assert s.timed_arm_status()['state']=='cancelled'
+    assert s.timed_arm_status()['reason'] == reason
+    held = s.estimate_q()
     s.advance_sim_time(20.,home,.01)
+    assert s.estimate_q() == held
+    assert s.timed_arm_status()['reason'] == reason
     assert s.timed_arm_status()['state']=='cancelled'
 
 
 def test_target_cannot_overwrite_running_timed_path_or_forge_heartbeat():
     s,home,start,now=rig();s.apply_command(start)
-    with pytest.raises(ValueError):s.apply_command(dict(command='target',q=[0,0,0,0]))
-    with pytest.raises(ValueError):s.apply_command(dict(command='target',timed_arm=dict(id='wrong',operation='keepalive')))
+    with pytest.raises(ValueError, match='timed arm owns motion'):
+        s.apply_command(dict(command='target', q=[0,0,0,0]))
+    with pytest.raises(ValueError, match='timed arm id mismatch'):
+        s.apply_command(dict(command='target', timed_arm=dict(id='wrong', operation='keepalive')))
     s.apply_command(dict(command='target',timed_arm=dict(id='test',operation='cancel')))
     assert s.timed_arm_status()['state']=='cancelled'
 
@@ -93,6 +103,8 @@ def test_invalid_physics_state_cannot_skip_to_a_finished_path(failure):
     s.advance_sim_time(stamp,measured,.01)
     assert s.timed_arm_status()['state']=='cancelled'
     assert s.timed_arm_status()['tick']==0
+    reason = 'simulation_clock_jump' if failure == 'clock_jump' else 'invalid_physics_feedback'
+    assert s.timed_arm_status()['reason'] == reason
 
 
 def test_evaluation_counts_each_physics_tick_once_and_resets_for_a_new_execution():
@@ -124,6 +136,13 @@ def test_evaluation_counts_each_physics_tick_once_and_resets_for_a_new_execution
     assert report['tick']==0 and report['hold_s']==pytest.approx(.01)
     assert not report['success']
     assert not s.manipulation_evaluation_due()
+    # Publishing between advance_sim_time and the corresponding contact sample
+    # must not combine a new executing tick with an earlier physical result.
+    s.advance_sim_time(1.01, SimQ(*actual), .01)
+    assert s.timed_arm_status()['state'] == 'executing'
+    assert s.timed_arm_status()['tick'] == 1
+    timed, evaluated = s.timed_feedback()
+    assert timed['tick'] == evaluated['tick'] == 0
     s.apply_command(dict(command='target',timed_arm=dict(id='test',operation='cancel')))
     s.seed_estimate_q(home);s.apply_command(start)
     assert s.manipulation_evaluation_status()=={}
@@ -135,8 +154,16 @@ def test_evaluation_counts_each_physics_tick_once_and_resets_for_a_new_execution
 def test_structural_contract_bounded_and_finite():
     _,_,start,_=rig();raw=start['timed_arm'];validate(raw)
     raw['q'][0][0]=float('nan')
-    with pytest.raises(ValueError):validate(raw)
-    with pytest.raises(ValueError):validate(dict(id='a',operation='start',dt_s=.01,q=[[0,0,0,0]]*2402))
+    with pytest.raises(ValueError, match='invalid timed arm number'):
+        validate(raw)
+
+
+@pytest.mark.parametrize("count,dt", [(2402, .005), (2401, .011)])
+def test_structural_sample_and_duration_caps_are_independent(count, dt):
+    path = dict(id='a', operation='start', dt_s=.01, q=[[0, 0, 0, 0]]*2401)
+    validate(path)  # Exactly 2401 points spanning 24 seconds.
+    with pytest.raises(ValueError, match='invalid timed arm size / duration'):
+        validate(dict(path, dt_s=dt, q=[[0, 0, 0, 0]]*count))
 
 
 def test_timed_path_refuses_nonphysical_sim_and_profile_change_cancels():
@@ -273,7 +300,8 @@ def test_timed_velocity_tracks_all_axes_brakes_on_block_and_tapers_at_end():
 
 @pytest.mark.parametrize("mode", ["ideal", "position"])
 @pytest.mark.parametrize("problem", ["none", "floor_contact", "joint_spread"])
-def test_home_checks_physical_safety_without_sampling_grasp_geometry(problem, mode):
+@pytest.mark.parametrize("combined", [False, True])
+def test_home_checks_physical_safety_without_sampling_grasp_geometry(problem, mode, combined, monkeypatch):
     from types import SimpleNamespace as NS
     import numpy as np
 
@@ -296,7 +324,20 @@ def test_home_checks_physical_safety_without_sampling_grasp_geometry(problem, mo
     start["timed_arm"]["operation"] = "start_home"
     state.apply_command(start)
     state.advance_sim_time(0., home, .01)
-    state.sample_manipulation_evaluation(robot, target, [home.linear_m, 0., -.58, .59], .01, measured)
+    actual = SimQ(home.linear_m, 0., -.58, .59)
+    if combined:
+        from unittest.mock import Mock
+        from elesim_sim.simulation.genesis.solved_contacts import SolvedFrameReader
+        reader = Mock()
+        reader.read_with_joints.return_value = (np.array(list(measured.values())), ((), (raw, {})))
+        monkeypatch.setattr(SolvedFrameReader, 'create', Mock(return_value=reader))
+        mover = NS(entity=robot, joint_names=joint_names, dofs_idx_local=list(range(12)),
+                   four_dof_q=lambda values: actual)
+        state.sample_manipulation_evaluation(robot, target, None, .01, mover=mover)
+        reader.read_with_joints.assert_called_once()
+        reader.read.assert_not_called()
+    else:
+        state.sample_manipulation_evaluation(robot, target, [home.linear_m, 0., -.58, .59], .01, measured)
     result = state.manipulation_evaluation_status()
     assert result["physical_fault"] == (problem != "none")
     assert result["joint_bounds_fault"] == (problem == "joint_spread")
@@ -335,3 +376,64 @@ def test_only_admitted_hug_enters_servo_once(op, offset, calls):
     for t in (0., .01):
         state.advance_sim_time(t, measured, .01, begin_hug=lambda: entered.append(True))
     assert len(entered) == calls
+
+
+@pytest.mark.parametrize('outcome', ['ok', 'collision', 'read_failure'])
+def test_home_completion_waits_for_final_physics_sample(monkeypatch, outcome):
+    from elesim_sim.simulation.hold_evaluation import HoldEvaluation
+    state, home, start, _ = rig()
+    start['timed_arm']['operation'] = 'start_home'
+    state.apply_command(start)
+    for i in range(3):
+        state.advance_sim_time(.01*i, state.estimate_q(), .01)
+    assert state.timed_feedback()[0]['state'] == 'executing'
+    with pytest.raises(ValueError, match='timed arm owns motion'):
+        state.apply_target(dict(command='target', go2_vel=[.01, 0., 0.]))
+
+    def terminal_sample(self, *_):
+        if outcome == 'read_failure':
+            raise RuntimeError('contact read failed')
+        return dict(forbidden=outcome == 'collision', physical_fault=outcome == 'collision')
+
+    monkeypatch.setattr(HoldEvaluation, 'sample_home', terminal_sample)
+    state.sample_manipulation_evaluation(None, object(), [-.1198, 0., -.59, .59], .01)
+    final = state.timed_feedback()[0]
+    if outcome == 'ok':
+        assert final['state'] == 'completed'
+    else:
+        assert final['state'] == 'cancelled'
+        assert final['reason'] == ('physical_contact_fault' if outcome == 'collision' else 'physical_evaluation_failed')
+
+
+def test_home_checks_contacts_on_a_new_physics_step_even_at_same_waypoint(monkeypatch):
+    from elesim_sim.simulation.hold_evaluation import HoldEvaluation
+    state, home, start, _ = rig()
+    start['timed_arm']['operation'] = 'start_home'
+    state.apply_command(start)
+    state.advance_sim_time(0., home, .01)
+    monkeypatch.setattr(HoldEvaluation, 'sample_home', lambda *args: {})
+    state.sample_manipulation_evaluation(None, object(), [-.12, 0., -.59, .59], .01)
+    assert not state.manipulation_evaluation_due()
+    state.advance_sim_time(.01, SimQ(-.1209, 0., -.59, .59), .01)
+    assert state.timed_arm_status()['tick'] == 0
+    assert state.manipulation_evaluation_due()
+
+
+@pytest.mark.parametrize('mode', ['ideal', 'position'])
+def test_failed_combined_read_stops_home_at_same_boundary(mode, monkeypatch):
+    from unittest.mock import Mock
+    from elesim_sim.simulation.hold_evaluation import HoldEvaluation
+
+    state, home, start, _ = rig()
+    state.set_physics_profile(dict(arm_control_mode=mode))
+    start["timed_arm"]["operation"] = "start_home"
+    state.apply_command(start)
+    state.advance_sim_time(0., home, .01)
+    measured = SimQ(-.11, .08, -.55, .55)
+    mover = Mock()
+    mover.measured_4dof_q.return_value = measured
+    monkeypatch.setattr(HoldEvaluation, 'measure_arm', Mock(side_effect=RuntimeError('read failed')))
+    state.sample_manipulation_evaluation(mover.entity, object(), None, .01, mover=mover)
+    assert state.timed_arm_status()['reason'] == 'physical_evaluation_failed'
+    assert state.estimate_q() == (home if mode == 'ideal' else measured)
+    assert mover.measured_4dof_q.call_count == int(mode == 'position')

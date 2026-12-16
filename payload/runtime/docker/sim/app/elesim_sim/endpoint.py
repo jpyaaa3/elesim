@@ -37,6 +37,7 @@ from elesim_protocol import (
 )
 
 from .control_state import SimulationStateSource
+from .dds_process import SimDdsNode, SimDdsUnavailable
 from elesim_protocol.payloads import LINEAR_VELOCITY_CAPABILITY
 from elesim_protocol.tracing import current_trace_context, message_span
 from .simulation.operator_control import (
@@ -224,12 +225,22 @@ class SimEndpoint:
             self._close_webrtc_session_async(session_id)
 
     def publish_telemetry(self, payload: Mapping[str, Any]) -> None:
+        packet = dict(payload)
+        packet['timed_arm'], packet['manipulation_evaluation'] = self.state.timed_feedback()
         with self._telemetry_lock:
-            self._telemetry.update(dict(payload))
+            if 'sim_step_count' in packet:
+                self._telemetry = packet
+            else:
+                self._telemetry.update(packet)
             self._telemetry_dirty = True
             self._telemetry_revision += 1
 
     def publish_simulation_status(self, status: SimulationStatusPayload) -> None:
+        # This callback already runs on the physics thread, including while
+        # paused. Unwind the runtime if its control boot has died, so camera
+        # workers cannot keep publishing indefinitely under the old identity.
+        if self.thread is not None and not self.ready.is_set():
+            raise SimDdsUnavailable("Sim DDS endpoint is no longer running")
         if not isinstance(status, SimulationStatusPayload):
             raise TypeError("simulation status publisher requires SimulationStatusPayload")
         with self._status_lock:
@@ -248,8 +259,6 @@ class SimEndpoint:
             pilot_id = self.pilot_id
             lease_id = self.active_lease
         payload.update(self.state.control_feedback())
-        payload['timed_arm'] = self.state.timed_arm_status()
-        payload['manipulation_evaluation'] = self.state.manipulation_evaluation_status()
         payload['physics_profile'] = self.state.physics_profile_status()
         if not self._send_best_effort(
             client,
@@ -895,6 +904,8 @@ class SimEndpoint:
             "trace_context_provider": current_trace_context,
             "turn_credential_provider": self.turn_credential_provider,
         }
+        if self.endpoint_factory is PeerClient:
+            endpoint_kwargs["node_factory"] = SimDdsNode
         if self.simulation_session_ready_provider is not None:
             endpoint_kwargs["simulation_session_ready_provider"] = (
                 self.simulation_session_ready_provider
@@ -941,12 +952,23 @@ class SimEndpoint:
                         reason=str(exc),
                     )
                     self.stop_event.wait(0.1)
+        except SimDdsUnavailable as exc:
+            self._diagnostic("transport", dedupe="lost", state="stopped", reason=str(exc))
         finally:
+            self.ready.clear()
             self.revoke_lease()
             self.revoke_simulation_session()
-            client.close()
-            if self._webrtc_executor is not None:
-                self._webrtc_executor.shutdown(wait=False, cancel_futures=True)
+            try:
+                client.close()
+            except SimDdsUnavailable:
+                # A lost writer cannot deliver PeerClient's final notices.
+                # Existing authority has already been revoked locally.
+                pass
+            finally:
+                if isinstance(client.node, SimDdsNode):
+                    client.node.close()
+                if self._webrtc_executor is not None:
+                    self._webrtc_executor.shutdown(wait=False, cancel_futures=True)
 
 
 __all__ = ["SimEndpoint"]

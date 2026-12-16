@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import time
 from typing import Any, Callable, Mapping, Optional
 
@@ -13,6 +14,17 @@ from elesim_protocol import SimQ
 class RuntimeTelemetry:
     def __init__(self, publish: Callable[[Mapping[str, Any]], None]) -> None:
         self.publish = publish
+        self._stamp = None
+
+    @contextmanager
+    def frame(self):
+        """Commit only after all measurements from this physics step succeed."""
+        packet = {}
+        sample = RuntimeTelemetry(packet.update)
+        sample._stamp = (time.time(), time.monotonic())
+        yield sample
+        if packet:
+            self.publish(packet)
 
     def send_actual_tip(
         self,
@@ -39,8 +51,8 @@ class RuntimeTelemetry:
                 float(arm_q.theta2_rad),
             ]
             payload["q_source"] = "simulated"
-            payload["measurement_time_s"] = float(time.time())
-            payload["measurement_monotonic_s"] = float(time.monotonic())
+            payload["measurement_time_s"], payload["measurement_monotonic_s"] = (
+                self._stamp or (time.time(), time.monotonic()))
         if actual_tip_xyz is not None:
             payload["actual_tip"] = self._vec3(actual_tip_xyz)
         if actual_tip_dir is not None:
@@ -73,6 +85,7 @@ class RuntimeTelemetry:
         sim_realtime_factor: Optional[float] = None,
         sim_step_count: Optional[int] = None,
         home_gait=None,
+        snapshot=None,
         go2_controller_fault: str = '',
         go2_locomotion_stage: str = 'unknown',
     ) -> tuple[np.ndarray, np.ndarray]:
@@ -83,15 +96,18 @@ class RuntimeTelemetry:
             to_numpy_1d,
         )
 
-        base = go2_entity.get_link("base")
-        fields = (base.get_pos(), base.get_quat(), base.get_vel(), base.get_ang())
-        lengths = (3, 4, 3, 3)
-        if all(getattr(field, "is_cuda", False) for field in fields):
-            from torch import cat
-            packed = cat([field.reshape(-1)[:n] for field, n in zip(fields, lengths)])
-            position, quat_wxyz, linear, angular = np.split(to_numpy_1d(packed), [3, 7, 10])
+        if snapshot is not None:
+            position, quat_wxyz, linear, angular = snapshot.base_fields(go2_entity)
         else:
-            position, quat_wxyz, linear, angular = (to_numpy_1d(field)[:n] for field, n in zip(fields, lengths))
+            base = go2_entity.get_link("base")
+            fields = (base.get_pos(), base.get_quat(), base.get_vel(), base.get_ang())
+            lengths = (3, 4, 3, 3)
+            if all(getattr(field, "is_cuda", False) for field in fields):
+                from torch import cat
+                packed = cat([field.reshape(-1)[:n] for field, n in zip(fields, lengths)])
+                position, quat_wxyz, linear, angular = np.split(to_numpy_1d(packed), [3, 7, 10])
+            else:
+                position, quat_wxyz, linear, angular = (to_numpy_1d(field)[:n] for field, n in zip(fields, lengths))
         quaternion = quat_wxyz_to_xyzw(quat_wxyz)
         rotation = Rotation.from_quat(quaternion)
         rpy = rotation.as_euler("xyz", degrees=False)
@@ -101,10 +117,12 @@ class RuntimeTelemetry:
             "go2_base_rpy": self._vec3(rpy),
             "go2_base_lin_vel_body": self._vec3(linear_body),
             "go2_base_ang_vel": self._vec3(angular_body),
-            "go2_base_timestamp_s": float(time.time()),
+            "go2_base_timestamp_s": self._stamp[0] if self._stamp else time.time(),
             "go2_controller_fault": str(go2_controller_fault)[:512],
             "go2_locomotion_stage": go2_locomotion_stage,
         }
+        if sim_time_s is not None:
+            payload["go2_base_sim_time_s"] = float(sim_time_s)
         if home_gait is not None:
             payload['home_gait_status'] = dict(phase=home_gait.phase, outputs=home_gait.tick,
                 segment=home_gait.entry_segment or '', reason=home_gait.reason)

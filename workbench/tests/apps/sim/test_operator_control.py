@@ -41,7 +41,8 @@ def test_revoked_session_invalidates_commands_already_in_the_mailbox():
     mailbox = SimulationOperatorMailbox()
     mailbox.set_session('ui-a', 'session-a')
     item = command('load_scene', {'manifest': 'scene.json'})
-    mailbox.enqueue(item)
+    assert mailbox.owns(item) and mailbox.is_current(item)
+    assert mailbox.enqueue(item)
     mailbox.set_session('ui-b', 'session-b')
     queued = mailbox.drain()[0]
     assert not mailbox.owns(queued) and not mailbox.is_current(queued)
@@ -177,5 +178,5 @@ def test_mock_object_commands_and_status_use_genesis_thread_callbacks() -> None:
         {"asset_id": "demo_box", "position": [0.5, 0.0, 0.4], "euler_deg": [0.0, 0.0, 0.0]},
     )
     assert controller.apply(spawn) == (True, "mock object updated")
-    assert applied[0][0] == "spawn_mock_object"
+    assert applied == [("spawn_mock_object", spawn.arguments)]
     assert controller.status(sim_time_s=0.0).mock_object.available_assets == ("demo_box",)

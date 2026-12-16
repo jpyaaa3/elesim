@@ -18,6 +18,9 @@ from elesim_sim.robot.go2.pympc_controller import (
     touchdown_offsets_body,
 )
 from elesim_sim.robot.go2.pympc_solver import PyMpcForceSolver, PyMpcInput
+from workbench.tests.apps.sim.scenarios.go2.torque_support import (
+    _init_contact_state, _init_torque_controller, _torque_config, sample,
+)
 
 
 @pytest.mark.parametrize('sim_dt,backend,expected', [
@@ -33,7 +36,7 @@ def test_gpu_force_refresh_matches_prediction_stage_and_preserves_cpu_cadence(si
 @pytest.mark.parametrize('sim_dt,prediction_dt', [(0., .02), (.02, float('nan'))])
 def test_force_refresh_rejects_invalid_intervals(sim_dt, prediction_dt):
     from elesim_sim.robot.go2.pympc_controller import solver_update_stride
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="intervals must be finite and positive"):
         solver_update_stride(sim_dt, prediction_dt, backend='jax_mppi')
 
 
@@ -157,98 +160,6 @@ class FakeSolver:
         return self.force, np.zeros((4, 3)), np.zeros(24), self.status
 
 
-def sample() -> PyMpcInput:
-    feet = np.array([[0.2, 0.1, 0.02], [0.2, -0.1, 0.02],
-                     [-0.2, 0.1, 0.02], [-0.2, -0.1, 0.02]])
-    return PyMpcInput(
-        com_position=np.array([1.0, 2.0, 0.3]),
-        com_velocity=np.array([0.1, 0.2, 0.0]),
-        rpy=np.array([0.01, 0.02, 0.03]),
-        angular_velocity_body=np.array([0.0, 0.0, 0.1]),
-        feet_world=feet,
-        desired_com_position=np.array([1.1, 2.1, 0.3]),
-        desired_com_velocity=np.array([0.2, 0.1, 0.0]),
-        desired_rpy=np.array([0.0, 0.0, 0.04]),
-        desired_angular_velocity_body=np.array([0.0, 0.0, 0.1]),
-        footholds_world=feet.copy(),
-        contacts=np.array([[1, 0, 1], [0, 1, 0], [0, 1, 0], [1, 0, 1]]),
-        mass_kg=18.0,
-        inertia_body=np.diag([0.2, 0.5, 0.5]),
-    )
-
-
-def _torque_config(**overrides):
-    values = dict(
-        gait_hz=2.5,
-        gait_duty=0.6,
-        force_filter_alpha=1.0,
-        optimization_friction=0.55,
-        fz_max_n=180.0,
-        torque_warmup_s=0.0,
-        torque_ramp_s=0.001,
-        aux_kp=0.0,
-        aux_kv=0.0,
-        tau_filter_alpha=1.0,
-        joint_damping=.1,
-        leg_kv_damping=1.,
-    )
-    values.update(overrides)
-    return SimpleNamespace(**values)
-
-
-def _init_contact_state(controller, elapsed_s=0.0):
-    controller._braking_supported_since = None
-    controller._joint_gravity = np.zeros(12)
-    controller._base_velocity_world = np.zeros(3)
-    controller._contact_gait = ContactGatedGait()
-    controller._contact_gait.prime([50.] * 4, dt=.04)
-    controller._contact_gait.time = elapsed_s
-    controller._contact_gait.phase_rate = 1.0
-    controller._was_searching = np.zeros(4, dtype=bool)
-    controller._search_targets = np.zeros((4, 3))
-    controller._search_min_z = np.zeros(4)
-    controller._touchdown_depths = np.full(4, .008)
-    controller._normal_contact_forces = lambda: np.full(4, 50.)
-    controller._reachable_target = lambda _leg, target, **_kwargs: target.copy()
-
-
-def _init_torque_controller(controller, *, elapsed_s=1.0, config=None):
-    _init_contact_state(controller, elapsed_s)
-    controller._metrics = None
-    controller._contact_diagnostics = None
-    controller._step_i = 0
-    controller._solve_stride = 2
-    controller._solver = SimpleNamespace(
-        solve=lambda _sample: np.tile([0.0, 0.0, 50.0], (4, 1)), backend='jax_mppi', dt=.02,
-    )
-    controller._timing_sink = None
-    controller._settling = False
-    controller._config = config or _torque_config()
-    phase = (elapsed_s * controller._config.gait_hz + np.array([0., .5, .5, 0.])) % 1.
-    controller._contact_gait.swing_progress = np.clip(
-        (phase - controller._config.gait_duty) / (1. - controller._config.gait_duty), 0., 1.)
-    controller._contact_gait._swinging[:] = True
-    controller._sim_time = elapsed_s
-    controller._walk_started_s = 0.0
-    controller._last_contacts = np.ones(4)
-    controller._force_requested = np.zeros((4, 3))
-    controller._forces = np.zeros((4, 3))
-    controller._tau_filt = np.zeros(12)
-    controller._tau_limited = np.zeros(12)
-    controller._tau_raw = np.zeros(12)
-    controller._swing_starts = np.zeros((4, 3))
-    controller._touchdowns = np.zeros((4, 3))
-    controller._cmd = Go2Command(vx=.8)
-    controller._tau_lim = np.full(12, 100.0)
-    controller._swing_velocity_limits = np.full(12, 30.)
-    controller._kin = SimpleNamespace(ready_q=np.ones(12))
-    controller._leg_dof_idxs = list(range(12))
-    controller._entity = SimpleNamespace(
-        get_dofs_position=lambda **_kwargs: np.zeros(12),
-        set_dofs_damping=lambda *_args, **_kwargs: None,
-    )
-
-
 def test_diagonal_contact_sequence() -> None:
     schedule = contact_schedule(0.0, gait_hz=2.5, duty=0.5, dt=0.1, horizon=4)
     assert schedule.shape == (4, 4)
@@ -291,9 +202,7 @@ def test_solver_passes_world_state_and_dynamic_payload_then_masks_swing() -> Non
     np.testing.assert_array_equal(kwargs["inertia"], np.diag([0.2, 0.5, 0.5]).reshape(9))
     assert kwargs["mass"] == 18.0
     np.testing.assert_array_equal(contacts, sample().contacts)
-    np.testing.assert_array_equal(force[0], [30, -30, 100])
-    np.testing.assert_array_equal(force[1], [0, 0, 0])
-    np.testing.assert_array_equal(force[2], [0, 0, 0])
+    np.testing.assert_array_equal(force, [[30, -30, 100], [0, 0, 0], [0, 0, 0], [30, -30, 100]])
 
 
 def test_solver_uses_bounded_finite_force_when_iteration_limit_is_reached(capsys) -> None:
@@ -306,9 +215,7 @@ def test_solver_uses_bounded_finite_force_when_iteration_limit_is_reached(capsys
     force = adapter.solve(sample())
     adapter.solve(sample())
 
-    np.testing.assert_array_equal(force[0], [30, -30, 100])
-    np.testing.assert_array_equal(force[1], [0, 0, 0])
-    np.testing.assert_array_equal(force[2], [0, 0, 0])
+    np.testing.assert_array_equal(force, [[30, -30, 100], [0, 0, 0], [0, 0, 0], [30, -30, 100]])
     assert np.all(np.isfinite(force))
     assert capsys.readouterr().out.count("using the finite, bounded force iterate") == 1
 
@@ -324,25 +231,43 @@ def test_force_solver_reset_clears_backend_warm_start_and_warning_state() -> Non
     assert not adapter._maxiter_warning_logged
 
 
-@pytest.mark.parametrize("force,status", [([1, 2, 3] * 4, 4), ([float("nan"), 0, 1] * 4, 0)])
-def test_solver_failure_is_not_reused_as_valid_force(force, status) -> None:
-    adapter = PyMpcForceSolver(horizon=3, solver_factory=lambda: FakeSolver(force, status))
-    with pytest.raises((RuntimeError, ValueError)):
+def test_acados_failure_rejects_finite_force_even_after_success():
+    fake = FakeSolver()
+    adapter = PyMpcForceSolver(horizon=3, solver_factory=lambda: fake)
+    assert adapter.solve(sample())[0, 2] == 90
+    fake.status = 4
+    fake.force = np.array([1, 2, 3] * 4)
+    with pytest.raises(RuntimeError, match="acados solve failed with status 4"):
+        adapter.solve(sample())
+
+
+@pytest.mark.parametrize("status,index", [
+    pytest.param(0, 0, id="success-stance"),
+    pytest.param(0, 3, id="success-swing"),
+    pytest.param(2, 3, id="iteration-limit-swing"),
+])
+def test_acados_nonfinite_force_is_rejected_before_swing_mask(status, index):
+    fake = FakeSolver(status=status)
+    fake.force[index] = np.nan  # Index 3 would be zeroed by the swing mask.
+    adapter = PyMpcForceSolver(horizon=3, solver_factory=lambda: fake)
+    with pytest.raises(ValueError, match="GRF must be finite"):
         adapter.solve(sample())
 
 
 def test_invalid_inertia_and_contact_are_rejected_before_solver() -> None:
-    adapter = PyMpcForceSolver(horizon=3, solver_factory=FakeSolver)
+    fake = FakeSolver()
+    adapter = PyMpcForceSolver(horizon=3, solver_factory=lambda: fake)
     valid = sample()
     with pytest.raises(ValueError, match="inertia"):
         adapter.solve(PyMpcInput(**{**vars(valid), "inertia_body": np.zeros((3, 3))}))
+    assert fake.received is None
     with pytest.raises(ValueError, match="binary"):
         adapter.solve(PyMpcInput(**{**vars(valid), "contacts": np.full((4, 3), 0.5)}))
+    assert fake.received is None
 
 
 def test_stance_ground_reaction_is_opposed_by_joint_torque() -> None:
     controller = PyMpcGenesisController.__new__(PyMpcGenesisController)
-    _init_contact_state(controller)
     _init_torque_controller(controller)
     controller._solver = SimpleNamespace(solve=lambda _sample: np.tile([0, 0, 50], (4, 1)), backend='jax_mppi')
     state = PyMpcInput(**{**vars(sample()), "contacts": np.ones((4, 3))})
@@ -354,27 +279,24 @@ def test_stance_ground_reaction_is_opposed_by_joint_torque() -> None:
 
 
 @pytest.mark.parametrize('mode', ['stance', 'swing', 'search'])
-def test_diagnostic_joint_gravity_does_not_change_actuation_after_gait_regression(mode):
+def test_dynamic_actuation_does_not_request_joint_gravity(mode):
+    from unittest.mock import Mock
+
     state = sample()
     state.contacts[:] = float(mode == 'stance')
-    def run(gravity):
-        c = PyMpcGenesisController.__new__(PyMpcGenesisController)
-        _init_torque_controller(c)
-        c._dt = .02
-        c._joint_gravity = gravity.copy()
-        c._touchdowns[:] = state.footholds_world
-        if mode == 'search':
-            c._contact_gait.search.fill(True)
-            c._last_contacts.fill(0.)
-            c._contact_gait.swing_progress.fill(1.)
-        tau = c._torques(state, state.feet_world, np.zeros((4, 3)),
-                         np.tile(np.eye(3), (4, 1, 1)), np.zeros(12))
-        return tau, c._forces
-    plain, plain_grf = run(np.zeros(12))
-    gravity = np.linspace(-1.2, 1.2, 12)
-    compensated, compensated_grf = run(gravity)
-    np.testing.assert_allclose(compensated-plain, np.zeros(12), atol=1e-10)
-    np.testing.assert_array_equal(compensated_grf, plain_grf)
+    c = PyMpcGenesisController.__new__(PyMpcGenesisController)
+    _init_torque_controller(c)
+    c._pin = Mock()
+    c._dt = .02
+    c._touchdowns[:] = state.footholds_world
+    if mode == 'search':
+        c._contact_gait.search.fill(True)
+        c._last_contacts.fill(0.)
+        c._contact_gait.swing_progress.fill(1.)
+    tau = c._torques(state, state.feet_world, np.zeros((4, 3)),
+                     np.tile(np.eye(3), (4, 1, 1)), np.zeros(12))
+    assert np.all(np.isfinite(tau))
+    c._pin.computeGeneralizedGravity.assert_not_called()
 
 
 @pytest.mark.parametrize('case,compensated', [
@@ -397,7 +319,12 @@ def test_gravity_feedforward_is_limited_to_quasistatic_four_foot_settling(case, 
         _init_torque_controller(c)
         c._dt = .01
         c._settling = case != 'walking'
-        c._joint_gravity = gravity.copy()
+        def compute_gravity(model, data, q):
+            assert compensated
+            return np.r_[np.zeros(6), gravity]
+        c._model = c._data = None
+        c._bridge = SimpleNamespace(last_q=np.zeros(19))
+        c._pin = SimpleNamespace(computeGeneralizedGravity=compute_gravity)
         if case == 'cpu_backend':
             c._solver.backend = 'acados'
         if case == 'loading':
@@ -411,7 +338,6 @@ def test_gravity_feedforward_is_limited_to_quasistatic_four_foot_settling(case, 
 
 def test_force_filter_reprojects_stance_and_zeros_swing_legs() -> None:
     controller = PyMpcGenesisController.__new__(PyMpcGenesisController)
-    _init_contact_state(controller)
     _init_torque_controller(
         controller,
         config=_torque_config(
@@ -447,7 +373,6 @@ def test_force_filter_reprojects_stance_and_zeros_swing_legs() -> None:
 
 def test_swing_uses_velocity_reference_without_stance_damping_or_old_torque():
     c = PyMpcGenesisController.__new__(PyMpcGenesisController)
-    _init_contact_state(c)
     _init_torque_controller(c, elapsed_s=.32, config=_torque_config(
         gait_hz=2.5, gait_duty=.6, aux_kv=100., tau_filter_alpha=.1,
     ))
@@ -471,7 +396,6 @@ def test_swing_uses_velocity_reference_without_stance_damping_or_old_torque():
 
 def test_torque_startup_ramp_fades_ready_pose_assist() -> None:
     controller = PyMpcGenesisController.__new__(PyMpcGenesisController)
-    _init_contact_state(controller)
     _init_torque_controller(
         controller,
         elapsed_s=0.11,
@@ -573,7 +497,19 @@ def test_landing_wait_keeps_search_reach_separate_from_ground_support(
     c._last_contacts, c._touchdowns = contacts[:, 0].copy(), np.zeros((4, 3))
     c._was_searching = np.zeros(4, dtype=bool)
     c._nominal_foot_offsets_body = np.array([NOMINAL_FOOT_OFFSET_BODY[leg] for leg in ALL_LEGS])
-    state, *_ = c._sample()
+    state, feet, foot_vel, jac, _ = c._sample()
+    ref = model.createData()
+    pin.forwardKinematics(model, ref, q, dq)
+    pin.updateFramePlacements(model, ref)
+    pin.computeJointJacobians(model, ref, q)
+    pin.centerOfMass(model, ref, q, dq)
+    for i, frame in enumerate(c._frames):
+        np.testing.assert_allclose(feet[i], ref.oMf[frame].translation, atol=1e-12)
+        np.testing.assert_allclose(foot_vel[i], pin.getFrameVelocity(
+            model, ref, frame, pin.LOCAL_WORLD_ALIGNED).linear, atol=1e-12)
+        np.testing.assert_allclose(jac[i], pin.getFrameJacobian(
+            model, ref, frame, pin.LOCAL_WORLD_ALIGNED)[:3, 6+3*i:9+3*i], atol=1e-12)
+    np.testing.assert_allclose(c._data.hg.linear/c._data.Ig.mass, ref.vcom[0], atol=1e-12)
     # GPU handover retains bounded existing progress; the CPU policy is
     # unchanged. Neither branch promises support from the searching feet.
     expected = np.zeros(3) if waiting and backend == 'acados' else expected
@@ -582,6 +518,23 @@ def test_landing_wait_keeps_search_reach_separate_from_ground_support(
     np.testing.assert_array_equal(state.landing_search, search)
     np.testing.assert_array_equal(state.contacts[search.astype(bool)], 0.)
     assert updates[-1]['support_handover'] is (backend == 'jax_mppi')
+
+    # Held force, unchanged contact, new leg pose: the Jacobian must still be
+    # current even though no consumer requests centroidal state.
+    c._contact_gait.update = lambda *args, **kwargs: contacts[:, :1]
+    q[8] += .1
+    pin.computeJointJacobians(model, ref, q)
+    expected_j = np.array([pin.getFrameJacobian(model, ref, frame, pin.LOCAL_WORLD_ALIGNED)
+                           [:3, 6+3*i:9+3*i] for i, frame in enumerate(c._frames)])
+    def unused_centroidal_call(*args):
+        pytest.fail("ordinary torque tick requested centroidal state")
+    monkeypatch.setattr(pin, 'ccrba', unused_centroidal_call)
+    monkeypatch.setattr(pin, 'centerOfMass', unused_centroidal_call)
+    held, _, _, current_j, _ = c._sample()
+    assert held.com_velocity is None
+    np.testing.assert_allclose(current_j, expected_j, atol=1e-12)
+    assert not np.allclose(current_j, jac)
+
 
 
 def test_payload_com_height_keeps_body_height_error_when_arm_raises_com() -> None:
@@ -676,6 +629,8 @@ def test_idle_clears_previous_gait_force_and_rearms_torque_mode(moving,monkeypat
     assert not controller._touchdowns.any()
     assert not controller._tau_filt.any()
     assert not controller._tau_hold.any()
+    assert not controller._tau_raw.any()
+    assert not controller._tau_limited.any()
     np.testing.assert_allclose(controller._standing_q, np.full(12, 1. / 80.))
     assert controller._last_contacts.all()
     assert np.max(np.abs(controlled_pose[0] - np.ones(12))) < 0.02
@@ -864,7 +819,7 @@ def test_startup_assist_tracks_the_prepared_pose_instead_of_shifting_feet_back()
     c._config=SimpleNamespace(torque_warmup_s=0.,torque_ramp_s=1.,aux_kp=2.,aux_kv=0.)
     c._walk_elapsed=lambda:.5;c._leg_dof_idxs=list(range(12))
     c._kin=SimpleNamespace(ready_q=np.ones(12));c._prepared_q=np.full(12,.5)
-    c._entity=SimpleNamespace(get_dofs_position=lambda **kw:np.full(12,.25))
+    c._bridge=SimpleNamespace(last_q=np.r_[np.zeros(7), np.full(12,.25)])
     np.testing.assert_allclose(c._aux_pd_torque(np.zeros(12)),.25)
 
 
@@ -873,7 +828,6 @@ def test_idle_to_motion_interpolates_stand_pose_before_ready_hold(monkeypatch) -
     monkeypatch.setattr(PyMpcGenesisController,'_in_place_pose',lambda self,nominal:nominal.copy())
     controller = PyMpcGenesisController.__new__(PyMpcGenesisController)
     _init_contact_state(controller)
-    controller._metrics = None
     controller._contact_diagnostics = None
     controller._metrics = None
     controller._dt = 0.1
@@ -961,7 +915,7 @@ def test_idle_to_motion_interpolates_stand_pose_before_ready_hold(monkeypatch) -
     controller._torques = lambda *_args: np.zeros(12)
     controller._entity.control_dofs_force = lambda *_args, **_kwargs: None
     controller.step()
-    assert observed_command_scale[0] == pytest.approx(smoothstep_quintic(0.25))
+    assert observed_command_scale == pytest.approx([0.103515625])  # Quintic at 1/4 ramp.
 
 
 def test_pympc_uses_a_smooth_startup_command_ramp() -> None:
@@ -982,10 +936,9 @@ def test_pympc_records_contact_forces_and_preclip_torque():
 
     controller = PyMpcGenesisController.__new__(PyMpcGenesisController)
     _init_contact_state(controller)
-    controller._metrics = None
-    controller._contact_diagnostics = None
     controller._metrics = Mock()
     controller._contact_diagnostics = Mock(cadence_steps=5)
+    controller._solver = SimpleNamespace(backend="acados")
     controller._step_i = 5
     controller._dt = 0.02
     controller._sim_time = 1.2
@@ -1000,7 +953,7 @@ def test_pympc_records_contact_forces_and_preclip_torque():
     assert list(request["stance"].values()) == [True, False, False, True]
     assert request["elapsed_s"] == pytest.approx(0.1)
     recorded = controller._metrics.sample_contact.call_args.kwargs
-    np.testing.assert_array_equal(recorded["raw_grf"], controller._force_requested)
+    np.testing.assert_array_equal(recorded["raw_grf"], np.full((4, 3), 7.0))
     np.testing.assert_array_equal(recorded["tau_raw"], np.full(12, 30.0))
     np.testing.assert_array_equal(recorded["tau_limited"], np.full(12, 25.0))
     np.testing.assert_array_equal(recorded["tau_applied"], np.full(12, 20.0))
@@ -1038,7 +991,6 @@ def test_pympc_emits_walking_rows_in_stand_and_torque_modes():
 def test_contact_transition_forces_solve_between_regular_ticks():
     from unittest.mock import Mock
     c = PyMpcGenesisController.__new__(PyMpcGenesisController)
-    _init_contact_state(c)
     _init_torque_controller(c, elapsed_s=1.0)
     c._step_i = 1
     c._solve_stride = 2
@@ -1066,7 +1018,9 @@ def test_gait_starts_at_same_support_phase_independent_of_uptime():
         c._contact_gait.time = 0.0
 
 
-def test_solver_failure_returns_to_stand_without_pose_step():
+@pytest.mark.parametrize('contact_fault', [False, True])
+def test_fault_pose_transition_preserves_unstable_support(contact_fault):
+    from elesim_sim.robot.go2.pympc_controller import TouchdownTimeout
     from unittest.mock import Mock
     c = PyMpcGenesisController.__new__(PyMpcGenesisController)
     _init_contact_state(c)
@@ -1077,7 +1031,9 @@ def test_solver_failure_returns_to_stand_without_pose_step():
     c._faulted = False
     c._command_shaper = Go2CommandShaper()
     c._command_shaper.set_target(Go2Command(vx=0.35))
-    c._config = SimpleNamespace(command_idle_threshold=0.01, gait_hz=2.5, gait_duty=0.6)
+    c._config = SimpleNamespace(command_idle_threshold=0.01, gait_hz=2.5, gait_duty=0.6, stand_kp=100.)
+    c._foot_lower = np.full((4, 3), -2.)
+    c._foot_upper = np.full((4, 3), 2.)
     c._pose_stage = "walk"
     c._torque_mode_active = True
     c._pose_transition = JointPoseTransition(0.4)
@@ -1092,15 +1048,18 @@ def test_solver_failure_returns_to_stand_without_pose_step():
     c._entity = SimpleNamespace(get_dofs_position=lambda **kw: np.ones(12),
                                 control_dofs_position=Mock())
     c._set_stand_actuation = Mock()
-    c._sample = Mock(side_effect=RuntimeError("solver failure"))
+    c._contact_gait.observed_normal[:] = [0., 50., 0., 50.]
+    error = TouchdownTimeout("touchdown timeout") if contact_fault else RuntimeError("solver failure")
+    c._sample = Mock(side_effect=error)
     c._step()
     first = c._entity.control_dofs_position.call_args.args[0]
     assert np.all(first > 0.99)
     assert c._faulted
-    assert c.fault_reason == 'solver failure'
+    assert c.fault_reason == str(error)
     for _ in range(25):
         c._step()
-    np.testing.assert_allclose(c._entity.control_dofs_position.call_args.args[0], np.zeros(12))
+    expected = np.repeat([1., 1.01, 1., 1.01], 3) if contact_fault else np.zeros(12)
+    np.testing.assert_allclose(c._entity.control_dofs_position.call_args.args[0], expected)
     c._sample.assert_called_once()
 
 
@@ -1141,6 +1100,9 @@ def test_controller_reset_preempts_command_and_resets_solver_and_bridge():
     assert not np.any(controller._force_requested)
     assert not np.any(controller._forces)
     assert not np.any(controller._tau_hold)
+    assert not np.any(controller._tau_raw)
+    assert not np.any(controller._tau_limited)
+    assert not np.any(controller._tau_filt)
     assert not np.any(controller._swing_starts)
     assert not np.any(controller._touchdowns)
     assert not np.any(controller._touchdown_depths)
@@ -1161,8 +1123,9 @@ def test_force_mode_damping_is_passive_and_restored_for_position_control():
                                  (controller._set_stand_actuation, .1),
                                  (controller._set_torque_actuation, 3.1),
                                  (controller._set_ready_actuation, .1)]:
+        controller._entity.set_dofs_damping.reset_mock()
         transition()
-        assert controller._entity.set_dofs_damping.call_args is not None
+        controller._entity.set_dofs_damping.assert_called_once()
         args, kwargs = controller._entity.set_dofs_damping.call_args
         np.testing.assert_allclose(args[0], np.full(12, expected))
         assert kwargs['dofs_idx_local'] == controller._leg_dof_idxs
@@ -1337,3 +1300,28 @@ def test_search_retarget_velocity_matches_lateral_reference_motion():
     state = PyMpcInput(**{**vars(sample()), 'contacts': np.zeros((4, 3))})
     tau = c._torques(state, feet, np.zeros((4, 3)), np.tile(np.eye(3),(4,1,1)), np.zeros(12))
     np.testing.assert_allclose(tau.reshape(4,3), np.tile([20.,0,0],(4,1)))
+
+@pytest.mark.parametrize("handover", [False, True])
+def test_forecast_materialization_leaves_live_gait_and_solver_inputs_unchanged(handover):
+    full, gated = ContactGatedGait(), ContactGatedGait()
+    for gait in (full, gated):
+        gait.prime([50.] * 4, dt=.04)
+    previous = np.zeros(4)
+    omitted = forced = 0
+    for tick in range(200):
+        options = dict(dt=.01, gait_hz=2.5, duty=.65, horizon_dt=.02, horizon=12,
+                       settling=tick < 7, support_handover=handover, foot_heights=np.zeros(4))
+        loads = np.full(4, 50.)
+        if 80 <= tick < 85:
+            loads[0] = 0.
+        reference = full.update(loads, **options)
+        due = lambda support: tick % 3 == 0 or not np.array_equal(support, previous)
+        actual = gated.update(loads, need_horizon=due, **options)
+        solve = due(reference[:, 0])
+        np.testing.assert_array_equal(actual, reference if solve else reference[:, :1])
+        np.testing.assert_array_equal(gated.load, full.load)
+        assert gated.time == full.time
+        omitted += not solve
+        forced += solve and tick % 3 != 0
+        previous = reference[:, 0].copy()
+    assert omitted and forced

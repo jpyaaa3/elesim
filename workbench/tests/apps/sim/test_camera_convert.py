@@ -11,12 +11,17 @@ from elesim_sim.vision.sim_camera.convert import (
 )
 
 
-def _cuda_available() -> bool:
+@pytest.fixture
+def cuda_torch():
     try:
         import torch
-    except Exception:
-        return False
-    return bool(torch.cuda.is_available())
+    except ModuleNotFoundError as exc:
+        if exc.name != "torch":
+            raise
+        pytest.skip("torch is not installed")
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA device is required for GPU conversion")
+    return torch
 
 
 def test_cpu_conversion_preserves_rgb_channel_order_and_depth_units() -> None:
@@ -70,6 +75,9 @@ def test_cpu_resize_keeps_color_and_depth_interpolation_contract() -> None:
     assert resized_depth.shape == (2, 4)
     assert resized_color.dtype == np.uint8
     assert resized_depth.dtype == np.uint16
+    np.testing.assert_array_equal(resized_color[:, :, 0], [[0, 64, 191, 255]] * 2)
+    np.testing.assert_array_equal(resized_color[:, :, 1:], 0)
+    np.testing.assert_array_equal(resized_depth, [[1000, 1000, 2000, 2000]] * 2)
     assert names == ["rgb_resize", "depth_resize"]
 
 
@@ -106,12 +114,8 @@ def test_depth_conversion_rejects_non_singleton_channel(value: np.ndarray) -> No
         depth_to_uint16(value, target_width=2, target_height=2, prefer_gpu=False)
 
 
-@pytest.mark.skipif(
-    not _cuda_available(),
-    reason="CUDA device is required for the GPU conversion regression",
-)
-def test_cuda_conversion_matches_cpu_within_one_uint8_level() -> None:
-    import torch
+def test_cuda_conversion_matches_cpu_within_one_uint8_level(cuda_torch) -> None:
+    torch = cuda_torch
 
     rgb = torch.tensor(
         [
@@ -151,12 +155,8 @@ def test_cuda_conversion_matches_cpu_within_one_uint8_level() -> None:
     np.testing.assert_array_equal(gpu_depth, cpu_depth)
 
 
-@pytest.mark.skipif(
-    not _cuda_available(),
-    reason="CUDA device is required for the GPU synchronization regression",
-)
-def test_genesis_cuda_rgb_conversion_avoids_scalar_readback() -> None:
-    import torch
+def test_genesis_cuda_rgb_conversion_avoids_scalar_readback(cuda_torch) -> None:
+    torch = cuda_torch
 
     rgb = torch.rand((8, 8, 3), dtype=torch.float32, device="cuda")
     with torch.profiler.profile(

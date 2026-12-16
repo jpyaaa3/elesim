@@ -26,8 +26,10 @@ def test_leg_transition_stage_is_paired_with_the_measured_body():
         get_quat=lambda:np.array([1.,0.,0.,0.]),get_vel=lambda:np.zeros(3),get_ang=lambda:np.zeros(3))
     telemetry=RuntimeTelemetry(emitted.append)
     for stage in ('walk','to_stand','stand'):
-        telemetry.send_go2_base(SimpleNamespace(get_link=lambda _:base),go2_locomotion_stage=stage)
+        telemetry.send_go2_base(SimpleNamespace(get_link=lambda _:base),go2_locomotion_stage=stage,
+                                sim_time_s=2.75)
         assert emitted[-1]['go2_locomotion_stage']==stage
+        assert emitted[-1]['go2_base_sim_time_s']==2.75
         assert emitted[-1]['go2_base_pos']==[.2,.1,.3]
 
 
@@ -49,4 +51,24 @@ def test_runtime_telemetry_uses_canonical_q_and_normalized_direction() -> None:
     assert emitted[-1]['measurement_monotonic_s'] > 0
     assert emitted[-1]["actual_tip"] == [0.7, 0.0, 0.2]
     assert emitted[-1]["actual_tip_dir"] == [1.0, 0.0, 0.0]
+    assert emitted[-1]["sim_time_s"] == 1.5
     assert emitted[-1]["sim_step_count"] == 75
+
+
+def test_atomic_step_feedback_discards_failed_partial_read():
+    from types import SimpleNamespace
+    import pytest
+    packets = []
+    telemetry = RuntimeTelemetry(packets.append)
+    with pytest.raises(RuntimeError):
+        with telemetry.frame() as frame:
+            frame.send_actual_tip(None, arm_q=SimQ(0,0,0,0))
+            raise RuntimeError('base read failed')
+    with telemetry.frame() as frame:
+        frame.send_actual_tip(None, arm_q=SimQ(0,0,0,0), sim_step_count=11)
+        assert not packets
+        snapshot = SimpleNamespace(base_fields=lambda _: (np.zeros(3), np.array([1.,0,0,0]), np.zeros(3), np.zeros(3)))
+        frame.send_go2_base(None, snapshot=snapshot, sim_step_count=11)
+    packet, = packets
+    assert packet['measurement_time_s'] == packet['go2_base_timestamp_s']
+    assert packet['sim_step_count'] == 11

@@ -93,6 +93,7 @@ def test_staged_files_never_overwrite_different_material(tmp_path: Path) -> None
 
     with pytest.raises(FileExistsError, match="overwrite"):
         install_staged_credentials(staged, destination)
+    assert target.read_text(encoding="utf-8") == "old"
 
 
 def test_identical_existing_files_are_idempotent(tmp_path: Path) -> None:
@@ -108,6 +109,30 @@ def test_identical_existing_files_are_idempotent(tmp_path: Path) -> None:
     assert install_staged_credentials(staged, destination) == ()
 
 
+# OpenSSH SHA256 fingerprint for the fixed test key b"server-key".
+SERVER_FINGERPRINT = "SHA256:DnSSsq7IMoFpPXYlyWYDcHO+z5uG3E0Mgne7Q5S31HQ"
+
+
+class Key:
+    @staticmethod
+    def asbytes() -> bytes:
+        return b"server-key"
+
+class FakeTransport:
+    def __init__(self, _connection):
+        pass
+
+    def start_client(self, *, timeout: float) -> None:
+        assert timeout == 3.0
+
+    @staticmethod
+    def get_remote_server_key() -> Key:
+        return Key()
+
+    def close(self) -> None:
+        pass
+
+
 def test_ssh_fingerprint_uses_the_supplied_non_default_port(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -120,37 +145,18 @@ def test_ssh_fingerprint_uses_the_supplied_non_default_port(
         def __exit__(self, *_args):
             return None
 
-    class Key:
-        @staticmethod
-        def asbytes() -> bytes:
-            return b"server-key"
-
-    class Transport:
-        def __init__(self, _connection):
-            pass
-
-        def start_client(self, *, timeout: float) -> None:
-            assert timeout == 3.0
-
-        @staticmethod
-        def get_remote_server_key() -> Key:
-            return Key()
-
-        def close(self) -> None:
-            pass
-
     monkeypatch.setattr(
         "elesim_setup.credentials._open_direct_ssh_connection",
         lambda host, port, timeout, **kwargs: (
             calls.append(((host, port), timeout)) or Connection()
         ),
     )
-    monkeypatch.setitem(sys.modules, "paramiko", SimpleNamespace(Transport=Transport))
+    monkeypatch.setitem(sys.modules, "paramiko", SimpleNamespace(Transport=FakeTransport))
 
     fingerprint = probe_ssh_fingerprint("server.example", 2222, timeout_s=3.0)
 
     assert calls == [(("server.example", 2222), 3.0)]
-    assert fingerprint.startswith("SHA256:")
+    assert fingerprint == SERVER_FINGERPRINT
 
 
 def test_ssh_fingerprint_uses_host_tailscale_proxy_for_cgnat_address(
@@ -165,25 +171,6 @@ def test_ssh_fingerprint_uses_host_tailscale_proxy_for_cgnat_address(
         def close(self) -> None:
             pass
 
-    class Key:
-        @staticmethod
-        def asbytes() -> bytes:
-            return b"server-key"
-
-    class Transport:
-        def __init__(self, _connection):
-            pass
-
-        def start_client(self, *, timeout: float) -> None:
-            assert timeout == 3.0
-
-        @staticmethod
-        def get_remote_server_key() -> Key:
-            return Key()
-
-        def close(self) -> None:
-            pass
-
     monkeypatch.setenv("ELESIM_TAILSCALE_PROXY", "1")
     monkeypatch.setenv("ELESIM_TAILSCALE_PROXY_BIN", "/usr/local/bin/tailscale")
     monkeypatch.setenv(
@@ -193,7 +180,7 @@ def test_ssh_fingerprint_uses_host_tailscale_proxy_for_cgnat_address(
         sys.modules,
         "paramiko",
         SimpleNamespace(
-            Transport=Transport,
+            Transport=FakeTransport,
             proxy=SimpleNamespace(ProxyCommand=Proxy),
         ),
     )
@@ -205,7 +192,7 @@ def test_ssh_fingerprint_uses_host_tailscale_proxy_for_cgnat_address(
 
     fingerprint = probe_ssh_fingerprint("100.74.222.24", 22, timeout_s=3.0)
 
-    assert fingerprint.startswith("SHA256:")
+    assert fingerprint == SERVER_FINGERPRINT
     assert calls == [
         "/usr/local/bin/tailscale --socket=/var/run/tailscale/tailscaled.sock nc 100.74.222.24 22"
     ]

@@ -7,7 +7,7 @@ from scipy.spatial.transform import Rotation
 
 from elesim_sim.robot.go2.mpc.genesis_pin_bridge import GenesisPinBridge
 from elesim_sim.robot.go2.pympc_controller import swing_damping_reference_torque
-from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
+from workbench.tests.apps.sim.scenarios.go2.torque_support import controller
 from workbench.tests.apps.sim.scenarios.go2.test_70_control_state import Entity, reader
 
 
@@ -44,7 +44,9 @@ def test_grouped_stance_is_byte_exact_at_rank_and_cutoff_boundaries(mask):
             c._swing_velocity_limits = rng.uniform(.1, 30., 12)
             expected = scalar_stance(c, state, jacobians)
             actual = c._stance_damping_reference(state, jacobians)
-            assert actual.tobytes() == expected.tobytes()
+            assert actual.tobytes() == expected.tobytes(), (
+                f"{mask=}, {spectrum=}, batch={actual!r}, scalar={expected!r}"
+            )
 
 
 def test_stance_validates_all_active_matrices_in_one_array(monkeypatch):
@@ -111,7 +113,10 @@ def test_active_stance_keeps_input_validation(invalid):
     elif invalid == 'limit_shape': c._swing_velocity_limits = np.ones(8)
     elif invalid == 'damping_nan': c._config.aux_kv = np.nan
     else: c._config.aux_kv = -100.
-    with pytest.raises(ValueError): c._stance_damping_reference(state, jacobians)
+    # A short limit vector fails while reshaping, before the grouped validation.
+    reason = 'reshape' if invalid == 'limit_shape' else 'stance damping needs finite 3D inputs'
+    with pytest.raises(ValueError, match=reason):
+        c._stance_damping_reference(state, jacobians)
 
 
 def scalar_body_feedback(entity, previous, dt):
@@ -151,7 +156,9 @@ def test_batched_body_vectors_are_byte_exact_and_fresh_after_reset(snapshot, dt,
         expected, previous = scalar_body_feedback(entity, previous, dt)
         kwargs = dict(snapshot=capture.read()) if snapshot else {}
         q, dq = bridge.read_pin_q_dq(dt=dt, **kwargs)
-        assert dq[:6].tobytes() == expected.tobytes()
+        assert dq[:6].tobytes() == expected.tobytes(), (
+            f"{tick=}, batch={dq[:6]!r}, scalar={expected!r}"
+        )
         np.testing.assert_array_equal(dq[6:], entity.values['velocity'][:12])
         rotation = Rotation.from_quat(q[3:7])
         assert bridge.base_rotation.as_matrix().tobytes() == rotation.as_matrix().tobytes()

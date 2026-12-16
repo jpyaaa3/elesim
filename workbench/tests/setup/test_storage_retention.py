@@ -185,3 +185,25 @@ def test_mount_inventory_uses_pinned_daemon_and_includes_stopped_containers(monk
     with pytest.raises(ValueError, match="pin changed"):
         source_retention.container_mounts("laboratory", "different")
     assert len(calls) == 4
+
+
+@pytest.mark.parametrize("initial,remaining,started", [(7, 7, False), (30, 21, True)])
+def test_private_build_space_limit(tmp_path, monkeypatch, initial, remaining, started):
+    import sys
+    name = 'elesim-' + uuid.uuid4().hex
+    directory = tmp_path/'cache/buildx'
+    release = tmp_path/'releases/pinned'
+    release.mkdir(parents=True)
+    (release/'manifest.json').write_text('{}')
+    monkeypatch.setattr(build_cache, 'verify', lambda *a: name)
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **kw: subprocess.CompletedProcess(a, 0, stdout='true'))
+    readings = iter([initial, remaining])
+    def free(worker):
+        assert worker == f'buildx_buildkit_{name}0'
+        return next(readings)*1024**2
+    monkeypatch.setattr(build_cache, '_worker_free_kib', free)
+    marker = tmp_path/'running'
+    code = 'import pathlib,time,sys; pathlib.Path(sys.argv[1]).touch(); time.sleep(60)'
+    with pytest.raises(RuntimeError, match='space'):
+        build_cache.guarded_build(directory, 'owner', [sys.executable, '-c', code, str(marker)])
+    assert marker.exists() == started

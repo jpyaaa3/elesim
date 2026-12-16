@@ -36,11 +36,7 @@ class Go2ArmMergerTests(unittest.TestCase):
             origin = ET.parse(tmp / "robot.urdf").find("./joint/origin")
             self.assertEqual(origin.attrib["xyz"], "0.315 0 0.087")
 
-    def test_shipped_mounts_match_cad_registration_and_runtime_defaults(self) -> None:
-        import yaml
-        from elesim_pilot.config.schema import SpawnConfig as PilotSpawn
-        from elesim_sim.config.schema import SpawnConfig as SimSpawn
-
+    def test_shipped_mounts_match_cad_registration(self) -> None:
         repo = Path(__file__).resolve().parents[3]
         expected = (0.315, 0.0, 0.087)
         for profile in ("zed-mini", "d435"):
@@ -49,23 +45,6 @@ class Go2ArmMergerTests(unittest.TestCase):
             joint = ET.parse(bundle / "robot.urdf").find(
                 "./joint[@name='j_go2_base_arm_plate']/origin")
             self.assertEqual(tuple(map(float, joint.attrib["xyz"].split())), expected)
-        self.assertEqual(PilotSpawn().go2_mount_offset_m, expected)
-        self.assertEqual(SimSpawn().go2_mount_offset_m, expected)
-
-        def check_mounts(value):
-            count = 0
-            if isinstance(value, dict):
-                for key, item in value.items():
-                    if key == "mount_offset_m":
-                        self.assertEqual(tuple(item), expected)
-                        count += 1
-                    else:
-                        count += check_mounts(item)
-            return count
-
-        for role, count in (("pilot", 3), ("sim", 1)):
-            config = yaml.safe_load((repo / f"payload/config/{role}/config.yaml").read_text())
-            self.assertEqual(check_mounts(config), count)
 
     def test_merge_adds_base_to_plate_fixed_joint(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -91,7 +91,7 @@ class SimBundleTests(unittest.TestCase):
             actual = {
                 path.relative_to(bundle).as_posix()
                 for path in bundle.rglob("*")
-                if path.is_file() and path.name != "bundle.json"
+                if path.is_file() and path != bundle / "bundle.json"
             }
             self.assertEqual(set(metadata["files"]), actual)
 
@@ -152,7 +152,8 @@ class SimBundleTests(unittest.TestCase):
             physics = ET.parse(output)
         for name, bound in (("j_wedge_node0", .2), ("j_node8_node9", .4)):
             limit = physics.find(f"joint[@name='{name}']/limit")
-            self.assertAlmostEqual(float(limit.attrib["upper"]), bound)
+            self.assertAlmostEqual(float(limit.attrib["lower"]), -bound, msg=name)
+            self.assertAlmostEqual(float(limit.attrib["upper"]), bound, msg=name)
 
     def test_tampered_asset_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -164,7 +165,7 @@ class SimBundleTests(unittest.TestCase):
             mesh = bundle / "assets/node/node_mesh.obj"
             mesh.write_text(mesh.read_text(encoding="utf-8") + "\n# tampered\n", encoding="utf-8")
 
-            with self.assertRaisesRegex(BundleIntegrityError, "hash mismatch"):
+            with self.assertRaisesRegex(BundleIntegrityError, "hash mismatch: assets/node/node_mesh.obj"):
                 validate_bundle(bundle)
 
     def test_untracked_payload_file_is_rejected(self) -> None:
@@ -176,7 +177,7 @@ class SimBundleTests(unittest.TestCase):
             )
             (bundle / "unexpected.txt").write_text("not in manifest", encoding="utf-8")
 
-            with self.assertRaisesRegex(BundleIntegrityError, "untracked files"):
+            with self.assertRaisesRegex(BundleIntegrityError, "untracked files: unexpected.txt"):
                 validate_bundle(bundle)
 
 

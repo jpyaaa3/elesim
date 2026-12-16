@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -109,7 +110,8 @@ def test_release_rejects_tampering_and_no_overwrite(tmp_path) -> None:
 )
 def test_release_validation_is_strict(changes) -> None:
     values = manifest().__dict__ | changes
-    with pytest.raises(ValueError):
+    field, = changes
+    with pytest.raises(ValueError, match=field):
         ReleaseManifest(**values).validate()
 
 

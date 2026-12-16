@@ -77,6 +77,8 @@ class HomeGait:
         self.clear()
 
     def clear(self):
+        from .transfer import MovingTransfer
+        self.transfer = MovingTransfer()
         self.policy = None
         self.loaded_stand_target = None
         self.packet = None
@@ -273,7 +275,7 @@ class HomeGait:
         self.robot.set_dofs_kp(self.ref['kp'][LEG_ORDER],dofs_idx_local=self.indices)
         self.robot.set_dofs_kv(self.ref['kd'][LEG_ORDER],dofs_idx_local=self.indices)
         self.phase = 'travel'
-        LOG.info("Home gait entered %s from measured Stand", self.mode)
+        LOG.info("Home gait entered %s", self.mode)
 
     def predict_pivot(self,s,t,cmd):
         sign = DIRECTION[self.mode]
@@ -380,9 +382,23 @@ class HomeGait:
             if mpc.locomotion_stage=='stand':
                 self.phase='mpc'
             return False
-        if self.phase=='mpc':
-            # A second key may arrive after MPC already started the single-axis
-            # command. Finish that gait in Stand before admitting the new chord.
+        live = (hasattr(mpc, 'take_running_gait') and mpc._solver.backend == 'jax_mppi'
+                and self.packet is not None and self.packet_age <= 50 and self.request_circle is None)
+        if self.phase == 'mpc':
+            if (live and req in STRAIGHT and self.segment == 'teleop-'+req
+                    and moving and arm_home and not mpc.fault_reason):
+                try:
+                    if self.transfer.enter(self, mpc, req):
+                        if self.phase == 'travel':
+                            self.advance(self.sample())
+                            return True
+                        return False
+                except (ValueError, RuntimeError, np.linalg.LinAlgError) as exc:
+                    self.handoff(mpc, str(exc))
+                    return False
+            else:
+                self.transfer.wait = 0
+            # Other modes still require a measured Stand before entry.
             if (req in DIRECTION and self.segment == 'teleop-'+req
                     and req != self.mode and arm_home and not mpc.fault_reason):
                 mpc.set_command(Go2Command())
@@ -455,6 +471,13 @@ class HomeGait:
                     np.max(abs(s.rpy[0,:2]))>.22 or s.pos[0,2]<.20):
                 self.handoff(mpc,'outside gait envelope')
                 return False
+            if live and self.phase == 'travel' and self.manual_straight():
+                exit_status = self.transfer.exit(self,mpc,s)
+                if exit_status is True:
+                    return False
+                if exit_status is None:
+                    self.advance(s)
+                    return True
             if (req!=self.mode or self.segment!=self.entry_segment or self.reached_local_brake(s)
                     or self.request_circle!=self.entry_circle) and self.phase=='travel':
                 self.stop=self.tick*DT

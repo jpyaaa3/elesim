@@ -10,8 +10,72 @@ from __future__ import annotations
 import hashlib
 import os
 from pathlib import Path
+import re
+import shutil
 import sys
 import tempfile
+
+
+def _install_seed_tree(source: Path, destination: Path) -> bool:
+    """Publish a complete cache without merging indexes or overwriting user files."""
+    import fcntl
+
+    if not source.is_dir() or os.path.lexists(destination):
+        return False
+    if source.is_symlink() or any(
+        item.is_symlink() or not (item.is_file() or item.is_dir())
+        for item in source.rglob("*")
+    ):
+        raise ValueError(f"invalid seed tree: {source}")
+    parent = destination.parent
+    _prepare_cache_dir(parent, private=False)
+    fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        if os.path.lexists(destination):
+            return False
+        with tempfile.TemporaryDirectory(prefix=".sim-seed-", dir=parent) as staging:
+            tree = Path(staging) / "tree"
+            shutil.copytree(source, tree)
+            tree.rename(destination)
+        return True
+    finally:
+        os.close(fd)
+
+
+def _install_quadrants_seed(source: Path, cache_root: Path) -> bool:
+    if not source.is_dir() or os.path.lexists(cache_root / "quadrants"):
+        return False
+    if not (source / "qdcache").is_dir():
+        raise ValueError("invalid Quadrants seed tree")
+    return _install_seed_tree(source, cache_root / "quadrants")
+
+
+def _install_physics_seeds(source: Path, cache_root: Path) -> None:
+    if source.is_symlink() or not source.is_dir():
+        return
+    # Older releases mounted the Quadrants directory itself.
+    quadrants = source if (source / "qdcache").is_dir() else source / "quadrants"
+    try:
+        if _install_quadrants_seed(quadrants, cache_root):
+            print("[sim-cache] installed Quadrants kernel cache", flush=True)
+    except (OSError, ValueError) as error:
+        print(f"[sim-cache] could not install Quadrants cache: {error}", flush=True)
+
+    for name, target in (("gsd", cache_root / "genesis/gsd"), ("cuda", cache_root / "cuda")):
+        if name == "cuda" and "CUDA_CACHE_PATH" in os.environ:
+            continue
+        try:
+            if not (source / name).is_dir():
+                continue
+            if _install_seed_tree(source / name, target):
+                print(f"[sim-cache] installed {name} cache", flush=True)
+            if name == "cuda":
+                # CUDA reads this variable when the driver is first initialized.
+                _prepare_cache_dir(target, private=False)
+                os.environ["CUDA_CACHE_PATH"] = str(target)
+        except (OSError, ValueError) as error:
+            print(f"[sim-cache] could not install {name} cache: {error}", flush=True)
 
 
 def _prepare_cache_dir(path: Path, *, private: bool) -> None:
@@ -96,6 +160,18 @@ def _warn_cache_fallback(requested: Path, fallback: Path, error: OSError) -> Non
     )
 
 
+def _install_numba_buckets(source: Path, destination: Path) -> None:
+    # A Numba index owns all overloads in its bucket. Never merge indexes
+    # from an installation with those of a running or older endpoint.
+    if source.is_symlink() or not source.is_dir():
+        return
+    for bucket in source.iterdir():
+        if not re.fullmatch(r"(utils|pyrender)_[a-f0-9]{40}", bucket.name):
+            continue
+        if _install_seed_tree(bucket, destination / bucket.name):
+            print(f"[sim-cache] installed Numba {bucket.name.split('_')[0]} cache", flush=True)
+
+
 def _configure_numba_cache_dir() -> None:
     """Give Numba and Genesis writable cache directories before Genesis loads.
 
@@ -145,6 +221,21 @@ def _configure_numba_cache_dir() -> None:
         numba_cache = fallback_numba
         _warn_cache_fallback(requested_numba, numba_cache, error)
     os.environ["NUMBA_CACHE_DIR"] = str(numba_cache)
+    from elesim_sim.floor_numba import SEED_PATH, install_seed
+
+    try:
+        _install_numba_buckets(Path("/opt/elesim/sim-quadrants/numba"), numba_cache)
+    except (OSError, ValueError) as error:
+        print(f"[sim-cache] could not install extended Numba cache: {error}", flush=True)
+    try:
+        installed = install_seed(SEED_PATH, numba_cache)
+    except (OSError, ValueError) as error:
+        print(f"[sim-cache] could not install Genesis Numba cache: {error}", flush=True)
+    else:
+        if installed:
+            print(f"[sim-cache] installed {installed} Genesis Numba specializations", flush=True)
+
+    _install_physics_seeds(Path("/opt/elesim/sim-quadrants"), Path(os.environ["XDG_CACHE_HOME"]))
 
 
 def _ensure_genesis_cache_dir() -> None:
@@ -165,6 +256,9 @@ def _ensure_genesis_cache_dir() -> None:
         _warn_cache_fallback(cache_dir, fallback_dir, error)
 
 
+_MPPI_SEED = Path("/opt/elesim/sim-quadrants/elesim-mppi-xla")
+
+
 def configure_mppi_compilation_cache(config) -> bool:
     """Reuse XLA executables in the writable, instance-scoped Sim cache."""
 
@@ -172,6 +266,11 @@ def configure_mppi_compilation_cache(config) -> bool:
         return False
     root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     cache_dir = root / "elesim-mppi-xla"
+    try:
+        if not _MPPI_SEED.parent.is_symlink() and _install_seed_tree(_MPPI_SEED, cache_dir):
+            print("[sim-cache] installed MPPI JAX cache", flush=True)
+    except (OSError, ValueError) as error:
+        print(f"[sim-cache] could not install MPPI JAX cache: {error}", flush=True)
     try:
         _prepare_cache_dir(cache_dir, private=True)
     except OSError as error:

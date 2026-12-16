@@ -41,16 +41,27 @@ def test_plain_progress_keeps_full_private_log_and_bounded_terminal(tmp_path):
     assert log.parent.stat().st_mode & 0o777 == 0o700
 
 
-def test_build_report_lists_exported_role_images(tmp_path):
+@pytest.mark.parametrize(
+    "output",
+    [
+        pytest.param([
+            "#52 naming to docker.io/elesim/sim:quick_zebra-ivory_llama 0.0s done",
+            "#72 naming to docker.io/elesim/pilot:quick_zebra-plain_horse done",
+            "#73 naming to docker.io/elesim/ui:quick_zebra-silent_lynx done",
+            "#90 naming to docker.io/elesim/tools:quick_zebra-jolly_canary done",
+        ], id="buildkit-export"),
+        pytest.param([
+            " Image elesim/tools:quick_zebra-jolly_canary Built",
+            " Image elesim/sim:quick_zebra-ivory_llama Built",
+            " Image elesim/pilot:quick_zebra-plain_horse Built",
+            " Image elesim/ui:quick_zebra-silent_lynx Built",
+        ], id="compose-summary"),
+    ],
+)
+def test_build_report_lists_exported_role_images(tmp_path, output):
     result_file = tmp_path / "result" / "images.txt"
-    result = invoke(
-        tmp_path,
-        "print('#52 naming to docker.io/elesim/sim:quick_zebra-ivory_llama 0.0s done'); "
-        "print('#72 naming to docker.io/elesim/pilot:quick_zebra-plain_horse done'); "
-        "print('#73 naming to docker.io/elesim/ui:quick_zebra-silent_lynx done'); "
-        "print('#90 naming to docker.io/elesim/tools:quick_zebra-jolly_canary done')",
-        result_file=result_file,
-    )
+    transcript = "\n".join(output)
+    result = invoke(tmp_path, f"print({transcript!r})", result_file=result_file)
     assert result.returncode == 0, result.stderr
     assert result_file.read_text() == (
         "Installation name=quick_zebra\n"
@@ -60,26 +71,6 @@ def test_build_report_lists_exported_role_images(tmp_path):
         "elesim/ui=silent_lynx\n"
     )
     assert b"Built images" not in result.stderr
-
-
-def test_build_report_accepts_compose_image_summary_lines(tmp_path):
-    result_file = tmp_path / "result" / "images.txt"
-    result = invoke(
-        tmp_path,
-        "print(' Image elesim/tools:quick_zebra-jolly_canary Built'); "
-        "print(' Image elesim/sim:quick_zebra-ivory_llama Built'); "
-        "print(' Image elesim/pilot:quick_zebra-plain_horse Built'); "
-        "print(' Image elesim/ui:quick_zebra-silent_lynx Built')",
-        result_file=result_file,
-    )
-    assert result.returncode == 0, result.stderr
-    assert result_file.read_text() == (
-        "Installation name=quick_zebra\n"
-        "elesim/tools=jolly_canary\n"
-        "elesim/sim=ivory_llama\n"
-        "elesim/pilot=plain_horse\n"
-        "elesim/ui=silent_lynx\n"
-    )
 
 
 def test_complete_image_report_includes_reused_expected_images(tmp_path):

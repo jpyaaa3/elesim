@@ -94,6 +94,7 @@ SETUP_PYTHON_MODULES = frozenset(
         "_security_storage",
         "build_cache",
         "source_retention",
+        "sim_quadrants_install",
         "build_progress",
         "capabilities",
         "cli",
@@ -201,6 +202,8 @@ def expected_release_entries(role: str) -> frozenset[str]:
         entries.add("Dockerfile")
     if role in {"pilot", "sim"}:
         entries.add("data")
+    if role == "sim":
+        entries.add("quadrants")
     return frozenset(entries)
 
 
@@ -517,6 +520,10 @@ def verify_release_layout(release: Path, role: str) -> tuple[Path, Path]:
     else:
         _require_path(release / "Dockerfile")
     if role == "sim":
+        _require_path(release / "quadrants/build.sh")
+        _require_path(release / "quadrants/newton-args.patch")
+        _require_path(release / "quadrants/whole-kernel-cse.patch")
+        _require_path(release / "quadrants/scene-compile.patch")
         _require_path(release / "data/models/assemblies/zed-mini/bundle.json")
         _require_path(release / "data/models/assemblies/d435/bundle.json")
         _require_path(release / "data/models/objects/demo_box.obj")

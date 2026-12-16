@@ -3,21 +3,20 @@ import numpy as np
 import pytest
 
 from elesim_sim.robot.go2.locomotion.types import Go2Command
-from elesim_sim.robot.go2.pympc_controller import commanded_progress_velocity
-from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
-from workbench.tests.apps.sim.scenarios.go2.test_59_touchdown_tracking import JACOBIAN
+from workbench.tests.apps.sim.scenarios.go2.torque_support import JACOBIAN, controller
 
 
-@pytest.mark.parametrize('body_motion', [[-.8, .1, .1], [.5, -.2, -.05], [0., 0., .1]])
+@pytest.mark.parametrize('body_motion,progress_x', [
+    ([-.8, .1, .1], -.8), ([.5, -.2, -.05], 0.), ([0., 0., .1], 0.),
+])
 @pytest.mark.parametrize('settling', [False, True])
-def test_fully_loaded_feet_keep_the_previous_bounded_body_feedback(body_motion, settling):
+def test_fully_loaded_feet_keep_the_previous_bounded_body_feedback(body_motion, progress_x, settling):
     c, state = controller()
     c._base_velocity_world = np.array(body_motion)
     c._cmd = Go2Command(vx=-.8)
     c._settling = settling
-    velocity = np.linalg.solve(JACOBIAN, -np.array(body_motion))
     actual = c._stance_damping_reference(state, np.tile(JACOBIAN, (4, 1, 1)))
-    progress = np.zeros(3) if settling else commanded_progress_velocity(body_motion, [-.8, 0., 0.])
+    progress = np.array([0. if settling else progress_x, 0., 0.])
     expected = 3.6*np.linalg.solve(JACOBIAN, -progress)
     np.testing.assert_allclose(actual.reshape(4, 3), np.tile(expected, (4, 1)), atol=1e-10)
 
@@ -27,7 +26,6 @@ def test_new_landing_preserves_the_previous_bounded_support_feedback():
     body_motion = np.array([.3, .1, .1])
     c._base_velocity_world = body_motion
     c._contact_gait.load[0] = 2/3
-    velocity = np.linalg.solve(JACOBIAN, -body_motion)
     actual = c._stance_damping_reference(state, np.tile(JACOBIAN, (4, 1, 1)))
     expected = np.tile(3.6*np.linalg.solve(JACOBIAN, [-.3, 0., 0.]), (4, 1))
     np.testing.assert_allclose(actual.reshape(4, 3), expected, atol=1e-10)

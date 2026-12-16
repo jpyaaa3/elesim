@@ -1,0 +1,34 @@
+#!/bin/bash
+# Build only the extension. The Sim image supplies the matching upstream wheel.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends build-essential ca-certificates curl git ninja-build python3-dev python3-pip unzip zlib1g-dev libzstd-dev
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+git clone -q --depth 1 --branch v1.3.3 https://github.com/Genesis-Embodied-AI/quadrants.git qd
+test "$(git -C qd rev-parse HEAD)" = 00423caa93b620f6f3ebbb5d3f26e74cf56ecf5b
+git -C qd submodule update --init --recursive --depth 1 --jobs 4
+git -C qd apply /build-input/newton-args.patch
+git -C qd apply /build-input/whole-kernel-cse.patch
+git -C qd apply /build-input/scene-compile.patch
+sdk=taichi-llvm-22.1.0-linux-x86_64
+curl -fsSL --retry 3 -o llvm.zip "https://github.com/Genesis-Embodied-AI/quadrants-sdk-builds/releases/download/llvm-22.1.0-202603120808/$sdk.zip"
+echo 'cf5281b874adb06c078990160c93ce125b6091f4deed4b76baa29d6a665bfad5  llvm.zip' | sha256sum -c -
+unzip -q llvm.zip
+rm llvm.zip
+export LLVM_DIR="$work/$sdk"
+chmod +x "$LLVM_DIR"/bin/*
+export PATH="$LLVM_DIR/bin:$PATH"
+python3 -m pip install --no-cache-dir --target "$work/tools" cmake==3.31.10 nanobind==2.13.0 numpy==2.2.6
+export PYTHONPATH="$work/tools"
+"$work/tools/cmake/data/bin/cmake" -S qd -B build -G Ninja -DSKBUILD_PROJECT_VERSION=1.3.3 \
+    -DPython_EXECUTABLE=/usr/bin/python3 -DPython3_EXECUTABLE=/usr/bin/python3 \
+    -DCMAKE_BUILD_TYPE=Release -DQD_WITH_CUDA=ON -DQD_WITH_AMDGPU=ON -DQD_WITH_VULKAN=ON \
+    -DQD_BUILD_TESTS=OFF -DCMAKE_CXX_COMPILER="$LLVM_DIR/bin/clang++" -DCMAKE_C_COMPILER="$LLVM_DIR/bin/clang"
+ninja -C build -j2 quadrants_python
+extension="quadrants_python$(python3-config --extension-suffix)"
+mapfile -t binaries < <(find build -type f -name "$extension")
+test "${#binaries[@]}" = 1
+install -m 755 -s "${binaries[0]}" "/out/$extension"

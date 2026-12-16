@@ -3,8 +3,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
-from workbench.tests.apps.sim.scenarios.go2.test_59_touchdown_tracking import JACOBIAN
+from workbench.tests.apps.sim.scenarios.go2.torque_support import JACOBIAN, controller
 from workbench.tests.apps.sim.scenarios.go2.test_53_pympc_gpu import cpu_math, standing
 
 

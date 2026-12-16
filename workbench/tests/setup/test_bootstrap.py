@@ -112,6 +112,17 @@ def _minimal_snapshot_members(*, project: bytes = b"[project]\n") -> dict[str, b
             }
         ).encode("utf-8"),
         "payload/runtime/docker/shared/Dockerfile.app": b"FROM scratch\n",
+        "payload/runtime/docker/sim/Dockerfile.final": b"fixture\n",
+        "payload/runtime/docker/sim/quadrants/Dockerfile.stage": b"fixture\n",
+        "payload/runtime/docker/sim/quadrants/build.sh": b"fixture\n",
+        "payload/runtime/docker/sim/quadrants/newton-args.patch": b"fixture\n",
+        "payload/runtime/docker/sim/quadrants/whole-kernel-cse.patch": b"fixture\n",
+        "payload/runtime/docker/sim/quadrants/scene-compile.patch": b"fixture\n",
+        "payload/runtime/docker/sim/app/elesim_sim/simulation/genesis/stationary_joints.patch": b"fixture\n",
+        "payload/runtime/docker/sim/app/elesim_sim/simulation/genesis/rigid_substeps.patch": b"fixture\n",
+        "payload/runtime/docker/sim/app/elesim_sim/simulation/genesis/frozen_import.patch": b"fixture\n",
+        "payload/runtime/docker/sim/app/elesim_sim/simulation/genesis/Dockerfile.import": b"fixture\n",
+        "payload/runtime/docker/sim/app/elesim_sim/simulation/genesis/verify_engine.py": b"fixture\n",
         "payload/runtime/docker/shared/install_go2_pympc.sh": b"#!/bin/sh\n",
         "payload/runtime/docker/shared/generate_go2_pympc.py": b"#!/usr/bin/env python3\n",
         "payload/runtime/docker/shared/install_jetson_cuda.sh": b"#!/bin/sh\n",
@@ -236,35 +247,24 @@ def test_source_snapshot_allows_explicitly_excluded_public_examples(
 
 @pytest.mark.parametrize(
     "relative",
-    (
-        "build.py",
-        "control.cpp",
-        "control.h",
-        "motion_limits.h",
-        "correction_model.cpp",
-        "correction_model.h",
-        "vendor/LICENSE",
-        "vendor/dynamixel_sdk/dynamixel_sdk.h",
-        "vendor/dynamixel_sdk/port_handler_linux.cpp",
-        "vendor/dynamixel_sdk/group_handler.h",
-    ),
-)
-def test_source_snapshot_requires_robot_native_build_inputs(
-    tmp_path: Path,
-    relative: str,
-) -> None:
-    snapshot = tmp_path / "snapshot"
-    _write_valid_snapshot(snapshot)
-    root = snapshot / "elesim-main"
-    (root / "payload/runtime/native/robot/native_arm" / relative).unlink()
-
-    with pytest.raises(BootstrapError, match=Path(relative).name):
-        bootstrap_module._validate_source_snapshot(root)
-
-
-@pytest.mark.parametrize(
-    "relative",
-    (
+    [
+        "payload/runtime/docker/sim/Dockerfile.final",
+        "payload/runtime/docker/sim/quadrants/Dockerfile.stage",
+        "payload/runtime/docker/sim/quadrants/build.sh",
+        "payload/runtime/docker/sim/quadrants/newton-args.patch",
+        "payload/runtime/docker/sim/quadrants/whole-kernel-cse.patch",
+        "payload/runtime/docker/sim/quadrants/scene-compile.patch",
+        "payload/runtime/docker/sim/app/elesim_sim/simulation/genesis/verify_engine.py",
+        "payload/runtime/native/robot/native_arm/build.py",
+        "payload/runtime/native/robot/native_arm/control.cpp",
+        "payload/runtime/native/robot/native_arm/control.h",
+        "payload/runtime/native/robot/native_arm/motion_limits.h",
+        "payload/runtime/native/robot/native_arm/correction_model.cpp",
+        "payload/runtime/native/robot/native_arm/correction_model.h",
+        "payload/runtime/native/robot/native_arm/vendor/LICENSE",
+        "payload/runtime/native/robot/native_arm/vendor/dynamixel_sdk/dynamixel_sdk.h",
+        "payload/runtime/native/robot/native_arm/vendor/dynamixel_sdk/port_handler_linux.cpp",
+        "payload/runtime/native/robot/native_arm/vendor/dynamixel_sdk/group_handler.h",
         "payload/runtime/docker/setup/app/elesim_setup/cli.py",
         "payload/runtime/docker/setup/app/elesim_setup/network.py",
         "payload/runtime/docker/setup/app/elesim_connections/connections.py",
@@ -273,39 +273,27 @@ def test_source_snapshot_requires_robot_native_build_inputs(
         "payload/runtime/docker/setup/app/elesim_setup/ownership.py",
         "payload/runtime/docker/setup/app/elesim_setup/runtime_status.py",
         "payload/runtime/docker/setup/app/elesim_setup/shell.py",
-    ),
-)
-def test_source_snapshot_requires_every_setup_console_target(
-    tmp_path: Path,
-    relative: str,
-) -> None:
-    snapshot = tmp_path / "snapshot"
-    _write_valid_snapshot(snapshot)
-    root = snapshot / "elesim-main"
-    (root / relative).unlink()
-
-    with pytest.raises(BootstrapError, match=Path(relative).name):
-        bootstrap_module._validate_source_snapshot(root)
-
-
-@pytest.mark.parametrize(
-    "relative",
-    (
         "payload/runtime/docker/shared/install_go2_pympc.sh",
         "payload/runtime/docker/shared/generate_go2_pympc.py",
-    ),
+        "payload/runtime/docker/setup/app/elesim_setup/instance_runtime.py",
+        "payload/runtime/docker/setup/app/elesim_setup/instance_listing.py",
+        "payload/runtime/docker/pilot/app/elesim_pilot/main.py",
+        "payload/runtime/native/robot/app/elesim_robot/go2/unitree_bridge_daemon.py",
+        "payload/config/pilot/runtime.yaml",
+        "payload/config/sim/runtime.yaml",
+    ],
 )
-def test_source_snapshot_requires_shared_pympc_build_inputs(
-    tmp_path: Path,
-    relative: str,
-) -> None:
+def test_source_snapshot_requires_install_input(tmp_path: Path, relative: str) -> None:
     snapshot = tmp_path / "snapshot"
     _write_valid_snapshot(snapshot)
     root = snapshot / "elesim-main"
     (root / relative).unlink()
 
-    with pytest.raises(BootstrapError, match=Path(relative).name):
+    with pytest.raises(BootstrapError, match="missing required setup files") as error:
         bootstrap_module._validate_source_snapshot(root)
+    assert str(error.value).endswith(f": {relative}"), (
+        f"Expected only the removed input {relative} to be reported, got {error.value}"
+    )
 
 
 def test_source_snapshot_rejects_unowned_setup_python_module(
@@ -343,37 +331,13 @@ def test_bootstrap_manifest_covers_actual_protocol_python_modules() -> None:
     assert actual == bootstrap_module._BOOTSTRAP_PROTOCOL_PYTHON_FILES
 
 
-def test_bootstrap_manifest_covers_cli_and_instance_runtime_imports() -> None:
-    """Every relative setup import must survive the curl source filter."""
-    repository_root = Path(__file__).resolve().parents[3]
-    setup_root = repository_root / "payload/runtime/docker/setup/app/elesim_setup"
-    manifest = bootstrap_module._BOOTSTRAP_SETUP_PYTHON_FILES
-    inspected = (
-        setup_root / "cli.py",
-        setup_root / "instance_runtime.py",
-        setup_root / "instance_security.py",
-    )
-
-    for source in inspected:
-        tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.ImportFrom) or node.level != 1:
-                continue
-            assert node.module is not None
-            imported = node.module.split(".", 1)[0]
-            expected = PurePosixPath(
-                "payload/runtime/docker/setup/app/elesim_setup"
-            ) / f"{imported}.py"
-            assert expected in manifest, f"{source.name} imports unowned {imported}.py"
-            assert (repository_root / expected).is_file()
-
-
 def test_bootstrap_manifest_covers_all_setup_relative_imports() -> None:
     """The curl snapshot must include every setup module's local imports."""
     repository_root = Path(__file__).resolve().parents[3]
     setup_root = repository_root / "payload/runtime/docker/setup/app/elesim_setup"
     manifest = bootstrap_module._BOOTSTRAP_SETUP_PYTHON_FILES
-    sources = sorted(set(setup_root.glob("*.py")))
+    sources = sorted(setup_root.glob("*.py"))
+    assert {"cli.py", "instance_runtime.py", "instance_security.py"} <= {p.name for p in sources}
 
     assert {
         PurePosixPath(
@@ -396,21 +360,6 @@ def test_bootstrap_manifest_covers_all_setup_relative_imports() -> None:
             assert (repository_root / expected).is_file()
 
 
-@pytest.mark.parametrize("module_name", ("instance_runtime.py", "instance_listing.py"))
-def test_source_snapshot_rejects_missing_instance_module(
-    tmp_path: Path,
-    module_name: str,
-) -> None:
-    snapshot = tmp_path / "snapshot"
-    _write_valid_snapshot(snapshot)
-    root = snapshot / "elesim-main"
-    missing = root / "payload/runtime/docker/setup/app/elesim_setup" / module_name
-    missing.unlink()
-
-    with pytest.raises(BootstrapError, match=module_name):
-        bootstrap_module._validate_source_snapshot(root)
-
-
 def test_source_snapshot_rejects_nested_setup_python_package(
     tmp_path: Path,
 ) -> None:
@@ -423,28 +372,6 @@ def test_source_snapshot_rejects_nested_setup_python_package(
     (rogue / "payload.py").write_text("", encoding="utf-8")
 
     with pytest.raises(BootstrapError, match="unexpected setup Python"):
-        bootstrap_module._validate_source_snapshot(root)
-
-
-@pytest.mark.parametrize(
-    "relative",
-    (
-        "payload/runtime/docker/pilot/app/elesim_pilot/main.py",
-        "payload/runtime/native/robot/app/elesim_robot/go2/unitree_bridge_daemon.py",
-        "payload/config/pilot/runtime.yaml",
-        "payload/config/sim/runtime.yaml",
-    ),
-)
-def test_source_snapshot_requires_role_entrypoints_and_runtime_configs(
-    tmp_path: Path,
-    relative: str,
-) -> None:
-    snapshot = tmp_path / "snapshot"
-    _write_valid_snapshot(snapshot)
-    root = snapshot / "elesim-main"
-    (root / relative).unlink()
-
-    with pytest.raises(BootstrapError, match=Path(relative).name):
         bootstrap_module._validate_source_snapshot(root)
 
 
@@ -516,8 +443,9 @@ def test_source_snapshot_requires_every_cmake_declared_rosidl_source(
         source.write_text("", encoding="utf-8")
     (interfaces / relative).unlink()
 
-    with pytest.raises(BootstrapError, match=Path(relative).name):
+    with pytest.raises(BootstrapError, match="ROSIDL source manifest mismatch") as error:
         bootstrap_module._validate_source_snapshot(root)
+    assert f"missing={[relative]!r}" in str(error.value)
 
 
 def test_archive_url_uses_configurable_repository_and_ref() -> None:
@@ -1409,30 +1337,21 @@ def test_bootstrap_reports_missing_venv_package_when_ensurepip_is_unavailable(
         _ensure_bootstrap_pip(tmp_path / "bin/python")
 
 @pytest.mark.parametrize(
-    "contract",
+    "field, invalid, reason",
     [
-        {"schema_version": 2, "bootstrap_api": 1, "required_commands": []},
-        {
-            "schema_version": 1,
-            "bootstrap_api": 2,
-            "required_commands": ["wizard", "gui", "install", "update", "status"],
-        },
-        {
-            "schema_version": 1,
-            "bootstrap_api": 1,
-            "required_commands": ["wizard", "install", "status"],
-        },
+        ("schema_version", 2, "Unsupported bootstrap contract schema"),
+        ("bootstrap_api", 2, "Incompatible bootstrap API"),
+        ("required_commands", ["wizard", "install", "status"], "Required setup commands differ"),
     ],
 )
-def test_bootstrap_contract_rejects_incompatible_generation(
-    tmp_path: Path,
-    contract: dict[str, object],
-) -> None:
+def test_bootstrap_contract_rejects_incompatible_generation(tmp_path, field, invalid, reason):
+    contract = json.loads(_minimal_snapshot_members()["installer/bootstrap-contract.json"])
+    contract[field] = invalid
     setup = tmp_path / "installer"
     setup.mkdir(parents=True)
     (setup / "bootstrap-contract.json").write_text(json.dumps(contract), encoding="utf-8")
 
-    with pytest.raises(BootstrapError, match="contract|generation"):
+    with pytest.raises(BootstrapError, match=reason):
         validate_bootstrap_contract(tmp_path)
 
 
@@ -1639,7 +1558,14 @@ def test_failed_shell_download_preserves_previous_bootstrap(tmp_path: Path) -> N
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
     docker = fake_bin / "docker"
-    docker.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    docker.write_text(
+        "#!/bin/sh\n"
+        "case $1:$2 in\n"
+        "  context:show) echo default ;;\n"
+        "  context:inspect) echo unix:///var/run/docker.sock ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
     docker.chmod(0o755)
     curl = fake_bin / "curl"
     curl.write_text(
@@ -1647,7 +1573,8 @@ def test_failed_shell_download_preserves_previous_bootstrap(tmp_path: Path) -> N
         "while [ \"$#\" -gt 0 ]; do\n"
         "  if [ \"$1\" = \"-o\" ]; then\n"
         "    shift\n"
-        "    printf partial >\"$1\"\n"
+        "    printf partial >\"$1\" || exit 1\n"
+        "    echo partial-download-written\n"
         "  fi\n"
         "  shift\n"
         "done\n"
@@ -1661,6 +1588,7 @@ def test_failed_shell_download_preserves_previous_bootstrap(tmp_path: Path) -> N
     bootstrap = cache / "bootstrap.py"
     bootstrap.write_text("known good\n", encoding="utf-8")
     environment = os.environ.copy()
+    environment.pop("DOCKER_HOST", None)
     environment.update(
         HOME=str(home),
         PATH=os.pathsep.join((str(fake_bin), environment["PATH"])),
@@ -1678,7 +1606,8 @@ def test_failed_shell_download_preserves_previous_bootstrap(tmp_path: Path) -> N
         check=False,
     )
 
-    assert completed.returncode != 0
+    assert completed.returncode == 22, completed.stdout
+    assert "partial-download-written" in completed.stdout
     assert bootstrap.read_text(encoding="utf-8") == "known good\n"
     assert not tuple(cache.glob(".bootstrap.py.*"))
 
@@ -2007,14 +1936,6 @@ def test_bootstrap_package_builds_preserve_validated_cache(
     assert bootstrap_module._validated_source_revision(tmp_path, url, root) == revision
 
 
-def test_bootstrap_venv_pins_ros_build_python_metadata_dependencies() -> None:
-    script = Path(__file__).resolve().parents[3] / "installer/bootstrap.py"
-    text = script.read_text(encoding="utf-8")
-
-    assert '"setuptools>=68,<80"' in text
-    assert '"packaging>=24.2,<26"' in text
-
-
 def test_bootstrap_environment_cache_reuses_dependencies_across_source_changes(tmp_path, monkeypatch):
     source = tmp_path / "source"
     for _, relative in bootstrap_module._SETUP_PROJECTS:
@@ -2037,6 +1958,8 @@ def test_bootstrap_environment_cache_reuses_dependencies_across_source_changes(t
     monkeypatch.setattr(bootstrap_module, "_ensure_bootstrap_pip", lambda _: None)
     cache = tmp_path / "cache"
     first = bootstrap_module.prepare_bootstrap_venv(source, cache)
+    pins = {"setuptools>=68,<80", "packaging>=24.2,<26"}
+    assert any("install" in call and pins.issubset(call) for call in calls), calls
     count = len(calls)
     assert bootstrap_module.prepare_bootstrap_venv(source, cache) == first
     assert len(calls) == count
@@ -2055,7 +1978,7 @@ def test_bootstrap_environment_cache_reuses_dependencies_across_source_changes(t
 
 
 def test_bootstrap_failed_environment_is_not_published(tmp_path):
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="interrupted"):
         with bootstrap_module._prepared_environment(tmp_path, "test") as (failed, reused):
             assert not reused
             raise RuntimeError("interrupted")

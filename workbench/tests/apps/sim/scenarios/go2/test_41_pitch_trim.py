@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import pytest
 
 from elesim_sim.robot.go2.mpc.payload_model import backward_pitch_trim_rad, payload_pitch_trim_rad
 
@@ -18,7 +19,7 @@ class _TrimCfg:
 
 def test_backward_z_only_trim_negative() -> None:
     trim = backward_pitch_trim_rad(np.array([0.0, 0.0, 0.25]), gain_z=0.9, z_ref_m=0.12, max_trim_rad=0.05)
-    assert trim < 0.0
+    assert trim == pytest.approx(-0.05)
 
 
 def test_payload_trim_xz_forward_vs_backward() -> None:
@@ -26,4 +27,6 @@ def test_payload_trim_xz_forward_vs_backward() -> None:
     com = np.array([0.10, 0.0, 0.20])
     fwd = payload_pitch_trim_rad(com, vx=0.35, config=cfg)
     bwd = payload_pitch_trim_rad(com, vx=-0.35, config=cfg)
-    assert fwd != bwd
+    assert fwd == pytest.approx(.122)
+    assert bwd == pytest.approx(.057)
+    assert payload_pitch_trim_rad(com, vx=0., config=cfg) == pytest.approx(.072)

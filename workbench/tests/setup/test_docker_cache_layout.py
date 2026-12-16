@@ -123,7 +123,7 @@ def test_release_dependencies_precede_wheels_and_runtime_data(role):
 
 
 @pytest.mark.parametrize("name,source", [
-    ("shared/Dockerfile.app", "COPY app/"),
+    ("shared/Dockerfile.app", "COPY see-native/"),
     ("pilot/Dockerfile.release", "COPY wheels/"),
 ])
 def test_see_native_builder_keeps_its_own_dependency_cache(name, source):
@@ -131,6 +131,8 @@ def test_see_native_builder_keeps_its_own_dependency_cache(name, source):
     builder = next(body for header, body in stages if header.endswith(" AS see_builder"))
     runtime = stages[-1][1]
     assert builder.index("libpcl-dev") < builder.index(source) < builder.index("cmake -S")
+    if name == "shared/Dockerfile.app":
+        assert "COPY app/" not in builder
     assert builder.index("cmake -S") < builder.index("cmake --build")
     assert "--mount=type=cache,target=/var/cache/apt,sharing=locked" in builder
     assert "Acquire::Retries=3" in builder and "Acquire::http::Timeout=30" in builder

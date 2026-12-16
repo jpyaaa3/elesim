@@ -4,7 +4,9 @@ import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
+import numpy as np
 import pytest
 import elesim_sim.runtime as runtime
 from elesim_sim.config import load_app_config
@@ -18,6 +20,7 @@ CONFIG_ROOT = REPO_ROOT / "payload" / "config" / "sim"
 @pytest.mark.parametrize("value", [None, "", "  "])
 @pytest.mark.parametrize("use_gpu,expected", [(True, "auto"), (False, "cpu")])
 def test_empty_compose_encoder_override_uses_sim_backend(monkeypatch, value, use_gpu, expected):
+    monkeypatch.setattr(os, "environ", os.environ.copy())
     if value is None:
         monkeypatch.delenv("ELESIM_WEBRTC_ENCODER", raising=False)
     else:
@@ -34,6 +37,7 @@ def test_explicit_encoder_override_is_preserved(monkeypatch, value):
 
 
 def test_headless_gpu_render_remaps_single_selected_device_for_egl(monkeypatch) -> None:
+    monkeypatch.setattr(os, "environ", os.environ.copy())
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "2")
     monkeypatch.delenv("CUDA_DEVICE_ORDER", raising=False)
@@ -48,6 +52,7 @@ def test_headless_gpu_render_remaps_single_selected_device_for_egl(monkeypatch) 
 
 
 def test_viewer_does_not_force_headless_egl(monkeypatch) -> None:
+    monkeypatch.setattr(os, "environ", os.environ.copy())
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
     monkeypatch.delenv("PYOPENGL_PLATFORM", raising=False)
@@ -60,6 +65,7 @@ def test_viewer_does_not_force_headless_egl(monkeypatch) -> None:
 
 
 def test_macos_gpu_render_leaves_egl_unset(monkeypatch) -> None:
+    monkeypatch.setattr(os, "environ", os.environ.copy())
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "2")
     monkeypatch.delenv("CUDA_DEVICE_ORDER", raising=False)
@@ -98,6 +104,29 @@ def test_genesis_static_arrays_require_explicit_gpu_opt_in(monkeypatch, use_gpu,
     assert captured["performance_mode"] is (use_gpu and performance_mode)
 
 
+@pytest.mark.parametrize("mode,mirror,warm_armature", [
+    ("pympc", False, True), ("convex_mpc", False, True),
+    ("pympc", True, False), ("raibert", False, False),
+])
+def test_go2_warmup_uses_configured_leg_joints_only(monkeypatch, mode, mirror, warm_armature):
+    entity = Mock()
+    dofs = [8, 9, 10, 14, 15, 16, 3, 4, 5, 18, 19, 20]
+    pose = np.linspace(-1., 1., 12)
+    kin = SimpleNamespace(all_leg_dof_idx=dofs, stand_q=pose)
+    monkeypatch.setattr(runtime.Go2KinematicsModel, "from_entity", lambda obj: kin)
+    config = SimpleNamespace(mode=mode, mirror_from_host=mirror, mpc_joint_armature=0.037)
+    runtime._warm_go2_startup(entity, config)
+    entity.set_dofs_position.assert_called_once_with(pose, dofs_idx_local=dofs)
+    entity.control_dofs_position.assert_called_once_with(pose, dofs_idx_local=dofs)
+    if warm_armature:
+        entity.set_dofs_armature.assert_called_once()
+        args, kwargs = entity.set_dofs_armature.call_args
+        np.testing.assert_array_equal(args[0], np.full(12, 0.037))
+        assert kwargs == {"dofs_idx_local": dofs}
+    else:
+        entity.set_dofs_armature.assert_not_called()
+
+
 def test_physics_morph_preserves_named_fixed_links_without_deprecated_ik_option(
     monkeypatch,
 ) -> None:
@@ -123,8 +152,9 @@ def test_physics_morph_preserves_named_fixed_links_without_deprecated_ik_option(
     assert captured["merge_fixed_links"] is False
 
 
-@pytest.mark.parametrize("observer_available", [True, False])
-def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(monkeypatch, observer_available) -> None:
+@pytest.mark.parametrize("missing", [None, "observer", "hand_eye_preview"])
+@pytest.mark.parametrize("gpu,manifest", [(False, ""), (True, ""), (True, "recipe")])
+def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(monkeypatch, missing, gpu, manifest) -> None:
     captured = {"order": []}
 
     class FakeAssetProcessor:
@@ -150,6 +180,9 @@ def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(mon
             captured["order"].append("controller")
 
     class Worker:
+        def allow_scene_build(self):
+            captured["order"].append("visual")
+
         failure = ""
 
         def wait_ready(self, *, timeout_s) -> bool:
@@ -162,11 +195,11 @@ def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(mon
         hand_eye_enabled = True
         observer_enabled = True
 
-        def configure_camera_render_worker(self, _spec, streams, *, wait) -> None:
+        def configure_camera_render_worker(self, _spec, streams, *, wait, defer_build=False) -> None:
             assert not wait
             assert streams == {"hand_eye_preview": (640, 480), "observer": (640, 480)}
             self.camera_render_worker = Worker()
-            captured["order"].append("visual")
+            captured["order"].append("imports" if defer_build else "visual")
 
         def configure_frame_dispatchers(self) -> None:
             pass
@@ -185,7 +218,7 @@ def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(mon
         def flush_video_frame(self, stream, *, timeout_s) -> bool:
             assert timeout_s == 30
             captured["order"].append(f"frame_{stream}")
-            return stream != "observer" or observer_available
+            return stream != missing
 
         def close_frame_dispatchers(self) -> None:
             captured["order"].append("closed")
@@ -195,7 +228,8 @@ def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(mon
 
     app = SimpleNamespace(
         cfg=SimpleNamespace(
-            camera_execution="async_process",
+            camera_execution="async_process", use_gpu=gpu, scene_manifest=manifest,
+            use_go2=False,
             sim_camera_enable=True,
             hand_eye_config="/config/hand-eye.json",
             sim_observer_camera_enable=True,
@@ -220,12 +254,17 @@ def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(mon
     )
 
     expected_order = ["physics", "visual", "controller", "worker_ready",
-                      "submit_hand_eye", "submit_observer", "frame_hand_eye_preview", "frame_observer"]
-    if observer_available:
+                      "submit_hand_eye", "submit_observer", "frame_hand_eye_preview"]
+    if gpu and not manifest:
+        expected_order.insert(0, "imports")
+    if missing != "hand_eye_preview":
+        expected_order.append("frame_observer")
+    if missing is None:
         runtime.GenesisApp.run(app)
-        expected_order += ["gate", "loop", "closed"]
+        expected_order += ["gate", "loop", "closed", "publishers_closed"]
     else:
-        with pytest.raises(RuntimeError, match="initial observer camera frame unavailable"):
+        label = "observer" if missing == "observer" else "hand-eye"
+        with pytest.raises(RuntimeError, match=f"initial {label} camera frame unavailable"):
             runtime.GenesisApp.run(app)
         expected_order += ["closed", "publishers_closed"]
     assert captured["urdf_path"] == "/model/robot.urdf"
@@ -233,48 +272,30 @@ def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(mon
     assert captured["order"] == expected_order
 
 
-def test_viewer_flag_overrides_remote_profile(monkeypatch) -> None:
-    captured = {}
+@pytest.mark.parametrize("mode,flag,expected", [
+    ("remote", "--viewer", True),
+    ("remote", "--no-viewer", False),
+    ("pc", "--no-viewer", False),
+])
+def test_viewer_cli_selects_display_without_disabling_remote_cameras(monkeypatch, mode, flag, expected):
+    config = str(CONFIG_ROOT / "config.yaml")
+    assert load_app_config(config, mode=mode).sim_config.enable_viewer is (mode == "pc")
+    started = []
 
     class FakeGenesisApp:
         def __init__(self, **kwargs):
-            captured.update(kwargs)
+            self.cfg = kwargs["cfg"]
 
-        def run(self) -> None:
-            return None
-
-    monkeypatch.setattr(runtime, "GenesisApp", FakeGenesisApp)
-    runtime.run_runtime(
-        config_path=str(CONFIG_ROOT / "config.yaml"),
-        config_mode="remote",
-        argv=["--viewer"],
-    )
-
-    remote = load_app_config(str(CONFIG_ROOT / "config.yaml"), mode="remote")
-    assert remote.sim_config.enable_viewer is False
-    assert captured["cfg"].enable_viewer is True
-
-
-def test_no_viewer_flag_keeps_remote_profile_headless(monkeypatch) -> None:
-    captured = {}
-
-    class FakeGenesisApp:
-        def __init__(self, **kwargs):
-            captured.update(kwargs)
-
-        def run(self) -> None:
-            return None
+        def run(self):
+            started.append(self.cfg)
 
     monkeypatch.setattr(runtime, "GenesisApp", FakeGenesisApp)
-    runtime.run_runtime(
-        config_path=str(CONFIG_ROOT / "config.yaml"),
-        config_mode="remote",
-        argv=["--no-viewer"],
-    )
-
-    assert captured["cfg"].enable_viewer is False
-    assert captured["cfg"].sim_camera_enable is True
-    assert captured["cfg"].sim_observer_camera_enable is True
+    runtime.run_runtime(config_path=config, config_mode=mode, argv=[flag])
+    cfg, = started
+    assert cfg.enable_viewer is expected
+    if mode == "remote":
+        assert cfg.sim_camera_enable is True
+        assert cfg.sim_observer_camera_enable is True
 
 
 def test_required_sim_target_spawn_failure_is_not_silenced(monkeypatch) -> None:
@@ -297,5 +318,72 @@ def test_required_sim_target_spawn_failure_is_not_silenced(monkeypatch) -> None:
         ),
     )
 
-    with pytest.raises(RuntimeError, match="sim target spawn failed"):
+    with pytest.raises(RuntimeError, match="sim target spawn failed: Genesis rejected target morph"):
         runtime.RuntimePrep(app)._spawn_perception_target()
+
+
+def test_parallel_optimizer_uses_control_parameters_unchanged(monkeypatch):
+    import elesim_sim.robot.go2.pympc_jax as jax_mppi
+
+    config = SimpleNamespace(
+        mpc_optimization_friction=0.42, mpc_fz_max_n=185.0,
+        mpc_gpu_samples=1024, mpc_gpu_iterations=3, mpc_gpu_seed=73,
+    )
+    monkeypatch.setattr(jax_mppi, "JaxMppiSolver", lambda **kwargs: kwargs)
+    assert runtime._prepare_mppi(config) == dict(
+        horizon=12, dt=0.02, friction=0.42, max_normal_force_n=185.0,
+        samples=1024, iterations=3, seed=73,
+    )
+
+
+@pytest.mark.parametrize("fails", [True, False])
+def test_parallel_optimizer_handoff_respects_startup_barrier(monkeypatch, fails):
+    from threading import Event
+
+    started = Event()
+    release = Event()
+    solver = object()
+    events = []
+
+    def prepare(cfg):
+        started.set()
+        assert release.wait(3)
+        if fails:
+            raise RuntimeError("optimizer failed")
+        return solver
+
+    def init(self, path, *, before_build, after_scene_build, attach_scene_cameras):
+        assert not started.is_set()
+        before_build(None)
+        assert started.wait(3)
+        assert not attach_scene_cameras
+        after_scene_build()
+        release.set()
+        assert self.optimizer_factory() is solver
+        raise RuntimeError("stop after handoff")
+
+    monkeypatch.setattr(runtime, "_prepare_mppi", prepare)
+    monkeypatch.setattr(runtime.RuntimePrep, "init_genesis", init)
+    monkeypatch.setattr(runtime.RuntimePrep, "camera_render_spec", lambda *_: object())
+    monkeypatch.setattr(runtime.AssetProcessor, "prepare_assets", lambda *_: "robot.urdf")
+    app = SimpleNamespace(
+        cfg=SimpleNamespace(
+            camera_execution="async_process", use_gpu=True, use_go2=True,
+            sim_camera_enable=False, sim_observer_camera_enable=True,
+            sim_observer_camera_width=640, sim_observer_camera_height=480,
+            scene_manifest="",
+        ),
+        go2_locomotion_config=SimpleNamespace(
+            mirror_from_host=False, mode="pympc", mpc_solver_backend="jax_mppi",
+        ),
+        sim_scene=SimpleNamespace(
+            configure_camera_render_worker=lambda *a, **kw: events.append("imports"),
+            camera_render_worker=SimpleNamespace(allow_scene_build=lambda: events.append("build")),
+            close_frame_dispatchers=lambda: events.append("dispatch closed"),
+            close_camera_publishers=lambda: events.append("worker closed"),
+        ),
+        runtime_ready_event=SimpleNamespace(set=lambda: pytest.fail("premature readiness")),
+    )
+    with pytest.raises(RuntimeError, match="optimizer failed" if fails else "stop after handoff"):
+        runtime.GenesisApp.run(app)
+    assert events == ["imports", "build", "dispatch closed", "worker closed"]

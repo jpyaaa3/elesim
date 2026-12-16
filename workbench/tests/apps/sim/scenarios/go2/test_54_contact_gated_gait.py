@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from elesim_sim.robot.go2.pympc_controller import ContactGatedGait, swing_foot_reference
+from elesim_sim.robot.go2.pympc_controller import ContactGatedGait, TouchdownTimeout, swing_foot_reference
 
 
 def tick(gate, force=(50., 50., 50., 50.), heights=(.02, .02, .02, .02)):
@@ -72,11 +72,10 @@ def test_airborne_loss_requires_fresh_ground_evidence_before_reloading():
 
 def test_missing_contact_never_becomes_support_and_times_out():
     gate = ContactGatedGait()
-    for _ in range(14):
+    for _ in range(15):
         assert not tick(gate, [0.] * 4, [.08] * 4).any()
-    with pytest.raises(RuntimeError, match="touchdown timeout"):
-        for _ in range(3):
-            tick(gate, [0.] * 4, [.08] * 4)
+    with pytest.raises(TouchdownTimeout, match=r"touchdown timeout after 0\.30s: FL,FR,RL,RR"):
+        tick(gate, [0.] * 4, [.08] * 4)
 
 
 def test_one_impulse_does_not_confirm_landing():

@@ -324,6 +324,8 @@ def main() -> None:
             shutil.copy2(runtime / "requirements.lock", release / "requirements.lock")
         if (runtime / "Dockerfile.release").is_file():
             shutil.copy2(runtime / "Dockerfile.release", release / "Dockerfile")
+        if role == "sim":
+            shutil.copytree(runtime / "quadrants", release / "quadrants")
         if role == "robot":
             copy_robot_runtime(runtime, release)
         copy_interfaces(ROOT / "payload/runtime/common/elesim_interfaces", release)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -150,7 +151,9 @@ def test_scoped_provision_prepares_network_then_registers_exact_instance(
             assert instance.system_id == "lab"
             assert instance.security_profile == "sros2"
             assert instance.security_generation == Issued.generation
-            assert len(instance.endpoints) == 3
+            assert {(ep.role, ep.endpoint_id) for ep in instance.endpoints} == {
+                ("pilot", "pilot-main"), ("sim", "sim-main"), ("ui", "ui-main")
+            }
             assert selected_release == release
             assert bundle is not None
             assert bundle.generation == Issued.generation
@@ -203,13 +206,12 @@ def test_scoped_provision_prepares_network_then_registers_exact_instance(
             "authority-rollback",
         }
     ]
-    assert events[:4] == [
+    assert events == [
         "network",
         "issue",
         "register",
         "authority-activate",
     ]
-    assert "authority-rollback" not in events
 
 
 def test_scoped_first_provision_rejects_ambiguous_release_set(
@@ -240,7 +242,7 @@ def test_scoped_first_provision_rejects_ambiguous_release_set(
     monkeypatch.setattr("elesim_connections.connections.OwnershipManifest.load", lambda _path: Manifest())
     monkeypatch.setattr(
         "elesim_setup.image_cleanup.recorded_available_releases",
-        lambda _prefix: (_release(), _release()),
+        lambda _prefix: (_release(), replace(_release(), source_revision="git-" + "e" * 40)),
     )
     monkeypatch.setattr(ConnectionDeploymentRunner, "_local_install_scope", lambda _self: True)
     monkeypatch.setattr(
@@ -270,12 +272,8 @@ def test_scoped_first_provision_rejects_ambiguous_release_set(
     )
 
     runner = ConnectionDeploymentRunner(tmp_path / "authority", local_install_root=prefix)
-    try:
+    with pytest.raises(ValueError, match="exactly one selected published"):
         runner(topology, "provision", lambda _message: None)
-    except ValueError as exc:
-        assert "exactly one selected published" in str(exc)
-    else:  # pragma: no cover - assertion clarity
-        raise AssertionError("ambiguous releases must fail closed")
 
 
 @pytest.mark.parametrize("writable", [True, False])
@@ -350,19 +348,6 @@ def test_scoped_preflight_reads_instance_security_boundary(tmp_path: Path, writa
     if not writable:
         with pytest.raises(RuntimeError, match="cannot write its security root"):
             capabilities.require_for(topology.local_host)
-    assert any(
-        command
-            == (
-                "cat",
-                str(tmp_path / "install" / "instances" / "lab" / "state.json"),
-        )
-        for command in session.commands
-    )
-    assert any(
-        command
-            == (
-                "readlink",
-                str(tmp_path / "install" / "instances" / "lab" / "security" / "current"),
-        )
-        for command in session.commands
-    )
+    instance = tmp_path / "install/instances/lab"
+    assert ("cat", str(instance / "state.json")) in session.commands
+    assert ("readlink", str(instance / "security/current")) in session.commands

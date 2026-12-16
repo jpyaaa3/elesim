@@ -67,8 +67,8 @@ def test_default_image_name_is_numbered_only_after_all_animals_are_used(tmp_path
 
 
 def test_names_are_short_and_readable():
-    for _ in range(100):
-        assert NAME_PATTERN.fullmatch(random_name())
+    for name in (*ADJECTIVES, *ANIMALS):
+        assert NAME_PATTERN.fullmatch(name), name
 
 
 def test_reuses_identity_and_retries_collisions(tmp_path):
@@ -211,7 +211,6 @@ def test_role_release_aliases_are_unique_and_input_bound(tmp_path):
     )
     assert pilot == "golden_snail"
     assert sim == "silver_pigeon"
-    assert pilot != sim
     assert reserve_role_release_name(
         path,
         "git-" + "1" * 40,

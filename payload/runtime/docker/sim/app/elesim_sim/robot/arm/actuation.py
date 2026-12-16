@@ -35,10 +35,13 @@ def configure_position_gains(entity, dofs, linear_dof, gains=PositionGains()):
 class PositionActuator:
     def __init__(self,entity,dofs,linear_dof,gains=PositionGains(), *, roll_dof=None):
         self.entity=entity;self.dofs=list(dofs);self.linear_dof=linear_dof;self.gains=gains
+        if self.dofs and self.dofs == list(range(self.dofs[0], self.dofs[0]+len(self.dofs))):
+            self.dofs = range(self.dofs[0], self.dofs[0]+len(self.dofs))
         slider = linear_dof if isinstance(linear_dof, int) else linear_dof[0]
         self.roll_index = self.dofs.index(roll_dof) if roll_dof is not None else None
         self.slider_index = self.dofs.index(slider)
         self.transport_hold = False
+        self._write_packet = None
         configure_position_gains(entity,self.dofs,linear_dof,gains)
 
     def set_transport_hold(self, active: bool):
@@ -50,6 +53,27 @@ class PositionActuator:
         self.entity.set_dofs_kp([self.gains.linear_kp * (4 if active else 1)], dofs_idx_local=rail)
         self.entity.set_dofs_kv([self.gains.linear_kv * (2 if active else 1)], dofs_idx_local=rail)
         self.transport_hold = active
+
+    def _write(self, target, velocity=None):
+        # The pinned, unbatched CUDA solver stores these targets in one
+        # precision. Stage both together; retain all public setter semantics.
+        solver = getattr(self.entity, "_solver", None)
+        view = getattr(solver, "_prescribed_view", None)
+        if view is not None and isinstance(self.dofs, range) and view.is_cuda:
+            import torch
+
+            if self._write_packet is None:
+                self._write_packet = view.new_empty((2, len(self.dofs)))
+                self._host = np.empty((2, len(self.dofs)), dtype=(
+                    np.float32 if view.dtype == torch.float32 else np.float64))
+            self._host[0] = target
+            self._host[1] = 0 if velocity is None else velocity
+            self._write_packet.copy_(torch.from_numpy(self._host))
+            target, velocity = self._write_packet.unbind()
+        if velocity is None:
+            self.entity.control_dofs_position(target, dofs_idx_local=self.dofs)
+        else:
+            self.entity.control_dofs_position_velocity(target, velocity, dofs_idx_local=self.dofs)
 
     def command(self, target, *, linear_velocity_m_s=0.0, roll_velocity_rad_s=0.0):
         q=np.asarray(target,float)
@@ -68,13 +92,13 @@ class PositionActuator:
                 if error * requested > 0 and abs(error) <= tolerance:
                     velocities[index] = math.copysign(min(abs(requested), abs(error)*ratio), error)
             if velocities.any():
-                self.entity.control_dofs_position_velocity(q, velocities, dofs_idx_local=self.dofs)
+                self._write(q, velocities)
                 return
-        self.entity.control_dofs_position(q,dofs_idx_local=self.dofs)
+        self._write(q)
 
     def command_trajectory(self, target, velocity):
         """Track the locally admitted position and its bounded derivative."""
-        self.entity.control_dofs_position_velocity(target, velocity, dofs_idx_local=self.dofs)
+        self._write(target, velocity)
 
     def disable(self):
         self.entity.control_dofs_force(np.zeros(len(self.dofs)),dofs_idx_local=self.dofs)

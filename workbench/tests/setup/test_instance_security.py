@@ -86,6 +86,10 @@ def test_manifest_contains_digests_and_publish_is_no_replace(tmp_path: Path) -> 
     assert payload["system_id"] == "alpha"
     assert payload["generation"] == "g1"
     assert payload["instance_release_key"] == instance.release_key
+    assert set(payload["files"]) == {
+        path.relative_to(result.root).as_posix()
+        for path in (result.root / "apps").rglob("*") if path.is_file()
+    }
     for relative, digest in payload["files"].items():
         assert hashlib.sha256((result.root / relative).read_bytes()).hexdigest() == digest
     with pytest.raises(FileExistsError):
@@ -123,7 +127,16 @@ def test_authority_private_material_is_rejected(tmp_path: Path, bad_name: str) -
         stage_instance_security(tmp_path / "prefix", INSTALL, _instance("alpha"), "g1", views)
 
 
-def test_unrelated_role_duplicate_and_symlink_are_rejected(tmp_path: Path) -> None:
+def test_unassigned_role_rejected_before_staging(tmp_path: Path) -> None:
+    views = _views(tmp_path, "alpha")
+    views["ui"] = _view(tmp_path / "extra", "alpha", "ui", "alpha_ui", "extra")
+    prefix = tmp_path / "prefix"
+    with pytest.raises(SecurityAuthorityError, match="exactly match instance endpoints"):
+        stage_instance_security(prefix, INSTALL, _instance("alpha"), "g1", views)
+    assert not prefix.exists()
+
+
+def test_symlink_and_duplicate_role_are_rejected(tmp_path: Path) -> None:
     views = _views(tmp_path, "alpha")
     outside = tmp_path / "outside"
     outside.write_text("escape", encoding="utf-8")
@@ -134,13 +147,13 @@ def test_unrelated_role_duplicate_and_symlink_are_rejected(tmp_path: Path) -> No
         _instance("alpha", duplicate=True)
 
 
-def test_source_bundle_manifest_is_verified_and_only_selected_view_copied(tmp_path: Path) -> None:
+def test_direct_role_views_copy_only_assigned_keystores(tmp_path: Path) -> None:
     # A source role view can be handed in directly; this also proves the
     # resulting tree has no host-bundle sibling role or authority directory.
     views = _views(tmp_path, "alpha")
     result = stage_instance_security(tmp_path / "prefix", INSTALL, _instance("alpha"), "g1", views)
     assert not (result.root / "authority").exists()
-    assert not (result.root / "apps" / "ui").exists()
+    assert {item.name for item in (result.root / "apps").iterdir()} == {"pilot", "sim"}
 
 
 def test_noreplace_preserves_competing_destination(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

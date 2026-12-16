@@ -118,23 +118,22 @@ class _MppiInputLayout:
         shapes = ((rows, 4, 3, 3), (4, 3, 3), (4, 3), (rows, 4, 3), (4, 3))
         if rows not in (1, horizon) or any(a.shape != shape for a, shape in zip(fields, shapes)):
             raise ValueError('invalid compact motor constraints')
-        packet = np.concatenate([np.asarray(v).reshape(-1) for v in (*common, *fields)], dtype=np.float32)
+        # Broadcast into the same owned packet as dense constraints. All
+        # three input layouts then share one GPU executable and one upload.
         start = self.parts[-3][0].start
-        if not np.isfinite(packet[start:]).all() or np.any(packet[-12:] <= 0):
+        packet = np.empty(self.parts[-1][0].stop, dtype=np.float32)
+        np.concatenate([np.asarray(v).reshape(-1) for v in common], out=packet[:start])
+        maps, offsets, limits = (packet[span].reshape(shape) for span, shape in self.parts[-3:])
+        raw_map, final_map, raw_bias, final_bias, cap = fields
+        maps[:, :, :3] = raw_map
+        maps[:, :, 3:] = final_map
+        offsets[:, :, :3] = raw_bias
+        offsets[:, :, 3:] = final_bias
+        limits[:, :, :3] = cap
+        limits[:, :, 3:] = cap
+        if not np.isfinite(packet[start:]).all() or np.any(limits <= 0):
             raise ValueError('invalid compact motor constraints')
         return packet
-
-    def unpack_compact(self, packet, horizon, xp):
-        # Shapes are static at trace time. Identical gains have one stored row.
-        start = self.parts[-3][0].start
-        rows = (len(packet) - start - 60) // 48
-        fields = []
-        for shape in ((rows, 4, 3, 3), (4, 3, 3), (4, 3), (rows, 4, 3), (4, 3)):
-            end = start + int(np.prod(shape))
-            fields.append(packet[start:end].reshape(shape))
-            start = end
-        common = tuple(packet[span].reshape(shape) for span, shape in self.parts[:-3])
-        return (*common, *MotorBounds(*fields).expanded(xp, horizon))
 
     def unpack(self, packet):
         return tuple(packet[span].reshape(shape) for span, shape in self.parts)
@@ -199,8 +198,8 @@ class JaxMppiSolver:
         for i, leg in enumerate(LEGS):
             state[f"foot_{leg}"] = feet[i]
             reference[f"ref_foot_{leg}"] = feet[i:i + 1]
-        # Exercise the runtime dispatch (including the first device result) for
-        # each layout. Lowering a temporary executable leaves a cold first solve.
+        # Exercise every host layout through the shared executable, including
+        # result synchronization, before handing control to the live loop.
         for rows in (0, 1, horizon):
             layout_began = time.perf_counter()
             if rows:
@@ -230,8 +229,7 @@ class JaxMppiSolver:
         layout, jp = self._input_layout, self._jnp
 
         def packed_optimize(packet, mean, key):
-            fields = (layout.unpack(packet) if packet.size == layout.parts[-1][0].stop
-                      else layout.unpack_compact(packet, self.horizon, jp))
+            fields = layout.unpack(packet)
             (x, reference, feet, contacts, loads, mass, inertia, inverse,
              use_mean, elapsed, hips, geometry, force_floor, landing_search,
              motor_maps, motor_offsets, motor_limits) = fields

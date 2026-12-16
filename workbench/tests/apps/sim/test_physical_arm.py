@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-from elesim_sim.robot.arm.actuation import PositionActuator,PositionGains
+from elesim_sim.robot.arm.actuation import PositionActuator
 from elesim_sim.simulation.materials import apply_link_friction,apply_foot_friction
 from elesim_sim.simulation.contact_metrics import camera_side_axes_from_frames,classify_faces,arm_contact_faults
 from elesim_sim.model_bundle import physical_model_path
@@ -21,7 +21,10 @@ def test_position_actuator_does_not_write_poses_or_clear_velocity():
     np.testing.assert_equal(calls[1][1],[200,20,20])
     actuator.command([-.1,.2,-.3]);assert calls[-1][0]=='target'
     assert calls[-1][2]['dofs_idx_local']==[6,7,12]
-    with pytest.raises(ValueError):actuator.command([0.,float('nan'),0.])
+    np.testing.assert_array_equal(calls[-1][1], [-.1, .2, -.3])
+    with pytest.raises(ValueError, match="invalid arm position target"):
+        actuator.command([0., float('nan'), 0.])
+    assert [call[0] for call in calls] == ["kp", "kv", "limits", "target"]
 
 
 def test_bent_proximal_link_keeps_its_own_protected_face():

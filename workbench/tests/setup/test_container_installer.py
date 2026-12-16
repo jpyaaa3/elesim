@@ -186,37 +186,31 @@ def test_fresh_container_install_uses_an_install_scoped_namespace(
     assert (state.bin_path / "elesim-release").is_file()
     release_wrapper = (state.bin_path / "elesim-release").read_text(encoding="utf-8")
     assert "release publish" in release_wrapper
-    for name in ("elesim-release",):
-        progress_wrapper = (state.bin_path / name).read_text()
-        assert "maintenance/elesim_setup/build_progress.py" in progress_wrapper
-        assert f"--log-dir {state.prefix_path}/logs/build " in progress_wrapper
-        assert '--mode "${ELESIM_BUILD_PROGRESS:-compact}" -- ' in progress_wrapper
-        assert progress_wrapper.index("release publish") < progress_wrapper.index("-m elesim_setup.image_cleanup")
-        assert "--lock-fd 9" in progress_wrapper
+    assert "maintenance/elesim_setup/build_progress.py" in release_wrapper
+    assert f"--log-dir {state.prefix_path}/logs/build " in release_wrapper
+    assert '--mode "${ELESIM_BUILD_PROGRESS:-compact}" -- ' in release_wrapper
+    assert release_wrapper.index("release publish") < release_wrapper.index("-m elesim_setup.image_cleanup")
+    assert "--lock-fd 9" in release_wrapper
     assert "elesim_requested_build_services=(pilot sim tools)" in release_wrapper
     assert "elesim_reuse_image()" in release_wrapper
     assert (state.prefix_path / "maintenance/elesim_setup/build_progress.py").is_file()
     assert (state.prefix_path / "maintenance/elesim_setup/image_cleanup.py").is_file()
     assert "maintenance/.release-evidence" in release_wrapper
-    net_wrapper = (state.bin_path / "elesim-net").read_text(encoding="utf-8")
-    assert (
-        "Install-wide elesim-net changes are unavailable for a scoped installation."
-        in net_wrapper
-    )
-    assert "${1:-} == configure || ${1:-} == restore-snapshot" in net_wrapper
-    refused = subprocess.run(
-        (state.bin_path / "elesim-net", "configure"),
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert refused.returncode == 78
-    assert "Install-wide" in refused.stderr
     fake_bin = tmp_path / "fake-docker"
     fake_bin.mkdir()
     _fake_docker(fake_bin)
     wrapper_environment = os.environ.copy()
     wrapper_environment["PATH"] = f"{fake_bin}:{wrapper_environment['PATH']}"
+    calls = tmp_path / "docker.calls"
+    wrapper_environment["ELESIM_FAKE_DOCKER_CALLS"] = str(calls)
+    for action in ("configure", "restore-snapshot"):
+        refused = subprocess.run(
+            (state.bin_path / "elesim-net", action),
+            env=wrapper_environment, text=True, capture_output=True,
+        )
+        assert refused.returncode == 78, refused
+        assert "Install-wide" in refused.stderr, refused
+        assert not calls.exists(), (action, calls.read_text())
     for compose_action in (
         ("up", "-d", "--no-build", "sim"),
         ("stop", "sim"),
@@ -515,18 +509,11 @@ def test_legacy_manifest_refresh_keeps_the_fixed_namespace(
         lambda refresh: install_uuid if refresh is None else refresh.install_uuid,
     )
     state = local_state(roles=("sim",), install_mode="container")
-    ContainerInstaller(state).run()
-    manifest_path = state.prefix_path / "install-ownership.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["docker"]["project"] = "elesim-runtime"
-    manifest["docker"]["container_naming"] = "hash-v1"
-    manifest_path.write_text(json.dumps(manifest) + "\n", encoding="utf-8")
-
-    ContainerInstaller(state).run()
-
+    _refresh_as_legacy_install(state)
     compose = _compose(state)
     assert compose["name"] == "elesim-runtime"
     assert compose["services"]["sim"]["container_name"] == "elesim-sim"
+    assert compose["services"]["sim"]["ulimits"]["core"] == {"soft": 0, "hard": 0}
     assert compose["services"]["sim"]["image"] == "elesim/sim:local"
     assert "expected_project=elesim-runtime" in (
         (state.bin_path / "elesim-compose").read_text(encoding="utf-8")
@@ -561,6 +548,10 @@ def _fake_docker(path: Path) -> Path:
         '  printf \'{"Name":"%s","Driver":"docker-container","Nodes":[{"Name":"%s0"}]}\' "$4" "$4" > "$BUILDX_CONFIG/instances/$4"\n'
         "  exit 0\n"
         "fi\n"
+        "if [[ ${1:-} == exec && ${2:-} == buildx_buildkit_elesim-* && ${3:-} == df ]]; then\n"
+        "  echo '/dev/test 99999999 1 99999998 1% /var/lib/buildkit'; exit 0\n"
+        "fi\n"
+        "if [[ ${1:-} == buildx && ${2:-} == inspect ]]; then exit 0; fi\n"
         "if [[ ${1:-} == info ]]; then\n"
         "  printf '%s\\n' \"${ELESIM_FAKE_ENGINE_ID:-}\"\n"
         "  exit 0\n"
@@ -592,11 +583,8 @@ def _fake_docker(path: Path) -> Path:
         "  exit 0\n"
         "fi\n"
         "if [[ $arguments == *' exec -T tailscale tailscale --socket=/tmp/tailscaled.sock status --json '* ]]; then\n"
-        "  printf '{\"BackendState\":\"%s\"}\\n' \"${ELESIM_FAKE_TAILSCALE_STATE:-Running}\"\n"
-        "  exit 0\n"
-        "fi\n"
-        "if [[ $arguments == *' exec -T tailscale tailscale --socket=/tmp/tailscaled.sock ip -4 '* ]]; then\n"
-        "  printf '100.64.0.10\\n'\n"
+        "  printf '{\"BackendState\":\"%s\",\"Self\":{\"TailscaleIPs\":[\"100.64.0.10\"]}}\\n' "
+        "\"${ELESIM_FAKE_TAILSCALE_STATE:-Running}\"\n"
         "  exit 0\n"
         "fi\n"
         "if [[ $arguments == *' ps -q tailscale '* && ${ELESIM_FAKE_TAILSCALE_PRESENT:-0} == 1 ]]; then\n"
@@ -1565,6 +1553,34 @@ def test_tailscale_start_recovers_only_empty_mount_without_live_consumers(
         assert ("Stop that runtime" if live_consumer else "elesim-tailscale login") in result.stderr
 
 
+def test_tailscale_status_reads_state_and_ipv4_in_one_sidecar_command(
+    tmp_path: Path,
+) -> None:
+    calls = tmp_path / "calls"
+    compose_wrapper = tmp_path / "elesim-compose"
+    compose_wrapper.write_text(
+        "#!/bin/bash\nprintf '%s\\n' \"$*\" >>\"$TEST_CALLS\"\n"
+        "printf '%s\\n' '{\"BackendState\":\"Running\","
+        "\"Self\":{\"TailscaleIPs\":[\"fd7a:115c:a1e0::1\",\"100.64.0.10\"]}}'\n"
+    )
+    compose_wrapper.chmod(0o755)
+    wrapper = tmp_path / "elesim-tailscale"
+    wrapper.write_text(_tailscale_wrapper(
+        compose=tmp_path / "compose.yaml", compose_wrapper=compose_wrapper,
+        guard="", hostname="fixture",
+    ))
+    result = subprocess.run(
+        ("bash", wrapper, "status", "--json"),
+        env=dict(os.environ, TEST_CALLS=str(calls)), capture_output=True, text=True, check=True,
+    )
+
+    assert json.loads(result.stdout) == {"BackendState": "Running", "IPv4": "100.64.0.10"}
+    assert calls.read_text().splitlines() == [
+        f"-f {tmp_path / 'compose.yaml'} exec -T tailscale "
+        "tailscale --socket=/tmp/tailscaled.sock status --json"
+    ]
+
+
 def test_tailscale_login_retries_starting_then_supports_idempotent_mode_when_running(
     tmp_path: Path,
 ) -> None:
@@ -1675,8 +1691,16 @@ def test_tailscale_login_streams_child_and_preserves_its_status(
     assert "https://login.tailscale.example/device" in result.stdout
 
 
+@pytest.mark.parametrize(
+    "running, backend, expected_status",
+    [
+        pytest.param(True, "Running", 0, id="reconnect-only-pilot-coturn"),
+        pytest.param(True, "NeedsLogin", 75, id="login-required-no-reconnect"),
+        pytest.param(False, "NeedsLogin", 0, id="stopped-no-role-changes"),
+    ],
+)
 def test_tailscale_update_recreates_sidecar_and_only_reconnects_running_services(
-    tmp_path: Path,
+    tmp_path: Path, running: bool, backend: str, expected_status: int,
 ) -> None:
     calls = tmp_path / "compose.calls"
     compose_wrapper = tmp_path / "elesim-compose"
@@ -1695,7 +1719,7 @@ def test_tailscale_update_recreates_sidecar_and_only_reconnects_running_services
         "  exit 0\n"
         "fi\n"
         "if [[ ${1:-} == exec && \" $* \" == *' status --json '* ]]; then\n"
-        "  printf '{\"BackendState\":\"Running\"}\\n'\n"
+        "  printf '{\"BackendState\":\"%s\"}\\n' \"$ELESIM_TEST_BACKEND\"\n"
         "elif [[ ${1:-} == exec && \" $* \" == *' version '* ]]; then\n"
         "  printf '1.102.3\\n'\n"
         "fi\n",
@@ -1717,8 +1741,9 @@ def test_tailscale_update_recreates_sidecar_and_only_reconnects_running_services
 
     environment = os.environ.copy()
     environment["ELESIM_TEST_CALLS"] = str(calls)
-    environment["ELESIM_TEST_SIDECAR_RUNNING"] = "1"
-    environment["ELESIM_TEST_RUNNING_SERVICES"] = "pilot coturn"
+    environment["ELESIM_TEST_SIDECAR_RUNNING"] = "1" if running else "0"
+    environment["ELESIM_TEST_RUNNING_SERVICES"] = "pilot coturn" if running else ""
+    environment["ELESIM_TEST_BACKEND"] = backend
     result = subprocess.run(
         (wrapper, "update"),
         env=environment,
@@ -1727,84 +1752,32 @@ def test_tailscale_update_recreates_sidecar_and_only_reconnects_running_services
         check=False,
     )
 
-    assert result.returncode == 0, result.stderr
-    rendered = calls.read_text(encoding="utf-8").splitlines()
-    assert rendered[0].endswith("ps --status running -q tailscale")
-    assert rendered[1].endswith(
-        "exec -T tailscale tailscale --socket=/tmp/tailscaled.sock version"
-    )
-    assert rendered[2].endswith("ps --status running -q pilot")
-    assert rendered[3].endswith("ps --status running -q ui")
-    assert rendered[4].endswith("ps --status running -q coturn")
-    assert rendered[5].endswith("pull tailscale")
-    assert rendered[6].endswith("stop pilot coturn")
-    assert rendered[7].endswith(
-        "up -d --no-build --no-deps --force-recreate tailscale"
-    )
-    assert rendered[8].endswith(
-        "exec -T tailscale tailscale --socket=/tmp/tailscaled.sock status --json"
-    )
-    assert rendered[9].endswith("up -d --no-build --no-deps pilot coturn")
-    assert rendered[10].endswith(
-        "exec -T tailscale tailscale --socket=/tmp/tailscaled.sock version"
-    )
-    assert "Already using the latest stable version: 1.102.3" in result.stdout
-    assert not any(line.endswith("--no-build --no-deps ui") for line in rendered)
+    commands = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+    probe = "exec -T tailscale tailscale --socket=/tmp/tailscaled.sock"
+    expected = ["ps --status running -q tailscale"]
+    if running:
+        expected.append(f"{probe} version")
+    expected.extend(f"ps --status running -q {role}" for role in ("pilot", "ui", "coturn"))
+    expected.append("pull tailscale")
+    if running:
+        expected.extend(["stop pilot coturn", "up -d --no-build --no-deps --force-recreate tailscale"])
+    else:
+        expected.append("up -d --no-build --no-deps tailscale")
+    expected.append(f"{probe} status --json")
+    if expected_status == 0:
+        if running:
+            expected.append("up -d --no-build --no-deps pilot coturn")
+        expected.append(f"{probe} version")
 
-
-def test_tailscale_update_starts_an_unenrolled_stopped_sidecar_without_roles(
-    tmp_path: Path,
-) -> None:
-    calls = tmp_path / "compose.calls"
-    compose_wrapper = tmp_path / "elesim-compose"
-    compose_wrapper.write_text(
-        "#!/usr/bin/env bash\n"
-        "set -u\n"
-        "printf '%s\\n' \"$*\" >>\"$ELESIM_TEST_CALLS\"\n"
-        "if [[ ${1:-} == -f ]]; then shift 2; fi\n"
-        "if [[ ${1:-} == exec && \" $* \" == *' status --json '* ]]; then\n"
-        "  printf '{\"BackendState\":\"NeedsLogin\"}\\n'\n"
-        "elif [[ ${1:-} == exec && \" $* \" == *' version '* ]]; then\n"
-        "  printf '1.102.3\\n'\n"
-        "fi\n",
-        encoding="utf-8",
-    )
-    compose_wrapper.chmod(0o755)
-    wrapper = tmp_path / "elesim-tailscale"
-    wrapper.write_text(
-        _tailscale_wrapper(
-            compose=tmp_path / "compose.yaml",
-            compose_wrapper=compose_wrapper,
-            guard="",
-            hostname="elesim-update",
-            services=("pilot", "ui"),
-        ),
-        encoding="utf-8",
-    )
-    wrapper.chmod(0o755)
-    environment = os.environ.copy()
-    environment["ELESIM_TEST_CALLS"] = str(calls)
-    environment["ELESIM_TEST_RUNNING_SERVICES"] = ""
-
-    result = subprocess.run(
-        (wrapper, "update"),
-        env=environment,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-
-    assert result.returncode == 0, result.stderr
-    rendered = calls.read_text(encoding="utf-8").splitlines()
-    assert rendered[-3].endswith("up -d --no-build --no-deps tailscale")
-    assert rendered[-2].endswith(
-        "exec -T tailscale tailscale --socket=/tmp/tailscaled.sock status --json"
-    )
-    assert rendered[-1].endswith(
-        "exec -T tailscale tailscale --socket=/tmp/tailscaled.sock version"
-    )
-    assert "not-running -> 1.102.3" in result.stdout
-    assert not any(line.startswith("stop ") for line in rendered)
+    assert commands == [f"-f {tmp_path / 'compose.yaml'} {cmd}" for cmd in expected], result.stderr
+    assert result.returncode == expected_status, result
+    if expected_status == 75:
+        assert "not reconnected" in result.stderr
+        assert "NeedsLogin" in result.stderr
+    elif running:
+        assert "Already using the latest stable version: 1.102.3" in result.stdout
+    else:
+        assert "not-running -> 1.102.3" in result.stdout
 
 
 def test_container_install_falls_back_when_legacy_cache_is_not_writable(
@@ -3109,14 +3082,11 @@ def test_container_net_wrapper_keeps_json_stdout_clean(local_state, tmp_path: Pa
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"schema_version": 1}
-    assert "build progress" not in result.stdout
-    wrapper = (state.bin_path / "elesim-net").read_text(encoding="utf-8")
-    assert "build --quiet tools >/dev/null" in wrapper
-    assert "net_service=tools" in wrapper
-    assert 'run --rm -T "$net_service" elesim-net' in wrapper
-    assert 'run --rm -T --no-build "$net_service" elesim-net' not in wrapper
-    assert "run --rm --build tools elesim-net" not in wrapper
-
+    commands = calls.read_text().splitlines()
+    assert [cmd.split(" run ", 1)[1] for cmd in commands if " run " in cmd] == [
+        f"--rm -T tools elesim-net --state {state.prefix_path / 'install-state.json'} show"
+    ], commands
+    assert sum(cmd.endswith(" build --quiet tools") for cmd in commands) == 1, commands
     for role in ("pilot", "sim", "ui"):
         probe = subprocess.run(
             (state.bin_path / "elesim-net", "doctor", "--instance-system", "lab",
@@ -3175,9 +3145,6 @@ def test_scoped_net_releases_uses_validated_maintenance_registry_without_docker(
     assert result.returncode == 0, result.stderr
     rows = json.loads(result.stdout)
     assert [row["release_key"] for row in rows] == [value.to_dict()["release_key"]]
-    assert "from elesim_setup.image_cleanup import recorded_available_releases" in (
-        state.bin_path / "elesim-net"
-    ).read_text(encoding="utf-8")
     assert (state.prefix_path / "maintenance/elesim_setup/releases.py").is_file()
 
     (state.prefix_path / "maintenance/available-releases.json").write_text(json.dumps({
@@ -3641,8 +3608,6 @@ def test_sros2_environment_and_keystore_mount_are_role_specific(
 
 
 def test_specific_gpu_uses_one_compose_device_reservation(local_state) -> None:
-    from elesim_setup.state import ComputeSettings
-
     state = local_state(
         roles=("sim",),
         install_mode="container",
@@ -3652,7 +3617,9 @@ def test_specific_gpu_uses_one_compose_device_reservation(local_state) -> None:
     ContainerInstaller(state).run()
     service = _compose(state)["services"]["sim"]
 
-    device = service["deploy"]["resources"]["reservations"]["devices"][0]
+    devices = service["deploy"]["resources"]["reservations"]["devices"]
+    assert len(devices) == 1
+    device = devices[0]
     assert device["device_ids"] == ["GPU-abc"]
     assert "CUDA_VISIBLE_DEVICES" not in service["environment"]
     assert service["environment"]["NVIDIA_DRIVER_CAPABILITIES"] == "compute,utility,graphics,video"
@@ -3664,8 +3631,6 @@ def test_specific_gpu_uses_one_compose_device_reservation(local_state) -> None:
 
 @pytest.mark.parametrize("gpu_mode", ["cpu", "inherit"])
 def test_video_driver_capability_is_sim_gpu_only(local_state, gpu_mode) -> None:
-    from elesim_setup.state import ComputeSettings
-
     state = local_state(
         roles=("pilot", "sim"), install_mode="container",
         compute=ComputeSettings(gpu_mode=gpu_mode),
@@ -3978,6 +3943,11 @@ def test_disabled_runtime_archive_preserves_follow_and_down_behavior(
         }
     )
 
+    follow = subprocess.run(
+        (state.bin_path / "elesim-logs",), env=environment, text=True, capture_output=True,
+    )
+    assert follow.returncode == 0, follow.stderr
+    assert "live follow" in follow.stdout
     disabled_save = subprocess.run(
         (state.bin_path / "elesim-logs", "--save"),
         env=environment,
@@ -4108,9 +4078,66 @@ def test_pilot_context_contains_official_see_core_and_native_build(local_state):
     native = context/'app/elesim_pilot/vision/see_native'
     assert (native/'upstream/LICENSE').is_file()
     assert (native/'upstream/see_core/src/see_core.cpp').is_file()
+    assert (context/'see-native/bridge.cpp').read_bytes() == (native/'bridge.cpp').read_bytes()
+    assert not (context/'see-native/elesim_pilot').exists()
     assert (native/'prepare.py').is_file()
     assert (native/'bridge.cpp').is_file()
     dockerfile = (context/'Dockerfile').read_text()
     assert 'AS see_builder' in dockerfile
     assert 'COPY --from=see_builder /opt/elesim/native/' in dockerfile
     assert 'libpcl-common1.12 libpcl-octree1.12' in dockerfile
+
+
+def test_genesis_extensions_are_in_sim_context_only(local_state):
+    state = local_state(roles=("sim", "ui"))
+    installer = ContainerInstaller(state)
+    for role in ("sim", "ui"):
+        installer._write_role_context(role)
+        context = state.prefix_path / "containers/build" / role
+        recipe = (context / "Dockerfile").read_text()
+        assert ("AS quadrants_builder" in recipe) == (role == "sim")
+        assert ("COPY --from=quadrants_builder" in recipe) == (role == "sim")
+        assert ("elesim_sim.simulation.genesis.verify_engine" in recipe) == (role == "sim")
+        patches = ("newton-args.patch", "whole-kernel-cse.patch", "scene-compile.patch")
+        for name in patches:
+            assert (f"quadrants/{name}" in recipe) == (role == "sim")
+            assert (context / "quadrants" / name).is_file() == (role == "sim")
+        if role == "sim":
+            build = (context / "quadrants/build.sh").read_text()
+            order = [build.index(f"git -C qd apply /build-input/{name}") for name in patches]
+            assert order == sorted(order)
+        for name in ("stationary_joints.patch", "rigid_substeps.patch", "frozen_import.patch"):
+            patch = context / "app/elesim_sim/simulation/genesis" / name
+            assert (name in recipe) == (role == "sim")
+            assert patch.is_file() == (role == "sim")
+
+
+def test_bootstrap_filtered_sim_build_requires_native_stage(local_state, tmp_path):
+    from installer.bootstrap import _bootstrap_source_path_allowed
+    import shutil
+
+    state = local_state(roles=("sim",))
+    source = tmp_path / "snapshot"
+    root = state.source_path
+    for directory in ("docker/sim", "docker/shared", "common/protocol", "common/elesim_interfaces"):
+        for path in (root / "payload/runtime" / directory).rglob("*"):
+            relative = path.relative_to(root)
+            if path.is_file() and _bootstrap_source_path_allowed(relative):
+                dest = source / relative
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, dest)
+    installer = ContainerInstaller(replace(state, source_root=str(source)))
+    installer._write_role_context("sim")
+    recipe = (state.prefix_path / "containers/build/sim/Dockerfile").read_text()
+    assert recipe.index("AS quadrants_builder") < recipe.index("AS see_builder")
+    assert recipe.index("rigid_substeps.patch") < recipe.index("COPY --from=quadrants_builder")
+    assert recipe.index("frozen_import.patch") < recipe.index("genesis.verify_engine")
+    patch = source / "payload/runtime/docker/sim/quadrants/scene-compile.patch"
+    original = patch.read_bytes()
+    patch.write_bytes(b"")
+    with pytest.raises(ValueError, match="Incomplete Sim engine build inputs: quadrants/scene-compile.patch"):
+        installer._write_role_context("sim")
+    patch.write_bytes(original)
+    (source / "payload/runtime/docker/sim/Dockerfile.final").unlink()
+    with pytest.raises(ValueError, match="Incomplete Sim engine build inputs: Dockerfile.final"):
+        installer._write_role_context("sim")

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import fcntl
 import os
 import subprocess
-import sys
-import time
 from pathlib import Path
+from selectors import EVENT_READ, DefaultSelector
 
 import pytest
 
@@ -25,7 +25,7 @@ def _wrapper(tmp_path: Path) -> Path:
             "set -euo pipefail",
             *render_lock_preamble(lock_path=lock, maintenance_root=maintenance),
             'printf "start-%s\\n" "$1"',
-            "sleep 0.15",
+            'if [[ "$1" == a ]]; then read -r -t 10 release; fi',
             'printf "end-%s\\n" "$1"',
             "",
         )
@@ -38,12 +38,23 @@ def _wrapper(tmp_path: Path) -> Path:
 
 def test_scoped_wrapper_serializes_contenders(tmp_path: Path):
     wrapper = _wrapper(tmp_path)
-    first = subprocess.Popen([str(wrapper), "a"], stdout=subprocess.PIPE, text=True)
-    time.sleep(0.03)
-    second = subprocess.run([str(wrapper), "b"], capture_output=True, text=True, check=True)
-    first_output = first.communicate(timeout=3)[0]
-    assert first_output.splitlines() == ["start-a", "end-a"]
-    assert second.stdout.splitlines() == ["start-b", "end-b"]
+    lock = tmp_path / "instances/.locks/install.lock"
+    with subprocess.Popen(
+        [str(wrapper), "a"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    ) as first:
+        with DefaultSelector() as selector:
+            selector.register(first.stdout, EVENT_READ)
+            assert selector.select(timeout=5), "Wrapper a did not enter the locked operation"
+        assert first.stdout.readline().strip() == "start-a"
+        # A separate open must conflict even after the helper has exec'd the wrapper.
+        with lock.open() as contender, pytest.raises(BlockingIOError):
+            fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with subprocess.Popen([str(wrapper), "b"], stdout=subprocess.PIPE, text=True) as second:
+            first_output, _ = first.communicate("release\n", timeout=5)
+            second_output, _ = second.communicate(timeout=5)
+    assert first.returncode == second.returncode == 0
+    assert first_output.splitlines() == ["end-a"]
+    assert second_output.splitlines() == ["start-b", "end-b"]
 
 
 @pytest.mark.parametrize("kind", ["symlink", "fifo"])
@@ -60,9 +71,3 @@ def test_lock_rejects_non_regular_or_link(tmp_path: Path, kind: str):
     result = subprocess.run([str(wrapper), "x"], capture_output=True, text=True)
     assert result.returncode == 73
     assert "operation lock" in result.stderr.lower() or "regular" in result.stderr.lower()
-
-
-def test_wrapper_syntax(tmp_path: Path):
-    wrapper = _wrapper(tmp_path)
-    result = subprocess.run(["bash", "-n", str(wrapper)], capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr

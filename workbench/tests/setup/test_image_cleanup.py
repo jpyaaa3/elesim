@@ -640,12 +640,8 @@ def test_dangling_build_cache_not_in_release_provenance_is_preserved(scenario):
 
 def test_replacing_last_instance_pin_allows_collection(scenario):
     old, current = scenario["releases"]
-    directory = scenario["prefix"] / "instances/experiment"
-    directory.mkdir()
-    state = {"schema_version": 3, "system_id": "experiment", "release_key": release_key(old),
-             "endpoints": [{"role": "pilot", "endpoint_id": "pilot_one"}]}
-    path = directory / "state.json"
-    path.write_text(json.dumps(state))
+    path = register_system(scenario, old) / "state.json"
+    state = json.loads(path.read_text())
     assert collect(scenario) == ()
     state["release_key"] = release_key(current)
     path.write_text(json.dumps(state))
@@ -667,50 +663,17 @@ def test_local_self_repository_digest_does_not_block_collection(scenario):
 
 def test_owned_historical_aliases_do_not_block_collection(scenario):
     old = scenario["releases"][0]
-    image = scenario["images"][old.image_ids["pilot"]]
-    alias = "elesim/pilot:quiet_otter-amber_falcon"
-    image["RepoTags"].append(alias)
-
-    manifest_path = scenario["prefix"] / "install-ownership.json"
-    manifest = OwnershipManifest.load(manifest_path)
-    assert manifest.docker is not None
-    project = project_name(INSTALL, install_name="quiet_otter")
-    for record in scenario["images"].values():
-        record["Config"]["Labels"]["com.docker.compose.project"] = project
-    updated = replace(
-        manifest,
-        docker=replace(
-            manifest.docker,
-            project=project,
-            install_name="quiet_otter",
-            local_images=(*manifest.docker.local_images, alias),
-        ),
-    ).validate()
-    manifest_path.write_text(json.dumps(updated.to_dict(), indent=2) + "\n")
-
+    alias = owned_named_alias(scenario, old.image_ids["pilot"], "amber_falcon")
     assert collect(scenario) == (old.image_ids["pilot"],)
     assert len(scenario["removed"]) == 2
-    assert all(value.startswith("elesim/pilot:") for value in scenario["removed"])
+    assert set(scenario["removed"]) == {alias, old.role_images["pilot"]}
 
 
 def test_collected_named_release_alias_can_be_reused_without_touching_live_alias(scenario):
     old, current = scenario["releases"]
-    project = project_name(INSTALL, install_name="quiet_otter")
-    old_tag = "elesim/pilot:quiet_otter-amber_falcon"
-    current_tag = "elesim/pilot:quiet_otter-silver_fox"
-    scenario["images"][old.image_ids["pilot"]]["RepoTags"].append(old_tag)
-    scenario["images"][current.image_ids["pilot"]]["RepoTags"].append(current_tag)
+    owned_named_alias(scenario, old.image_ids["pilot"], "amber_falcon")
+    current_tag = owned_named_alias(scenario, current.image_ids["pilot"], "silver_fox")
     scenario["current"] += "\n" + current_tag
-    for record in scenario["images"].values():
-        record["Config"]["Labels"]["com.docker.compose.project"] = project
-    manifest_path = scenario["prefix"] / "install-ownership.json"
-    manifest = OwnershipManifest.load(manifest_path)
-    assert manifest.docker is not None
-    updated = replace(manifest, docker=replace(
-        manifest.docker, project=project, install_name="quiet_otter",
-        local_images=(*manifest.docker.local_images, old_tag, current_tag),
-    )).validate()
-    manifest_path.write_text(json.dumps(updated.to_dict(), indent=2) + "\n")
     registry = scenario["prefix"] / "containers/image-names.json"
     old_input = ("git-" + "a" * 40, "pilot", "a" * 64, "c" * 64)
     current_input = ("git-" + "b" * 40, "pilot", "b" * 64, "c" * 64)
@@ -745,16 +708,18 @@ def test_metadata_race_refuses_removal(scenario):
 
 def test_docker_removal_refusal_is_not_forced_or_ignored(scenario):
     original = scenario["docker"]
+    attempts = []
 
     def docker(context, *args):
         if args[:2] == ("image", "rm"):
-            assert len(args) == 3  # No --force retry or prune fallback.
+            attempts.append(args)
             raise subprocess.CalledProcessError(1, args, stderr="image is in use")
         return original(context, *args)
 
     scenario["docker"] = docker
     with pytest.raises(subprocess.CalledProcessError):
         collect(scenario)
+    assert attempts == [("image", "rm", scenario["releases"][0].role_images["pilot"])]
     assert not scenario["removed"]
 
 
@@ -999,7 +964,8 @@ def test_removed_system_with_only_retained_directories_does_not_block_cleanup(sc
 
     assert collect(scenario) == (scenario["releases"][0].image_ids["pilot"],)
     assert scenario["removed_containers"] == [container]
-    assert all((root / name / "keep.txt").is_file() for name in directories)
+    for name in directories:
+        assert (root / name / "keep.txt").read_text() == "operator-retained data"
 
 
 @pytest.mark.parametrize("endpoints", [
@@ -1020,7 +986,7 @@ def test_invalid_registry_endpoints_abort_before_orphan_or_image_removal(scenari
     path.write_text(json.dumps(state))
     owned_container(scenario)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid instance endpoint registry"):
         collect(scenario)
     assert not scenario["removed_containers"]
     assert not scenario["removed"]
@@ -1124,11 +1090,12 @@ def test_obsolete_release_with_extra_file_is_preserved(scenario):
     assert scenario["removed"] == []
 
 
-def test_stopped_container_bind_to_old_release_preserves_data(scenario):
+@pytest.mark.parametrize("image_index", [0, 1], ids=["old-image", "current-image"])
+def test_stopped_container_bind_to_old_release_preserves_data(scenario, image_index):
     old = scenario["releases"][0]
     path = scenario["prefix"] / "releases" / release_key(old)
     container = "e" * 64
-    scenario["containers"][container] = old.image_ids["pilot"]
+    scenario["containers"][container] = scenario["releases"][image_index].image_ids["pilot"]
     scenario["container_metadata"][container] = {"Mounts": [{"Type": "bind", "Source": str(path / "data")}]}
     collect(scenario)
     assert path.is_dir()

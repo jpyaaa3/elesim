@@ -259,7 +259,7 @@ def test_scoped_manager_port_is_install_system_scoped_and_explicit_wins(
 
 @pytest.mark.parametrize("name", ["", "bad name", "x; rm -rf /", "a" * 129])
 def test_manager_container_name_rejects_shell_injection(name: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid manager container name"):
         manager_lifecycle_fragment("expected", container_name=name)
 
 

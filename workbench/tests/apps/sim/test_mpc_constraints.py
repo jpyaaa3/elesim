@@ -21,7 +21,7 @@ def test_rectangular_pyramid_coefficient_is_conservative() -> None:
 
 @pytest.mark.parametrize("value", [-1.0, math.inf, -math.inf, math.nan, "bad"])
 def test_invalid_physical_mu_is_rejected(value) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="physical_mu"):
         optimization_mu(value)
 
 
@@ -43,21 +43,21 @@ def test_grf_projection_preserves_feasible_force_and_returns_copy() -> None:
     source = np.array([1.0, 1.0, 4.0])
     result = project_grf(source, physical_mu=0.8, fz_max=10.0)
     assert result == pytest.approx(source)
-    assert result is not source
+    assert not np.shares_memory(result, source)
 
 
 @pytest.mark.parametrize(
-    "grf, physical_mu, fz_max",
+    "grf, physical_mu, fz_max, reason",
     [
-        ([1.0, 2.0], 0.8, 5.0),
-        ([1.0, 2.0, 3.0], -0.1, 5.0),
-        ([1.0, 2.0, 3.0], 0.8, -1.0),
-        ([1.0, math.nan, 3.0], 0.8, 5.0),
-        ([1.0, 2.0, 3.0], math.inf, 5.0),
+        ([1.0, 2.0], 0.8, 5.0, "grf"),
+        ([1.0, 2.0, 3.0], -0.1, 5.0, "physical_mu"),
+        ([1.0, 2.0, 3.0], 0.8, -1.0, "fz_max"),
+        ([1.0, math.nan, 3.0], 0.8, 5.0, "grf"),
+        ([1.0, 2.0, 3.0], math.inf, 5.0, "physical_mu"),
     ],
 )
-def test_invalid_grf_projection_input_is_rejected(grf, physical_mu, fz_max) -> None:
-    with pytest.raises(ValueError):
+def test_invalid_grf_projection_input_is_rejected(grf, physical_mu, fz_max, reason) -> None:
+    with pytest.raises(ValueError, match=reason):
         project_grf(grf, physical_mu=physical_mu, fz_max=fz_max)
 
 
@@ -76,12 +76,15 @@ def test_schedule_uses_requested_integer_stride() -> None:
 
 
 @pytest.mark.parametrize(
-    "effective_control_hz, nominal_mpc_dt_s",
-    [(0.0, 0.025), (-1.0, 0.025), (math.inf, 0.025), (200.0, 0.0), (200.0, math.nan)],
+    "field, value",
+    [("effective_control_hz", 0.), ("effective_control_hz", -1.), ("effective_control_hz", math.inf),
+     ("nominal_mpc_dt_s", 0.), ("nominal_mpc_dt_s", math.nan)],
 )
-def test_invalid_schedule_input_is_rejected(effective_control_hz, nominal_mpc_dt_s) -> None:
-    with pytest.raises(ValueError):
-        MpcSchedule.from_cadence(effective_control_hz, nominal_mpc_dt_s)
+def test_invalid_schedule_input_is_rejected(field, value) -> None:
+    inputs = dict(effective_control_hz=200., nominal_mpc_dt_s=.025)
+    inputs[field] = value
+    with pytest.raises(ValueError, match=field):
+        MpcSchedule.from_cadence(**inputs)
 
 
 def test_normal_force_indices_cover_all_legs_at_every_horizon_step() -> None:

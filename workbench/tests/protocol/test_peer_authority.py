@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from elesim_protocol import (
     AuthorityError,
     IdempotencyCache,
     IdempotencyConflict,
-    LeaseFence,
     MotionLeaseAuthority,
     PeerIdentity,
     SimulationSessionAuthority,
@@ -111,19 +112,11 @@ def test_motion_fence_rejects_wrong_generation_owner_epoch_or_token(
     authority = motion_authority()
     granted = authority.acquire(PILOT_A, "acquire-a", now=1.0)
     assert granted.lease is not None
-    raw = {
-        "resource": granted.lease.target,
-        "owner": granted.lease.pilot,
-        "epoch": granted.lease.epoch,
-        "token": granted.lease.token,
-        "sequence": 1,
-    }
-    raw.update(fence_change)
-
-    result = authority.accept_command(LeaseFence(**raw), now=1.1)
-
+    fence = granted.lease.fence(1)
+    result = authority.accept_command(replace(fence, **fence_change), now=1.1)
     assert result.accepted is False
     assert result.reason == reason
+    assert authority.accept_command(fence, now=1.2).accepted, "rejection consumed sequence 1"
 
 
 def test_motion_sequence_is_monotonic_inside_one_fence() -> None:
@@ -166,6 +159,10 @@ def test_motion_renew_extends_only_exact_fence_and_is_idempotent() -> None:
     granted = authority.acquire(PILOT_A, "acquire-a", now=1.0)
     assert granted.lease is not None
     fence = granted.lease.fence(0)
+
+    invalid = authority.renew(PILOT_A, replace(fence, token="wrong"), "bad-renew", now=1.5)
+    assert not invalid.accepted and invalid.reason == "token_mismatch"
+    assert authority.active(now=1.5) == granted.lease
 
     renewed = authority.renew(
         PILOT_A,
@@ -236,7 +233,8 @@ def test_replayed_release_cannot_revoke_a_new_owner() -> None:
     assert authority.active(now=1.3) == second.lease
 
 
-def test_ttl_is_bounded_by_target_policy() -> None:
+@pytest.mark.parametrize("requested,expires", [(0.1, 11.), (None, 12.), (3., 13.), (5., 14.)])
+def test_ttl_is_bounded_by_target_policy(requested, expires) -> None:
     authority = MotionLeaseAuthority(
         TARGET,
         lease_ttl_s=2.0,
@@ -245,14 +243,14 @@ def test_ttl_is_bounded_by_target_policy() -> None:
         token_factory=lambda: "token-a",
     )
 
-    short = authority.acquire(
+    grant = authority.acquire(
         PILOT_A,
-        "short",
+        "request",
         now=10.0,
-        requested_ttl_s=0.1,
+        requested_ttl_s=requested,
     )
-    assert short.lease is not None
-    assert short.lease.expires_at == 11.0
+    assert grant.accepted and grant.lease is not None
+    assert grant.lease.expires_at == expires
 
 
 def test_sim_grants_one_ui_and_validates_stream_allowlist() -> None:
@@ -296,15 +294,21 @@ def test_simulation_sequence_is_independent_per_transport_channel() -> None:
 
     assert authority.accept(fence, "simulation_command", now=1.1).accepted
     assert authority.accept(fence, "webrtc", now=1.1).accepted
-    assert (
-        authority.accept(fence, "simulation_command", now=1.2).reason
-        == "stale_sequence"
-    )
-    assert authority.accept(
-        opened.session.fence(2),
-        "simulation_command",
-        now=1.3,
-    ).accepted
+    for channel in ("simulation_command", "webrtc"):
+        replay = authority.accept(fence, channel, now=1.2)
+        assert not replay.accepted and replay.reason == "stale_sequence", (channel, replay)
+        assert authority.accept(opened.session.fence(2), channel, now=1.3).accepted, channel
+
+
+def test_simulation_session_rejects_restarted_ui_even_with_current_token():
+    authority = session_authority()
+    session = authority.open(UI_A, ("observer",), "open-a", now=1.).session
+    assert session is not None
+    fence = session.fence(1)
+    restarted = PeerIdentity(UI_A.endpoint_id, "new-boot")
+    denied = authority.accept(replace(fence, owner=restarted), "webrtc", now=1.1)
+    assert not denied.accepted and denied.reason == "owner_mismatch"
+    assert authority.accept(fence, "webrtc", now=1.2).accepted
 
 
 def test_simulation_close_and_boot_fence_reject_old_signaling() -> None:

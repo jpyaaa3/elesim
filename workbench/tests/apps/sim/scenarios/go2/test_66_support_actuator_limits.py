@@ -5,8 +5,15 @@ import pytest
 
 from elesim_sim.robot.go2.pympc_solver import PyMpcForceSolver
 from workbench.tests.apps.sim.scenarios.go2.test_53_pympc_gpu import cpu_math, standing
-from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
-from workbench.tests.apps.sim.scenarios.go2.test_59_touchdown_tracking import JACOBIAN
+from workbench.tests.apps.sim.scenarios.go2.torque_support import JACOBIAN, controller
+
+
+def expand(bounds, horizon):
+    from elesim_sim.robot.go2.pympc_jax import _MppiInputLayout
+    layout = _MppiInputLayout(horizon)
+    common = tuple(np.zeros(shape) for _, shape in layout.parts[:-3])
+    packet = layout.pack_compact(common, bounds, horizon)
+    return layout.unpack(packet)[-3:]
 
 
 class Capture:
@@ -99,7 +106,7 @@ def test_motor_maps_match_the_two_actual_clipping_stages(gain):
     for stage, actual_gain in enumerate(gains):
         actual = np.einsum('ijk,ik->ij', maps[stage], requested*loads[:, None]*actual_gain)+offsets[stage]
         expected = np.concatenate((raw, raw*actual_gain+auxiliary.reshape(4, 3)), axis=1)
-        np.testing.assert_allclose(actual, expected, atol=1e-12)
+        np.testing.assert_allclose(actual, expected, rtol=2e-7, atol=1e-6)
     np.testing.assert_array_equal(limits, np.full((3, 4, 6), 20.))
 
 
@@ -126,7 +133,12 @@ def test_invalid_motor_constraints_are_rejected_before_dispatch(field, value):
                   support_torque_offsets=np.zeros((12, 4, 6)),
                   support_torque_limits=np.ones((12, 4, 6)))
     bundle[field] = value
-    with pytest.raises(ValueError):
+    reason = {
+        'support_torque_maps': 'support_torque_maps must be finite with shape',
+        'support_torque_offsets': 'maps, offsets and limits together',
+        'support_torque_limits': 'support_torque_limits must be positive',
+    }[field]
+    with pytest.raises(ValueError, match=reason):
         PyMpcForceSolver(backend='jax_mppi', solver_factory=lambda: c).solve(replace(standing(), **bundle))
     assert c.calls == 0
 
@@ -140,15 +152,18 @@ def test_torque_controller_supplies_its_actual_bias_without_mutating_the_observa
     velocity = np.tile([.1, -.2, .3], 4)
     c._torques(state, state.feet_world, np.zeros((4, 3)),
         np.tile(JACOBIAN, (4, 1, 1)), velocity)
+    assert state.motor_bounds is None
     assert state.support_torque_maps is None
     actual = captured[0]
     if backend == 'acados':
+        assert actual.motor_bounds is None
         assert actual.support_torque_maps is None
     else:
         force = c._forces*c._contact_gait.load[:, None]*c._torque_scale()
-        torque = np.einsum('ijk,ik->ij', actual.support_torque_maps[0], force)+actual.support_torque_offsets[0]
+        maps, offsets, _ = expand(actual.motor_bounds, actual.contacts.shape[1])
+        torque = np.einsum('ijk,ik->ij', maps[0], force)+offsets[0]
         expected = np.concatenate((c._tau_raw.reshape(4, 3), c._tau_limited.reshape(4, 3)), axis=1)
-        np.testing.assert_allclose(torque, expected, atol=1e-12)
+        np.testing.assert_allclose(torque, expected, rtol=2e-7, atol=1e-6)
 
 
 def test_force_history_cannot_reintroduce_a_now_infeasible_motor_load():
@@ -162,3 +177,66 @@ def test_force_history_cannot_reintroduce_a_now_infeasible_motor_load():
     c._torques(state, state.feet_world, np.zeros((4, 3)),
         np.tile(np.eye(3), (4, 1, 1)), np.zeros(12))
     np.testing.assert_allclose(c._forces[:, 2], .65, atol=1e-12)
+
+
+@pytest.mark.parametrize('gains', [np.ones(12), np.linspace(.35, 1., 12)])
+def test_compact_motor_packet_is_lossless_for_both_gain_layouts(gains):
+    from elesim_sim.robot.go2.pympc_controller import support_actuator_constraints
+    rng = np.random.default_rng(24)
+    args = (rng.normal(size=(4, 3, 3)), rng.normal(size=12), rng.normal(size=12),
+            rng.uniform(2., 40., size=12), gains)
+    bounds = support_actuator_constraints(*args, compact=True)
+    assert len(bounds.raw_maps) == len(np.unique(gains))
+    packed = expand(bounds, len(gains))
+    dense = support_actuator_constraints(*args)
+    for result, first, expected in zip(packed, bounds.first_stage(), dense):
+        np.testing.assert_array_equal(result, expected.astype(np.float32))
+        np.testing.assert_array_equal(first, expected[0])
+
+
+def test_mppi_three_constraint_layouts_share_one_executable(cpu_math):
+    from elesim_sim.robot.go2.pympc_solver import MotorBounds
+
+    sample, c = arguments()
+    signatures = []
+    results = []
+    for rows in (0, 1, 12):
+        cpu_math.reset()
+        if rows:
+            c.reference["motor_bounds"] = MotorBounds(
+                np.zeros((rows, 4, 3, 3)), np.zeros((4, 3, 3)),
+                np.zeros((4, 3)), np.zeros((rows, 4, 3)), np.ones((4, 3)),
+            )
+        cpu_math.compute_control(c.state, c.reference, sample.contacts, **c.parameters)
+        signatures.append(cpu_math._optimize._cache_size())
+        results.append((np.asarray(cpu_math._mean), np.asarray(cpu_math._key), cpu_math.last_cost))
+    assert signatures == [1, 1, 1]
+    for row in results[1:]:
+        for expected, actual in zip(results[0], row):
+            np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("rows", [1, 12])
+def test_mppi_packed_motor_constraints_are_owned_and_validated(rows):
+    from elesim_sim.robot.go2.pympc_jax import _MppiInputLayout
+    from elesim_sim.robot.go2.pympc_solver import MotorBounds
+
+    layout = _MppiInputLayout(12)
+    common = tuple(np.full(shape, i) for i, (_, shape) in enumerate(layout.parts[:-3]))
+    rng = np.random.default_rng(752)
+    bounds = MotorBounds(
+        rng.normal(size=(rows, 4, 3, 3)), rng.normal(size=(4, 3, 3)),
+        rng.normal(size=(4, 3)), rng.normal(size=(rows, 4, 3)), rng.uniform(1, 30, (4, 3)),
+    )
+    packet = layout.pack_compact(common, bounds, 12)
+    expected = layout.pack((*common, *bounds.expanded(np, 12)))
+    assert packet.flags.owndata and packet.dtype == np.float32
+    assert packet.nbytes == 6972
+    bounds.limits[0, 0] = 0.
+    with pytest.raises(ValueError, match="invalid compact"):
+        layout.pack_compact(common, bounds, 12)
+    bounds.limits[0, 0] = 1.
+    bounds.raw_maps[-1, 0, 1, 1] = np.nan
+    with pytest.raises(ValueError, match="invalid compact"):
+        layout.pack_compact(common, bounds, 12)
+    np.testing.assert_array_equal(packet, expected)

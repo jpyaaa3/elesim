@@ -134,6 +134,9 @@ def apply_scene_command(runtime, command):
         for entity in scene.scene.entities:
             if any(isinstance(morph, gs.morphs.Plane) for morph in entity.desc.morphs):
                 entity.set_friction(float(app.cfg.floor_friction))
+                gait = getattr(scene.go2, '_home_gait', None)
+                if gait:
+                    gait.floor = entity
                 scene.floor_link_indices = tuple(link.idx for link in entity.links)
         app.markers = type(app.markers)()
         runtime._ik_marker = type(runtime._ik_marker)()

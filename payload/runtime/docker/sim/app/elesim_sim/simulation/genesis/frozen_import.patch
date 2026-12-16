@@ -1,0 +1,180 @@
+--- quadrants/lang/kernel_impl.py
++++ quadrants/lang/kernel_impl.py
+@@ -141,6 +141,12 @@
+ def _inside_class(level_of_class_stackframe: int) -> bool:
+     try:
+         maybe_class_frame = sys._getframe(level_of_class_stackframe)
++        # A frozen CPython import trampoline has no class statement.
++        # Avoid inspect scanning every module to find its missing source.
++        code = maybe_class_frame.f_code
++        if (code.co_filename == "<frozen importlib._bootstrap>"
++                and code.co_name == "_call_with_frames_removed"):
++            return False
+         statement_list = inspect.getframeinfo(maybe_class_frame)[3]
+         if statement_list is None:
+             return False
+--- quadrants/lang/kernel.py
++++ quadrants/lang/kernel.py
+@@ -16,6 +16,7 @@
+ from weakref import ReferenceType
+ 
+ from quadrants import _logging
++from quadrants.lang._rigid_replay import recording
+ 
+ _GRAPH_ENABLED = os.environ.get("QD_GRAPH", "1") == "1"
+ 
+@@ -87,6 +88,12 @@
+ _NONE, _VALIDATION = AutodiffMode.NONE, AutodiffMode.VALIDATION
+ _FLOAT, _INT, _UINT, _QD_ARRAY, _QD_ARRAY_WITH_GRAD = KernelBatchedArgType
+ _ARCH_PYTHON = Arch.python
++# Only these single-stream rigid kernels have fixed, device-only graph arguments.
++_RIGID_REPLAY = frozenset((
++    "kernel_substep_dynamics", "kernel_substep_dynamics_corrected", "kernel_detection",
++    "kernel_substep_inequality", "kernel_substep_post", "kernel_newton_init",
++    "_kernel_newton_iteration", "_kernel_solve_graph",
++))
+ 
+ 
+ class LaunchContextBufferCache:
+@@ -119,6 +126,10 @@
+         # * '_prog_weakref'is used for bounding the lifetime of the entire cache to the Quadrants programm managing all
+         #   the launch context being stored in cache.
+         # See 'launch_kernel' for details regarding the intended use of caching.
++        # Keep the pristine template separate. Only a successful CUDA graph
++        # launch leaves a reusable host context; the fallback overwrites its
++        # arg_buffer with a device address. Never cache a failed launch.
++        self._graph_contexts = {}
+         self._launch_ctx_cache: dict["ArgsHash", KernelLaunchContext] = {}
+         self._launch_ctx_cache_tracker: dict["ArgsHash", list[ReferenceType | None]] = {}
+ 
+@@ -126,6 +137,7 @@
+     def _destroy_callback(kernel_ref: ReferenceType["LaunchContextBufferCache"], ref: ReferenceType):
+         maybe_kernel = kernel_ref()
+         if maybe_kernel is not None:
++            maybe_kernel._graph_contexts.clear()
+             maybe_kernel._launch_ctx_cache.clear()
+             maybe_kernel._launch_ctx_cache_tracker.clear()
+             maybe_kernel._prog_weakref = None
+@@ -151,6 +163,7 @@
+         launch_ctx_cache_tracker_: list[ReferenceType | None] = [None]
+ 
+         def _evict_callback(ref, _tracker=launch_ctx_cache_tracker_, _self=self, _hash=args_hash):
++            _self._graph_contexts.pop(_hash, None)
+             _tracker.clear()
+             _self._launch_ctx_cache.pop(_hash, None)
+             _self._launch_ctx_cache_tracker.pop(_hash, None)
+@@ -659,7 +672,6 @@
+         assert len(args) == len(self.arg_metas), f"{len(self.arg_metas)} arguments needed but {len(args)} provided"
+ 
+         callbacks: list[Callable[[], None]] = []
+-        launch_ctx = t_kernel.make_launch_context()
+         # Special treatment for primitive types is unecessary and detrimental. See 'TemplateMapper.lookup' for details.
+         args_hash: "ArgsHash" = (id(t_kernel), *[id(arg) for arg in args])
+         # Stale-cache guard for mutable structs containing ndarrays. Frozen dataclass fields cannot be reassigned, so
+@@ -701,7 +713,16 @@
+                 *args_hash,
+                 *(id(self._resolve_struct_ndarray(args, idx, chain)) for idx, chain in self._mutable_nd_cached_val),
+             )
+-        if not self.launch_context_buffer_cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
++        cache = self.launch_context_buffer_cache
++        replay = (self.use_graph and _GRAPH_ENABLED and not self.use_checkpoints
++                  and qd_stream is None and self.autodiff_mode == _NONE
++                  and self.func.__name__ in _RIGID_REPLAY and impl.get_runtime()._arch == Arch.cuda)
++        # args_hash already includes live mutable ndarray bindings. Use the
++        # same lifetime tracker as the ordinary context cache. A nested call
++        # must never share a context while the launcher resolves pointers.
++        saved = cache._graph_contexts.pop(args_hash, None) if replay else None
++        launch_ctx = saved if saved is not None else t_kernel.make_launch_context()
++        if saved is None and not cache.populate_launch_ctx_from_cache(args_hash, launch_ctx):
+             launch_ctx_buffer: dict[KernelBatchedArgType, list[tuple]] = defaultdict(list)
+             actual_argument_slot = 0
+             is_launch_ctx_cacheable = True
+@@ -825,8 +846,9 @@
+                     "qd_stream is not compatible with graph=True kernels. "
+                     "See docs/source/user_guide/streams.md for details."
+                 )
+-            for _gdw_level in self.graph_do_while_levels:
+-                launch_ctx.add_graph_do_while_level(_gdw_level.cond_cpp_arg_id, _gdw_level.parent_id)
++            if saved is None:
++                for _gdw_level in self.graph_do_while_levels:
++                    launch_ctx.add_graph_do_while_level(_gdw_level.cond_cpp_arg_id, _gdw_level.parent_id)
+             # Single `use_checkpoints` gate around the entire checkpoint-wiring block so non-checkpoint kernels skip
+             # both per-launch checks (yield-on table forward + resume_point copy) with one attribute lookup. Matches
+             # the equivalent fast-path gate in `__call__`.
+@@ -846,6 +868,16 @@
+                 prog.set_current_cuda_stream(stream_handle)
+             try:
+                 prog.launch_kernel(compiled_kernel_data, launch_ctx)
++                if (replay and not callbacks and cache._launch_ctx_cache_tracker.get(args_hash)
++                        and prog.get_graph_cache_used_on_last_call()):
++                    cache._graph_contexts[args_hash] = launch_ctx
++                records = recording.get()
++                if records is not None:
++                    if (cache._graph_contexts.get(args_hash) is launch_ctx
++                            and not self.has_print and not self.return_type and not callbacks):
++                        records.append((self, args_hash, launch_ctx, compiled_kernel_data, args, self._mutable_nd_cached_val))
++                    else:
++                        records.append(None)
+             finally:
+                 if stream_handle:
+                     prog.set_current_cuda_stream(0)
+--- /dev/null
++++ quadrants/lang/_rigid_replay.py
+@@ -0,0 +1,57 @@
++"""Experiment for the SM86 Newton path. Scope all prepared calls to one physics tick."""
++from contextvars import ContextVar
++
++
++submitted = {False: 0, True: 0}
++recording = ContextVar("rigid_first_substep", default=None)
++_TAIL = ("kernel_detection", "kernel_newton_init", "_kernel_solve_graph", "kernel_substep_post")
++
++
++def replay_middle(sim, runtime, records, prescribed):
++    """Return the number of additional substeps submitted after the first.
++
++    The first non-prescribed substep does dynamics once. Its post kernel prepares
++    the next dynamics, and its flags differ from the last substep's force clear.
++    In the prescribed path the arm index is maintained entirely on the device.
++    """
++    first = "kernel_substep_dynamics_corrected" if prescribed else "kernel_substep_dynamics"
++    if len(records) != 5 or any(record is None for record in records):
++        return 0
++    if tuple(record[0].func.__name__ for record in records) != (first, *_TAIL):
++        return 0
++    prog = runtime.prog
++    plans = records if prescribed else records[1:]
++    # Both the records and args are local strong references. A cache eviction,
++    # changed mutable member, or changed runtime invalidates the whole attempt.
++    for kernel, key, ctx, compiled, args, mutable in plans:
++        cache = kernel.launch_context_buffer_cache
++        if (cache._prog_weakref is None or cache._prog_weakref() is not prog
++                or not cache._launch_ctx_cache_tracker.get(key)
++                or cache._graph_contexts.get(key) is not ctx):
++            return 0
++        if mutable:
++            leaves = tuple(id(kernel._resolve_struct_ndarray(args, idx, path)) for idx, path in mutable)
++            if key[-len(leaves):] != leaves:
++                return 0
++    # The original call path must not reuse a context concurrently. A failed
++    # launch discards all checked-out contexts and propagates without retry.
++    for kernel, key, ctx, *_ in plans:
++        del kernel.launch_context_buffer_cache._graph_contexts[key]
++    count = 3 if prescribed else 2
++    rigid = sim.rigid_solver
++    launch = prog.launch_kernel
++    for _ in range(count):
++        rigid.collider._contact_data_cache.clear()
++        rigid.constraint_solver._eq_const_info_cache.clear()
++        for _, _, ctx, compiled, _, _ in plans:
++            launch(compiled, ctx)
++            if not prog.get_graph_cache_used_on_last_call():
++                raise RuntimeError("Quadrants switched away from a validated rigid graph during replay")
++        rigid._is_forward_pos_updated = rigid._is_forward_vel_updated = True
++        sim._cur_substep_global += 1
++    for kernel, key, ctx, *_ in plans:
++        cache = kernel.launch_context_buffer_cache
++        if cache._launch_ctx_cache_tracker.get(key):
++            cache._graph_contexts[key] = ctx
++    submitted[prescribed] += count
++    return count

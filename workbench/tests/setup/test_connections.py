@@ -236,8 +236,9 @@ def test_trusted_network_rejects_security_actions_before_host_operations(
         runner(topology, "unknown", lambda _message: None)
 
 
+@pytest.mark.parametrize("failed_host", [None, "jetson"], ids=["all-built", "jetson-build-failed"])
 def test_runtime_start_builds_every_host_before_launching_any_host(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_host
 ) -> None:
     topology = _topology(tmp_path, security_profile="trusted-network")
     events: list[str] = []
@@ -293,6 +294,9 @@ def test_runtime_start_builds_every_host_before_launching_any_host(
             build_barrier.wait(timeout=2)
             output("stdout", f"{self.host_id}-step-1\n")
             output("stderr", f"{self.host_id}-step-2\n")
+            if self.host_id == failed_host:
+                record(f"build-failed:{self.host_id}")
+                raise RuntimeError(f"build failed on {self.host_id}")
             record(f"build:{self.host_id}")
 
         def launch(self, _host, runtime_options=None) -> None:
@@ -324,28 +328,18 @@ def test_runtime_start_builds_every_host_before_launching_any_host(
 
     options = RuntimeLaunchOptions(True, "1", True)
     runner.set_runtime_launch_options(options)
-    runner(topology, "start", logs.append)
+    if failed_host:
+        with pytest.raises(RuntimeError, match=f"build failed on {failed_host}"):
+            runner(topology, "start", logs.append)
+        assert not received_options, f"No launches allowed after {failed_host} build failure: {events}"
+        assert "build:operator" in events
+        assert "build-failed:jetson" in events
+        return
 
-    assert {event for event in events if event.startswith("preflight:")} == {
-        "preflight:operator",
-        "preflight:jetson",
-    }
-    assert {event for event in events if event.startswith("network:")} == {
-        "network:operator",
-        "network:jetson",
-    }
-    assert {event for event in events if event.startswith("status:")} == {
-        "status:operator",
-        "status:jetson",
-    }
-    assert {event for event in events if event.startswith("build:")} == {
-        "build:operator",
-        "build:jetson",
-    }
-    assert {event for event in events if event.startswith("launch:")} == {
-        "launch:operator",
-        "launch:jetson",
-    }
+    runner(topology, "start", logs.append)
+    for phase in ("network", "preflight", "status", "build", "launch"):
+        completed = sorted(event for event in events if event.startswith(f"{phase}:"))
+        assert completed == [f"{phase}:jetson", f"{phase}:operator"], events
     assert max(i for i, event in enumerate(events) if event.startswith("preflight:")) < min(
         i for i, event in enumerate(events) if event.startswith("build-begin:")
     )
@@ -497,7 +491,7 @@ def test_runtime_start_reports_dds_readiness_after_launch(
 
     runner(topology, "start", logs.append)
 
-    assert events[:2] == ["launch:operator", "launch:jetson"]
+    assert sorted(events[:2]) == ["launch:jetson", "launch:operator"]
     assert set(events[2:]) == {
         "doctor:operator:pilot-main,robot-go2,sim-main,ui-main:300",
         "doctor:jetson:pilot-main,robot-go2,sim-main,ui-main:300",
@@ -858,12 +852,8 @@ def test_runtime_second_host_partial_launch_rolls_back_both_in_reverse_order(
     with pytest.raises(RuntimeError, match="partial second host"):
         runner(topology, "start", lambda _message: None)
 
-    assert events == [
-        "launch:operator",
-        "launch:jetson",
-        "stop:jetson",
-        "stop:operator",
-    ]
+    assert sorted(events[:2]) == ["launch:jetson", "launch:operator"]
+    assert events[2:] == ["stop:jetson", "stop:operator"]
 
 
 def test_runtime_start_rejects_mixed_running_state_before_build(
@@ -1209,7 +1199,7 @@ def test_sros2_prepare_selects_create_or_reissue_automatically(
     expected_action: str,
 ) -> None:
     topology = _topology(tmp_path, security_profile="sros2")
-    observed: list[tuple[str, str]] = []
+    observed: list[str] = []
 
     class FakeAuthority:
         def __init__(self, path: Path) -> None:
@@ -1223,7 +1213,7 @@ def test_sros2_prepare_selects_create_or_reissue_automatically(
             pass
 
         def issue_and_apply(self, issuer, generation: str, *, progress) -> None:
-            observed.append((expected_action, generation))
+            observed.append(generation)
             progress("verify", "operator")
 
     monkeypatch.setattr("elesim_connections.connections.Sros2Authority", FakeAuthority)
@@ -1248,9 +1238,7 @@ def test_sros2_prepare_selects_create_or_reissue_automatically(
     )
     runner(topology, "prepare", lambda _message: None)
 
-    assert observed == [
-        (expected_action, "g-20260807t000000000000z-abcdef123456")
-    ]
+    assert observed == ["g-20260807t000000000000z-abcdef123456"]
     journal = json.loads(
         (tmp_path / "authority/lab/transactions/latest.json").read_text(
             encoding="utf-8"

@@ -116,7 +116,8 @@ def test_legacy_state_defaults_update_source_identity(local_state) -> None:
     assert restored.source_ref == "main"
 
 
-def test_state_v9_round_trip_persists_tailscale_sidecar_binding(local_state) -> None:
+@pytest.mark.parametrize("source_schema", [9, STATE_SCHEMA_VERSION])
+def test_state_persists_tailscale_sidecar_binding(local_state, source_schema) -> None:
     prefix = local_state().prefix_path
     settings = ContainerNetworkSettings(
         mode="tailscale-sidecar",
@@ -127,10 +128,16 @@ def test_state_v9_round_trip_persists_tailscale_sidecar_binding(local_state) -> 
     )
     state = local_state(container_network=settings)
 
-    restored = InstallState.from_dict(state.to_dict())
+    raw = state.to_dict()
+    raw["schema_version"] = source_schema
+    restored = InstallState.from_dict(raw)
 
+    assert restored.schema_version == STATE_SCHEMA_VERSION
     assert restored.container_network == settings
-    assert "auth" not in json.dumps(restored.to_dict()).lower()
+    # Host paths may contain "auth". Check field names at every nesting level.
+    keys = []
+    json.loads(json.dumps(restored.to_dict()), object_hook=lambda obj: keys.extend(obj) or obj)
+    assert [key for key in keys if "auth" in key.lower()] == []
 
 
 def test_v8_migration_preserves_legacy_direct_host_network(local_state) -> None:

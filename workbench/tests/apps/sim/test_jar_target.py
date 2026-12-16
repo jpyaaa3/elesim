@@ -37,12 +37,13 @@ def test_physics_and_visual_jar_share_bytes_without_convexifying(tmp_path, monke
     gs = NS(morphs=NS(Mesh=lambda **kwargs: kwargs))
     physics = target_morph(gs, 'jar', radius=.06, height=.22, pos=(0., 0., 1.),
                            fixed=True, collision=True)
-    visual = target_morph(gs, 'jar', radius=.06, height=.22, pos=(0., 0., 1.),
-                          fixed=True, collision=False)
     from pathlib import Path
     path = Path(physics['file'])
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    visual = target_morph(gs, 'jar', radius=.06, height=.22, pos=(0., 0., 1.),
+                          fixed=True, collision=False)
     assert path == Path(visual['file'])
+    assert visual == {**physics, 'collision': False}
     assert physics['convexify'] is False and physics['decimate'] is False
     assert physics['file_meshes_are_zup'] is True and physics['align'] is False
     assert physics['watertighten'] is None
@@ -53,5 +54,5 @@ def test_physics_and_visual_jar_share_bytes_without_convexifying(tmp_path, monke
 
 @pytest.mark.parametrize('radius,height', [(0., .22), (.06, float('nan')), (.06, -1.)])
 def test_jar_rejects_invalid_dimensions(radius, height):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="jar radius and height must be finite and positive"):
         jar_mesh(radius, height)

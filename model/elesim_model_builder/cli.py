@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 from elesim_model_builder.arm_model import build_arm_model
-from elesim_model_builder.bundle import build_sim_bundle, augment_physics_bundle
+from elesim_model_builder.bundle import augment_physics_bundle, build_sim_bundle, publish_coacd_seed
 
 
 def sim_bundle_main() -> None:
@@ -14,10 +14,17 @@ def sim_bundle_main() -> None:
     parser.add_argument("--use-go2", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--use-hardware", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--mount", nargs=3, type=float, help="Override the asset connector mount (metres)")
-    parser.add_argument('--physics-only',action='store_true',help='Add physical variants to an existing valid bundle')
+    existing_bundle = parser.add_mutually_exclusive_group()
+    existing_bundle.add_argument('--physics-only',action='store_true',help='Add physical variants to an existing valid bundle')
+    existing_bundle.add_argument(
+        "--coacd-seed", type=Path, help="Publish a CoACD seed with an existing valid bundle"
+    )
     args = parser.parse_args()
     if args.physics_only:
         print(augment_physics_bundle(args.output))
+        return
+    if args.coacd_seed:
+        print(publish_coacd_seed(Path(args.output), args.coacd_seed))
         return
     output = build_sim_bundle(
         asset_root=Path(args.assets),

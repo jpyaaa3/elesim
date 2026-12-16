@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -13,19 +14,28 @@ from elesim_sim.vision.webrtc import (
 )
 
 
+@pytest.fixture
+def packetizer(monkeypatch):
+    import aiortc.codecs.h264 as h264
+
+    # Both encoder selection and packet configuration mutate process globals.
+    monkeypatch.setattr(webrtc, "_H264_RTP_PAYLOAD_MAX", None)
+    monkeypatch.setattr(h264, "PACKET_MAX", h264.PACKET_MAX)
+    return h264
+
+
 def _recv(track: LatestFrameTrack):
     return asyncio.run(track.recv())
 
 
 @pytest.mark.parametrize("device", ["nvidia0", "nvidia2", None])
-def test_default_encoder_detects_nonzero_docker_gpu(monkeypatch, device):
+def test_default_encoder_detects_nonzero_docker_gpu(monkeypatch, device, packetizer):
     import aiortc.codecs as codecs
 
     for name in ("ELESIM_WEBRTC_ENCODER", "CUDA_VISIBLE_DEVICES", "NVIDIA_VISIBLE_DEVICES"):
         monkeypatch.setenv(name, "")
-    monkeypatch.setattr(webrtc.Path, "glob", lambda self, pattern: iter(
-        [Path("/dev") / device] if device else []
-    ))
+    nodes = [Path("/dev") / device] if device else []
+    monkeypatch.setattr(webrtc, "Path", lambda root: SimpleNamespace(glob=lambda pattern: iter(nodes)))
     monkeypatch.setattr(webrtc.av, "codecs_available", {"h264_nvenc"})
     monkeypatch.setattr(webrtc, "_NVENC_ENCODER_CONFIGURED", False)
     monkeypatch.setattr(webrtc, "_ORIGINAL_H264_ENCODER", None)
@@ -98,15 +108,11 @@ def test_latest_frame_track_keeps_configured_dimensions_for_real_frames() -> Non
     assert int(frame.mean()) == 7
 
 
-def test_h264_packet_budget_is_conservative_and_bounded(monkeypatch) -> None:
-    monkeypatch.delenv("ELESIM_WEBRTC_RTP_PAYLOAD_MAX", raising=False)
-    assert configure_h264_packetization() == 1000
-
-    monkeypatch.setenv("ELESIM_WEBRTC_RTP_PAYLOAD_MAX", "1300")
-    assert configure_h264_packetization() == 1200
-
-    monkeypatch.setenv("ELESIM_WEBRTC_RTP_PAYLOAD_MAX", "800")
-    assert configure_h264_packetization() == 900
-
-    monkeypatch.setenv("ELESIM_WEBRTC_RTP_PAYLOAD_MAX", "not-a-number")
-    assert configure_h264_packetization() == 1000
+@pytest.mark.parametrize("requested,expected", [(None, 1000), ("1300", 1200), ("800", 900), ("not-a-number", 1000)])
+def test_h264_packet_budget_is_conservative_and_bounded(monkeypatch, packetizer, requested, expected):
+    if requested is None:
+        monkeypatch.delenv("ELESIM_WEBRTC_RTP_PAYLOAD_MAX", raising=False)
+    else:
+        monkeypatch.setenv("ELESIM_WEBRTC_RTP_PAYLOAD_MAX", requested)
+    assert configure_h264_packetization() == expected
+    assert packetizer.PACKET_MAX == expected

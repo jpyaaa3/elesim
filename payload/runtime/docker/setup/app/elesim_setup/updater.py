@@ -45,7 +45,7 @@ def render_compose_build_progress(prefix: Path) -> str:
         '      --*=*|--all-resources|--compatibility|--dry-run)\n'
         '        progress_args=("${progress_args[@]:1}") ;;\n'
         '      build)\n'
-        f'        exec python3 {helper} --log-dir {logs} -- docker compose "$@" ;;\n'
+        f'        exec python3 {helper} --log-dir {logs} -- "${{elesim_build_guard[@]}}" docker compose "$@" ;;\n'
         '      pull)\n'
         f'        exec python3 {helper} --log-dir {logs} --title "Docker image pull" -- docker compose "$@" ;;\n'
         '      up)\n'
@@ -549,6 +549,25 @@ def render_update_wrapper(
     return "\n".join(lines)
 
 
+def _render_floor_numba_install(prefix: Path) -> str:
+    return r'''
+release_sim_id="$(python3 -c '
+import json, re, sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    sim = json.load(handle)["roles"]["sim"]
+image_id = sim["image_id"]
+if (sim["install_uuid"] != sys.argv[2] or sim["project"] != sys.argv[3]
+        or not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id)):
+    sys.exit("invalid Sim image ownership for floor cache preparation")
+print(image_id)
+' "$release_evidence" "$release_install_uuid" "$release_project")"
+''' + (
+        f"PYTHONPATH={shlex.quote(str(prefix / 'maintenance'))} PYTHONNOUSERSITE=1 "
+        "python3 -B -S -m elesim_setup.sim_quadrants_install --numba "
+        f'{shlex.quote(str(prefix))} "$release_sim_id" || exit 70'
+    )
+
+
 def _render_release_publish_lines(
     *,
     compose: Path,
@@ -621,6 +640,16 @@ def _render_release_publish_lines(
         "  printf '\"%s\":%s' \"$release_role\" \"$release_entry\" >>\"$release_evidence\"",
         "done",
         "printf '%s\\n' '}}' >>\"$release_evidence\"",
+        *((_render_floor_numba_install(prefix),) if "sim" in roles else ()),
+        *(
+            (f"if ! {compose_prefix} config --format json sim | "
+             f"PYTHONPATH={shlex.quote(str(prefix / 'maintenance'))} PYTHONNOUSERSITE=1 "
+             "python3 -B -S -m elesim_setup.sim_quadrants_install "
+             f"{shlex.quote(str(prefix))} \"$release_snapshot\" \"$release_sim_id\"; then",
+             "  printf '%s\\n' '[elesim-update] Sim Quadrants warmup unavailable; kernels will compile on startup' >&2",
+             "fi")
+            if "sim" in roles else ()
+        ),
         "release_publication_result=\"$("
         f"{compose_prefix} run --rm --no-deps tools elesim-setup --state \"$release_state\" release publish --source-revision \"$release_source_revision\" --snapshot \"$release_snapshot\" --evidence \"$release_evidence\""
         ")\"",

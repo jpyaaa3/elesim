@@ -39,3 +39,7 @@ def test_frame_hub_streams_are_independent() -> None:
     assert hub.latest("observer") is observer
     assert hub.latest("hand_eye_preview") is hand_eye
     assert hub.latest("rgbd") is None
+    hub.clear()
+    for stream in ("observer", "hand_eye_preview"):
+        assert hub.latest(stream) is None
+        assert hub.version(stream) == 2

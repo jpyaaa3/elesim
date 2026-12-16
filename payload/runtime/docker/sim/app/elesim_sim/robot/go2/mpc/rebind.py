@@ -11,6 +11,7 @@ def rebind_controller(controller, entity, arm_entity):
     if list(kin.all_leg_dof_idx) != old_indices:
         raise ValueError("scene rebuild changed GO2 joint topology")
     controller._entity, controller._kin = entity, kin
+    vars(controller).pop("_foot_link_indices", None)
     payload = getattr(controller, "_payload", None)
     if payload is not None:
         payload.rebind_entity(arm_entity)

@@ -7,6 +7,12 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.resolve(__dirname,
   '../../../payload/runtime/docker/setup/app/elesim_connections/connection_manager_web/app.js'), 'utf8');
 
+function loadFunction(context, name) {
+  const match = source.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\n}`));
+  assert.ok(match, `Cannot extract ${name} from app.js`);
+  vm.runInContext(match[0], context);
+}
+
 test('busy jobs hide old state and reject a late pre-start status response', async () => {
   const controls = {'job-status': {dataset: {status: 'idle'}},
     'runtime-status': {textContent: 'com1: unregistered; com2: stopped'}};
@@ -18,7 +24,7 @@ test('busy jobs hide old state and reject a late pre-start status response', asy
     renderRuntimeStatus: value => {controls['runtime-status'].textContent = value.state;},
   });
   for (const name of ['renderRuntimeJobStatus', 'pollRuntimeStatus']) {
-    vm.runInContext(source.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\n}`))[0], context);
+    loadFunction(context, name);
   }
   const stale = context.pollRuntimeStatus();
   controls['job-status'].dataset.status = 'running';
@@ -53,7 +59,7 @@ for (const status of ['completed', 'failed', 'cancelled']) {
       setWorkflowStepState() {}, markWorkflowDirty() {}, setJobRunning() {}, updateWorkflow() {},
       pollRuntimeStatus() {refreshes++;}, showError(error) {throw error;},
     });
-    vm.runInContext(source.match(/async function pollJob\([^]*?\n}/)[0], context);
+    loadFunction(context, 'pollJob');
     await context.pollJob();
     assert.equal(controls['runtime-status'].textContent, 'runtime.refreshing');
     assert.equal(refreshes, 1);
@@ -73,7 +79,7 @@ test('runtime stop completion refreshes status and enables another start', async
     setWorkflowStepState() {}, markWorkflowDirty() {}, setJobRunning() {}, updateWorkflow() {},
     pollRuntimeStatus() {refreshes++;}, showError(error) {throw error;},
   });
-  vm.runInContext(source.match(/async function pollJob\([^]*?\n}/)[0], context);
+  loadFunction(context, 'pollJob');
   await context.pollJob();
   assert.equal(context.workflowStarted, false);
   assert.equal(refreshes, 1);
@@ -91,7 +97,7 @@ test('slow job status requests do not overlap', async () => {
     setWorkflowStepState() {}, setJobRunning() {}, updateWorkflow() {},
     pollRuntimeStatus() {}, showError(error) {throw error;},
   });
-  vm.runInContext(source.match(/async function pollJob\([^]*?\n}/)[0], context);
+  loadFunction(context, 'pollJob');
   const slow = context.pollJob();
   const overlap = context.pollJob();
   assert.equal(replies.length, 1);
@@ -112,7 +118,7 @@ test('a completed host is shown while another host is still pending', async () =
     renderRuntimeStatus: value => renders.push(JSON.parse(JSON.stringify(value))),
     updateWorkflow() {}, encodeURIComponent,
   });
-  vm.runInContext(source.match(/async function pollRuntimeStatus\([^]*?\n}/)[0], context);
+  loadFunction(context, 'pollRuntimeStatus');
   const polling = context.pollRuntimeStatus();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(pending.size, 2);
@@ -132,7 +138,7 @@ test('UI GPU selection survives status refreshes independently of Pilot compute'
     gpuPolicies: {pilot: {mode: 'unknown'}, sim: {mode: 'unknown'}, ui: {mode: 'unknown'}},
     gpuDevices: {}, byId: id => controls[id], updateRuntimeOptions() {}, updateGpuDeviceOptions() {},
   });
-  vm.runInContext(source.match(/function applyRuntimeGpuPolicies\([^]*?\n}/)[0], context);
+  loadFunction(context, 'applyRuntimeGpuPolicies');
   const host = {roles: ['pilot', 'ui'], gpu_policy: {
     pilot: {mode: 'cpu'}, ui: {mode: 'inherit', selected_mode: 'specific', selected_device: '0'},
   }, gpu_devices: [{index: '0', uuid: 'GPU-display'}]};
@@ -153,7 +159,7 @@ test('pending host polls preserve draft GPU choices and device inventory', () =>
     gpuPolicies: {pilot: {mode: 'unknown'}, sim: {mode: 'unknown'}, ui: {mode: 'unknown'}},
     gpuDevices: {}, byId: id => controls[id], updateRuntimeOptions() {}, updateGpuDeviceOptions() {},
   });
-  vm.runInContext(source.match(/function applyRuntimeGpuPolicies\([^]*?\n}/)[0], context);
+  loadFunction(context, 'applyRuntimeGpuPolicies');
   const host = {roles: ['pilot', 'ui'], gpu_policy: {
     pilot: {mode: 'inherit'}, ui: {mode: 'inherit', selected_mode: 'cpu'},
   }, gpu_devices: [{index: '0', uuid: 'GPU-compute'}, {index: '1', uuid: 'GPU-display'}]};
@@ -205,7 +211,7 @@ function bootControlsHarness() {
   for (const name of ['updateGpuDeviceOptions', 'updateRuntimeOptions', 'applyRuntimeGpuPolicies',
     'updateWorkflow', 'renderRuntimeStatus', 'pollRuntimeStatus', 'markWorkflowDirty',
     'restoreRuntimeOptions', 'setRuntimeOptionsLocked']) {
-    vm.runInContext(source.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\n}`))[0], context);
+    loadFunction(context, name);
   }
   context.setWorkflowStepState = () => {};
   return {context, controls};
@@ -297,6 +303,7 @@ test('unchanged status leaves GPU selector options in place while the operator c
   const options = [...controls['ui-gpu-device'].options];
   context.renderRuntimeStatus({available: true, hosts});
   assert.equal(controls['ui-gpu-device'].value, '1');
+  assert.equal(options.length, 3);
   assert.ok(options.every((option, index) => option === controls['ui-gpu-device'].options[index]),
     'replacing equal options interrupts an open selector');
   hosts[0].gpu_devices.push({index: '3', uuid: 'GPU-new'});
@@ -339,7 +346,7 @@ test('job-log deltas survive rotation, skip idle DOM writes, and reset on a new 
     restoreRuntimeOptions() {}, workflowStepForAction() {}, renderRuntimeJobStatus() {},
     setJobRunning() {}, updateWorkflow() {}, showError(error) {throw error;},
   });
-  vm.runInContext(source.match(/async function pollJob\([^]*?\n}/)[0], context);
+  loadFunction(context, 'pollJob');
   for (let i = 0; i < 5; i++) await context.pollJob();
   assert.deepEqual(writes, ['a\nb', 'b\nc', 'b\nc\nfailure', '']);
   assert.deepEqual(paths, ['/api/job', '/api/job?cursor=one.2', '/api/job?cursor=one.2',

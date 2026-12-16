@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import multiprocessing as mp
 import os
+import pickle
 from pathlib import Path
 import queue
 import threading
@@ -18,6 +19,7 @@ from elesim_sim.vision.sim_camera.async_worker import (
     SharedRgbdMailbox,
     _CameraSnapshotCache,
     _apply_snapshot,
+    _camera_render_process_main,
     _genesis_init_kwargs,
     _make_urdf_morph,
     _put_latest_frame_result,
@@ -36,6 +38,63 @@ REPO_ROOT = next(parent for parent in Path(__file__).resolve().parents if (paren
 MODEL_ROOT = REPO_ROOT / "payload" / "data" / "models" / "assemblies" / "zed-mini"
 CONFIG_ROOT = REPO_ROOT / "payload" / "config" / "sim"
 CALIBRATION_ROOT = REPO_ROOT / "payload" / "data" / "calibration" / "cameras"
+
+
+@pytest.mark.parametrize("outcome", ["cancelled", "cancel_on_release", "device_error", "build_error"])
+def test_camera_preloads_before_physics_but_waits_to_build(monkeypatch, outcome):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    events = []
+    ready, stop = threading.Event(), threading.Event()
+    results = queue.Queue()
+
+    def wait(timeout):
+        assert not ready.is_set() and results.empty()
+        events.append("wait")
+        if outcome in ("cancelled", "cancel_on_release"):
+            stop.set()
+        return outcome != "cancelled"
+
+    def init(**kwargs):
+        events.append("init")
+        if outcome == "device_error":
+            raise RuntimeError("device failed")
+
+    def build():
+        events.append("build")
+        raise RuntimeError("build failed")
+
+    scene = Mock()
+    scene.add_entity.side_effect = lambda morph: events.append("robot") or Mock()
+    scene.build.side_effect = build
+    scene.destroy.side_effect = lambda: events.append("scene destroyed")
+    genesis = Mock()
+    genesis.init.side_effect = init
+    genesis.Scene.return_value = scene
+    genesis.destroy.side_effect = lambda: events.append("destroy")
+    monkeypatch.setitem(sys.modules, "genesis", genesis)
+    monkeypatch.setattr(ObserverCamera, "create", lambda *a, **kw: events.append("camera"))
+    spec = CameraRenderSpec(
+        urdf_path="visual.urdf", robot_pos=(0., 0., 0.), robot_euler_deg=(0., 0., 0.),
+        use_gpu=True, gpu_convert=False, dt=.01, gravity=(0., 0., 0.), substeps=1, floor=False,
+    )
+    _camera_render_process_main(
+        spec, ("observer",), {}, queue.Queue(), results, {}, ready, stop, SimpleNamespace(wait=wait),
+    )
+    assert ready.is_set()
+    if outcome == "device_error":
+        assert events == ["init", "destroy"]
+        assert results.get_nowait() == {"type": "ready", "ok": False, "error": "device failed"}
+    else:
+        expected = ["init", "robot", "camera", "wait"]
+        if outcome == "build_error":
+            expected.append("build")
+            assert results.get_nowait() == {"type": "ready", "ok": False, "error": "build failed"}
+        else:
+            assert results.empty()
+        assert events == expected + ["scene destroyed", "destroy"]
 
 
 def test_shared_rgbd_mailbox_is_latest_only_and_coherent() -> None:
@@ -78,7 +137,9 @@ def test_render_snapshot_is_serializable_and_has_epoch_fields() -> None:
         observer_lookat=(0.0, 0.0, 0.0),
         target_position=(0.5, 0.0, 0.2),
     )
-    assert snapshot.epoch == 3
+    restored = pickle.loads(mp.reduction.ForkingPickler.dumps(snapshot))
+    assert restored == snapshot
+    assert restored.epoch == 3
     assert snapshot.sim_step == 12
     assert snapshot.robot_joint_positions == (0.0, 1.0)
     assert snapshot.target_position == (0.5, 0.0, 0.2)
@@ -383,7 +444,7 @@ def test_snapshot_cache_skips_static_target_but_applies_movement_and_reset():
                     cache=cache, target=target)
     _snapshot_apply(entity, _snapshot_full(epoch=1, target_position=(.9, 0., .2)),
                     cache=cache, target=target)
-    assert len(target.calls) == 6
+    assert target.calls[2:] == [("pos", (.9, 0., .2), {}), ("zero", (), {})] * 2
 
 
 def test_snapshot_cache_applies_observer_once_and_preserves_partial_pose():
@@ -500,13 +561,12 @@ def test_hand_eye_capture_propagates_force_render() -> None:
     ]
 
 
-def test_visual_worker_avoids_static_performance_compile_on_gpu() -> None:
+def test_visual_worker_keeps_fk_off_physics_gpu() -> None:
     fake_genesis = type("Genesis", (), {"gpu": object(), "cpu": object()})()
 
     kwargs = _genesis_init_kwargs(fake_genesis, use_gpu=True)
 
-    assert kwargs == {"backend": fake_genesis.gpu, "logging_level": "warning"}
-    assert "performance_mode" not in kwargs
+    assert kwargs == {"backend": fake_genesis.cpu, "logging_level": "warning"}
 
 
 def test_visual_morph_merges_fixed_links_without_deprecated_ik_option() -> None:
@@ -584,19 +644,23 @@ def test_hand_eye_worker_uses_the_arm_visual_tree() -> None:
         worker.close()
 
 
+def _observer_spec():
+    return CameraRenderSpec(
+        urdf_path="visual.urdf",
+        robot_pos=(0.0, 0.0, 0.0),
+        robot_euler_deg=(0.0, 0.0, 0.0),
+        use_gpu=False,
+        gpu_convert=False,
+        dt=0.02,
+        gravity=(0.0, 0.0, -9.81),
+        substeps=1,
+        floor=False,
+    )
+
+
 def test_camera_worker_reports_a_dead_render_process() -> None:
     worker = CameraRenderWorker(
-        CameraRenderSpec(
-            urdf_path="visual.urdf",
-            robot_pos=(0.0, 0.0, 0.0),
-            robot_euler_deg=(0.0, 0.0, 0.0),
-            use_gpu=False,
-            gpu_convert=False,
-            dt=0.02,
-            gravity=(0.0, 0.0, -9.81),
-            substeps=1,
-            floor=False,
-        ),
+        _observer_spec(),
         {"observer": (8, 6)},
         lambda _stream, _frame: None,
     )
@@ -618,17 +682,7 @@ def test_camera_worker_marks_frame_complete_after_dispatch_callback() -> None:
         completed_seen.append(worker._completed["observer"])
 
     worker = CameraRenderWorker(
-        CameraRenderSpec(
-            urdf_path="visual.urdf",
-            robot_pos=(0.0, 0.0, 0.0),
-            robot_euler_deg=(0.0, 0.0, 0.0),
-            use_gpu=False,
-            gpu_convert=False,
-            dt=0.02,
-            gravity=(0.0, 0.0, -9.81),
-            substeps=1,
-            floor=False,
-        ),
+        _observer_spec(),
         {"observer": (2, 2)},
         on_frame,
     )
@@ -658,17 +712,7 @@ def test_camera_worker_marks_frame_complete_after_dispatch_callback() -> None:
 
 def test_camera_worker_rejects_invalid_render_timing() -> None:
     worker = CameraRenderWorker(
-        CameraRenderSpec(
-            urdf_path="visual.urdf",
-            robot_pos=(0.0, 0.0, 0.0),
-            robot_euler_deg=(0.0, 0.0, 0.0),
-            use_gpu=False,
-            gpu_convert=False,
-            dt=0.02,
-            gravity=(0.0, 0.0, -9.81),
-            substeps=1,
-            floor=False,
-        ),
+        _observer_spec(),
         {"observer": (2, 2)},
         lambda _stream, _frame: None,
     )
@@ -916,6 +960,7 @@ def test_real_async_camera_worker_delivers_latest_observer_frame() -> None:
             ("observer",),
         )
         assert ready.wait(timeout=60.0), worker.diagnostics()
+        assert worker.wait_for_frame("observer", timeout_s=2.), worker.diagnostics()
         frame = received[-1]
         assert frame.color_bgr.shape == (48, 64, 3)
         assert frame.depth_raw.shape == (48, 64)
@@ -947,9 +992,7 @@ def test_real_async_camera_workers_keep_hand_eye_and_observer_live() -> None:
         "hand_eye_preview": [],
         "observer": [],
     }
-    received_events = {
-        name: threading.Event() for name in received
-    }
+    received_events = {name: threading.Event() for name in received}
 
     def on_frame(stream: str, frame: object) -> None:
         received[stream] += 1
@@ -1042,6 +1085,10 @@ def test_real_async_camera_workers_keep_hand_eye_and_observer_live() -> None:
         assert worker.submit(snapshot, ("hand_eye_preview", "observer"))
         for stream, event in received_events.items():
             assert event.wait(timeout=60.0), (stream, worker.diagnostics())
+        # The receiver increments completed only after our callback returns.
+        deadline = time.monotonic() + 2.
+        while min(worker.diagnostics()["completed"].values()) < 2 and time.monotonic() < deadline:
+            time.sleep(.005)
         diagnostics = worker.diagnostics()
         assert diagnostics["completed"]["hand_eye_preview"] >= 2, diagnostics
         assert diagnostics["completed"]["observer"] >= 2, diagnostics
@@ -1094,3 +1141,74 @@ def test_measured_camera_snapshots_share_one_encoder_sample_with_arm_feedback():
         assert snapshot.robot_joint_positions == (.2,)
         assert snapshot.arm_q == (-.07, .2, -.3, -.3)
     assert lookups == ["roll", "linear", "bend"] and len(requests) == 2
+
+
+def test_coincident_render_deadlines_share_one_measured_snapshot():
+    from unittest.mock import Mock
+
+    scene = SimScene.__new__(SimScene)
+    scene.hand_eye_enabled = scene.observer_enabled = True
+    scene.camera_render_worker = Mock()
+    scene.camera_render_worker.submit.return_value = True
+    scene.scene_section = None
+    scene._render_mock_snapshot = {}
+    scene._camera_state_snapshot = Mock(side_effect=[object(), object()])
+    scene._last_camera_publish_t = scene._last_observer_camera_publish_t = 0.
+    scene._next_camera_publish_sim_t = scene._next_observer_camera_publish_sim_t = 0.
+    capture = scene._shared_camera_snapshot()
+    arm = (.01, .1, .2, .3)
+    assert scene.maybe_publish_camera(arm_q=arm, max_hz=20., sim_time_s=1., snapshot_factory=capture)
+    assert scene.maybe_publish_observer_camera(max_hz=20., sim_time_s=1., snapshot_factory=capture)
+    scene._camera_state_snapshot.assert_called_once_with(arm_q=arm, sim_time_s=1., mock_snapshot={})
+    hand, observer = scene.camera_render_worker.submit.call_args_list
+    assert hand.args[0] is observer.args[0]
+    capture = scene._shared_camera_snapshot()
+    assert not scene.maybe_publish_camera(arm_q=arm, max_hz=20., sim_time_s=1., snapshot_factory=capture)
+    scene._last_observer_camera_publish_t -= 1.  # The observer wall deadline has elapsed.
+    assert scene.maybe_publish_observer_camera(max_hz=20., sim_time_s=1., force=True, snapshot_factory=capture)
+    assert scene._camera_state_snapshot.call_args.kwargs['arm_q'] is None
+
+
+def test_render_startup_error_wakes_waiter_without_reporting_ready():
+    from unittest.mock import Mock
+
+    worker = CameraRenderWorker.__new__(CameraRenderWorker)
+    worker._lock = threading.Lock()
+    worker._started = True
+    worker._failure = ""
+    worker._editing = False
+    worker._ready_ok = threading.Event()
+    process_state = Mock()
+    process_state.process.is_alive.return_value = True
+    worker._processes = {"observer": process_state}
+    worker._receive_message({"type": "ready", "ok": False, "error": "renderer unavailable"},
+                            stream_hint="observer")
+    assert worker._ready_ok.is_set()
+    assert not worker.wait_ready(timeout_s=.1)
+    assert worker.failure == "renderer unavailable"
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_install_render_builds_one_disposable_scene_without_publishing(monkeypatch, fail):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from elesim_sim.vision.sim_camera import async_worker
+
+    spec = SimpleNamespace(use_gpu=True, gpu_convert=False, hand_eye_rgb=True, hand_eye_depth=True)
+    gs = SimpleNamespace(gpu="gpu", cpu="cpu", init=Mock())
+    scene, view, eye = Mock(), Mock(), Mock()
+    build = Mock(return_value=(scene, None, {}, None, eye, view, ()))
+    monkeypatch.setattr(async_worker, "_build_camera_scene", build)
+    if fail:
+        eye.capture.side_effect = RuntimeError("render failed")
+        with pytest.raises(RuntimeError, match="render failed"):
+            async_worker.warm_render_cache(gs, spec, observer=True, hand_eye=True)
+    else:
+        async_worker.warm_render_cache(gs, spec, observer=True, hand_eye=True)
+    gs.init.assert_called_once_with(backend="cpu", logging_level="warning")
+    build.assert_called_once_with(gs, spec, ("observer", "hand_eye_preview"), {})
+    view.capture.assert_called_once_with(prefer_gpu=False, force_render=True)
+    eye.capture.assert_called_once_with(rgb_enabled=True, depth_enabled=True, prefer_gpu=False,
+                                        force_render=True)
+    scene.destroy.assert_called_once_with()
+    scene.step.assert_not_called()

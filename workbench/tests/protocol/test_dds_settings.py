@@ -60,6 +60,7 @@ def test_trusted_network_clears_ros_security_switches(
     monkeypatch.setenv("ROS_SECURITY_KEYSTORE", "/tmp/old-keystore")
     monkeypatch.setenv("ROS_SECURITY_ENCLAVE_OVERRIDE", "/old/enclave")
     monkeypatch.delenv("RMW_IMPLEMENTATION", raising=False)
+    monkeypatch.setenv("ROS_DOMAIN_ID", "17")
     settings = DdsRuntimeSettings()
 
     assert settings.apply_environment() == ()

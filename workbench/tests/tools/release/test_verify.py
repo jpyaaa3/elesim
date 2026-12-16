@@ -73,18 +73,19 @@ def test_wheel_boundary_accepts_only_the_owned_package(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "member",
-    (
-        "foreign_runtime/__init__.py",
-        "../escape.py",
-        "/absolute.py",
-        "a//b.py",
-        ".",
-        "./",
-    ),
+    "member, expected_error",
+    [
+        ("foreign_runtime/__init__.py", "only elesim_pilot.*foreign_runtime"),
+        ("elesim_robot/runtime.py", "only elesim_pilot.*elesim_robot"),
+        ("../escape.py", "unsafe wheel members"),
+        ("/absolute.py", "unsafe wheel members"),
+        ("a//b.py", "unsafe wheel members"),
+        (".", "unsafe wheel members"),
+        ("./", "unsafe wheel members"),
+    ],
 )
 def test_wheel_boundary_rejects_foreign_or_unsafe_members(
-    tmp_path: Path, member: str
+    tmp_path: Path, member: str, expected_error: str,
 ) -> None:
     wheel = _wheel(
         tmp_path / "pilot.whl",
@@ -93,35 +94,23 @@ def test_wheel_boundary_rejects_foreign_or_unsafe_members(
         member,
     )
 
-    with pytest.raises(ReleaseVerificationError):
+    with pytest.raises(ReleaseVerificationError, match=expected_error):
         assert_wheel_boundary(wheel, "elesim_pilot")
 
 
-def test_wheel_boundary_rejects_symlink_members(tmp_path: Path) -> None:
+@pytest.mark.parametrize("suffix,content", [("", "../../outside"), ("/", "")],
+                         ids=["file", "directory"])
+def test_wheel_boundary_rejects_symlink_members(tmp_path, suffix, content):
     wheel = tmp_path / "pilot.whl"
     with zipfile.ZipFile(wheel, "w") as archive:
         archive.writestr("elesim_pilot/__init__.py", "")
         archive.writestr("elesim_pilot-0.3.0.dist-info/METADATA", "")
-        link = zipfile.ZipInfo("elesim_pilot/config_link")
+        link = zipfile.ZipInfo("elesim_pilot/config_link" + suffix)
         link.create_system = 3
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
-        archive.writestr(link, "../../outside")
+        archive.writestr(link, content)
 
-    with pytest.raises(ReleaseVerificationError, match="unsafe wheel members"):
-        assert_wheel_boundary(wheel, "elesim_pilot")
-
-
-def test_wheel_boundary_rejects_directory_named_symlink_member(tmp_path: Path) -> None:
-    wheel = tmp_path / "pilot.whl"
-    with zipfile.ZipFile(wheel, "w") as archive:
-        archive.writestr("elesim_pilot/__init__.py", "")
-        archive.writestr("elesim_pilot-0.3.0.dist-info/METADATA", "")
-        link = zipfile.ZipInfo("elesim_pilot/config_link/")
-        link.create_system = 3
-        link.external_attr = (stat.S_IFLNK | 0o777) << 16
-        archive.writestr(link, "")
-
-    with pytest.raises(ReleaseVerificationError, match="unsafe wheel members"):
+    with pytest.raises(ReleaseVerificationError, match="unsafe wheel members.*config_link"):
         assert_wheel_boundary(wheel, "elesim_pilot")
 
 
@@ -176,12 +165,10 @@ def test_role_release_manifest_declares_only_contractual_shared_material(
 ) -> None:
     release = tmp_path / "pilot"
     release.mkdir()
-    for name in expected_release_entries("pilot"):
-        path = release / name
-        if "." in name:
-            path.write_text("", encoding="utf-8")
-        else:
-            path.mkdir()
+    for name in ("config", "interfaces", "wheels", "data"):
+        (release / name).mkdir()
+    for name in ("WHEELS.env", "requirements.lock", "Dockerfile"):
+        (release / name).touch()
 
     assert_release_entries(release, "pilot")
     (release / "tests").mkdir()
@@ -196,20 +183,8 @@ def test_ui_release_does_not_require_runtime_model_data() -> None:
     assert "data" in expected_release_entries("sim")
 
 
-def test_wheel_boundary_rejects_a_sibling_deployment(tmp_path: Path) -> None:
-    wheel = _wheel(
-        tmp_path / "pilot.whl",
-        "elesim_pilot/__init__.py",
-        "elesim_pilot-0.3.0.dist-info/METADATA",
-        "elesim_robot/runtime.py",
-    )
-
-    with pytest.raises(ReleaseVerificationError, match="elesim_robot"):
-        assert_wheel_boundary(wheel, "elesim_pilot")
-
-
 def test_wheel_boundary_rejects_missing_owned_package(tmp_path: Path) -> None:
-    wheel = _wheel(tmp_path / "pilot.whl", "README.txt")
+    wheel = _wheel(tmp_path / "pilot.whl", "elesim_pilot-0.3.0.dist-info/METADATA")
 
     with pytest.raises(ReleaseVerificationError, match="elesim_pilot"):
         assert_wheel_boundary(wheel, "elesim_pilot")
@@ -407,22 +382,27 @@ def test_wheel_environment_is_data_not_shell_code(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "content",
+    "content, expected_error",
     [
-        "PROTOCOL_WHEEL=a.whl\nAPP_WHEEL=../../b.whl\n",
-        "PROTOCOL_WHEEL=$(touch nope).whl\nAPP_WHEEL=b.whl\n",
-        "PROTOCOL_WHEEL=a.whl\nUNKNOWN=b.whl\n",
-        "PROTOCOL_WHEEL=a.whl\n",
+        pytest.param("PROTOCOL_WHEEL=a.whl\nAPP_WHEEL=../../b.whl\n",
+                     "unsafe wheel name for APP_WHEEL", id="app-path-escape"),
+        pytest.param("PROTOCOL_WHEEL=$(touch nope).whl\nAPP_WHEEL=b.whl\n",
+                     "unsafe wheel name for PROTOCOL_WHEEL", id="protocol-shell-expression"),
+        pytest.param("PROTOCOL_WHEEL=a.whl\nUNKNOWN=b.whl\n",
+                     "unexpected .* key: 'UNKNOWN'", id="unknown-key"),
+        pytest.param("PROTOCOL_WHEEL=a.whl\nAPP_WHEEL=b.whl\nAPP_WHEEL=c.whl\n",
+                     "unexpected .* key: 'APP_WHEEL'", id="duplicate-app-wheel"),
+        pytest.param("PROTOCOL_WHEEL=a.whl\n",
+                     "missing wheel environment keys: APP_WHEEL", id="missing-app-wheel"),
     ],
 )
 def test_wheel_environment_rejects_unsafe_or_incomplete_values(
-    tmp_path: Path,
-    content: str,
+    tmp_path: Path, content: str, expected_error: str,
 ) -> None:
     env_file = tmp_path / "WHEELS.env"
     env_file.write_text(content, encoding="utf-8")
 
-    with pytest.raises(ReleaseVerificationError):
+    with pytest.raises(ReleaseVerificationError, match=expected_error):
         read_wheel_environment(env_file)
 
 
@@ -450,7 +430,7 @@ def test_pilot_release_requires_the_generated_arm_model(tmp_path: Path) -> None:
         verify_release_layout(release, "pilot")
 
 
-def _robot_wheel(path: Path, *, bridge_entrypoint: bool = True) -> Path:
+def _robot_wheel(path: Path, *, bridge_entrypoint: bool = True, missing=None) -> Path:
     scripts = "elesim-robot = elesim_robot.main:main\n"
     if bridge_entrypoint:
         scripts += (
@@ -465,7 +445,8 @@ def _robot_wheel(path: Path, *, bridge_entrypoint: bool = True) -> Path:
             "elesim_robot/go2/unitree_ipc.py",
             "elesim_robot/go2/unitree_ipc_protocol.py",
         ):
-            archive.writestr(member, "")
+            if member != missing:
+                archive.writestr(member, "")
         archive.writestr(
             "elesim_robot-0.3.0.dist-info/entry_points.txt",
             "[console_scripts]\n" + scripts,
@@ -485,6 +466,14 @@ def test_robot_wheel_requires_bridge_modules_and_both_entrypoints(
         assert_robot_wheel_runtime(without_entrypoint)
 
 
+@pytest.mark.parametrize("module", ["unitree_bridge_daemon", "unitree_ipc", "unitree_ipc_protocol"])
+def test_robot_wheel_refuses_missing_bridge_module(tmp_path, module):
+    missing = f"elesim_robot/go2/{module}.py"
+    wheel = _robot_wheel(tmp_path / "robot.whl", missing=missing)
+    with pytest.raises(ReleaseVerificationError, match="missing Unitree bridge modules.*" + missing):
+        assert_robot_wheel_runtime(wheel)
+
+
 def test_robot_systemd_manifest_is_exactly_two_units(tmp_path: Path) -> None:
     systemd = tmp_path / "systemd"
     systemd.mkdir()
@@ -497,3 +486,6 @@ def test_robot_systemd_manifest_is_exactly_two_units(tmp_path: Path) -> None:
         "unit", encoding="utf-8"
     )
     assert_robot_systemd_units(systemd)
+    (systemd / "foreign.service").touch()
+    with pytest.raises(ReleaseVerificationError, match="unexpected=foreign.service"):
+        assert_robot_systemd_units(systemd)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import asdict
 
 from elesim_protocol import (
     ControlU,
@@ -42,10 +43,8 @@ class ProtocolMappingTests(unittest.TestCase):
         command_q = SimQ(linear_m=-0.02, roll_rad=0.4, theta1_rad=0.5, theta2_rad=-0.6)
         sim_q = SimQ(linear_m=-0.12, roll_rad=0.1, theta1_rad=0.2, theta2_rad=-0.3)
         msg = pack_state(q=command_q, sim_q=sim_q, ts=1.0)
-        self.assertEqual(msg["q"]["linear_m"], -0.02)
-        self.assertEqual(msg["sim_q"]["linear_m"], -0.12)
-        self.assertEqual(msg["q"]["roll_rad"], 0.4)
-        self.assertEqual(msg["sim_q"]["roll_rad"], 0.1)
+        self.assertEqual(msg["q"], asdict(command_q))
+        self.assertEqual(msg["sim_q"], asdict(sim_q))
 
     def test_pack_state_keeps_gripper_load_separate_from_current(self) -> None:
         msg = pack_state(claw_load_permille=375, motor_currents_ma={"1": 120})

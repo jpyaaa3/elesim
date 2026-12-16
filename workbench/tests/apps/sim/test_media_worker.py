@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from importlib.util import find_spec
 import multiprocessing as mp
 
 import numpy as np
@@ -10,13 +11,12 @@ from elesim_sim.media.worker import (
     SharedFrameMailbox,
     VideoStreamSpec,
 )
-from elesim_sim.vision.webrtc import available as webrtc_available
 
 
 def test_video_stream_spec_rejects_unbounded_or_invalid_dimensions() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="fps must be finite and positive"):
         VideoStreamSpec("observer", 0.0, 640, 480)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="dimensions must be positive"):
         VideoStreamSpec("observer", 20.0, 0, 480)
 
 
@@ -44,10 +44,11 @@ def test_shared_frame_mailbox_is_latest_only_and_shape_stable() -> None:
     assert stats["published"] == 2
     assert stats["overwritten"] == 1
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"got uint8 \(3, 4\)"):
         mailbox.publish(np.zeros((3, 4), dtype=np.uint8))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="got float32"):
         mailbox.publish(np.zeros((3, 4, 3), dtype=np.float32))
+    assert mailbox.stats()["sequence"] == 2
 
 
 def test_scene_clear_invalidates_pixels_without_reusing_sequence_numbers():
@@ -62,7 +63,7 @@ def test_scene_clear_invalidates_pixels_without_reusing_sequence_numbers():
 
 
 def test_media_worker_handshake_and_shutdown_are_bounded() -> None:
-    if not webrtc_available():
+    if find_spec("aiortc") is None or find_spec("av") is None:
         pytest.skip("aiortc/av is not installed in this test environment")
     worker = MediaWorkerClient(
         {"observer": VideoStreamSpec("observer", 10.0, 4, 3)},

@@ -31,16 +31,14 @@ def test_frame_dispatch_worker_overwrites_while_consumer_is_busy() -> None:
         assert worker.submit("observer", 2)
         assert worker.submit("observer", 3)
         release_first.set()
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline and seen[-1:] != [("observer", 3)]:
-            time.sleep(0.01)
+        assert worker.flush("observer", timeout_s=2.0), worker.stats()
         assert seen == [("observer", 1), ("observer", 3)]
-        assert worker.flush("observer", timeout_s=1.0) is True
         stats = worker.stats()["observer"]
         assert stats["submitted"] == 3
         assert stats["processed"] == 2
         assert stats["overwritten"] == 1
     finally:
+        release_first.set()
         worker.close()
 
 
@@ -133,9 +131,9 @@ def test_sim_scene_transport_sinks_do_not_block_camera_capture() -> None:
         assert elapsed < 0.5
         assert entered_publisher.wait(timeout=2.0)
 
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline and mailbox.stats()["sequence"] != 1:
-            time.sleep(0.01)
+        # The scene-wide barrier also waits for RGB-D, deliberately blocked above.
+        assert scene.frame_dispatcher.flush("hand_eye_preview", timeout_s=1.0), mailbox.stats()
+        assert scene.rgbd_dispatcher.stats()["hand_eye_preview"]["processed"] == 0
         assert mailbox.stats()["sequence"] == 1
         assert scene.frame_hub.latest("hand_eye_preview") is not None
     finally:

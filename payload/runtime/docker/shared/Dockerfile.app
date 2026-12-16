@@ -12,9 +12,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked mkdir -p /opt/elesim
         build-essential cmake libpcl-dev libnlopt-cxx-dev liblemon-dev && \
       rm -rf /var/lib/apt/lists/*; \
     fi
-COPY app/ /tmp/see-app/
+COPY see-native/ /tmp/see-native/
 RUN if [ "$ROLE" = pilot ]; then \
-      cmake -S /tmp/see-app/elesim_pilot/vision/see_native -B /tmp/see-build \
+      cmake -S /tmp/see-native -B /tmp/see-build \
         -DCMAKE_BUILD_TYPE=Release && \
       cmake --build /tmp/see-build -j2 && \
       cp /tmp/see-build/libelesim_see.so /opt/elesim/native/; \

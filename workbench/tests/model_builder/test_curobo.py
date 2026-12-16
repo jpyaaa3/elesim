@@ -54,13 +54,25 @@ def test_linear_narrowing_reuses_only_verified_geometry(range_update):
     assert metadata["artifacts"]["arm.urdf"] == hashlib.sha256((output / "arm.urdf").read_bytes()).hexdigest()
 
 
-@pytest.mark.parametrize("change", ["expansion", "geometry", "velocity", "artifact"])
-def test_linear_narrowing_refuses_unproven_reuse(range_update, change):
+@pytest.mark.parametrize("change,reason", [
+    ("ik-only", "assembly and IK linear limits differ"),
+    ("expansion", "linear limits must narrow"),
+    ("geometry", "assembly geometry changed"),
+    ("velocity", "planning velocities changed"),
+    ("artifact", "planning artifact changed: robot.yml"),
+])
+def test_linear_narrowing_refuses_unproven_reuse(range_update, change, reason):
     output = range_update["output"]
-    if change == "expansion":
+    if change in ("ik-only", "expansion"):
         raw = json.loads(range_update["arm_model"].read_text())
         raw["context"]["linear_min_m"] = -.25
         range_update["arm_model"].write_text(json.dumps(raw))
+        if change == "expansion":
+            path = range_update["assembly"] / "arm.urdf"
+            tree = ET.parse(path)
+            name = raw["context"]["linear_joint_name"]
+            tree.find(f"joint[@name='{name}']/limit").set("lower", "-0.25")
+            tree.write(path)
     elif change == "geometry":
         tree = ET.parse(range_update["assembly"] / "arm.urdf")
         tree.find("joint/origin").set("xyz", "0 0 1")
@@ -72,12 +84,10 @@ def test_linear_narrowing_refuses_unproven_reuse(range_update, change):
     else:
         with (output / "robot.yml").open("a") as handle:
             handle.write("# altered\n")
-    previous_urdf = (output / "arm.urdf").read_bytes()
-    previous_metadata = (output / "metadata.json").read_bytes()
-    with pytest.raises(ValueError):
+    before = {p.name: p.read_bytes() for p in output.iterdir() if p.is_file()}
+    with pytest.raises(ValueError, match=reason):
         narrow_curobo_model(**range_update)
-    assert (output / "arm.urdf").read_bytes() == previous_urdf
-    assert (output / "metadata.json").read_bytes() == previous_metadata
+    assert {p.name: p.read_bytes() for p in output.iterdir() if p.is_file()} == before
 
 
 def urdf_transforms(q):
@@ -106,11 +116,6 @@ def urdf_transforms(q):
     return transforms
 
 
-def urdf_forward(q, *, full=False):
-    transform = urdf_transforms(q)["elesim_grasp"]
-    return transform if full else transform[:3, 3]
-
-
 def test_coupled_urdf_matches_pilot_fk():
     context = json.loads((ROOT / "payload/data/models/arm/default.json").read_text())["context"]
     # Isolate the plate-relative model from the runtime's floating base pose.
@@ -118,13 +123,14 @@ def test_coupled_urdf_matches_pilot_fk():
     random = np.random.default_rng(196)
     bounds = np.asarray(json.loads((MODEL / "metadata.json").read_text())["q_bounds"])
     for q in [np.zeros(4), bounds[:, 0], bounds[:, 1], *random.uniform(bounds[:, 0], bounds[:, 1], size=(80, 4))]:
-        assert urdf_forward(q) == pytest.approx(_forward_grasp_world(context, q), abs=2e-8)
-        expected_rotation = _forward_link_tf(context, q)[context["terminal_link_name"]][1] @ np.asarray(context["approach_rot_tip"])
-        assert urdf_forward(q, full=True)[:3, :3] == pytest.approx(expected_rotation, abs=2e-8)
-        # Includes fixed gripper/camera frames, whose connector anchors differ
-        # from the CAD link origins even though the grasp point FK was correct.
+        transforms = urdf_transforms(q)
         pilot_links = _forward_link_tf(context, q)
-        for name, transform in urdf_transforms(q).items():
+        grasp = transforms["elesim_grasp"]
+        assert grasp[:3, 3] == pytest.approx(_forward_grasp_world(context, q), abs=2e-8), q
+        expected_rotation = pilot_links[context["terminal_link_name"]][1] @ np.asarray(context["approach_rot_tip"])
+        assert grasp[:3, :3] == pytest.approx(expected_rotation, abs=2e-8), q
+        # Fixed camera and gripper frames have their own connector anchors.
+        for name, transform in transforms.items():
             if name == "elesim_grasp":
                 continue
             assert pilot_links[name][0] == pytest.approx(transform[:3, 3], abs=2e-8), name
@@ -134,11 +140,15 @@ def test_coupled_urdf_matches_pilot_fk():
 def test_artifact_is_portable_and_sources_are_current():
     metadata = json.loads((MODEL / "metadata.json").read_text())
     assembly = ROOT / "payload/data/models/assemblies/zed-mini"
+    assert {"arm.urdf", "assets/housing/housing_mesh.obj"} <= metadata["sources"].keys()
+    assert {"arm.urdf", "robot.yml"} <= metadata["artifacts"].keys()
+    for name, digest in metadata["artifacts"].items():
+        assert hashlib.sha256((MODEL / name).read_bytes()).hexdigest() == digest, name
     for name, digest in metadata["sources"].items():
         special = {"arm_model.json": ROOT / "payload/data/models/arm/default.json",
                    "robot_config.yaml": ROOT / "payload/config/robot/default.yaml"}
         source = special.get(name, assembly / name)
-        assert hashlib.sha256(source.read_bytes()).hexdigest() == digest
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == digest, name
     root = ET.parse(MODEL / "arm.urdf").getroot()
     assert not root.findall(".//mesh")
     independent = [joint.get("name") for joint in root.findall("joint")

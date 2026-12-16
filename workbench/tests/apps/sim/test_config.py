@@ -6,23 +6,14 @@ import pytest
 
 from elesim_sim.config import load_app_config
 from elesim_sim.config.yaml_schema import ConfigValidationError
-from elesim_sim.runtime import _select_compute_backend
 
 
 REPO_ROOT = next(parent for parent in Path(__file__).resolve().parents if (parent / "payload").is_dir())
 CONFIG_DIR = REPO_ROOT / "payload" / "config" / "sim"
 
 
-@pytest.mark.parametrize(
-    "name",
-    (
-        "config.yaml",
-    ),
-)
-def test_sim_configs_load_with_role_owned_schema(name: str) -> None:
-    bundle = load_app_config(str(CONFIG_DIR / name))
-    assert bundle.sim_config.sim_camera_width > 0
-    assert bundle.sim_config.sim_camera_height > 0
+def test_sim_configs_load_with_role_owned_schema() -> None:
+    bundle = load_app_config(str(CONFIG_DIR / "config.yaml"))
     assert bundle.sim_config.sim_camera_width == 1280
     assert bundle.sim_config.sim_camera_height == 720
     assert bundle.sim_config.sim_observer_camera_width == 1280
@@ -35,10 +26,6 @@ def test_sim_configs_load_with_role_owned_schema(name: str) -> None:
     assert bundle.sim_config.camera_execution == "async_process"
     assert bundle.sim_config.camera_first_frame_timeout_s == 30.0
     assert bundle.sim_config.visualizer_max_hz == 30.0
-    assert bundle.go2_locomotion_config.mode == "pympc"
-    assert bundle.go2_locomotion_config.mpc_solver_backend == "jax_mppi"
-    assert bundle.go2_locomotion_config.mpc_gpu_samples == 4096
-    assert bundle.go2_locomotion_config.mpc_gpu_iterations == 2
     assert not hasattr(bundle, "pick_config")
     assert not hasattr(bundle, "perception_config")
     assert not hasattr(bundle, "gaze_stabilizer_config")
@@ -56,6 +43,34 @@ def test_remote_profile_disables_native_viewer_but_keeps_network_cameras() -> No
     assert bundle.sim_config.sim_observer_camera_enable is True
     assert bundle.sim_config.sim_camera_max_hz == 30.0
     assert bundle.sim_config.sim_observer_camera_max_hz == 30.0
+
+
+def test_deployed_go2_uses_4096x4_mppi():
+    bundle = load_app_config(str(CONFIG_DIR / "config.yaml"))
+    assert bundle.go2_locomotion_config.home_gait_enabled is True
+    assert bundle.go2_locomotion_config.mode == "pympc"
+    assert bundle.go2_locomotion_config.mpc_solver_backend == "jax_mppi"
+    assert bundle.go2_locomotion_config.mpc_gpu_samples == 4096
+    assert bundle.go2_locomotion_config.mpc_gpu_iterations == 4
+
+
+@pytest.mark.parametrize("setting,backend,expected", [
+    (None, "jax_mppi", True), (False, "jax_mppi", False), (None, "acados", False),
+    (True, "acados", None),
+])
+def test_home_gait_default_and_override(tmp_path, setting, backend, expected):
+    import yaml
+    general = {"mode": "pympc"}
+    if setting is not None:
+        general["home_gait_enabled"] = setting
+    locomotion = {"general": general, "mpc": {"solver_backend": backend}}
+    path = tmp_path / "sim.yaml"
+    path.write_text(yaml.safe_dump({"schema_version": 1, "robot": {"go2": {"locomotion": locomotion}}}))
+    if expected is None:
+        with pytest.raises(ConfigValidationError, match="Home gait"):
+            load_app_config(str(path))
+    else:
+        assert load_app_config(str(path)).go2_locomotion_config.home_gait_enabled is expected
 
 
 def test_default_go2_feedback_is_100hz_with_reference_2_5ms_physics_integration():
@@ -116,6 +131,7 @@ def test_bad_gpu_mpc_configuration_fails_before_scene_build(tmp_path, key, value
 
 
 def test_cpu_runtime_override_yields_gpu_without_mutating_profile() -> None:
+    from elesim_sim.runtime import _select_compute_backend
     bundle = load_app_config(str(CONFIG_DIR / "config.yaml"), mode="remote")
 
     selected = _select_compute_backend(bundle.sim_config, force_cpu=True)
@@ -153,17 +169,17 @@ def test_sim_can_opt_into_static_genesis_arrays(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("key", "value", "message"),
+    ("key", "value"),
     (
-        ("genesis_performance_mode", "fast", "genesis_performance_mode"),
-        ("camera_execution", "threaded", "camera_execution"),
-        ("camera_worker_start_timeout_s", 0, "camera_worker_start_timeout_s"),
-        ("camera_first_frame_timeout_s", 0, "camera_first_frame_timeout_s"),
-        ("visualizer_max_hz", -1, "visualizer_max_hz"),
+        ("genesis_performance_mode", "fast"),
+        ("camera_execution", "threaded"),
+        ("camera_worker_start_timeout_s", 0),
+        ("camera_first_frame_timeout_s", 0),
+        ("visualizer_max_hz", -1),
     ),
 )
 def test_sim_rejects_invalid_performance_policy(
-    tmp_path: Path, key: str, value: object, message: str
+    tmp_path: Path, key: str, value: object
 ) -> None:
     path = tmp_path / "invalid-performance.yaml"
     path.write_text(
@@ -173,5 +189,5 @@ def test_sim_rejects_invalid_performance_policy(
         f"    {key}: {value}\n",
         encoding="utf-8",
     )
-    with pytest.raises(ConfigValidationError, match=message):
+    with pytest.raises(ConfigValidationError, match=key):
         load_app_config(str(path))

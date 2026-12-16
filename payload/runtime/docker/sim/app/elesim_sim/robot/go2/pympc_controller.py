@@ -7,11 +7,14 @@ separate from successful solver initialization.
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
+import math
+import os
 import time
 from types import SimpleNamespace
+from typing import Callable
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -29,7 +32,8 @@ from elesim_sim.robot.go2.mpc.contact_diagnostics import GenesisContactDiagnosti
 from elesim_sim.robot.go2.mpc.control_rate import ControlRateInfo
 from elesim_sim.robot.go2.mpc.genesis_pin_bridge import GenesisPinBridge, synchronize_model_inertias
 from elesim_sim.robot.go2.mpc.payload_model import ArmPayloadCompensator
-from elesim_sim.robot.go2.pympc_solver import PyMpcForceSolver, PyMpcInput, project_support_motor_limits
+from elesim_sim.robot.go2.pympc_solver import MotorBounds, NoFiniteTrajectory, PyMpcForceSolver, PyMpcInput, project_support_motor_limits
+from elesim_sim.robot.go2.brake_recovery import TILT_LIMIT, choose_brake_step, walking_recovery_required
 from elesim_sim.robot.go2.foot_workspace import (
     project_ground_target, reachable, stance_preserving_pose, foot_position_body,
 )
@@ -49,6 +53,45 @@ _MIN_SUPPORT_FORCE_N = 10.0
 # Retain leading hip height and lower the trailing body reference by 1 cm.
 # This is a body reference trim, not a change to the ground/contact geometry.
 _WALK_TRAILING_CROUCH_M = .01
+
+
+def _commands_match(predicted: Go2Command, measured: Go2Command, dt: float) -> bool:
+    if predicted == measured:
+        return True
+    if predicted.is_idle(1e-9) or measured.is_idle(1e-9):
+        return False
+    return (math.hypot(predicted.vx - measured.vx, predicted.vy - measured.vy) * dt <= 0.00005
+            and abs(predicted.yaw_rate - measured.yaw_rate) * dt <= math.radians(0.005))
+
+
+@dataclass(frozen=True)
+class _PredictionTag:
+    tick: int
+    support: tuple
+    blocked: bool
+    search: tuple
+    command: Go2Command
+
+    def matches(self, other: _PredictionTag, dt: float) -> bool:
+        return (self.tick == other.tick and self.support == other.support
+                and self.blocked == other.blocked and self.search == other.search
+                and _commands_match(self.command, other.command, dt))
+
+
+@dataclass(frozen=True)
+class _ForcePrediction:
+    tag: _PredictionTag
+    receive: Callable[[], np.ndarray]
+    wait: Callable[[], object]
+
+
+@dataclass
+class _TorqueTick:
+    contacts: np.ndarray
+    footholds_world: np.ndarray
+    rpy: np.ndarray
+    angular_velocity_body: np.ndarray
+    com_velocity: np.ndarray | None
 
 
 def swing_clearance_m(start, touchdown) -> float:
@@ -133,7 +176,7 @@ def swing_damping_reference_torque(jacobian, joint_velocity, measured_velocity,
 
 
 def support_actuator_constraints(jacobians, raw_torque_bias, auxiliary_torque,
-                                  torque_limits, actuation_scales):
+                                  torque_limits, actuation_scales, *, compact=False):
     """Map applied GRF into the two existing motor clipping stages.
 
     Freeze measured leg Jacobians over this short horizon. The first box is
@@ -152,14 +195,15 @@ def support_actuator_constraints(jacobians, raw_torque_bias, auxiliary_torque,
                        (jacobians, raw_bias, auxiliary, limits, gains))
             or np.any(limits <= 0.) or np.any((gains <= 0.) | (gains > 1.))):
         raise ValueError('support actuator constraints need finite leg inputs, positive limits and gains')
-    shape = (len(gains), 4, 3, 3)
-    final_maps = np.broadcast_to(-jacobians.transpose(0, 2, 1), shape)
-    maps = np.concatenate((final_maps/gains[:, None, None, None], final_maps), axis=2)
-    raw_bias = np.broadcast_to(raw_bias.reshape(4, 3), shape[:-1])
-    final_bias = gains[:, None, None]*raw_bias + auxiliary.reshape(4, 3)
-    offsets = np.concatenate((raw_bias, final_bias), axis=2)
-    limits = np.tile(limits.reshape(4, 3), (len(gains), 1, 2))
-    return maps, offsets, limits
+    horizon = len(gains)
+    if np.all(gains == gains[0]):
+        gains = gains[:1]
+    final_map = -jacobians.transpose(0, 2, 1)
+    raw_bias = raw_bias.reshape(4, 3)
+    bounds = MotorBounds(final_map / gains[:, None, None, None], final_map, raw_bias,
+                         gains[:, None, None] * raw_bias + auxiliary.reshape(4, 3),
+                         limits.reshape(4, 3))
+    return bounds if compact else bounds.expanded(np, horizon)
 
 
 def solver_update_stride(sim_dt: float, prediction_dt: float, *, backend: str) -> int:
@@ -180,7 +224,7 @@ def body_ready_for_liftoff(rpy, angular_velocity_body):
     if (rpy.shape != (3,) or angular.shape != (3,)
             or not np.isfinite(rpy).all() or not np.isfinite(angular).all()):
         raise ValueError('liftoff requires finite body attitude and angular velocity')
-    if np.max(np.abs(rpy[:2])) > .25:
+    if np.max(np.abs(rpy[:2])) > TILT_LIMIT:
         return False
     roll, pitch = rpy[:2]
     sr, cr = np.sin(roll), np.cos(roll)
@@ -200,12 +244,17 @@ def planted_body_joint_target(feet, displacement, yaw, lower, upper):
     return anchored_joint_target(feet, displacement, Rotation.from_euler('z', yaw).as_matrix(), lower, upper)
 
 
+class TouchdownTimeout(RuntimeError):
+    pass
+
+
 class ContactGatedGait:
     """Admit new liftoffs only after their remaining support actually lands."""
 
     def __init__(self):
         self.time = 0.0
         self.phase_rate = 0.0
+        self.recovering_support = False
         self.blocked = True
         self.posture_hold = False
         self.confirmed = np.zeros(4, dtype=bool)
@@ -215,6 +264,7 @@ class ContactGatedGait:
         self.search = np.zeros(4, dtype=bool)
         self.load = np.zeros(4)
         self._contact_window = []
+        self._transfer_window = []
         self._previous_planned = np.ones(4, dtype=bool)
         self._swinging = np.zeros(4, dtype=bool)
         self._finished_swing = np.zeros(4, dtype=bool)
@@ -234,9 +284,35 @@ class ContactGatedGait:
         # Existing support must not be unloaded and ramped again at startup.
         self.load = self.confirmed.astype(float)
         self.blocked = not bool(np.all(self.confirmed))
+        self._record_transfer(normal, dt)
+
+    def _record_transfer(self, normal, dt):
+        # Keep the last 40 ms of measured support, including zero-force ticks.
+        self._transfer_window.append((dt, np.maximum(normal, 0.)))
+        while sum(t for t, _ in self._transfer_window[1:]) >= .04 - 1e-9:
+            self._transfer_window.pop(0)
+
+    def _pair_carrying(self, pair):
+        current = self._transfer_window[-1][1]
+        if current[pair].sum() < current.sum() / 3:
+            return False
+        remaining = .04
+        impulse = np.zeros(4)
+        bearing = np.zeros(4)
+        for dt, force in reversed(self._transfer_window):
+            span = min(dt, remaining)
+            impulse += span * force
+            bearing += span * (force > 5.)
+            remaining -= span
+        # The ramp grants torque authority, not proof of weight transfer.
+        # Tolerate alternating contact impulses but reject a single impact
+        # or a diagonal still carrying much less than its four-foot share.
+        return bool(remaining <= 1e-9 and np.all(bearing[pair] >= .02 - 1e-9)
+                    and np.all(impulse[pair] >= .04 * _MIN_SUPPORT_FORCE_N)
+                    and impulse[pair].sum() >= .4 * impulse.sum())
 
     def update(self, normal_forces, *, dt, gait_hz, duty, horizon_dt, horizon, settling,
-               foot_heights, support_handover=False, liftoff_ready=True):
+               foot_heights, support_handover=False, liftoff_ready=True, need_horizon=None):
         normal = np.asarray(normal_forces, dtype=float)
         if normal.shape != (4,) or not np.all(np.isfinite(normal)):
             raise RuntimeError("invalid foot contact force feedback")
@@ -246,16 +322,17 @@ class ContactGatedGait:
         self.observed_normal = normal.copy()
         self.observed_heights = heights.copy()
         # Observe loss BEFORE advancing the clock across the next liftoff.
-        old_planned = contact_schedule(self.time, gait_hz=gait_hz, duty=duty,
-                                       dt=horizon_dt, horizon=horizon)[:, 0].astype(bool)
+        if gait_hz <= 0 or not 0 < duty < 1 or horizon_dt <= 0 or horizon < 2:
+            raise ValueError("invalid trot contact schedule parameters")
+        old_planned = _planned_support(self.time * gait_hz, duty)
         airborne = heights > _MAX_GROUND_FOOT_HEIGHT_M
         loss_now = airborne | ((normal <= 2.0) & (self.loss_age + dt >= 0.08 - 1e-9))
         deferred_liftoff = False
         self.posture_hold = False
         if support_handover and duty > .5:
+            self._record_transfer(np.where(airborne | ~old_planned, 0., normal), dt)
             loaded = self.confirmed & (self.load >= 1.-1e-9) & ~loss_now
-            proposed = contact_schedule(self.time+dt, gait_hz=gait_hz, duty=duty,
-                                        dt=horizon_dt, horizon=horizon)[:, 0].astype(bool)
+            proposed = _planned_support((self.time + dt) * gait_hz, duty)
             if np.any(old_planned & ~proposed):
                 # Before crossing a liftoff, every foot that will remain in
                 # support needs full measured loading. Departing feet may
@@ -264,7 +341,8 @@ class ContactGatedGait:
                 # That tolerance must not authorize lifting the other pair
                 # while a remaining foot has no current ground force.
                 supported = bool(liftoff_ready
-                                 and np.all(loaded[proposed] & (normal[proposed] > 5.)))
+                                 and np.all(loaded[proposed] & (normal[proposed] > 5.))
+                                 and self._pair_carrying(proposed))
                 deferred_liftoff = not supported and not settling
                 self.posture_hold = not liftoff_ready and not settling
             elif np.all(old_planned):
@@ -276,18 +354,24 @@ class ContactGatedGait:
                                  or np.all(loaded[_PHASE_OFFSETS == .5]))
             else:
                 supported = bool(not self.blocked and np.all(loaded[old_planned]))
-            self.phase_rate = float(supported and not settling)
+            # A stance foot that disappears during diagonal support needs a
+            # braking reference even if the operator still holds the key.
+            # Ordinary unloading of the outgoing pair during overlap is expected.
+            if not np.all(old_planned) and np.any(old_planned & self.confirmed & loss_now):
+                self.recovering_support = True
+            elif np.all(loaded) and liftoff_ready:
+                self.recovering_support = False
+            if self.recovering_support:
+                self.posture_hold = True
+                deferred_liftoff = True
+            self.phase_rate = float(supported and not settling and not self.recovering_support)
         else:
             self.phase_rate = float(not self.blocked and not settling
                                     and not np.any(old_planned & loss_now))
         if self.phase_rate:
             self.time += dt
-        schedule = contact_schedule(
-            self.time, gait_hz=gait_hz, duty=duty, dt=horizon_dt, horizon=horizon,
-        )
-        if settling:
-            schedule.fill(1.0)
-        nominal = schedule[:, 0].astype(bool)
+        nominal = (np.ones(4, dtype=bool) if settling else
+                   _planned_support(self.time * gait_hz, duty))
         liftoff = self._previous_planned & ~nominal
         self._previous_planned = nominal.copy()
         self._swinging |= liftoff
@@ -323,17 +407,34 @@ class ContactGatedGait:
         self.search = planned & ~self.confirmed
         self.missing_age = np.where(self.search, self.missing_age + dt, 0.0)
         if np.any(self.missing_age > 0.30):
-            legs = ",".join(_LEGS[i].value for i in np.flatnonzero(self.search))
-            raise RuntimeError(f"touchdown timeout after 0.30s: {legs}")
+            legs = ",".join(_LEGS[i].value for i in np.flatnonzero(self.missing_age > 0.30))
+            raise TouchdownTimeout(f"touchdown timeout after 0.30s: {legs}")
         unfinished_landing = support_handover and np.any(nominal & self._swinging)
         self.blocked = bool(deferred_liftoff or unfinished_landing
                             or np.any(planned & (self.load < 1.0)))
         support = (planned & self.confirmed).astype(float)
-        if self.blocked or np.any(self._finished_swing):
-            # Do not promise future support or lift the old pair while waiting.
-            schedule[:] = support[:, None]
+        if need_horizon is not None and not need_horizon(support):
+            return support[:, None]
+        if settling or self.blocked or np.any(self._finished_swing):
+            # During settling the nominal future is all stance; recovery
+            # instead promises only the support confirmed at this instant.
+            schedule = np.ones((4, horizon))
+            if self.blocked or np.any(self._finished_swing):
+                schedule[:] = support[:, None]
+                if (support_handover and duty > .5 and not settling and liftoff_ready
+                        and not self.recovering_support and np.all(support)):
+                    # A frozen four-foot horizon gives MPPI no reason to
+                    # prepare the next diagonal. Preview departure only after
+                    # the incoming torque ramp, never in the applied column.
+                    incoming = _planned_support(self.time * gait_hz + duty - .5, duty)
+                    if incoming.sum() == 2:
+                        delay = .06 * (1. - self.load[incoming].min())
+                        first = max(1, math.ceil(delay / horizon_dt - 1e-9))
+                        schedule[:, first:] = incoming[:, None]
         else:
-            schedule[:, 0] = support
+            schedule = contact_schedule(self.time, gait_hz=gait_hz, duty=duty,
+                                        dt=horizon_dt, horizon=horizon)
+        schedule[:, 0] = support
         return schedule
 
 
@@ -374,12 +475,58 @@ def swing_foot_reference(progress, start, touchdown, *, duration_s, height_m=0.0
     return target, velocity * phase_rate
 
 
+def needs_final_transfer(feet, center, speed, forward, vx):
+    """Check the shorter leading foothold against the sagittal capture point."""
+    axis = np.sign(vx) * forward
+    progress = speed @ axis
+    leading = feet[:2] if vx > 0. else feet[2:]
+    return (progress > .35 and
+            np.min((leading - center) @ axis) < progress * math.sqrt(center[2] / 9.81))
+
+
+def trailing_capture(com, velocity, forward, vx):
+    """Sagittal capture point for drift opposite travel, in world coordinates."""
+    axis = -np.sign(vx) * forward
+    # Forward momentum moves the capture point away from the rear edge.
+    # Keep a static front reserve even in reverse for the front-heavy arm.
+    drift = float(velocity @ axis)
+    if vx < 0.:
+        drift = max(0., drift)
+    return axis, com + axis * (drift * math.sqrt(max(0., com[2]) / 9.81)), vx > 0.
+
+
+def protect_trailing_reach(candidates, capture, velocity, remaining):
+    """Project the capture margin to touchdown, including attained travel."""
+    axis, point, rear = capture
+    trailing = slice(2, 4) if rear else slice(0, 2)
+    travel = np.asarray(remaining) * (velocity @ axis)
+    # Aim for 14 cm of support on the trailing side before workspace
+    # projection. Never extend the original plan by more than 10 cm.
+    deficit = .14 + travel - (candidates - point) @ axis
+    candidates[trailing] += np.clip(deficit[trailing], 0., .10)[:, None] * axis
+
+
+def limit_capture_forecast(bases, forward, vx, velocity, remaining, stance):
+    """Discount unattained speed before IK projects a catch step away."""
+    direction = np.sign(vx) * forward
+    progress = velocity @ direction
+    missing = max(0., abs(vx) - max(0., progress))
+    blend = np.clip((.35 - progress) / .20, 0., 1.)
+    # Match the 60 ms handover included by accelerating_touchdown_candidates.
+    times = np.asarray(remaining)[:, None] + np.array([0., stance + .06])
+    bases -= (missing * blend * times)[..., None] * direction
+
+
+def _planned_support(phase, duty):
+    return ((phase + _PHASE_OFFSETS) % 1.0) < duty
+
+
 def contact_schedule(time_s: float, *, gait_hz: float, duty: float, dt: float, horizon: int) -> np.ndarray:
     """FL/RR and FR/RL alternate; a column is one NMPC horizon step."""
     if gait_hz <= 0 or not 0 < duty < 1 or dt <= 0 or horizon < 2:
         raise ValueError("invalid trot contact schedule parameters")
     phase = (time_s + np.arange(horizon) * dt) * gait_hz
-    return (((phase[None, :] + _PHASE_OFFSETS[:, None]) % 1.0) < duty).astype(float)
+    return _planned_support(phase[:, None], duty).T.astype(float)
 
 
 def touchdown_offsets_body(
@@ -521,27 +668,28 @@ def stance_end_foothold(
     explicitly, overriding this legacy constant-velocity estimate.
     Only plan this at liftoff; a planted foot stays fixed in world.
     """
-    velocity = np.asarray(body_velocity_world, dtype=float)
-    desired = np.asarray(desired_velocity_world, dtype=float)
-    forecast = np.where(np.abs(desired) > np.abs(velocity), desired, velocity).copy()
-    body_command = np.asarray(base_rotation, dtype=float).T @ desired
-    command_speed = float(np.linalg.norm(desired[:2]))
-    if (command_speed > .2
-            and abs(body_command[0]) > 1.5 * abs(body_command[1])):
-        direction = desired[:2] / command_speed
-        actual_progress = float(np.dot(velocity[:2], direction))
-        requested_progress = float(np.dot(forecast[:2], direction))
-        blend = float(np.clip((actual_progress - .15) / .20, 0., 1.))
-        forecast[:2] -= (1. - blend) * (requested_progress - actual_progress) * direction
-    forecast[2] = 0.0
-    base = np.asarray(base_position, dtype=float)
-    landing_base = base + forecast * float(remaining_swing_s)
-    end_base = base + forecast * (float(remaining_swing_s) + float(stance_duration_s) + .06)
     if predicted_base_positions is not None:
         predicted = np.asarray(predicted_base_positions, dtype=float)
         if predicted.shape != (2, 3) or not np.isfinite(predicted).all():
             raise ValueError("foothold prediction needs finite landing/end body positions")
         landing_base, end_base = predicted
+    else:
+        velocity = np.asarray(body_velocity_world, dtype=float)
+        desired = np.asarray(desired_velocity_world, dtype=float)
+        forecast = np.where(np.abs(desired) > np.abs(velocity), desired, velocity).copy()
+        body_command = np.asarray(base_rotation, dtype=float).T @ desired
+        command_speed = float(np.linalg.norm(desired[:2]))
+        if (command_speed > .2
+                and abs(body_command[0]) > 1.5 * abs(body_command[1])):
+            direction = desired[:2] / command_speed
+            actual_progress = float(np.dot(velocity[:2], direction))
+            requested_progress = float(np.dot(forecast[:2], direction))
+            blend = float(np.clip((actual_progress - .15) / .20, 0., 1.))
+            forecast[:2] -= (1. - blend) * (requested_progress - actual_progress) * direction
+        forecast[2] = 0.0
+        base = np.asarray(base_position, dtype=float)
+        landing_base = base + forecast * float(remaining_swing_s)
+        end_base = base + forecast * (float(remaining_swing_s) + float(stance_duration_s) + .06)
     landing_rotation = end_rotation = base_rotation
     if predicted_base_rotations is not None:
         rotations = np.asarray(predicted_base_rotations, dtype=float)
@@ -662,6 +810,10 @@ class PyMpcGenesisController:
         self._solve_stride = solver_update_stride(
             self._dt, self._solver.dt, backend=self._solver.backend,
         )
+        self._lookahead = (self._solver.backend == "jax_mppi" and self._solve_stride > 1
+                           and os.environ.get("ELESIM_MPPI_LOOKAHEAD") == "1")
+        self._prediction = None
+        self.lookahead_counts = dict(submitted=0, applied=0, discarded=0, synchronous=0)
         self._tau_lim = self._read_torque_limits()
         self._cmd = Go2Command()
         self._command_shaper = Go2CommandShaper(
@@ -678,6 +830,7 @@ class PyMpcGenesisController:
         self._walk_started_s: float | None = None
         self._settling = False
         self._braking_supported_since = None
+        self._final_transfer_until = None
         self._brake_force_pending = False
         self._stand_check_started = None
         self._stand_quiet_since = None
@@ -688,6 +841,7 @@ class PyMpcGenesisController:
         self._torque_mode_active = False
         self._faulted = False
         self._fault_reason = ''
+        self._entry_effort = None
         self._step_i = 0
         self._force_requested = np.zeros((4, 3))
         self._forces = np.zeros((4, 3))
@@ -695,7 +849,6 @@ class PyMpcGenesisController:
         self._tau_hold = np.zeros(12)
         self._tau_limited = np.zeros(12)
         self._tau_raw = np.zeros(12)
-        self._joint_gravity = np.zeros(12)
         self._base_velocity_world = np.zeros(3)
         self._swing_starts = np.zeros((4, 3))
         self._touchdowns = np.zeros((4, 3))
@@ -842,11 +995,17 @@ class PyMpcGenesisController:
         self._stand_trim_anchor=None
         self._stance_hold_enabled = False
         self._braking_supported_since = None
+        self._final_transfer_until = None
         self._brake_force_pending = False
         if self._payload is not None:
             self._payload.reset()
+        self._prediction = None
         self._solver.reset()
         self._contact_gait = ContactGatedGait()
+        self._recovery_stable_since = None
+        self._walking_recovery = False
+        self._brake_step = None
+        self._brake_support_lost = False
         self._was_searching.fill(False)
         current=self._current_leg_pose()
         try:
@@ -873,6 +1032,50 @@ class PyMpcGenesisController:
         self._stance_hold = self._stance_hold_sample = self._stand_trim_anchor = None
         self._stance_hold_enabled = True
         self._command_shaper.reset()
+
+    def take_running_gait(self, history, sample, torque, command):
+        """Start a fresh solve from measured support without a ready pose."""
+        gait = ContactGatedGait()
+        for force in history:
+            gait.prime(force, dt=self._dt)
+        if not body_ready_for_liftoff(sample.rpy[0], sample.omega[0]):
+            return False
+        # In forward turns, retain the outside front foot for the first
+        # turn impulse. In reverse accept either measured diagonal.
+        offsets = (0., .5) if command.vx < 0 else ((.5,) if command.yaw_rate > 0 else (0.,))
+        for offset in offsets:
+            pair = _PHASE_OFFSETS == offset
+            if (np.all(gait.confirmed[pair]) and np.all(sample.feet[0,pair,2] < .03)
+                    and gait._pair_carrying(pair) and np.sum(history[-1][pair]) > .7*np.sum(history[-1])):
+                break
+        else:
+            return False
+        gait.time = (self._config.gait_duty - .5 + offset) / self._config.gait_hz - .5*self._dt
+        self._bridge.reset()
+        if self._payload is not None:
+            self._payload.reset()
+        self._solver.reset()
+        self._prediction = None
+        self._contact_gait = gait
+        self._last_contacts.fill(1.)
+        self._was_searching.fill(False)
+        self._forces.fill(0.)
+        self._force_requested.fill(0.)
+        self._tau_filt[:] = torque
+        self._pose_stage = 'walk'
+        self._active = True
+        # Motors are already carrying full load. Do not replay the Stand ramp.
+        self._walk_started_s = self._sim_time - 1.
+        self._torque_mode_active = False
+        self._step_i = 0
+        self._entry_effort = torque.copy()
+        self._brake_step = self._final_transfer_until = self._braking_supported_since = None
+        self._brake_force_pending = self._walking_recovery = self._settling = False
+        self._reverse_start = False
+        self._command_shaper.reset()
+        self._command_shaper.current = Go2Command(vx=command.vx)
+        self.set_command(command)
+        return True
 
     def resume_from_external_gait(self):
         """Land from live encoders without modifying the simulated physical state."""
@@ -908,6 +1111,7 @@ class PyMpcGenesisController:
         self._walk_started_s = None
         self._settling = False
         self._torque_mode_active = False
+        self._entry_effort = None
         self._step_i = 0
         self._force_requested.fill(0.0)
         self._forces.fill(0.0)
@@ -915,7 +1119,6 @@ class PyMpcGenesisController:
         self._tau_hold.fill(0.0)
         self._tau_limited.fill(0.0)
         self._tau_raw.fill(0.0)
-        self._joint_gravity.fill(0.0)
         self._base_velocity_world = np.zeros(3)
         self._swing_starts.fill(0.0)
         self._touchdowns.fill(0.0)
@@ -1104,6 +1307,10 @@ class PyMpcGenesisController:
         if reader is not None:
             reader.clear_physics_contacts()
         self._contact_gait = ContactGatedGait()
+        self._recovery_stable_since = None
+        self._walking_recovery = False
+        self._brake_step = None
+        self._brake_support_lost = False
         self._was_searching.fill(False)
         self._search_targets.fill(0.0)
         self._search_min_z.fill(0.0)
@@ -1118,6 +1325,7 @@ class PyMpcGenesisController:
         self._walk_started_s = None
         self._settling = False
         self._braking_supported_since = None
+        self._final_transfer_until = None
         self._brake_force_pending = False
         self._stand_check_started = None
         self._stand_quiet_since = None
@@ -1134,6 +1342,7 @@ class PyMpcGenesisController:
         if hasattr(self,'_prepared_q'):del self._prepared_q
         self._faulted = False
         self._fault_reason = ''
+        self._entry_effort = None
         self._step_i = 0
         self._force_requested.fill(0.0)
         self._forces.fill(0.0)
@@ -1141,7 +1350,6 @@ class PyMpcGenesisController:
         self._tau_hold.fill(0.0)
         self._tau_limited.fill(0.0)
         self._tau_raw.fill(0.0)
-        self._joint_gravity.fill(0.0)
         self._swing_starts.fill(0.0)
         self._touchdowns.fill(0.0)
         self._last_contacts.fill(1.0)
@@ -1151,7 +1359,15 @@ class PyMpcGenesisController:
         self._bridge.reset()
         if self._payload is not None:
             self._payload.reset()
+        self._prediction = None
         self._solver.reset()
+
+    def _loaded_footprint_scale(self, forward_command):
+        if getattr(self, '_trim_needs_step', False):
+            return 1.
+        if forward_command < 0. and getattr(self, '_reverse_start', False):
+            return min(1., -forward_command / .08)
+        return 0.
 
     def _predict_touchdowns(self, base, yaw_rotation, velocity, desired_world,
                            command_body, yaw_rate, remaining_swing_s, stance_duration_s,
@@ -1160,12 +1376,9 @@ class PyMpcGenesisController:
             preview_shaper = _foothold_command_preview(self._command_shaper, yaw_rate,
                 blocked=bool(getattr(getattr(self, '_contact_gait', None), 'blocked', False)))
             offsets = self._nominal_foot_offsets_body
-            crawl = getattr(self, '_trim_needs_step', False)
-            reversing = command_body[0] < 0. and getattr(self, '_reverse_start', False)
-            if com_forward > 0. and (reversing or crawl):
-                # Bias the footprint toward the loaded COM when backing up
-                # or stepping out of an exhausted planted stance.
-                scale = 1. if crawl else min(1., -command_body[0] / .08)
+            scale = self._loaded_footprint_scale(command_body[0])
+            if com_forward > 0. and scale:
+                # Bias the backing or crawl footprint toward the loaded COM.
                 shift = min(com_forward, .04) * scale
                 offsets = offsets.copy()
                 offsets[:, 0] += shift
@@ -1198,45 +1411,47 @@ class PyMpcGenesisController:
         candidates[:, 2] = .025
         return candidates, None, None
 
-    def _sample(self) -> tuple[PyMpcInput, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    def read_walk_snapshot(self):
+        if self._pose_stage != "walk" or self._state_reader is None:
+            return None
+        try:
+            return self._state_reader.read()
+        except Exception:
+            # Optional telemetry prefetch. The control read inside _step owns
+            # the fault latch and safe stand if this measurement still fails.
+            return None
+
+    def _transfer_com(self, q, dq, state_args):
+        pin = self._pin
+        pin.centerOfMass(self._model, self._data, q, dq)
+        center, speed = np.asarray(self._data.com[0]), np.asarray(self._data.vcom[0])
+        if self._payload is not None:
+            load = self._payload.measure(include_inertia=False, **state_args)
+            if load is not None:
+                fraction = load.mass_kg / (self._data.mass[0] + load.mass_kg)
+                center = center + fraction * (load.com_world - center)
+                speed = speed + fraction * (load.vel_world - speed)
+        return center, speed
+
+    def _sample(self, snapshot=None) -> tuple[PyMpcInput | _TorqueTick, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         pin = self._pin
         reader = getattr(self, '_state_reader', None)
-        state_args = {} if reader is None else dict(snapshot=reader.read())
+        state_args = {} if reader is None else dict(snapshot=snapshot if snapshot is not None else reader.read())
         q, dq = self._bridge.read_pin_q_dq(dt=self._dt, **state_args)
         rot = getattr(self._bridge, 'base_rotation', None)
         self._bridge.last_q = q.copy()
         self._bridge.last_dq = dq.copy()
-        self._joint_gravity = np.asarray(
-            pin.computeGeneralizedGravity(self._model, self._data, q), dtype=float
-        )[6:18].copy()
-        pin.forwardKinematics(self._model, self._data, q, dq)
-        pin.updateFramePlacements(self._model, self._data)
-        pin.computeJointJacobians(self._model, self._data, q)
-        pin.centerOfMass(self._model, self._data, q, dq)
-        pin.ccrba(self._model, self._data, q, dq)
-        com = np.asarray(self._data.com[0], dtype=float).copy()
-        vel = np.asarray(self._data.vcom[0], dtype=float).copy()
-        if self._payload is not None:
-            state = SimpleNamespace(data=self._data, pos_com_world=com, vel_com_world=vel)
-            self._payload.apply(state, dt=self._dt, **state_args)
-            com = np.asarray(state.pos_com_world, dtype=float).copy()
-            vel = np.asarray(state.vel_com_world, dtype=float).copy()
         if rot is None:
             rot = Rotation.from_quat(q[3:7])
         rot_m = rot.as_matrix()
         rpy = rot.as_euler("xyz")
-        feet = np.array([self._data.oMf[frame].translation for frame in self._frames])
-        foot_vel = np.array([
-            pin.getFrameVelocity(self._model, self._data, frame, pin.LOCAL_WORLD_ALIGNED).linear
-            for frame in self._frames
-        ])
-        jacobians = np.array([
-            pin.getFrameJacobian(self._model, self._data, frame, pin.LOCAL_WORLD_ALIGNED)[:3, 6 + i * 3 : 9 + i * 3]
-            for i, frame in enumerate(self._frames)
-        ])
-        mass = float(self._data.Ig.mass)
-        inertia_body = rot_m.T @ np.asarray(self._data.Ig.inertia, dtype=float) @ rot_m
-        com_forward = float(rot_m[:, 0] @ (com - q[:3])) if self._payload is not None else 0.
+        if reader is not None:
+            snapshot = state_args['snapshot']
+            feet = snapshot.pos[self._foot_link_indices]
+        else:
+            pin.forwardKinematics(self._model, self._data, q)
+            feet = np.array([pin.updateFramePlacement(self._model, self._data, frame).translation
+                             for frame in self._frames])
         command_scale = self._command_scale()
         vx = float(self._cmd.vx) * command_scale
         vy = float(self._cmd.vy) * command_scale
@@ -1246,39 +1461,146 @@ class PyMpcGenesisController:
         # not turn a forward command into a requested vertical velocity.
         yaw_rot = Rotation.from_euler("z", float(rpy[2])).as_matrix()
         cmd_world = yaw_rot @ cmd_body
-        horizon_t = 0.5 * self._solver.horizon * self._solver.dt
-        ref_com = com + horizon_t * cmd_world
-        ref_com[2] = payload_aware_com_height(
-            float(com[2]),
-            float(self._config.z_pos_des_m),
-            payload_active=self._payload is not None,
-            base_height=float(q[2]),
-        )
-        ref_rpy = rpy.copy()
-        ref_rpy[0:2] = 0.0
-        ref_rpy[2] += horizon_t * yaw_rate
-        ref_angular_velocity = np.array((0.0, 0.0, yaw_rate))
         # Actual support feedback is required even with CSV diagnostics off.
         base_velocity_world = rot_m @ dq[:3]
         liftoff_ready = True
         if self._solver.backend == 'jax_mppi':
             liftoff_ready = (body_ready_for_liftoff(rpy, dq[3:6])
                 and not slow_step_needs_braking(cmd_world[:2], base_velocity_world[:2]))
+        normal = self._normal_contact_forces(**state_args)
+        recovering = getattr(self, '_walking_recovery', False)
+        if self._solver.backend == 'jax_mppi':
+            gait = self._contact_gait
+            supported = (normal > 5.) & (feet[:, 2] <= _MAX_GROUND_FOOT_HEIGHT_M)
+            roll, pitch = rpy[:2]
+            transverse = np.sin(roll)*dq[4] + np.cos(roll)*dq[5]
+            rates = [dq[3]+np.tan(pitch)*transverse, np.cos(roll)*dq[4]-np.sin(roll)*dq[5]]
+            if recovering:
+                stable = (np.all(gait.confirmed & (gait.load >= 1.-1e-9)
+                                 & (gait.contact_age >= .04-1e-9))
+                          and body_ready_for_liftoff(rpy, dq[3:6]))
+                if not stable:
+                    self._recovery_stable_since = None
+                elif getattr(self, '_recovery_stable_since', None) is None:
+                    self._recovery_stable_since = self._sim_time
+                elif self._sim_time-self._recovery_stable_since >= .12:
+                    recovering = False
+                    self._recovery_stable_since = None
+                    held = self._command_shaper.target
+                    if not held.is_idle(1e-9):
+                        self._command_shaper.reset()
+                        self._command_shaper.set_target(held)
+                        self._cmd = Go2Command()
+                        cmd_body = np.zeros(3)
+                        cmd_world = np.zeros(3)
+                        yaw_rate = 0.
+            else:
+                remaining = gait.swing_remaining[~supported]
+                recovering = walking_recovery_required(
+                    rpy[:2], rates, bool(remaining.size),
+                    .10 + (float(np.min(remaining)) if remaining.size else 0.))
+                if recovering:
+                    self._brake_force_pending = True
+            self._walking_recovery = recovering
+            if recovering:
+                cmd_body = np.zeros(3)
+                cmd_world = np.zeros(3)
+                yaw_rate = 0.
+        # Evaluate geometry before the gait consumes the handover. Previewing
+        # payload without dt leaves its velocity history for the normal sample.
+        capture_walk = (self._solver.backend == "jax_mppi" and not recovering
+                        and not self._balance_only() and cmd_body[0] != 0. and vy == 0. and yaw_rate != 0.)
+        if capture_walk and liftoff_ready:
+            hz, duty = self._config.gait_hz, self._config.gait_duty
+            now = self._contact_gait.time
+            proposed = _planned_support((now + self._dt) * hz, duty)
+            if duty > .5 and np.any(_planned_support(now * hz, duty) & ~proposed):
+                center, speed = self._transfer_com(q, dq, state_args)
+                axis, point, _ = trailing_capture(center, speed, yaw_rot[:, 0], vx)
+                liftoff_ready = np.max((feet[proposed] - point) @ axis) >= .01
+        final_transfer = False
+        deadline = getattr(self, '_final_transfer_until', None)
+        if deadline is not None:
+            if self._settling and not recovering and self._sim_time < deadline:
+                center, speed = self._transfer_com(q, dq, state_args)
+                final_transfer = needs_final_transfer(feet, center, speed, yaw_rot[:, 0], self._cmd.vx)
+                if final_transfer:
+                    # The velocity reference is zero for the braking wrench.
+                    # Classify the step by the decelerating motion command.
+                    liftoff_ready = (body_ready_for_liftoff(rpy, dq[3:6]) and not
+                        slow_step_needs_braking([self._cmd.vx, 0.], base_velocity_world[:2]))
+            if not final_transfer:
+                self._final_transfer_until = None
         contacts = self._contact_gait.update(
-            self._normal_contact_forces(**state_args), dt=self._dt,
+            normal, dt=self._dt,
             gait_hz=float(self._config.gait_hz),
             duty=float(self._config.gait_duty),
             horizon_dt=self._solver.dt,
             horizon=self._solver.horizon,
-            settling=self._balance_only(),
+            settling=(self._balance_only() and not final_transfer) or recovering,
             foot_heights=feet[:, 2],
             support_handover=self._solver.backend == 'jax_mppi',
             liftoff_ready=liftoff_ready,
+            need_horizon=self._needs_force_horizon,
         )
+        if final_transfer and np.any(self._contact_gait.swing_remaining > 0.):
+            self._final_transfer_until = None
+        solving = contacts.shape[1] > 1
+        swing_previous = self._swing_previous_contacts(contacts[:, 0])
+        liftoff = (contacts[:, 0] == 0) & (swing_previous == 1)
+        com = vel = None
+        if solving:
+            # CCRBA already computes the world joint Jacobian, CoM and momentum.
+            pin.ccrba(self._model, self._data, q, dq)
+            com = np.asarray(self._data.com[0], dtype=float).copy()
+            vel = np.asarray(self._data.hg.linear) / self._data.Ig.mass
+            if self._payload is not None:
+                state = SimpleNamespace(data=self._data, pos_com_world=com, vel_com_world=vel)
+                self._payload.apply(state, dt=self._dt, **state_args)
+                com = np.asarray(state.pos_com_world, dtype=float).copy()
+                vel = np.asarray(state.vel_com_world, dtype=float).copy()
+        else:
+            pin.computeJointJacobians(self._model, self._data, q)
+            touchdown_needs_com = np.any(liftoff) and (
+                capture_walk or self._solver.backend != "jax_mppi" or
+                (self._payload is not None and self._loaded_footprint_scale(cmd_body[0]) > 0.))
+            if touchdown_needs_com or self._gravity_candidate(contacts[:, 0], dq[3:6], dq[6:18]):
+                pin.centerOfMass(self._model, self._data, q, dq)
+                com = np.asarray(self._data.com[0])
+                vel = np.asarray(self._data.vcom[0])
+                if self._payload is not None:
+                    load = self._payload.measure(dt=self._dt, include_inertia=False, **state_args)
+                    if load is not None:
+                        mass = self._data.mass[0]
+                        com = (mass * com + load.mass_kg * load.com_world) / (mass + load.mass_kg)
+                        vel = (mass * vel + load.mass_kg * load.vel_world) / (mass + load.mass_kg)
+            elif self._payload is not None:
+                self._payload.observe_without_dynamics(dt=self._dt, **state_args)
+        foot_j = np.array([pin.getFrameJacobian(self._model, self._data, frame,
+                           pin.LOCAL_WORLD_ALIGNED)[:3] for frame in self._frames])
+        foot_vel = (foot_j @ dq if reader is None or self._bridge.used_pose_difference
+                    else snapshot.vel[self._foot_link_indices])
+        jacobians = np.array([j[:, 6 + 3*i:9 + 3*i] for i, j in enumerate(foot_j)])
+        com_forward = (float(rot_m[:, 0] @ (com - q[:3]))
+                       if self._payload is not None and com is not None else 0.)
+        if solving:
+            horizon_t = 0.5 * self._solver.horizon * self._solver.dt
+            ref_com = com + horizon_t * cmd_world
+            ref_com[2] = payload_aware_com_height(
+                float(com[2]),
+                float(self._config.z_pos_des_m),
+                payload_active=self._payload is not None,
+                base_height=float(q[2]),
+            )
+            ref_rpy = rpy.copy()
+            ref_rpy[0:2] = 0.0
+            ref_rpy[2] += horizon_t * yaw_rate
+            ref_angular_velocity = np.array((0.0, 0.0, yaw_rate))
         if self._contact_gait.blocked:
             cmd_world = np.zeros(3)
-            ref_com[:2] = com[:2]
-            ref_rpy[2] = rpy[2]
+            if solving:
+                ref_com[:2] = com[:2]
+                ref_rpy[2] = rpy[2]
             if (self._solver.backend == 'jax_mppi'
                     and not getattr(self._contact_gait, 'posture_hold', False)):
                 # Like attained translation, keep existing same-command yaw
@@ -1290,12 +1612,17 @@ class PyMpcGenesisController:
                 yaw_rate = direction*float(np.clip(direction*attained_yaw, 0., abs(yaw_rate)))
             else:
                 yaw_rate = 0.0
-            ref_angular_velocity = rot_m.T @ np.array((0.0, 0.0, yaw_rate))
+            if solving:
+                ref_angular_velocity = rot_m.T @ np.array((0.0, 0.0, yaw_rate))
         stance_duration_s = float(self._config.gait_duty / self._config.gait_hz)
         self._base_velocity_world = base_velocity_world.copy()
-        swing_previous = self._swing_previous_contacts(contacts[:, 0])
-        liftoff = (contacts[:, 0] == 0) & (swing_previous == 1)
         candidates = feet
+        # Rearward drift needs intervention only as forward progress fades.
+        # In reverse the loaded front feet have less room even on step one.
+        capture = None
+        if capture_walk and com is not None and (vx < 0. or (
+                vx > .35 and base_velocity_world @ yaw_rot[:, 0] < .35)):
+            capture = trailing_capture(com, vel, yaw_rot[:, 0], vx)
         if np.any(liftoff):
             candidates, predicted_bases, predicted_rotations = self._predict_touchdowns(
                 q[:3], yaw_rot,
@@ -1303,6 +1630,19 @@ class PyMpcGenesisController:
                 cmd_world, cmd_body, yaw_rate, self._contact_gait.swing_remaining,
                 stance_duration_s, base_rotation=rot_m, com_forward=com_forward,
             )
+            if final_transfer:
+                # Aim for the nominal footprint at the predicted stopping
+                # position. Planted feet and previously latched swings stay put.
+                stop = q[:3] + base_velocity_world * math.sqrt(center[2] / 9.81)
+                stop[2] = self._config.z_pos_des_m
+                candidates = stop + self._nominal_foot_offsets_body @ yaw_rot.T
+                candidates[:, 2] = _GROUND_FOOT_HEIGHT_M
+                predicted_bases[:] = stop
+                predicted_rotations[:] = yaw_rot
+            if capture is not None:
+                protect_trailing_reach(candidates, capture, vel, self._contact_gait.swing_remaining)
+                limit_capture_forecast(predicted_bases, yaw_rot[:, 0], vx, base_velocity_world,
+                                       self._contact_gait.swing_remaining, stance_duration_s)
             for i in np.flatnonzero(liftoff):
                 projected, feasible = stance_end_foothold(
                     i, candidates[i], q[:3], rot_m, base_velocity_world, cmd_world,
@@ -1316,16 +1656,21 @@ class PyMpcGenesisController:
         footholds = planned_footholds(
             feet, candidates, contacts[:, 0], swing_previous, self._touchdowns,
         )
-        preview = footholds.copy()
-        if self._solver.backend == "jax_mppi" and self._force_solve_due(contacts[:, 0]):
+        preview = footholds
+        if self._solver.backend == "jax_mppi" and solving:
             future_s = future_touchdown_times(
                 contacts, gait_time=self._gait_time(), gait_hz=float(self._config.gait_hz),
             )
             if np.any(future_s):
+                preview = footholds.copy()
                 future, future_bases, future_rotations = self._predict_touchdowns(
                     q[:3], yaw_rot, base_velocity_world, cmd_world, cmd_body,
                     yaw_rate, future_s, stance_duration_s, base_rotation=rot_m, com_forward=com_forward,
                 )
+                if capture is not None:
+                    protect_trailing_reach(future, capture, vel, future_s)
+                    limit_capture_forecast(future_bases, yaw_rot[:, 0], vx, base_velocity_world,
+                                           future_s, stance_duration_s)
                 for i in np.flatnonzero(future_s):
                     predicted_base = future_bases[i, 0]
                     projected, feasible = stance_end_foothold(
@@ -1345,7 +1690,7 @@ class PyMpcGenesisController:
         # reanchors its COM target every tick, so a first-stride excursion
         # otherwise leaves no position error for the next supported stride.
         if (self._payload is not None and getattr(self, '_trim_needs_step', False)
-                and self._command_shaper.target.vx > 0. and not self._settling):
+                and self._command_shaper.target.vx > 0. and not self._settling and not recovering):
             intended = (yaw_rot @ cmd_body)[:2]
             if self._crawl_reference_xy is None:
                 self._crawl_reference_xy = q[:2].copy()
@@ -1356,9 +1701,14 @@ class PyMpcGenesisController:
                 correction = 2. * error
                 correction *= min(1., np.linalg.norm(intended) / max(1e-12, np.linalg.norm(correction)))
                 cmd_world[:2] += correction
-                ref_com[:2] += horizon_t * correction
+                if solving:
+                    ref_com[:2] += horizon_t * correction
         else:
             self._crawl_reference_xy = None
+        if not solving:
+            return _TorqueTick(contacts, footholds, rpy, dq[3:6], vel), feet, foot_vel, jacobians, dq[6:18]
+        mass = float(self._data.Ig.mass)
+        inertia_body = rot_m.T @ np.asarray(self._data.Ig.inertia) @ rot_m
         sample = PyMpcInput(
             com_position=com,
             com_velocity=vel,
@@ -1382,10 +1732,11 @@ class PyMpcGenesisController:
             inertia_body=inertia_body,
             simulation_time_s=self._sim_time,
         )
-        return self._walking_reference(sample), feet, foot_vel, jacobians, dq[6:18]
+        sample = self._walking_reference(sample)
+        return sample, feet, foot_vel, jacobians, dq[6:18]
 
     def _walking_reference(self, sample: PyMpcInput) -> PyMpcInput:
-        if self._solver.backend != 'jax_mppi' or self._settling:
+        if self._solver.backend != 'jax_mppi' or self._settling or getattr(self, '_walking_recovery', False):
             return sample
         sample = trailing_crouch_reference(sample, command_vx=float(self._cmd.vx),
                                            crouch_m=_WALK_TRAILING_CROUCH_M)
@@ -1418,6 +1769,10 @@ class PyMpcGenesisController:
         if reader is not None:
             reader.capture_physics_contacts()
 
+    @cached_property
+    def _foot_link_indices(self):
+        return [self._entity.get_link(f"{leg.value}_foot").idx_local for leg in _LEGS]
+
     def _normal_contact_forces(self, *, snapshot=None) -> np.ndarray:
         if snapshot is None:
             reader = getattr(self, '_state_reader', None)
@@ -1428,11 +1783,7 @@ class PyMpcGenesisController:
             if snapshot.entity is not self._entity:
                 raise ValueError('GO2 contact snapshot belongs to another entity')
             forces = snapshot.contact_force
-        indices = getattr(self, '_contact_link_idxs', None)
-        if indices is None:
-            indices = [self._entity.get_link(f"{leg.value}_foot").idx_local for leg in _LEGS]
-            self._contact_link_idxs = indices
-        return forces[indices, 2].copy()
+        return forces[self._foot_link_indices, 2].copy()
 
     def _force_solve_due(self, contacts) -> bool:
         return bool(np.any(contacts)) and (
@@ -1441,42 +1792,159 @@ class PyMpcGenesisController:
             or not np.array_equal(contacts, self._last_contacts)
         )
 
-    def _torques(self, sample: PyMpcInput, feet: np.ndarray, foot_vel: np.ndarray,
-                 jacobians: np.ndarray, joint_vel: np.ndarray) -> np.ndarray:
-        contacts = sample.contacts[:, 0]
-        auxiliary = self._aux_pd_torque(joint_vel)
-        auxiliary += self._stance_damping_reference(sample, jacobians)
-        static_gravity = bool(
+    def _can_predict(self, contacts):
+        return (getattr(self, "_lookahead", False) and not self._settling and not getattr(self, '_walking_recovery', False)
+                and not self._command_shaper.target.is_idle(1e-9)
+                and not self._brake_force_pending and np.any(contacts)
+                and np.array_equal(contacts, self._last_contacts)
+                and (self._step_i + 1) % self._solve_stride == 0)
+
+    def _needs_force_horizon(self, contacts):
+        self._predicted_force = None
+        pending = getattr(self, "_prediction", None)
+        self._prediction = None
+        if pending is not None:
+            if (not self._settling and not getattr(self, '_walking_recovery', False) and not self._brake_force_pending
+                    and pending.tag.matches(self._prediction_tag(contacts, self._step_i), self._dt)):
+                try:
+                    self._predicted_force = pending.receive()
+                except NoFiniteTrajectory:
+                    pass  # Build a full measured sample for the synchronous recovery.
+            if self._predicted_force is None:
+                self.lookahead_counts["discarded"] += 1
+        return ((self._predicted_force is None and self._force_solve_due(contacts))
+                or self._can_predict(contacts))
+
+    def _prediction_tag(self, contacts, tick):
+        return _PredictionTag(tick, tuple(contacts), self._contact_gait.blocked,
+                              tuple(self._contact_gait.search), self._command_shaper.target)
+
+    def _predict_force_input(self, sample):
+        dt = self._dt
+        forces = self._forces * (self._contact_gait.load * self._torque_scale())[:, None]
+        acceleration = forces.sum(axis=0) / sample.mass_kg - [0., 0., 9.81]
+        displacement = dt * sample.com_velocity + .5 * dt**2 * acceleration
+        rot = Rotation.from_euler("xyz", sample.rpy)
+        omega = sample.angular_velocity_body
+        moment = np.cross(sample.feet_world - sample.com_position, forces).sum(axis=0)
+        angular_accel = np.linalg.solve(sample.inertia_body,
+            rot.inv().apply(moment) - np.cross(omega, sample.inertia_body @ omega))
+        next_rot = rot * Rotation.from_rotvec(dt * omega + .5 * dt**2 * angular_accel)
+        reference = sample.desired_com_position.copy()
+        reference[:2] += displacement[:2]
+        return replace(sample, com_position=sample.com_position + displacement,
+                       com_velocity=sample.com_velocity + dt * acceleration,
+                       rpy=next_rot.as_euler("xyz"), angular_velocity_body=omega + dt * angular_accel,
+                       desired_com_position=reference, simulation_time_s=sample.simulation_time_s + dt)
+
+    def _gravity_candidate(self, contacts, angular_velocity, joint_vel):
+        return bool(
             self._settling and np.all(contacts == 1.)
             and np.all(self._contact_gait.load >= 1.-1e-9)
-            and np.linalg.norm(sample.com_velocity) < .08
-            and np.linalg.norm(sample.angular_velocity_body) < .15
+            and np.linalg.norm(angular_velocity) < .15
             and np.max(np.abs(joint_vel)) < .5
             and self._solver.backend == "jax_mppi"
         )
+
+    def _torques(self, sample: PyMpcInput | _TorqueTick, feet: np.ndarray, foot_vel: np.ndarray,
+                 jacobians: np.ndarray, joint_vel: np.ndarray) -> np.ndarray:
+        contacts = sample.contacts[:, 0]
+        step = getattr(self, '_brake_step', None)
+        recovering = getattr(self, '_walking_recovery', False)
+        if step is not None and (not (self._settling or recovering) or not self._contact_gait.search[step.leg]):
+            self._brake_step = None
+        elif step is not None and (self._contact_gait.observed_normal[step.leg] > 5.
+                                   and self._contact_gait.observed_heights[step.leg] <= _MAX_GROUND_FOOT_HEIGHT_M):
+            # End the arc at first ground evidence; the ordinary confirmation
+            # window still owns admission to stance.
+            self._search_targets[step.leg] = feet[step.leg]
+            self._search_min_z[step.leg] = feet[step.leg, 2]-.04
+            self._brake_step = None
+        if recovering:
+            self._brake_support_lost = True
+        elif not getattr(self, '_settling', False):
+            self._brake_support_lost = False
+        elif np.any(self._contact_gait.search & (self._last_contacts == 1)):
+            self._brake_support_lost = True
+        elif np.all(contacts):
+            self._brake_support_lost = False
+        auxiliary = self._aux_pd_torque(joint_vel)
+        auxiliary += self._stance_damping_reference(sample, jacobians)
+        static_gravity = (self._gravity_candidate(contacts, sample.angular_velocity_body, joint_vel)
+                          and np.linalg.norm(sample.com_velocity) < .08)
+        if static_gravity:
+            gravity = np.asarray(self._pin.computeGeneralizedGravity(
+                self._model, self._data, self._bridge.last_q))[6:18]
         swing_previous = self._swing_previous_contacts(contacts)
         support_changed = not np.array_equal(contacts, self._last_contacts)
         fresh_distribution = support_changed or (self._solver.backend == 'jax_mppi'
             and (self._step_i == 0 or getattr(self,'_brake_force_pending',False)))
         # A force solution is valid only for the support set it was solved for.
         # In particular a newly grounded foot must not reuse its swing zero.
+        predicted = getattr(self, "_predicted_force", None)
+        self._predicted_force = None
+        predict = self._can_predict(contacts)
+        due = self._force_solve_due(contacts)
         if not np.any(contacts):
             self._force_requested.fill(0.0)
             self._forces.fill(0.0)
-        elif self._force_solve_due(contacts):
+        elif due or predict:
             started = time.perf_counter()
             solver_sample = sample
             if self._solver.backend == 'jax_mppi':
-                raw_bias = -.5*joint_vel + (self._joint_gravity if static_gravity else 0.)
+                raw_bias = -.5*joint_vel + (gravity if static_gravity else 0.)
                 support_dofs = np.repeat(contacts == 1., 3)
-                gains = (sample.actuation_scales if sample.actuation_scales is not None else
+                gains = (sample.actuation_scales if getattr(sample, 'actuation_scales', None) is not None else
                          np.full(sample.contacts.shape[1], self._torque_scale()))
-                maps, offsets, limits = support_actuator_constraints(jacobians,
+                bounds = support_actuator_constraints(jacobians,
                     np.where(support_dofs, raw_bias, 0.), np.where(support_dofs, auxiliary, 0.),
-                    self._tau_lim, gains)
-                solver_sample = replace(sample, support_torque_maps=maps,
-                    support_torque_offsets=offsets, support_torque_limits=limits)
-            self._force_requested = self._solver.solve(solver_sample)
+                    self._tau_lim, gains, compact=True)
+                if (getattr(self, '_brake_support_lost', False)
+                        and getattr(self, '_brake_step', None) is None
+                        and np.any(self._contact_gait.search)):
+                    free = self._contact_gait.search & (self._contact_gait.observed_normal <= 2.)
+                    base_q = self._bridge.last_q
+                    self._brake_step = choose_brake_step(
+                        sample, feet, free, contacts*self._contact_gait.load*gains[0],
+                        bounds.first_stage(), gains[0], self._config, base_q[:3],
+                        Rotation.from_quat(base_q[3:7]).as_matrix(), self._nominal_foot_offsets_body,
+                        self._foot_lower, self._foot_upper, _GROUND_FOOT_HEIGHT_M, self._sim_time,
+                        .30-self._contact_gait.missing_age)
+                    if self._brake_step is not None:
+                        print(f"[go2_pympc] brake recovery leg={_LEGS[self._brake_step.leg].value} "
+                              f"sim_time={self._sim_time:.3f} support={contacts.tolist()} "
+                              f"wrench_fraction={self._brake_step.existing_fraction:.3f}"
+                              f"->{self._brake_step.recovered_fraction:.3f} target={self._brake_step.target.tolist()}")
+                if predicted is None:
+                    solver_sample = replace(sample, motor_bounds=bounds)
+            if predict and np.array_equal(sample.contacts[:, 1], contacts):
+                future = self._predict_force_input(solver_sample)
+                tag = self._prediction_tag(contacts, self._step_i + 1)
+                receive, wait = self._solver.prepare_prediction(future)
+                self._prediction = _ForcePrediction(tag, receive, wait)
+                self.lookahead_counts["submitted"] += 1
+        receive_force = None
+        if due and predicted is None and self._solver.backend == "jax_mppi":
+            dispatch = getattr(self._solver, "dispatch_measured", None)
+            if dispatch is not None:
+                receive_force = dispatch(solver_sample)
+        try:
+            tau, free_swing = self._airborne_torques(
+                sample, contacts, swing_previous, feet, foot_vel, jacobians, joint_vel)
+        except Exception:
+            # Fault handling may immediately enter Genesis. Finish submitted device work first.
+            if receive_force is not None:
+                receive_force()
+            raise
+        if due:
+            if predicted is not None:
+                self._force_requested = project_support_motor_limits(np, predicted,
+                    self._contact_gait.load*gains[0], *bounds.first_stage())
+                self.lookahead_counts["applied"] += 1
+            else:
+                self._force_requested = receive_force() if receive_force is not None else self._solver.solve(solver_sample)
+                if getattr(self, "_lookahead", False):
+                    self.lookahead_counts["synchronous"] += 1
             self._brake_force_pending = False
             alpha = float(np.clip(self._config.force_filter_alpha, 0.05, 1.0))
             history = self._forces
@@ -1484,7 +1952,7 @@ class PyMpcGenesisController:
                 # The old force was feasible at an older pose/bias. Keep the
                 # configured filter, but blend two currently feasible forces.
                 history = project_support_motor_limits(np, history,
-                    self._contact_gait.load*gains[0], maps[0], offsets[0], limits[0])
+                    self._contact_gait.load*gains[0], *bounds.first_stage())
             # The previous distribution balances a different support set.
             # Blending it across liftoff loses its removed foot's force/moment;
             # at touchdown it also mixes the new support with a swing zero.
@@ -1505,25 +1973,52 @@ class PyMpcGenesisController:
             self._forces = filtered
             if self._timing_sink is not None:
                 self._timing_sink("go2_pympc_solve", time.perf_counter() - started)
-        contacts = sample.contacts[:, 0]
-        tau = np.zeros(12)
-        duty = float(self._config.gait_duty)
-        free_swing = (contacts == 0.) & ~self._contact_gait.search
         if self._solver.backend == "jax_mppi":
             self._set_swing_damping(free_swing)
-        else:
-            free_swing = np.zeros(4, dtype=bool)
-        # Direct gravity feedforward regressed dynamic walking. Use inverse
-        # statics only during a quiet, fully loaded four-foot stop, where the
-        # measured force bias otherwise leaves a residual body tilt.
         for i in range(4):
             sl = slice(i * 3, i * 3 + 3)
             if contacts[i] == 1:
                 tau[sl] = -jacobians[i].T @ (
                     self._forces[i] * self._contact_gait.load[i])
                 if static_gravity:
-                    tau[sl] += self._joint_gravity[sl]
-            elif self._contact_gait.search[i]:
+                    tau[sl] += gravity[sl]
+                tau[sl] -= 0.5 * joint_vel[sl]
+        self._was_searching = self._contact_gait.search.copy()
+        self._last_contacts = contacts.copy()
+        if not np.all(np.isfinite(tau)):
+            raise RuntimeError("PyMPC produced nonfinite joint torque")
+        self._tau_raw = tau.copy()
+        tau = np.clip(tau, -self._tau_lim, self._tau_lim)
+        swing_dofs = np.repeat(contacts == 0, 3)
+        # Stance damping must not fight the commanded swing velocity. The
+        # swing task already supplies its own velocity feedback.
+        auxiliary[swing_dofs] = 0.0
+        tau = tau * self._torque_scale() + auxiliary
+        self._tau_limited = np.clip(tau, -self._tau_lim, self._tau_lim)
+        alpha = float(np.clip(self._config.tau_filter_alpha, 0.05, 1.0))
+        # All stance legs may redistribute load at a contact change. Do not
+        # reintroduce the obsolete support distribution through torque history.
+        self._tau_filt = (
+            self._tau_limited.copy() if fresh_distribution
+            else alpha * self._tau_limited + (1.0 - alpha) * self._tau_filt
+        )
+        # Do not drag the preceding support torque through a short swing.
+        # Preserve the same local force/torque limits in both support modes.
+        self._tau_filt[swing_dofs] = self._tau_limited[swing_dofs]
+        return self._tau_filt.copy()
+
+    def _airborne_torques(self, sample, contacts, swing_previous, feet, foot_vel, jacobians, joint_vel):
+        tau = np.zeros(12)
+        duty = float(self._config.gait_duty)
+        free_swing = (contacts == 0.) & ~self._contact_gait.search
+        if self._solver.backend != "jax_mppi":
+            free_swing = np.zeros(4, dtype=bool)
+        # These leg targets use the measured state and never read the pending GRF.
+        for i in range(4):
+            if contacts[i] == 1:
+                continue
+            sl = slice(i * 3, i * 3 + 3)
+            if self._contact_gait.search[i]:
                 if not self._was_searching[i]:
                     # A late swing must keep trying to reach its ground target.
                     # Resetting the target to the measured airborne foot both
@@ -1546,18 +2041,24 @@ class PyMpcGenesisController:
                           f"mode={'swing' if finished_swing else 'lost_support'} "
                           f"target_z={self._search_targets[i, 2]:.3f}")
                 # Search below the retained reference, with bounded force.
-                descent = min(
-                    0.15 * self._dt,
-                    max(0.0, self._search_targets[i, 2] - self._search_min_z[i]),
-                )
-                self._search_targets[i, 2] -= descent
-                desired_vel = np.array((0.0, 0.0, -descent / self._dt))
-                previous_target = self._search_targets[i].copy()
-                self._search_targets[i] = self._reachable_target(
-                    i, previous_target, max_shift=1.5 * self._dt,
-                )
-                desired_vel += (self._search_targets[i] - previous_target) / self._dt
-                task_force = (1000.0 * (self._search_targets[i] - feet[i])
+                step = getattr(self, '_brake_step', None)
+                if step is not None and step.leg == i and self._sim_time < step.started + step.duration:
+                    target, desired_vel = swing_foot_reference(
+                        (self._sim_time-step.started)/step.duration, step.start, step.target,
+                        duration_s=step.duration, height_m=.012)
+                    self._search_targets[i] = target.copy()
+                    self._search_min_z[i] = step.target[2]-.04
+                else:
+                    if step is not None and step.leg == i and self._sim_time-self._dt < step.started+step.duration:
+                        self._search_targets[i] = step.target.copy()
+                    descent = min(0.15*self._dt, max(0., self._search_targets[i, 2]-self._search_min_z[i]))
+                    self._search_targets[i, 2] -= descent
+                    previous_target = self._search_targets[i].copy()
+                    target = self._reachable_target(i, previous_target, max_shift=1.5*self._dt)
+                    self._search_targets[i] = target
+                    desired_vel = (target-previous_target)/self._dt
+                    desired_vel[2] -= descent/self._dt
+                task_force = (1000.0 * (target - feet[i])
                               + 20.0 * (desired_vel - foot_vel[i]))
                 norm = np.linalg.norm(task_force)
                 task_force *= min(1.0, 60.0 / max(norm, 1e-12))
@@ -1599,29 +2100,7 @@ class PyMpcGenesisController:
                         velocity_limits=self._swing_velocity_limits[sl],
                     )
             tau[sl] -= 0.5 * joint_vel[sl]
-        self._was_searching = self._contact_gait.search.copy()
-        self._last_contacts = contacts.copy()
-        if not np.all(np.isfinite(tau)):
-            raise RuntimeError("PyMPC produced nonfinite joint torque")
-        self._tau_raw = tau.copy()
-        tau = np.clip(tau, -self._tau_lim, self._tau_lim)
-        swing_dofs = np.repeat(contacts == 0, 3)
-        # Stance damping must not fight the commanded swing velocity. The
-        # swing task already supplies its own velocity feedback.
-        auxiliary[swing_dofs] = 0.0
-        tau = tau * self._torque_scale() + auxiliary
-        self._tau_limited = np.clip(tau, -self._tau_lim, self._tau_lim)
-        alpha = float(np.clip(self._config.tau_filter_alpha, 0.05, 1.0))
-        # All stance legs may redistribute load at a contact change. Do not
-        # reintroduce the obsolete support distribution through torque history.
-        self._tau_filt = (
-            self._tau_limited.copy() if fresh_distribution
-            else alpha * self._tau_limited + (1.0 - alpha) * self._tau_filt
-        )
-        # Do not drag the preceding support torque through a short swing.
-        # Preserve the same local force/torque limits in both support modes.
-        self._tau_filt[swing_dofs] = self._tau_limited[swing_dofs]
-        return self._tau_filt.copy()
+        return tau, free_swing
 
     def _swing_previous_contacts(self, contacts: np.ndarray) -> np.ndarray:
         """Replan a new liftoff even when that foot was searching beforehand."""
@@ -1631,19 +2110,20 @@ class PyMpcGenesisController:
             previous[restarted] = 1.
         return previous
 
-    def _stance_damping_reference(self, sample: PyMpcInput, jacobians: np.ndarray, *,
+    def _stance_damping_reference(self, sample: PyMpcInput | _TorqueTick, jacobians: np.ndarray, *,
                                   reference_solver=None) -> np.ndarray:
-        """Damp stance errors without braking existing commanded translation.
+        """Damp stance errors without braking attained forward turning.
 
         Keep the original damping gains and substep damping. Only the bounded
-        commanded component receives a matching reference torque; vertical,
-        rotational and cross-command motion retain their existing damping.
+        commanded component receives a matching reference torque. Vertical,
+        tilt and cross-command motion retain their existing damping.
         Contact confirmation gates the reference. Landing load scales the
         support force, while damping and its reference remain unscaled.
         Final torque limits and filtering still apply.
         """
         reference = np.zeros(12)
         if (self._solver.backend != 'jax_mppi' or self._settling
+                or getattr(self, '_walking_recovery', False)
                 or getattr(self._contact_gait, 'posture_hold', False)):
             return reference
         command_world = Rotation.from_euler('z', sample.rpy[2]).apply(
@@ -1656,22 +2136,35 @@ class PyMpcGenesisController:
         active = np.flatnonzero(sample.contacts[:, 0] == 1.)
         if not len(active):
             return reference
+        per_foot = np.broadcast_to(progress, (4, 3))
+        if (self._cmd.vx > 0. and self._cmd.vy == 0. and abs(self._cmd.yaw_rate) > 1e-9
+                and self._command_shaper.target.vx > 0.):
+            # A planted foot moves relative to the body by -(v + omega x r).
+            # Only compensate yaw already attained in the requested direction.
+            roll, pitch, _ = sample.rpy
+            omega = sample.angular_velocity_body
+            rate = (np.sin(roll)*omega[1] + np.cos(roll)*omega[2]) / np.cos(pitch)
+            direction = np.sign(self._cmd.yaw_rate)
+            attained = direction * np.clip(direction*rate, 0., abs(self._cmd.yaw_rate))
+            # Let forward acceleration establish support before removing yaw drag.
+            fraction = min(1., self._cmd.vx / self._command_shaper.target.vx)
+            offsets = sample.footholds_world - self._bridge.last_q[:3]
+            per_foot = per_foot + np.cross([0., 0., fraction * attained], offsets)
         if reference_solver is not None:
             for i in active:
                 sl = slice(3*i, 3*i+3)
                 reference[sl] = reference_solver(
-                    jacobians[i], np.zeros(3), progress, np.zeros(3), damping=damping,
+                    jacobians[i], np.zeros(3), per_foot[i], np.zeros(3), damping=damping,
                     velocity_limits=self._swing_velocity_limits[sl])
             return reference
         matrices = np.asarray(jacobians[active], dtype=float)
         limits = np.asarray(self._swing_velocity_limits.reshape(4, 3)[active], dtype=float)
         if (matrices.shape != (len(active), 3, 3) or limits.shape != (len(active), 3)
                 or not np.isfinite(matrices).all() or not np.isfinite(limits).all()
-                or not np.isfinite(progress).all() or np.any(limits <= 0.)
+                or not np.isfinite(per_foot[active]).all() or np.any(limits <= 0.)
                 or not np.isfinite(damping) or damping < 0.):
             raise ValueError('stance damping needs finite 3D inputs and positive velocity limits')
-        zero = np.zeros((len(active), 3))
-        rhs = zero - (progress - np.einsum('nij,nj->ni', matrices, zero))
+        rhs = -per_foot[active]
         # Share preparation, keeping the original per-leg LAPACK solve and
         # singular-value cutoff. A batched SVD changes answers at that cutoff.
         resolved = np.stack([np.linalg.lstsq(j, b, rcond=1e-3)[0]
@@ -1726,9 +2219,8 @@ class PyMpcGenesisController:
         elapsed = self._walk_elapsed() - warmup_s
         tau = -float(self._config.aux_kv) * np.asarray(joint_vel, dtype=float)
         if 0.0 < elapsed < ramp_s:
-            q_leg = to_numpy_1d(
-                self._entity.get_dofs_position(dofs_idx_local=self._leg_dof_idxs)
-            )
+            # _sample already read this tick's twelve measured leg positions.
+            q_leg = self._bridge.last_q[7:19]
             if q_leg.shape != (12,) or not np.all(np.isfinite(q_leg)):
                 raise RuntimeError("PyMPC auxiliary PD received invalid leg position")
             kp_scale = float(1.0 - elapsed / ramp_s)
@@ -1739,10 +2231,14 @@ class PyMpcGenesisController:
             )
         return tau
 
-    def _record_contact_metrics(self, sample: PyMpcInput) -> None:
+    def _record_contact_metrics(self, sample: PyMpcInput | _TorqueTick) -> None:
         if self._metrics is None or self._contact_diagnostics is None:
             return
-        actuation = 1. if sample.actuation_scales is None else float(sample.actuation_scales[0])
+        if not self._contact_diagnostics.should_sample(self._step_i):
+            return
+        scales = getattr(sample, 'actuation_scales', None)
+        actuation = (float(scales[0]) if scales is not None else self._torque_scale()
+                     ) if self._solver.backend == "jax_mppi" else 1.
         diagnostic = self._contact_diagnostics.sample(
             step_index=self._step_i,
             elapsed_s=(self._dt if self._step_i == 0 else
@@ -1759,8 +2255,8 @@ class PyMpcGenesisController:
                 tau_limited=self._tau_limited, tau_applied=self._tau_hold,
             )
 
-    def step(self) -> None:
-        self._step()
+    def step(self, snapshot=None) -> None:
+        self._step(snapshot)
         if self._metrics is not None:
             torque = self._torque_mode_active and not self._faulted
             self._metrics.record_torque_step(recomputed=torque, hold=False)
@@ -1775,7 +2271,7 @@ class PyMpcGenesisController:
                 mpc_base_velocity_body=self._bridge.last_dq[:6] if torque else None,
             )
 
-    def _step(self) -> None:
+    def _step(self, snapshot=None) -> None:
         self._sim_time += self._dt
         self._cmd = self._command_shaper.update(self._dt)
         gpu = self._solver.backend == 'jax_mppi'
@@ -1823,11 +2319,16 @@ class PyMpcGenesisController:
             return
 
         if gpu and (target_idle or trim_ready) and self._pose_stage == "walk":
-            # Freeze new liftoffs as braking begins. Existing swings still
-            # finish and their measured support must persist before handoff.
+            # Immediately brake. Only a release in four-foot overlap may
+            # still need the next diagonal to catch the moving chassis.
             if not self._settling:
+                self._final_transfer_until = None
+                if (target_idle and abs(self._cmd.vx) > .35 and self._cmd.vy == 0.
+                        and abs(self._cmd.yaw_rate) > 1e-9 and np.all(self._contact_gait.confirmed)):
+                    self._final_transfer_until = self._sim_time + .12
                 # The walking solution may still request propulsion. Solve
                 # and apply a fresh braking wrench on this contact set.
+                self._prediction = None
                 self._solver.reset()
                 self._brake_force_pending = True
             self._settling = True
@@ -1897,6 +2398,7 @@ class PyMpcGenesisController:
                     self._command_shaper.set_target(held)
                     self._cmd = Go2Command()
                 self._was_searching.fill(False)
+                self._entry_effort = None
                 self._step_i = 0
                 if self._contact_diagnostics is not None:
                     self._contact_diagnostics.reset()
@@ -1909,10 +2411,35 @@ class PyMpcGenesisController:
             self._set_torque_actuation()
             self._torque_mode_active = True
         try:
-            sample, feet, foot_vel, jacobians, joint_vel = self._sample()
+            sample, feet, foot_vel, jacobians, joint_vel = self._sample() if snapshot is None else self._sample(snapshot)
             self._tau_hold = self._torques(sample, feet, foot_vel, jacobians, joint_vel)
+            if getattr(self, "_prediction", None) is not None:
+                # Overlap JAX with torque generation, but finish device work before
+                # Genesis enters its rigid constraint graphs. Commit on the next tick.
+                self._prediction.wait()
         except Exception as exc:
-            self._pose_transition.begin(self._current_leg_pose(), self._kin.stand_q)
+            current = self._current_leg_pose()
+            target = self._kin.stand_q
+            if isinstance(exc, (TouchdownTimeout, NoFiniteTrajectory)):
+                gait = self._contact_gait
+                support = gait.confirmed & (gait.observed_normal > 5.)
+                target = current
+                if np.count_nonzero(support) >= 3:
+                    try:
+                        target = self._in_place_pose(self._kin.stand_q, support=support)
+                    except ValueError:
+                        pass  # Hold measured angles when leveling is outside the workspace.
+                # At encoder position a PD target supplies zero static torque.
+                # Carry the last bounded torque only on feet still bearing load.
+                if self._torque_mode_active and self._config.stand_kp > 0.:
+                    preload = np.where(np.repeat(support, 3), self._tau_hold, 0.) / self._config.stand_kp
+                    if np.all(np.isfinite(preload)):
+                        lower, upper = self._foot_lower.ravel(), self._foot_upper.ravel()
+                        current = np.clip(current + preload, lower, upper)
+                        target = np.clip(target + preload, lower, upper)
+                print(f"[go2_pympc] fault support={support.tolist()} "
+                      f"normal_n={gait.observed_normal.tolist()} foot_z_m={gait.observed_heights.tolist()}")
+            self._pose_transition.begin(current, target)
             self._faulted = True
             self._fault_reason = (str(exc) or type(exc).__name__)[:512]
             self._active = False
@@ -1931,6 +2458,12 @@ class PyMpcGenesisController:
             self._entity.control_dofs_position(pose, dofs_idx_local=self._leg_control_dofs)
             print(f"[go2_pympc] fault; latched safe stand until reset: {exc}")
             return
+        if getattr(self, '_entry_effort', None) is not None and (self._settling or self._walking_recovery):
+            self._entry_effort = None
+        if getattr(self, '_entry_effort', None) is not None:
+            self._tau_hold = np.clip(self._entry_effort + (self._tau_hold-self._entry_effort)/(5-self._step_i),
+                                     -self._tau_lim, self._tau_lim)
+            self._entry_effort = self._tau_hold.copy() if self._step_i < 3 else None
         self._entity.control_dofs_force(
             self._as_force_tensor(self._tau_hold), dofs_idx_local=self._leg_control_dofs
         )

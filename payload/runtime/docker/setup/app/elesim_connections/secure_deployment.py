@@ -1009,16 +1009,96 @@ def _verify_pinned_host_key_values(hostname: str, key: object, expected: str) ->
         )
 
 
+# Keep one SSH exec channel for this job's fixed inspection commands. Requests
+# contain only an index. In particular, no launch or file upload goes through
+# this interpreter. Every request runs a new probe against current host state.
+_INSPECT_HOST = """\
+import base64, json, subprocess, sys, tempfile
+probes = json.loads(sys.argv[1])
+limit = int(sys.argv[2])
+def tail(stream):
+    stream.seek(max(0, stream.tell() - limit - 1))
+    return base64.b64encode(stream.read(limit + 1)).decode("ascii")
+for line in sys.stdin:
+    index = int(line)
+    if not 0 <= index < len(probes):
+        raise SystemExit(64)
+    argv, timeout = probes[index]
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        code = subprocess.call(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=timeout)
+        print(json.dumps([index, code, tail(out), tail(err)]), flush=True)
+"""
+
+
+class _InspectionChannel:
+    def __init__(self, client, commands: Sequence[tuple[str, ...]], timeout: float):
+        self._probes = [(cmd, _command_timeout(cmd, timeout)) for cmd in commands]
+        self._index = {cmd: i for i, (cmd, _) in enumerate(self._probes)}
+        self._lock = threading.Lock()
+        command = shlex.join(("python3", "-IBS", "-c", _INSPECT_HOST,
+                              json.dumps(self._probes), str(MAX_REMOTE_OUTPUT_BYTES)))
+        self._writer, self._reader, self._errors = client.exec_command(command, timeout=timeout)
+
+    def close(self) -> None:
+        self._reader.channel.close()
+
+    def query(self, argv: Sequence[str]) -> RemoteCommandResult | None:
+        index = self._index.get(tuple(argv))
+        if index is None:
+            return None
+        with self._lock:
+            self._reader.channel.settimeout(self._probes[index][1])
+            self._writer.write(f"{index}\n".encode("ascii"))
+            self._writer.flush()
+            line = self._reader.readline(3 * MAX_REMOTE_OUTPUT_BYTES)
+            if isinstance(line, str):
+                line = line.encode("ascii")
+            if not line or not line.endswith(b"\n"):
+                raise RuntimeError("incomplete SSH inspection response")
+            reply = json.loads(line)
+            if (not isinstance(reply, list) or len(reply) != 4 or type(reply[0]) is not int
+                    or reply[0] != index or type(reply[1]) is not int):
+                raise RuntimeError("invalid SSH inspection response")
+            streams = [base64.b64decode(value, validate=True) for value in reply[2:]]
+            return RemoteCommandResult(reply[1], *(
+                _decode_remote_output(raw[-MAX_REMOTE_OUTPUT_BYTES:], len(raw) > MAX_REMOTE_OUTPUT_BYTES)
+                for raw in streams
+            ))
+
+
 class _ParamikoSession:
     def __init__(self, client: object, *, command_timeout_s: float) -> None:
         self._client = client
         self._command_timeout_s = float(command_timeout_s)
         self._sftp: object | None = None
+        self._inspection: _InspectionChannel | None = None
+
+    def prepare_inspection(
+        self, unit: DeploymentUnit, system: str, *, registration: tuple[str, ...],
+        preflight: tuple[str, ...],
+    ) -> None:
+        if self._inspection is not None:
+            return
+        _safe_identifier(system, name="system_id")
+        prefix = PurePosixPath(unit.install_root)
+        instance = prefix / "instances" / system
+        net = str(_net_command(unit))
+        self._inspection = _InspectionChannel(self._client, (
+            (net, "show"),
+            registration,
+            preflight,
+            (net, "identity"),
+            ("python3", "-c", _SCOPED_PATHS_PROBE, str(prefix), str(unit.bin_dir), str(instance)),
+            ("cat", str(instance / "state.json")),
+            _lifecycle_command(unit, action="status", system_id=system, scoped=True),
+        ), self._command_timeout_s)
 
     def __enter__(self) -> "_ParamikoSession":
         return self
 
     def __exit__(self, _exc_type: object, _exc: object, _traceback: object) -> None:
+        if self._inspection is not None:
+            self._inspection.close()
         if self._sftp is not None:
             self._sftp.close()  # type: ignore[attr-defined]
         self._client.close()  # type: ignore[attr-defined]
@@ -1026,6 +1106,12 @@ class _ParamikoSession:
     def run(
         self, argv: Sequence[str], *, check: bool = True
     ) -> RemoteCommandResult:
+        if self._inspection is not None:
+            result = self._inspection.query(argv)
+            if result is not None:
+                if check and result.exit_status != 0:
+                    raise RemoteCommandError(argv, result)
+                return result
         return self._run(argv, check=check, output=None)
 
     def run_streaming(
@@ -1364,6 +1450,40 @@ def _remote_path_contains_symlink(session: SshSession, path: str) -> bool:
         if current == PurePosixPath("/"):
             return False
         current = current.parent
+
+
+_TURN_FILE_PROBE = """\
+from pathlib import Path
+from stat import S_ISLNK, S_ISREG
+import sys
+
+path = Path(sys.argv[1])
+if not path.is_absolute() or '..' in path.parts:
+    sys.exit(4)
+try:
+    for component in (*reversed(path.parents), path):
+        mode = component.lstat().st_mode
+        if S_ISLNK(mode):
+            sys.exit(3)
+except (FileNotFoundError, NotADirectoryError):
+    sys.exit(2)
+if not S_ISREG(mode):
+    sys.exit(2)
+"""
+
+
+def _check_runtime_turn_file(
+    session: SshSession, host: ManagedHost, unit: DeploymentUnit, path: str, *, label: str,
+) -> None:
+    command = ("python3", "-I", "-B", "-S", "-c", _TURN_FILE_PROBE, path)
+    result = session.run(command, check=False)
+    target = f"{host.host_id}/{unit.unit_id}"
+    if result.exit_status == 3:
+        raise RuntimeError(f"{label} path is a symlink or has a symlink ancestor on {target}: {path}")
+    if result.exit_status == 2:
+        raise RuntimeError(f"{label} file is missing on {target}: {path}")
+    if result.exit_status != 0:
+        raise RemoteCommandError(command, result)
 
 
 class SshHostOperations:
@@ -2243,6 +2363,26 @@ class InstalledElesimLifecycle:
     def scoped(self) -> bool | None:
         return self._scoped
 
+    @staticmethod
+    def _sim_probe_command(command: Sequence[str]) -> tuple[str, ...]:
+        queries = (command, (command[0], "identity"), ("uname", "-m"))
+        script = """import json, subprocess, sys
+print(json.dumps([subprocess.check_output(cmd, text=True) for cmd in json.loads(sys.argv[1])]))
+"""
+        return ("python3", "-IBS", "-c", script, json.dumps(queries))
+
+    @staticmethod
+    def _sim_preflight_reads(
+        session: SshSession, command: Sequence[str],
+    ) -> tuple[str, str, str]:
+        """Use one authenticated SSH channel for three read-only commands."""
+        result = session.run(InstalledElesimLifecycle._sim_probe_command(command))
+        values = json.loads(result.stdout)
+        if (not isinstance(values, list) or len(values) != 3
+                or not all(isinstance(value, str) and value.strip() for value in values)):
+            raise RuntimeError("invalid scoped Sim preflight response")
+        return values[0], values[1], values[2].strip()
+
     def _validate_scoped_target(
         self,
         session: SshSession,
@@ -2250,6 +2390,7 @@ class InstalledElesimLifecycle:
         *,
         local: bool = False,
         paths_prevalidated: bool = False,
+        identity_output: str | None = None,
     ) -> None:
         """Establish the per-system lifecycle boundary before any mutation.
 
@@ -2290,12 +2431,14 @@ class InstalledElesimLifecycle:
                 )
         else:
             expected_project = expected_project or project_name(expected_uuid)
-            command = (str(_net_command(unit)), "identity")
-            result = session.run(command, check=False)
-            if result.exit_status != 0:
-                raise RemoteCommandError(command, result)
+            if identity_output is None:
+                command = (str(_net_command(unit)), "identity")
+                result = session.run(command, check=False)
+                if result.exit_status != 0:
+                    raise RemoteCommandError(command, result)
+                identity_output = result.stdout
             try:
-                identity = json.loads(result.stdout)
+                identity = json.loads(identity_output)
             except (TypeError, json.JSONDecodeError) as exc:
                 raise RuntimeError(
                     f"scoped install identity is not valid JSON on {unit.unit_id!r}"
@@ -2451,9 +2594,8 @@ class InstalledElesimLifecycle:
             "project": normalized["project"],
         }
 
-    def scoped_plan_snapshot(
-        self, session: SshSession, unit: DeploymentUnit, system: str, selected: str,
-    ) -> Mapping[str, Any] | None:
+    @staticmethod
+    def _plan_read(unit: DeploymentUnit, system: str, selected: str) -> tuple[str, ...]:
         _safe_identifier(system, name="system_id")
         prefix = PurePosixPath(unit.install_root)
         script = """\
@@ -2468,7 +2610,12 @@ if snapshot is None:
     sys.exit(64)
 print(json.dumps(snapshot(prefix, *sys.argv[2:])))
 """
-        command = ("python3", "-I", "-B", "-S", "-c", script, str(prefix), system, selected)
+        return ("python3", "-I", "-B", "-S", "-c", script, str(prefix), system, selected)
+
+    def scoped_plan_snapshot(
+        self, session: SshSession, unit: DeploymentUnit, system: str, selected: str,
+    ) -> Mapping[str, Any] | None:
+        command = self._plan_read(unit, system, selected)
         result = session.run(command, check=False)
         if result.exit_status == 64:
             return None  # The enrolled host predates the batched read.
@@ -2901,6 +3048,7 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
 
         states: dict[str, Mapping[str, Any]] = {}
         instances: dict[str, Mapping[str, Any] | None] = {}
+        sim_architecture = None
         peer_args = tuple(
             value
             for peer in self._topology.discovery_peers(host.host_id)
@@ -2921,9 +3069,16 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                 command.extend(("--instance-system", self._topology.system_id))
             if not self._scoped or unit.install_mode == "native":
                 command.append("--check-configuration")
-            result = session.run(tuple(command))
+            identity_output = None
+            if (scoped_unit and not host.local and len(host.units) == 1
+                    and "sim" in unit.roles and unit.install_uuid):
+                output, identity_output, sim_architecture = self._sim_preflight_reads(
+                    session, command,
+                )
+            else:
+                output = session.run(tuple(command)).stdout
             try:
-                payload = json.loads(result.stdout)
+                payload = json.loads(output)
             except (TypeError, json.JSONDecodeError) as exc:
                 raise RuntimeError(
                     f"runtime preflight returned invalid JSON on "
@@ -2967,6 +3122,7 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                     unit,
                     local=host.local,
                     paths_prevalidated=True,
+                    identity_output=identity_output,
                 )
             elif self._scoped:
                 self._validate_scoped_target(session, unit, local=host.local)
@@ -3079,29 +3235,15 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
             if turn_state is None:
                 continue
             if turn_state.get("turn_mode", "managed") == "external":
-                credential_file = turn_state["turn_credential_file"]
-                if _remote_path_contains_symlink(session, credential_file):
-                    raise RuntimeError(
-                        f"external TURN credential path is a symlink or has a symlink ancestor on "
-                        f"{host.host_id}/{unit.unit_id}: {credential_file}"
-                    )
-                if session.run(("test", "-f", credential_file), check=False).exit_status != 0:
-                    raise RuntimeError(
-                        f"external TURN credential file is missing on "
-                        f"{host.host_id}/{unit.unit_id}: {credential_file}"
-                    )
+                _check_runtime_turn_file(
+                    session, host, unit, turn_state["turn_credential_file"],
+                    label="external TURN credential",
+                )
                 continue
-            secret_file = turn_state["turn_secret_file"]
-            if _remote_path_contains_symlink(session, secret_file):
-                raise RuntimeError(
-                    f"managed Coturn secret path is a symlink or has a symlink ancestor on "
-                    f"{host.host_id}/{unit.unit_id}: {secret_file}"
-                )
-            if session.run(("test", "-f", secret_file), check=False).exit_status != 0:
-                raise RuntimeError(
-                    f"managed Coturn secret file is missing on "
-                    f"{host.host_id}/{unit.unit_id}: {secret_file}"
-                )
+            _check_runtime_turn_file(
+                session, host, unit, turn_state["turn_secret_file"],
+                label="managed Coturn secret",
+            )
             if not self._scoped and unit.install_mode == "container":
                 services = session.run((*_compose_command(unit), "config", "--services"), check=False)
                 if services.exit_status != 0 or "coturn" not in services.stdout.split():
@@ -3111,9 +3253,13 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                     )
 
         docker = True
-        systemd = session.run(("test", "-x", "/usr/bin/systemctl"), check=False).exit_status == 0
-        jetson = session.run(("test", "-f", "/etc/nv_tegra_release"), check=False).exit_status == 0
-        architecture_result = session.run(("uname", "-m"), check=False)
+        systemd = jetson = False
+        if host.robot_units:
+            systemd = session.run(("test", "-x", "/usr/bin/systemctl"), check=False).exit_status == 0
+            jetson = session.run(("test", "-f", "/etc/nv_tegra_release"), check=False).exit_status == 0
+        architecture = ""
+        if any("sim" in unit.roles for unit in host.runtime_units):
+            architecture = sim_architecture or session.run(("uname", "-m"), check=False).stdout.strip()
         for unit in host.runtime_units:
             if self._scoped:
                 continue
@@ -3139,7 +3285,7 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
             # Runtime start consumes existing security. Writable access is
             # probed only by deployment operations that actually need it.
             security_root_writable=False,
-            architecture=architecture_result.stdout.strip(),
+            architecture=architecture,
         )
 
     @staticmethod
@@ -3244,6 +3390,26 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
         browser wait when the GUI has no login step.
         """
 
+        if (self._scoped and not host.local and len(host.units) == 1
+                and host.primary_unit.install_mode == "container"
+                and host.primary_unit.install_uuid and "sim" in host.primary_unit.roles
+                and isinstance(session, _ParamikoSession)):
+            unit = host.primary_unit
+            system = self._topology.system_id
+            # A new DDS address or a different pin won't match this table.
+            # The normal one-shot execution path handles such changes.
+            peers = tuple(
+                value for peer in self._topology.discovery_peers(host.host_id)
+                for value in ("--dds-peer", peer)
+            )
+            session.prepare_inspection(
+                unit, system, registration=self._plan_read(unit, system, unit.release_key),
+                preflight=self._sim_probe_command((
+                    str(_net_command(unit)), "runtime-preflight",
+                    "--dds-interface", host.dds.interface, "--dds-address", host.dds.address,
+                    *peers, "--instance-system", system,
+                )),
+            )
         installed = self.snapshot(session, host)
         raw_units = installed.get("units")
         unit_states = (
@@ -3272,6 +3438,17 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                     f"{host.host_id}/{unit.unit_id}: {mode!r}"
                 )
 
+            status_command = (str(_tailscale_command(unit)), "status", "--json")
+            current = session.run(status_command, check=False)
+            if current.exit_status == 0:
+                try:
+                    backend, ipv4 = _parse_tailscale_status(current.stdout)
+                except RuntimeError:
+                    backend, ipv4 = "", ""
+                if backend.casefold() == "running" and ipv4:
+                    discovered.add(ipv4)
+                    continue
+
             started = session.run(
                 (str(_tailscale_command(unit)), "start"), check=False,
             )
@@ -3284,11 +3461,6 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                     f"{host.host_id}/{unit.unit_id}: "
                     f"{(started.stderr or started.stdout).strip()[-1000:]}"
                 )
-            status_command = (
-                str(_tailscale_command(unit)),
-                "status",
-                "--json",
-            )
             result = session.run(status_command, check=False)
             try:
                 backend, ipv4 = _parse_tailscale_status(result.stdout)

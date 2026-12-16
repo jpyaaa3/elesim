@@ -82,7 +82,15 @@ def test_scoped_turn_allocator_rejects_noncanonical_install_identity(tmp_path):
         scoped_turn_settings(alpha, INSTALL.upper())
 
 
-def test_scoped_turn_explicit_listener_collision_fails_closed(local_state, tmp_path):
+@pytest.mark.parametrize(
+    "listen, relay_min, collision",
+    [
+        pytest.param(50001, 43000, "listen.*collides with listen", id="same-listener"),
+        pytest.param(50002, 42039, "relay.*collides with relay", id="shared-relay-boundary"),
+        pytest.param(42000, 43000, "listen.*collides with relay", id="listener-inside-relay"),
+    ],
+)
+def test_scoped_turn_port_collisions(local_state, tmp_path, listen, relay_min, collision):
     state = local_state(
         roles=("sim",),
         dds=DdsSettings(security_profile="sros2", security_provisioning="managed"),
@@ -92,10 +100,15 @@ def test_scoped_turn_explicit_listener_collision_fails_closed(local_state, tmp_p
     )
     runtime = InstanceRuntime(state, INSTALL)
     runtime._load_release = lambda instance: object()  # type: ignore[method-assign]
-    same = {"listen_port": 50001, "relay_min_port": 42000, "relay_max_port": 42039}
-    alpha = _instance("alpha", _turn("alpha", tmp_path / "alpha.secret", **same))
-    beta = _instance("beta", _turn("beta", tmp_path / "beta.secret", **same))
-    with pytest.raises(ValueError, match="collides"):
+    alpha = _instance("alpha", _turn(
+        "alpha", tmp_path / "alpha.secret",
+        listen_port=50001, relay_min_port=42000, relay_max_port=42039,
+    ))
+    beta = _instance("beta", _turn(
+        "beta", tmp_path / "beta.secret",
+        listen_port=listen, relay_min_port=relay_min, relay_max_port=relay_min + 39,
+    ))
+    with pytest.raises(ValueError, match=collision):
         runtime._validate_release_set({"alpha": alpha, "beta": beta})
 
 

@@ -95,6 +95,112 @@ fingerprint가 일치하는 기존 이미지는 그대로 재사용해 Compose b
 같은 endpoint ID의 release/security 교체는 생성된 설정만 바꾸고 endpoint의
 runtime cache 디렉터리와 기존 파일을 유지한다. 새 endpoint에는 빈 cache를
 생성하며, 명시적으로 퇴역시킨 endpoint의 cache는 해당 endpoint와 함께 제거한다.
+
+Sim GPU 이미지의 Quadrants 1.3.3 확장은 기존 `newton-args.patch` 다음에
+공식 [#1013](https://github.com/Genesis-Embodied-AI/quadrants/pull/1013)
+(`0fd0865b`)의 `whole-kernel-cse.patch`를 적용한다. 이 패치는 컴파일 중
+중복 전역 포인터를 찾고 제거하는 방식을 바꾼다.
+
+마지막 `scene-compile.patch`는 직접 참조가 없는 입력에서 구문 트리를
+변환할 때 참조 탐색을 생략한다. 상수 계산은 각 순회에서 사용처를 모아
+같은 블록 안의 명령을 갱신한다. 블록 경계를 넘거나 컨테이너가 참조하는
+경우 기존 탐색을 사용한다. 중복 연산 제거는 양쪽 분기의 공통 앞부분과
+뒷부분을 묶어 옮긴다. 이 부분은 [상위 PR #1138](https://github.com/Genesis-Embodied-AI/quadrants/pull/1138)
+초안의 `faca399f`에 고정했다. 확장이 바뀌면 설치기는 새 물리 예열 지문을
+사용하고 이전 지문의 캐시는 보존한다.
+
+설치용 소스 스냅샷은 `sim/Dockerfile.final`, `sim/quadrants/Dockerfile.stage`,
+빌드 스크립트와 세 네이티브 패치를 함께 보존한다. Sim 컨텍스트 생성 시
+필수 파일이 누락되면 이미지 지문 계산 전에 중단한다. 설치 및 배포 이미지
+빌드의 마지막 검사는 설치된 엔진 파일에 세 패치를 역방향으로 적용할 수
+있는지 파일 변경 없이 확인한다. GPU 모드에서는 현재 Python ABI에 해당하는
+Quadrants 확장을 빌더 산출물과 바이트 단위로 대조한다. CPU 모드에서는
+네이티브 확장 비교만 생략한다. 기존 인스턴스는 릴리스를 전환해야 새
+이미지를 사용한다.
+
+Sim 이미지 빌드는 Quadrants 1.3.3의 클래스 판별에 `frozen_import.patch`를 적용한다.
+CPython의 동결된 importlib 프레임 중 `_call_with_frames_removed`만 클래스 선언이
+없는 것으로 판정해 소스 탐색을 생략한다. 일반 소스와 클래스 프레임은 그대로
+검사한다. 설치용 컨텍스트는 Sim 패키지의 `Dockerfile.import`를 추가하고 릴리스
+wheel 경로는 `Dockerfile.release`에서 적용한다. 다른 버전이나 패치 적용 실패 시
+빌드를 중단한다. 실제 Quadrants 파일이 달라지면 물리 예열 지문도 달라진다.
+
+Sim 릴리스를 발행할 때 대상 호스트에서 해당 Sim 이미지로 Genesis Numba
+시그니처 여덟 개를 미리 컴파일한다. 바닥 처리 세 개, 조명 방향과 강체 메시
+회전 변환 두 개, 운동학의 자세 변환 두 개, 충돌 초기화의 좌표 변환 한 개다.
+이미지 ID별 결과와 별도로 `cache/sim-floor-numba/.reuse-*`에 사본을 보관한다.
+같은 설치에서 Python, CPU, 컴파일 환경, 의존성, 엔진, 예열 코드와 Genesis
+소스 경로·수정 시각이 일치하면 이 사본으로 새 이미지의 결과를 만든다.
+고정 배열 시그니처에는 모델과 씬 설정이 필요 없다. 트리 해시와 인덱스 5개,
+컴파일 파일 8개를 확인하고 재사용할 수 없으면 다시 컴파일한다.
+등록된 Sim은 이 캐시를 읽기 전용으로 받고, 기동 시 해당 엔드포인트에 없는
+함수의 인덱스와 컴파일 파일 묶음을 추가한다. 기존 함수 인덱스는 그대로
+사용하며, 그 인덱스에 없는 시그니처는 Numba가 필요할 때 컴파일한다.
+같은 발행에서 기존 이미지 ID와 데이터 지문에 해당하는 설치 캐시가 없으면
+다른 Sim 이미지에서 만든 물리·MPPI 예열 결과를 확인한다. 대상 이미지의
+네트워크가 차단된 컨테이너에서 실제 Genesis·Quadrants 파일, Sim 코드
+(`media/` 제외), 지문 계산 코드, 의존 패키지 버전 및 wheel RECORD,
+Python·시스템·CPU 정보, GPU UUID·연산 능력·드라이버, 컴파일 관련 환경을
+해시한다. 설치기는 이 값과 CPU/GPU 실행 인자, 모델과 설정을 포함한 전체
+스냅샷 지문으로 같은 설치의 `cache/sim-quadrants/.reuse-*`를 찾는다.
+
+호환성별 사본 한 벌을 추가로 보관한다. 원본과 복사본의 파일 트리 SHA-256이
+저장된 값과 일치해야 새 이미지 전용 경로에 게시한다. 하드 링크를 쓰거나
+기존 캐시를 갱신하지 않는다. 지문이 없는 구형 결과는 다른 이미지에 자동
+적용하지 않는다. 지문 조회 실패, 조건 불일치, 사본 손상 시 설치의 CPU/GPU
+정책과 새 릴리스의 기본 원격 Sim 설정으로 물리 씬을 한 번 빌드한다.
+설치 예열과 실제 Sim 물리 씬 빌드는 Quadrants 1.3.3이 반복 조회하는
+Python 함수 소스와 줄 정리 결과를 빌드 스레드에서만 재사용한다.
+메모리에 함수 1,024개와 줄 정리 결과 8,192개까지 보관하고 빌드가 끝나거나
+실패하면 비운다. 구문 트리는 매번 새로 만든다.
+GPU의 4서브스텝 강체 씬에서 팔이 `ideal`이면 초기 자세를 설정하기 전에
+팔 이동 중 쓰는 개별 서브스텝 경로도 한 번 예열한다. 정지 상태용 일괄
+계산만 컴파일하면 첫 Home 명령 도중에 커널을 컴파일하면서 실측값이
+만료될 수 있다. 예열 직후 씬을 초기 상태로 복원하며 제어 명령을 보내지 않는다.
+이 임시 씬에 Go2가 있으면 기동 때 쓰는 다리 초기 자세를 설정한다.
+로컬 PyMPC·Convex MPC는 같은 다리 관절에 설정된 armature를 적용해
+Genesis의 역가중치·평균 관성 갱신 커널까지 예열한다. 미러 모드와
+Raibert는 이 관성 설정을 건너뛴다. 제어기나 시뮬레이션 루프는 시작하지
+않으며 실제 기동 때의 관절 설정과 검증은 그대로 수행한다.
+이때 생성한 Quadrants 커널, CUDA 드라이버,
+Genesis 거리장(`.gsd`) 캐시를 함께 보관한다. 예열은 대상 호스트에서
+네트워크 없이 실행되며, 발행할 모델과 설정을 읽기 전용으로 받는다.
+CPU 모드처럼 CUDA 캐시가 생성되지 않는 경우에는 해당 항목을 생략한다.
+
+원격 Sim이 GPU에서 GO2의 `pympc`와 `jax_mppi`를 사용하고 미러 모드가
+꺼져 있으면, 재사용할 수 없는 경우 같은 설치 컨테이너에서 별도 프로세스로 MPPI 솔버를 초기화한다.
+모터 제약이 없는 입력, 한 행을 공유하는 입력, 예측 단계마다 한 행을 쓰는
+입력을 예열한다. 세 형식은 같은 크기의 버퍼로 변환되어 하나의 실행 파일을
+공유한다. JAX가 보는 GPU 수에 따라 실행 파일의 키가 달라진다.
+설치 환경에 여러 GPU가 보이면 단일 GPU를 예약한 인스턴스도 사용할 수
+있도록 예열용 하위 프로세스에서만 허용된 첫 GPU로 범위를 좁혀 세 형식을
+한 번 더 예열한다. 실제 Sim의 GPU 선택은 바꾸지 않는다. 호환되는 실행
+파일을 `elesim-mppi-xla`에 보관한다. 설치 전용 임시 디렉터리에 상위 예열
+프로세스가 기록한 예상 개수(1개 또는 2개)와 실제 실행 파일 수가 같아야
+배포한다. 이 기록이 없는 구버전 이미지는 기존 3개 또는 6개 검사를 따른다.
+JAX 예열 실패 시에도 앞서 만든 물리
+캐시는 유지한다. JAX 예열 실패나 불완전한 파일 묶음은 다음 이미지에서
+재사용할 사본으로 저장하지 않는다.
+
+GPU 비동기 카메라가 활성화되어 있으면 물리 캐시를 확보한 뒤 JAX와 병렬로
+임시 렌더 씬에서 활성 카메라를 예열한다. 물리·렌더 과정에서 생성된
+Numba의 `utils`, `pyrender` 묶음과 렌더에 필요한 Quadrants·CUDA 결과를
+물리 캐시에 포함한다. 렌더 실패 시 앞서 저장한 물리 결과는 유지하고 릴리스 간
+재사용 사본은 만들지 않는다. 기동 시 해당 Numba 디렉터리가 없을 때만
+묶음을 복사한 뒤 기본 여덟 시그니처의 누락 여부를 확인한다.
+
+JAX의 기본 캐시 설정을 사용하는 Sim은 해당 엔드포인트에 `elesim-mppi-xla`
+디렉터리가 없을 때만 설치 캐시를 복사한다. 기존 디렉터리, 사용자가 지정한
+경로와 캐시 비활성화 설정은 유지한다. 실제 기동 시 세 입력 형식의 준비
+검사는 계속 수행하며 JAX가 호환되는 실행 파일을 찾지 못하면 다시 컴파일한다.
+
+Sim은 이미지 ID와 릴리스 데이터 지문이 일치하는 예열 결과를 읽기 전용으로
+받는다. 기동 시 `XDG_CACHE_HOME` 아래의 `quadrants`, `cuda`, `genesis/gsd`를
+각각 확인해 없는 디렉터리만 복사한다. 이미 있는 디렉터리는 병합하거나
+교체하지 않는다. CUDA 캐시가 제공되면 드라이버 초기화 전에 `CUDA_CACHE_PATH`를
+엔드포인트의 `cuda` 경로로 지정한다. 사용자가 지정한 경로가 있으면 그대로
+사용한다. 이전 형식의 Quadrants 전용 캐시도 지원한다. 물리 씬 예열이
+실패해도 발행은 계속되며, 실행 중 필요한 캐시는 각 라이브러리가 생성한다.
 성공한 update/release 및 공개 instance `up`·`remove` 경로는 설치 lock 아래 종료된
 고아 역할 컨테이너를 먼저 정리하고 미참조 구버전 이미지를 회수한다. 고아는
 설치 UUID, pinned Docker Engine, Compose project/설정 경로와 발행된 역할별
@@ -317,8 +423,11 @@ a mixed host with a missing container instance and a running native Robot is
 
 Step 3 (`start`) captures the selected Pilot/Sim/UI GPU policies and Sim Viewer
 setting, then completes the existing all-host registration/security transaction
-before launch preflights or runtime startup. Unchanged stopped registrations are
-reused; changed settings use the explicit replacement transaction. Registration
+before launch preflights or runtime startup. Unchanged container registrations
+are reused without writing host state and checked for running roles after
+preflight, before any host is launched. Changed settings use the explicit
+replacement transaction and check for running roles before replacing any
+registration. Registration
 failure cannot leave another host already booted. Explicit provision/rotation
 commands retain their existing transaction behavior. The UI keeps Start disabled
 until preparation and the subsequent inventory refresh complete.
@@ -359,6 +468,8 @@ runtime namespace in one read-only invocation; it does not replace the later
 DDS descriptor/heartbeat readiness gate. On Docker Desktop sidecar installs,
 the generated-file consistency check remains a separate tools-service read so
 the runtime namespace service does not gain an installation-wide mount.
+TURN preflight checks the configured file type and every path component in
+one host command without opening the file.
 Independent hosts are preflighted, status-checked and started concurrently
 (up to four hosts). Prepare's final network/GPU validation, runtime-status
 polls, and read-only scoped identity/release/state planning also run per host
@@ -584,3 +695,21 @@ The current dev build and source-wheel checks do not replace a complete generate
 Pilot image build/run gate. The mobile D100 task selects SEE through
 `mobile_manipulation.yaml`. Use `ELESIM_SCAN_VIEW_POLICY=see` in the Pilot
 process environment to select SEE for a stand-alone Object Scan.
+
+전체 역할 이미지가 빌드 지문으로 재사용되면 빌드를 생략한다. 일반 설치판의
+Pilot 네이티브 컴파일 입력은 `see_native` 소스로 한정한다. 일반 Python
+코드 변경만으로 SEE의 CMake 빌드 캐시가 무효화되지는 않는다. 중간
+BuildKit 기록이 이미 GC됐으면 전체 빌드에서 해당 단계를 다시 실행할 수 있다.
+
+설치판의 명시적 Compose `build`는 전용 BuildKit 볼륨 내부에서 가용 공간을
+확인하고 실행 중 약 2초마다 다시 측정한다. 8 GiB 이하에서 거부 또는
+중단한다. 기존 릴리스가 있으면 한 빌드 동안 장치 가용 공간 감소도
+기본 8 GiB로 제한한다. 계획된 대형 의존성 변경은
+`ELESIM_UPDATE_BUILD_BUDGET_GIB`로 이 두 번째 예산을 지정할 수 있다.
+이는 공유 디스크의 순가용량을 측정하므로 다른 작업이 공간을 소비해도
+중단될 수 있다. 이 검사는 캐시를 삭제하지 않는다.
+
+설치판 Pilot·Sim·UI에는 `RLIMIT_CORE`의 soft/hard 한도를 모두 0으로
+설정한다. Ubuntu apport의 원시 코어 파일 생성을 막는다. 재등록 후 생성한
+컨테이너에서 `/proc/1/limits`로 확인할 수 있다. 호스트의 crash handler와
+별도 dev/학습 컨테이너의 설정은 유지한다.

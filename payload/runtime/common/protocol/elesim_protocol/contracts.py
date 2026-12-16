@@ -175,6 +175,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
             "imu_reader schema 1 carries two uncalibrated sensor diagnostics, not correction authority; "
             "optional Robot measurement_time_s is the arm sample time in the source wall clock "
             "for RGB-D pairing; measurement_monotonic_s retains its existing freshness meaning; "
+            "optional go2_base_sim_time_s records the nonnegative physics time of this measured Sim base pose; "
             "Sim go2_controller_fault is an additive 0..512 character locomotion fault string; "
             "empty clears it after explicit controller reset and grants no motion authority; "
             "optional Sim home_gait_status reports phase/segment/actual motor outputs/reason; optional Sim go2_locomotion_stage is unknown/stand/to_ready/ready_hold/walk/to_stand/fault; "

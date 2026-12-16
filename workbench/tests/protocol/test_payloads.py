@@ -40,7 +40,7 @@ def test_optional_go2_controller_fault_survives_open_telemetry(reason):
 
 @pytest.mark.parametrize('reason', [None, [], 1, 'x'*513])
 def test_go2_controller_fault_has_a_bounded_string_contract(reason):
-    with pytest.raises(ProtocolError):
+    with pytest.raises(ProtocolError, match='go2_controller_fault'):
         TelemetryPayload.from_payload({'go2_controller_fault':reason})
 
 
@@ -51,7 +51,7 @@ def test_locomotion_stage_survives_additive_v6_telemetry(stage):
 
 @pytest.mark.parametrize('stage', [None,[],1,'','x'*17,'standing'])
 def test_locomotion_stage_rejects_invalid_completion_claims(stage):
-    with pytest.raises(ProtocolError):
+    with pytest.raises(ProtocolError, match='go2_locomotion_stage'):
         TelemetryPayload.from_payload({'go2_locomotion_stage':stage})
 
 
@@ -116,6 +116,9 @@ def test_operator_intent_requires_known_operation_and_request_id() -> None:
         {"request_id": "request-a", "operation": "view_snapshot", "name": ""}
     )
     assert parsed.operation == "view_snapshot"
+    assert parsed.request_id == "request-a"
+    with pytest.raises(ProtocolError, match="operator request_id"):
+        OperatorIntentRequest.from_payload({"operation": "view_snapshot"})
     with pytest.raises(ProtocolError, match="unsupported operator operation"):
         OperatorIntentRequest.from_payload(
             {"request_id": "request-a", "operation": "run_arbitrary_python"}
@@ -167,13 +170,6 @@ def test_operator_view_snapshot_has_an_explicit_versioned_shape() -> None:
         )
 
 
-def test_operator_view_snapshot_is_a_known_intent_operation() -> None:
-    parsed = OperatorIntentRequest.from_payload(
-        {"request_id": "request-view", "operation": "view_snapshot", "name": ""}
-    )
-    assert parsed.operation == "view_snapshot"
-
-
 def test_imu_model_command_has_versioned_bounded_payload() -> None:
     valid = {"command": "set_imu_model", "selection_id": "selection-a", "model": {
         "schema_version": 1, "id": "identity", "version": 1,
@@ -182,17 +178,17 @@ def test_imu_model_command_has_versioned_bounded_payload() -> None:
         ], "outputs": [0, 1, 2, 3]},
     }}
     assert MotionCommandRequest.from_payload(valid).command == "set_imu_model"
-    for invalid in (
-        {**valid, "selection_id": ""},
-        {**valid, "model": {**valid["model"], "schema_version": 2}},
-        {**valid, "model": {**valid["model"], "version": 0}},
-        {**valid, "model": {**valid["model"], "program": {
-            "nodes": [{"op": "q", "index": 0}] * 4, "outputs": [0, 1, 2, 4],
-        }}},
-        {**valid, "extra": True},
+    model = valid["model"]
+    bad_program = {**model["program"], "outputs": [0, 1, 2, 4]}
+    for change, reason in (
+        ({"selection_id": ""}, "IMU model selection id"),
+        ({"model": {**model, "schema_version": 2}}, "IMU model schema"),
+        ({"model": {**model, "version": 0}}, "IMU model version"),
+        ({"model": {**model, "program": bad_program}}, "output index"),
+        ({"extra": True}, "unknown IMU model command"),
     ):
-        with pytest.raises(ProtocolError):
-            MotionCommandRequest.from_payload(invalid)
+        with pytest.raises(ProtocolError, match=reason):
+            MotionCommandRequest.from_payload({**valid, **change})
 
 
 def test_operator_reads_use_the_view_snapshot_not_individual_remote_calls() -> None:
@@ -231,6 +227,13 @@ def test_simulation_session_open_and_close_contracts_are_bounded() -> None:
         )
 
 
+def _simulation_command(command, arguments):
+    return SimulationCommandRequest.from_payload({
+        "schema_version": 1, "request_id": f"request-{command}",
+        "session_id": "session-a", "command": command, "arguments": arguments,
+    })
+
+
 @pytest.mark.parametrize(
     ("command", "arguments"),
     (
@@ -258,15 +261,7 @@ def test_simulation_command_contract_accepts_the_public_command_surface(
     command: str,
     arguments: dict[str, object],
 ) -> None:
-    parsed = SimulationCommandRequest.from_payload(
-        {
-            "schema_version": 1,
-            "request_id": f"request-{command}",
-            "session_id": "session-a",
-            "command": command,
-            "arguments": arguments,
-        }
-    )
+    parsed = _simulation_command(command, arguments)
     assert parsed.command == command
     assert parsed.arguments == arguments
 
@@ -274,17 +269,17 @@ def test_simulation_command_contract_accepts_the_public_command_surface(
 @pytest.mark.parametrize("reference", ["/tmp/scene.json", "../scene.json", "x/../scene.json",
     "x//scene.json", "x\\scene.json", "x\nscene.json", "x.obj", "x" * 513 + ".json"])
 def test_scene_command_rejects_paths_outside_the_sim_import_contract(reference):
-    with pytest.raises(ProtocolError):
-        SimulationCommandRequest.from_payload({"schema_version": 1, "request_id": "req", "session_id": "session",
-            "command": "load_scene", "arguments": {"manifest": reference}})
+    with pytest.raises(ProtocolError, match="scene manifest"):
+        _simulation_command("load_scene", {"manifest": reference})
 
 
-def test_scene_command_rejects_invalid_revision_and_unknown_data():
-    for args in ({"manifest": "scene.json", "expected_revision": "unknown"},
-                 {"manifest": "scene.json", "obj": "raw mesh data"}):
-        with pytest.raises(ProtocolError):
-            SimulationCommandRequest.from_payload({"schema_version": 1, "request_id": "req", "session_id": "session",
-                "command": "load_scene", "arguments": args})
+@pytest.mark.parametrize("extra, reason", [
+    ({"expected_revision": "unknown"}, "expected scene revision"),
+    ({"obj": "raw mesh data"}, "unknown load_scene arguments.*obj"),
+])
+def test_scene_command_rejects_invalid_revision_and_unknown_data(extra, reason):
+    with pytest.raises(ProtocolError, match=reason):
+        _simulation_command("load_scene", {"manifest": "scene.json", **extra})
 
 
 @pytest.mark.parametrize(
@@ -296,55 +291,18 @@ def test_scene_command_rejects_invalid_revision_and_unknown_data():
 )
 def test_mock_spawn_pose_is_bounded_before_reaching_genesis(arguments) -> None:
     with pytest.raises(ProtocolError, match="within"):
-        SimulationCommandRequest.from_payload(
-            {
-                "schema_version": 1,
-                "request_id": "request-spawn",
-                "session_id": "session-a",
-                "command": "spawn_mock_object",
-                "arguments": arguments,
-            }
-        )
+        _simulation_command("spawn_mock_object", arguments)
 
 
-@pytest.mark.parametrize(
-    "payload",
-    (
-        {
-            "schema_version": 1,
-            "request_id": "bad-step",
-            "session_id": "session-a",
-            "command": "step",
-            "arguments": {"count": 121},
-        },
-        {
-            "schema_version": 1,
-            "request_id": "bad-speed",
-            "session_id": "session-a",
-            "command": "set_speed",
-            "arguments": {"scale": 20.0},
-        },
-        {
-            "schema_version": 1,
-            "request_id": "bad-orbit",
-            "session_id": "session-a",
-            "command": "orbit",
-            "arguments": {"dx": math.nan, "dy": 0.0},
-        },
-        {
-            "schema_version": 1,
-            "request_id": "bad-extra",
-            "session_id": "session-a",
-            "command": "pause",
-            "arguments": {"surprise": True},
-        },
-    ),
-)
-def test_simulation_command_contract_rejects_unsafe_or_unknown_arguments(
-    payload: dict[str, object],
-) -> None:
-    with pytest.raises(ProtocolError):
-        SimulationCommandRequest.from_payload(payload)
+@pytest.mark.parametrize("command, arguments, reason", [
+    ("step", {"count": 121}, "step count"),
+    ("set_speed", {"scale": 20.0}, "simulation speed scale"),
+    ("orbit", {"dx": math.nan, "dy": 0.0}, "orbit dx"),
+    ("pause", {"surprise": True}, "unknown pause arguments.*surprise"),
+])
+def test_simulation_command_contract_rejects_unsafe_or_unknown_arguments(command, arguments, reason):
+    with pytest.raises(ProtocolError, match=reason):
+        _simulation_command(command, arguments)
 
 
 def test_webrtc_signal_is_tied_to_a_session_and_named_stream() -> None:
@@ -526,3 +484,29 @@ def test_new_routed_payloads_are_validated_before_transport() -> None:
                 "arguments": {"count": 0},
             },
         )
+
+
+def test_measured_body_time_accepts_zero_at_simulation_start():
+    packet = dict(go2_base_pos=[0, 0, .3], go2_base_timestamp_s=123., go2_base_sim_time_s=0.)
+    assert TelemetryPayload.from_payload(packet).raw == packet
+
+
+@pytest.mark.parametrize("value", [-.1, True, math.nan, math.inf])
+def test_measured_body_time_must_be_finite_and_nonnegative(value):
+    with pytest.raises(ProtocolError, match="go2_base_sim_time_s"):
+        TelemetryPayload.from_payload(dict(
+            go2_base_pos=[0, 0, .3], go2_base_timestamp_s=123., go2_base_sim_time_s=value,
+        ))
+
+
+@pytest.mark.parametrize("missing", [
+    pytest.param(("go2_base_pos",), id="missing-position"),
+    pytest.param(("go2_base_timestamp_s",), id="missing-timestamp"),
+    pytest.param(("go2_base_pos", "go2_base_timestamp_s"), id="missing-both"),
+])
+def test_measured_body_time_requires_both_pose_and_timestamp(missing):
+    packet = dict(go2_base_pos=[0, 0, .3], go2_base_timestamp_s=123., go2_base_sim_time_s=1.)
+    for field in missing:
+        del packet[field]
+    with pytest.raises(ProtocolError, match="requires its measured base pose and timestamp"):
+        TelemetryPayload.from_payload(packet)

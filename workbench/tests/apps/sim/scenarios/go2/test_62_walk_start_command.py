@@ -4,7 +4,7 @@ import pytest
 
 from elesim_sim.robot.go2.locomotion.command import Go2CommandShaper
 from elesim_sim.robot.go2.locomotion.types import Go2Command
-from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
+from workbench.tests.apps.sim.scenarios.go2.torque_support import controller
 
 
 def ready_controller(command, backend='jax_mppi'):
@@ -69,4 +69,5 @@ def test_cpu_retains_its_existing_ready_command_and_quintic_ramp():
     c._step()
     actual, scale = observed[-1]
     assert actual.vx == pytest.approx(.8)
-    assert 0. < scale < 1.
+    # First 10 ms of the 150 ms quintic ramp.
+    assert scale == pytest.approx(0.002674567901234568)

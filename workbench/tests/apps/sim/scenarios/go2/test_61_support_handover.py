@@ -62,24 +62,6 @@ def test_next_liftoff_waits_until_remaining_pair_is_fully_loaded(incoming_load):
     assert not np.any(gait._swinging)
 
 
-def test_incoming_load_ramp_overlaps_nominal_dwell_with_existing_loaded_support():
-    gait = gait_at(5.01)
-    gait.load[[0, 3]] = .5
-    gait.blocked = True
-    advance(gait, np.full(4, 50.), np.full(4, .023))
-    assert gait.time == pytest.approx(5.02)
-    assert gait.blocked
-    assert not np.any(gait._swinging)
-
-
-def test_overlap_does_not_advance_without_any_fully_loaded_diagonal():
-    gait = gait_at(5.01)
-    gait.load[:] = .5
-    gait.blocked = True
-    advance(gait, np.full(4, 50.), np.full(4, .023))
-    assert gait.time == pytest.approx(5.01)
-
-
 def test_new_airborne_evidence_blocks_liftoff_even_if_previous_load_was_full():
     gait = gait_at(.72)
     heights = np.full(4, .023)
@@ -111,6 +93,36 @@ def test_new_liftoff_requires_present_ground_force_from_both_remaining_feet(
     assert np.any(gait._swinging)
 
 
+@pytest.mark.parametrize('time,weak', [(5.04, 0), (.72, 1)])
+def test_isolated_wq_recontact_does_not_authorize_liftoff(time, weak):
+    gait = gait_at(time)
+    # Mirror the W+Q resumption at 90.99 s. The ramp remained full even
+    # though FL carried no load on six of the previous eight samples.
+    for force in [0., 0., 0., 10.53, 0., 0., 0., 9.5]:
+        normal = np.full(4, 50.)
+        normal[weak] = force
+        gait.update(normal, dt=.01, gait_hz=2.2, duty=.6, horizon_dt=.02,
+                    horizon=12, settling=False, foot_heights=np.full(4, .023),
+                    support_handover=True, liftoff_ready=force == 9.5)
+    assert gait.load[weak] == 1.
+    assert gait.time == pytest.approx(time)
+    assert not gait._swinging.any()
+    for _ in range(4):
+        advance(gait, np.full(4, 50.), np.full(4, .023))
+    assert gait._swinging.sum() == 2
+
+
+def test_lightly_touching_diagonal_waits_for_weight_transfer():
+    gait = gait_at(.72)
+    heights = np.full(4, .023)
+    for _ in range(8):
+        advance(gait, [85., 15., 15., 85.], heights)
+    assert not gait._swinging.any()
+    for _ in range(4):
+        advance(gait, [20., 80., 80., 20.], heights)
+    np.testing.assert_array_equal(gait._swinging, [True, False, False, True])
+
+
 def test_brief_force_gap_during_stance_does_not_freeze_an_existing_swing():
     gait = gait_at(.35)
     advance(gait, [50., 0., 50., 50.], np.full(4, .023))
@@ -127,16 +139,16 @@ def test_single_support_cannot_advance_after_losing_a_required_foot():
     assert gait.time == pytest.approx(.35)
 
 
-def test_settling_and_legacy_gate_keep_the_clock_frozen():
-    for options in [dict(settling=True), dict(handover=False)]:
-        gait = gait_at(5.01)
-        gait.blocked = True
-        advance(gait, np.full(4, 50.), np.full(4, .023), **options)
-        assert gait.time == pytest.approx(5.01)
+@pytest.mark.parametrize('options', [dict(settling=True), dict(handover=False)], ids=['settling', 'legacy'])
+def test_settling_and_legacy_gate_keep_the_clock_frozen(options):
+    gait = gait_at(5.01)
+    gait.blocked = True
+    advance(gait, np.full(4, 50.), np.full(4, .023), **options)
+    assert gait.time == pytest.approx(5.01)
 
 
 def test_departing_search_foot_starts_a_fresh_swing_reference():
-    from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
+    from workbench.tests.apps.sim.scenarios.go2.torque_support import controller
     c, state = controller()
     state.contacts[:] = 0.
     state.footholds_world[:] = [2., .2, .025]
@@ -155,7 +167,7 @@ def test_departing_search_foot_starts_a_fresh_swing_reference():
 @pytest.mark.parametrize('backend,restarted', [('jax_mppi', True), ('acados', False)])
 def test_foothold_selection_replans_only_search_to_swing_and_preserves_contact_history(backend, restarted):
     from elesim_sim.robot.go2.pympc_controller import planned_footholds
-    from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
+    from workbench.tests.apps.sim.scenarios.go2.torque_support import controller
     c, state = controller()
     c._solver.backend = backend
     c._last_contacts[:] = 0.
@@ -172,3 +184,21 @@ def test_foothold_selection_replans_only_search_to_swing_and_preserves_contact_h
     np.testing.assert_array_equal(chosen[1], latched[1])
     np.testing.assert_array_equal(chosen[2], feet[2])
     np.testing.assert_array_equal(chosen[3], latched[3])
+
+
+def test_stance_loss_brakes_until_in_flight_pair_lands_and_loads():
+    gait = gait_at(.35)
+    gait._swinging[[0, 3]] = True
+    heights = np.full(4, .023)
+    heights[1] = .04
+    advance(gait, np.full(4, 50.), heights)
+    assert gait.recovering_support and gait.posture_hold
+    heights[1] = .023
+    for _ in range(17):
+        advance(gait, np.full(4, 50.), heights)
+        assert gait.time == pytest.approx(.35)
+        assert gait.posture_hold
+    for _ in range(15):
+        advance(gait, np.full(4, 50.), heights)
+    assert not gait.recovering_support
+    assert gait.time > .35

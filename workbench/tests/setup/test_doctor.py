@@ -7,6 +7,7 @@ import sys
 import types
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -34,7 +35,7 @@ from elesim_setup.state import DdsSettings, NetworkSettings, TurnSettings
 def test_parse_tcp_endpoint_supports_ipv4_hostname_and_ipv6() -> None:
     assert parse_tcp_endpoint("tcp://server.example:5558").host == "server.example"
     assert parse_tcp_endpoint("tcp://[2001:db8::1]:5568").port == 5568
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid tcp endpoint"):
         parse_tcp_endpoint("udp://server:5558")
 
 
@@ -57,8 +58,9 @@ def test_tailscale_probe_is_read_only_and_returns_current_ipv4() -> None:
     assert detection.available is True
     assert detection.interface == "tailscale0"
     assert detection.addresses == ("100.64.0.10",)
-    assert calls[0][0] == ["ip", "-j", "-4", "addr", "show"]
-    assert calls[0][1]["check"] is False
+    (command, options), = calls
+    assert command == ["ip", "-j", "-4", "addr", "show"]
+    assert options["check"] is False
 
 
 def test_tailscale_probe_accepts_reconnect_suffixes_and_prefers_tailscale0() -> None:
@@ -301,8 +303,17 @@ def test_readiness_only_doctor_requires_strict_expected_peers(local_state) -> No
         NetworkDoctor(local_state(), strict_peers=True, readiness_only=True)
 
 
-def test_peer_probe_returns_as_soon_as_all_expected_peers_are_live(
+@pytest.mark.parametrize(
+    "heartbeat_boot, expected_matches",
+    [
+        pytest.param("new-boot", ("sim-default",), id="same-boot-ready-on-first-spin"),
+        pytest.param("old-boot", (), id="different-boots-never-match"),
+    ],
+)
+def test_peer_probe_matches_only_the_current_boot(
     local_state,
+    heartbeat_boot,
+    expected_matches,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class EndpointDescriptor:
@@ -367,12 +378,13 @@ def test_peer_probe_returns_as_soon_as_all_expected_peers_are_live(
 
         def dispatch_once(self, node) -> None:
             self.spin_calls += 1
-            message = SimpleNamespace(
-                peer=SimpleNamespace(endpoint_id="sim-default", boot_id="boot-sim"),
-                descriptor_revision=1,
-            )
-            node.callbacks[EndpointDescriptor](message)
-            node.callbacks[EndpointHeartbeat](message)
+            if self.spin_calls > 1:
+                return
+            for kind, boot in ((EndpointDescriptor, "new-boot"), (EndpointHeartbeat, heartbeat_boot)):
+                node.callbacks[kind](SimpleNamespace(
+                    peer=SimpleNamespace(endpoint_id="sim-default", boot_id=boot),
+                    descriptor_revision=1,
+                ))
 
     fake = FakeRclpy()
     created_executors = []
@@ -405,7 +417,7 @@ def test_peer_probe_returns_as_soon_as_all_expected_peers_are_live(
     fake.executors = SimpleNamespace(SingleThreadedExecutor=make_executor)
     result = probe_dds_peer_state(
         local_state(),
-        timeout_s=60,
+        timeout_s=0.2,
         expected_peers=("sim-default",),
         import_rclpy=lambda: fake,
     )
@@ -413,119 +425,14 @@ def test_peer_probe_returns_as_soon_as_all_expected_peers_are_live(
     assert result == DdsPeerProbe(
         descriptors=("sim-default",),
         heartbeats=("sim-default",),
-        matched=("sim-default",),
+        matched=expected_matches,
     )
-    assert fake.spin_calls == 1
+    if expected_matches:
+        assert fake.spin_calls == 1
     assert len(created_executors) == 1
     assert created_executors[0].context is fake.node_context
     assert created_executors[0].removed is True
     assert created_executors[0].closed is True
-
-
-def test_peer_probe_does_not_pair_descriptor_and_heartbeat_from_different_boots(
-    local_state,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class EndpointDescriptor:
-        pass
-
-    class EndpointHeartbeat:
-        pass
-
-    message_module = types.ModuleType("elesim_interfaces.msg")
-    message_module.EndpointDescriptor = EndpointDescriptor
-    message_module.EndpointHeartbeat = EndpointHeartbeat
-    package_module = types.ModuleType("elesim_interfaces")
-    package_module.msg = message_module
-    monkeypatch.setitem(sys.modules, "elesim_interfaces", package_module)
-    monkeypatch.setitem(sys.modules, "elesim_interfaces.msg", message_module)
-
-    qos_module = types.ModuleType("rclpy.qos")
-    qos_module.DurabilityPolicy = SimpleNamespace(
-        TRANSIENT_LOCAL="transient", VOLATILE="volatile"
-    )
-    qos_module.HistoryPolicy = SimpleNamespace(KEEP_LAST="keep-last")
-    qos_module.ReliabilityPolicy = SimpleNamespace(RELIABLE="reliable")
-    qos_module.QoSProfile = lambda **values: values
-    monkeypatch.setitem(sys.modules, "rclpy.qos", qos_module)
-
-    class Context:
-        def shutdown(self) -> None:
-            return None
-
-    class Node:
-        def __init__(self) -> None:
-            self.callbacks = {}
-
-        def create_subscription(self, message_type, _topic, callback, _qos):
-            self.callbacks[message_type] = callback
-            return message_type
-
-        def destroy_subscription(self, _subscription) -> None:
-            return None
-
-        def destroy_node(self) -> None:
-            return None
-
-    class FakeRclpy:
-        context = SimpleNamespace(Context=Context)
-
-        def __init__(self) -> None:
-            self.node = Node()
-            self.node_context = None
-            self.dispatched = False
-
-        def init(self, **_kwargs) -> None:
-            return None
-
-        def create_node(self, *_args, **kwargs):
-            self.node_context = kwargs["context"]
-            return self.node
-
-        def dispatch_once(self, node) -> None:
-            if self.dispatched:
-                return
-            self.dispatched = True
-            descriptor = SimpleNamespace(
-                peer=SimpleNamespace(endpoint_id="sim-default", boot_id="new-boot"),
-                descriptor_revision=1,
-            )
-            heartbeat = SimpleNamespace(
-                peer=SimpleNamespace(endpoint_id="sim-default", boot_id="old-boot"),
-                descriptor_revision=1,
-            )
-            node.callbacks[EndpointDescriptor](descriptor)
-            node.callbacks[EndpointHeartbeat](heartbeat)
-
-    fake = FakeRclpy()
-
-    class Executor:
-        def __init__(self, *, context) -> None:
-            self.context = context
-
-        def add_node(self, _node) -> None:
-            return None
-
-        def spin_once(self, **_kwargs) -> None:
-            fake.dispatch_once(fake.node)
-
-        def remove_node(self, _node) -> None:
-            return None
-
-        def shutdown(self) -> None:
-            return None
-
-    fake.executors = SimpleNamespace(SingleThreadedExecutor=lambda *, context: Executor(context=context))
-    result = probe_dds_peer_state(
-        local_state(),
-        timeout_s=0.2,
-        expected_peers=("sim-default",),
-        import_rclpy=lambda: fake,
-    )
-
-    assert result.descriptors == ("sim-default",)
-    assert result.heartbeats == ("sim-default",)
-    assert result.matched == ()
 
 
 def test_doctor_strict_peer_probe_fails_when_target_is_missing(
@@ -597,7 +504,6 @@ def test_doctor_dds_failure_skips_dependent_checks(
 def test_doctor_reuses_an_installed_role_enclave(
     local_state,
     tmp_path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     keystore = tmp_path / "sros2"
     keystore.mkdir()
@@ -610,11 +516,9 @@ def test_doctor_reuses_an_installed_role_enclave(
             enclave="/lab",
         ),
     )
-    monkeypatch.delenv("ROS_SECURITY_ENCLAVE_OVERRIDE", raising=False)
-
-    _prepare_dds_environment(state)
-
-    assert os.environ["ROS_SECURITY_ENCLAVE_OVERRIDE"] == "/lab/ui_main"
+    with patch.dict(os.environ, clear=True):
+        _prepare_dds_environment(state)
+        assert os.environ["ROS_SECURITY_ENCLAVE_OVERRIDE"] == "/lab/ui_main"
 
 
 def test_turn_probe_remains_independent_of_dds(

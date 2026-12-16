@@ -1,0 +1,5 @@
+RUN python3 -c 'from importlib.metadata import version; assert version("quadrants") == "1.3.3"' && \
+    site=$(python3 -c 'from importlib.metadata import distribution; print(distribution("quadrants").locate_file(""))') && \
+    patch --batch --forward --fuzz=0 -d "$site" -p0 < "$site/elesim_sim/simulation/genesis/frozen_import.patch"
+RUN --mount=type=bind,from=quadrants_builder,source=/out,target=/tmp/qd-built \
+    python3 -m elesim_sim.simulation.genesis.verify_engine "$COMPUTE_MODE" /tmp/qd-built

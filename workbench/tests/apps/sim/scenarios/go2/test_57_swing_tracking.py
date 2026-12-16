@@ -50,7 +50,7 @@ def test_reference_obeys_urdf_velocity_limits_and_retains_null_space_damping():
 
 @pytest.mark.parametrize('bad', [np.array([np.nan, 1., 1.]), np.array([0., 1., 1.])])
 def test_invalid_joint_velocity_limit_is_rejected(bad):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="positive velocity limits"):
         swing_damping_reference_torque(np.eye(3), np.zeros(3), np.zeros(3), np.zeros(3),
                                        damping=1.6, velocity_limits=bad)
 
@@ -113,7 +113,7 @@ def test_damping_is_updated_only_when_support_mode_changes_and_restored_after_sw
 
 
 def torque_controller():
-    from workbench.tests.apps.sim.scenarios.go2.test_51_pympc_adapter import (
+    from workbench.tests.apps.sim.scenarios.go2.torque_support import (
         _init_torque_controller, sample,
     )
     c = PyMpcGenesisController.__new__(PyMpcGenesisController)

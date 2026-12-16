@@ -1,5 +1,4 @@
 import multiprocessing as mp
-from dataclasses import replace
 from types import SimpleNamespace as NS
 import threading
 
@@ -14,11 +13,11 @@ from elesim_sim.vision.sim_camera.async_worker import (
 def worker():
     spec = CameraRenderSpec(urdf_path='visual.urdf', robot_pos=(0., 0., 0.),
         robot_euler_deg=(0., 0., 0.), use_gpu=False, gpu_convert=False,
-        dt=.01, gravity=(0., 0., 0.), substeps=1, floor=True)
+        dt=.01, gravity=(0., 0., 0.), substeps=1, floor=True, target_shape="jar")
     value = CameraRenderWorker(spec, {'observer': (2, 2), 'hand_eye_preview': (2, 2)},
         lambda *args: None, context=mp.get_context('spawn'))
     for state in value._processes.values():
-        state.process = NS(is_alive=lambda: False)
+        state.process = NS(is_alive=lambda state=state: not state.stop.is_set())
     value._started = True
     return value
 
@@ -31,7 +30,7 @@ def test_scene_edit_is_reliable_and_waits_for_both_current_epoch_acknowledgement
         try:
             for stream, state in value._processes.items():
                 edit = state.commands.get(timeout=2.)
-                assert isinstance(edit, _CameraSceneEdit)
+                assert edit == _CameraSceneEdit(1, 'new/scene.json', 'a'*64)
                 assert not value.submit(CameraStateSnapshot(1, 0, 0.), ('observer',))
                 seen.append((stream, edit))
                 value._receive_message({'type':'scene_rebuilt', 'epoch':0, 'ok':True}, stream_hint=stream)
@@ -45,8 +44,11 @@ def test_scene_edit_is_reliable_and_waits_for_both_current_epoch_acknowledgement
     try:
         value.rebuild_scene('new/scene.json', 'a'*64, epoch=1, timeout_s=3.)
         thread.join(2.)
-        assert not thread.is_alive() and not errors
-        assert len(seen) == 2 and value.spec.scene_revision == 'a'*64
+        assert not thread.is_alive()
+        if errors:
+            raise errors[0]
+        assert {stream for stream, _ in seen} == {'observer', 'hand_eye_preview'}
+        assert value.spec.scene_revision == 'a'*64
         with pytest.raises(ValueError, match='advance'):
             value.rebuild_scene('', '', epoch=1, timeout_s=.1)
     finally:
@@ -56,23 +58,25 @@ def test_scene_edit_is_reliable_and_waits_for_both_current_epoch_acknowledgement
 def test_failed_camera_edit_does_not_commit_spec_and_worker_can_accept_rollback():
     value = worker()
 
-    def respond():
-        for epoch in (1, 2):
-            for stream, state in value._processes.items():
-                edit = state.commands.get(timeout=2.)
-                assert edit.epoch == epoch
-                value._receive_message({'type':'scene_rebuilt', 'epoch':epoch,
-                    'ok':epoch == 2, 'error':'bad mesh'}, stream_hint=stream)
+    def prepare(epoch, manifest, revision):
+        ticket = value.begin_scene_rebuild(manifest, revision, epoch=epoch, timeout_s=3.)
+        for stream, state in value._processes.items():
+            assert state.commands.get(timeout=2.) == _CameraSceneEdit(epoch, manifest, revision)
+            failed = epoch == 1 and stream == 'hand_eye_preview'
+            value._receive_message({'type': 'scene_rebuilt', 'epoch': epoch,
+                'ok': not failed, 'error': 'bad mesh' if failed else ''}, stream_hint=stream)
+        return ticket
 
-    thread = threading.Thread(target=respond)
-    thread.start()
     try:
-        with pytest.raises(RuntimeError, match='bad mesh'):
-            value.rebuild_scene('bad/scene.json', 'a'*64, epoch=1, timeout_s=3.)
-        assert value.spec.scene_manifest == '' and not value.failure
-        value.rebuild_scene('', '', epoch=2, timeout_s=3.)
-        thread.join(2.)
-        assert not thread.is_alive()
+        original = value.spec
+        failed = prepare(1, 'bad/scene.json', 'a'*64)
+        with pytest.raises(RuntimeError, match='hand_eye_preview: bad mesh'):
+            failed.wait()
+        assert value.spec == original
+        assert not value.failure
+        prepare(2, '', '').wait()
+        assert value.spec == original
+        assert not value.failure
     finally:
         value.close()
 
@@ -86,8 +90,14 @@ def test_preparation_runs_before_wait_and_does_not_commit_or_accept_snapshots_ea
         for stream, state in value._processes.items():
             assert state.commands.get(timeout=1.).epoch == 1
             value._receive_message({'type':'scene_rebuilt', 'epoch':1, 'ok':True}, stream_hint=stream)
+            state.ready.set()
         assert value.spec.scene_manifest == ''
+        snapshot = CameraStateSnapshot(1, 0, 0.)
+        assert value._stream_ready('observer')
+        assert not value.submit(snapshot, ('observer',))
         ticket.wait()
+        assert value.submit(snapshot, ('observer',))
+        assert value.spec.target_shape == 'jar'
         assert ticket.finished and ticket.build_s > 0 and value.spec.scene_manifest == 'new/scene.json'
         with pytest.raises(ValueError, match='no longer pending'):
             ticket.wait()
@@ -158,4 +168,3 @@ def test_camera_replica_renders_the_configured_target_shape(monkeypatch,tmp_path
     else:
         assert target.kwargs['radius'] == .045
         assert target.kwargs.get('height') == (height if shape=='cylinder' else None)
-    assert replace(spec,scene_revision='a'*64).target_shape == shape

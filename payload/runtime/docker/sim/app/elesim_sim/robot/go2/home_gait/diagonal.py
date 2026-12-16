@@ -94,4 +94,7 @@ class DiagonalGait:
             gait.loaded_stand_target = goal[0, LEG_ORDER]
             gait.robot.control_dofs_position(gait.loaded_stand_target, dofs_idx_local=gait.indices)
         else:
-            gait.robot.control_dofs_force(tau[0, LEG_ORDER], dofs_idx_local=gait.indices)
+            effort = tau[0, LEG_ORDER]
+            if gait.manual_straight() and not braking:
+                effort = gait.transfer.effort(effort, s.dq[0, LEG_ORDER])
+            gait.robot.control_dofs_force(effort, dofs_idx_local=gait.indices)

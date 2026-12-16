@@ -90,7 +90,8 @@ def test_instance_service_verifier_is_read_only_and_exact(monkeypatch, tmp_path)
         ("svc-alpha-pilot", "svc-alpha-sim"),
     )
     assert result == {"svc-alpha-pilot": True, "svc-alpha-sim": False}
-    assert calls[0][0] == (
+    (command, options), = calls
+    assert command == (
         "docker",
         "compose",
         "--project-name",
@@ -102,7 +103,7 @@ def test_instance_service_verifier_is_read_only_and_exact(monkeypatch, tmp_path)
         "--format",
         "json",
     )
-    assert calls[0][1] == {"capture_output": True, "text": True, "check": False}
+    assert options == {"capture_output": True, "text": True, "check": False}
 
 
 def test_manager_security_stage_is_exactly_system_and_generation_scoped(tmp_path):
@@ -172,10 +173,10 @@ def test_instance_cli_cleans_only_requested_manager_staging_generation(
     ]
     assert main(argv) == 0
     assert not selected.exists()
-    assert foreign_generation.exists()
-    assert foreign_system.exists()
     # Cleanup is retryable when an upload failed before creating any file.
     assert main(argv) == 0
+    for preserved in (foreign_generation, foreign_system):
+        assert (preserved / "partial").read_text(encoding="utf-8") == "upload"
 
 
 def test_instance_cli_copies_dds_defaults_explicitly(tmp_path):

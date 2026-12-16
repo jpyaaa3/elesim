@@ -68,6 +68,7 @@ def test_posture_recovery_and_legacy_cpu_landing_keep_the_existing_yaw_brake(pos
     c, _, _ = turning_sample(posture=posture, backend=backend)
     sample, *_ = c._sample()
     np.testing.assert_array_equal(sample.desired_angular_velocity_body, np.zeros(3))
+    c._predict_touchdowns.assert_called()
     assert all(call.args[5] == 0. for call in c._predict_touchdowns.call_args_list)
 
 

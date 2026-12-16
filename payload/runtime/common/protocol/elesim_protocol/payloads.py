@@ -438,6 +438,11 @@ class TelemetryPayload:
             _text(status.get('reason'), name='home gait reason', maximum=512, allow_empty=True)
         if 'go2_controller_fault' in raw:
             _text(raw['go2_controller_fault'], name='go2_controller_fault', maximum=512, allow_empty=True)
+        if 'go2_base_sim_time_s' in raw:
+            if _finite(raw['go2_base_sim_time_s'], name='go2_base_sim_time_s') < 0:
+                raise ProtocolError('negative go2_base_sim_time_s')
+            if 'go2_base_timestamp_s' not in raw or 'go2_base_pos' not in raw:
+                raise ProtocolError('go2_base_sim_time_s requires its measured base pose and timestamp')
         if 'go2_locomotion_stage' in raw:
             stage = _text(raw['go2_locomotion_stage'], name='go2_locomotion_stage', maximum=16)
             if stage not in {'unknown', 'stand', 'to_ready', 'ready_hold', 'walk', 'to_stand', 'fault'}:

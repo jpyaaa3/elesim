@@ -90,13 +90,14 @@ def test_raw_publisher_uses_owned_unsigned_byte_buffers(depth_dtype,send_depth):
     frame.color_bgr[:]=np.arange(18,dtype=np.uint8).reshape(2,3,3)+128
     assert publisher.publish(frame)
     message=sent[0]
-    for actual,expected in ((message.color.data,frame.color_bgr.tobytes()),
-        (message.depth.data,frame.depth_raw.tobytes() if send_depth else b'')):
-        assert isinstance(actual,array) and actual.typecode=='B'
-        assert bytes(actual)==expected
-    frame.color_bgr[:]=0
-    frame.depth_raw[:]=0
-    assert bytes(message.color.data)!=frame.color_bgr.tobytes()
+    color = frame.color_bgr.tobytes()
+    depth = frame.depth_raw.tobytes() if send_depth else b""
+    for buffer in (message.color.data, message.depth.data):
+        assert isinstance(buffer, array) and buffer.typecode == "B"
+    frame.color_bgr.fill(0)
+    frame.depth_raw.fill(0)
+    assert bytes(message.color.data) == color
+    assert bytes(message.depth.data) == depth
 
 
 @pytest.mark.parametrize('depth_dtype',(np.uint16,np.float32))
@@ -124,30 +125,16 @@ def test_real_raw_rosidl_buffers_preserve_all_serialized_values(depth_dtype,send
     assert bytes(actual.depth.data)==(frame.depth_raw.tobytes() if send_depth else b'')
 
 
-def test_malformed_rgbd_frame_is_counted_as_a_drop() -> None:
-    publisher = _publisher_with(lambda _message: None)
-    malformed = _frame()
-    malformed = RgbdFrame(
-        color_bgr=malformed.color_bgr[:, :, 0],
-        depth_raw=malformed.depth_raw,
-        depth_scale=malformed.depth_scale,
-        intrinsics=malformed.intrinsics,
-    )
-
-    assert publisher.publish(malformed) is False
-    assert publisher.dropped == 1
-    assert "shape HxWx3" in publisher.last_drop_reason
-
-
 @pytest.mark.parametrize(
     ("changes", "reason"),
     (
+        ({"color_bgr": np.zeros((2, 3), dtype=np.uint8)}, "shape HxWx3"),
         ({"seq": -1}, "sequence must fit uint64"),
         ({"arm_q": (1.0, 2.0, 3.0)}, "arm_q must contain 4"),
         ({"camera_world_origin": (1.0, 2.0)}, "camera_world_origin must contain 3"),
     ),
 )
-def test_rosidl_fixed_field_violations_are_malformed_frame_drops(
+def test_malformed_frames_are_dropped_before_dds_publish(
     changes: dict[str, object], reason: str
 ) -> None:
     publisher = _publisher_with(lambda _message: None)

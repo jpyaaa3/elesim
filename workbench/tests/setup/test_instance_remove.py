@@ -18,7 +18,7 @@ def test_inspect_missing_container_requires_requested_name(monkeypatch) -> None:
     response = SimpleNamespace(returncode=1, stdout="\n", stderr="Error response from daemon: No such container: alpha\n")
     monkeypatch.setattr(removal.subprocess, "run", lambda *args, **kwargs: response)
     assert removal._inspect("default", "alpha") is None
-    with pytest.raises(removal.InstanceRemovalError):
+    with pytest.raises(removal.InstanceRemovalError, match="inspection failed.*alpha"):
         removal._inspect("default", "beta")
 
 
@@ -38,7 +38,20 @@ def _manifest(prefix: Path, names: list[str], *, labels: dict[str, object] | Non
     (prefix / "install-ownership.json").write_text(json.dumps(payload), encoding="utf-8")
 
 
-def test_host_bridge_removes_only_exact_owned_target(monkeypatch, tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "foreign_label",
+    [
+        pytest.param(None, id="exact-owner"),
+        "io.elesim.install_uuid",
+        "com.docker.compose.project",
+        "com.docker.compose.service",
+        "io.elesim.system_id",
+        "io.elesim.endpoint_id",
+        "io.elesim.role",
+        "com.docker.compose.project.config_files",
+    ],
+)
+def test_host_bridge_removes_only_exact_owned_target(monkeypatch, tmp_path: Path, foreign_label) -> None:
     system = "alpha"
     service = service_key(system, "alpha-pilot")
     name = container_name(INSTALL, service)
@@ -59,6 +72,8 @@ def test_host_bridge_removes_only_exact_owned_target(monkeypatch, tmp_path: Path
             }
         },
     }
+    if foreign_label:
+        inspected["Config"]["Labels"][foreign_label] = "foreign"
     calls: list[tuple[str, ...]] = []
     present = True
 
@@ -72,11 +87,12 @@ def test_host_bridge_removes_only_exact_owned_target(monkeypatch, tmp_path: Path
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 
     def fake_inspect(context: str, target: str):
+        assert (context, target) == ("default", name)
         return inspected if present else None
 
     monkeypatch.setattr(removal, "_run", fake_run)
     monkeypatch.setattr(removal, "_inspect", fake_inspect)
-    removal._verify_and_remove_containers(
+    request = dict(
         prefix=tmp_path,
         system=system,
         install_uuid=INSTALL,
@@ -86,38 +102,14 @@ def test_host_bridge_removes_only_exact_owned_target(monkeypatch, tmp_path: Path
         compose=aggregate,
         target=({"service": service, "role": "pilot", "endpoint_id": "alpha-pilot"},),
     )
-    assert any(command[-2:] == ("-f", name) for command in calls)
-    assert all("--all" not in command and "down" not in command for command in calls)
-
-
-def test_host_bridge_rejects_foreign_exact_name_before_mutation(monkeypatch, tmp_path: Path) -> None:
-    system = "alpha"
-    service = service_key(system, "alpha-pilot")
-    name = container_name(INSTALL, service)
-    aggregate = tmp_path / "compose.instances.yaml"
-    aggregate.write_text("services: {}\n", encoding="utf-8")
-    _manifest(tmp_path, [name])
-    foreign = {
-        "Name": f"/{name}",
-        "Config": {"Labels": {"io.elesim.install_uuid": "foreign"}},
-    }
-    monkeypatch.setattr(
-        removal,
-        "_run",
-        lambda command: SimpleNamespace(returncode=0, stdout="engine\n", stderr=""),
-    )
-    monkeypatch.setattr(removal, "_inspect", lambda context, target: foreign)
-    with pytest.raises(removal.InstanceRemovalError, match="foreign"):
-        removal._verify_and_remove_containers(
-            prefix=tmp_path,
-            system=system,
-            install_uuid=INSTALL,
-            project=project_name(INSTALL),
-            context="default",
-            engine="engine",
-            compose=aggregate,
-            target=({"service": service, "role": "pilot", "endpoint_id": "alpha-pilot"},),
-        )
+    expected = [("docker", "--context", "default", "info", "--format", "{{.ID}}")]
+    if foreign_label:
+        with pytest.raises(removal.InstanceRemovalError, match="foreign"):
+            removal._verify_and_remove_containers(**request)
+    else:
+        removal._verify_and_remove_containers(**request)
+        expected.append(("docker", "--context", "default", "container", "rm", "-f", name))
+    assert calls == expected, f"Ownership mismatch: {foreign_label}, Docker calls: {calls}"
 
 
 def test_managed_turn_adds_only_target_system_coturn(tmp_path: Path) -> None:
@@ -156,7 +148,7 @@ def test_runtime_rejects_arbitrary_or_unsafe_host_lease(tmp_path: Path) -> None:
     runtime.lock_root = lock_root
     runtime.install_uuid = INSTALL
     token = "a" * 64
-    with pytest.raises(PermissionError):
+    with pytest.raises(PermissionError, match="lease is unavailable"):
         runtime._validate_host_lease("alpha", token)
     lease = lock_root / "alpha.lease"
     lease.write_text(

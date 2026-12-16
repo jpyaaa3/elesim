@@ -1,0 +1,57 @@
+--- genesis/constants.py
++++ genesis/constants.py
+@@ -55,6 +55,7 @@
+     POSITION = 0
+     VELOCITY = 1
+     FORCE = 2
++    PRESCRIBED = 3
+ 
+ 
+ ######### User accessible constants do not capitalize #########
+--- genesis/engine/solvers/rigid/abd/forward_dynamics.py
++++ genesis/engine/solvers/rigid/abd/forward_dynamics.py
+@@ -2239,10 +2239,17 @@
+                     for j_ in range(q_end - q_start):
+                         j = q_start + j_
+                         if j < q_end:
+-                            rigid_info.qpos_next[j, i_b] = (
+-                                rigid_info.qpos[j, i_b]
+-                                + dyn_state.dofs.vel_next[dof_start + j_, i_b] * rigid_info.substep_dt[None]
+-                            )
++                            i_d = dof_start + j_
++                            if dyn_state.dofs.ctrl_mode[i_d, i_b] == gs.CTRL_MODE.PRESCRIBED:
++                                # Project only the prescribed scalar joint after the contact solve,
++                                # before the ordinary link and collision geometry refresh.
++                                rigid_info.qpos_next[j, i_b] = dyn_state.dofs.ctrl_pos[i_d, i_b]
++                                dyn_state.dofs.vel_next[i_d, i_b] = 0.0
++                            else:
++                                rigid_info.qpos_next[j, i_b] = (
++                                    rigid_info.qpos[j, i_b]
++                                    + dyn_state.dofs.vel_next[i_d, i_b] * rigid_info.substep_dt[None]
++                                )
+ 
+     # Recover the true next velocity of the midpoint-integrated free bodies, whose vel_next held the midpoint
+     # velocity for the position update above.
+--- genesis/engine/entities/rigid_entity/rigid_entity.py
++++ genesis/engine/entities/rigid_entity/rigid_entity.py
+@@ -2654,6 +2654,20 @@
+         dofs_idx = self._get_global_idx(dofs_idx_local, self.n_dofs, self._dof_start, unsafe=True)
+         self._solver.set_dofs_limit(lower, upper, dofs_idx, envs_idx)
+ 
++    @property
++    def supports_stationary_dofs(self):
++        return gs.use_zerocopy and self._solver.n_envs == 0 and not self._solver._requires_grad
++
++    @gs.assert_built
++    def prescribe_stationary_dofs(self, position, dofs_idx_local):
++        """Hold EleSim's scalar arm joints in a single forward-simulation environment."""
++        if not gs.use_zerocopy or self._solver.n_envs != 0 or self._solver._requires_grad:
++            raise ValueError("prescribed joints require a single zero-copy forward scene")
++        self.control_dofs_position(position, dofs_idx_local=dofs_idx_local)
++        indices = self._get_global_idx(dofs_idx_local, self.n_dofs, self._dof_start, unsafe=True)
++        modes = qd_to_torch(self._solver.dyn_state.dofs.ctrl_mode, transpose=True, copy=False)
++        modes[0, indices] = gs.CTRL_MODE.PRESCRIBED
++
+     @gs.assert_built
+     def set_dofs_stiffness(self, stiffness, dofs_idx_local=None, envs_idx=None):
+         dofs_idx = self._get_global_idx(dofs_idx_local, self.n_dofs, self._dof_start, unsafe=True)

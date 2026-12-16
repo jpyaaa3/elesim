@@ -242,33 +242,8 @@ def test_jetson_round_trips_independent_units_and_distinct_lifecycles() -> None:
     assert restored.roles == ("pilot", "ui", "robot")
 
 
-def test_robot_unit_cannot_share_the_host_installation_path_with_runtime() -> None:
-    host = ManagedHost(
-        host_id="jetson",
-        local=False,
-        dds=DdsEndpoint("100.64.0.31", "tailscale0"),
-        ssh=_ssh("jetson.example"),
-        jetson=True,
-        units=(
-            DeploymentUnit(
-                "runtime",
-                (RoleAssignment("pilot", "pilot-main"),),
-                install_root="/opt/elesim",
-            ),
-            DeploymentUnit(
-                "robot-native",
-                (RoleAssignment("robot", "robot-main"),),
-                install_mode="native",
-                install_root="/opt/elesim",
-                lifecycle="systemd",
-            ),
-        ),
-    )
-    with pytest.raises(ValueError, match="independent install_root/bin_dir"):
-        host.validate()
-
-
-def test_mixed_units_cannot_share_the_host_command_path() -> None:
+@pytest.mark.parametrize("shared", ["install_root", "bin_dir"])
+def test_mixed_units_require_independent_paths(shared) -> None:
     host = ManagedHost(
         host_id="jetson",
         local=False,
@@ -280,14 +255,14 @@ def test_mixed_units_cannot_share_the_host_command_path() -> None:
                 "runtime",
                 (RoleAssignment("pilot", "pilot-main"),),
                 install_root="/opt/elesim-runtime",
-                bin_dir="/opt/shared/bin",
+                bin_dir="/opt/runtime/bin",
             ),
             DeploymentUnit(
                 "robot-native",
                 (RoleAssignment("robot", "robot-main"),),
                 install_mode="native",
-                install_root="/opt/elesim-robot",
-                bin_dir="/opt/shared/bin",
+                install_root="/opt/elesim-runtime" if shared == "install_root" else "/opt/elesim-robot",
+                bin_dir="/opt/runtime/bin" if shared == "bin_dir" else "/opt/robot/bin",
                 lifecycle="systemd",
             ),
         ),
@@ -430,14 +405,14 @@ def test_tailscale_ssh_endpoint_is_keyless_and_defaults_old_files_to_openssh() -
 
 
 @pytest.mark.parametrize(
-    "changes",
+    "changes,reason",
     [
-        {"port": 2222},
-        {"identity_file": "~/.ssh/id_ed25519"},
-        {"auth_mode": "unknown"},
+        ({"port": 2222}, "Tailscale SSH uses port 22"),
+        ({"identity_file": "~/.ssh/id_ed25519"}, "must not use a private key"),
+        ({"auth_mode": "unknown"}, "unsupported SSH auth_mode"),
     ],
 )
-def test_tailscale_ssh_rejects_non_keyless_or_nonstandard_settings(changes) -> None:
+def test_tailscale_ssh_rejects_non_keyless_or_nonstandard_settings(changes, reason) -> None:
     values = {
         "host": "100.64.0.20",
         "port": 22,
@@ -448,7 +423,7 @@ def test_tailscale_ssh_rejects_non_keyless_or_nonstandard_settings(changes) -> N
     }
     values.update(changes)
 
-    with pytest.raises(ValueError, match="Tailscale|auth_mode"):
+    with pytest.raises(ValueError, match=reason):
         SshEndpoint.from_dict(values)
 
 
@@ -696,17 +671,19 @@ def test_native_robot_unit_rejects_container_release_binding() -> None:
         unit.validate(jetson=True)
 
 
-def test_mode_free_topology_still_rejects_jetson_container_units() -> None:
+def test_mode_free_jetson_topology_still_requires_robot() -> None:
     raw = _partial_topology().to_dict()
     raw["hosts"][0].update(
         {"jetson": True}
     )
-    with pytest.raises(ValueError, match="Jetson|container/Compose"):
+    with pytest.raises(ValueError, match="mandatory native Robot"):
         ConnectionTopology.from_dict(raw)
 
 
-def test_changing_dds_address_does_not_change_ssh_destination_in_v5() -> None:
+@pytest.mark.parametrize("schema", [5, 6])
+def test_changing_dds_address_does_not_change_ssh_destination(schema) -> None:
     raw = _topology().to_dict()
+    raw["schema_version"] = schema
     raw["hosts"][1]["dds"]["address"] = "runtime-sidecar.example"
 
     restored = ConnectionTopology.from_dict(raw)

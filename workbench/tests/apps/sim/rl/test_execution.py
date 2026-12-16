@@ -34,10 +34,14 @@ def test_trajectory_roundtrip_refuses_overwrite(tmp_path):
         trace.save(path)
 
 
-@pytest.mark.parametrize('times,commands', [([0, 0], [[0], [1]]), ([1, 2], [[0], [1]]),
-                                           ([0, 1], [[0], [np.nan]]), ([0, 1], [[0, 1], [1, 2]])])
-def test_invalid_trajectory(times, commands):
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize('times,commands,reason', [
+    pytest.param([0, 0], [[0], [1]], 'strictly increase', id='duplicate-time'),
+    pytest.param([1, 2], [[0], [1]], 'start at zero', id='invalid-start'),
+    pytest.param([0, 1], [[0], [np.nan]], 'Nonfinite', id='nan-command'),
+    pytest.param([0, 1], [[0, 1], [1, 2]], 'one command per named channel', id='channel-count'),
+])
+def test_invalid_trajectory(times, commands, reason):
+    with pytest.raises(ValueError, match=reason):
         Trajectory(times, commands, ('joint',)).validate()
 
 
@@ -60,7 +64,7 @@ def test_replay_uses_command_time_not_policy_and_includes_endpoint():
     result = replay(Trajectory([0, .2], [[0], [2]], ('q',)), target, dt=.1)
     assert result['evaluation']['success']
     assert [s['state']['q'] for s in result['samples']] == [0, 1, 2]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="integer number of physics ticks"):
         replay(Trajectory([0, .25], [[0], [2]], ('q',)), target, dt=.1)
 
 
@@ -77,7 +81,8 @@ def test_runtime_rl_does_not_import_external_tasks():
 
 @pytest.mark.parametrize('kwargs', [dict(dt=0), dict(substeps=0), dict(dt=float('nan')), dict(max_contacts=0), dict(max_contacts=1.5)])
 def test_invalid_physics(kwargs):
-    with pytest.raises(ValueError):
+    reason = "max_contacts" if "max_contacts" in kwargs else "Invalid physics configuration"
+    with pytest.raises(ValueError, match=reason):
         PhysicsConfig(**kwargs)
 
 

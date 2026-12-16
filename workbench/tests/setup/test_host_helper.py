@@ -210,84 +210,36 @@ def test_host_helper_bounds_runtime_launch_options() -> None:
         )
 
 
-@pytest.mark.parametrize(
-    "argv",
-    (
-        ("docker", "run", "--privileged", "alpine"),
-        (
-            "docker",
-            "compose",
-            "-p",
-            "other",
-            "-f",
-            "/opt/elesim/containers/compose.yaml",
-            "stop",
-            "pilot",
-        ),
-        (
-            "docker",
-            "compose",
-            "-p",
-            "elesim-runtime",
-            "-f",
-            "/tmp/compose.yaml",
-            "build",
-            "pilot",
-        ),
-        (
-            "docker",
-            "compose",
-            "-p",
-            "elesim-runtime",
-            "-f",
-            "/opt/elesim/containers/compose.yaml",
-            "build",
-            "manager",
-        ),
-        (
-            "docker",
-            "compose",
-            "-p",
-            "elesim-runtime",
-            "-f",
-            "/opt/elesim/containers/compose.yaml",
-            "down",
-        ),
-        (
-            "docker",
-            "compose",
-            "--progress",
-            "plain",
-            "-p",
-            "elesim-runtime",
-            "-f",
-            "/opt/elesim/containers/compose.yaml",
-            "start",
-            "pilot",
-        ),
-        (
-            "docker",
-            "compose",
-            "-p",
-            "elesim-runtime",
-            "-f",
-            "/opt/elesim/containers/compose.yaml",
-            "up",
-            "-d",
-            "--no-build",
-            "coturn",
-        ),
-    ),
-)
-def test_host_helper_rejects_daemon_escape_shapes(argv: tuple[str, ...]) -> None:
+def test_host_helper_rejects_direct_docker_access() -> None:
     compose, bin_dir = _paths()
-    with pytest.raises(HostHelperError):
-        _validate_command(
-            argv,
-            compose=compose,
-            bin_dir=bin_dir,
-            project="elesim-runtime",
-        )
+    for argv in (
+        ("docker", "run", "--privileged", "alpine"),
+        ("docker", "compose", "-p", "elesim-runtime", "-f", str(compose), "stop", "pilot"),
+    ):
+        with pytest.raises(HostHelperError, match="escapes the managed Compose project"):
+            _validate_command(argv, compose=compose, bin_dir=bin_dir, project="elesim-runtime")
+
+
+@pytest.mark.parametrize(
+    "project, path, options, action, reason",
+    [
+        ("other", None, (), ("stop", "pilot"), "escapes the managed Compose project"),
+        ("elesim-runtime", "/tmp/compose.yaml", (), ("build", "pilot"), "escapes the managed Compose project"),
+        ("elesim-runtime", None, (), ("build", "manager"), "role selection"),
+        ("elesim-runtime", None, (), ("down",), "not an allowed EleSim lifecycle action"),
+        ("elesim-runtime", None, ("--progress", "plain"), ("start", "pilot"), "allowed only for builds"),
+        ("elesim-runtime", None, (), ("up", "-d", "--no-build", "coturn"), "Coturn may only accompany"),
+    ],
+    ids=["project", "compose-file", "manager-build", "down", "progress-on-start", "coturn-alone"],
+)
+def test_host_helper_rejects_daemon_escape_shapes(project, path, options, action, reason) -> None:
+    compose, bin_dir = _paths()
+    args = (*options, "-p", project, "-f", path or str(compose), *action)
+    boundary = dict(compose=compose, bin_dir=bin_dir, project="elesim-runtime")
+    with pytest.raises(HostHelperError, match="escapes the managed Compose project"):
+        _validate_command(("docker", "compose", *args), **boundary)
+    with pytest.raises(HostHelperError, match=reason):
+        _validate_command((_compose_wrapper(bin_dir), *args), **boundary)
 
 
 def test_host_helper_limits_network_cli_to_installed_wrapper() -> None:
@@ -768,7 +720,7 @@ def test_host_helper_terminates_command_when_stream_client_disconnects(
             ).encode("utf-8")
             + b"\n"
         )
-        frame = json.loads(connection.recv(4096).decode("utf-8"))
+        frame = json.loads(_recv_line(connection))
         assert base64.b64decode(frame["data"]) == b"#1 long build\n"
         connection.close()
         deadline = time.monotonic() + 2
@@ -802,7 +754,7 @@ def test_host_proxy_releases_small_stdin_packet_before_eof() -> None:
     try:
         right.settimeout(1)
         os.write(write_fd, b"kex")
-        assert right.recv(3) == b"kex"
+        assert _recv_exact(right, 3) == b"kex"
     finally:
         os.close(write_fd)
         worker.join(timeout=1)
@@ -814,14 +766,16 @@ def test_host_proxy_releases_small_stdin_packet_before_eof() -> None:
 def _recv_line(connection: socket.socket) -> bytes:
     result = bytearray()
     while not result.endswith(b"\n"):
-        result.extend(connection.recv(1))
+        result.extend(_recv_exact(connection, 1))
     return bytes(result)
 
 
 def _recv_exact(connection: socket.socket, size: int) -> bytes:
     result = bytearray()
     while len(result) < size:
-        result.extend(connection.recv(size - len(result)))
+        chunk = connection.recv(size - len(result))
+        assert chunk, f"host helper closed after {len(result)} of {size} bytes"
+        result.extend(chunk)
     return bytes(result)
 
 
@@ -925,32 +879,39 @@ def test_host_helper_scoped_manager_cannot_use_install_compose_lifecycle() -> No
         )
 
 
-def test_operator_down_is_scoped_to_manager_system() -> None:
+@pytest.mark.parametrize(
+    "arguments, rejection",
+    [
+        (("down", "test"), None),
+        (("down", "other"), "system does not match"),
+        (("down", "../test"), "system does not match"),
+        (("down", "test", "--purge"), "accepts only down"),
+        (("up", "test"), "accepts only down"),
+    ],
+)
+def test_operator_down_is_scoped_to_manager_system(arguments, rejection) -> None:
     compose, bin_dir = _paths()
     options = dict(compose=compose, bin_dir=bin_dir,
                    project="elesim-test", instance_system="test")
-    _validate_command((str(bin_dir / "elesim"), "down", "test"), **options)
-    for arguments in (("down", "other"), ("down", "../test"),
-                      ("down", "test", "--purge"), ("up", "test")):
-        with pytest.raises(HostHelperError):
-            _validate_command((str(bin_dir / "elesim"), *arguments), **options)
+    command = (str(bin_dir / "elesim"), *arguments)
+    if rejection is None:
+        _validate_command(command, **options)
+    else:
+        with pytest.raises(HostHelperError, match=rejection):
+            _validate_command(command, **options)
 
 
 def test_quiet_compose_progress_is_allowed_only_for_validated_stop() -> None:
     compose, bin_dir = _paths()
     options = dict(compose=compose, bin_dir=bin_dir, project="elesim-test")
-    prefix = (str(bin_dir / "elesim-compose"), "-f", str(compose))
-    _validate_command(
-        (*prefix, "--progress", "quiet", "stop", "sim"), **options
-    )
-    for suffix in (
-        ("--progress", "quiet", "up", "sim"),
-        ("--progress", "quiet", "stop", "foreign"),
-    ):
-        with pytest.raises(HostHelperError):
-            _validate_command((*prefix, *suffix), **options)
+    prefix = (str(bin_dir / "elesim-compose"), "-f", str(compose), "--progress", "quiet")
+    _validate_command((*prefix, "stop", "sim"), **options)
+    with pytest.raises(HostHelperError, match="allowed only for stop"):
+        _validate_command((*prefix, "up", "sim"), **options)
+    with pytest.raises(HostHelperError, match="role selection"):
+        _validate_command((*prefix, "stop", "foreign"), **options)
     with pytest.raises(HostHelperError, match="exact elesim-instance"):
         _validate_command(
-            (*prefix, "--progress", "quiet", "stop", "sim"),
+            (*prefix, "stop", "sim"),
             **{**options, "instance_system": "test"},
         )

@@ -743,6 +743,10 @@ class ConnectionDeploymentRunner:
                                 "restart an already-running runtime. Use elesim-up on each host, "
                                 "or run elesim-down first and then retry."
                             )
+                        if scoped_install and statuses[host.host_id].get("state") not in {"stopped", "inactive"}:
+                            raise RuntimeError(
+                                f"cannot confirm all roles on {host.host_id} are stopped before starting"
+                            )
                 if action == "stop":
                     log("Stopping runtimes for active roles.")
                     stop_errors: list[tuple[str, str, BaseException]] = []
@@ -1937,8 +1941,17 @@ class ConnectionDeploymentRunner:
                 )
 
         if starting:
+            generation = self._authority_generation(authority) if authority is not None else ""
+            if plans and (authority is None or generation) and not any(host.robot_units for host in topology.hosts) and all(
+                previous is not None and previous == replace(instance, security_generation=generation or "")
+                for _host, _unit, instance, _release, previous, _previous_release in plans
+            ):
+                # Reuse performs no registration writes. The fresh status
+                # check after preflight still gates every host before launch.
+                log("Registered instance settings unchanged; reusing all registrations.")
+                return topology
             # Reject any already-running participant before registration can
-            # replace another host, or before the first runtime is launched.
+            # replace another host.
             registered_hosts = {
                 host.host_id for host, _unit, _instance, _release, previous, _prior_release in plans
                 if previous is not None
@@ -1948,13 +1961,6 @@ class ConnectionDeploymentRunner:
                 "registration stop check", log, check_stopped,
             )
             checked_hosts = registered_hosts
-            generation = self._authority_generation(authority) if authority is not None else ""
-            if plans and (authority is None or generation) and not any(host.robot_units for host in topology.hosts) and all(
-                previous is not None and previous == replace(instance, security_generation=generation or "")
-                for _host, _unit, instance, _release, previous, _previous_release in plans
-            ):
-                log("Registered instance settings unchanged; reusing all registrations.")
-                return topology
         native_records = self._plan_native_units(topology, operations, action)
         if native_records:
             journal["schema_version"] = _SCOPED_NATIVE_JOURNAL_SCHEMA

@@ -4,30 +4,29 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from elesim_sim.robot.go2.pympc_solver import PyMpcForceSolver, support_load_horizon
+from elesim_sim.robot.go2.pympc_solver import PyMpcForceSolver
+from elesim_sim.robot.go2.locomotion.types import ALL_LEGS
 from workbench.tests.apps.sim.scenarios.go2.test_53_pympc_gpu import RecordingBackend, standing
-from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
-
-
-class ReferenceBackend(RecordingBackend):
-    def compute_control(self, state, reference, contacts, **parameters):
-        self.reference = reference
-        return super().compute_control(state, reference, contacts, **parameters)
+from workbench.tests.apps.sim.scenarios.go2.torque_support import controller
 
 
 def test_prediction_combines_independent_contact_and_actuator_ramps():
     scales = np.linspace(.35, 1., 12)
     state = replace(standing(), support_loads=np.array([.5, 1., 1., 0.]), actuation_scales=scales)
-    fake = ReferenceBackend()
+    fake = RecordingBackend()
     PyMpcForceSolver(backend='jax_mppi', solver_factory=lambda: fake).solve(state)
-    expected = support_load_horizon(state.contacts, state.support_loads, .02)*scales[:, None]
+    # 20 ms per stage and 60 ms to reach full contact.
+    loads = np.ones((12, 4))
+    loads[:2, 0] = [.5, 5/6]
+    loads[:3, 3] = [0., 1/3, 2/3]
+    expected = loads*scales[:, None]
     np.testing.assert_allclose(fake.reference['support_loads'], expected)
 
 
 @pytest.mark.parametrize('scales', [np.ones(11), np.full(12, np.nan),
                                     np.full(12, -.1), np.full(12, 1.1)])
 def test_bad_actuation_scale_is_rejected_before_dispatch(scales):
-    fake = ReferenceBackend()
+    fake = RecordingBackend()
     with pytest.raises(ValueError, match='actuation_scales'):
         PyMpcForceSolver(backend='jax_mppi', solver_factory=lambda: fake).solve(
             replace(standing(), actuation_scales=scales))
@@ -35,7 +34,7 @@ def test_bad_actuation_scale_is_rejected_before_dispatch(scales):
 
 
 def test_cpu_does_not_receive_the_gpu_startup_force_model():
-    fake = ReferenceBackend()
+    fake = RecordingBackend()
     PyMpcForceSolver(solver_factory=lambda: fake).solve(
         replace(standing(), actuation_scales=np.full(12, .35)))
     assert 'support_loads' not in fake.reference
@@ -101,7 +100,7 @@ def test_stance_reference_scales_only_the_active_part_of_the_motor_damping():
 
 
 def test_search_reference_keeps_passive_damping_unscaled_during_startup():
-    from workbench.tests.apps.sim.scenarios.go2.test_59_touchdown_tracking import search_controller, JACOBIAN
+    from workbench.tests.apps.sim.scenarios.go2.torque_support import search_controller, JACOBIAN
     c, state = search_controller()
     c._sim_time = .05
     c._config.torque_ramp_s = .17
@@ -125,6 +124,7 @@ def test_contact_diagnostics_report_the_actual_startup_force_multiplier(scale):
     c._forces[:] = [0., 0., 50.]
     c._record_contact_metrics(state)
     reported = c._contact_diagnostics.sample.call_args.kwargs['desired_grf_world']
+    assert set(reported) == set(ALL_LEGS)
     for force in reported.values():
         np.testing.assert_allclose(force, [0., 0., 50.*scale])
 

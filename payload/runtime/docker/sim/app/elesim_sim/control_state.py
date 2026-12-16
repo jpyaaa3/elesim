@@ -63,6 +63,7 @@ class SimulationStateSource:
         self._gait_brake_circle = None
         self._gait_sequence = 0
         self._gait_deadline = 0.0
+        self._manual_velocity = False
         self.linear_velocity_enabled = linear_velocity_enabled
         self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
         self._linear_velocity_deadline = 0.0
@@ -92,6 +93,8 @@ class SimulationStateSource:
         self._hold_evaluation = None
         self._hold_report = {}
         self._hold_sample_key = None
+        self._evaluation_clock_tick = 0
+        self._final_sample_pending = False
         self._timed_serial = 0
         self._physics_profile = {}
 
@@ -135,8 +138,10 @@ class SimulationStateSource:
                 self._cancel_timed(command)
                 self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
                 self._torque_enabled = False
-                self._go2_velocity = (0.0, 0.0, 0.0)
-                self._home_gait = None
+                if command == "estop":
+                    self._go2_velocity = (0.0, 0.0, 0.0)
+                    self._home_gait = self._gait_segment = None
+                    self._gait_brake_circle = None
             return command
         raise ValueError("unsupported_command")
 
@@ -170,7 +175,7 @@ class SimulationStateSource:
             if velocity is not None and (not self.linear_velocity_enabled or not self._torque_enabled
                                          or self._robot_mirror_active):
                 raise ValueError('linear velocity needs an active simulated position actuator')
-            if self._timed_arm is not None:
+            if self._timed_arm is not None or self._final_sample_pending:
                 raise ValueError('timed arm owns motion; cancel it first')
             if parsed.mock_hug is not None:
                 if self._mock_object_state is None:
@@ -189,15 +194,16 @@ class SimulationStateSource:
             if parsed.go2_velocity is not None:
                 self._go2_velocity = tuple(parsed.go2_velocity)
                 self._gait_brake_circle = tuple(body["home_gait_brake_circle"]) if "home_gait_brake_circle" in body else None
+                self._manual_velocity = body.get("source") == "go2_teleop"
                 previous_segment = self._gait_segment
-                self._home_gait = body.get("home_gait") if self.home_gait_enabled and self._torque_enabled else None
+                self._home_gait = body.get("home_gait") if self.home_gait_enabled else None
                 self._gait_segment = body.get("home_gait_segment")
-                if self.home_gait_enabled and self._torque_enabled and body.get("source") == "go2_teleop":
+                if self.home_gait_enabled and self._manual_velocity:
                     direction = _manual_home_gait(*self._go2_velocity)
                     if direction or (previous_segment or "").startswith("teleop-"):
                         self._home_gait = direction or "brake"
                         self._gait_segment = "teleop-" + self._home_gait
-                if (self.home_gait_enabled and self._torque_enabled and
+                if (self.home_gait_enabled and
                         body.get("source") in ("teleop-shift_left","teleop-shift_right",
                                                "teleop-shift_forward","teleop-shift_backward")
                         and self._go2_velocity == (0.,0.,0.)):
@@ -266,11 +272,12 @@ class SimulationStateSource:
 
     def _cancel_timed(self, reason, *, invalidate_completed=False):
         if self._timed_arm is not None or (
-            invalidate_completed and self._timed_report.get("state") == "completed"
+            (invalidate_completed or self._final_sample_pending) and self._timed_report.get("state") == "completed"
         ):
             self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
             self._timed_report.update(state='cancelled', reason=reason)
             self._hold_evaluation = None
+            self._final_sample_pending = False
         self._timed_arm = None
 
     def _accept_timed(self, raw):
@@ -282,7 +289,7 @@ class SimulationStateSource:
             if raw['operation'] == 'cancel':self._cancel_timed('operator_cancelled')
             elif self._timed_arm is not None:self._timed_arm['heartbeat'] = self.clock()
             return
-        if self._timed_arm is not None:raise ValueError('timed arm already active')
+        if self._timed_arm is not None or self._final_sample_pending:raise ValueError('timed arm already active')
         if self._physics_profile.get('arm_control_mode') not in {'position', 'ideal'} or self._robot_mirror_active:
             raise ValueError('timed arm requires an ideal or position actuator without Robot mirroring')
         if not self._torque_enabled or self._claw_closed or any(abs(v)>1e-6 for v in self._go2_velocity):
@@ -304,6 +311,9 @@ class SimulationStateSource:
         self._hold_evaluation = None
         self._hold_report = {}
         self._hold_sample_key = None
+        self._evaluated_timed_report = None
+        self._final_sample_pending = False
+        self._evaluation_clock_tick = 0
         self._timed_arm=dict(raw,started=None,heartbeat=self.clock(),commands=q)
         self._timed_report=dict(id=raw['id'],state='pending',tick=0,duration_s=(len(q)-1)*raw['dt_s'])
 
@@ -326,6 +336,7 @@ class SimulationStateSource:
                 task['started']=sim_time_s
             elapsed=sim_time_s-task['started']
             index=int(round(elapsed/task['dt_s']))
+            self._evaluation_clock_tick = index
             if index<self._timed_report['tick']:
                 self._cancel_timed('simulation_clock_reset');self._q=measured_q;return
             if task['operation']=='start_home':
@@ -376,6 +387,7 @@ class SimulationStateSource:
                           f"axis_blocks={list(map(int, task.get('axis_blocks',(0,0,0,0))))}",
                           flush=True)
                     self._timed_report['state']='completed';self._timed_arm=None
+                    self._final_sample_pending = True
                 return
             if index>self._timed_report['tick']+1:
                 self._cancel_timed('simulation_clock_jump');self._q=measured_q;return
@@ -393,6 +405,7 @@ class SimulationStateSource:
             self._q=SimQ(*task['commands'][index]);self._timed_report.update(state='executing',tick=index)
             if index==len(task['commands'])-1:
                 self._timed_report['state']='completed';self._timed_arm=None
+                self._final_sample_pending = True
 
     def finish_hug_servo(self):
         with self._lock:
@@ -408,20 +421,21 @@ class SimulationStateSource:
         with self._lock:
             if self._timed_report.get('state') not in {'executing', 'completed'}:
                 return False
-            key = self._timed_serial, self._timed_report['tick']
+            key = self._timed_serial, self._evaluation_clock_tick
             if not object_present:
                 # A cylinder added later cannot provide evidence for an earlier tick.
                 self._hold_sample_key = key
+                self._final_sample_pending = False
                 return False
             return key != self._hold_sample_key
 
-    def sample_manipulation_evaluation(self, robot, obj, actual, dt, measured_joints=None):
+    def sample_manipulation_evaluation(self, robot, obj, actual, dt, measured_joints=None, *, mover=None):
         """Physics-only evidence; exposes no object pose to the controller."""
         with self._lock:
             report = dict(self._timed_report)
             command = [self._q.linear_m,self._q.roll_rad,self._q.theta1_rad,self._q.theta2_rad]
             if report.get('state') not in {'executing','completed'} or obj is None:return
-            key=(self._timed_serial,report['tick'])
+            key=(self._timed_serial,self._evaluation_clock_tick)
             if key==self._hold_sample_key:return
             self._hold_sample_key=key
             from .simulation.hold_evaluation import HoldEvaluation
@@ -432,29 +446,65 @@ class SimulationStateSource:
             home = self._home_evaluation
             # Contact forces are sampled before the ideal joints are restored.
             # A stop holds the pose that will be present at the step boundary.
-            stop_pose = self._q if (self._physics_profile.get('arm_control_mode') == 'ideal' and not self._hug_servo_active) else SimQ(*actual)
+            ideal = self._physics_profile.get('arm_control_mode') == 'ideal' and not self._hug_servo_active
+            stop_pose = self._q
         try:
+            solved = None
+            if mover is not None:
+                positions, solved = evaluation.measure_arm(mover, obj)
+                q = mover.four_dof_q(positions)
+                actual = [q.linear_m, q.roll_rad, q.theta1_rad, q.theta2_rad]
+                measured_joints = dict(zip(mover.joint_names, positions, strict=True))
+            if not ideal:
+                stop_pose = SimQ(*actual)
             if home:
-                result = evaluation.sample_home(robot, obj, measured_joints)
+                result = evaluation.sample_home(robot, obj, measured_joints, solved)
             else:
-                result = evaluation.sample(robot, obj, actual, command, dt, measured_joints)
+                result = evaluation.sample(robot, obj, actual, command, dt, measured_joints, solved)
         except Exception as exc:
+            # A failed graph read must still stop a servo at its measured
+            # pose. Never perform the slow fallback while holding the lock.
+            if not ideal and mover is not None and actual is None:
+                try:
+                    stop_pose = mover.measured_4dof_q()
+                except Exception as read_error:
+                    exc = RuntimeError(f"{exc}; joint read failed: {read_error}")
             with self._lock:
-                if (key == (self._timed_serial, self._timed_report.get('tick'))
+                if (key == (self._timed_serial, self._evaluation_clock_tick)
                         and self._timed_report.get('state') in {'executing', 'completed'}):
                     self._hold_report=dict(id=report['id'],tick=report['tick'],success=False,error=str(exc)[:256])
                     self._cancel_timed('physical_evaluation_failed');self._q=stop_pose
             return
         result['tick']=report['tick']
         with self._lock:
-            if (key!=(self._timed_serial,self._timed_report.get('tick'))
+            if (key!=(self._timed_serial,self._evaluation_clock_tick)
                     or self._timed_report.get('state') not in {'executing','completed'}):return
+            if result.get('success') and not self._hold_report.get('success'):
+                print(f"[sim] measured hold reached at tick {report['tick']} id={report['id']}", flush=True)
             self._hold_report=result
+            self._evaluated_timed_report = report
             if self._timed_report['state'] == 'completed':
                 self._hold_evaluation = None
-            if result.get('forbidden') and self._timed_arm is not None:
+            if result.get('forbidden'):
                 self._cancel_timed('physical_contact_fault' if result.get('physical_fault') else 'forbidden_object_contact')
                 self._q=stop_pose
+            self._final_sample_pending = False
+
+    def timed_feedback(self):
+        """Publish the most recent physically evaluated tick while hug is running."""
+        with self._lock:
+            report = self._timed_report
+            evidence = self._hold_report
+            evaluated = getattr(self, '_evaluated_timed_report', None)
+            if self._final_sample_pending:
+                # The terminal contact sample is taken after scene.step().
+                # A DDS flush in between cannot authorize the next motion.
+                report = dict(report, state='executing')
+            if (report.get('state') == 'executing' and not self._home_evaluation
+                    and evaluated and evaluated.get('id') == report.get('id')
+                    and evidence.get('tick') == evaluated.get('tick')):
+                report = evaluated
+            return dict(report), dict(evidence)
 
     def manipulation_evaluation_status(self):
         with self._lock:return dict(self._hold_report)
@@ -497,18 +547,19 @@ class SimulationStateSource:
         with self._lock:
             # Key release is a single neutral command. It may finish the local
             # bounded landing while the motion lease remains valid. Revocation,
-            # torque-off and scene reset independently clear _home_gait.
+            # E-stop and scene reset independently clear _home_gait.
             teleop_stop = (self._home_gait == "brake" and self._gait_segment == "teleop-brake"
                            and self._go2_velocity == (0., 0., 0.))
-            if self._home_gait is not None and not teleop_stop and self.clock() >= self._gait_deadline:
+            # Plain MPC teleop needs the same expiry even without a Home policy.
+            if ((self._manual_velocity or self._home_gait is not None)
+                    and not teleop_stop and self.clock() >= self._gait_deadline):
                 return (0., 0., 0.), None, self._gait_sequence, None, None
             return (self._go2_velocity, self._home_gait, self._gait_sequence,
                     self._gait_segment if self._home_gait else None,
                     self._gait_brake_circle if self._home_gait else None)
 
     def go2_vel(self) -> tuple[float, float, float]:
-        with self._lock:
-            return tuple(self._go2_velocity)
+        return self.gait_motion()[0]
 
     def update_go2_mirror(
         self,

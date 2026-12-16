@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from elesim_protocol.messages import MAX_ENVELOPE_BYTES
+
 from elesim_protocol import (
     CAPABILITY_MOTION_ARM,
     EndpointDescriptor,
@@ -17,7 +19,7 @@ from elesim_protocol import (
 )
 
 
-def test_v6_envelope_round_trip() -> None:
+def test_endpoint_list_round_trip_preserves_trace_and_descriptor() -> None:
     descriptor = EndpointDescriptor(
         "robot-a",
         "robot",
@@ -89,6 +91,8 @@ def test_encoded_rgbd_descriptor_round_trips_and_is_not_implied_for_legacy() -> 
         security="none",
     )
     assert "format" not in legacy.to_dict()
+
+
 def test_endpoint_descriptor_rejects_legacy_string_streams() -> None:
     with pytest.raises(ProtocolError, match="media stream descriptor"):
         EndpointDescriptor.from_dict(
@@ -116,14 +120,26 @@ def test_protocol_v6_has_no_legacy_camera_input_message() -> None:
 def test_nonfinite_or_nonintegral_envelope_metadata_is_rejected(field: str) -> None:
     message = make_envelope("discover", "robot-a", seq=1).to_dict()
     message[field] = float("nan") if field == "timestamp" else 1.5
-    with pytest.raises(ProtocolError):
+    with pytest.raises(ProtocolError, match=field):
         loads_envelope(json.dumps(message).encode())
 
 
 def test_oversized_envelope_is_rejected_before_json_parsing() -> None:
-    message = make_envelope("discover", "robot-a", payload={"padding": "x" * 1_100_000})
+    # Invalid JSON distinguishes the size guard from a later parse error.
     with pytest.raises(ProtocolError, match="too large"):
-        loads_envelope(dumps_envelope(message))
+        loads_envelope(b"!" * (MAX_ENVELOPE_BYTES + 1))
+
+
+def test_envelope_wire_size_limit_includes_metadata() -> None:
+    message = make_envelope("discover", "robot-a", payload={"padding": "x"})
+    padding = MAX_ENVELOPE_BYTES - len(dumps_envelope(message))
+    message.payload["padding"] += "x" * padding
+    encoded = dumps_envelope(message)
+    assert len(encoded) == MAX_ENVELOPE_BYTES == 1_048_576
+    assert loads_envelope(encoded).payload == message.payload
+    message.payload["padding"] += "x"
+    with pytest.raises(ProtocolError, match="too large"):
+        dumps_envelope(message)
 
 
 @pytest.mark.parametrize("value", (float("nan"), float("inf"), float("-inf")))

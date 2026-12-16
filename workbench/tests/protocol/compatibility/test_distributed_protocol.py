@@ -11,7 +11,7 @@ from elesim_protocol import (
 )
 
 
-def test_v6_envelope_round_trip() -> None:
+def test_motion_round_trip_preserves_route_sequence_lease_and_payload() -> None:
     envelope = make_envelope(
         "motion_command",
         "pilot-a",
@@ -24,6 +24,7 @@ def test_v6_envelope_round_trip() -> None:
     assert restored.message_type == "motion_command"
     assert restored.source_id == "pilot-a"
     assert restored.target_id == "robot-a"
+    assert restored.payload == envelope.payload
     assert restored.seq == 7
     assert restored.lease_id == "lease-a"
 

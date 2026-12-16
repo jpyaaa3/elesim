@@ -85,7 +85,7 @@ def _security_result(root: Path, instance: InstanceState):
     )
 
 
-def _fake_docker(fake_bin: Path, call_log: Path) -> None:
+def _fake_docker(fake_bin: Path) -> None:
     docker = fake_bin / "docker"
     docker.write_text(
         """#!/usr/bin/env bash
@@ -223,9 +223,7 @@ def test_two_robot_free_instances_have_independent_teardown_scope(local_state, t
     config_b = state.prefix_path / "instances/lab_b/endpoints/lab_b-pilot/config"
     cache_a = state.prefix_path / "instances/lab_a/endpoints/lab_a-sim/cache"
     cache_b = state.prefix_path / "instances/lab_b/endpoints/lab_b-sim/cache"
-    logs_a = state.prefix_path / "instances/lab_a/logs"
     logs_b = state.prefix_path / "instances/lab_b/logs"
-    assert config_a != config_b and cache_a != cache_b and logs_a != logs_b
     logs_b.mkdir()
     (logs_b / "keep.log").write_text("lab_b", encoding="utf-8")
     assert str(config_a) in json.dumps(aggregate_services[service_key("lab_a", "lab_a-pilot")])
@@ -247,7 +245,7 @@ def test_two_robot_free_instances_have_independent_teardown_scope(local_state, t
     fake_bin = tmp_path / "fake-bin"
     fake_bin.mkdir()
     call_log = tmp_path / "docker.calls"
-    _fake_docker(fake_bin, call_log)
+    _fake_docker(fake_bin)
     env = {"PATH": f"{fake_bin}:{os.environ['PATH']}", "ELESIM_FAKE_DOCKER_LOG": str(call_log)}
     lock = state.prefix_path / "instances" / ".locks" / "lab_a.lock"
     wrappers = state.prefix_path / "instances" / "lab_a" / "bin"
@@ -262,7 +260,7 @@ def test_two_robot_free_instances_have_independent_teardown_scope(local_state, t
                 text=True,
                 check=False,
             )
-        assert result.returncode == 0, result.stderr
+        assert result.returncode == 0, (result.args, result.stderr)
     calls = [shlex.split(line) for line in call_log.read_text(encoding="utf-8").splitlines()]
     compose_calls = [call for call in calls if call[:1] == ["compose"]]
     assert compose_calls
@@ -282,3 +280,4 @@ def test_two_robot_free_instances_have_independent_teardown_scope(local_state, t
     remaining = yaml.safe_load(aggregate_path.read_text(encoding="utf-8"))["services"]
     assert set(remaining) == set(services["lab_b"])
     assert all((state.prefix_path / "instances/lab_b" / part).exists() for part in ("state.json", "endpoints", "logs"))
+    assert (logs_b / "keep.log").read_text(encoding="utf-8") == "lab_b"

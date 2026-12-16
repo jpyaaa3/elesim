@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from elesim_protocol.payloads import MockObjectStatePayload
+
 from elesim_sim.simulation.mock_object_state import MockObjectState, MockObjectStateError
 from elesim_sim.simulation.mock_objects import MockObjectCatalog
 
@@ -120,6 +122,19 @@ def test_observe_rejects_without_active_execution_or_with_nonfinite_q(tmp_path: 
         state.observe_q((0.0, 0.0, float("nan"), 0.0))
 
 
+@pytest.mark.parametrize("field", ["solution", "revision", "digest", "final_q"])
+def test_changed_waypoint_is_rejected_while_executing(tmp_path: Path, field: str) -> None:
+    state = _state(tmp_path)
+    spawned = state.spawn("cube", (0., 0., 0.), (0., 0., 0.))
+    args = dict(solution_id="hug-1", revision=1, sha256=spawned["sha256"], final_q=(0.,)*4)
+    before = state.accept_execution(**args)
+    changes = {"solution": dict(solution_id="hug-2"), "revision": dict(revision=2),
+               "digest": dict(sha256="0"*64), "final_q": dict(final_q=(1.,)*4)}
+    with pytest.raises(MockObjectStateError, match="already in progress"):
+        state.accept_execution(**{**args, **changes[field]})
+    assert state.snapshot() == before
+
+
 def test_wrong_target_is_rejected_while_executing(tmp_path: Path) -> None:
     state = _state(tmp_path)
     spawned = state.spawn("cube", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
@@ -135,7 +150,10 @@ def test_same_fenced_execution_is_idempotent_for_each_waypoint(tmp_path: Path) -
     spawned = state.spawn("cube", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
     args = ("hug-1", 1, str(spawned["sha256"]), (0.0, 0.0, 0.2, 0.2))
     state.accept_execution(*args)
+    assert state.observe_q(args[-1])["state"] == "executing"
     assert state.accept_execution(*args)["state"] == "executing"
+    assert state.observe_q(args[-1])["state"] == "executing"
+    assert state.observe_q(args[-1])["state"] == "attached"
 
 
 def test_detach_returns_to_spawned_and_remove_clears_state(tmp_path: Path) -> None:
@@ -160,6 +178,7 @@ def test_detach_returns_to_spawned_and_remove_clears_state(tmp_path: Path) -> No
 def test_snapshot_is_bounded_and_compatible_with_protocol_shape(tmp_path: Path) -> None:
     state = _state(tmp_path)
     snapshot = state.spawn("cube", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+    assert MockObjectStatePayload.from_payload(snapshot).silhouette_xz == snapshot["silhouette_xz"]
     assert set(snapshot) == {
         "available_assets", "state", "asset_id", "revision", "sha256",
         "position", "euler_deg", "silhouette_xz", "solution_id", "attached", "reason",

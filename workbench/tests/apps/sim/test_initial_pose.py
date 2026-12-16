@@ -49,8 +49,15 @@ def test_invalid_joint_leaves_all_descriptions_unchanged(invalid):
     else:
         joints[last].desc.dofs_limit = np.array([[np.nan, np.nan]])
     before = {name: joint.desc.init_qpos.copy() for name, joint in joints.items()}
-    with pytest.raises(ValueError):
+    reason = {
+        "limits": "outside joint limits",
+        "nan": "outside joint limits",
+        "integer": "floating dtype",
+        "shape": "one bounded position",
+    }[invalid]
+    with pytest.raises(ValueError, match=reason) as error:
         validate_initial_stand_pose(robot)
+    assert last in str(error.value)
     for name, joint in joints.items():
         np.testing.assert_array_equal(joint.desc.init_qpos, before[name])
 

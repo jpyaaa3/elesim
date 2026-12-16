@@ -1,0 +1,84 @@
+"""Host coverage for the installed Quadrants replay helper, without creating a CUDA context."""
+from importlib.resources import files
+import subprocess
+from types import SimpleNamespace as NS
+from unittest.mock import Mock, call
+from weakref import ref
+
+import pytest
+
+
+@pytest.fixture(scope="module")
+def replay(tmp_path_factory):
+    # Apply just the added module to stdout. The development wheel can be
+    # unpatched and this test must exercise the exact code packed by Sim.
+    patch = files("elesim_sim") / "simulation" / "genesis" / "frozen_import.patch"
+    header = "--- /dev/null\n+++ quadrants/lang/_rigid_replay.py\n"
+    body = patch.read_text().split(header, 1)[1].split("\n--- ", 1)[0]
+    source = subprocess.run(
+        ["patch", "--batch", "--forward", "--fuzz=0", "-s", "-p0", "-o", "-"],
+        cwd=tmp_path_factory.mktemp("replay"), input=header + body,
+        text=True, capture_output=True, check=True,
+    ).stdout
+    namespace = {}
+    exec(compile(source, str(patch), "exec"), namespace)
+    return namespace["replay_middle"]
+
+
+def first_substep(prescribed=False):
+    program = Mock()
+    program.get_graph_cache_used_on_last_call.return_value = True
+    sim = NS(_cur_substep_global=1, rigid_solver=NS(
+        collider=NS(_contact_data_cache={1: "old"}),
+        constraint_solver=NS(_eq_const_info_cache={1: "old"}),
+    ))
+    records = []
+    dynamics = "kernel_substep_dynamics_corrected" if prescribed else "kernel_substep_dynamics"
+    for name in (dynamics, "kernel_detection", "kernel_newton_init", "_kernel_solve_graph", "kernel_substep_post"):
+        state, ctx = NS(counter=object()), object()
+        key = (id(name), id(state), id(state.counter))
+        cache = NS(_prog_weakref=ref(program), _graph_contexts={key: ctx}, _launch_ctx_cache_tracker={key: [None]})
+        kernel = NS(func=NS(__name__=name), launch_context_buffer_cache=cache,
+                    _resolve_struct_ndarray=lambda args, idx, path: getattr(args[idx], path[0]))
+        records.append((kernel, key, ctx, name, (state,), [(0, ("counter",))]))
+    return sim, NS(prog=program), records
+
+
+@pytest.mark.parametrize("prescribed, count", [(False, 2), (True, 3)])
+def test_replay_preserves_post_order_and_returns_contexts(replay, prescribed, count):
+    sim, runtime, records = first_substep(prescribed)
+    assert replay(sim, runtime, records, prescribed) == count
+    steps = records if prescribed else records[1:]
+    assert runtime.prog.launch_kernel.call_args_list == [call(r[3], r[2]) for r in steps] * count
+    assert sim._cur_substep_global == 1 + count
+    assert not sim.rigid_solver.collider._contact_data_cache
+    assert not sim.rigid_solver.constraint_solver._eq_const_info_cache
+    assert all(k.launch_context_buffer_cache._graph_contexts[key] is ctx for k, key, ctx, *_ in records)
+
+
+@pytest.mark.parametrize("change", ["program", "counter", "expired", "fallback", "order"])
+def test_stale_or_unexpected_first_substep_never_partially_replays(replay, change):
+    sim, runtime, records = first_substep()
+    if change == "program":
+        runtime.prog = Mock()
+    elif change == "counter":
+        records[3][4][0].counter = object()
+    elif change == "expired":
+        records[4][0].launch_context_buffer_cache._launch_ctx_cache_tracker.clear()
+    elif change == "fallback":
+        records[3] = None
+    else:
+        records.reverse()
+    assert replay(sim, runtime, records, False) == 0
+    runtime.prog.launch_kernel.assert_not_called()
+    assert sim._cur_substep_global == 1
+
+
+def test_mid_replay_graph_miss_discards_checked_out_contexts_without_retry(replay):
+    sim, runtime, records = first_substep()
+    runtime.prog.get_graph_cache_used_on_last_call.side_effect = [True] * 4 + [False]
+    with pytest.raises(RuntimeError, match="graph"):
+        replay(sim, runtime, records, False)
+    assert runtime.prog.launch_kernel.call_count == 5
+    assert sim._cur_substep_global == 2
+    assert all(not r[0].launch_context_buffer_cache._graph_contexts for r in records[1:])

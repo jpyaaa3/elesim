@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import json
+import shutil
 import sys
 import subprocess
 import shlex
@@ -12,11 +13,20 @@ import pytest
 from elesim_setup.updater import render_release_wrapper, render_update_wrapper
 
 
-def test_release_evidence_shell_passes_unescaped_template_and_valid_json(tmp_path: Path) -> None:
-    from elesim_setup.updater import _render_release_publish_lines
-
+@pytest.fixture
+def release_install(tmp_path: Path, monkeypatch) -> Path:
     prefix = tmp_path / "install with spaces"
     (prefix / "maintenance").mkdir(parents=True)
+    maintenance = prefix / "maintenance/elesim_setup"
+    maintenance.mkdir()
+    from elesim_setup import instance_identity, operation_lock, readable_names, releases, sim_quadrants_install
+
+    for module in (instance_identity, operation_lock, readable_names, releases, sim_quadrants_install):
+        shutil.copyfile(module.__file__, maintenance / Path(module.__file__).name)
+    config = prefix / "snapshot/config/sim"
+    config.mkdir(parents=True)
+    (config / "config.yaml").write_text("{}")
+    (prefix / "snapshot/data").mkdir()
     fake_bin = tmp_path / "fake-bin"
     fake_bin.mkdir()
     docker = fake_bin / "docker"
@@ -25,6 +35,11 @@ import json, os, sys
 from pathlib import Path
 args = sys.argv[1:]
 uuid = '01234567-89ab-cdef-0123-456789abcdef'
+if args[0] == 'compose' and 'TEST_RELEASE_COMPOSE_LOG' in os.environ:
+    with open(os.environ['TEST_RELEASE_COMPOSE_LOG'], 'a') as stream:
+        print(json.dumps(args[1:]), file=stream)
+    if 'build' in args:
+        sys.exit(int(os.environ['TEST_RELEASE_BUILD_EXIT']))
 if args[:2] == ['image', 'inspect']:
     template = args[args.index('--format') + 1]
     assert '\\' not in template, repr(template)
@@ -39,6 +54,40 @@ if args[:2] == ['image', 'inspect']:
     assert '{{' not in template
     json.loads(template)
     print(template)
+elif args[0] == 'run':
+    assert '--network' in args and args[args.index('--network') + 1] == 'none'
+    if '-c' in args and 'numba_identity' in args[-1]:
+        assert '--read-only' in args and '--volume' not in args
+        print('d' * 64)
+    elif 'elesim_sim.warmup_identity' in args:
+        assert '--read-only' in args and '--volume' not in args
+        print('c' * 64)
+    elif 'elesim_sim.floor_numba' in args:
+        assert args[-4:] == ['sha256:' + 'b' * 64, '-m', 'elesim_sim.floor_numba', '/seed']
+        bind = args[args.index('--volume') + 1]
+        assert bind.endswith(':/seed:rw')
+        root = Path(bind.removesuffix(':/seed:rw')) / 'utils_abc'
+        root.mkdir()
+        for name, count in (("quat_mul", 1), ("quat_to_R", 2), ("quat_to_xyz", 1),
+                            ("transform_by_quat", 2), ("z_up_to_R", 2)):
+            stem = root / f"geom._np_{name}-123.py310"
+            Path(f"{stem}.nbi").write_bytes(b'index')
+            for slot in range(1, count + 1):
+                Path(f"{stem}.{slot}.nbc").write_bytes(b'binary')
+        Path(os.environ['CAPTURE'] + '.precompile').write_text(bind)
+    else:
+        assert args[args.index('--gpus') + 1] == 'device=2'
+        assert not any('CUDA_VISIBLE_DEVICES' in arg for arg in args)
+        assert args[args.index('--entrypoint') + 2] == 'sha256:' + 'b' * 64
+        stage = next(Path(arg.removesuffix(':/seed:rw')) for arg in args if arg.endswith(':/seed:rw'))
+        assert 'CUDA_CACHE_PATH=/tmp/elesim-warmup/cuda' in args
+        for tree in ('quadrants/qdcache', 'cuda', 'gsd'):
+            (stage / tree).mkdir(parents=True)
+            (stage / tree / 'artifact').write_bytes(b'compiled')
+elif args[0] == 'compose' and '--format' in args:
+    print(json.dumps({"services": {"sim": {"deploy": {"resources": {"reservations": {
+        "devices": [{"device_ids": ["2"]}]
+    }}}}}}))
 elif args[0] == 'compose' and 'config' in args:
     for role in ('pilot', 'sim', 'ui'):
         print('elesim/' + role + ':' + uuid.replace('-', '') + '-' + 'a' * 64)
@@ -55,6 +104,18 @@ else:
     raise AssertionError(args)
 ''', encoding="utf-8")
     docker.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake_bin}:{os.environ['PATH']}")
+    monkeypatch.setenv("CAPTURE", str(tmp_path / "evidence.json"))
+    return prefix
+
+
+def test_release_evidence_shell_passes_unescaped_template_and_valid_json(
+    tmp_path: Path, release_install: Path,
+) -> None:
+    from elesim_setup import releases, sim_quadrants_install
+    from elesim_setup.updater import _render_release_publish_lines
+
+    prefix = release_install
     lines = _render_release_publish_lines(
         compose=prefix / "compose.yaml", compose_wrapper=None,
         state_path=prefix / "install-state.json", runtime_snapshot=prefix / "snapshot",
@@ -65,7 +126,6 @@ else:
     capture = tmp_path / "evidence.json"
     result = subprocess.run(
         ("bash", "-euc", "\n".join(lines)), capture_output=True, text=True,
-        env={**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "CAPTURE": str(capture)},
     )
     assert result.returncode == 0, result.stderr
     assert "already current: unchanged inputs" in result.stdout
@@ -74,6 +134,14 @@ else:
         assert record["image_reference"].startswith(f"elesim/{role}:")
         assert record["image_id"] == "sha256:" + "b" * 64
     assert not list((prefix / "maintenance").glob(".release-evidence.*"))
+    assert (prefix / "cache/sim-floor-numba" / ("b" * 64)).is_dir()
+    seed = sim_quadrants_install.seed_path(
+        prefix, "sha256:" + "b" * 64, releases.runtime_data_digest(prefix / "snapshot")
+    )
+    for tree in ("quadrants/qdcache", "cuda", "gsd"):
+        assert (seed / tree / "artifact").read_bytes() == b"compiled"
+    assert (tmp_path / "evidence.json.precompile").read_text().endswith(":/seed:rw")
+
 
 
 def test_general_update_wrapper_fetches_regenerates_and_builds_incrementally(
@@ -362,43 +430,69 @@ def test_general_update_does_not_pull_infrastructure_before_building(
     ).returncode == 0
 
 
+@pytest.mark.parametrize(
+    "build_exit, expected_calls",
+    [(0, ["build", "publish"]), (23, ["build"])],
+    ids=["successful-build-publishes-once", "failed-build-never-publishes"],
+)
 def test_scoped_release_wrapper_publishes_only_after_complete_build(
     tmp_path: Path,
+    release_install: Path,
+    monkeypatch,
+    build_exit: int,
+    expected_calls: list[str],
 ) -> None:
+    log = tmp_path / "commands.jsonl"
+    log.touch()
+    monkeypatch.setenv("TEST_RELEASE_COMPOSE_LOG", str(log))
+    monkeypatch.setenv("TEST_RELEASE_BUILD_EXIT", str(build_exit))
+    compose_wrapper = tmp_path / "elesim-compose"
+    compose_wrapper.write_text('#!/bin/bash\nexec docker compose "$@"\n')
+    compose_wrapper.chmod(0o755)
     install_uuid = "01234567-89ab-cdef-0123-456789abcdef"
     images = tuple(
         f"elesim/{role}:{install_uuid.replace('-', '')}-{'a' * 64}"
         for role in ("pilot", "sim", "ui")
     )
     script = render_release_wrapper(
-        prefix=tmp_path / "install",
-        state_path=tmp_path / "install/install-state.json",
-        compose=tmp_path / "install/containers/compose.yaml",
-        compose_wrapper=tmp_path / "bin/elesim-compose",
+        prefix=release_install,
+        state_path=release_install / "install-state.json",
+        compose=release_install / "containers/compose.yaml",
+        compose_wrapper=compose_wrapper,
         build_services=("pilot", "sim", "ui", "tools"),
         source_revision="git-" + "b" * 40,
-        runtime_snapshot=tmp_path / "install/containers/runtime-snapshot",
+        runtime_snapshot=release_install / "snapshot",
         install_uuid=install_uuid,
         release_images=images,
     )
 
+    wrapper = tmp_path / "elesim-release"
+    wrapper.write_text(script)
+    wrapper.chmod(0o755)
+    result = subprocess.run([str(wrapper)], text=True, capture_output=True)
+    commands = [json.loads(line) for line in log.read_text().splitlines()]
+    calls = [arg for args in commands for arg in args if arg in ("build", "publish")]
+    trace = "\n".join(shlex.join(["docker", "compose", *args]) for args in commands)
+    details = (
+        f"{wrapper}: build exit {build_exit}, expected {expected_calls}, got {calls}; "
+        f"wrapper exit {result.returncode}\n{trace}\nstdout: {result.stdout}\nstderr: {result.stderr}"
+    )
+    assert calls == expected_calls, details
+    assert result.returncode == build_exit, details
+    build = next(args for args in commands if "build" in args)
+    assert build[build.index("build") + 1:] == ["pilot", "sim", "ui", "tools"], details
+    if build_exit == 0:
+        publish = next(args for args in commands if "publish" in args)
+        assert publish[2:7] == ["run", "--rm", "--no-deps", "tools", "elesim-setup"], details
+        assert publish[publish.index("publish") - 1] == "release", details
+
     assert "curl -fsSL" not in script
-    assert "run --rm --no-deps tools elesim-setup" in script
-    assert "release publish" in script
     assert "mktemp" in script and "umask 077" in script
-    assert script.index("build pilot sim ui tools") < script.index("release publish")
     assert "run elesim-up to apply" not in script
     assert "already current: unchanged inputs" in script
     assert "release published: %s" in script
     assert "registered instances remain pinned" not in script
     assert "immutable release published" not in script
-    assert subprocess.run(
-        ("bash", "-n"),
-        input=script,
-        text=True,
-        capture_output=True,
-        check=False,
-    ).returncode == 0
 
 
 def test_scoped_update_reads_only_fresh_authenticated_revision_handoff(

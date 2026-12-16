@@ -33,7 +33,12 @@ def test_mirror_requires_an_explicit_valid_robot_endpoint(tmp_path, source):
     if source in ("robot-a", ""):
         assert load_runtime_role_config(path).mirror_robot_id == source
     else:
-        with pytest.raises(ValueError):
+        reason = {
+            12: "mirror_robot_id must be a string",
+            "sim-default": "Sim cannot mirror itself",
+            "bad id": "endpoint_id must not contain whitespace",
+        }[source]
+        with pytest.raises(ValueError, match=reason):
             load_runtime_role_config(path)
 
 

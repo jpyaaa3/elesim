@@ -19,7 +19,7 @@ from elesim_setup.container_installer import (
     refresh_compose_dds_environment,
 )
 from elesim_setup.security_provisioning import sync_provisioning_required
-from elesim_setup.state import ContainerNetworkSettings, DdsSettings, InstallState
+from elesim_setup.state import ContainerNetworkSettings, DdsSettings, InstallState, STATE_SCHEMA_VERSION
 
 
 def test_cli_commands_match_bootstrap_contract() -> None:
@@ -250,7 +250,8 @@ def test_generated_dds_xml_must_match_state(local_state) -> None:
         network.require_generated_dds_configuration(state)
 
 
-def test_generated_role_enclave_and_key_must_match_state(local_state) -> None:
+@pytest.mark.parametrize("defect", ["wrong-enclave", "missing-key", "missing-material"])
+def test_generated_role_enclave_and_key_must_match_state(local_state, defect) -> None:
     initial = local_state(roles=("sim",))
     ContainerInstaller(initial).run()
     role_keystore = initial.prefix_path / "security/apps/sim"
@@ -267,6 +268,11 @@ def test_generated_role_enclave_and_key_must_match_state(local_state) -> None:
     )
     generate_role_configs(state)
     refresh_compose_dds_environment(state)
+    if defect == "missing-material":
+        with pytest.raises(RuntimeError, match="enclave material is missing"):
+            network.require_generated_dds_configuration(state)
+        return
+
     enclave = role_keystore / "enclaves/elesim/elesim/sim/sim_default"
     public = role_keystore / "public"
     enclave.mkdir(parents=True, exist_ok=True)
@@ -285,6 +291,14 @@ def test_generated_role_enclave_and_key_must_match_state(local_state) -> None:
 
     network.require_generated_dds_configuration(state)
 
+    if defect == "missing-key":
+        key = enclave / "key.pem"
+        key.unlink()
+        with pytest.raises(RuntimeError, match="enclave material is missing") as error:
+            network.require_generated_dds_configuration(state)
+        assert str(key) in str(error.value)
+        return
+
     runtime_path = generated_config_path(state, "sim")
     runtime = yaml.safe_load(runtime_path.read_text(encoding="utf-8"))
     runtime["dds"]["enclave"] = "/elesim/elesim/sim/sim_default_f9062d10"
@@ -292,28 +306,6 @@ def test_generated_role_enclave_and_key_must_match_state(local_state) -> None:
         yaml.safe_dump(runtime, sort_keys=False), encoding="utf-8"
     )
     with pytest.raises(RuntimeError, match="DDS enclave"):
-        network.require_generated_dds_configuration(state)
-
-
-def test_generated_sros2_role_key_must_exist(local_state) -> None:
-    initial = local_state(roles=("sim",))
-    ContainerInstaller(initial).run()
-    role_keystore = initial.prefix_path / "security/apps/sim"
-    state = replace(
-        initial,
-        dds=DdsSettings(
-            security_profile="sros2",
-            security_provisioning="managed",
-            security_generation="g1",
-            security_bundle=str(role_keystore),
-            keystore=str(role_keystore),
-            enclave="/elesim/elesim",
-        ),
-    )
-    generate_role_configs(state)
-    refresh_compose_dds_environment(state)
-
-    with pytest.raises(RuntimeError, match="enclave material is missing"):
         network.require_generated_dds_configuration(state)
 
 
@@ -378,7 +370,7 @@ def test_update_reuses_installed_general_state_with_new_source(
     )
 
     assert result == 0
-    updated, kwargs = received[0]
+    (updated, kwargs), = received
     assert updated.source_path == (tmp_path / "new-source").resolve()
     assert updated.source_repository == "lab/elesim"
     assert updated.source_ref == "refactoring"
@@ -391,7 +383,9 @@ def test_update_reuses_installed_general_state_with_new_source(
     assert kwargs["state_path"] == state_path.resolve()
 
 
-def test_update_never_redetects_an_existing_v9_docker_pin(
+@pytest.mark.parametrize("schema", [9, STATE_SCHEMA_VERSION])
+def test_update_never_redetects_an_existing_docker_pin(
+    schema,
     local_state,
     monkeypatch,
     tmp_path: Path,
@@ -409,6 +403,9 @@ def test_update_never_redetects_an_existing_v9_docker_pin(
         source_root=str(tmp_path / "old-source"),
     )
     state_path = state.save()
+    raw = json.loads(state_path.read_text(encoding="utf-8"))
+    raw["schema_version"] = schema
+    state_path.write_text(json.dumps(raw), encoding="utf-8")
     received = []
 
     monkeypatch.setattr(
@@ -437,7 +434,7 @@ def test_update_never_redetects_an_existing_v9_docker_pin(
     )
 
     assert result == 0
-    assert received[0].container_network == pinned
+    assert [item.container_network for item in received] == [pinned]
 
 
 def test_interactive_role_selector_has_no_computer_presets() -> None:
@@ -504,7 +501,23 @@ def test_interactive_sros2_sim_leaves_relay_endpoint_for_connection_manager(
     )
 
 
-def test_noninteractive_install_dry_run_uses_same_installer(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "selection",
+    [
+        pytest.param(("--profile", "custom", "--role", "sim"), id="auto"),
+        pytest.param(("--profile", "custom", "--role", "sim", "--mode", "container"), id="explicit"),
+        pytest.param(("--profile", "compute", "--mode", "container"), id="legacy-profile"),
+    ],
+)
+def test_noninteractive_sim_dry_run_uses_container_backend(tmp_path, monkeypatch, selection):
+    runs = []
+    run = ContainerInstaller.run
+
+    def observe(installer):
+        runs.append((installer.state.roles, installer.dry_run))
+        return run(installer)
+
+    monkeypatch.setattr(ContainerInstaller, "run", observe)
     state_path = tmp_path / "state.json"
     result = cli.main(
         (
@@ -513,10 +526,7 @@ def test_noninteractive_install_dry_run_uses_same_installer(tmp_path: Path) -> N
             "--state",
             str(state_path),
             "install",
-            "--profile",
-            "custom",
-            "--role",
-            "sim",
+            *selection,
             "--prefix",
             str(tmp_path / "install"),
             "--bin-dir",
@@ -537,6 +547,7 @@ def test_noninteractive_install_dry_run_uses_same_installer(tmp_path: Path) -> N
         )
     )
     assert result == 0
+    assert runs == [(("sim",), True)]
     assert not state_path.exists()
 
 
@@ -694,43 +705,6 @@ def test_noninteractive_install_rejects_explicit_install_mode_mismatch(
         cli._build_state(container_robot, ROOT)
 
 
-def test_noninteractive_install_accepts_pending_managed_sros2_and_coturn(
-    tmp_path: Path,
-) -> None:
-    result = cli.main(
-        (
-            "--source-root",
-            str(ROOT),
-            "--state",
-            str(tmp_path / "state.json"),
-            "install",
-            "--profile",
-            "compute",
-            "--mode",
-            "container",
-            "--prefix",
-            str(tmp_path / "install"),
-            "--bin-dir",
-            str(tmp_path / "bin"),
-            "--dds-security-profile",
-            "sros2",
-            "--dds-security-provisioning",
-            "managed",
-            "--turn-mode",
-            "managed",
-            "--turn-url",
-            "turn:turn.example.com:3478?transport=udp",
-            "--turn-realm",
-            "elesim.local",
-            "--turn-public-host",
-            "turn.example.com",
-            "--dry-run",
-        )
-    )
-
-    assert result == 0
-
-
 def test_noninteractive_install_accepts_specific_gpu_policy(tmp_path: Path) -> None:
     result = cli.main(
         (
@@ -755,47 +729,6 @@ def test_noninteractive_install_accepts_specific_gpu_policy(tmp_path: Path) -> N
         )
     )
     assert result == 0
-
-
-def test_noninteractive_container_install_uses_container_backend(
-    tmp_path: Path,
-) -> None:
-    state_path = tmp_path / "state.json"
-    result = cli.main(
-        (
-            "--source-root",
-            str(ROOT),
-            "--state",
-            str(state_path),
-            "install",
-            "--profile",
-            "custom",
-            "--role",
-            "sim",
-            "--mode",
-            "container",
-            "--prefix",
-            str(tmp_path / "install"),
-            "--bin-dir",
-            str(tmp_path / "bin"),
-            "--dds-security-profile",
-            "sros2",
-            "--dds-security-provisioning",
-            "managed",
-            "--turn-mode",
-            "managed",
-            "--turn-url",
-            "turn:turn.example.com:3478?transport=udp",
-            "--turn-realm",
-            "elesim.local",
-            "--turn-public-host",
-            "turn.example.com",
-            "--dry-run",
-        )
-    )
-
-    assert result == 0
-    assert not state_path.exists()
 
 
 def test_noninteractive_sim_accepts_pending_managed_turn(

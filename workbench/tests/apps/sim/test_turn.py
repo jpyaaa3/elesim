@@ -4,6 +4,8 @@ import base64
 import hashlib
 import hmac
 
+import pytest
+
 from elesim_sim.config.distributed import TurnConfig
 from elesim_sim.turn import (
     StaticTurnCredentialProvider,
@@ -50,12 +52,8 @@ def test_sim_loads_only_its_configured_turn_secret(tmp_path) -> None:
 def test_external_turn_without_local_hmac_secret_has_no_issuer() -> None:
     config = TurnConfig(urls=("turn:external.example:3478",))
 
-    try:
+    with pytest.raises(ValueError, match="credential source"):
         load_turn_credential_provider(config)
-    except ValueError as exc:
-        assert "credential source" in str(exc)
-    else:
-        raise AssertionError("TURN URLs without credentials must fail closed")
 
 
 def test_external_turn_credentials_are_loaded_from_bounded_json(tmp_path) -> None:
@@ -79,6 +77,8 @@ def test_external_turn_credentials_are_loaded_from_bounded_json(tmp_path) -> Non
     assert credentials.username == "lab-user"
     assert credentials.credential == "lab-password"
     assert credentials.expires_at == 4102444800.0
+    with pytest.raises(ValueError, match="expired"):
+        provider("ui-main", "session-1", credentials.expires_at)
 
 
 def test_external_turn_credentials_reject_unknown_json_fields(tmp_path) -> None:
@@ -88,14 +88,13 @@ def test_external_turn_credentials_reject_unknown_json_fields(tmp_path) -> None:
         encoding="utf-8",
     )
 
-    try:
-        load_turn_credential_provider(
-            TurnConfig(
-                urls=("turn:external.example:3478",),
-                credential_file=path,
-            )
-        )
-    except ValueError as exc:
-        assert "unknown fields" in str(exc)
-    else:
-        raise AssertionError("unknown credential fields must be rejected")
+    config = TurnConfig(urls=("turn:external.example:3478",), credential_file=path)
+    with pytest.raises(ValueError, match="unknown fields"):
+        load_turn_credential_provider(config)
+
+
+def test_oversize_turn_credentials_fail_before_json_parsing(tmp_path):
+    path = tmp_path / "turn.credentials.json"
+    path.write_bytes(b" " * 4097)
+    with pytest.raises(ValueError, match="credential file is unexpectedly large"):
+        load_turn_credential_provider(TurnConfig(urls=("turn:external.example:3478",), credential_file=path))

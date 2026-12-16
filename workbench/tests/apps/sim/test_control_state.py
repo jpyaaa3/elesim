@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pathlib import Path
 
-from elesim_protocol import SimMappingConfig
+from elesim_protocol import SimMappingConfig, SimQ
 from elesim_sim.control_state import SimulationStateSource
 from elesim_sim.simulation.mock_objects import MockObjectCatalog
 from elesim_sim.simulation.mock_object_state import MockObjectState
@@ -26,7 +26,7 @@ def test_canonical_target_updates_all_sim_command_state() -> None:
         }
     )
 
-    assert state.estimate_q().linear_m == -0.1
+    assert state.estimate_q() == SimQ(-0.1, 0.2, 0.3, -0.3)
     assert tuple(state.ik_target_xyz()) == (0.8, 0.0, 0.2)
     assert tuple(state.ik_target_dir()) == (1.0, 0.0, 0.0)
     assert state.go2_vel() == (0.2, -0.1, 0.3)
@@ -59,7 +59,7 @@ def test_invalid_target_does_not_apply_any_part_of_the_command(bad_field) -> Non
     state = SimulationStateSource(SimMappingConfig())
     state.apply_robot_telemetry({"q": [-.12, .02, .3, -.3]})
     before = state.estimate_q()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=next(iter(bad_field))):
         state.apply_target(dict(command="target", q=[-.1, 0., 0., 0.],
                                 go2_vel=[.2, 0., 0.], **bad_field))
     assert state.estimate_q() == before
@@ -73,7 +73,7 @@ def test_lease_revocation_stops_mobile_base_without_resetting_arm() -> None:
     state.revoke_control()
 
     assert state.go2_vel() == (0.0, 0.0, 0.0)
-    assert state.estimate_q().linear_m == -0.1
+    assert state.estimate_q() == SimQ(-0.1, 0.2, 0.3, -0.3)
 
 
 def test_sim_reset_atomically_stops_mobile_base_before_reset_is_applied() -> None:
@@ -121,23 +121,26 @@ def test_mock_hug_waypoint_is_identity_checked_before_q_is_applied() -> None:
     assert mock.snapshot()["reason"] == "motion lease revoked"
 
 
-def test_stale_mock_hug_waypoint_cannot_move_the_arm() -> None:
+@pytest.mark.parametrize("stale,reason", [
+    ("revision", "stale mock object revision"), ("digest", "sha256 does not match"),
+])
+def test_stale_mock_hug_waypoint_cannot_move_the_arm(stale, reason) -> None:
     mock = MockObjectState(
         MockObjectCatalog(MOCK_OBJECTS)
     )
-    mock.spawn("demo_box", (0.5, 0.0, 0.4), (0.0, 0.0, 0.0))
+    spawned = mock.spawn("demo_box", (0.5, 0.0, 0.4), (0.0, 0.0, 0.0))
     state = SimulationStateSource(SimMappingConfig(), mock_object_state=mock)
     before = state.estimate_q()
     q = [-0.1, 0.0, 0.2, 0.2]
-    with pytest.raises(ValueError, match="stale"):
+    with pytest.raises(ValueError, match=reason):
         state.apply_target(
             {
                 "command": "target",
                 "q": q,
                 "mock_hug": {
                     "solution_id": "stale",
-                    "object_revision": 2,
-                    "object_sha256": "a" * 64,
+                    "object_revision": spawned["revision"] + int(stale == "revision"),
+                    "object_sha256": "a" * 64 if stale == "digest" else spawned["sha256"],
                     "final_q": q,
                 },
             }
@@ -152,7 +155,7 @@ def test_linear_velocity_is_scoped_to_one_fresh_arm_reference(fence):
     state = SimulationStateSource(SimMappingConfig(), clock=lambda: clock[0], linear_velocity_enabled=True)
     q = [-.1, .2, .3, -.3]
     command = dict(command='target', q=q, linear_velocity_m_s=-.005)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="active simulated position actuator"):
         state.apply_target(command)
     state.apply_command({'command': 'torque_on'})
     state.apply_target(command)
@@ -174,3 +177,39 @@ def test_linear_velocity_is_scoped_to_one_fresh_arm_reference(fence):
     else:
         state.apply_command(dict(command=fence))
     assert state.arm_reference() == (state.estimate_q(), 0.0)
+
+
+@pytest.mark.parametrize("direction", ["forward", "backward", "left", "right"])
+def test_shift_and_brake_are_independent_of_arm_torque(direction):
+    state = SimulationStateSource(SimMappingConfig(), home_gait_enabled=True)
+    state.apply_target(dict(command="target", source="teleop-shift_" + direction, go2_vel=[0., 0., 0.]))
+    initial = state.gait_motion()
+    assert initial[1] == "shift_" + direction
+    for action in ("torque_on", "torque_off"):
+        state.apply_command({"command": action})
+        assert state.gait_motion() == initial
+    state.apply_target(dict(command="target", source="go2_teleop", go2_vel=[0., 0., 0.]))
+    state.apply_command({"command": "torque_off"})
+    assert state.gait_motion()[1] == "brake"
+    state.apply_command({"command": "estop"})
+    assert state.gait_motion()[:2] == ((0., 0., 0.), None)
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+@pytest.mark.parametrize("end", ["expiry", "estop", "revoke"])
+def test_manual_velocity_survives_arm_switch_but_not_stop_or_expiry(enabled, end):
+    now = [0.]
+    state = SimulationStateSource(SimMappingConfig(), home_gait_enabled=enabled, clock=lambda: now[0])
+    velocity = (.2, 0., .1)
+    state.apply_target(dict(command="target", source="go2_teleop", go2_vel=list(velocity)))
+    now[0] = .4
+    for action in ("torque_on", "torque_off"):
+        state.apply_command({"command": action})
+        assert state.go2_vel() == velocity
+    if end == "expiry":
+        now[0] = .51
+    elif end == "estop":
+        state.apply_command({"command": "estop"})
+    else:
+        state.revoke_control()
+    assert state.go2_vel() == state.gait_motion()[0] == (0., 0., 0.)

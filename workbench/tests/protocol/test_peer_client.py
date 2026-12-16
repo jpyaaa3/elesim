@@ -177,25 +177,51 @@ def test_startup_racing_message_waits_for_exact_source_descriptor() -> None:
         payload={"reply_to": "request-a", "ok": True, "reason": ""},
         seq=1,
     )
+    other = PeerIdentity("pilot-a", "boot-b")
     node._defer_inbound(message, source)
+    node._defer_inbound(replace(message, seq=2), other)
     assert list(node._inbox) == []
 
     node.directory.announce(
         PeerDescriptor(source, role="pilot"),
         now=now[0],
     )
+    node._release_pending_inbound(source)
+    assert not node._inbox, "descriptor alone must not admit startup traffic"
     node.directory.heartbeat(
         PeerHeartbeat(source, descriptor_revision=1, sequence=1),
         now=now[0],
     )
     node._release_pending_inbound(source)
     assert list(node._inbox) == [(message, source)]
-    assert list(node._pending_inbound) == []
-
-    node._defer_inbound(message, source)
+    assert [peer for _, peer, _ in node._pending_inbound] == [other]
+    node._release_pending_inbound(other)
+    assert list(node._inbox) == [(message, source)]
     now[0] = 14.0
     node._expire_pending_inbound(now[0])
     assert list(node._pending_inbound) == []
+
+
+def test_startup_queue_keeps_only_latest_512_and_never_releases_expired_messages():
+    node = object.__new__(DdsPeerNode)
+    node.clock = lambda: 10.
+    node.settings = SimpleNamespace(heartbeat_timeout_s=3.5)
+    node._inbox_lock = threading.Lock()
+    node._pending_inbound = deque()
+    node._inbox = deque()
+    node.directory = PeerDirectory()
+    source = PeerIdentity("pilot-a", "boot-a")
+    for seq in range(513):
+        node._defer_inbound(make_envelope("ack", source.endpoint_id, seq=seq), source)
+    assert [msg.seq for msg, _, _ in node._pending_inbound] == list(range(1, 513))
+
+    # Discovery succeeds after the admission window, before periodic cleanup.
+    node.clock = lambda: 14.
+    node.directory.announce(PeerDescriptor(source, role="pilot"), now=node.clock())
+    assert node.directory.heartbeat(PeerHeartbeat(source, 1, 1), now=node.clock())
+    node._release_pending_inbound(source)
+    assert not node._inbox
+    assert not node._pending_inbound
 
 
 def test_dds_inbox_drops_oldest_item_at_fixed_bound() -> None:
@@ -244,8 +270,8 @@ def test_dds_receive_caps_one_pump_pass() -> None:
             )
         )
 
-    assert len(list(node.receive())) == 64
-    assert len(node._inbox) == 6
+    assert [message.seq for message, _ in node.receive()] == list(range(64))
+    assert [message.seq for message, _ in node.receive()] == list(range(64, 70))
 
 
 def _callback_burst_node(events,*,expire_ready_generator=False):
@@ -315,7 +341,18 @@ def test_dds_callback_burst_keeps_the_same_bounded_work_per_pump():
     events=[(i,'sim') for i in range(100)]
     node,pending,waits=_callback_burst_node(events)
     assert list(node.receive(timeout_ms=10))==events[:64]
-    assert len(pending)==36 and len(waits)==64
+    assert list(pending) == events[64:]
+    assert waits == [.01] + [0.] * 63
+    assert list(node.receive()) == events[64:]
+
+
+def test_discovery_callbacks_consume_the_same_budget_as_messages():
+    event = ("arm", "sim")
+    node, pending, waits = _callback_burst_node([None] * 64 + [event])
+    assert list(node.receive()) == []
+    assert len(waits) == 64
+    assert list(pending) == [event]
+    assert list(node.receive()) == [event]
 
 
 def test_dds_pump_refreshes_an_exhausted_ready_generator_before_declaring_idle():
@@ -379,7 +416,7 @@ def test_heartbeat_waiting_for_descriptor_is_replayed_once_descriptor_arrives() 
     node._inbox_lock = threading.Lock()
     diagnostics: list[dict[str, object]] = []
     node._diagnostic = lambda _channel, **fields: diagnostics.append(fields)
-    node._release_pending_inbound = lambda _identity: None
+
 
     source = PeerIdentity("sim-a", "boot-sim")
     heartbeat = SimpleNamespace(
@@ -387,7 +424,10 @@ def test_heartbeat_waiting_for_descriptor_is_replayed_once_descriptor_arrives() 
         descriptor_revision=1,
         sequence=1,
     )
+    waiting = make_envelope("telemetry", source.endpoint_id, target_id="ui-a", seq=1)
+    node._defer_inbound(waiting, source)
     node._on_heartbeat(heartbeat)
+    assert not node._inbox
     assert node.directory.resolve("sim-a", now=now[0]) is None
     assert any(
         item.get("state") == "heartbeat-before-descriptor" for item in diagnostics
@@ -409,6 +449,7 @@ def test_heartbeat_waiting_for_descriptor_is_replayed_once_descriptor_arrives() 
     assert node.directory.resolve("sim-a", now=now[0]) is not None
     assert any(item.get("state") == "ready" for item in diagnostics)
     assert node._pending_heartbeats == {}
+    assert list(node._inbox) == [(waiting, source)]
 
 
 def test_direct_discovery_motion_lease_and_fenced_command() -> None:
@@ -503,12 +544,14 @@ def test_renewal_errors_are_fenced_and_history_is_bounded() -> None:
     pilot.send("select_target", payload={"target_id": "target-a"})
     _messages(target)
     old_lease = _messages(pilot)[0].lease_id
+    renewal_ids = []
     for tick in range(1, 5):
         now[0] = float(tick)
         pilot.heartbeat()
         renewal = target.node.queue[-1][0]
+        renewal_ids.append(renewal.message_id)
         _messages(target)
-    assert len(pilot._motion_renewals) == 2
+    assert list(pilot._motion_renewals) == renewal_ids[-2:]
 
     unrelated = make_envelope("error", "target-a", target_id="pilot-a", seq=98,
                               payload={"reply_to": "unrelated", "reason": "rejected"})
@@ -650,7 +693,8 @@ def test_mock_status_extension_is_sent_only_to_capable_protocol_v6_peers() -> No
     assert _messages(ui)[0].payload["mock_object"]["asset_id"] == "box"
 
 
-def test_simulation_session_survives_a_bounded_discovery_gap() -> None:
+@pytest.mark.parametrize("recover", [True, False], ids=["same-boot-recovers", "grace-expired"])
+def test_simulation_session_discovery_gap(recover: bool) -> None:
     class Clock:
         now = 0.0
 
@@ -685,25 +729,33 @@ def test_simulation_session_survives_a_bounded_discovery_gap() -> None:
         "simulation_session_opened"
     ]
 
-    sim_node = bus.nodes["sim-a"]
-    bus.nodes.pop("sim-a")
+    session_id = ui._remote_session.lease_id
+    sim_node = bus.nodes.pop("sim-a")
     clock.now = 1.0
     ui.heartbeat()
     assert _messages(ui) == []
 
-    # The UI retains the exact old boot/session long enough for discovery to
-    # recover, while the sim-owned session TTL remains strictly longer.
-    clock.now = ui.simulation_session_grace_s - 0.1
+    # The grace interval starts when the UI notices the loss.
+    clock.now = 1.0 + ui.simulation_session_grace_s - 0.1
     ui.heartbeat()
     assert _messages(ui) == []
-    assert sim._session_authority is not None
     assert sim._session_authority.active(now=clock.now) is not None
-
-    bus.nodes["sim-a"] = sim_node
+    if recover:
+        bus.nodes["sim-a"] = sim_node
     clock.now += 0.2
     ui.heartbeat()
-    assert _messages(sim) == []
-    assert ui._remote_session is not None
+    if recover:
+        assert _messages(sim) == []
+        assert _messages(ui) == []
+        assert ui._remote_session.lease_id == session_id
+    else:
+        revoked, = _messages(ui)
+        assert revoked.message_type == "simulation_session_revoked"
+        assert revoked.lease_id == session_id
+        assert revoked.payload["reason"] == "sim_peer_lost"
+        assert ui._remote_session is None
+        ui.heartbeat()
+        assert _messages(ui) == []
 
 
 def test_sim_rejects_session_until_runtime_readiness_gate_opens() -> None:
@@ -774,33 +826,50 @@ def test_second_pilot_cannot_take_busy_target() -> None:
     assert "unavailable" in error[0].payload["reason"]
 
 
-@pytest.mark.parametrize('role,capable,accepted',[('robot',True,False),('sim',False,False),('sim',True,True)])
-@pytest.mark.parametrize('capability,body', [
-    ('simulation.timed_arm.v1', dict(timed_arm=dict(id='path-a',operation='start',dt_s=.01,q=[[0.,0.,0.,0.]]*2))),
-    ('arm.linear-velocity.v1', dict(q=[0.,0.,0.,0.],linear_velocity_m_s=.003)),
+def _check_motion_delivery(role, capabilities, body, rejection):
+    bus = _Bus()
+    pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)
+    target = PeerClient(
+        EndpointDescriptor("target-a", role, ("motion.arm", *capabilities)), node_factory=bus.factory,
+    )
+    pilot.send("select_target", payload={"target_id": "target-a"})
+    grant, = _messages(target)
+    selected, = _messages(pilot)
+    assert grant.message_type == "lease_granted"
+    assert selected.message_type == "target_selected"
+    assert selected.lease_id == grant.lease_id
+    payload = {"command": "target", **body}
+    request = pilot.send("motion_command", target_id="target-a", lease_id=grant.lease_id, payload=payload)
+    received = _messages(target)
+    replies = _messages(pilot)
+    if rejection:
+        assert received == []
+        assert [reply.message_type for reply in replies] == ["error"]
+        assert replies[0].payload["reply_to"] == request.message_id
+        assert rejection in replies[0].payload["reason"]
+    else:
+        assert [msg.message_type for msg in received] == ["motion_command"]
+        assert received[0].payload == payload
+        assert replies == []
+
+
+@pytest.mark.parametrize("role,capable", [("robot", True), ("sim", False), ("sim", True)])
+@pytest.mark.parametrize("capability,body", [
+    ("simulation.timed_arm.v1", {"timed_arm": {"id": "path-a", "operation": "start",
+                                              "dt_s": .01, "q": [[0.] * 4] * 2}}),
+    ("arm.linear-velocity.v1", {"q": [0.] * 4, "linear_velocity_m_s": .003}),
 ])
-def test_sim_only_motion_is_capability_gated_and_never_authorized_on_robot(role,capable,accepted,capability,body):
-    bus=_Bus()
-    pilot=PeerClient(EndpointDescriptor('pilot-a','pilot'),node_factory=bus.factory)
-    caps=('motion.arm',capability) if capable else ('motion.arm',)
-    target=PeerClient(EndpointDescriptor('target-a',role,caps),node_factory=bus.factory)
-    pilot.send('select_target',payload={'target_id':'target-a'})
-    lease=_messages(target)[0].lease_id;_messages(pilot)
-    pilot.send('motion_command',target_id='target-a',lease_id=lease,payload=dict(command='target',**body))
-    messages=_messages(target)
-    assert any(m.message_type=='motion_command' for m in messages)==accepted
+def test_sim_only_motion_is_capability_gated_and_never_authorized_on_robot(role, capable, capability, body):
+    rejection = None if role == "sim" and capable else "requires a capable Sim motion target"
+    _check_motion_delivery(role, (capability,) if capable else (), body, rejection)
 
 
-@pytest.mark.parametrize('operation,capability', [('start_home','simulation.timed_home.v1'), ('start_hug','simulation.timed_hug.v1')])
-@pytest.mark.parametrize('accepted', [False, True])
-def test_specialized_timed_start_requires_its_own_sim_capability(operation,capability,accepted):
-    extra=(capability,) if accepted else ()
-    bus=_Bus()
-    pilot=PeerClient(EndpointDescriptor('pilot-a','pilot'),node_factory=bus.factory)
-    sim=PeerClient(EndpointDescriptor('sim-a','sim',('motion.arm','simulation.timed_arm.v1',*extra)),node_factory=bus.factory)
-    pilot.send('select_target',payload={'target_id':'sim-a'})
-    lease=_messages(sim)[0].lease_id
-    _messages(pilot)
-    pilot.send('motion_command',target_id='sim-a',lease_id=lease,payload=dict(command='target',
-               timed_arm=dict(id='home',operation=operation,dt_s=.01,q=[[0.,0.,0.,0.]]*2)))
-    assert any(m.message_type=='motion_command' for m in _messages(sim))==accepted
+@pytest.mark.parametrize("operation,capability,reason", [
+    ("start_home", "simulation.timed_home.v1", "timed Home requires"),
+    ("start_hug", "simulation.timed_hug.v1", "timed hug requires"),
+])
+@pytest.mark.parametrize("capable", [False, True], ids=["missing", "advertised"])
+def test_specialized_timed_start_requires_its_own_sim_capability(operation, capability, reason, capable):
+    caps = ("simulation.timed_arm.v1", capability) if capable else ("simulation.timed_arm.v1",)
+    body = {"timed_arm": {"id": "home", "operation": operation, "dt_s": .01, "q": [[0.] * 4] * 2}}
+    _check_motion_delivery("sim", caps, body, None if capable else reason)

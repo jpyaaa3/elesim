@@ -90,6 +90,7 @@ def test_camera_failure_restores_old_revision_state_and_bindings():
         if value is artifact: raise RuntimeError('camera startup failed')
     with pytest.raises(RuntimeError, match='previous scene restored'):
         edit.replace(artifact, rebind=lambda: None, cameras=cameras)
+    assert [item[0] for item in calls] == [artifact, None]
     assert calls[-1] == (None, None)
     assert [e.name for e in scene.entities] == ['robot']
     assert scene.get_entity('robot').q == [1.2]
@@ -133,7 +134,7 @@ def test_session_loss_during_build_rolls_back_and_never_activates_candidate():
 def test_failed_rollback_is_fatal_and_never_commits_metadata():
     scene, old, edit, artifact = fixture()
     def broken(*args): raise RuntimeError('broken renderer')
-    with pytest.raises(SceneRollbackError):
+    with pytest.raises(SceneRollbackError, match="scene rollback failed: broken renderer"):
         edit.replace(artifact, rebind=lambda: None, cameras=broken)
     assert set(edit.current_kwargs) == {'robot'}
 
@@ -146,10 +147,13 @@ def test_warmup_is_a_closed_oriented_concave_prism():
     assert all(edges.count((b, a)) == 1 for a, b in edges)
 
 
-def test_import_rejects_absolute_and_escaping_paths_before_reading(tmp_path):
-    for reference in ('../scene.json', '/etc/passwd', 'sub/../scene.json'):
-        with pytest.raises(ValueError):
-            load_candidate(tmp_path, reference)
+@pytest.mark.parametrize("reference", ["../scene.json", "/scene.json", "sub/../scene.json", "/etc/passwd"])
+def test_import_rejects_absolute_and_escaping_paths_before_reading(tmp_path, monkeypatch, reference):
+    from elesim_protocol.scene_artifact import SceneArtifact
+
+    monkeypatch.setattr(SceneArtifact, "load", lambda path: pytest.fail(f"unsafe read attempted: {path}"))
+    with pytest.raises(ValueError, match="bounded relative JSON reference"):
+        load_candidate(tmp_path, reference)
 
 
 def test_runtime_rejects_static_arrays_selected_by_genesis_environment(monkeypatch):
@@ -162,7 +166,8 @@ def test_runtime_rejects_static_arrays_selected_by_genesis_environment(monkeypat
         apply_scene_command(NS(app=app), NS(command='clear_scene'))
 
 
-def test_runtime_rebuild_reapplies_scene_contact_materials(monkeypatch, tmp_path):
+@pytest.mark.parametrize("home_gait", [False, True])
+def test_runtime_rebuild_reapplies_scene_contact_materials(monkeypatch, tmp_path, home_gait):
     from dataclasses import dataclass
 
     from elesim_sim.simulation import runtime_scene_edit
@@ -197,11 +202,15 @@ def test_runtime_rebuild_reapplies_scene_contact_materials(monkeypatch, tmp_path
         cameras(artifact, {})
         return {}, 0.
 
+    rebound = []
     scene = NS(
         scene_rebuilder=NS(replace=replace, last_timings=dict(physics_s=0., cameras_s=0.)),
-        scene=NS(entities=[robot, floor], get_entity=lambda name: robot),
+        scene=NS(is_built=True, entities=[robot, floor], get_entity=lambda name: robot),
+        go2=NS(_home_gait=NS(floor=None),
+               rebind_entity=lambda body, arm: rebound.append((body, arm))) if home_gait else None,
+        _camera_delivery_suspended=False,
         mover=NS(entity=robot, current_4dof_q=lambda: None, rebind_entity=lambda entity: None),
-        go2_entity=None, sim_target_entity=None, mock_object_entities={},
+        go2_entity=robot if home_gait else None, sim_target_entity=None, mock_object_entities={},
         camera_render_worker=None,
     )
     app = NS(sim_scene=scene, cfg=Config(), operator_mailbox=None, imported_scene=None,
@@ -215,4 +224,8 @@ def test_runtime_rebuild_reapplies_scene_contact_materials(monkeypatch, tmp_path
     runtime = NS(app=app, _publish_simulation_status=lambda **kwargs: None,
                  _ik_marker=NS(), _arm_ghost=Ghost("arm.urdf"))
     runtime_scene_edit.apply_scene_command(runtime, NS(command="clear_scene"))
+    assert scene.floor_link_indices == (0,)
+    if home_gait:
+        assert rebound == [(robot, robot)]
+        assert scene.go2._home_gait.floor is floor
     assert configured == {"housing": .35, "FL_foot": .8, "floor": .02}

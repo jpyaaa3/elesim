@@ -5,18 +5,38 @@ import pytest
 from workbench.tests.apps.sim.scenarios.go2.test_61_support_handover import gait_at, advance
 
 
-@pytest.mark.parametrize('incoming', [[0, 3], [1, 2]])
-def test_nominal_overlap_can_progress_while_one_diagonal_landing_ramps(incoming):
+@pytest.mark.parametrize('incoming,force', [([0, 3], 50.), ([0, 3], 60.), ([1, 2], 50.)])
+def test_nominal_overlap_can_progress_while_one_diagonal_landing_ramps(incoming, force):
     # Both phases start safely inside the all-four interval, before liftoff.
     time = 5.01 if incoming == [0, 3] else .69
     gate = gait_at(time)
     gate.load[incoming] = .5
     gate.blocked = True
-    schedule = advance(gate, np.full(4, 50.), np.full(4, .023))
+    schedule = advance(gate, np.full(4, force), np.full(4, .023))
     assert gate.time == pytest.approx(time+.01)
     assert gate.blocked
     assert not gate._swinging.any()
-    np.testing.assert_array_equal(schedule, np.ones((4, 12)))
+    # The applied column keeps all feet down. After the last 20 ms of
+    # ramp, the optimizer should prepare for just the next diagonal.
+    np.testing.assert_array_equal(schedule[:, 0], np.ones(4))
+    np.testing.assert_array_equal(schedule[incoming, 1:], np.ones((2, 11)))
+    np.testing.assert_array_equal(schedule[[i for i in range(4) if i not in incoming], 1:],
+                                  np.zeros((2, 11)))
+
+
+@pytest.mark.parametrize('settling,ready', [(True, True), (False, False), (False, True)])
+def test_preview_respects_ramp_and_stays_four_foot_during_hold(settling, ready):
+    gate = gait_at(5.04)
+    gate.load[[0, 3]] = 0.
+    schedule = gate.update(np.full(4, 50.), dt=.01, gait_hz=2.2, duty=.6,
+                           horizon_dt=.02, horizon=12, settling=settling,
+                           support_handover=True, liftoff_ready=ready,
+                           foot_heights=np.full(4, .023))
+    expected = np.ones((4, 12))
+    if ready and not settling:
+        expected[[1, 2], 3:] = 0.
+    np.testing.assert_array_equal(schedule, expected)
+    assert not gate._swinging.any()
 
 
 def test_advancing_overlap_still_stops_at_next_liftoff_until_actual_load_is_complete():
@@ -45,12 +65,12 @@ def test_advancing_overlap_still_stops_at_next_liftoff_until_actual_load_is_comp
     assert gate.time == pytest.approx(5.05)
 
 
-@pytest.mark.parametrize('loads', [[.5]*4, [1., .5, 1., .5]])
-def test_overlap_cannot_advance_without_an_existing_fully_loaded_diagonal(loads):
+@pytest.mark.parametrize('loads,force', [([.5]*4, 50.), ([.5]*4, 60.), ([1., .5, 1., .5], 60.)])
+def test_overlap_cannot_advance_without_an_existing_fully_loaded_diagonal(loads, force):
     gate = gait_at(5.01)
     gate.load[:] = loads
     gate.blocked = True
-    advance(gate, np.full(4, 60.), np.full(4, .023))
+    advance(gate, np.full(4, force), np.full(4, .023))
     assert gate.time == pytest.approx(5.01)
     assert not gate._swinging.any()
 

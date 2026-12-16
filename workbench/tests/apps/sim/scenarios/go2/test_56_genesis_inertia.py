@@ -47,16 +47,13 @@ def test_model_matches_per_link_mass_com_and_inertia_after_fixed_joint_folding(r
         delta = c-com
         inertia += tensor + m*(np.dot(delta, delta)*np.eye(3)-np.outer(delta, delta))
 
-    synchronize_model_inertias(model, entity)
-    pin.ccrba(model, data, q, np.zeros(model.nv))
-    assert data.Ig.mass == pytest.approx(mass, abs=1e-12)
-    np.testing.assert_allclose(data.com[0], com, atol=1e-12)
-    np.testing.assert_allclose(data.Ig.inertia, inertia, atol=1e-12)
-    # Repeated synchronization replaces the authored properties; it never
-    # adds the Genesis estimate to already counted URDF inertias.
-    synchronize_model_inertias(model, entity)
-    pin.ccrba(model, data, q, np.zeros(model.nv))
-    assert data.Ig.mass == pytest.approx(mass, abs=1e-12)
+    # Repeating the sync must replace, never accumulate, the authored properties.
+    for _ in range(2):
+        synchronize_model_inertias(model, entity)
+        pin.ccrba(model, data, q, np.zeros(model.nv))
+        assert data.Ig.mass == pytest.approx(mass, abs=1e-12)
+        np.testing.assert_allclose(data.com[0], com, atol=1e-12)
+        np.testing.assert_allclose(data.Ig.inertia, inertia, atol=1e-12)
 
 
 def test_missing_body_link_does_not_leave_a_partially_synchronized_model():
@@ -71,5 +68,6 @@ def test_missing_body_link_does_not_leave_a_partially_synchronized_model():
     entity.get_link = missing
     with pytest.raises(ValueError, match="FR_calflower"):
         synchronize_model_inertias(model, entity)
+    assert len(model.inertias) == len(before)
     for inertia, expected in zip(model.inertias, before):
         np.testing.assert_array_equal(inertia.matrix(), expected)

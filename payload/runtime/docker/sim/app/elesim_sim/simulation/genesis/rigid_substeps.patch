@@ -1,0 +1,689 @@
+--- genesis/engine/simulator.py
++++ genesis/engine/simulator.py
+@@ -4,6 +4,8 @@
+ import torch
+ 
+ import genesis as gs
++from quadrants.lang import impl as qd_impl
++from quadrants.lang._rigid_replay import recording, replay_middle
+ from genesis.grad.bridge import ReadNode, StepNode
+ from genesis.options.morphs import Morph
+ from genesis.options.solvers import IPCCouplerOptions, LegacyCouplerOptions, SAPCouplerOptions
+@@ -411,11 +413,56 @@
+         if not in_backward:
+             self._steps += 1
+ 
++        cleared_external = False
+         with self._step_timer.phase("physics"):
+             if self._rigid_only and not self._requires_grad:  # "Only Advance!" --Thomas Wade :P
+-                for _ in range(self._substeps):
+-                    self.rigid_solver.substep(self.cur_substep_local)
+-                    self._cur_substep_global += 1
++                rigid = self.rigid_solver
++                # An installed substep hook supplies intermediate ideal-arm positions.
++                if (
++                    self._substeps == 4
++                    and rigid.n_envs == 0
++                    and not in_backward
++                    and gs.device.type == "cuda"
++                    and rigid._enable_collision
++                    and not rigid._disable_constraint
++                    and not rigid._enable_mujoco_compatibility
++                    and "substep" not in vars(rigid)
++                ):
++                    prescribed = getattr(rigid, "_prescribed_active", False)
++                    start = 0
++                    runtime = qd_impl.get_runtime()
++                    if (gs.use_zerocopy and not rigid._use_hibernation and not rigid._subscribers
++                            and not rigid._is_backward and not isinstance(self.coupler, SAPCoupler)
++                            and not runtime.target_tape and not runtime.fwd_mode_manager
++                            and not qd_impl.current_cfg().debug and recording.get() is None
++                            and torch.cuda.current_device() == gs.device.index
++                            and torch.cuda.current_stream(gs.device).cuda_stream == 0
++                            and not torch.cuda.is_current_stream_capturing()
++                            and torch.cuda.get_device_capability(gs.device) == (8, 6)
++                            and "prescribed_substep" not in vars(rigid)
++                            and "detection" not in vars(rigid.collider)):
++                        records = []
++                        token = recording.set(records)
++                        try:
++                            if prescribed:
++                                rigid.prescribed_substep(self.cur_substep_local)
++                            else:
++                                rigid.substep(self.cur_substep_local, batch_index=0)
++                            self._cur_substep_global += 1
++                        finally:
++                            recording.reset(token)
++                        start = 1 + replay_middle(self, qd_impl.get_runtime(), records, prescribed)
++                    for i in range(start, self._substeps):
++                        if prescribed:
++                            rigid.prescribed_substep(self.cur_substep_local)
++                        else:
++                            cleared_external = rigid.substep(self.cur_substep_local, batch_index=i)
++                        self._cur_substep_global += 1
++                    cleared_external = not prescribed and bool(cleared_external)
++                else:
++                    for _ in range(self._substeps):
++                        rigid.substep(self.cur_substep_local)
++                        self._cur_substep_global += 1
+             else:
+                 inputs = self.process_input(in_backward=in_backward)
+                 for _ in range(self._substeps):
+@@ -435,7 +482,7 @@
+                         self, self.cur_step_global, self._grad_epoch, self._grad_token, *step_inputs.values()
+                     )
+ 
+-            if self.rigid_solver.is_active:
++            if self.rigid_solver.is_active and not cleared_external:
+                 self.rigid_solver.clear_external_force()
+ 
+         with self._step_timer.phase("sensors"):
+--- genesis/engine/solvers/rigid/collider/collider.py
++++ genesis/engine/solvers/rigid/collider/collider.py
+@@ -54,6 +54,8 @@
+     func_narrowphase_contact0,
+     func_narrowphase_multicontact,
+ )
++
++from ..constraint.solver import func_add_inequality_constraints
+ 
+ if TYPE_CHECKING:
+     from genesis.engine.solvers.rigid.rigid_solver import RigidSolver
+@@ -824,7 +826,7 @@
+             self.collider_config,
+         )
+ 
+-    def detection(self) -> None:
++    def detection(self, *, assemble_constraints=False) -> None:
+         # The step launches the same graph (see RigidSolver.substep).
+         # FIXME: quadrants#946 - a graph refuses the ndarrays that own a gradient, so a scene tracking gradients
+         # launches the detection without a graph.
+@@ -851,6 +853,7 @@
+             self._use_split_narrowphase,
+             self._use_coop_dedup,
+             self._solver._errno,
++            *(() if self._solver._requires_grad else (assemble_constraints,)),
+         )
+         self._contact_data_cache.clear()
+ 
+@@ -1220,6 +1223,7 @@
+     split_narrowphase: qd.template(),
+     coop_dedup: qd.template(),
+     errno: qd.Tensor,
++    assemble_constraints: qd.template(),
+ ):
+     """Detect the collisions of every environment, captured as one graph."""
+     func_detection(
+@@ -1245,6 +1249,10 @@
+         coop_dedup=coop_dedup,
+         errno=errno,
+     )
++    if qd.static(assemble_constraints):
++        func_add_inequality_constraints(
++            dyn_state, collider_state, constraint_state, dyn_info, rigid_info, rigid_config, collider_static_config
++        )
+ 
+ 
+ @qd.kernel(fastcache=True)
+--- genesis/engine/solvers/rigid/rigid_solver.py
++++ genesis/engine/solvers/rigid/rigid_solver.py
+@@ -7,6 +7,9 @@
+ import quadrants as qd
+ 
+ import genesis as gs
++from .abd.accessor import func_sync_entity_qpos
++from .abd.forward_kinematics import func_forward_velocity_root, func_update_cartesian_space_root
++from .collider.contact import func_collider_clear_env
+ import genesis.utils.array_class as array_class
+ import genesis.utils.geom as gu
+ from genesis.constants import link_ref_frame
+@@ -1260,7 +1263,63 @@
+         )
+         self._is_forward_pos_updated = True
+ 
+-    def substep(self, f):
++    def stage_prescribed(self, packet, first, n_arm, timed, roll):
++        """Arm rows: four positions, four lower/upper limits, velocity, endpoint."""
++        if not gs.use_zerocopy or self._use_hibernation or self._subscribers or gs.device.type != "cuda":
++            return False
++        if getattr(self, "_prescribed_active", False):
++            raise RuntimeError("Nested prescribed trajectory")
++        width = packet.shape[1]
++        if packet.shape[0] != 14 or not 0 <= n_arm <= width or not 0 <= first <= self.n_dofs - width:
++            raise ValueError("Invalid prescribed trajectory")
++        if not hasattr(self, "_prescribed_packet"):
++            self._prescribed_packet = qd.ndarray(gs.qd_float, shape=(16, max(6, self.n_dofs)))
++            self._prescribed_view = qd_to_torch(self._prescribed_packet, copy=False)
++            self._prescribed_host = np.zeros(self._prescribed_view.shape, dtype=gs.np_float)
++        host = self._prescribed_host
++        host[:14, :width] = packet
++        host[14, :5] = first, width, n_arm, timed, 0
++        host[15, :width] = 5e-5
++        if roll is not None:
++            host[15, roll] = .0015
++        self._prescribed_view.copy_(torch.from_numpy(host))
++        self._prescribed_active = True
++        return True
++
++    def finish_prescribed(self):
++        self._prescribed_active = False
++        return self._prescribed_view[13]
++
++    def write_prescribed(self, first, values):
++        if not hasattr(self, "_prescribed_packet") or self._subscribers or self._prescribed_active:
++            return False
++        width = len(values)
++        if not 0 <= first <= self.n_dofs - width:
++            raise ValueError("Invalid joint indices")
++        host = self._prescribed_host
++        host[0, :width] = values
++        host[12, :width] = 0
++        host[14, :5] = first, width, 0, 0, 0
++        self._prescribed_view.copy_(torch.from_numpy(host))
++        self._apply_prescribed(False)
++        return True
++
++    def _apply_prescribed(self, dynamics):
++
++        self.constraint_solver._eq_const_info_cache.clear()
++        self.collider._contact_data_cache.clear()
++        kernel_substep_dynamics_corrected(
++            self._prescribed_packet, self.dyn_state, self.dyn_info, self.rigid_info,
++            self.constraint_solver.constraint_state, self.collider.collider_state,
++            self.rigid_config, self.collider.collider_config, self._errno, dynamics,
++        )
++        self._is_forward_pos_updated = self._is_forward_vel_updated = True
++
++    def prescribed_substep(self, f):
++        self._apply_prescribed(True)
++        return self.substep(f, independent_arm=True)
++
++    def substep(self, f, *, batch_index=None, independent_arm=False):
+         # from genesis.utils.tools import create_timer
+         from genesis.engine.couplers import SAPCoupler
+ 
+@@ -1314,30 +1373,32 @@
+             constraint_solver = self.constraint_solver
+             collider._contact_data_cache.clear()
+             constraint_solver._eq_const_info_cache.clear()
+-            kernel_substep_dynamics(
+-                self.dyn_state,
+-                collider.collider_state,
+-                constraint_solver.constraint_state,
+-                self.dyn_info,
+-                self.rigid_info,
+-                self.rigid_config,
+-                self._is_forward_pos_updated,
+-                self._is_forward_vel_updated,
+-                self._is_backward,
+-                not self._disable_constraint,
+-            )
+-            if self._enable_collision:
+-                collider.detection()
+-            if not self._disable_constraint:
+-                kernel_substep_inequality(
++            if not independent_arm and batch_index in (None, 0):
++                kernel_substep_dynamics(
+                     self.dyn_state,
+                     collider.collider_state,
+                     constraint_solver.constraint_state,
+                     self.dyn_info,
+                     self.rigid_info,
+                     self.rigid_config,
+-                    collider.collider_config,
++                    self._is_forward_pos_updated,
++                    self._is_forward_vel_updated,
++                    self._is_backward,
++                    not self._disable_constraint,
+                 )
++            if self._enable_collision:
++                collider.detection(assemble_constraints=batch_index is not None or independent_arm)
++            if not self._disable_constraint:
++                if batch_index is None and not independent_arm:
++                    kernel_substep_inequality(
++                        self.dyn_state,
++                        collider.collider_state,
++                        constraint_solver.constraint_state,
++                        self.dyn_info,
++                        self.rigid_info,
++                        self.rigid_config,
++                        collider.collider_config,
++                    )
+                 func_solve_body(
+                     self.dyn_state,
+                     constraint_solver.constraint_state,
+@@ -1357,6 +1418,8 @@
+                 not self._disable_constraint,
+                 self._options.noslip_iterations > 0,
+                 self._errno,
++                batch_index in (0, 1, 2),
++                batch_index == 3,
+             )
+ 
+         if not isinstance(self.sim.coupler, SAPCoupler):
+@@ -1367,6 +1430,8 @@
+                     f + 1, self.dyn_state, self._rigid_adjoint_cache, self.rigid_info, self.rigid_config
+                 )
+ 
++        return None if batch_index is None else batch_index == 3 and not isinstance(self.sim.coupler, SAPCoupler)
++
+     def get_error_envs_mask(self):
+         return qd_to_torch(self._errno) > 0
+ 
+@@ -2783,11 +2848,68 @@
+             self._wake_dofs(wake_dofs_idx, wake_envs_idx)
+         super().set_dofs_velocity(velocity, dofs_idx, envs_idx, skip_forward=skip_forward)
+ 
++    def _replay_motor_write(self, mask, source, *, force):
++        """Reissue the full motor command on the live stream for a fixed contiguous span."""
++        if (not hasattr(self, "_prescribed_view") or self.n_envs != 0 or self._requires_grad
++                or self._subscribers or len(mask) != 2 or not isinstance(mask[1], slice)):
++            return False
++        if force:
++            if (not isinstance(source, torch.Tensor) or source.device.type != "cpu" or source.requires_grad
++                    or source.dtype not in (torch.float32, torch.float64) or not source.is_contiguous()):
++                return False
++            source = source.numpy()
++        if (not isinstance(source, np.ndarray) or source.ndim != 1 or not source.flags.c_contiguous
++                or source.dtype not in (np.float32, np.float64) or not source.size):
++            return False
++        start, stop, stride = mask[1].indices(self.n_dofs)
++        if stride != 1 or stop - start != source.size:
++            return False
++        attr = "_motor_force_write" if force else "_motor_pose_write"
++        device = self._prescribed_view.device
++        current = torch.cuda.current_stream(device)
++        key = (start, stop, current.cuda_stream)
++        plan = getattr(self, attr, None)
++        if plan is None or plan[0] != key or plan[1] is not self.dyn_state:
++            if plan is not None:
++                plan[-1].synchronize()
++            dofs = self.dyn_state.dofs
++            mode = qd_to_torch(dofs.ctrl_mode, transpose=True, copy=False)[mask]
++            target = qd_to_torch(dofs.ctrl_force if force else dofs.ctrl_pos, transpose=True, copy=False)[mask]
++            if not force:
++                velocity = qd_to_torch(dofs.ctrl_vel, transpose=True, copy=False)[mask]
++            host = torch.empty(target.shape, dtype=target.dtype, device="cpu", pin_memory=True)
++            graph = torch.cuda.CUDAGraph()
++            stream = torch.cuda.Stream(device=device)
++            stream.wait_stream(current)
++            with torch.cuda.stream(stream):
++                graph.capture_begin(capture_error_mode="thread_local")
++                try:
++                    mode.fill_(gs.CTRL_MODE.FORCE if force else gs.CTRL_MODE.POSITION)
++                    target.copy_(host, non_blocking=True)
++                    if not force:
++                        velocity.zero_()
++                finally:
++                    graph.capture_end()
++            current.wait_stream(stream)
++            plan = (key, self.dyn_state, host, graph, torch.cuda.Event())
++            setattr(self, attr, plan)
++        _, _, host, graph, consumed = plan
++        # A caller can issue multiple writes without advancing physics. Wait
++        # only for the previous DMA from this slot before reusing its bytes.
++        if not consumed.query():
++            consumed.synchronize()
++        np.copyto(host.numpy(), source)
++        graph.replay()
++        consumed.record(current)
++        return True
++
+     def control_dofs_force(self, force, dofs_idx=None, envs_idx=None):
+         # A control target is consumed by the actuation pass of the next step, which wakes a sleeping link it actuates
+         # (see func_torque_and_passive_force), so the target is written without waking anything here.
+         if gs.use_zerocopy:
+             mask = (0, *indices_to_mask(dofs_idx)) if self.n_envs == 0 else indices_to_mask(envs_idx, dofs_idx)
++            if self._replay_motor_write(mask, force, force=True):
++                return
+             ctrl_mode = qd_to_torch(self.dyn_state.dofs.ctrl_mode, transpose=True, copy=False)
+             ctrl_mode[mask] = gs.CTRL_MODE.FORCE
+             ctrl_force = qd_to_torch(self.dyn_state.dofs.ctrl_force, transpose=True, copy=False)
+@@ -2828,6 +2950,8 @@
+     def control_dofs_position(self, position, dofs_idx=None, envs_idx=None):
+         if gs.use_zerocopy:
+             mask = (0, *indices_to_mask(dofs_idx)) if self.n_envs == 0 else indices_to_mask(envs_idx, dofs_idx)
++            if self._replay_motor_write(mask, position, force=False):
++                return
+             ctrl_mode = qd_to_torch(self.dyn_state.dofs.ctrl_mode, transpose=True, copy=False)
+             ctrl_mode[mask] = gs.CTRL_MODE.POSITION
+             ctrl_pos = qd_to_torch(self.dyn_state.dofs.ctrl_pos, transpose=True, copy=False)
+@@ -3754,6 +3878,8 @@
+     enable_constraint: qd.template(),
+     noslip: qd.template(),
+     errno: qd.Tensor,
++    prepare_next: qd.template(),
++    clear_external: qd.template(),
+ ):
+     """Run the part of a substep that follows the constraint solve, captured as one graph.
+ 
+@@ -3765,3 +3891,80 @@
+             dyn_state, collider_state, constraint_state, dyn_info, rigid_info, rigid_config, noslip, errno
+         )
+     func_step_2(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config, is_backward, errno)
++    if qd.static(prepare_next):
++        func_step_1(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config, True, True, is_backward)
++        func_add_equality_constraints(dyn_state, collider_state, constraint_state, dyn_info, rigid_info, rigid_config)
++    if qd.static(clear_external):
++        # Exactly once, after the last solve, before any sensor can sample.
++        for link in range(dyn_state.links.cfrc_applied_ang.shape[0]):
++            dyn_state.links.cfrc_applied_ang[link, 0] = qd.Vector.zero(gs.qd_float, 3)
++            dyn_state.links.cfrc_applied_vel[link, 0] = qd.Vector.zero(gs.qd_float, 3)
++
++
++@qd.kernel(graph=True, fastcache=True)
++def kernel_substep_dynamics_corrected(
++    packet: qd.types.ndarray(),
++    dyn_state: array_class.DynState,
++    dyn_info: array_class.DynInfo,
++    rigid_info: array_class.RigidInfo,
++    constraint_state: array_class.ConstraintState,
++    collider_state: array_class.ColliderState,
++    rigid_config: qd.template(),
++    collider_config: qd.template(),
++    errno: qd.Tensor,
++    dynamics: qd.template(),
++):
++    # The correction bit crosses kernel boundaries on device. Preserve the
++    # warm start and foot contacts whenever only velocity needs updating.
++    for b in range(1):
++        first = qd.cast(packet[14, 0], qd.i32)
++        width = qd.cast(packet[14, 1], qd.i32)
++        index = qd.cast(packet[14, 4], qd.i32)
++        packet[14, 4] += 1
++        correct = (index == 0 or packet[14, 3] == 0)
++        for j in range(qd.cast(packet[14, 2], qd.i32)):
++            d = first + j
++            D = [d, b] if qd.static(rigid_config.batch_dofs_info) else d
++            dyn_info.dofs.limit[D][0] = packet[4 + index, j]
++            dyn_info.dofs.limit[D][1] = packet[8 + index, j]
++        for j in range(width):
++            d = first + j
++            if not (qd.abs(dyn_state.dofs.pos[d, b] - packet[index, j]) <= packet[15, j]):
++                correct = True
++            dyn_state.dofs.vel[d, b] = packet[12, j]
++        packet[14, 5] = 0.0
++        if correct:
++            packet[14, 5] = 1.0
++            constraint_state.is_warmstart[b] = False
++            for d in range(constraint_state.qacc_ws.shape[0]):
++                constraint_state.qacc_ws[d, b] = 0.0
++            errno[b] = 0
++            for j in range(width):
++                dyn_state.dofs.pos[first + j, b] = packet[index, j]
++    for e in range(dyn_info.entities.link_start.shape[0]):
++        if packet[14, 5] != 0:
++            func_sync_entity_qpos(e, 0, dyn_state, dyn_info, rigid_info, rigid_config)
++    for r in range(rigid_info.roots_link_idx.shape[0]):
++        root = rigid_info.roots_link_idx[r]
++        if packet[14, 5] != 0:
++            func_update_cartesian_space_root(
++                root, 0, rigid_info.qpos, dyn_state, dyn_info, rigid_info, rigid_config,
++                force_update_all_geoms=True, is_backward=False,
++            )
++        func_forward_velocity_root(root, 0, dyn_state, dyn_info, rigid_info, rigid_config, is_backward=False)
++    if qd.static(collider_config.has_non_box_plane_convex_convex):
++        for pair in range(collider_state.contact_cache.normal.shape[0]):
++            if packet[14, 5] != 0:
++                collider_state.contact_cache.normal[pair, 0] = qd.Vector.zero(gs.qd_float, 3)
++                collider_state.contact_cache.penetration[pair, 0] = 0.0
++    for b in range(1):
++        if packet[14, 5] != 0:
++            collider_state.first_time[b] = True
++            func_collider_clear_env(b, dyn_state, collider_state, dyn_info, rigid_info, rigid_config)
++    # This path excludes hibernation. All contact forces were cleared.
++    for l in range(dyn_state.links.contact_force.shape[0]):
++        if packet[14, 5] != 0:
++            dyn_state.links.contact_force[l, 0] = qd.Vector.zero(gs.qd_float, 3)
++    if qd.static(dynamics):
++        func_step_1(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config, True, True, False)
++        func_add_equality_constraints(dyn_state, collider_state, constraint_state, dyn_info, rigid_info, rigid_config)
+--- genesis/engine/solvers/rigid/constraint/solver.py
++++ genesis/engine/solvers/rigid/constraint/solver.py
+@@ -5571,6 +5571,31 @@
+     rigid_config: qd.template(),
+     write_L: bool,
+ ):
++    _solve_init(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config, write_L)
++
++
++@qd.kernel(graph=True, fastcache=True)
++def kernel_newton_init(
++    dyn_state: array_class.DynState,
++    constraint_state: array_class.ConstraintState,
++    dyn_info: array_class.DynInfo,
++    rigid_info: array_class.RigidInfo,
++    rigid_config: qd.template(),
++    iterations: int,
++):
++    constraint_state.graph_counter[()] = iterations
++    _solve_init(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config, False)
++
++
++@qd.func
++def _solve_init(
++    dyn_state: array_class.DynState,
++    constraint_state: array_class.ConstraintState,
++    dyn_info: array_class.DynInfo,
++    rigid_info: array_class.RigidInfo,
++    rigid_config: qd.template(),
++    write_L: bool,
++):
+     # write_L is the one thing the two solve arms ask differently of this init, at runtime so that the kernel compiles
+     # once for both: the monolith reads L back from nt_H in its incremental iterations, so its seed persists the
+     # factor there, while the decomposed graph maintains the assembled Hessian in nt_H and re-factors every iteration.
+--- genesis/engine/solvers/rigid/constraint/solver_breakdown.py
++++ genesis/engine/solvers/rigid/constraint/solver_breakdown.py
+@@ -320,27 +320,51 @@
+     rigid_config: qd.template(),
+ ):
+     while qd.graph.do_while(graph_counter):
+-        # Every island's line search in lockstep, the step applied and the CG gradients saved per island
+-        _func_islands_linesearch_and_apply(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config)
+-        _func_update_constraint_forces(constraint_state, rigid_config)
+-        _func_update_qfrc_constraint_per_dof(constraint_state, rigid_config)
+-        if qd.static(
+-            rigid_config.solver_type == gs.constraint_solver.Newton and not rigid_config.has_per_env_solve_seed
+-        ):
+-            # Every island's Hessian block maintained in nt_H, patched with the rows whose active state flipped, then a
+-            # tiled factor + solve of every island in its own shared tile, which reads the block without consuming it,
+-            # the coupled elliptic-cone block bracketed around the factor (see func_wrap_cone_hessian).
+-            solver.func_island_hessian_assemble_all(constraint_state, rigid_info, rigid_config, patch=True)
+-            solver.func_update_gradient_no_solve(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config)
+-            solver.func_wrap_cone_hessian(constraint_state, rigid_config, is_removal=False, is_enabled=True)
+-            solver.func_island_tiled_factor_solve_all(
+-                constraint_state, dyn_info, rigid_info, rigid_config, write_L=False
+-            )
+-            solver.func_wrap_cone_hessian(constraint_state, rigid_config, is_removal=True, is_enabled=True)
+-        else:
+-            _func_update_gradient(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config)
+-        _func_islands_update_search_direction(dyn_state, constraint_state, rigid_info, rigid_config)
+-        _func_check_early_exit(graph_counter, constraint_state)
++        _solve_iteration(graph_counter, dyn_state, constraint_state, dyn_info, rigid_info, rigid_config)
++
++
++@qd.kernel(graph=True, fastcache=True)
++def _kernel_newton_iteration(
++    graph_counter: qd.types.ndarray(qd.i32, ndim=0),
++    dyn_state: array_class.DynState,
++    constraint_state: array_class.ConstraintState,
++    dyn_info: array_class.DynInfo,
++    rigid_info: array_class.RigidInfo,
++    rigid_config: qd.template(),
++):
++    _solve_iteration(graph_counter, dyn_state, constraint_state, dyn_info, rigid_info, rigid_config)
++
++
++@qd.func
++def _solve_iteration(
++    graph_counter: qd.types.ndarray(qd.i32, ndim=0),
++    dyn_state: array_class.DynState,
++    constraint_state: array_class.ConstraintState,
++    dyn_info: array_class.DynInfo,
++    rigid_info: array_class.RigidInfo,
++    rigid_config: qd.template(),
++):
++    # Every island's line search in lockstep, the step applied and the CG gradients saved per island
++    _func_islands_linesearch_and_apply(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config)
++    _func_update_constraint_forces(constraint_state, rigid_config)
++    _func_update_qfrc_constraint_per_dof(constraint_state, rigid_config)
++    if qd.static(
++        rigid_config.solver_type == gs.constraint_solver.Newton and not rigid_config.has_per_env_solve_seed
++    ):
++        # Every island's Hessian block maintained in nt_H, patched with the rows whose active state flipped, then a
++        # tiled factor + solve of every island in its own shared tile, which reads the block without consuming it,
++        # the coupled elliptic-cone block bracketed around the factor (see func_wrap_cone_hessian).
++        solver.func_island_hessian_assemble_all(constraint_state, rigid_info, rigid_config, patch=True)
++        solver.func_update_gradient_no_solve(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config)
++        solver.func_wrap_cone_hessian(constraint_state, rigid_config, is_removal=False, is_enabled=True)
++        solver.func_island_tiled_factor_solve_all(
++            constraint_state, dyn_info, rigid_info, rigid_config, write_L=False
++        )
++        solver.func_wrap_cone_hessian(constraint_state, rigid_config, is_removal=True, is_enabled=True)
++    else:
++        _func_update_gradient(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config)
++    _func_islands_update_search_direction(dyn_state, constraint_state, rigid_info, rigid_config)
++    _func_check_early_exit(graph_counter, constraint_state)
+ 
+ 
+ @solver.func_solve_body.register(
+@@ -364,6 +388,29 @@
+     in array_class.py): the seed and every factor then run one env per thread.
+     """
+     # The graph maintains the assembled Hessian in nt_H, so the seed leaves it there (write_L=False).
++    # SM86 has a packaged device WHILE condition kernel. Other pre-Hopper
++    # targets retain the cached straight-line iteration and host guard.
++    if (
++        gs.device.type == "cuda"
++        and gs.use_zerocopy
++        and rigid_config.solver_type == gs.constraint_solver.Newton
++        and constraint_state.grad.shape[1] == 1
++        and torch.cuda.get_device_capability(gs.device)[0] < 9
++    ):
++        solver.kernel_newton_init(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config, _n_iterations)
++        if torch.cuda.get_device_capability(gs.device) == (8, 6):
++            if _n_iterations > 0:
++                _kernel_solve_graph(constraint_state.graph_counter, dyn_state, constraint_state,
++                                    dyn_info, rigid_info, rigid_config)
++            return
++        counter = qd_to_torch(constraint_state.graph_counter, copy=False)
++        for _ in range(_n_iterations):
++            _kernel_newton_iteration(constraint_state.graph_counter, dyn_state, constraint_state,
++                                     dyn_info, rigid_info, rigid_config)
++            qd.sync()
++            if counter.item() == 0:
++                break
++        return
+     solver.func_solve_init(dyn_state, constraint_state, dyn_info, rigid_info, rigid_config, write_L=False)
+     if _n_iterations <= 0:
+         return
+--- genesis/engine/solvers/rigid/abd/accessor.py
++++ genesis/engine/solvers/rigid/abd/accessor.py
+@@ -956,54 +956,59 @@
+     qd.loop_config(serialize=qd.static(rigid_config.para_level < gs.PARA_LEVEL.PARTIAL))
+     for i_e, i_b_ in qd.ndrange(n_entities, envs_idx.shape[0]):
+         i_b = envs_idx[i_b_]
+-        for i_l in range(dyn_info.entities.link_start[i_e], dyn_info.entities.link_end[i_e]):
+-            I_l = [i_l, i_b] if qd.static(rigid_config.batch_links_info) else i_l
+-            if dyn_info.links.n_dofs[I_l] == 0:
+-                continue
+-
+-            dof_start = dyn_info.links.dof_start[I_l]
+-            q_start = dyn_info.links.q_start[I_l]
+-
+-            i_j = dyn_info.links.joint_start[I_l]
+-            I_j = [i_j, i_b] if qd.static(rigid_config.batch_joints_info) else i_j
+-            joint_type = dyn_info.joints.type[I_j]
+-
+-            if joint_type == gs.JOINT_TYPE.FIXED:
+-                pass
+-            elif joint_type == gs.JOINT_TYPE.FREE:
+-                xyz = qd.Vector(
+-                    [
+-                        dyn_state.dofs.pos[0 + 3 + dof_start, i_b],
+-                        dyn_state.dofs.pos[1 + 3 + dof_start, i_b],
+-                        dyn_state.dofs.pos[2 + 3 + dof_start, i_b],
+-                    ],
+-                    dt=gs.qd_float,
+-                )
+-                quat = gu.qd_xyz_to_quat(xyz)
+-
+-                for j in qd.static(range(3)):
+-                    rigid_info.qpos[j + q_start, i_b] = dyn_state.dofs.pos[j + dof_start, i_b]
+-
+-                for j in qd.static(range(4)):
+-                    rigid_info.qpos[j + 3 + q_start, i_b] = quat[j]
+-            elif joint_type == gs.JOINT_TYPE.SPHERICAL:
+-                xyz = qd.Vector(
+-                    [
+-                        dyn_state.dofs.pos[0 + dof_start, i_b],
+-                        dyn_state.dofs.pos[1 + dof_start, i_b],
+-                        dyn_state.dofs.pos[2 + dof_start, i_b],
+-                    ],
+-                    dt=gs.qd_float,
+-                )
+-                quat = gu.qd_xyz_to_quat(xyz)
+-                for i_q_ in qd.static(range(4)):
+-                    i_q = q_start + i_q_
+-                    rigid_info.qpos[i_q, i_b] = quat[i_q_]
+-            else:  # (gs.JOINT_TYPE.REVOLUTE, gs.JOINT_TYPE.PRISMATIC)
+-                for i_d_ in range(dyn_info.links.dof_end[I_l] - dof_start):
+-                    i_q = q_start + i_d_
+-                    i_d = dof_start + i_d_
+-                    rigid_info.qpos[i_q, i_b] = rigid_info.qpos0[i_q, i_b] + dyn_state.dofs.pos[i_d, i_b]
++        func_sync_entity_qpos(i_e, i_b, dyn_state, dyn_info, rigid_info, rigid_config)
++
++
++@qd.func
++def func_sync_entity_qpos(i_e: qd.i32, i_b: qd.i32, dyn_state: array_class.DynState, dyn_info: array_class.DynInfo, rigid_info: array_class.RigidInfo, rigid_config: qd.template()):
++    for i_l in range(dyn_info.entities.link_start[i_e], dyn_info.entities.link_end[i_e]):
++        I_l = [i_l, i_b] if qd.static(rigid_config.batch_links_info) else i_l
++        if dyn_info.links.n_dofs[I_l] == 0:
++            continue
++
++        dof_start = dyn_info.links.dof_start[I_l]
++        q_start = dyn_info.links.q_start[I_l]
++
++        i_j = dyn_info.links.joint_start[I_l]
++        I_j = [i_j, i_b] if qd.static(rigid_config.batch_joints_info) else i_j
++        joint_type = dyn_info.joints.type[I_j]
++
++        if joint_type == gs.JOINT_TYPE.FIXED:
++            pass
++        elif joint_type == gs.JOINT_TYPE.FREE:
++            xyz = qd.Vector(
++                [
++                    dyn_state.dofs.pos[0 + 3 + dof_start, i_b],
++                    dyn_state.dofs.pos[1 + 3 + dof_start, i_b],
++                    dyn_state.dofs.pos[2 + 3 + dof_start, i_b],
++                ],
++                dt=gs.qd_float,
++            )
++            quat = gu.qd_xyz_to_quat(xyz)
++
++            for j in qd.static(range(3)):
++                rigid_info.qpos[j + q_start, i_b] = dyn_state.dofs.pos[j + dof_start, i_b]
++
++            for j in qd.static(range(4)):
++                rigid_info.qpos[j + 3 + q_start, i_b] = quat[j]
++        elif joint_type == gs.JOINT_TYPE.SPHERICAL:
++            xyz = qd.Vector(
++                [
++                    dyn_state.dofs.pos[0 + dof_start, i_b],
++                    dyn_state.dofs.pos[1 + dof_start, i_b],
++                    dyn_state.dofs.pos[2 + dof_start, i_b],
++                ],
++                dt=gs.qd_float,
++            )
++            quat = gu.qd_xyz_to_quat(xyz)
++            for i_q_ in qd.static(range(4)):
++                i_q = q_start + i_q_
++                rigid_info.qpos[i_q, i_b] = quat[i_q_]
++        else:  # (gs.JOINT_TYPE.REVOLUTE, gs.JOINT_TYPE.PRISMATIC)
++            for i_d_ in range(dyn_info.links.dof_end[I_l] - dof_start):
++                i_q = q_start + i_d_
++                i_d = dof_start + i_d_
++                rigid_info.qpos[i_q, i_b] = rigid_info.qpos0[i_q, i_b] + dyn_state.dofs.pos[i_d, i_b]
+ 
+ 
+ @qd.kernel(fastcache=True)

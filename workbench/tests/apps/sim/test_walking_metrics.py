@@ -59,18 +59,19 @@ def test_walking_metrics_writes_per_foot_contact_diagnostics(tmp_path: Path) -> 
         raw_grf=np.arange(12, dtype=float),
         tau_raw=np.arange(12, dtype=float) + 20.0,
         tau_limited=np.arange(12, dtype=float) + 10.0,
-        tau_applied=np.arange(12, dtype=float),
+        tau_applied=np.arange(12, dtype=float) - 12,
     )
     logger.close()
 
     with (tmp_path / "contact_contact.csv").open(newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
-    assert len(rows) == 4
-    assert rows[0]["leg"] == "FL"
-    assert float(rows[0]["actual_fz"]) == 70.0
-    assert float(rows[0]["desired_fz"]) == 60.0
-    assert float(rows[0]["raw_fz"]) == 2.0
-    assert float(rows[0]["tau_applied_calf"]) == 2.0
+    assert [row["leg"] for row in rows] == ["FL", "FR", "RL", "RR"]
+    for column, expected in {
+        "actual_fz": [70.] * 4, "desired_fz": [60.] * 4,
+        "raw_fz": [2, 5, 8, 11], "tau_raw_calf": [22, 25, 28, 31],
+        "tau_limited_calf": [12, 15, 18, 21], "tau_applied_calf": [-10, -7, -4, -1],
+    }.items():
+        assert [float(row[column]) for row in rows] == expected, column
 
 
 def test_records_actual_mpc_input_and_independent_position_velocity(tmp_path):
@@ -80,7 +81,7 @@ def test_records_actual_mpc_input_and_independent_position_velocity(tmp_path):
     base = SimpleNamespace(
         get_pos=lambda: position.copy(),
         get_quat=lambda: np.array([1., 0., 0., 0.]),
-        get_vel=lambda: np.array([0.4, 0., 0.]),
+        get_vel=lambda: np.array([0.1, 0., 0.]),
         get_ang=lambda: np.zeros(3),
     )
     entity = SimpleNamespace(get_link=lambda _: base)
@@ -88,11 +89,12 @@ def test_records_actual_mpc_input_and_independent_position_velocity(tmp_path):
     kwargs = dict(go2_entity=entity, go2_cmd=(0.35, 0., 0.), command_source="test",
                   mpc_base_velocity_body=np.array([0.4, 0., 0., 0., 0., 0.2]))
     logger.sample_go2(sim_time_s=1.0, **kwargs)
-    position[0] = 0.008
+    position[0] = 0.006
     logger.sample_go2(sim_time_s=1.02, **kwargs)
     logger.close()
-    rows = list(csv.DictReader((tmp_path / "velocity_walking.csv").open()))
+    with (tmp_path / "velocity_walking.csv").open(newline="") as stream:
+        rows = list(csv.DictReader(stream))
     assert np.isnan(float(rows[0]["base_fd_vx_world"]))
-    assert np.isclose(float(rows[1]["base_fd_vx_world"]), 0.4)
+    assert np.isclose(float(rows[1]["base_fd_vx_world"]), 0.3)
     assert float(rows[1]["mpc_vx_body"]) == 0.4
     assert float(rows[1]["mpc_wz_body"]) == 0.2

@@ -163,7 +163,7 @@ def test_gui_assets_and_korean_english_catalog_are_packaged() -> None:
     assert 'const defaultRoles = ["sim", "pilot", "ui"];' in script
     assert "data-preset" not in script
     assert "applyPreset" not in script
-    assert "preset-bar" not in (root / "index.html").read_text(encoding="utf-8")
+    assert "preset-bar" not in html
     assert not any(key.startswith("roles.preset.") for key in catalog["ko"])
     assert '"turn-credential-file"' not in script
     assert 'name="turn-mode"' not in html
@@ -525,8 +525,9 @@ def test_running_install_can_be_cooperatively_cancelled(tmp_path: Path) -> None:
     assert app.job_snapshot()["status"] == "cancelled"
 
 
+@pytest.mark.parametrize("outside_field", ["dds_keystore", "ssh.identity_file"])
 def test_gui_rejects_credential_and_identity_paths_outside_mounted_roots(
-    tmp_path: Path,
+    tmp_path: Path, outside_field: str,
 ) -> None:
     home = tmp_path / "home"
     home.mkdir()
@@ -534,7 +535,9 @@ def test_gui_rejects_credential_and_identity_paths_outside_mounted_roots(
     source.mkdir()
     outside = tmp_path / "outside"
     outside.mkdir()
-    identity = outside / "id_ed25519"
+    keystore = (outside if outside_field == "dds_keystore" else home) / "sros2"
+    keystore.mkdir()
+    identity = (outside if outside_field == "ssh.identity_file" else home) / "id_ed25519"
     identity.write_text("private", encoding="utf-8")
     app = WizardApplication(
         source_root=source,
@@ -553,7 +556,7 @@ def test_gui_rejects_credential_and_identity_paths_outside_mounted_roots(
         "bin_dir": str(home / "install/bin"),
         "gpu_mode": "cpu",
         "dds_security_profile": "sros2",
-        "dds_keystore": str(outside / "sros2"),
+        "dds_keystore": str(keystore),
         "dds_enclave": "/elesim",
         "turn_mode": "none",
         "ssh": {
@@ -566,8 +569,10 @@ def test_gui_rejects_credential_and_identity_paths_outside_mounted_roots(
         },
     }
 
-    with pytest.raises(PermissionError):
+    rejected = keystore if outside_field == "dds_keystore" else identity
+    with pytest.raises(PermissionError, match="outside installer roots") as error:
         app.build_request(payload)
+    assert str(rejected) in str(error.value)
 
 
 def test_gui_rejects_external_turn_relay_selection(

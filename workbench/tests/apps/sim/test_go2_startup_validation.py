@@ -5,7 +5,6 @@ import pytest
 
 from elesim_sim.robot.go2.locomotion.kinematics import GO2_STAND_Q
 from elesim_sim.robot.go2.mpc.payload_model import ArmPayloadCompensator
-from elesim_sim.runtime import _set_go2_initial_leg_pose
 
 
 class _Go2Entity:
@@ -29,11 +28,15 @@ class _Go2Entity:
 
 
 def test_initial_pose_requires_every_named_go2_joint() -> None:
+    from elesim_sim.runtime import _set_go2_initial_leg_pose
+
     with pytest.raises(ValueError, match="FL_calf_joint"):
         _set_go2_initial_leg_pose(_Go2Entity(missing="FL_calf_joint"))
 
 
 def test_initial_pose_sets_standard_stand_on_all_twelve_dofs() -> None:
+    from elesim_sim.runtime import _set_go2_initial_leg_pose
+
     entity = _Go2Entity()
     _set_go2_initial_leg_pose(entity)
     assert entity.position is not None and entity.position[1] == list(range(12))

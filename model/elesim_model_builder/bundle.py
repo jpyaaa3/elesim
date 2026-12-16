@@ -19,6 +19,7 @@ from elesim_model_builder.urdf_converter import convert_manifest_file
 BUNDLE_SCHEMA_VERSION = 1
 BUNDLE_TYPE = "elesim.sim-model"
 BUNDLE_METADATA = "bundle.json"
+COACD_SEED_NAME = "coacd-seed.json"
 ENTRYPOINTS = {
     "blueprint": "blueprint.json",
     "arm_urdf": "arm.urdf",
@@ -179,6 +180,35 @@ def augment_physics_bundle(bundle_dir):
         shutil.copytree(output, stage)
         _write_metadata(stage, source_asset_sha256=previous['build']['source_assets_sha256'],
                         use_go2=previous['build']['use_go2'])
+        validate_bundle(stage)
+        _publish_staged_bundle(stage, output)
+    return output
+
+
+def publish_coacd_seed(bundle_dir: Path, seed_path: Path) -> Path:
+    """Publish precomputed hulls without rebuilding the model or its URDFs."""
+    output = bundle_dir.resolve()
+    metadata = validate_bundle(output)
+    seed = json.loads(seed_path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(seed, dict) or seed.get("schema_version") != 1
+        or not isinstance(seed.get("versions"), dict) or not seed.get("versions")
+        or not isinstance(seed.get("entries"), dict) or not seed.get("entries")
+    ):
+        raise BundleIntegrityError("invalid CoACD seed")
+    with tempfile.TemporaryDirectory(prefix=".elesim-coacd-", dir=output.parent) as temp:
+        stage = Path(temp) / "bundle"
+        shutil.copytree(output, stage)
+        (stage / COACD_SEED_NAME).write_text(
+            json.dumps(seed, allow_nan=False, sort_keys=True, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
+        metadata["files"] = _file_records(stage)
+        del metadata["bundle_id"]
+        metadata["bundle_id"] = _canonical_sha256(metadata)
+        (stage / BUNDLE_METADATA).write_text(
+            json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
         validate_bundle(stage)
         _publish_staged_bundle(stage, output)
     return output

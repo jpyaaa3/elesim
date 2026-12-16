@@ -27,7 +27,7 @@ def test_fresh_cancel_rolls_back_generated_outputs_and_allows_retry(
         if message.startswith(checkpoint):
             raise InstallCancelled("requested")
 
-    with pytest.raises(InstallCancelled):
+    with pytest.raises(InstallCancelled, match="requested"):
         ContainerInstaller(state, log=cancel).run()
     assert sentinel.read_text() == "preserve"
     assert command.read_text() == "preserve"
@@ -111,7 +111,7 @@ def test_cancelled_refresh_restores_control_files_and_allows_retry(local_state, 
         if message.startswith("[6/6]"):
             raise InstallCancelled("requested")
 
-    with pytest.raises(InstallCancelled):
+    with pytest.raises(InstallCancelled, match="requested"):
         ContainerInstaller(changed, log=cancel_after_wrappers).run()
     for path, content in before.items():
         assert path.read_bytes() == content, path
@@ -174,7 +174,7 @@ def test_committed_refresh_is_not_rolled_back_on_later_error(tmp_path):
     manifest.write_text("old")
     wrapper = tmp_path / "wrapper"
     wrapper.write_text("old")
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="reporting failed"):
         with RefreshControlRollback(manifest=manifest, paths=[wrapper]) as transaction:
             wrapper.write_text("committed")
             manifest.write_text("committed")

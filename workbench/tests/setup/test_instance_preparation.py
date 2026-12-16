@@ -44,12 +44,11 @@ def _state(tmp_path: Path) -> InstallState:
     return state
 
 
-def _release(state: InstallState, source: Path) -> ReleaseManifest:
-    release_data = source.parent / "release-data"
+def _release(state: InstallState, tmp_path: Path) -> ReleaseManifest:
+    release_data = tmp_path / "release-data"
     (release_data / "data").mkdir(parents=True)
     (release_data / "config").mkdir()
-    for item in source.iterdir():
-        shutil.copy2(item, release_data / "data" / item.name)
+    (release_data / "data/model.bin").write_bytes(b"model")
     for role in state.roles:
         shutil.copytree(
             state.prefix_path / "apps" / role / "config",
@@ -62,7 +61,6 @@ def _release(state: InstallState, source: Path) -> ReleaseManifest:
     value = ReleaseManifest(INSTALL, "git-" + "a" * 40, "linux/amd64", images,
                             {role: "sha256:" + tokens[role] * 64 for role in fingerprints},
                             fingerprints, digest)
-    key = release_key(value)
     publish_release(state.prefix_path, value, release_data)
     return value
 
@@ -74,51 +72,47 @@ def _instance(system: str, release: ReleaseManifest) -> InstanceState:
 def test_prepare_two_systems_isolated_and_pinned(tmp_path: Path):
     state = _state(tmp_path)
     legacy = (state.prefix_path / "apps/pilot/config/runtime.installed.yaml").read_bytes()
-    source = tmp_path / "data"; source.mkdir(); (source / "model.bin").write_bytes(b"model")
-    release = _release(state, source)
+    release = _release(state, tmp_path)
+    seed = state.prefix_path / "cache/sim-quadrants" / (
+        f"{release.image_ids['sim'].removeprefix('sha256:')}-{release.runtime_data_digest}"
+    )
+    seed.mkdir(parents=True)
     legacy_compose = state.prefix_path / "containers/compose.yaml"
     legacy_compose.parent.mkdir(parents=True)
     legacy_compose.write_bytes(b"legacy-compose\n")
-    groups = []
-    for name in ("alpha", "beta"):
-        groups.append(prepare_instance_services(state, INSTALL, _instance(name, release), release))
-    assert (state.prefix_path / "apps/pilot/config/runtime.installed.yaml").read_bytes() == legacy
-    assert legacy_compose.read_bytes() == b"legacy-compose\n"
+    alpha = prepare_instance_services(state, INSTALL, _instance("alpha", release), release)
     alpha_config = state.prefix_path / "instances/alpha/endpoints/alpha-p/config/runtime.installed.yaml"
     alpha_before = alpha_config.read_bytes()
-    combined = aggregate_compose(INSTALL, {"alpha": groups[0], "beta": groups[1]}, {})
-    assert len(combined["services"]) == 6
-    for group in groups:
-        for service in group.values():
-            assert str(service["image"]).startswith("sha256:")
-            assert any("/data:ro" in str(volume) for volume in service["volumes"])
-            assert service["labels"]["io.elesim.system_id"] in {"alpha", "beta"}
+    beta = prepare_instance_services(state, INSTALL, _instance("beta", release), release)
     assert alpha_config.read_bytes() == alpha_before
-    alpha_sim = next(
-        service for service in groups[0].values()
-        if service["labels"]["io.elesim.role"] == "sim"
-    )
-    beta_sim = next(
-        service for service in groups[1].values()
-        if service["labels"]["io.elesim.role"] == "sim"
-    )
-    alpha_writable = {
-        str(v).split(":", 1)[0]
-        for v in alpha_sim["volumes"]
-        if str(v).endswith(":rw") and not str(v).startswith("/tmp/.X11-unix:")
-    }
-    beta_writable = {
-        str(v).split(":", 1)[0]
-        for v in beta_sim["volumes"]
-        if str(v).endswith(":rw") and not str(v).startswith("/tmp/.X11-unix:")
-    }
-    assert alpha_writable.isdisjoint(beta_writable)
+    assert (state.prefix_path / "apps/pilot/config/runtime.installed.yaml").read_bytes() == legacy
+    assert legacy_compose.read_bytes() == b"legacy-compose\n"
+    groups = {"alpha": alpha, "beta": beta}
+    combined = aggregate_compose(INSTALL, groups, {})
+    assert len(combined["services"]) == 6
+    sims = {}
+    for system, group in groups.items():
+        for service in group.values():
+            role = service["labels"]["io.elesim.role"]
+            assert service["image"] == release.image_ids[role]
+            assert any("/data:ro" in str(volume) for volume in service["volumes"])
+            assert service["labels"]["io.elesim.system_id"] == system
+            if role == "sim":
+                sims[system] = service
+    writable = {}
+    for system, service in sims.items():
+        assert f"{seed}:/opt/elesim/sim-quadrants:ro" in service["volumes"]
+        writable[system] = {
+            v.split(":", 1)[0] for v in service["volumes"]
+            if v.endswith(":rw") and not v.startswith("/tmp/.X11-unix:")
+        }
+        assert writable[system], system
+    assert writable["alpha"].isdisjoint(writable["beta"])
 
 
 def test_prepare_applies_per_instance_compute_policy_to_pilot_and_sim(tmp_path: Path):
     state = _state(tmp_path)
-    source = tmp_path / "data"; source.mkdir(); (source / "model.bin").write_bytes(b"model")
-    release = _release(state, source)
+    release = _release(state, tmp_path)
     instance = replace(
         _instance("alpha", release),
         compute=ComputeSettings(gpu_mode="specific", gpu_device="GPU-abc123"),
@@ -147,10 +141,7 @@ def test_prepare_applies_per_instance_compute_policy_to_pilot_and_sim(tmp_path: 
 
 def test_role_gpu_and_viewer_choices_survive_registration_rendering(tmp_path: Path):
     state = _state(tmp_path)
-    source = tmp_path / "data"
-    source.mkdir()
-    (source / "model.bin").write_bytes(b"model")
-    release = _release(state, source)
+    release = _release(state, tmp_path)
     instance = replace(
         _instance("alpha", release),
         role_compute={"pilot": ComputeSettings("specific", "0"), "sim": ComputeSettings("specific", "1")},
@@ -168,13 +159,15 @@ def test_role_gpu_and_viewer_choices_survive_registration_rendering(tmp_path: Pa
 
 def test_bad_release_fails_before_instance_tree(tmp_path: Path):
     state = _state(tmp_path)
-    source = tmp_path / "data"; source.mkdir(); (source / "x").write_text("x")
-    release = _release(state, source)
+    release = _release(state, tmp_path)
     value = _instance("alpha", release)
     published = state.prefix_path / "releases" / release_key(release)
     (published / "manifest.json").unlink()
-    with pytest.raises((FileNotFoundError, ValueError)):
+    with pytest.raises(ValueError, match="release file is unsafe") as error:
         prepare_instance_services(state, INSTALL, value, release)
+    cause = error.value.__cause__
+    assert isinstance(cause, FileNotFoundError)
+    assert cause.filename == str(published / "manifest.json")
     assert not (state.prefix_path / "instances").exists()
 
 
@@ -197,10 +190,7 @@ def test_instance_uses_pinned_release_data_and_managed_sros2_view(
     tmp_path: Path,
 ) -> None:
     state = _state(tmp_path)
-    source = tmp_path / "data"
-    source.mkdir()
-    (source / "model.bin").write_bytes(b"model")
-    release = _release(state, source)
+    release = _release(state, tmp_path)
     instance = replace(_instance("alpha", release), security_profile="sros2", security_generation="g1")
     managed = replace(
         state,
@@ -227,8 +217,7 @@ def test_instance_uses_pinned_release_data_and_managed_sros2_view(
     pilot = next(
         service
         for service in services.values()
-        if service["environment"]["ELESIM_DDS_ENCLAVE"]
-        == "/elesim/alpha/pilot/alpha_p"
+        if service["labels"]["io.elesim.role"] == "pilot"
     )
     environment = pilot["environment"]
     keystore = (
@@ -258,10 +247,7 @@ def test_staged_sros2_config_uses_published_keystore_prefix(
     tmp_path: Path,
 ) -> None:
     state = _state(tmp_path)
-    source = tmp_path / "data"
-    source.mkdir()
-    (source / "model.bin").write_bytes(b"model")
-    release = _release(state, source)
+    release = _release(state, tmp_path)
     instance = replace(_instance("alpha", release), security_profile="sros2", security_generation="g1")
     managed = replace(
         state,
@@ -345,11 +331,8 @@ def test_missing_active_sros2_generation_fails_before_instance_mutation(
     tmp_path: Path,
 ) -> None:
     state = _state(tmp_path)
-    source = tmp_path / "data"
-    source.mkdir()
-    (source / "model.bin").write_bytes(b"model")
-    release = _release(state, source)
-    instance = replace(_instance("alpha", release), security_profile="sros2")
+    release = _release(state, tmp_path)
+    instance = replace(_instance("alpha", release), security_profile="sros2", security_generation="g1")
     managed = replace(
         state,
         dds=replace(
@@ -362,6 +345,7 @@ def test_missing_active_sros2_generation_fails_before_instance_mutation(
             enclave="/elesim/alpha/pilot/alpha_p",
         ),
     )
-    with pytest.raises((FileNotFoundError, ValueError)):
+    with pytest.raises(FileNotFoundError) as error:
         prepare_instance_services(managed, INSTALL, instance, release)
+    assert error.value.args == (state.prefix_path / "instances/alpha/security/current",)
     assert not (state.prefix_path / "instances").exists()

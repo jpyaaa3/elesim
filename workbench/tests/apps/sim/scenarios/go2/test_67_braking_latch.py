@@ -7,7 +7,7 @@ import pytest
 from elesim_sim.robot.go2.locomotion.command import Go2CommandShaper
 from elesim_sim.robot.go2.locomotion.pose import JointPoseTransition
 from elesim_sim.robot.go2.locomotion.types import Go2Command
-from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
+from workbench.tests.apps.sim.scenarios.go2.torque_support import controller
 from elesim_sim.robot.go2.pympc_controller import slow_step_needs_braking
 
 
@@ -139,13 +139,19 @@ def test_braking_support_dwell_restarts_if_a_foot_unloads():
     c,calls=walking()
     c._contact_gait.confirmed[:]=True;c._contact_gait.load[:]=1.
     c._contact_gait.contact_age[:]=.04;c._contact_gait.blocked=False
-    for _ in range(6):c._step()
+    for _ in range(6):
+        c._step()
+    assert c._braking_supported_since is not None
     c._contact_gait.contact_age[0]=.02
     c._step()
     assert c._braking_supported_since is None
     c._contact_gait.contact_age[0]=.04
     for _ in range(8):c._step()
-    assert c._pose_stage=='walk' and not calls
+    assert c._pose_stage == 'walk' and not calls
+    for _ in range(6):
+        if c._pose_stage == 'walk':
+            c._step()
+    assert calls == ['begin_stand', 'position']
 
 
 def test_position_handoff_waits_for_measured_level_not_just_finished_joint_blend():

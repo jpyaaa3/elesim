@@ -44,23 +44,10 @@ class Go2SimMirrorConfigTests(unittest.TestCase):
 
 class Go2SimMirrorStateTests(unittest.TestCase):
     def test_state_msg_roundtrip_go2_base(self) -> None:
-        msg = {
-            "t": "state",
-            "ts": 1.0,
-            "go2_base_pos": [1.5, -0.2, 0.32],
-            "go2_base_rpy": [0.0, 0.05, 1.2],
-        }
+        msg = proto.pack_state(ts=1.0, go2_base_pos=(1.5, -0.2, 0.32), go2_base_rpy=(0.0, 0.05, 1.2))
         decoded = proto.loads_msg(proto.dumps_msg(msg))
-        pos_raw = decoded.get("go2_base_pos", None)
-        rpy_raw = decoded.get("go2_base_rpy", None)
-        self.assertEqual(
-            (float(pos_raw[0]), float(pos_raw[1]), float(pos_raw[2])),
-            (1.5, -0.2, 0.32),
-        )
-        self.assertEqual(
-            (float(rpy_raw[0]), float(rpy_raw[1]), float(rpy_raw[2])),
-            (0.0, 0.05, 1.2),
-        )
+        self.assertEqual(decoded["go2_base_pos"], [1.5, -0.2, 0.32])
+        self.assertEqual(decoded["go2_base_rpy"], [0.0, 0.05, 1.2])
 
     def test_pack_state_includes_go2_motor_state(self) -> None:
         msg = proto.pack_state(
@@ -69,9 +56,9 @@ class Go2SimMirrorStateTests(unittest.TestCase):
             go2_leg_torque_nm=tuple(float(i) * 0.2 for i in range(12)),
         )
         decoded = proto.loads_msg(proto.dumps_msg(msg))
-        self.assertEqual(len(decoded["go2_leg_q"]), 12)
-        self.assertEqual(len(decoded["go2_leg_dq"]), 12)
-        self.assertEqual(len(decoded["go2_leg_torque_nm"]), 12)
+        self.assertEqual(decoded["go2_leg_q"], [float(i) for i in range(12)])
+        self.assertEqual(decoded["go2_leg_dq"], [float(i) * 0.1 for i in range(12)])
+        self.assertEqual(decoded["go2_leg_torque_nm"], [float(i) * 0.2 for i in range(12)])
 
 
 if __name__ == "__main__":

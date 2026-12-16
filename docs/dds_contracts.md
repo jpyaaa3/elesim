@@ -20,11 +20,11 @@ segment의 갱신마다 같은 값을 보낸다. Sim은 진입 시 경계를 고
 ## 1. Carrier와 identity
 
 control/signaling은 bounded `PeerEnvelope` DDS carrier를 사용한다.
-각 envelope은 message type, source/target endpoint, source boot ID,
+각 envelope은 message type, 발신자와 수신자의 endpoint ID 및 boot ID,
 monotonic sequence, lease/session fence와 bounded payload를 갖는다. 수신자는
 구현 메서드를 호출하지 않고 이 값들을 검증한 뒤 자기 domain state만 바꾼다.
 
-각 participant는 별도의 ROS discovery descriptor/heartbeat topic에
+각 EleSim peer는 별도의 ROS discovery descriptor/heartbeat topic에
 `PeerRef`, role, capability, stream descriptor, exact boot-specific resource
 prefix를 광고한다. descriptor와 같은 endpoint/boot의 heartbeat가 확인되기
 전에는 peer를 live authority로 취급하지 않는다. startup queue는 heartbeat
@@ -44,9 +44,40 @@ transport 오류로 거부한다. Lease/session의 로컬 해제와 DDS 루프�
 작동하며, 이전 boot의 heartbeat timeout 후 남은 정확한 boot만 다시 발견한다.
 이 복구는 protocol 6의 기존 identity·wire·QoS를 유지한다.
 
-RGB-D는 source와 Pilot의 local handoff 이후 Pilot이 소유하는 별도 DDS stream이다.
-observer와 hand-eye 픽셀은 DDS payload가 아니며 WebRTC DTLS/SRTP track이다.
-`webrtc_signal`만 PeerEnvelope에 들어간다. 기존 typed
+### Sim의 로컬 전송과 권한 검사
+
+Sim의 `sim-ros-io` 자식은 기존 `DdsPeerNode`를 생성하고 부모에게 descriptor,
+정확한 endpoint/boot 쌍과 DDS 설정을 돌려준다. 자식이 대상 endpoint와 boot를
+검사하고, 발신자의 descriptor와 heartbeat가 일치할 때 수신한 envelope과
+발신자 신원을 함께 전달한다. 부모의 `PeerClient`는 명령을 처리할 때 해당 boot의
+유효성과 역할을 다시 확인한다. Motion lease 및 UI session의 발급·갱신·만료,
+epoch·token·sequence 검사와 제어 상태 갱신은 부모가 맡는다.
+
+부모의 DDS 스레드와 자식은 시작 전에 만든 전용 소켓 쌍을 사용한다. 한 번에
+요청 하나만 처리하며 수신 응답은 기존 pump 한 번의 결과로 제한한다.
+길이 필드를 제외한 로컬 패킷 상한은 128 MiB다. 이 상한은 여러 envelope을
+한 번에 반환하기 위한 것으로, 개별 DDS payload 1 MiB와 trace 16 KiB 제한은
+그대로다. 로컬 직렬화 형식은 이 소켓 쌍에서만 사용하며 외부 수신 포트를 열지
+않는다. 영상 데이터는 이 경로를 거치지 않는다.
+
+자식의 초기 응답은 최대 2.8초 기다린다. 운용 중에는 요청 송신과 응답 수신에
+각각 350 ms의 대기 한도를 둔다. 응답 기한이 지나면 이미 도착한 바이트만
+읽고 더 기다리지 않는다. 개별 `DdsTransportError`는 기존 재시도 처리를
+유지한다. 자식 종료, 소켓 단절, 불완전한 응답의 시간 초과는
+`SimDdsUnavailable`로 처리한다. 부모는 최종 해제 통지를 전송할 수 없어도
+로컬 권한을 먼저 회수한다. 끊긴 요청을 재전송하거나 같은 boot에서 제어
+자식을 자동 교체하지 않는다.
+
+이 분리는 Sim 내부 구현에 한정된다. Protocol 6의 ROSIDL, topic, registry와
+QoS는 그대로다. 일반 제어와 시그널링은 reliable·volatile·keep-last 64,
+연속 motion 명령은 best-effort·volatile·keep-last 1을 사용한다. 비상 정지
+명령은 기존 reliable 제어 경로를 사용한다.
+
+### 영상 경로
+
+인식용 RGB-D는 별도의 DDS source topic으로 Pilot에 보내고 이후에는 Pilot이
+broker를 맡는다. UI용 observer와 hand-eye 미리보기는 WebRTC DTLS/SRTP
+track으로 전달한다. WebRTC에서는 `webrtc_signal`만 PeerEnvelope에 들어간다. 기존 typed
 `elesim_interfaces/msg/RgbdFrame`은 migration/diagnostic raw contract로 남을 수
 있지만 새 inter-host deployment는 encoded broker contract를 사용한다.
 
@@ -81,6 +112,14 @@ The asynchronous Sim renderer retains the physics-pose snapshot's wall capture
 timestamp in the existing RGB-D timestamp field. Render completion time must
 not replace the timestamp associated with the measured encoder and body pose.
 This corrects existing protocol-v6 timestamp semantics; no wire field is added.
+
+Sim can additionally publish `go2_base_sim_time_s` on open v6 telemetry with
+the measured base pose and its wall timestamp. It is the physics time of that
+specific pose. Timed Home uses its elapsed interval after an interrupted
+motion. On older Sim versions Pilot can associate the generic simulation time
+with a complete encoder/body snapshot when the body was sampled last.
+Body freshness, cancellation acknowledgement and the execution deadline use
+wall time. A physics clock reset starts a fresh stability interval.
 
 The integrated floor/scan/completion path retains protocol v6 and operator-view
 schema 1. Optional scan status adds `predicted_points` and bounded
@@ -408,6 +447,15 @@ subscriber는 latest-only depth-1 semantics를 사용하며 오래된 sample을 
 쌓지 않는다. 새 inter-host consumer는 Robot/Sim source topic을 직접 구독하지
 않고 Pilot broker endpoint만 사용한다.
 
+비동기 Sim의 손목 RGB-D 발행 자식은 제어 peer가 확정한 Sim endpoint ID와
+boot ID를 사용한다. 별도 `rclpy` 컨텍스트에도 같은 domain, RMW, 인터페이스,
+발견 설정과 보안 프로필을 적용한다. SROS2에서는 기존 Sim enclave와
+Enforce 정책을 유지한다. 발행 자식은 별도 EleSim peer를 광고하거나 권한을
+발급하지 않는다. RGB-D QoS는 best-effort·volatile·keep-last 1이며
+lifespan은 1초다. 촬영 시각, sequence, 실측 자세, 카메라 내부 파라미터와
+보정 ID의 의미는 유지한다. 렌더 epoch와 물리 틱은 로컬 자세·렌더 처리에만
+사용하며 RGB-D 메시지에 새 필드를 추가하지 않는다.
+
 Python publisher는 raw Image와 EncodedRgbdFrame의 uint8 payload에 소유권이
 분리된 `array('B')`를 넣어 생성 ROSIDL의 native buffer 경로를 사용한다.
 기존 payload 크기·값 검증과 wire 필드는 유지한다. 이는 protocol-v6의
@@ -421,6 +469,11 @@ sample과 UI가 보는 observer/hand-eye 영상은 서로 다른 경로다.
 - handoff가 늦으면 Pilot은 오래된 frame을 버리고 perception age를 보고한다.
 - encode 실패 시 frame을 발행하지 않는다. sequence/boot identity를 유지해
   stale frame을 새 frame으로 오인하지 않게 한다.
+- Sim 발행 자식의 응답은 해당 sequence의 로컬 발행 결과다. Pilot 수신까지
+  보증하지 않는다. 첫 프레임 발행 실패는 준비 완료를 막는다. 운용 중 한
+  프레임의 실패가 확인되면 다음 프레임을 처리할 수 있다. 응답이 1초 안에
+  오지 않거나 연결이 끊기거나 sequence가 다르면 발행 자식을 종료하고 해당
+  공유 버퍼를 더 사용하지 않는다. 이 실패로 제어 권한을 변경하지 않는다.
 - consumer decode 실패는 해당 consumer stream만 끊으며 Pilot perception이나
   Robot safety를 중지시키지 않는다.
 - broker restart는 새 boot ID와 sequence를 사용한다.
@@ -559,7 +612,10 @@ share pure numerical definitions with the research task.
 요청으로 해석한다. 이동 명령은 0.5초 후 만료된다. 수동 대각 조작에서 키를
 놓아 속도 세 축이 모두 0이 되면 Sim이 이미 진행 중인 구간의 로컬 제동을
 완료한다. 이 정지 요청은 한 번만 보내며, 제동은 Stand 실측 또는 기존 제동
-제한시간에 끝난다. 리스 회수·비상정지·토크 해제·미러 전환은 제동 중에도 우선한다. DDS 타입·QoS·리스 소유자는 기존과 같다.
+제한시간에 끝난다. 리스 회수·비상정지·미러 전환은 제동 중에도 우선한다.
+`torque_on`과 `torque_off`는 팔에만 적용한다. Go2 수동 속도와 제동 상태를
+변경하거나 입력 만료 시간을 연장하지 않는다. 일반 MPC 수동 속도에도
+0.5초 만료를 적용한다. DDS v6의 필드·QoS·리스 소유자는 기존과 같다.
 
 v6 선택 필드 `home_gait_segment`는 같은 방향의 구간을 갱신하는 동안 유지한다.
 Sim의 `home_gait_status` 텔레메트리는 현재 요청 구간(segment), 상태(phase),

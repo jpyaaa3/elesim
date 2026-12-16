@@ -4,7 +4,7 @@
     "source_assets_sha256": "15c9031f75d31401019ec7435ba690507c46ae158b8975a5f652d3b189345f60",
     "use_go2": true
   },
-  "bundle_id": "34e980e9e765c9d11cf63874ff0da3e19de19cf6644e87a2e298f9fe4cc5018b",
+  "bundle_id": "08851382ba8769bb97e064076e845a8c6ad98292575b826a5dbb470002178fa6",
   "bundle_type": "elesim.sim-model",
   "entrypoints": {
     "arm_urdf": "arm.urdf",
@@ -171,6 +171,10 @@
     "blueprint.json": {
       "sha256": "bd942ffb58adb3775a7f457945e755f1da47853bbc2cd1ee5cb0ef9494abce69",
       "size": 14434
+    },
+    "coacd-seed.json": {
+      "sha256": "a99a684a02989f980722d4a18998f0c2ff7e5507fca8d9047bcba71b331d0eae",
+      "size": 304281
     },
     "robot.physics-open.urdf": {
       "sha256": "c6adce7c15ed0c2990f851c79dbb16af3b9618804f2bc9ba05c5f1b2a1ea6bcd",

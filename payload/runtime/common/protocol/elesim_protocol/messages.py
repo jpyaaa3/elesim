@@ -713,6 +713,7 @@ def pack_state(
     go2_base_lin_vel_body: Optional[tuple[float, float, float]] = None,
     go2_base_ang_vel: Optional[tuple[float, float, float]] = None,
     go2_base_timestamp_s: Optional[float] = None,
+    go2_base_sim_time_s: Optional[float] = None,
     go2_leg_q: Optional[tuple[float, ...]] = None,
     go2_leg_dq: Optional[tuple[float, ...]] = None,
     go2_leg_torque_nm: Optional[tuple[float, ...]] = None,
@@ -861,6 +862,8 @@ def pack_state(
         ]
     if go2_base_timestamp_s is not None:
         out["go2_base_timestamp_s"] = float(go2_base_timestamp_s)
+    if go2_base_sim_time_s is not None:
+        out["go2_base_sim_time_s"] = float(go2_base_sim_time_s)
     if go2_leg_q is not None and len(go2_leg_q) == 12:
         out["go2_leg_q"] = [float(v) for v in go2_leg_q]
     if go2_leg_dq is not None and len(go2_leg_dq) == 12:

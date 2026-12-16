@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import tempfile
@@ -32,7 +33,8 @@ def test_checked_in_d435_bundle_is_valid() -> None:
     assert metadata["bundle_type"] == "elesim.sim-model"
 
 
-def test_explicit_model_bundle_is_resolved_and_validated() -> None:
+def test_explicit_model_bundle_is_resolved_and_validated(monkeypatch) -> None:
+    monkeypatch.setenv("ELESIM_MODEL_BUNDLE", str(D435_BUNDLE))
     assert resolve_model_bundle(ZED_MINI_BUNDLE) == ZED_MINI_BUNDLE.resolve()
 
 
@@ -50,9 +52,9 @@ def test_camera_profile_rejects_a_mismatched_explicit_bundle() -> None:
 
 
 def test_environment_model_bundle_takes_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ELESIM_MODEL_BUNDLE", str(ZED_MINI_BUNDLE))
-
-    assert resolve_model_bundle() == ZED_MINI_BUNDLE.resolve()
+    # Automatic discovery would also return ZED Mini.
+    monkeypatch.setenv("ELESIM_MODEL_BUNDLE", str(D435_BUNDLE))
+    assert resolve_model_bundle() == D435_BUNDLE.resolve()
 
 
 def test_model_bundle_is_discovered_from_release_working_directory(
@@ -99,5 +101,17 @@ def test_runtime_rejects_reference_that_escapes_bundle() -> None:
         blueprint["parts"][0]["assets"]["mesh"] = "../outside.obj"
         blueprint_path.write_text(json.dumps(blueprint), encoding="utf-8")
 
-        with pytest.raises(ModelBundleError):
+        # Keep the payload consistent so validation reaches the asset reference.
+        manifest = detached / "bundle.json"
+        metadata = json.loads(manifest.read_text(encoding="utf-8"))
+        payload = blueprint_path.read_bytes()
+        metadata["files"]["blueprint.json"].update(
+            size=len(payload), sha256=hashlib.sha256(payload).hexdigest(),
+        )
+        del metadata["bundle_id"]
+        canonical = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode()
+        metadata["bundle_id"] = hashlib.sha256(canonical).hexdigest()
+        manifest.write_text(json.dumps(metadata), encoding="utf-8")
+
+        with pytest.raises(ModelBundleError, match="unsafe blueprint part 0 mesh path"):
             validate_model_bundle(detached)

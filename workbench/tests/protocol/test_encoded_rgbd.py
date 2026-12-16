@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 from array import array
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -148,29 +149,30 @@ def test_has_depth_is_derived_from_payload_state_when_omitted() -> None:
     validate_encoded_frame(frame)
 
 
-def test_dds_publisher_maps_encoded_frame_without_raw_image_fields() -> None:
-    sent: list[object] = []
+def _publish(frame, message_factory=None):
+    sent = []
     publisher = object.__new__(DdsEncodedRgbdPublisher)
     publisher._closed = False
     publisher.endpoint_id = "pilot-main"
     publisher.boot_id = "boot-1"
     publisher.wall_clock = lambda: 10.0
-    publisher.published = 0
-    publisher.dropped = 0
+    publisher.published = publisher.dropped = 0
     publisher.last_drop_reason = ""
+    publisher._RosEncodedRgbdFrame = message_factory or (
+        lambda: SimpleNamespace(source=SimpleNamespace(), capture_time=SimpleNamespace())
+    )
+    publisher._publisher = SimpleNamespace(publish=sent.append)
+    assert publisher.publish(frame), publisher.last_drop_reason
+    assert publisher.published == len(sent) == 1
+    return sent[0]
 
-    class Message:
-        def __init__(self) -> None:
-            self.source = type("Source", (), {})()
-            self.capture_time = type("Time", (), {"sec": 0, "nanosec": 0})()
 
-    publisher._RosEncodedRgbdFrame = Message
-    publisher._publisher = type("Publisher", (), {"publish": lambda _self, value: sent.append(value)})()
-
+def test_dds_publisher_maps_encoded_frame_without_raw_image_fields() -> None:
     frame = _frame()
-    assert publisher.publish(frame) is True
-    assert publisher.published == 1
-    message = sent[0]
+    message = _publish(frame)
+    assert not hasattr(message, "color") and not hasattr(message, "depth")
+    assert message.source.boot_id == "boot-1"
+    assert (message.capture_time.sec, message.capture_time.nanosec) == (8, 500_000_000)
     assert message.source.endpoint_id == "pilot-main"
     assert message.frame_sequence == 7
     # Generated ROSIDL setters validate a Python list one element at a time.
@@ -186,17 +188,8 @@ def test_real_encoded_rosidl_buffer_preserves_all_serialized_values() -> None:
     from copy import deepcopy
     messages=pytest.importorskip('elesim_interfaces.msg')
     serialization=pytest.importorskip('rclpy.serialization')
-    sent=[]
-    publisher=object.__new__(DdsEncodedRgbdPublisher)
-    publisher._closed=False
-    publisher.wall_clock=lambda:10.
-    publisher.published=publisher.dropped=0
-    publisher.last_drop_reason=''
-    publisher._RosEncodedRgbdFrame=messages.EncodedRgbdFrame
-    publisher._publisher=type('Sink',(),{'publish':lambda self,msg:sent.append(msg)})()
-    frame=_frame()
-    assert publisher.publish(frame)
-    actual=sent[0]
+    frame = _frame()
+    actual = _publish(frame, messages.EncodedRgbdFrame)
     reference=deepcopy(actual)
     reference.color_data=list(frame.color_payload)
     reference.depth_data=list(frame.depth_payload)
@@ -212,26 +205,6 @@ def test_real_encoded_rosidl_buffer_preserves_all_serialized_values() -> None:
 
 
 def test_dds_publisher_maps_numpy_pose_metadata_without_truthiness_check() -> None:
-    sent: list[object] = []
-    publisher = object.__new__(DdsEncodedRgbdPublisher)
-    publisher._closed = False
-    publisher.endpoint_id = "pilot-main"
-    publisher.boot_id = "boot-1"
-    publisher.wall_clock = lambda: 10.0
-    publisher.published = 0
-    publisher.dropped = 0
-    publisher.last_drop_reason = ""
-
-    class Message:
-        def __init__(self) -> None:
-            self.source = type("Source", (), {})()
-            self.capture_time = type("Time", (), {"sec": 0, "nanosec": 0})()
-
-    publisher._RosEncodedRgbdFrame = Message
-    publisher._publisher = type(
-        "Publisher", (), {"publish": lambda _self, value: sent.append(value)}
-    )()
-
     frame = _frame(
         metadata=RgbdEncodedMetadata(
             fx=1.0,
@@ -245,40 +218,20 @@ def test_dds_publisher_maps_numpy_pose_metadata_without_truthiness_check() -> No
         )
     )
 
-    assert publisher.publish(frame) is True
-    message = sent[0]
+    message = _publish(frame)
     assert message.arm_q == [0.1, 0.2, 0.3, 0.4]
     assert message.camera_world_origin == [1.0, 2.0, 3.0]
     assert message.camera_world_look == [4.0, 5.0, 6.0]
     assert message.camera_world_right == [7.0, 8.0, 9.0]
 
 
-def test_dds_subscriber_decodes_and_validates_latest_sample() -> None:
-    message = type("Message", (), {})()
-    message.source = type("Source", (), {"endpoint_id": "pilot-main", "boot_id": "boot-1"})()
-    message.capture_time = type("Time", (), {"sec": 8, "nanosec": 500_000_000})()
-    message.frame_sequence = 7
-    message.width = 3
-    message.height = 2
-    message.color_codec = "zlib"
-    message.color_encoding = "bgr8"
-    message.color_data = list(encode_payload(b"c" * 18, "zlib"))
-    message.has_depth = True
-    message.depth_codec = "zlib"
-    message.depth_encoding = "16UC1"
-    message.depth_data = list(encode_payload(b"d" * 12, "zlib"))
-    message.depth_scale = 0.001
-    message.fx, message.fy, message.cx, message.cy = 1.0, 2.0, 3.0, 4.0
-    message.calibration_id = "zed-mini-v1"
-    message.has_arm_q = False
-    message.arm_q = [0.0] * 4
-    message.has_camera_pose = False
-    message.camera_world_origin = [0.0] * 3
-    message.camera_world_look = [0.0] * 3
-    message.camera_world_right = [0.0] * 3
-
+def test_dds_subscriber_decodes_encoded_metadata_and_both_payloads() -> None:
+    frame = _frame()
+    message = _publish(frame)
+    # Also accept sequence fields from older list-based producers.
+    message.color_data = list(message.color_data)
+    message.depth_data = list(message.depth_data)
     decoded = DdsEncodedRgbdSubscriber._decode(message)
-    assert decoded.source_id == "pilot-main"
-    assert decoded.seq == 7
-    assert decoded.metadata.calibration_id == "zed-mini-v1"
+    assert decoded == frame
     assert decode_payload(decoded.color_payload, decoded.color_codec) == b"c" * 18
+    assert decode_payload(decoded.depth_payload, decoded.depth_codec) == b"d" * 12

@@ -37,7 +37,7 @@ class ArmPayloadSnapshot:
     mass_kg: float
     com_world: np.ndarray
     vel_world: np.ndarray
-    inertia_world: np.ndarray
+    inertia_world: np.ndarray | None
 
 
 @dataclass(frozen=True)
@@ -65,6 +65,7 @@ class ArmPayloadCompensator:
         self._link_names = names if names else None
         self._link_ids: set[int] = set()
         self._previous_com_world: np.ndarray | None = None
+        self._previous_snapshot = None
         self._warned_stale_velocity = False
         self._properties: _ArmPayloadProperties | None = None
         self._properties_ready = False
@@ -90,6 +91,7 @@ class ArmPayloadCompensator:
 
     def reset(self) -> None:
         self._previous_com_world = None
+        self._previous_snapshot = None
         self._warned_stale_velocity = False
         self._properties = None
         self._properties_ready = False
@@ -157,7 +159,24 @@ class ArmPayloadCompensator:
             values.append(flat.reshape(len(links), width))
         return tuple(values)
 
-    def measure(self, *, dt: float | None = None, snapshot=None) -> ArmPayloadSnapshot | None:
+    def observe_without_dynamics(self, *, dt, snapshot=None):
+        # A bulk snapshot owns immutable host storage. Keep exactly the previous
+        # tick for the stale-velocity fallback without integrating any links.
+        if snapshot is not None and snapshot.entity is self._arm:
+            self._previous_snapshot = snapshot
+        else:
+            self.measure(dt=dt, include_inertia=False)
+
+    def _previous_center(self, properties):
+        if self._previous_snapshot is None:
+            return self._previous_com_world
+        rows = [link.idx_local for link in properties.links]
+        snap = self._previous_snapshot
+        rotation = Rot.from_quat(snap.quat[rows][:, [1, 2, 3, 0]]).as_matrix()
+        centers = snap.pos[rows] + np.einsum('nij,nj->ni', rotation, properties.offsets)
+        return properties.masses @ centers / properties.measured_mass
+
+    def measure(self, *, dt: float | None = None, snapshot=None, include_inertia=True) -> ArmPayloadSnapshot | None:
         elapsed = None if dt is None else float(dt)
         if elapsed is not None and (not np.isfinite(elapsed) or elapsed <= 0.0):
             raise ValueError(f"dt must be finite and positive, got {dt}")
@@ -173,9 +192,10 @@ class ArmPayloadCompensator:
         com_world = properties.masses @ centers_world / properties.measured_mass
         vel_world = properties.masses @ velocities_world / properties.measured_mass
         if elapsed is not None:
-            if self._previous_com_world is not None:
-                finite_difference = (com_world - self._previous_com_world) / elapsed
-                if np.linalg.norm(vel_world) < 0.02 and np.linalg.norm(finite_difference) > 0.03:
+            previous = self._previous_center(properties) if np.linalg.norm(vel_world) < 0.02 else None
+            if previous is not None:
+                finite_difference = (com_world - previous) / elapsed
+                if np.linalg.norm(finite_difference) > 0.03:
                     vel_world = finite_difference
                     if not self._warned_stale_velocity:
                         print(
@@ -184,11 +204,14 @@ class ArmPayloadCompensator:
                         )
                         self._warned_stale_velocity = True
             self._previous_com_world = com_world.copy()
+            self._previous_snapshot = None
 
-        inertia_world = np.einsum('nij,njk,nlk->nil', rotation, properties.inertias, rotation).sum(axis=0)
-        displacement = centers_world - com_world
-        inertia_world += np.eye(3) * np.sum(properties.masses * np.sum(displacement**2, axis=1))
-        inertia_world -= np.einsum('n,ni,nj->ij', properties.masses, displacement, displacement)
+        inertia_world = None
+        if include_inertia:
+            inertia_world = np.einsum('nij,njk,nlk->nil', rotation, properties.inertias, rotation).sum(axis=0)
+            displacement = centers_world - com_world
+            inertia_world += np.eye(3) * np.sum(properties.masses * np.sum(displacement**2, axis=1))
+            inertia_world -= np.einsum('n,ni,nj->ij', properties.masses, displacement, displacement)
 
         mass_kg = self._mass_override if self._mass_override > 0.0 else properties.measured_mass
         return ArmPayloadSnapshot(

@@ -2,31 +2,7 @@
 import numpy as np
 import pytest
 
-from elesim_sim.robot.go2.locomotion.types import Go2Command
-from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
-
-
-# GO2 ready-pose geometry: x is controlled by thigh/calf, z by calf.
-# The reverse body translation's raw joint drag has an upward component.
-JACOBIAN = np.array([[0., -.265, -.1325], [.265, 0., 0.], [.0955, 0., -.1669]])
-
-
-def search_controller(backend='jax_mppi', *, deep=False, settling=False):
-    c, state = controller()
-    c._cmd = Go2Command()  # Landing must also complete while braking to stop.
-    c._solver.backend = backend
-    c._settling = settling
-    state.contacts[:] = 0.
-    state.feet_world[:] = [0., 0., .023]
-    c._last_contacts[:] = 0.
-    c._contact_gait.search[:] = True
-    c._contact_gait.load[:] = 0.
-    if deep:
-        c._contact_gait.swing_progress[:] = 1.
-        c._touchdowns[:] = [0., 0., -.1]
-    else:
-        c._contact_gait.swing_progress[:] = .8
-    return c, state
+from workbench.tests.apps.sim.scenarios.go2.torque_support import JACOBIAN, search_controller
 
 
 @pytest.mark.parametrize('settling', [False, True])

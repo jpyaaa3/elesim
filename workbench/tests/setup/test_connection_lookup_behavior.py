@@ -7,23 +7,26 @@ import subprocess
 import pytest
 
 
-def test_runtime_status_during_jobs():
+@pytest.fixture
+def node():
     node = shutil.which("node")
     if not node:
         pytest.skip("Node.js is required for the frontend behavioral check")
+    return node
+
+
+APP_JS = Path(__file__).resolve().parents[3] / (
+    "payload/runtime/docker/setup/app/elesim_connections/connection_manager_web/app.js"
+)
+
+
+def test_runtime_status_during_jobs(node):
     subprocess.run([
         node, "--test", str(Path(__file__).with_name("connection_runtime_status.test.cjs")),
     ], check=True)
 
 
-def test_inherit_policy_arrival_restores_default_without_overwriting_user_choice():
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("Node.js is required for the frontend behavioral check")
-    script = Path(__file__).resolve().parents[3] / (
-        "payload/runtime/docker/setup/app/elesim_connections/"
-        "connection_manager_web/app.js"
-    )
+def test_inherit_policy_arrival_restores_default_without_overwriting_user_choice(node):
     subprocess.run([node, "-e", r'''
 const fs = require("node:fs"), vm = require("node:vm");
 const assert = require("node:assert/strict");
@@ -43,17 +46,10 @@ assert.equal(controls["sim-gpu-inherit"].checked, true);
 controls["pilot-gpu-inherit"].checked = false;
 context.applyRuntimeGpuPolicies(hosts);
 assert.equal(controls["pilot-gpu-inherit"].checked, false);
-''', str(script)], check=True)
+''', str(APP_JS)], check=True)
 
 
-def test_lookup_gate_and_stale_ssh_probe():
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("Node.js is required for the frontend behavioral check")
-    script = Path(__file__).resolve().parents[3] / (
-        "payload/runtime/docker/setup/app/elesim_connections/"
-        "connection_manager_web/app.js"
-    )
+def test_lookup_gate_and_stale_ssh_probe(node):
     subprocess.run([node, "-e", r'''
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -84,7 +80,7 @@ for (const name of names) {
   assert.ok(match, name);
   vm.runInContext(match[0], context);
 }
-(async () => {
+require("node:test").test("lookup gates and stale SSH responses", async () => {
   context.updateInstallationLookupButtons();
   assert.equal(button.disabled, true);
   assert.equal(robotButton.disabled, true);
@@ -114,8 +110,8 @@ for (const name of names) {
     fields["ssh-user"].value = "operator";
     const pending = context.probeSsh("com1");
     change(); resolve({fingerprint: "stale"}); await pending;
-    assert.equal(fields["ssh-fingerprint"].value, "");
-    assert.equal(confirmations, 0);
+    assert.equal(fields["ssh-fingerprint"].value, "", `stale fingerprint after ${change}`);
+    assert.equal(confirmations, 0, `unexpected confirmation after ${change}`);
   }
   host = "old"; active = true;
   context.updateInstallationLookupButtons();
@@ -163,5 +159,5 @@ for (const name of names) {
     assert.equal(button.disabled, true);
     assert.equal(robotButton.disabled, true, `${name} must relock the Robot lookup`);
   }
-})().catch(error => {console.error(error); process.exitCode = 1;});
-''', str(script)], check=True)
+});
+''', str(APP_JS)], check=True)

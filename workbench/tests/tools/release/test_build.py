@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import subprocess
-import tempfile
+import re
 from pathlib import Path
 
 import pytest
@@ -31,7 +31,7 @@ def test_reconstruction_example_uses_release_data_without_changing_hashes(tmp_pa
     for name in ("arm", "hand_eye"):
         before = original["models"]["pose"]["assets"][name]
         after = result["models"]["pose"]["assets"][name]
-        assert after["path"] == "../data/" + before["path"][11:]
+        assert Path(after["path"]) == Path("../data") / Path(before["path"]).relative_to("../../data")
         assert after["sha256"] == before["sha256"]
     assert result["models"]["segmenter"] == original["models"]["segmenter"]
     assert result["models"]["mesher"] == original["models"]["mesher"]
@@ -88,88 +88,56 @@ def test_sim_release_keeps_the_validated_mock_object_catalog(tmp_path: Path) -> 
     ).read_bytes()
 
 
-def test_sim_release_contains_only_the_immutable_bundle() -> None:
-    with tempfile.TemporaryDirectory() as td:
-        root = Path(td)
-        source = root / "model"
-        bundle = source / "zed-mini"
-        bundle.mkdir(parents=True)
-        (bundle / "bundle.json").write_text("{}", encoding="utf-8")
-        d435 = source / "d435"
-        d435.mkdir(parents=True)
-        (d435 / "bundle.json").write_text("{}", encoding="utf-8")
-        extra_assets = source / "extras/assets"
-        extra_assets.mkdir(parents=True)
-        (extra_assets / "must-not-ship.obj").write_text("extra", encoding="utf-8")
-        release = root / "release"
-
-        copy_sim_bundle(source, release)
-
-        assert (release / "data/models/assemblies/zed-mini/bundle.json").is_file()
-        assert (release / "data/models/assemblies/d435/bundle.json").is_file()
-        assert not (release / "model/extras").exists()
+def test_sim_release_contains_only_the_immutable_bundle(tmp_path):
+    source = tmp_path / "model"
+    for name in ("zed-mini", "d435", "extras"):
+        (source / name).mkdir(parents=True)
+        (source / name / "bundle.json").write_text(name)
+    extra = source / "extras/assets/must-not-ship.obj"
+    extra.parent.mkdir()
+    extra.write_text("extra")
+    release = tmp_path / "release"
+    copy_sim_bundle(source, release)
+    assert {str(p.relative_to(release)): p.read_text() for p in release.rglob("*") if p.is_file()} == {
+        "data/models/assemblies/zed-mini/bundle.json": "zed-mini",
+        "data/models/assemblies/d435/bundle.json": "d435",
+    }
+    assert not (release / "model/extras").exists()
 
 
-def test_release_copies_ros_interface_source_without_colcon_artifacts(
-    tmp_path: Path,
-) -> None:
+ROSIDL = ("msg/RgbdFrame.msg", "srv/Extra.srv", "action/Extra.action")
+
+
+@pytest.fixture
+def interfaces(tmp_path):
     source = tmp_path / "elesim_interfaces"
-    for relative in (
-        "package.xml",
-        "msg/RgbdFrame.msg",
-        "srv/Extra.srv",
-        "action/Extra.action",
-    ):
+    for relative in ("package.xml", *ROSIDL):
         path = source / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(relative, encoding="utf-8")
+        path.write_text(relative)
     (source / "CMakeLists.txt").write_text(
         "rosidl_generate_interfaces(${PROJECT_NAME}\n"
-        '  "msg/RgbdFrame.msg"\n'
-        '  "srv/Extra.srv"\n'
-        '  "action/Extra.action"\n'
-        ")\n",
-        encoding="utf-8",
+        + "".join(f'  "{name}"\n' for name in ROSIDL) + ")\n"
     )
-    (source / "build").mkdir()
-    (source / "build/generated").write_text("no", encoding="utf-8")
+    return source
+
+
+def test_release_copies_ros_interface_source_without_colcon_artifacts(tmp_path, interfaces):
+    (interfaces / "build").mkdir()
+    (interfaces / "build/generated").write_text("no")
     release = tmp_path / "release"
-
-    copy_interfaces(source, release)
-
+    copy_interfaces(interfaces, release)
     copied = release / "interfaces/elesim_interfaces"
-    assert (copied / "package.xml").is_file()
-    assert (copied / "msg/RgbdFrame.msg").is_file()
+    for relative in ("package.xml", "CMakeLists.txt", *ROSIDL):
+        assert (copied / relative).read_bytes() == (interfaces / relative).read_bytes(), relative
     assert not (copied / "build").exists()
 
 
-@pytest.mark.parametrize(
-    "missing",
-    ("msg/RgbdFrame.msg", "srv/Extra.srv", "action/Extra.action"),
-)
-def test_release_refuses_missing_cmake_declared_rosidl_source(
-    tmp_path: Path,
-    missing: str,
-) -> None:
-    source = tmp_path / "elesim_interfaces"
-    (source / "package.xml").parent.mkdir(parents=True)
-    (source / "package.xml").write_text("", encoding="utf-8")
-    (source / "CMakeLists.txt").write_text(
-        "rosidl_generate_interfaces(${PROJECT_NAME}\n"
-        '  "msg/RgbdFrame.msg"\n'
-        '  "srv/Extra.srv"\n'
-        '  "action/Extra.action"\n'
-        ")\n",
-        encoding="utf-8",
-    )
-    for relative in ("msg/RgbdFrame.msg", "srv/Extra.srv", "action/Extra.action"):
-        path = source / relative
-        path.parent.mkdir(exist_ok=True)
-        path.write_text("", encoding="utf-8")
-    (source / missing).unlink()
-
-    with pytest.raises(ReleaseVerificationError, match=Path(missing).name):
-        copy_interfaces(source, tmp_path / "release")
+@pytest.mark.parametrize("missing", ROSIDL)
+def test_release_refuses_missing_cmake_declared_rosidl_source(tmp_path, interfaces, missing):
+    (interfaces / missing).unlink()
+    with pytest.raises(ReleaseVerificationError, match=re.escape(missing)):
+        copy_interfaces(interfaces, tmp_path / "release")
 
 
 def test_robot_release_copies_exactly_both_service_units(tmp_path: Path) -> None:

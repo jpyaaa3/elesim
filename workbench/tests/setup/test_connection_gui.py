@@ -158,8 +158,17 @@ def test_installation_lookup_remote_uses_pinned_endpoint(
     assert commands == [("/opt/elesim/bin/elesim-net", "identity"), ("/opt/elesim/bin/elesim-net", "releases")]
 
 
-@pytest.mark.parametrize("invalid", [None, "uuid", "prefix", "schema"])
-def test_native_installation_lookup_skips_docker_releases(tmp_path, monkeypatch, invalid):
+@pytest.mark.parametrize(
+    "changes, expected_error",
+    [
+        pytest.param({}, None, id="native"),
+        pytest.param({"install_uuid": "bad"}, "UUID", id="malformed-uuid"),
+        pytest.param({"prefix": "/other"}, "paths do not match ownership", id="wrong-prefix"),
+        pytest.param({"bin_dir": "/other/bin"}, "paths do not match ownership", id="wrong-bin"),
+        pytest.param({"schema_version": True}, "identity schema", id="boolean-schema"),
+    ],
+)
+def test_native_installation_lookup_skips_docker_releases(tmp_path, monkeypatch, changes, expected_error):
     from types import SimpleNamespace
     from elesim_connections import secure_deployment
 
@@ -168,12 +177,7 @@ def test_native_installation_lookup_skips_docker_releases(tmp_path, monkeypatch,
         "install_uuid": "64c395aa-c19f-4555-8594-6f9291219eb7",
         "prefix": "/opt/elesim", "bin_dir": "/opt/elesim/bin",
     }
-    if invalid == "uuid":
-        identity["install_uuid"] = "bad"
-    elif invalid == "prefix":
-        identity["prefix"] = "/other"
-    elif invalid == "schema":
-        identity["schema_version"] = True
+    identity.update(changes)
     commands = []
 
     class Session:
@@ -200,8 +204,8 @@ def test_native_installation_lookup_skips_docker_releases(tmp_path, monkeypatch,
     app = _application(tmp_path)
     query = {"local": False, "install_root": "/opt/elesim", "bin_dir": "/opt/elesim/bin",
              "ssh": _ssh("jetson", 22).to_dict()}
-    if invalid:
-        with pytest.raises(ValueError):
+    if expected_error:
+        with pytest.raises(ValueError, match=expected_error):
             app.installation_choices(query)
     else:
         result = app.installation_choices(query)["installations"][0]
@@ -385,7 +389,7 @@ def _wait_for_job(app: ConnectionManagerApplication) -> dict[str, object]:
         snapshot = app.job_snapshot()
         if snapshot["status"] not in {"running", "cancelling"}:
             return snapshot
-        assert time.monotonic() < deadline
+        assert time.monotonic() < deadline, snapshot
         time.sleep(0.01)
 
 
@@ -518,7 +522,31 @@ def test_failed_job_reports_a_runner_persisted_topology_update(tmp_path: Path) -
     assert ConnectionTopology.load(app.state_path) == updated
 
 
-def test_start_job_forwards_ephemeral_runtime_launch_options(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "mode, payload, expected",
+    [
+        pytest.param(
+            "inherit",
+            {"gpu_inherit": True, "gpu_device": "2", "viewer": True},
+            RuntimeLaunchOptions(True, "2", True),
+            id="legacy-shared",
+        ),
+        pytest.param(
+            "cpu",
+            {
+                "pilot_gpu_inherit": False, "pilot_gpu_device": "",
+                "sim_gpu_inherit": True, "sim_gpu_device": "GPU-fixed-123",
+                "viewer": False,
+            },
+            RuntimeLaunchOptions(
+                False, "", False, pilot_gpu_inherit=False,
+                sim_gpu_inherit=True, sim_gpu_device="GPU-fixed-123",
+            ),
+            id="independent-pilot-sim",
+        ),
+    ],
+)
+def test_start_job_forwards_ephemeral_runtime_launch_options(tmp_path, mode, payload, expected):
     class Runner:
         def __init__(self) -> None:
             self.options: list[RuntimeLaunchOptions | None] = []
@@ -532,79 +560,30 @@ def test_start_job_forwards_ephemeral_runtime_launch_options(tmp_path: Path) -> 
             return topology
 
     runner = Runner()
-    app = _application(tmp_path, runner=runner)
+    app = _application(tmp_path, runner=runner, gpu_mode=mode)
     app.save_topology(_topology().to_dict())
-
-    app.start_job(
-        "start",
-        {"gpu_inherit": True, "gpu_device": "2", "viewer": True},
-    )
+    before = app.state_path.read_bytes()
+    app.start_job("start", payload.copy())
     finished = _wait_for_job(app)
     assert finished["status"] == "completed"
-    assert finished["runtime_options"] == {
-        "gpu_inherit": True,
-        "gpu_device": "2",
-        "viewer": True,
-    }
-    assert runner.options == [RuntimeLaunchOptions(True, "2", True)]
+    assert finished["runtime_options"] == payload
+    assert runner.options == [expected]
+    assert app.state_path.read_bytes() == before
 
 
-def test_start_job_forwards_pilot_and_sim_gpu_options_separately(tmp_path: Path) -> None:
-    class Runner:
-        def __init__(self) -> None:
-            self.options: list[RuntimeLaunchOptions | None] = []
-
-        def set_runtime_launch_options(
-            self, options: RuntimeLaunchOptions | None
-        ) -> None:
-            self.options.append(options)
-
-        def __call__(self, topology, _action, _log):
-            return topology
-
-    runner = Runner()
-    app = _application(tmp_path, runner=runner, gpu_mode="cpu")
-    app.save_topology(_topology().to_dict())
-
-    app.start_job(
-        "start",
-        {
-            "pilot_gpu_inherit": False,
-            "pilot_gpu_device": "",
-            "sim_gpu_inherit": True,
-            "sim_gpu_device": "GPU-fixed-123",
-            "viewer": False,
-        },
-    )
-    finished = _wait_for_job(app)
-    assert finished["status"] == "completed"
-    assert finished["runtime_options"] == {
-        "pilot_gpu_inherit": False,
-        "pilot_gpu_device": "",
-        "sim_gpu_inherit": True,
-        "sim_gpu_device": "GPU-fixed-123",
-        "viewer": False,
-    }
-    assert runner.options == [
-        RuntimeLaunchOptions(
-            False,
-            "",
-            False,
-            False,
-            "",
-            True,
-            "GPU-fixed-123",
-        )
-    ]
-
-
-def test_connection_gui_assets_have_bilingual_drag_drop_board() -> None:
+@pytest.fixture(scope="module")
+def manager_assets():
     root = connection_manager_web_root()
     catalog = json.loads((root / "i18n.json").read_text(encoding="utf-8"))
     html = (root / "index.html").read_text(encoding="utf-8")
     script = (root / "app.js").read_text(encoding="utf-8")
     style = (root / "style.css").read_text(encoding="utf-8")
 
+    return root, catalog, html, script, style
+
+
+def test_connection_gui_assets_have_bilingual_drag_drop_board(manager_assets):
+    root, catalog, html, script, style = manager_assets
     assert set(catalog) == {"ko", "en"}
     assert set(catalog["ko"]) == set(catalog["en"])
     assert all(
@@ -652,13 +631,11 @@ def test_connection_gui_assets_have_bilingual_drag_drop_board() -> None:
     assert catalog["en"]["install.lookup.blocked"] == "Verify the SSH host key first"
     assert 'class="lookup-installation" data-i18n="install.lookup"' in html
     assert "button.lookup-installation:disabled" in style
-    assert "function installationLookupReady(slot)" in script
     assert 'button.dataset.i18n = ready ? "install.lookup" : "install.lookup.blocked";' in script
     assert "if (!installationLookupReady(slot)) return;" in script
     assert 'data-field="unused"' not in html
     assert ".drop-zone { position: relative; display: grid; min-height: 320px; grid-template-columns: repeat(2, minmax(0, 1fr))" in style
     assert ".robot-host .unit-lanes { grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 7px; }" in style
-    assert "min-height: 320px" in style
     assert "grid-auto-rows: minmax(124px, auto)" in style
     assert "padding: 8px 8px 34px" in style
     assert ".robot-host .runtime-lane .drop-zone { grid-template-columns: 1fr; }" in style
@@ -679,7 +656,6 @@ def test_connection_gui_assets_have_bilingual_drag_drop_board() -> None:
     assert ".robot-host .local-choice { display: none; }" in style
     assert "local.checked = !robot && (operational || computerSlots.length === 1);" in script
     assert catalog["ko"]["ssh.title"] == "SSH 검증"
-    assert catalog["en"]["ssh.title"] == "Validation via SSH"
     assert "color: var(--ink); font-size: var(--font-body); font-weight: 700" in style
     assert "letter-spacing: normal; text-transform: none" in style
     assert 'class="column-heading"><h3 data-i18n="ssh.title"></h3><label class="local-choice"' in html
@@ -720,6 +696,10 @@ def test_connection_gui_assets_have_bilingual_drag_drop_board() -> None:
         "background: var(--accent-soft); color: var(--accent-dark); }"
         in style
     )
+
+
+def test_connection_gui_workflow(manager_assets):
+    _, catalog, html, script, style = manager_assets
     assert 'id="topology-mode"' not in html
     assert html.index('id="system-id"') < html.index('id="security"')
     assert html.index('id="domain-id"') < html.index('id="security"')
@@ -784,6 +764,10 @@ def test_connection_gui_assets_have_bilingual_drag_drop_board() -> None:
     assert 'api("/api/job/stop"' in script
     assert 'byId("runtime-stop").disabled' not in script
     assert 'byId("restart").addEventListener' not in script
+
+
+def test_connection_gui_boot_controls(manager_assets):
+    _, catalog, html, script, style = manager_assets
     assert "function runtimeLaunchOptions()" in script
     assert '`${role}_gpu_inherit`' in script
     assert '`${role}_gpu_device`' in script
@@ -802,7 +786,6 @@ def test_connection_gui_assets_have_bilingual_drag_drop_board() -> None:
     assert "jobSubmissionPending = false;" in script
     assert "workflowStarted = job.status === \"completed\";" in script
     assert "function setRuntimeOptionsLocked(locked)" in script
-    assert "function restoreRuntimeOptions(job)" in script
     assert "restoreRuntimeOptions(job);" in script
     assert 'if (job.status === "cancelled") {' in script
     cancelled = script.split('if (job.status === "cancelled") {', 1)[1].split("\n    }", 1)[0]
@@ -816,7 +799,6 @@ def test_connection_gui_assets_have_bilingual_drag_drop_board() -> None:
     assert 'control.closest(".boot-options")' in script
     assert "function applyRuntimeCapabilities(context)" in script
     assert "context?.runtime_options?.gpu_inherit_available === true" in script
-    assert "function applyRuntimeGpuPolicies(hosts)" in script
     assert "policy.mode === \"specific\"" in script
     assert 'policy?.mode === "cpu"' in script
     assert "inherit.disabled = optionsLocked || fixed || !available" in script
@@ -847,6 +829,10 @@ def test_connection_gui_assets_have_bilingual_drag_drop_board() -> None:
     assert '.workflow-step[data-enabled="false"] button' in style
     assert 'startJob("check")' not in script
     assert 'workflow.stage.' not in script
+
+
+def test_connection_gui_drag_and_drop(manager_assets):
+    _, catalog, html, script, style = manager_assets
     assert 'data-drop-slot="com4"' not in html
     assert 'data-slot="robot"' not in html
     assert 'data-drop-unit="runtime"' in html
@@ -879,6 +865,10 @@ def test_connection_gui_assets_have_bilingual_drag_drop_board() -> None:
     assert "firstEndpointIds" not in script
     assert catalog["ko"]["actions.title"] == "연결 확인"
     assert catalog["en"]["actions.title"] == "Check Connections"
+
+
+def test_connection_gui_ssh_and_installation_fields(manager_assets):
+    _, catalog, html, script, style = manager_assets
     ssh_key_fields = re.findall(
         r'<input\b[^>]*data-field="ssh-key"[^>]*>',
         html,

@@ -87,7 +87,7 @@ def test_cpu_legacy_gate_retains_its_original_liftoff_policy():
 @pytest.mark.parametrize('posture_hold', [False, True])
 def test_only_posture_recovery_brakes_translation_instead_of_retaining_progress(posture_hold):
     from dataclasses import replace
-    from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
+    from workbench.tests.apps.sim.scenarios.go2.torque_support import controller
     c, state = controller()
     c._contact_gait.blocked = True
     c._contact_gait.posture_hold = posture_hold
@@ -99,7 +99,7 @@ def test_only_posture_recovery_brakes_translation_instead_of_retaining_progress(
 
 
 def test_posture_recovery_retains_the_actual_stance_braking_damping():
-    from workbench.tests.apps.sim.scenarios.go2.test_58_stance_tracking import controller
+    from workbench.tests.apps.sim.scenarios.go2.torque_support import controller
     c, state = controller()
     c._contact_gait.posture_hold = True
     reference = c._stance_damping_reference(state, np.tile(np.eye(3), (4, 1, 1)))

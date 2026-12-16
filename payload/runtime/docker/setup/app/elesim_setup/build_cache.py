@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import signal
 import subprocess
 import sys
 import uuid
@@ -81,11 +82,74 @@ def prepare(directory: Path, owner: str) -> None:
             out.write(registration)
 
 
+def _worker_free_kib(worker: str) -> int:
+    output = subprocess.check_output(
+        ["docker", "exec", worker, "df", "-Pk", "/var/lib/buildkit"],
+        text=True, timeout=5,
+    )
+    row = output.splitlines()[-1].split()
+    if len(row) != 6 or not row[4].endswith("%"):
+        raise ValueError("Cannot measure free space on the private BuildKit volume")
+    return int(row[3])
+
+
+def build_space_floor(directory: Path, owner: str) -> tuple[str, int]:
+    name = verify(directory, owner, os.environ.get("DOCKER_CONTEXT") or "default")
+    worker = "buildx_buildkit_" + name + "0"
+    status = subprocess.run(["docker", "container", "inspect", "--format",
+                             "{{.State.Running}}", worker], capture_output=True,
+                            text=True, timeout=5)
+    if status.stdout.strip() != "true":
+        subprocess.run(["docker", "buildx", "inspect", "--bootstrap", name],
+                       check=True, stdout=subprocess.DEVNULL, timeout=120)
+    initial = _worker_free_kib(worker)
+    # Keep device headroom. For an update with a published predecessor also
+    # limit net growth, so a cold build cannot silently consume tens of GiB.
+    minimum = 8 * 1024**2
+    releases = directory.parent.parent / "releases"
+    if any(releases.glob("*/manifest.json")):
+        budget = int(os.environ.get("ELESIM_UPDATE_BUILD_BUDGET_GIB", "8"))
+        if budget < 1:
+            raise ValueError("ELESIM_UPDATE_BUILD_BUDGET_GIB must be a positive integer")
+        minimum = max(minimum, initial - budget * 1024**2)
+    if initial <= minimum:
+        raise RuntimeError(f"Insufficient Docker space for build: {initial} KiB free, reserve {minimum} KiB")
+    return worker, minimum
+
+
+def guarded_build(directory: Path, owner: str, command: list[str]) -> int:
+    worker, minimum = build_space_floor(directory, owner)
+    child = subprocess.Popen(command, start_new_session=True)
+
+    def interrupt(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    previous = signal.signal(signal.SIGTERM, interrupt)
+    try:
+        while True:
+            try:
+                return child.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                available = _worker_free_kib(worker)
+                if available <= minimum:
+                    raise RuntimeError(f"Docker build space limit: {available} KiB free, floor {minimum} KiB")
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+        if child.poll() is None:
+            os.killpg(child.pid, signal.SIGINT)
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+
+
 def wrapper(prefix: Path, owner: str) -> str:
     directory = shlex.quote(str(prefix / "cache/buildx"))
     helper = shlex.quote(str(prefix / "maintenance/elesim_setup/build_cache.py"))
     name = "elesim-" + uuid.UUID(owner).hex
     return f"""export BUILDX_CONFIG={directory} BUILDX_BUILDER={name} COMPOSE_BAKE=true DOCKER_BUILDKIT=1
+elesim_build_guard=()
 build_args=("$@")
 while (( ${{#build_args[@]}} )); do
   case ${{build_args[0]}} in
@@ -106,6 +170,11 @@ while (( ${{#build_args[@]}} )); do
         (( explicit_build )) || break
       fi
       python3 {helper} {directory} {shlex.quote(owner)}
+      if [[ ${{build_args[0]}} == build ]]; then
+        elesim_build_guard=(python3 {helper} {directory} {shlex.quote(owner)} --guard)
+      else
+        python3 {helper} {directory} {shlex.quote(owner)} --check-space
+      fi
       break ;;
     *) break ;;
   esac
@@ -114,4 +183,13 @@ done
 
 
 if __name__ == "__main__":
-    prepare(Path(sys.argv[1]), sys.argv[2])
+    directory, owner = Path(sys.argv[1]), sys.argv[2]
+    try:
+        if sys.argv[3:4] == ["--guard"]:
+            sys.exit(guarded_build(directory, owner, sys.argv[4:]))
+        if sys.argv[3:4] == ["--check-space"]:
+            build_space_floor(directory, owner)
+        else:
+            prepare(directory, owner)
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        sys.exit(f"EleSim builder: {exc}")
