@@ -178,7 +178,15 @@ class _ControlFacade:
 
     @property
     def arm_trajectory(self):
-        return {} if self._arm_trajectory is None else self._arm_trajectory.status()
+        status = {} if self._arm_trajectory is None else self._arm_trajectory.status()
+        telemetry = getattr(self._connection, "trajectory_telemetry", {})
+        if "go2_pose_source" in telemetry:
+            status["go2_pose_source"] = telemetry["go2_pose_source"]
+            status["go2_pose_reason"] = telemetry.get("go2_pose_reason", "")
+        monitor = getattr(self._connection, "residual_monitor", None)
+        if monitor is not None:
+            status["arm_residual"] = monitor.snapshot()
+        return status
 
     def apply_partial_control_u(self, partial_u, *, source="slider"):
         if source != "slider" or not isinstance(partial_u, dict) or not partial_u:
@@ -463,6 +471,12 @@ class _ControlFacade:
     def execute_arm_trajectory(self, plan_id):
         return self._arm_trajectory.execute_arm_trajectory(plan_id)
 
+    def save_arm_trajectory(self, name, completion_id):
+        return self._arm_trajectory.save_arm_trajectory(name, completion_id)
+
+    def load_arm_trajectory(self, identifier):
+        return self._arm_trajectory.load_arm_trajectory(identifier)
+
     def cancel_arm_trajectory(self):
         return self._arm_trajectory.cancel_arm_trajectory()
 
@@ -654,6 +668,9 @@ def _run() -> None:
     parser.add_argument("--target", default="")
     parser.add_argument("--scan-models", default="", help="Pilot-local scan model API 1 YAML")
     parser.add_argument("--scan-output-root", default="", help="immutable scene exchange root; defaults to XDG cache/scene-imports")
+    parser.add_argument("--trajectory-dir", default=os.environ.get("ELESIM_TRAJECTORY_DIR", ""))
+    parser.add_argument("--residual-calibration", default=os.environ.get("ELESIM_RESIDUAL_CALIBRATION", ""))
+    parser.add_argument("--residual-log", default="")
     args = parser.parse_args()
     bundle = load_app_config(args.config, mode=args.mode)
     role = load_runtime_role_config(args.runtime_config)
@@ -694,7 +711,9 @@ def _run() -> None:
     )
     simulation_sync = SimulationWorkflowSync(runtime.service)
     directory = Path(args.config).resolve().parent
+    storage = Path(os.environ.get("XDG_STATE_HOME", Path.home()/".local/state"))
     trajectory = ArmTrajectory(connection, runtime.service, runtime.state,
+        store_dir=args.trajectory_dir or storage/"elesim"/role.dds.system_id/pilot_id/"trajectories",
         model_dir=directory / bundle.ik_config.curobo_model,
         world_path=(directory / bundle.ik_config.curobo_world) if bundle.ik_config.curobo_world else None)
     facade._manual_collision = ManualArmCollision(trajectory.model_dir)
@@ -772,6 +791,12 @@ def _run() -> None:
             facade.target_lost()
 
     connection.on_target_changed = _target_changed
+    recorder = None
+    if args.residual_calibration or args.residual_log:
+        from elesim_pilot.residual_monitor import Calibration, ResidualRecorder, attach_residual_monitor
+        calibration = Calibration.load(Path(args.residual_calibration).expanduser()) if args.residual_calibration else None
+        recorder = ResidualRecorder(args.residual_log) if args.residual_log else None
+        attach_residual_monitor(connection, runtime.service, calibration=calibration, recorder=recorder)
     dispatcher = OperatorDispatcher(runtime.state, facade)
     connection.on_target_selected = facade.configure_target_stream
     connection.operator_handler = dispatcher.handle
@@ -795,6 +820,8 @@ def _run() -> None:
         simulation_sync.close()
         runtime.service.close()
         connection.close()
+        if recorder is not None:
+            recorder.close()
         mobile_ports.close()
         # Target callbacks also own these relays. Join their caller before
         # releasing media endpoints from the main thread.

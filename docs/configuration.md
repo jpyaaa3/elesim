@@ -433,3 +433,37 @@ values further restrict Sim. Robot and Sim have separate installation configs.
 4.5 kg ZED Mini 물리 모델과 10 ms/4서브스텝 조건을 검사한다.
 별도 flat CTS 전진 드라이버와는 동시에 설정할 수 없다. Pilot이 요청한
 방향과 실제 정책 진입은 별개이며, Sim은 네 발 접지와 실측 자세를 검사한다.
+
+### Robot 하드웨어와 자세 진단
+
+Robot 설정 schema 5의 `arm.claw_enabled`는 불리언이며 기본값은 `true`다.
+`false`이면 ID 1–4만 열고 읽기, 토크 전환, 정지와 오류 복구에 사용한다.
+단독 그리퍼 명령은 `claw_not_installed`로 거절한다. 팔 관절 목표에 포함된
+그리퍼 상태는 무시한다. 4축 모드는 ABI 5의 추가 심벌
+`elesim_arm_set_claw_enabled`가 필요하다. 이전 라이브러리는 5축에서만 쓸 수 있다.
+
+`go2.fallback_position_xyz`와 `go2.fallback_rpy`는 원본 좌표계에서 유한한
+세 값으로 지정한다. 단위는 m와 rad이며 기본값은 각각 `[0, 0, 0.32]`와
+`[0, 0, 0]`이다. 마지막 실측 자세가 있으면 이를 우선한다. 자세 수신과
+로컬 IPC 전달은 각각 단조 시계로 `go2.pose_timeout_s`(기본 0.5초)를 검사한다.
+진단용 자세는 GO2 장착 팔의 IK나 경로 실행 조건을 충족하지 않는다.
+
+### Pilot 경로와 팔 잔차 진단
+
+`--trajectory-dir` 또는 `ELESIM_TRAJECTORY_DIR`로 Pilot의 경로 저장소를
+선택한다. 기본값은 `$XDG_STATE_HOME/elesim/<system_id>/<pilot_id>/trajectories`다.
+XDG 설정이 없으면 `~/.local/state`를 사용한다. 관리형 인스턴스는 해당
+endpoint의 `pilot-state` 디렉터리를 컨테이너의 `/var/lib/elesim-pilot`에
+마운트한다. 수동 설치의 파일을 자동으로 가져오지 않는다.
+
+저장 대상은 실측 도달이 확인된 Robot 경로다. 형식 v1의 체크섬은 손상을
+검출하며 파일 작성자를 인증하지 않는다. 신뢰할 수 있는 경로만 가져온다.
+Pilot은 모델 3개 파일과 월드의 SHA-256, 모터 매핑, 동작 범위, 속도,
+충돌과 FK를 검사한다. 복귀와 재생은 별도의 계획으로 실행한다.
+두 경우 모두 현재 부팅 ID와 리스, 토크, 시작 자세, 베이스와 목표를 확인한다.
+
+팔 진단은 기본적으로 꺼져 있다. `--residual-calibration` 또는
+`ELESIM_RESIDUAL_CALIBRATION`에 Pilot에서 읽을 수 있는 보정 JSON을 지정한다.
+`--residual-log`에는 새 JSONL 파일 경로를 지정한다. 기록은 최대 64 MiB로
+제한된다. 센서 시각이나 보정 기준이 검증되지 않은 추정치는 유효하지 않다.
+이 추정치는 진단 화면과 로그에만 사용하며 모터 명령과 IK에는 적용하지 않는다.

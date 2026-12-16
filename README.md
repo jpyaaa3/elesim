@@ -47,6 +47,14 @@ For future sessions, simply use `./elesim up <system-id>` to start it.
 | Sim | Simulation on [Genesis World](https://github.com/Genesis-Embodied-AI/genesis-world) |
 | Robot | On-board Software for Jetson |
 
+Jetson의 그리퍼 없는 팔과 카메라 없는 GO2 구성은 [Robot 설치 프로필](docs/setup.md#jetson-robot-설치-프로필)에서 선택한다.
+Robot 호스트의 설치 `bin`에서 `./elesim-robot --check-hardware`로 장치와 링크를 확인할 수 있다.
+
+Pilot에서 실측 도달이 확인된 경로는 `Save completed path`로 저장한다.
+`Load and validate`는 현재 모델과 장치 설정에서 실행할 수 있는지 검사한다.
+시작 자세가 다르면 `Return to start`로 복귀한 뒤 다시 불러온다.
+실제 재생은 `Execute path`를 눌러야 시작한다.
+
 UI는 기본적으로 작업 조작과 카메라를 한 창에 표시한다. 왼쪽의 `Scan / Manual /
 Legacy / Status` 탭에서 작업을 선택하며, 기존 HSV·YOLO·UV/LJI 조작은 `Legacy`에
 있다. 오른쪽 영상의 `Layout`으로 관찰 화면·핸드아이 확대·나란히 보기를 선택한다.

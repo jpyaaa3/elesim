@@ -161,3 +161,25 @@ def test_target_status_shows_object_and_planned_claw_centers(monkeypatch):
     assert any("Object center XYZ: 0.1200, -0.0100, 0.5000 m" in value for value in messages)
     assert any("Planned claw-center XYZ: 0.1210, -0.0120, 0.4990 m" in value
                for value in messages)
+
+
+@pytest.mark.parametrize("clicked,method,arguments", [
+    ("Save completed path", "save_arm_trajectory", ("demo", "completed-id")),
+    ("Load and validate", "load_arm_trajectory", ("saved-id",)),
+    ("Return to start", "execute_arm_trajectory", ("return-id",)),
+])
+def test_saved_path_requests_are_separate(monkeypatch, clicked, method, arguments):
+    capture_status(monkeypatch)
+    calls = []
+    ik.imgui.button = lambda text: text == clicked
+    ik.imgui.combo = lambda *args: (False, 0)
+    ik.imgui.input_text = lambda *args: (True, "demo")
+    returning = clicked == "Return to start"
+    status = dict(phase="ready" if returning else "completed", available=True,
+                  returning_to_start=returning, plan_id="return-id" if returning else "",
+                  completion_id="" if returning else "completed-id",
+                  saved_paths=[dict(name="demo", id="saved-id")])
+    panel = NS(service=NS(session=NS(service_value=lambda *_: status)))
+    monkeypatch.setattr(ik, "_path_request", lambda panel, name, *args: calls.append((name, args)))
+    ik._draw_curobo(panel)
+    assert calls == [(method, arguments)]

@@ -643,3 +643,9 @@ Robot과 전용 브리지는 함께 갱신한다. 로컬 IPC v2는 v1을 거부�
 보낸다. 수신 전에는 `unavailable`, 파싱 실패 시에는 `last_valid` 또는
 `configured_default`와 진단용 `go2_fallback`을 보낸다. 이때 `go2_pose_reason`은
 최대 512자이며 대체 자세는 실측 시각, 속도, 관절 또는 제어 입력을 제공하지 않는다.
+
+Pilot의 v6 선택적 서비스 호출 `save_arm_trajectory(name, completion_id)`와
+`load_arm_trajectory(id)`는 로컬 파일 식별자만 다룬다. 읽기 결과는 준비된
+복귀 또는 재생 계획이다. 두 경우 모두 별도 `execute_arm_trajectory(plan_id)`가
+필요하다. `arm_trajectory`의 저장 목록, 자세 출처와 `arm_residual`은 표시용이다.
+저장된 명령 배열, 권한 토큰, 파일 경로는 UI가 전달하지 않는다.

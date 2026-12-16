@@ -44,7 +44,7 @@ def rig(tmp_path):
               tmp=tmp_path)
 
 
-def test_plan_is_not_motion_and_execute_consumes_once(rig):
+def _complete_measured_plan(rig):
     r = rig.r
     r.tick()
     assert not rig.sent
@@ -68,6 +68,10 @@ def test_plan_is_not_motion_and_execute_consumes_once(rig):
     assert [route for _, route in rig.sent] == [("robot", "boot", "lease")] * 5
     with pytest.raises(RuntimeError, match="unconsumed"):
         r.execute_arm_trajectory("plan")
+
+
+def test_plan_is_not_motion_and_execute_consumes_once(rig):
+    _complete_measured_plan(rig)
 
 
 def test_final_goal_accepts_stable_feedback_inside_path_tracking_limit(rig):
@@ -713,3 +717,154 @@ def test_reconstructed_playback_sends_one_hug_path_and_waits_for_sim(rig):
         r.tick()
     assert r.status()['phase'] == 'completed'
     assert not rig.sent
+
+
+def test_missing_gripper_requires_selected_robot_capability(rig):
+    from elesim_protocol import CAPABILITY_ARM_WITHOUT_CLAW
+    rig.h.claw_closed = None
+    with pytest.raises(RuntimeError, match="claws"):
+        rig.r._feedback()
+    rig.c.endpoints[0]["capabilities"] = [CAPABILITY_ARM_WITHOUT_CLAW]
+    assert rig.r._feedback() is rig.h
+    rig.h.claw_closed = True
+    with pytest.raises(RuntimeError, match="claws"):
+        rig.r._feedback()
+
+
+def test_only_successful_path_is_stored_and_revalidated(rig):
+    from elesim_protocol import SimMappingConfig
+    from elesim_pilot.trajectory_store import TrajectoryStore, validate_replay
+    rig.c.mapping = SimMappingConfig()
+    runner = rig.r
+    runner.store = TrajectoryStore(rig.tmp/"paths")
+    with pytest.raises(RuntimeError):
+        runner.save_arm_trajectory("before", "plan")
+    _complete_measured_plan(rig)
+    item = runner.save_arm_trajectory("demo", runner.status()["completion_id"])
+    saved = runner.store.load(item["id"])
+    assert "lease" not in str(saved)
+    with pytest.raises(ValueError):
+        runner.store.load("../invalid")
+    planner = NS(bounds=np.array([[-1, 1]]*4), metadata={"max_velocity": [1.]*4},
+                 forward=lambda q: {"position": [0.]*3}, validate_path=lambda *a, **kw: None)
+    result = validate_replay(planner, saved, runner._start, np.zeros(3))
+    assert not result["returning"]
+    np.testing.assert_allclose(result["positions"][::2], runner._plan[0])
+    start = runner._start + .01
+    planner.plan_joint = lambda a, b, **kw: NS(positions=[a, b], dt_s=.05)
+    result = validate_replay(planner, saved, start, np.zeros(3))
+    assert result["returning"]
+    np.testing.assert_allclose(result["positions"][-1], runner._start)
+    planner.metadata["max_velocity"] = [1e-6]*4
+    with pytest.raises(ValueError, match="velocity limits"):
+        validate_replay(planner, saved, runner._start, np.zeros(3))
+    (rig.tmp/"world.yml").write_text("changed")
+    with pytest.raises(RuntimeError, match="mapping differs"):
+        runner.load_arm_trajectory(item["id"])
+    assert not runner.active and not runner._plan_id
+    path = runner.store.directory/(item["id"]+".json")
+    path.write_text(path.read_text().replace("demo", "tampered"))
+    with pytest.raises(ValueError, match="checksum"):
+        runner.store.load(item["id"])
+
+
+def test_residual_observer_is_read_only_and_boot_scoped(rig):
+    from elesim_pilot.residual_monitor import attach_residual_monitor, ResidualRecorder
+    calls = []
+    rig.c.telemetry_observer = lambda data, **source: calls.append(source["source_boot_id"])
+    rig.c.on_target_changed = None
+    service = NS(current_host_state=lambda: rig.h, _ik_context_for_host=lambda host: {})
+    log = rig.tmp/"samples.jsonl"
+    recorder = ResidualRecorder(log)
+    try:
+        monitor = attach_residual_monitor(rig.c, service, recorder=recorder)
+        rig.c.telemetry_observer({}, source_id="robot", source_boot_id="other")
+        assert "exact" in monitor.snapshot()["reason"]
+        rig.c.telemetry_observer({}, source_id="robot", source_boot_id="boot")
+        assert monitor.snapshot()["source_boot_id"] == "boot"
+        rig.c.on_target_changed("")
+        assert not monitor.snapshot()["valid"]
+    finally:
+        recorder.close()
+    assert calls == ["other", "boot"] and not rig.sent
+    assert len(log.read_text().splitlines()) == 1
+
+
+def test_fallback_drops_prior_measurements_and_blocks_execution(rig):
+    from elesim_pilot.remote_state import RemoteState
+    from elesim_protocol import SimMappingConfig
+    state = RemoteState(SimMappingConfig())
+    state.accept_telemetry(dict(device="robot", claw_closed=False, claw_load_permille=2,
+                                go2=dict(position=[1., 2., 3.], rpy=[0.]*3)))
+    assert state.snapshot(tx_seq=0).go2_base_pos == (1., 2., 3.)
+    state.accept_telemetry(dict(device="robot", go2_pose_source="last_valid",
+                                go2_fallback=dict(position=[1., 2., 3.], rpy=[0.]*3)))
+    snapshot = state.snapshot(tx_seq=1)
+    assert snapshot.go2_base_pos is None and snapshot.claw_closed is None
+    rig.c.trajectory_telemetry.update(go2_pose_source="last_valid")
+    with pytest.raises(RuntimeError, match="GO2 pose unavailable"):
+        rig.r.execute_arm_trajectory("plan")
+    assert not rig.sent
+
+
+def test_residual_requires_aligned_fresh_imus_and_matching_geometry():
+    from elesim_pilot.arm_residual import Calibration, ResidualEstimator, calibrate_mounts
+    context = dict(n_seg=1, bend_joint_names=["a", "b"], linear_joint_name="linear",
+        roll_joint_name="roll", part_pose_root={}, part_rot_root={}, fk_root_link="base",
+        terminal_link_name="tip", old_tip_local_offset=[0., 0., 0.],
+        grasp_offset_node_local=[.1, 0., 0.], base_world_T=np.eye(4),
+        fk_joint_chain=[dict(name=name, parent=parent, child=child, type="revolute",
+            axis_parent=[0., 1., 0.], origin_parent=[.1, 0., 0.])
+            for name, parent, child in [("a", "base", "middle"), ("b", "middle", "tip")]])
+    sensors = {name: dict(received_age_s=.01, quaternion_wxyz=[1., 0., 0., 0.],
+                          freshness_verified=True, fresh=True) for name in ("IMU1", "IMU2")}
+    payload = dict(q_source="measured", q=[0.]*4, measurement_monotonic_s=1.,
+                   imu_reader=dict(connected=True, sensors=sensors))
+    raw = calibrate_mounts(payload, context, payload["q"])
+    estimator = ResidualEstimator(Calibration.from_dict(raw))
+    result = estimator.estimate(payload, context)
+    assert result["valid"] and result["nominal_grasp_xyz"] == result["estimated_grasp_xyz"]
+    assert not estimator.estimate(payload, dict(context, n_seg=2))["valid"]
+    sensors["IMU1"]["received_age_s"] = .5
+    assert not estimator.estimate(payload, context)["valid"]
+
+
+def test_loading_return_then_replay_demands_distinct_execute_ids(rig, monkeypatch):
+    from elesim_pilot import arm_trajectory as module
+    from elesim_pilot.trajectory_store import TrajectoryStore
+    from elesim_protocol import SimMappingConfig, linear_effective_q_bounds
+    rig.c.mapping = SimMappingConfig()
+    r = rig.r
+    r.store = TrajectoryStore(rig.tmp/"paths")
+    r._context = lambda host: dict(base_world_T=np.eye(4), limit=NS(
+        roll_min_rad=lambda: -1., roll_max_rad=lambda: 1., bend_lim_rad=lambda: 1.))
+    rig.s.set_target = lambda *xyz: None
+    monkeypatch.setattr(module, "_ReachModel", lambda **kw: NS(
+        grasp_position=lambda q: np.zeros(3), error_vec=lambda q, target: np.zeros(3)))
+    r.planner_factory = lambda *args, **kw: NS(
+        bounds=np.asarray([linear_effective_q_bounds(rig.c.mapping)] + [(-1., 1.)]*3),
+        metadata={"max_velocity": [1.]*4},
+        validate_path=lambda *args, **kw: None,
+        forward=lambda q: {"position": [0.]*3},
+        plan_joint=lambda a, b, **kw: NS(positions=[a, b], dt_s=.05))
+    item = r.store.save("test", dict(positions=[[-.095, 0., 0., 0.], [-.094, 0., 0., 0.]],
+        dt_s=.05, target_local_xyz=[0.]*3, digests=list(r._digest()), mapping=r._mapping_record()))
+
+    def prepare():
+        r.load_arm_trajectory(item["id"])
+        r._worker.join(timeout=2)
+        r.tick()
+        assert r._phase == "ready", r._reason
+        return r._plan_id
+
+    first = prepare()
+    assert first and r.status()["returning_to_start"] and not rig.sent
+    rig.h.q = SimQ(-.095, 0., 0., 0.)
+    second = prepare()
+    assert first != second and not r.status()["returning_to_start"] and not rig.sent
+    with pytest.raises(RuntimeError, match="unconsumed"):
+        r.execute_arm_trajectory(first)
+    r.execute_arm_trajectory(second)
+    assert not rig.sent
+    r.tick()
+    assert len(rig.sent) == 1

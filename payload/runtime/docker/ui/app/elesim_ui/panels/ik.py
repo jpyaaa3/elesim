@@ -163,13 +163,37 @@ def _draw_curobo(panel):
     imgui.same_line()
     token = begin_disabled_ui(phase != "ready" or not status.get("plan_id") or pending)
     try:
-        if imgui.button("Execute path"):
+        if imgui.button("Return to start" if status.get("returning_to_start") else "Execute path"):
             _path_request(panel, "execute_arm_trajectory", str(status["plan_id"]))
     finally:
         end_disabled_ui(token)
     imgui.same_line()
     if imgui.button("Cancel path"):
         _path_request(panel, "cancel_arm_trajectory")
+    if status.get("storage_error"):
+        imgui.text_wrapped(status["storage_error"])
+    if not active and not pending:
+        if status.get("completion_id"):
+            _, name = imgui.input_text("Path name", getattr(panel, "_path_name", ""), 65)
+            panel._path_name = name
+            if name.strip() and imgui.button("Save completed path"):
+                _path_request(panel, "save_arm_trajectory", name, status["completion_id"])
+        paths = status.get("saved_paths", [])
+        if paths:
+            index = min(getattr(panel, "_saved_index", 0), len(paths)-1)
+            _, index = imgui.combo("Saved path", index, [f"{v['name']} ({v['id'][:8]})" for v in paths])
+            panel._saved_index = index
+            if imgui.button("Load and validate"):
+                _path_request(panel, "load_arm_trajectory", paths[index]["id"])
+    if status.get("go2_pose_source", "measured") != "measured":
+        imgui.text_wrapped(f"GO2 pose unavailable ({status['go2_pose_source']}) {status.get('go2_pose_reason', '')}")
+    residual = status.get("arm_residual")
+    if residual:
+        if residual.get("valid"):
+            delta = math.dist(residual["estimated_grasp_xyz"], residual["nominal_grasp_xyz"])
+            imgui.text_disabled(f"Arm residual (diagnostic) {delta*1000:.2f} mm")
+        else:
+            imgui.text_wrapped("Arm residual unavailable - " + str(residual.get("reason", "")))
     action = getattr(panel, "_curobo_action", {})
     if action.get("pending"):
         imgui.text_wrapped(f"Request sent; waiting for Pilot acknowledgement ({time.monotonic()-action['started']:.1f} s)")

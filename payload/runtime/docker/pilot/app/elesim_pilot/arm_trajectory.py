@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
+from dataclasses import asdict
 import os
 import multiprocessing
 from multiprocessing.connection import wait
@@ -18,7 +20,8 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from elesim_protocol import linear_effective_q_bounds
+from elesim_protocol import CAPABILITY_ARM_WITHOUT_CLAW, linear_effective_q_bounds
+from elesim_pilot.trajectory_store import TrajectoryStore, validate_replay
 from elesim_pilot.robot.arm.iklib.kinematics import _ReachModel, base_world_transform_from_context
 
 _GO2_STATIONARY_LINEAR_SPEED_MPS = 0.01
@@ -114,6 +117,11 @@ def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_
             target = np.asarray(request["target"], dtype=float)
             base = np.asarray(request["base"], dtype=float)
             local = base[:3, :3].T @ (target-base[:3, 3])
+            if request.get("saved") is not None:
+                send_stage("Validating saved trajectory")
+                replay = validate_replay(planner, request["saved"], start, local)
+                connection.send(dict(type="result", ok=True, replay=replay, empty_world=empty_world))
+                continue
             send_stage("Solving position IK")
             goal, path, goal_local = planner.plan_to_target(
                 start, local, progress=send_stage)
@@ -224,7 +232,10 @@ def measured_planning_start(measured, bounds):
 
 class ArmTrajectory:
     def __init__(self, connection, service, state, *, model_dir, world_path,
-                 clock=time.monotonic, planner_factory=None):
+                 clock=time.monotonic, planner_factory=None, store_dir=None):
+        self.store = TrajectoryStore(store_dir) if store_dir else None
+        self._completion_id = ""
+        self._returning = False
         self.connection, self.service, self.state = connection, service, state
         self.model_dir = Path(model_dir).resolve()
         self.world_path = Path(world_path).resolve() if world_path else None
@@ -285,6 +296,7 @@ class ArmTrajectory:
         self._target, self._start = list(target), q_values(host.q).copy()
         self.state.set_target(*map(float, target))
         self._plan = positions.copy(), dt
+        self._completion_id, self._returning = "", False
         self._plan_validator, self._plan_kind = validator, 'reconstructed-hug'
         self._phase, self._plan_id = 'ready', uuid.uuid4().hex
         self._stage = 'Reconstructed hug ready; grasp outcome unverified'
@@ -336,6 +348,10 @@ class ArmTrajectory:
             self._current_xyz = None
         return dict(available=self.world_path is not None, phase=self._phase,
                     stage=self._stage,
+                    saved_paths=self.store.catalog() if self.store else [],
+                    storage_error=self.store.error if self.store else "",
+                    completion_id=self._completion_id if self._phase == "completed" and self.store else "",
+                    returning_to_start=self._returning,
                     elapsed_s=(0.0 if self._started_at is None else max(0.0,
                         (self.clock() if self._finished_at is None else self._finished_at)-self._started_at)),
                     blocked_reason=blocked,
@@ -402,7 +418,6 @@ class ArmTrajectory:
             raise RuntimeError("Robot hardware read failure")
         if torque and not s.torque_enabled:
             raise RuntimeError("Torque must already be ON; executor never enables it")
-        from elesim_protocol import CAPABILITY_ARM_WITHOUT_CLAW
         without_claw = any(
             d.get("role") == "robot" and d.get("endpoint_id") == self.connection.active_target
             and CAPABILITY_ARM_WITHOUT_CLAW in d.get("capabilities", ())
@@ -412,6 +427,8 @@ class ArmTrajectory:
             raise RuntimeError("planning model requires measured open claws")
         if max(abs(float(v)) for v in s.go2_vel) > 1e-4:
             raise RuntimeError("GO2 must be stationary for arm-only planning")
+        if raw.get("go2_pose_source", "measured") != "measured":
+            raise RuntimeError("GO2 pose unavailable for planning: " + str(raw["go2_pose_source"]))
         if getattr(self.service, "_go2_arm_mount", None) is not None:
             base_pos = getattr(s, "go2_base_pos", None)
             base_rpy = getattr(s, "go2_base_rpy", None)
@@ -464,7 +481,28 @@ class ArmTrajectory:
                 self._finished_at = self.clock()
             raise
 
-    def _plan_arm_to_target(self):
+    def _mapping_record(self):
+        return json.loads(json.dumps(asdict(self.connection.mapping), allow_nan=False))
+
+    def save_arm_trajectory(self, name, completion_id):
+        if (not self.store or self._phase != "completed" or not self._completion_id
+                or completion_id != self._completion_id or self._plan_kind != "curobo"
+                or self._returning or self.route() != self._route):
+            raise RuntimeError("no matching completed Robot path")
+        positions, dt = self._plan
+        local = self._base[:3, :3].T @ (self._target-self._base[:3, 3])
+        return self.store.save(name, dict(positions=positions.tolist(), dt_s=dt,
+            target_local_xyz=local.tolist(), digests=list(self._digest_at_plan),
+            mapping=self._mapping_record()))
+
+    def load_arm_trajectory(self, identifier):
+        if self.active or not self.store:
+            raise RuntimeError("trajectory active or storage unavailable")
+        self._phase, self._plan_id, self._plan = "idle", "", None
+        self._started_at, self._finished_at = self.clock(), None
+        return self._plan_arm_to_target(self.store.load(identifier))
+
+    def _plan_arm_to_target(self, saved=None):
         if self.active or (self._worker is not None and self._worker.is_alive()) or self._busy():
             raise RuntimeError("another arm workflow is active or still stopping")
         self._plan_validator, self._plan_kind = None, 'curobo'
@@ -473,6 +511,10 @@ class ArmTrajectory:
         context = self._context(host)
         base = base_world_transform_from_context(context)
         target = np.array([self.state.target_x, self.state.target_y, self.state.target_z], dtype=float)
+        if saved is not None:
+            if tuple(saved["digests"]) != digest or saved["mapping"] != self._mapping_record():
+                raise RuntimeError("saved model, world or motor mapping differs from current configuration")
+            target = base[:3, :3] @ saved["target_local_xyz"] + base[:3, 3]
         if not np.isfinite(target).all():
             raise ValueError("Target XYZ must be finite world coordinates in metres")
         measured = q_values(host.q)
@@ -482,6 +524,9 @@ class ArmTrajectory:
                            (-limit.bend_lim_rad(), limit.bend_lim_rad()),
                            (-limit.bend_lim_rad(), limit.bend_lim_rad())]
         start = measured_planning_start(measured, expected_bounds)
+        self._completion_id, self._returning = "", False
+        if saved is not None:
+            self.state.set_target(*target)
         self._target, self._start, self._base = target.tolist(), measured.copy(), base
         model = _ReachModel(context=context, limit=context["limit"])
         self._current_xyz = model.grasp_position(start).tolist()
@@ -494,6 +539,17 @@ class ArmTrajectory:
         self._tracking = None
         self._execution_started_at = None
         self.connection.clear_pending_motion()
+
+        def checked_replay(replay):
+            path = replay["positions"]
+            goal = np.asarray(saved["positions"][-1])
+            for q, point in zip((start, path[-1], goal), replay["fk"], strict=True):
+                xyz = base[:3, :3] @ point + base[:3, 3]
+                if not np.isfinite(xyz).all() or np.linalg.norm(xyz-model.grasp_position(q)) > 1e-4:
+                    raise RuntimeError("cuRobo/Pilot FK calibration mismatch")
+            if np.linalg.norm(model.error_vec(goal, target)) > .001:
+                raise RuntimeError("saved target differs from Pilot FK")
+            return path, replay["dt"], model.grasp_position(path[-1]).tolist(), replay["returning"]
 
         def thread_plan():
             try:
@@ -516,6 +572,8 @@ class ArmTrajectory:
                 if not np.allclose(planner.bounds, expected_bounds, atol=1e-9, rtol=0):
                     raise RuntimeError("planning model differs from configured joint bounds")
                 local = base[:3, :3].T @ (target-base[:3, 3])
+                if saved is not None:
+                    return checked_replay(validate_replay(planner, saved, start, local))
                 self._progress("Solving position IK", generation)
                 goal, path, goal_local = planner.plan_to_target(
                     start, local, progress=lambda stage: self._progress(stage, generation))
@@ -563,7 +621,7 @@ class ArmTrajectory:
         def process_plan():
             process, channel = self._ensure_curobo_process()
             channel.send({
-                "type": "plan", "digest": digest,
+                "type": "plan", "digest": digest, "saved": saved,
                 "expected_bounds": expected_bounds,
                 "start": start.tolist(), "target": target.tolist(),
                 "base": base.tolist(),
@@ -583,6 +641,9 @@ class ArmTrajectory:
                         raise RuntimeError("invalid response from isolated cuRobo worker")
                     if not message.get("ok"):
                         return str(message.get("error", "cuRobo planning failed"))
+                    if saved is not None:
+                        self._empty_world = bool(message["empty_world"])
+                        return checked_replay(message["replay"])
                     positions = np.asarray(message["positions"], dtype=float)
                     dt = float(message["dt"])
                     goal = np.asarray(message["goal"], dtype=float)
@@ -931,13 +992,15 @@ class ArmTrajectory:
                 self._stage = "failed"
                 print(f"[curobo-plan] failed: {self._reason}", flush=True)
             else:
-                if len(result[1]) == 3:
-                    positions, dt, self._planned_xyz = result[1]
+                if len(result[1]) in (3, 4):
+                    self._returning = len(result[1]) == 4 and result[1][3]
+                    positions, dt, self._planned_xyz = result[1][:3]
                     self._plan = positions, dt
                 else:
                     self._plan = result[1]
                 self._phase, self._plan_id = "ready", uuid.uuid4().hex
-                self._stage = "Ready to execute (no movement sent)"
+                self._stage = ("Return to saved start only. Reload after return." if self._returning
+                               else "Ready to execute (no movement sent)")
                 self._prepared_at = self.clock()
         if self._phase not in {"executing", "settling"}:
             return
@@ -1001,7 +1064,9 @@ class ArmTrajectory:
                         self._settle_stable_samples += 1
                     if self._settle_stable_samples >= _TRAJECTORY_GOAL_SETTLE_STABLE_SAMPLES:
                         self._phase, self._plan_id = "completed", ""
-                        self._stage = "Measured goal stable within tracking tolerance"
+                        self._completion_id = "" if self._returning else uuid.uuid4().hex
+                        self._stage = ("Returned to start. Load the saved path again." if self._returning
+                                       else "Measured goal stable within tracking tolerance")
                         self.state.set_q(*map(float, measured))
                         return
                     self._stage = (

@@ -96,6 +96,8 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
                "floor status is an optional service snapshot value; no Robot motion is issued by calibration; "
                "additive Sim-only start_object_scan/cancel_object_scan with optional object_scan status; "
                "plan_reconstructed_hug(target_id) prepares a Sim-only path from the completed local scan; "
+               "save_arm_trajectory(name, completion_id) and load_arm_trajectory(id) use Pilot-local files. "
+               "Loading only prepares replay or a separate return. Optional arm_residual is diagnostic. "
                "execution uses execute_arm_trajectory(plan_id); no mesh bytes or model paths in the intent; "
                "additive plan/start/cancel_mobile_manipulation orchestrates Sim-only observation and placement; "
                "mobile_manipulation status distinguishes motion completion from verified hold; "

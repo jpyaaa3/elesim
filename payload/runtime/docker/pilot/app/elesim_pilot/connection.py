@@ -560,6 +560,8 @@ class PilotConnection:
                 if message.source_id == self.active_target:
                     # Sim publishes joint and base samples separately. A base-only
                     # message must not erase the last measured joint stamp.
+                    if "device" in payload:
+                        self.trajectory_telemetry.clear()
                     self.trajectory_telemetry.update(payload)
                     if 'imu_reader' in payload:
                         self._imu_reader_received_at = time.monotonic()

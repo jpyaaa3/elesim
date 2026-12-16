@@ -68,8 +68,14 @@ def _build_q_map(context: dict[str, Any], q4: Sequence[float]) -> dict[str, floa
     return out
 
 
-def _forward_link_tf(context: dict[str, Any], q4: Sequence[float]) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+def _forward_link_tf(context: dict[str, Any], q4: Sequence[float], *, bend_angles: Sequence[float] | None = None) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     q_map = _build_q_map(context, q4)
+    if bend_angles is not None:
+        angles = np.asarray(bend_angles, dtype=float)
+        names = context["bend_joint_names"]
+        if angles.shape != (len(names),) or not np.isfinite(angles).all():
+            raise ValueError("bend_angles must contain one finite angle per bend joint")
+        q_map.update(zip(names, map(float, angles)))
     part_pose_root = dict(context["part_pose_root"])
     part_rot_root = dict(context["part_rot_root"])
     root = str(context["fk_root_link"])

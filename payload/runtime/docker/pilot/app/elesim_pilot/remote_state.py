@@ -158,6 +158,8 @@ class RemoteState:
             # the next physical snapshot says GO2 telemetry is unavailable.
             if "device" in body:
                 for key in (
+                    "claw_closed", "claw_load_permille", "claw_current",
+                    "go2", "go2_fallback", "go2_pose_source", "go2_pose_reason",
                     "go2_base_pos",
                     "go2_base_sim_time_s",
                     "go2_base_rpy",

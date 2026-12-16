@@ -20,6 +20,7 @@ SERVICE_CALLS = frozenset(
         "clear_safety_fault", "reboot_faulted_motor",
         "select_endpoint",
         "select_imu_model",
+        "save_arm_trajectory", "load_arm_trajectory",
         "plan_arm_to_target", "execute_arm_trajectory", "cancel_arm_trajectory",
         "confirm_floor_calibration", "reset_floor_calibration", "export_floor_calibration",
         "start_object_scan", "cancel_object_scan",
