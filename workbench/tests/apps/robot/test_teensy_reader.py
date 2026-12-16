@@ -68,10 +68,16 @@ class TeensyTests(unittest.TestCase):
         self.assertEqual(reader.snapshot()["sensors"]["IMU1"]["sequence"], 1)
 
     def test_full_csv_rejects_bad_count_flags_and_nonfinite_vectors(self):
-        for line in (b"120,1\n", full_report(new1=2),
-                     full_report().replace(b"0.1", b"nan", 1),
-                     full_report(seq=-1), full_report(quat1=[2, 0, 0, 0])):
-            with self.subTest(line=line), self.assertRaises(ValueError):
+        fields = full_report().split(b",")
+        fields[13] = b"nan"  # First IMU gravity Y. Keep the other 51 columns valid.
+        for line, reason in (
+            (b"120,1\n", "52 columns"),
+            (full_report(new1=2), "newAny flag"),
+            (b",".join(fields), "nonfinite Full IMU"),
+            (full_report(seq=-1), "Full IMU counter"),
+            (full_report(quat1=[2, 0, 0, 0]), "Full IMU quaternion"),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
                 parse_full_line(line, 1)
 
     def test_units_and_legacy(self):
@@ -82,10 +88,15 @@ class TeensyTests(unittest.TestCase):
         self.assertIsNone(parse_line(report(seq=None), 2).sequence)
 
     def test_corrupt_reports(self):
-        for line in (b"IMU1,garbage", report().replace(b",1,0,0,0,", b",nan,0,0,0,"),
-                     report().replace(b",1,0,0,0,", b",0,0,0,0,"),
-                     report(seq=-1), b"IMU1," + b"x" * 300):
-            with self.subTest(line=line), self.assertRaises(ValueError):
+        for line, reason in (
+            (b"IMU1,garbage", "report shape"),
+            (report().replace(b",1,0,0,0,", b",nan,0,0,0,"), "nonfinite IMU"),
+            (report().replace(b",1,0,0,0,", b",0,0,0,0,"), "IMU orientation"),
+            (report(seq=-1), "IMU counter"),
+            (b"IMU1," + b"x" * 300, "report shape"),
+            (b"IMU1," + b"x" * 2048, "oversized IMU"),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
                 parse_line(line, 1)
 
     def test_split_lines_bounded_recovery_and_independent_streams(self):

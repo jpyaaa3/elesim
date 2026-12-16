@@ -81,6 +81,9 @@ class ServoingWidgets:
     def click(self, label):
         self.draw()
         self.draw()
+        matches = [key for key in self.rectangles if key == label or key.endswith(label)]
+        assert len(matches) == 1, (label, matches, list(self.rectangles))
+        label = matches[0]
         point = self.rectangles[label]
         assert 0 < point[0] < 1280 and 0 < point[1] < 1200, (label, point)
         self.io.mouse_pos = point
@@ -212,11 +215,11 @@ def main():
         if widgets is not None:
             wait('Visual Servoing scene preflight', lambda:not controller.reason('spawn'), 30.)
             controller.position = [3., 3., 1.]
-            widgets.click('Place object##vs-spawn')
+            widgets.click('##vs-spawn')
             wait('Visual Servoing place ACK', lambda:not controller.pending, 30.)
             assert not controller.error, controller.error
             wait('Visual Servoing placed status', lambda:sim.status.mock_object.state != 'empty', 15.)
-            widgets.click('Remove object##vs-remove')
+            widgets.click('##vs-remove')
             wait('Visual Servoing remove ACK', lambda:not controller.pending, 30.)
             assert not controller.error, controller.error
             wait('Visual Servoing empty status', lambda:sim.status.mock_object.state == 'empty', 15.)
@@ -247,9 +250,9 @@ def main():
             call('start_object_scan', 'target', args.view_budget)
         else:
             controller.target_id, controller.max_views = 'target', args.view_budget
-            widgets.click('2  Scan##vs-step-1')
+            widgets.click('##vs-step-1')
             wait('Visual Servoing scan preflight', lambda:not controller.reason('scan'), 30.)
-            widgets.click('Start scan & reconstruction##vs-scan')
+            widgets.click('##vs-scan')
             assert controller.pending == 'scan', (controller.pending, controller.error)
             wait('Visual Servoing scan ACK', lambda:not controller.pending, 15.)
             assert not controller.error, controller.error
@@ -291,9 +294,9 @@ def main():
         if widgets is None:
             request_id = sim.load_scan_result(status)
         else:
-            widgets.click('3  Mesh##vs-step-2')
+            widgets.click('##vs-step-2')
             wait('Visual Servoing apply preflight', lambda:not controller.reason('apply'), 30.)
-            widgets.click('Apply reconstruction to Sim##vs-apply')
+            widgets.click('##vs-apply')
             assert controller.pending == 'apply', (controller.pending, controller.error)
             request_id = controller._pending['request_id']
         wait('apply reconstructed scene', lambda:sim.snapshot.last_result is not None
@@ -317,10 +320,10 @@ def main():
             wait('explicit Sim pause', lambda:sim.snapshot.last_result is not None
                 and sim.snapshot.last_result.request_id == pause and sim.status.paused, 20.)
             assert sim.snapshot.last_result.ok
-            widgets.click('Resume Sim##vs-resume_sim')
+            widgets.click('##vs-resume_sim')
             wait('Visual Servoing resume ACK', lambda:not controller.pending and not sim.status.paused, 20.)
             assert not controller.error, controller.error
-            widgets.click('4  Action##vs-step-3')
+            widgets.click('##vs-step-3')
             assert all(controller.reason(action) for action in ('gripper','embrace','verify'))
         if recorder is not None:
             final_view = time.monotonic()

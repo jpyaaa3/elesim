@@ -50,9 +50,9 @@ def main():
             events.append(dict(at=time.time(),kind='telemetry',source_mono=payload.get('measurement_monotonic_s'),
                 source_wall=payload.get('measurement_time_s'),step=payload.get('sim_step_count')))
 
-    def checked(scan):
+    def checked(scan, *values, **kwargs):
         try:
-            return original_checked(scan)
+            return original_checked(scan, *values, **kwargs)
         except RuntimeError as exc:
             if tracing[0]:
                 feedback = scan._feedback

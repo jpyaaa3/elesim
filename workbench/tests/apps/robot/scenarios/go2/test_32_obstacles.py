@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import json
 import unittest
+from unittest.mock import MagicMock
 
 import elesim_protocol.messages as proto
 from elesim_robot.go2.obstacles_avoid_api import (
     API_OBSTACLES_AVOID_SWITCH,
     build_obstacles_avoid_parameter,
 )
-from elesim_robot.go2.sport_api import fill_unitree_request
+from elesim_robot.go2.config import Go2HardwareConfig
+from elesim_robot.go2.unitree_ros2_bridge import UnitreeRos2Bridge
 
 
 class TestObstaclesAvoidApi(unittest.TestCase):
@@ -18,35 +20,13 @@ class TestObstaclesAvoidApi(unittest.TestCase):
         self.assertEqual(API_OBSTACLES_AVOID_SWITCH, 1001)
 
     def test_fill_request_obstacles_style(self) -> None:
-        class _Policy:
-            priority = -1
-            noreply = True
-
-        class _Lease:
-            id = -1
-
-        class _Identity:
-            id = -1
-            api_id = -1
-
-        class _Header:
-            identity = _Identity()
-            lease = _Lease()
-            policy = _Policy()
-
-        class _Request:
-            header = _Header()
-            parameter = ""
-            binary = [1]
-
-        req = _Request()
-        fill_unitree_request(
-            req,
-            api_id=1001,
-            parameter='{"enable":false}',
-            identity_id=1,
-            noreply=False,
-        )
+        bridge = UnitreeRos2Bridge(Go2HardwareConfig(enabled=True))
+        bridge._Request = MagicMock
+        bridge._obstacles_pub = MagicMock()
+        bridge.set_obstacles_avoid(False)
+        bridge._obstacles_pub.publish.assert_called_once()
+        req = bridge._obstacles_pub.publish.call_args.args[0]
+        self.assertEqual(json.loads(req.parameter), {"enable": False})
         self.assertEqual(req.header.identity.id, 1)
         self.assertEqual(req.header.identity.api_id, 1001)
         self.assertFalse(req.header.policy.noreply)

@@ -76,9 +76,17 @@ def test_production_shared_channel_exposes_selected_sim_rebuild_capability():
         hub.close()
 
 
-def test_shared_discovery_result_is_discarded_after_target_changes():
-    def discover(**_):
-        session.switch_target('sim-b')
+@pytest.mark.parametrize("change", ["target", "boot", "session"])
+def test_shared_discovery_result_is_discarded_after_context_changes(change):
+    calls = []
+    def discover(*, role):
+        calls.append(role)
+        if change == "target":
+            session.switch_target("sim-b")
+        elif change == "boot":
+            session._active_sim_boot_id = "boot-b"
+        else:
+            session._session_id = "lease-b"
         return (SimpleNamespace(descriptor=EndpointDescriptor('sim-a', 'sim',
             (CAPABILITY_SIM_SCENE_REBUILD,))),)
 
@@ -87,8 +95,11 @@ def test_shared_discovery_result_is_discarded_after_target_changes():
     hub = UiPeerHub(endpoint_id='ui-a', client=client, autostart=False)
     session = UiSimSession(ui_id='ui-a', sim_id='sim-a', peer=hub.channel('sim'), autostart=False)
     session._session_id, session._active_sim_id = 'lease-a', 'sim-a'
+    session._active_sim_boot_id = 'boot-a'
     try:
         session.run_cycle(session.peer)
+        assert calls == ['sim']
+        assert not session._scene_rebuild_supported
         assert not session.supports_scene_rebuild
     finally:
         session.close()
@@ -315,7 +326,7 @@ def test_owned_peer_is_recreated_after_initial_or_heartbeat_failure() -> None:
     try:
         _wait_until(lambda: len(clients) >= 1)
         first = clients[0]
-        _wait_until(lambda: len(clients) >= 2)
+        _wait_until(lambda: len(clients) >= 2 and hub.registered)
         assert first.closed is True
         assert hub.registered is True
     finally:

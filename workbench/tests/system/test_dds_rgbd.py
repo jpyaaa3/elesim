@@ -5,7 +5,10 @@ from types import SimpleNamespace
 
 import numpy as np
 
+import pytest
+
 from elesim_protocol import DdsRgbdSubscriber
+from elesim_protocol.encoded_rgbd import DdsEncodedRgbdSubscriber
 
 
 def _image(
@@ -82,8 +85,9 @@ def test_typed_rgbd_decode_preserves_coherent_frame_metadata() -> None:
     assert sample.camera_world_origin == (1.0, 2.0, 3.0)
 
 
-def test_selected_peer_boot_filter_rejects_stale_rgbd_writer() -> None:
-    subscriber = object.__new__(DdsRgbdSubscriber)
+@pytest.mark.parametrize("subscriber_type", [DdsRgbdSubscriber, DdsEncodedRgbdSubscriber])
+def test_only_selected_rgbd_writer_can_replace_latest_frame(subscriber_type) -> None:
+    subscriber = object.__new__(subscriber_type)
     subscriber._lock = Lock()
     subscriber._latest = None
     subscriber._expected_source_id = "sim-a"
@@ -94,3 +98,11 @@ def test_selected_peer_boot_filter_rejects_stale_rgbd_writer() -> None:
     accepted = _message(source_id="sim-a", boot_id="boot-new")
     subscriber._receive(accepted)
     assert subscriber._latest is accepted
+
+    subscriber._receive(_message(source_id="sim-b", boot_id="boot-new"))
+    subscriber._receive(_message(source_id="sim-a", boot_id="boot-old"))
+    assert subscriber._latest is accepted
+    newer = _message(source_id="sim-a", boot_id="boot-new")
+    newer.frame_sequence = 8
+    subscriber._receive(newer)
+    assert subscriber._latest is newer

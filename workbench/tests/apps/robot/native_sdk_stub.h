@@ -12,6 +12,7 @@ namespace dynamixel {
 inline std::array<std::array<std::atomic<uint32_t>, 256>, 6> registers{};
 inline std::array<std::atomic<uint8_t>, 6> hardware_errors{};
 inline std::array<std::atomic<int>, 6> reboot_count{};
+inline std::array<std::atomic<uint32_t>, 6> goal_at_reboot{};
 inline std::atomic<int> enabled_before_hold{0};
 class PortHandler {
  public:
@@ -31,6 +32,7 @@ class PacketHandler {
     *model = 1060; *error = 0; return 0;
   }
   int reboot(PortHandler*, uint8_t id, uint8_t* error) {
+    goal_at_reboot[id] = registers[id][116].load();
     *error = 0; ++reboot_count[id]; hardware_errors[id] = 0;
     registers[id][64] = 1;  // Model the shutdown-recovery torque restoration.
     return 0;

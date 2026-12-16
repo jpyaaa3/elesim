@@ -268,7 +268,7 @@ def test_runtime_accepts_only_canonical_q_target() -> None:
         ([-0.1, 10.0, 0.0, 0.0], "q_out_of_bounds"),
     ),
 )
-def test_runtime_rejects_nonfinite_or_out_of_range_q_without_hardware_write(
+def test_runtime_rejects_malformed_or_out_of_range_q_without_hardware_write(
     q: list[float], reason: str
 ) -> None:
     value, arm = runtime()
@@ -276,6 +276,17 @@ def test_runtime_rejects_nonfinite_or_out_of_range_q_without_hardware_write(
 
     assert value.apply(command({"command": "target", "q": q})) == (False, reason)
     assert arm.target is None
+
+
+@pytest.mark.parametrize("invalid", [math.nan, math.inf])
+def test_runtime_rejects_nonfinite_q_after_envelope_validation(invalid):
+    value, arm = runtime()
+    value.grant_lease("pilot-a", "lease-a")
+    request = command({"command": "target", "q": [-0.1, 0.0, 0.0, 0.0], "claw_closed": True})
+    # The wire rejects nonfinite values earlier. Exercise Robot's own guard.
+    request.payload["q"][1] = invalid
+    assert value.apply(request) == (False, "bad_q")
+    assert arm.target is None and arm.claw_target is None
 
 
 def test_runtime_rejects_wrong_lease_without_touching_hardware() -> None:
@@ -460,16 +471,21 @@ def test_motor_reboot_requires_latched_fault_and_torque_off_then_keeps_torque_of
     assert value.torque_enabled is False
 
 
-def test_motor_reboot_is_rejected_while_torque_is_enabled_or_without_fault():
+@pytest.mark.parametrize("operation, fault, torque, reason", [
+    ("reboot_faulted_motor", "hardware error", True, "torque_must_be_off"),
+    ("reboot_faulted_motor", "", False, "no_safety_fault_latched"),
+    ("clear_fault", "hardware error", True, "torque_must_be_off"),
+])
+def test_unsafe_fault_recovery_is_rejected(operation, fault, torque, reason):
     value, _arm = runtime()
     arm = FakeNativeArm()
     value.hw = arm
     value.grant_lease("pilot-a", "lease-a")
-    value.safety_fault = "hardware error"
-    value.torque_enabled = True
-    assert value.apply(command({"command": "reboot_faulted_motor"})) == (
-        False, "torque_must_be_off"
-    )
+    value.safety_fault = arm.native_fault = fault
+    value.torque_enabled = torque
+    assert value.apply(command({"command": operation})) == (False, reason)
+    assert value.safety_fault == arm.native_fault == fault
+    assert value.torque_enabled is torque
     assert arm.rebooted_motor_ids == []
 
 
@@ -504,13 +520,6 @@ def test_clear_safety_fault_reports_failed_current_health_check_and_keeps_latch(
     assert value.torque_enabled is False
     assert arm.torque_on_count == 0
 
-    value.torque_enabled = False
-    value.safety_fault = ""
-    assert value.apply(command({"command": "reboot_faulted_motor",}, seq=3)) == (
-        False, "no_safety_fault_latched"
-    )
-    assert arm.rebooted_motor_ids == []
-
 
 def test_go2_velocity_deadman_is_not_extended_by_unrelated_arm_commands() -> None:
     clock = FakeClock()
@@ -522,6 +531,7 @@ def test_go2_velocity_deadman_is_not_extended_by_unrelated_arm_commands() -> Non
     assert value.apply(command({"command": "go2_velocity", "vx": 0.2, "vy": 0.0, "wz": 0.0}))[0]
     clock.advance(0.4)
     assert value.apply(command({"command": "target", "q": [-0.1, 0.0, 0.0, 0.0]}, seq=3))[0]
+    assert go2.velocities == [(0.2, 0.0, 0.0)]
     clock.advance(0.11)
 
     value.tick()
@@ -531,7 +541,7 @@ def test_go2_velocity_deadman_is_not_extended_by_unrelated_arm_commands() -> Non
 
 @pytest.mark.parametrize(
     "velocity",
-    ((100.0, 0.0, 0.0),),
+    ((100.0, 0.0, 0.0), (0.0, -100.0, 0.0), (0.0, 0.0, 100.0)),
 )
 def test_invalid_go2_velocity_is_rejected_atomically(velocity: tuple[float, float, float]) -> None:
     go2 = FakeGo2()
@@ -539,13 +549,13 @@ def test_invalid_go2_velocity_is_rejected_atomically(velocity: tuple[float, floa
     value.grant_lease("pilot-a", "lease-a")
     go2.velocities.clear()
 
-    ok, _reason = value.apply(
+    ok, reason = value.apply(
         command(
             {"command": "go2_velocity", "vx": velocity[0], "vy": velocity[1], "wz": velocity[2]}
         )
     )
 
-    assert ok is False
+    assert (ok, reason) == (False, "go2_velocity_out_of_bounds")
     assert go2.velocities == []
 
 
@@ -637,3 +647,22 @@ def test_posture_retires_the_previous_go2_velocity_deadman() -> None:
 
     assert poses == ["stand_up"]
     assert go2.velocities == []
+
+
+def test_arm_torque_switch_preserves_drive_and_original_deadman():
+    clock = FakeClock()
+    go2 = FakeGo2()
+    safety = replace(SafetyConfig(), command_deadman_s=0.5, monitor_period_s=10.)
+    value, arm = runtime(clock=clock, safety=safety, go2=go2)
+    value.grant_lease("pilot-a", "lease-a")
+    go2.velocities.clear()
+    assert value.apply(command({"command": "target", "go2_vel": [.2, 0., 0.]}))[0]
+    clock.advance(.4)
+    for seq, action in enumerate(("torque_on", "torque_off"), 3):
+        assert value.apply(command({"command": action}, seq=seq)) == (True, action)
+    assert arm.torque_on_count == arm.torque_off_count == 1
+    assert not value.torque_enabled
+    assert go2.velocities == [(.2, 0., 0.)]
+    clock.advance(.11)
+    value.tick()
+    assert go2.velocities[-1] == (0., 0., 0.)

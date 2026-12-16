@@ -43,6 +43,7 @@ _STREAM_TRANSPORT_TIMEOUT_S = 30.0
 _STREAM_STALL_TIMEOUT_S = 5.0
 _MAX_OPEN_RETRY_DELAY_S = 5.0
 _MAX_OPEN_RETRY_EXPONENT = 16
+_BUILD_FAST_RETRIES = 60
 _MAX_COMMAND_FLUSH_PER_CYCLE = 32
 
 
@@ -1023,10 +1024,11 @@ class UiSimSession:
                 self.retry_s * (2.0**exponent),
                 _MAX_OPEN_RETRY_DELAY_S,
             )
-            self._open_retry_count = min(
-                self._open_retry_count + 1,
-                _MAX_OPEN_RETRY_EXPONENT,
-            )
+            # For a responsive Sim doing a normal warm build, bound the
+            # readiness polling gap. Keep long cold builds on the slow cap.
+            if self._open_retry_count < _BUILD_FAST_RETRIES:
+                delay = min(delay, max(1.0, self.retry_s))
+            self._open_retry_count = min(self._open_retry_count + 1, _BUILD_FAST_RETRIES)
         self._retry_after = current + delay
 
     def _forget_sent_request_locked(self, kind: str, request_id: str) -> None:

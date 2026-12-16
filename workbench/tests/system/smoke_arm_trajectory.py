@@ -178,7 +178,8 @@ def ui(system, results):
             status = decode_value(view["result"])["service"]["arm_trajectory"]
             if status.get("current_xyz") is not None: break
         else: raise TimeoutError("measured start")
-        assert call("service_call", "plan_arm_to_target")["ok"]
+        response = call("service_call", "plan_arm_to_target")
+        assert response["ok"], response
         while time.monotonic() < deadline:
             view = decode_value(call("view_snapshot")["result"])
             status = view["service"]["arm_trajectory"]
@@ -186,7 +187,8 @@ def ui(system, results):
             assert status["phase"] != "failed", status
         else: raise TimeoutError("plan")
         plan_id = status["plan_id"]
-        assert call("service_call", "execute_arm_trajectory", [plan_id])["ok"]
+        response = call("service_call", "execute_arm_trajectory", [plan_id])
+        assert response["ok"], response
         blocked = call("service_call", "home_controls")
         assert not blocked["ok"] and "workflow active" in blocked["error"]
         while time.monotonic() < deadline:
@@ -195,7 +197,8 @@ def ui(system, results):
             if status["phase"] == "completed": break
             assert status["phase"] != "failed", status
         else: raise TimeoutError("completion")
-        assert not call("service_call", "execute_arm_trajectory", [plan_id])["ok"]
+        replay = call("service_call", "execute_arm_trajectory", [plan_id])
+        assert not replay["ok"] and "no matching unconsumed prepared trajectory" in replay["error"], replay
         results.put(("ui", status))
     except BaseException:
         results.put(("error", traceback.format_exc()))

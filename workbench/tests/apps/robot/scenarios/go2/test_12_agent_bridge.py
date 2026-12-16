@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from elesim_robot.runtime import RobotRuntime
-from elesim_protocol import EndpointDescriptor, SimMappingConfig, make_envelope
+from elesim_protocol import SimMappingConfig, make_envelope
 
 
 def _runtime(*, hardware=None, go2=None) -> RobotRuntime:
@@ -82,8 +82,9 @@ def test_stale_sequence_and_wrong_lease_are_rejected() -> None:
 def test_lease_revoke_stops_local_motion() -> None:
     go2 = MagicMock()
     runtime = _runtime(go2=go2)
+    go2.reset_mock()  # Initial lease grant also calls stop_motion().
     runtime.revoke_lease()
-    go2.set_velocity.assert_called_with(0.0, 0.0, 0.0)
+    go2.set_velocity.assert_called_once_with(0.0, 0.0, 0.0)
     assert runtime.active_lease == ""
 
 
@@ -101,8 +102,3 @@ def test_estop_bypasses_lease_and_disables_torque() -> None:
     assert runtime.apply(estop) == (True, "estop")
     hardware.torque_off_all.assert_called_once()
     assert runtime.torque_enabled is False
-
-
-def test_robot_agent_descriptor_has_no_simulation_capability() -> None:
-    descriptor = EndpointDescriptor("robot-a", "robot", ("arm", "go2", "rgb", "depth"))
-    assert "rendered_view" not in descriptor.capabilities

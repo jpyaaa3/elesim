@@ -58,10 +58,10 @@ def _draw_header(panel):
     imgui.text_colored('ONLINE' if online else 'OFFLINE',
                        *((.12, .48, .25) if online else (.65, .30, .15)))
     imgui.same_line()
-    imgui.text('Torque '+('ON' if getattr(host, 'torque_enabled', False) else 'OFF'))
+    imgui.text('Arm Torque '+('ON' if getattr(host, 'torque_enabled', False) else 'OFF'))
     if imgui.get_content_region_available_width() > scaled(panel, 140):
         imgui.same_line()
-    if imgui.button('Torque OFF##workspace-torque-off'):
+    if imgui.button('Arm Torque OFF##workspace-torque-off'):
         panel.state.set_torque_lock_bypass(False)
         panel.service.torque_off()
     if getattr(host, 'safety_fault', ''):

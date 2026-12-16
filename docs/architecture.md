@@ -189,11 +189,17 @@ bridge는 다섯 번째 애플리케이션도 Router도 아니다. disconnect, m
 packet, replay, keepalive expiry는 GO2 stop을 유발하지만, Robot은 arm
 safe-hold·torque-off·hardware cleanup을 계속 수행한다.
 
+운영자의 Arm Torque 스위치는 팔 모터만 제어한다. Robot은 이 조작으로
+Go2에 StopMove를 보내지 않는다. Sim은 팔 토크 상태와 독립적으로 수동
+보행과 고정발 이동을 처리하며 Home 정책의 실측 팔 자세 검사는 유지한다.
+팔과 베이스를 함께 사용하는 자동 작업은 팔 토크 해제 시 작업을 취소한다.
+
 팔 fault는 팔 토크를 끄며, EleSim의 GO2 속도 명령이 진행 중이면 정지시킨다.
 GO2 속도 명령이 없는 상태에서 팔 fault만 발생하면 자세를 초기화할 수 있는
 `StopMove`를 보내지 않는다. 전체 비상정지는 두 장치에 계속 적용한다.
-GO2 자세 버튼은 `Stand (Lock)`(1004), `Lie Down`(1005),
-`Sit`(1009)을 따로 보낸다. 정지 상태에서는 자세 명령 앞에 `StopMove`를
+GO2 자세 버튼은 `Stand`(1004), `Lie`(1005), `Sit`(1009) 순서로 한 줄에 표시한다.
+선택한 대상이 `motion.go2.sit.v1`을 제공하지 않으면 `Sit`을 흐리게 표시하고
+클릭해도 명령을 보내지 않는다. 정지 상태에서는 자세 명령 앞에 `StopMove`를
 붙이지 않는다.
 
 ## 3. 프로세스와 의존성
@@ -242,11 +248,11 @@ role container는 `elesim-<install name>-<system_id>-pilot|sim|ui` alias를
 
 ### DDS control와 discovery
 
-각 participant는 고유 endpoint ID와 process마다 새 boot ID를 광고한다.
+각 EleSim peer는 고유 endpoint ID와 기동할 때마다 새 boot ID를 광고한다.
 `EndpointDescriptor`와 `EndpointHeartbeat`가 정확한 endpoint/boot 쌍을
 확정한 뒤에야 주소 지정 envelope을 처리한다. startup 동안 수신한 envelope은
-한 heartbeat timeout 동안 최대 512개만 보관하며, 정확한 source descriptor가
-나타나면 해제하고 아니면 버린다. 무제한 queue나 transient-local control QoS로
+한 heartbeat timeout 동안 최대 512개만 보관하며, 그 안에 발신자의 정확한
+endpoint/boot 쌍을 확인하지 못하면 버린다. 무제한 queue나 transient-local control QoS로
 이 경계를 대체하지 않는다.
 
 Pilot은 discovery interval마다 `select_target`을 반복하고 Sim/Robot의
@@ -302,8 +308,35 @@ TimeoutError를 보고하며, 종료를 재시도할 수 있다. 이는 프로�
 
 ## 5. Sim 내부 구조와 영상
 
-Sim은 하나의 deployable application, DDS participant, SROS2 enclave다. 다만
-physics/authority와 media worker를 내부적으로 분리한다.
+Sim은 하나의 배포 애플리케이션이자 하나의 EleSim peer다. 제어용 ROS 노드와
+손목 RGB-D 발행기는 각자의 `rclpy` 컨텍스트를 사용한다. 두 경로 모두 같은
+Sim 역할의 DDS 설정과 endpoint ID, boot ID를 사용하며, SROS2를 적용할 때도
+같은 Sim enclave를 쓴다. 내부 자식 프로세스는 `spawn`으로 시작한다.
+
+```text
+Sim 부모 프로세스
+  ├─ 물리 스레드       Genesis 물리 씬, 제어기, 액추에이터, 접촉 판정
+  ├─ sim-dds          PeerClient, motion lease, UI session, 명령 검증
+  │    └─ socketpair ↔ sim-ros-io 자식           DDS 제어·상태·시그널링
+  ├─ sim-camera-pose  촬영 자세 확정 → 스트림별 Genesis 렌더 자식
+  └─ 렌더 수신 스레드  ← 스트림별 공유 픽셀과 프레임 메타데이터
+       ├─ sim-rgbd-dispatch  → sim-rgbd-publisher 자식 → Pilot의 RGB-D 입력
+       └─ sim-video-dispatch → 로컬 FrameHub 및 미디어 자식 → UI의 WebRTC 영상
+```
+
+위 그림은 손목·관측 카메라를 모두 사용하는 기본 비동기 구성이다.
+`sim-dds`에서만 `SimDdsNode`를 호출한다. 자식의 `DdsPeerNode`가 ROS 대기,
+발견과 부팅 ID 대조, 메시지 직렬화 및 송수신을 담당한다. 부모는 수신한
+명령의 발신 역할과 권한, 순서를 검사한 뒤 로컬 제어 상태나 운영자 명령 큐를
+갱신한다. 물리 스레드는 이 로컬 상태를 읽고 측정 결과를 전달한다. 각 틱에서
+네트워크 응답이나 영상 발행 완료를 기다리지 않는다.
+
+제어 자식이 종료되거나 로컬 통신이 끊기면 `sim-dds`는 제어권과 UI 세션을
+회수하고 자식을 정리한 뒤 종료한다. 이때 진행 중인 시간 지정 팔 동작은
+취소되고 베이스 속도 명령은 0으로 돌아간다. 물리 루프는 다음 상태 발행 때
+통신 종료를 감지하고 카메라 작업자까지 정리한다. 일시정지 중에도 적용된다.
+제어 통신을 복구하려면 Sim을 새 boot ID로 기동하고 권한을 다시 받아야 한다.
+개별 DDS 발행 오류와의 구분은 [DDS 계약](dds_contracts.md)을 따른다.
 
 GO2의 발 접촉력은 직전 완료된 physics step에서 소유한 tensor로 보관한다.
 Genesis 1.4.5의 arm position setter는 발을 포함한 collider 접촉력도 지우므로,
@@ -313,26 +346,39 @@ Genesis 1.4.5의 arm position setter는 발을 포함한 collider 접촉력도 �
 reset은 표본을 폐기한다. 높이만으로 접촉을 가정하거나 touchdown timeout을
 늘리지 않는다.
 
-```text
-Physics/authority process                 visual-only Genesis process
-  ├─ physics, leases, session gate       ├─ camera scene + camera.render()
-  ├─ latest state snapshots ────────────►├─ latest-only shared RGB-D slots
-  └─ DDS receive/telemetry                └─ no collision/authority updates
-                                      │
-                                      ▼
-                                  media worker
-                                 aiortc / FFmpeg / ICE
-```
+### 촬영 시점과 프레임 전달
 
-기본 `camera_execution: async_process` 모드에서는 Genesis physics scene과
-카메라 scene을 서로 다른 프로세스에 둔다. physics 프로세스는 카메라 객체나
-`camera.render()`를 호출하지 않고, bounded `CameraStateSnapshot`만 latest-only
-queue에 넣는다. 카메라 프로세스는 그 snapshot을 자체 visual replica에 적용해
-렌더하고, 고정 크기 공유 메일박스에 최신 RGB-D 한 장만 쓴다. 따라서 느린 EGL
-첫 렌더, GPU 동기화, host frame 복사가 physics step·DDS receive loop를
-직접 block하지 않는다. 메일박스와 command/result queue에는 backlog가 없으며,
-오래된 snapshot/frame은 새 데이터로 덮어쓴다. `sync_legacy`는 비교 측정과
-장치 진단을 위한 명시적 fallback일 뿐이다.
+`camera_execution: async_process`에서는 활성 스트림마다 별도의 Genesis
+렌더 씬을 둔다. 물리 스레드는 촬영할 때 렌더 epoch, 물리 틱, 시뮬레이션
+시간, 촬영 시각과 표시 상태를 기록한다. 손목 카메라와 관측 카메라의 촬영
+시점이 겹치면 같은 자세 표본을 공유할 수 있다. 관측 카메라만 필요한 틱은
+표시용 자세를 쓸 수 있다.
+
+손목 카메라가 실측 자세를 요구하고 CUDA 그래프를 재사용할 수 있으면
+물리 스레드가 그 시점의 몸체·관절과 해당하는 경우 D100 물체 자세를 모은다.
+같은 CUDA 스트림에서 표본별 고정 호스트 메모리로 비동기 복사를 요청하고
+완료 이벤트를 기록한다. 부모의 `sim-camera-pose` 스레드가 이벤트를 기다린 뒤
+저장된 값으로만 렌더 자세와 팔 엔코더 값을 계산한다. 다음 틱의 씬을 다시
+읽지 않는다. 최초 바인딩, 엔티티나 버퍼 교체, 지원하지 않는 씬에서는 물리
+스레드가 직접 자세를 읽는다. 강제 촬영은 자세 확정과 렌더 요청 수락까지
+확인하며, 뒤늦게 완료된 이전 epoch의 자세나 같은 스트림의 강제 촬영 틱
+이하인 일반 요청은 렌더러에 넘기지 않는다.
+
+렌더 자식은 `CameraStateSnapshot`을 복제 씬에 적용한다. 스트림마다 명령 큐는
+2개, 준비·오류·씬 교체 결과 큐는 32개, 프레임 알림은 1개로 제한한다.
+연속 촬영은 최신 요청으로 합치며 씬 교체 명령은 별도로 확인한다. 공유
+메일박스에는 손목 RGB-D 또는 관측 컬러 한 장만 둔다. 부모 수신 스레드는
+이전 epoch의 알림과 이미 다른 sequence로 덮어쓴 픽셀을 버린다.
+
+자세 처리, RGB-D 발행, 영상 전달 스레드는 각각 스트림별로 처리 중인 항목
+외에 최신 대기 항목 하나만 보관한다. `sim-rgbd-dispatch`는 손목 컬러와
+깊이를 발행 전용 공유 버퍼에 한 번 복사한다. 크기는 가로 × 세로 × 5바이트다.
+파이프로는 메타데이터와 발행 결과만 전달한다. 자식이 같은 sequence의 발행
+결과를 돌려줘야 버퍼를 재사용한다. 발행 결과를 기다리는 동안 WebRTC 영상은
+독립적으로 전달된다. 명시적 진단 모드 `sync_legacy`에서는 물리 씬에 카메라를
+붙이고 부모 프로세스 안에서 RGB-D를 발행한다.
+
+### 복제 씬과 초기화
 
 Visual replica의 대상은 물리 씬과 같은 `world.target.shape`와 radius/height를
 사용한다. 구/원통 형상은 immutable `CameraRenderSpec`으로 두 render process에
@@ -346,12 +392,34 @@ Dynamic physics는 기본적으로 보이지 않는 작은 비볼록 고정 메�
 이후 처음 보는 OBJ에도 같은 커널을 재사용하게 한다. 메시별 geometry 처리와
 씬 재구성은 여전히 필요하며 다른 compiler 설정까지 예열하지는 않는다.
 `simulation.runtime.genesis_warm_nonconvex: false`로 이 준비를 끌 수 있다.
-Visual replica는 physics를 step하거나 IK/Jacobian을 계산하지 않는다. 물리 scene의 build와 manifest
-검증을 마친 뒤 visual replica를 시작하므로 두 종류의 Genesis cold build는 겹치지 않는다.
-Visual replica의 시작은 Go2 컨트롤러 초기화 및 JAX 예열과 겹치며, 두 카메라의 최초
+설치 시 GPU 비동기 카메라의 컴파일 캐시를 만들기 위해 임시 visual replica에서
+활성 카메라별로 한 번 렌더한다. 이 프레임은 전송하지 않으며 실행 중 준비 판정에는
+실제 카메라 워커가 만든 새 프레임을 사용한다.
+
+Visual replica는 physics를 step하거나 IK/Jacobian을 계산하지 않는다. 외부 scene manifest가
+없는 GPU 비동기 카메라는 에셋 준비 직후 스트림별로 프로세스를 spawn한다.
+각 워커는 Genesis 초기화와 로봇 모델 로딩, 카메라 등록을 물리 씬 준비와
+겹쳐 실행한다. 물리 씬 빌드가 끝났다는 신호를 받은 뒤에만 렌더 씬의
+`scene.build()`를 실행한다. 대기 중 취소하면 준비 중인 씬을 해제하고
+성공 메시지를 보내지 않는다. CPU 또는 manifest가 있는 경우에는 물리 씬과 revision
+검증 후에 프로세스를 시작한다. 두 종류의 Genesis cold build는 겹치지 않는다.
+
+같은 GPU 선행 경로에서 로컬 Go2 PyMPC가 JAX MPPI를 사용하면 로봇을 불러온 뒤
+물리 씬 빌드와 동시에 별도 스레드에서 최적화기 하나를 준비한다. 컨트롤러는
+생성 결과를 인수하고 실패도 전달받는다. 나머지 컨트롤러 초기화와 렌더 씬
+생성은 동시에 진행한다. 두 카메라의 최초
 요청은 각각을 기다리기 전에 제출한다. 등록된 Sim에는 설치판의 인스턴스별 쓰기 가능한
 캐시에 JAX 컴파일 결과를 보관한다. 기본 상한은 256 MiB이며 JAX가 실행 파일과 호환되는
-키를 판단한다. Convex MPC는 Pinocchio가
+키를 판단한다.
+
+MPPI는 모터 제약이 없거나, 모든 단계가 한 행을 공유하거나, 단계마다 다른
+제약을 갖는 경우에도 같은 길이의 float32 입력을 한 번 전송한다. 공유하는
+계수는 CPU에서 최종 전송 버퍼로 직접 복사한다. 토크 한계와 바이어스 계산은
+기존 정밀도를 유지하며, 반복 행을 채울 때 추가 산술 연산은 없다. 예측 길이
+12에서 입력은 6,972바이트다. 이전 해와 난수 키는 GPU에 둔다. 세 입력을
+모두 실행하고 결과를 동기화한 뒤 제어기에 인계한다.
+
+Convex MPC는 Pinocchio가
 kinematics를 소유한다. GO2 physics URDF는 arm mount, feedback, collision policy가 사용하는
 이름 있는 link를 보존하기 위해 fixed-link 병합을 끈다. Genesis 1.4.5의 URDF morph
 `requires_jac_and_IK` 옵션은 deprecated no-op이므로 전달하지 않으며, 이 옵션으로 Genesis
@@ -373,7 +441,12 @@ Sim의 heartbeat·lease·session authority는 살아 있어야 한다. 초기 sc
 
 DDS endpoint는 boot identity를 일찍 광고하지만, Sim scene과 media worker의
 bounded startup handshake가 끝나기 전에는 UI session을 grant하지 않는다.
+활성 스트림마다 첫 프레임의 렌더와 로컬 전달을 확인하며, 손목 카메라는
+RGB-D 발행 완료 응답까지 확인한다.
 따라서 UI의 초기 request는 잠시 거부될 수 있고, 새 descriptor 이후 재시도된다.
+Sim이 명시적으로 씬 빌드 중이라고 응답할 때 UI는 처음 60회까지 기본 설정에서
+최대 1초 간격으로 세션 요청을 재시도한다. 이후에는 기존 장기 대기 상한을 적용한다.
+세션 허가, 스트림별 WebRTC 재시도와 실제 프레임 확인은 독립적이다.
 
 Dynamic arrays와 async cameras를 사용하는 Sim은
 `simulation.scene-rebuild.v1` capability로 실행 중 scene bundle 교체를 광고한다.
@@ -707,6 +780,13 @@ bundle을 함께 선택하며, SDK/device가 없는 경우 다른 프로파일�
 `ELESIM_SIM_DEV_REBUILD=1`일 때만 개발 중 rebuild한다. Pilot은
 `data/models/arm/default.json`을 읽으며 runtime에 assembly를 만들지 않는다.
 
+모델 발행에는 선택적으로 `coacd-seed.json`을 포함할 수 있다. Genesis가
+생성한 신뢰된 `cvx/`의 분해 결과를 `elesim_model_builder.coacd_seed`로
+정점과 면 배열로 내보낸 뒤, `elesim-build-sim-bundle --coacd-seed`로
+기존 번들에 추가한다. 번들 매니페스트가 배열 파일의 해시를 고정한다.
+Sim은 생성 라이브러리 버전이 일치할 때 로컬 Genesis 캐시에 없는 항목만
+초기화한다. Genesis의 기존 메시·옵션 키와 정점 검사가 적용된다.
+
 Robot의 물리 카메라는 `camera.backend`로 선택한다. 신규 기본값은 `zed`이며,
 기존 설정에서 필드를 생략하면 `realsense`를 유지한다. ZED Mini는 ZED SDK의
 왼쪽 영상과 정렬된 mm depth, 출력 해상도에 맞춘 calibration을 읽는다.
@@ -824,6 +904,18 @@ liftoff 후보는 현재 몸통 자세와 URDF 관절 한계(0.04 rad 여유)로
 GPU의 착지/지지 끝 도달 검사는 현재 base 높이와 목표 높이 중 높은 쪽을
 사용하여 ready 자세에서 몸통이 상승할 여유를 남긴다. CPU의 기존 속도/높이
 예측은 유지한다. 발의 수직 이동 예측이나 swing 도중 착지점 재계획은 적용하지 않는다.
+
+JAX MPPI의 전후진과 회전 복합 명령에서는 교대 직전에 팔을 합산한 질량중심과
+속도를 몸통 전후축에 투영한다. 속도에 √(질량중심 높이/중력가속도)를 곱해
+구한 예상 지점에서 다음 지지발 중 진행 반대쪽 발까지 1 cm 여유를 요구한다.
+후진은 팔 하중 때문에 앞쪽에 현재 질량중심 기준 여유도 남긴다. 기존 하중
+판정과 함께 적용하며 여유가 부족하면 네 발 지지에서 다시 판정한다.
+후진 또는 전진 명령이 0.35 m/s를 넘어도 실측 전진속도가 그에 못 미치면
+착지 시점의 진행 반대쪽 지지 여유를 14 cm 목표로 최대 10 cm 보정한다.
+목표와 preview 모두 가동범위 투영 전 같은 보정을 적용하고, 실측 진행속도
+0.15~0.35 m/s 사이에서 도달성 계산에 명령 속도를 점차 반영한다.
+이 전후축 검사는 횡방향 균형이나 지지력 실현 가능성을 보장하지 않는다.
+
 JAX MPPI는 현재 지지발이 horizon 안에서 liftoff/재착지를 모두 거칠 때
 예상 착지 시점의 base 이동과 발 목표를 별도 preview로 사용한다. Liftoff
 전에는 실제 발 위치를, 그 뒤에는 예상 착지 목표를 사용한다. Swing 제어가
@@ -886,8 +978,14 @@ bias는 짧은 horizon 동안 고정하는 근사다. 이전 force history도 �
 swing은 발별 경과 시간으로 끝까지 수행하므로 다른 지지발을 기다린다는 이유로
 공중에 멈추지 않는다. Swing 높이는 양 끝 속도가 0인 quartic 궤적이다.
 초기 토크 ramp와 ready 자세 보조의 종료 시간도 gait clock과 분리된 실제
-simulation 경과 시간을 사용한다. GPU 정지는 명령 감속과 dwell 뒤 새 liftoff를
-먼저 동결하고 이미 진행 중인 swing·search를 끝낸다. 실제 네 발 접촉과 load,
+simulation 경과 시간을 사용한다. GPU 정지는 해제 직후 제동 목표 속도를 0으로
+두고 이미 진행 중인 swing·search를 끝낸다. 전후진과 회전을 함께 하다가 네 발
+접촉이 확인된 순간 해제하면 첫 120 ms 안에 마지막 대각선 교대를 한 번 허용할
+수 있다. 해제 첫 틱의 감속 명령 크기와 실측 진행속도가 모두 0.35 m/s를 넘고, 진행
+방향 쪽 두 발 중 하나가 예상 정지점에 못 미칠 때만 적용한다. 질량중심 속도와
+높이로 정지점을 추정하고, 몸통 속도로 예상한 정지 위치에 기본 발 배치를 놓는다.
+기존 자세·접촉·하중 조건이 충족돼야 발을 들며, 이륙 뒤에는 새 교대를 막는다.
+명령 감속과 dwell을 마치고 실제 네 발 접촉과 load,
 몸통 저속·작은 기울기를 확인한 뒤 stand 위치 제어로 복귀한다. 벽시계의
 nominal support phase는 이 실제 접촉 gate에 중복 적용하지 않는다. CPU의
 기존 nominal-window 규칙은 유지한다. 접촉 전환 변경은 소프트웨어 회귀 검증을
@@ -1082,6 +1180,55 @@ is still pending, the parent may collect another view within the same budget.
 This does not renew a target estimate or make it visible. Target recovery and
 fresh planning still precede any base move; final grasp reacquisition is unchanged.
 Fresh base planning retires the preceding floor request.
+
+Sim collects arm, camera and base measurements under one physics-step
+timestamp. The DDS mailbox replaces the whole packet after collection succeeds.
+The timed arm report and contact evidence are sampled at commit. Lease and
+command status remain live at flush. The wire schema and freshness gates are
+unchanged. During mobile SEE, an expired sample stops the command immediately.
+A pending motion requires fresh measurements, confirmed cancellation of its
+timed ID where applicable, stationary settling and a new path certificate.
+This recovery does not replay a loaded hug or bypass route, boot or epoch checks.
+
+Once the final observed cloud is frozen, D100 may evaluate placement on a
+private map copy and prepare straight Home edge proofs while reconstruction
+finishes. Neither worker has a motion grant. The scan must still succeed before
+handoff. Pilot checks observation identity, freshness, body drift, map revision,
+connector sweep and destination admission before using the placement. Timed
+Home checks the current measured start, body and world against its proof.
+The mobile RGB-D subscription is borrowed by LiveScan. Its original owner
+retains cleanup responsibility. One verified AdaPoinTr worker can survive a
+successful scan until the next incompatible model, failure or Pilot shutdown.
+Only read-only assets with unchanged file identity reuse a digest.
+
+A stationary grasp and a feet-planted correction use the ordinary transport
+clearance. A walking restart additionally reserves its measured coast envelope
+over the entire sweep including the starting stance. A rejected goal is scoped
+to its target, map and spatial neighbourhood. Each distinct brake event may
+request one new measurement within the bounded correction budget.
+
+For mobile D100, a checksummed capture table binds sampled XY regions to
+nominal interpolation weights. The maximum remaining distance to the nearest
+boundary selects the command after reserving target error and stationary
+drift. A covered start skips the walk. Direct approaches prefer a continuous
+interval of overlapping capture regions along the planned entry direction.
+The planner adds a forward heading for each reachable lateral offset. It ranks
+routes by the sum of lateral travel and the shortfall in covered distance
+relative to planted correction reach. Travel and turn cost break ties. During approach, Pilot projects the measured motion
+over the coast horizon. It can brake when the projected XY chord fits the
+table with tracking reserve. Disk bounds from the existing preparation and
+housing geometry constrain both the route score and braking preview.
+The geometry preview only requests a stop.
+Obstacle stops and path checks remain mandatory. After settling at Home,
+Pilot requires a new RGB-D observation and full measured admission to skip
+trim. Otherwise it resumes the checked parking path with a refreshed map.
+Preparation and housing use the incoming
+position, while closing uses the tested nominal geometry. The solver drift
+reference is the measured pre-execution position. The capture fan estimates
+physical tolerance between sampled rays. Only complete free-body sweeps
+with a successful center contribute. The manual reconstructed-hug command
+continues to solve the requested point exactly.
+
 If cached floor samples provide no admissible endpoint, bounded continuous view
 IK can propose a nearby endpoint using the same FK, collision and tracking model.
 It is planning only: live endpoint admission, a continuous direct path certificate
@@ -1173,7 +1320,16 @@ Sim-only defaults to prescribed arm positions (`ideal`). Each accepted reference
 reached at the end of its control tick. For a moving reference, each Genesis
 substep starts at the interpolated joint pose with the matching joint velocity.
 The solver bounds joint travel to that substep's interval. An unchanged
-reference holds equal joint limits and zero velocity. The physical robot
+reference holds equal joint limits and zero velocity. The Sim image patches the
+pinned Genesis 1.4.5 forward integrator with a prescribed mode for scalar joints.
+In a supported single-environment scene a repeated ideal arm and claw command
+selects this mode on those DOFs. The integrator projects their position and
+velocity before its normal link/geometry update. A new command releases the
+hold before moving, including the handoff to the grasp servo. Unpatched engines
+retain the post-step restoration. The PyMPC sampler takes foot origins and
+world velocities from its existing Genesis snapshot. Its force Jacobians,
+centroidal inertia and momentum share Pinocchio's CCRBA traversal; a corrected
+base twist uses the full foot Jacobian for velocity. The physical robot
 URDF, object dynamics, and contact evaluation remain active. Capture contacts
 before restoring the joints because Genesis clears contacts on a position write.
 For D100 playback, Pilot requests `start_hug`. Sim restores the original joint limits and seeds the position servo from individual measured joints on the first admitted physics tick. The final grasp remains servo-held. After replay stops, supported floor contact, separation from the robot and a stationary arm permit relocking the measured joint positions. Scene reset restores the configured mode. Explicit `position` selects the dynamic servo. Robot mirroring applies measured q. The model builder publishes physical URDF
@@ -1241,3 +1397,9 @@ floor support inside the map window and preserves source-fenced RGB-D obstacles.
 Measured-floor mode can request a floor observation for missing coverage.
 
 Sim Home 평지 수동 실행기는 연구 산출물에서 이식한 전후진·횡보·피봇·대각 보행 및 고정발 변위 정책을 소유한다. Pilot은 UI의 고정발 요청을 영속도가 붙은 방향 요청으로 전달한다. Sim이 실측 자세와 접촉으로 진입·제동·Stand 인계를 판단한다.
+
+Home 수동 보행에서 전후진 속도를 ±0.8 m/s로 유지하며 회전 입력(±0.8 rad/s)을 더하거나 뺄 때 Sim은 JAX MPPI와 CTS 사이에서 보행 중 제어권을 넘길 수 있다. 원래 속도 명령은 외부 보행 중 MPPI에 보내는 영속도와 분리한다. 팔이 Home에 있고 유효한 수동 요청이 있으며 위치 기반 제동 요청이 없을 때만 허용한다.
+
+- MPPI에서 CTS로 전환할 때는 직전 물리 스텝에서 저장한 접지력으로 대각 지지를 확인하고 관측 이력 5개를 채운다. 60틱 내에 인계하지 못하면 현재 제어를 유지한다.
+- CTS에서 MPPI로 전환할 때는 최근 4틱의 접지력으로 보행 위상을 맞춘다. 선택한 대각선이 전체 하중의 70%를 초과해 받아야 하며 전진 회전에서는 바깥쪽 앞발을 포함한다. 28틱 동안 적합한 지지가 없으면 기존 제동으로 넘어간다.
+- 인계 시 새 제어기만 다리 명령을 쓴다. 직전 토크에서 시작해 4틱 동안 두 출력을 섞고 5틱째부터 새 출력만 쓴다. 정지와 방향 반전은 기존 제동 절차를 따른다.

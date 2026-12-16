@@ -19,32 +19,33 @@ class BrokenCamera:
         pass
 
 
-class UnusedPublisher:
-    def close(self) -> None:
-        pass
-
-
-class RecordingPublisher(UnusedPublisher):
-    def __init__(self, **kwargs) -> None:
-        self.kwargs = kwargs
+def _run_until_error(worker, reason):
+    worker.start()
+    try:
+        deadline = time.monotonic() + 1.0
+        while worker.status()["running"] and time.monotonic() < deadline:
+            time.sleep(0.001)
+        status = worker.status()
+        assert status["running"] is False, f"expected {reason!r}, got {status}"
+        assert status["healthy"] is False
+        assert reason in status["error"], status
+        return status
+    finally:
+        worker.stop()
 
 
 class PublishedFrames:
-    def __init__(self, topic: str, store: dict[str, list[object]]) -> None:
+    def __init__(self, topic: str, store: dict[str, list[object]], closed: list[str]) -> None:
         self.topic = topic
         self.store = store
+        self.closed = closed
+
+    def close(self):
+        self.closed.append(self.topic)
 
     def publish(self, frame: object) -> bool:
         self.store.setdefault(self.topic, []).append(frame)
         return True
-
-
-class OneFrameCamera:
-    def start(self) -> None:
-        raise RuntimeError("done after publisher construction")
-
-    def stop(self) -> None:
-        pass
 
 
 def test_absent_realsense_does_not_enter_sdk_pipeline_or_create_dds_publisher(monkeypatch):
@@ -61,15 +62,7 @@ def test_absent_realsense_does_not_enter_sdk_pipeline_or_create_dds_publisher(mo
         camera_factory=realsense.RealSenseCamera,
         publisher_factory=unexpected_pipeline,
     )
-    worker.start()
-    deadline = time.monotonic() + 1.0
-    while worker.status()["running"] and time.monotonic() < deadline:
-        time.sleep(0.001)
-    worker.stop()
-    status = worker.status()
-    assert status["running"] is False
-    assert status["healthy"] is False
-    assert "No RealSense device connected" in status["error"]
+    _run_until_error(worker, "No RealSense device connected")
 
 
 def test_present_realsense_uses_the_enumerated_device_context(monkeypatch):
@@ -90,36 +83,13 @@ def test_present_realsense_uses_the_enumerated_device_context(monkeypatch):
     assert camera._pipeline is pipeline
 
 
-def test_camera_thread_surfaces_background_start_failure() -> None:
-    worker = CameraPublisherThread(
-        "/elesim/test/rgbd/frame",
-        endpoint_id="robot-a",
-        boot_id="boot-a",
-        dds_settings=DdsRuntimeSettings(),
-        width=640,
-        height=480,
-        fps=30,
-        camera_factory=lambda **_kwargs: BrokenCamera(),
-        publisher_factory=lambda *_args, **_kwargs: UnusedPublisher(),
-    )
-    worker.start()
-    deadline = time.monotonic() + 1.0
-    while worker.status()["running"] and time.monotonic() < deadline:
-        time.sleep(0.001)
+def test_camera_start_failure_reports_error_and_closes_identified_dds_publisher() -> None:
+    captured = {}
+    closed = []
 
-    status = worker.status()
-    worker.stop()
-
-    assert status["healthy"] is False
-    assert "camera unplugged" in status["error"]
-
-
-def test_camera_worker_forwards_dds_identity_to_the_publisher() -> None:
-    captured: dict[str, object] = {}
-
-    def publisher_factory(_endpoint: str, **kwargs):
+    def publisher_factory(topic, **kwargs):
         captured.update(kwargs)
-        return RecordingPublisher(**kwargs)
+        return SimpleNamespace(close=lambda: closed.append(topic))
 
     worker = CameraPublisherThread(
         "/elesim/test/rgbd/frame",
@@ -129,15 +99,11 @@ def test_camera_worker_forwards_dds_identity_to_the_publisher() -> None:
         width=640,
         height=480,
         fps=30,
-        camera_factory=lambda **_kwargs: OneFrameCamera(),
+        camera_factory=lambda **_kwargs: BrokenCamera(),
         publisher_factory=publisher_factory,
     )
-    worker.start()
-    deadline = time.monotonic() + 1.0
-    while worker.status()["running"] and time.monotonic() < deadline:
-        time.sleep(0.001)
-    worker.stop()
-
+    _run_until_error(worker, "camera unplugged")
+    assert closed == ["/elesim/test/rgbd/frame"]
     assert captured["endpoint_id"] == "robot-a"
     assert captured["boot_id"] == "boot-a"
     assert captured["settings"] == DdsRuntimeSettings(domain_id=17)
@@ -146,6 +112,7 @@ def test_camera_worker_forwards_dds_identity_to_the_publisher() -> None:
 
 def test_encoded_stereo_worker_publishes_rotated_left_rgbd_and_right_color() -> None:
     published: dict[str, list[object]] = {}
+    closed = []
 
     class StereoCamera:
         def __init__(self) -> None:
@@ -195,16 +162,14 @@ def test_encoded_stereo_worker_publishes_rotated_left_rgbd_and_right_color() -> 
         wire_format="encoded-rgbd-v1",
         color_codec="raw",
         camera_factory=lambda **_kwargs: StereoCamera(),
-        publisher_factory=lambda topic, **_kwargs: PublishedFrames(topic, published),
+        publisher_factory=lambda topic, **_kwargs: PublishedFrames(topic, published, closed),
     )
-    worker.start()
-    deadline = time.monotonic() + 1.0
-    while worker.status()["running"] and time.monotonic() < deadline:
-        time.sleep(0.001)
-    worker.stop()
-
-    left = published["/elesim/robot/rgbd/frame"][0]
-    right = published["/elesim/robot/rgbd/right"][0]
+    status = _run_until_error(worker, "test capture complete")
+    assert status["error"] == repr(RuntimeError("test capture complete")), status
+    assert status["frames_published"] == 1
+    assert sorted(closed) == ["/elesim/robot/rgbd/frame", "/elesim/robot/rgbd/right"]
+    left, = published["/elesim/robot/rgbd/frame"]
+    right, = published["/elesim/robot/rgbd/right"]
     np.testing.assert_array_equal(
         decode_image_payload(
             left.color_payload, "raw", width=2, height=2, encoding="bgr8"

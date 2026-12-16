@@ -1,10 +1,10 @@
 """Operator intent gates, lifecycle correlation and truthful reconstruction UX."""
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
 
 from elesim_protocol import MockObjectStatePayload, SimulationStatusPayload
-from elesim_ui.visual_servoing import ServoingController
 from workbench.tools.ui_preview import preview_panel
 
 
@@ -24,8 +24,7 @@ def ready():
         requested_sim_id='sim-preview', pending_commands=0, last_result=None, last_error='',
         status=SimulationStatusPayload(2, False, 1., False, 0., mock_object=MockObjectStatePayload(
             available_assets=('jar', 'demo_box'), state='spawned', asset_id='jar', revision=1)))
-    controller = ServoingController(panel)
-    return controller, panel, cache, session
+    return panel.servoing, panel, cache, session
 
 
 def names(cache):
@@ -39,7 +38,7 @@ def complete(cache, *, ok=True, value=None):
 
 def test_constructing_and_reading_workspace_never_sends_intents(ready):
     controller, panel, cache, _ = ready
-    cache.requests.clear()
+    assert cache.requests == []
     for _ in range(5):
         controller.refresh()
         controller.view()
@@ -66,8 +65,11 @@ def test_bad_scan_drafts_never_leave_ui(ready, target, views):
     assert not cache.requests
 
 
-@pytest.mark.parametrize('failure', ['offline', 'robot', 'busy', 'pilot_blocked'])
-def test_scan_uses_live_route_and_authoritative_pilot_preflight(ready, failure):
+@pytest.mark.parametrize('failure,expected', [
+    ('offline', 'fresh Pilot snapshot'), ('robot', 'Sim endpoints only'),
+    ('busy', 'Stop the active workflow'), ('pilot_blocked', 'open claws first'),
+])
+def test_scan_uses_live_route_and_authoritative_pilot_preflight(ready, failure, expected):
     c, _, cache, _ = ready
     if failure == 'offline':
         cache.status.pilot_online = False
@@ -77,7 +79,7 @@ def test_scan_uses_live_route_and_authoritative_pilot_preflight(ready, failure):
         cache.values['gaze_running'] = True
     else:
         cache.services['object_scan'].update(can_start=False, blocked_reason='open claws first')
-    assert c.reason('scan')
+    assert expected in c.reason('scan')
     assert not c.perform('scan')
     assert not cache.requests
 
@@ -90,7 +92,7 @@ def test_cancel_survives_offline_preflight_and_pending_start(ready):
     assert names(cache) == ['start_object_scan', 'cancel_object_scan']
 
 
-@pytest.mark.parametrize('change', ['boot', 'route', 'epoch', 'revision', 'ui_session'])
+@pytest.mark.parametrize('change', ['boot', 'route', 'epoch', 'revision', 'ui_session', 'sim_boot', 'digest'])
 def test_late_hug_solution_is_ignored_after_context_changes(ready, change):
     c, _, cache, session = ready
     assert c.perform('compute_hug')
@@ -100,12 +102,15 @@ def test_late_hug_solution_is_ignored_after_context_changes(ready, change):
     elif change == 'route':
         cache.services['active_endpoint'] = 'robot-other'
     elif change == 'epoch':
-        session.snapshot.status = SimulationStatusPayload(3, False, 1., False, 0.)
+        session.snapshot.status = replace(session.snapshot.status, epoch=3)
+    elif change == 'sim_boot':
+        session.active_sim_boot_id = 'boot-b'
     elif change == 'ui_session':
         session.snapshot.session_id = 'session-b'
     else:
-        session.snapshot.status = SimulationStatusPayload(2,False,1.,False,0.,
-            mock_object=MockObjectStatePayload(state='spawned', asset_id='jar', revision=2))
+        status = session.snapshot.status
+        update = dict(revision=2) if change == 'revision' else dict(sha256='b' * 64)
+        session.snapshot.status = replace(status, mock_object=replace(status.mock_object, **update))
     callback({'solution_id':'stale'})
     assert not c.solution
     assert c.reason('execute_hug')
@@ -113,13 +118,14 @@ def test_late_hug_solution_is_ignored_after_context_changes(ready, change):
     assert names(cache) == ['compute_mock_hug']
 
 
-def test_mock_scene_commands_and_hug_motion_keep_separate_authorities(ready):
+@pytest.mark.parametrize('asset', ['jar', 'demo_box'])
+def test_mock_scene_commands_and_hug_motion_keep_separate_authorities(ready, asset):
     c, _, cache, session = ready
     scene_commands = []
     session.send_command = lambda name, args=None: scene_commands.append((name,args)) or 'scene-1'
-    c.asset_id = 'jar'
+    c.asset_id = asset
     assert c.perform('spawn')
-    assert scene_commands == [('spawn_mock_object', dict(asset_id='jar',
+    assert scene_commands == [('spawn_mock_object', dict(asset_id=asset,
         position=[.5,0.,.4],euler_deg=[0.,0.,0.]))]
     assert not cache.requests
     session.snapshot.last_result = NS(request_id='scene-1', ok=True, reason='spawned')
@@ -146,7 +152,7 @@ def test_apply_uses_published_revision_and_only_its_matching_ack(ready):
         sim_boot_id='boot-a',scene_revision='sha-a',scene_reference='scan-a/scene.json')
     cache.services['object_scan'] = scan
     calls = []
-    session.load_scan_result = lambda status: calls.append(status) or 'apply-1'
+    session.load_scan_result = lambda status: calls.append(status.copy()) or f'apply-{len(calls)}'
     assert c.perform('apply')
     assert calls == [scan]
     session.snapshot.last_result = NS(request_id='other',ok=True,reason='unrelated ACK')
@@ -156,7 +162,10 @@ def test_apply_uses_published_revision_and_only_its_matching_ack(ready):
     c.refresh()
     assert c.scene_outcome == 'failed' and 'revision mismatch' in c.error
     assert c.perform('apply')
-    session.snapshot.last_result = NS(request_id='apply-1',ok=True,reason='scene rebuilt')
+    session.snapshot.last_result = NS(request_id='apply-1',ok=True,reason='late success')
+    c.refresh()
+    assert c.pending == 'apply' and c.scene_outcome == 'pending'
+    session.snapshot.last_result = NS(request_id='apply-2',ok=True,reason='scene rebuilt')
     c.refresh()
     assert c.scene_outcome == 'applied'
     assert not c.perform('apply')  # No repeated expensive rebuild for the same result.
@@ -411,6 +420,7 @@ def test_mobile_task_start_is_explicit_and_plan_does_not_execute(ready):
     complete(cache,value={'plan_id':'mobile-a','phase':'ready'})
     assert c.perform('start_mobile')
     assert names(cache)==['plan_mobile_manipulation','start_mobile_manipulation']
+    assert cache.requests[-1][0][2:] == ('mobile-a',)
     assert not c.mobile_plan
 
 

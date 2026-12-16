@@ -57,12 +57,12 @@ def main():
             mover.control_4dof(*command['q'], linear_velocity_m_s=command.get('linear_velocity_m_s', 0.))
             scene.step()
         else:
-            raise AssertionError('Home transport timed out')
+            raise AssertionError(f'Home transport timed out: {assisted=}, {feedback=}, {command=}')
         times.append(feedback['sim_time'])
         assert np.all(abs(feedback['q']-goal) < [.001, .015, .015, .015])
         print(json.dumps(dict(assisted=assisted, sim_s=times[-1], wall_s=perf_counter()-began,
                               peak_tracking=peak.tolist(), final_q=feedback['q'].tolist())), flush=True)
-    assert times[1] < times[0]
+    assert times[1] < times[0], f"expected faster assisted Home, unassisted={times[0]}s assisted={times[1]}s"
 
 
 if __name__ == '__main__':

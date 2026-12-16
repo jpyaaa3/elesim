@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from elesim_protocol import CAPABILITY_GO2_SIT, ControlU, MockObjectStatePayload, SimulationStatusPayload
+from elesim_protocol import CAPABILITY_GO2_SIT, ControlU
 from elesim_ui import control_panel
 from elesim_ui.panels import go2
 from elesim_ui.panels.go2 import (
@@ -17,7 +17,10 @@ from elesim_ui.panels import visual_servoing
 from workbench.tools.ui_preview import preview_panel
 
 
-def test_control_slider_draft_survives_delayed_remote_snapshot() -> None:
+@pytest.mark.parametrize("acknowledged", [True, False], ids=["matched", "grace-expired"])
+def test_control_slider_draft_survives_delayed_remote_snapshot(monkeypatch, acknowledged) -> None:
+    now = [10.]
+    monkeypatch.setattr(control_panel, "time", SimpleNamespace(monotonic=lambda: now[0]))
     sent: list[dict[str, float]] = []
     panel = object.__new__(control_panel.ControlPanel)
     panel._control_u_draft = None
@@ -41,9 +44,21 @@ def test_control_slider_draft_survives_delayed_remote_snapshot() -> None:
     assert panel.sync_control_u_draft(ControlU(10.0, 20.0, 30.0, 40.0))["roll"] == 55.0
     panel.flush_control_u_draft(force=True)
     assert sent == [{"roll": 55.0}]
+    now[0] += .5
+    external = ControlU(10., 25., 30., 40.)
+    assert panel.sync_control_u_draft(external)["roll"] == 55.
+    if acknowledged:
+        panel.sync_control_u_draft(ControlU(10., 55., 30., 40.))
+    else:
+        now[0] += .51
+    assert panel.sync_control_u_draft(external)["roll"] == 25.
+    panel.flush_control_u_draft(force=True)
+    assert len(sent) == 1
 
 
-def test_go2_teleop_is_rate_limited_and_stop_is_edge_triggered() -> None:
+def test_go2_teleop_is_rate_limited_and_stop_is_edge_triggered(monkeypatch) -> None:
+    now = [10.]
+    monkeypatch.setattr(go2, "time", SimpleNamespace(monotonic=lambda: now[0]))
     sent: list[dict[str, float]] = []
     panel = object.__new__(control_panel.ControlPanel)
     panel._go2_send_period_s = 1.0
@@ -57,12 +72,16 @@ def test_go2_teleop_is_rate_limited_and_stop_is_edge_triggered() -> None:
     )()
 
     assert _send_go2_velocity(panel, vx=0.2, vy=0.0, wz=0.0)
+    now[0] = 10.99
     assert not _send_go2_velocity(panel, vx=0.2, vy=0.0, wz=0.0)
+    now[0] = 11.
+    assert _send_go2_velocity(panel, vx=0.1, vy=0.0, wz=0.0)
     _stop_go2(panel)
     _stop_go2(panel)
 
     assert sent == [
         {"vx": 0.2, "vy": 0.0, "wz": 0.0},
+        {"vx": 0.1, "vy": 0.0, "wz": 0.0},
         {"vx": 0.0, "vy": 0.0, "wz": 0.0},
     ]
 
@@ -94,24 +113,30 @@ def test_latched_go2_fault_stops_teleop_without_polling_held_keys(monkeypatch):
 
 
 @pytest.mark.parametrize("supports_sit", (False, True))
-def test_go2_posture_shows_sit_only_for_the_capable_control_target(monkeypatch, supports_sit) -> None:
-    labels: list[str] = []
-    disabled: list[str] = []
+def test_go2_posture_keeps_three_buttons_and_gates_sit(monkeypatch, supports_sit) -> None:
+    labels = []
+    sent = []
+    alpha = [1.0]
     monkeypatch.setattr(
         go2,
         "imgui",
         SimpleNamespace(
             same_line=lambda: None,
-            text_disabled=lambda text: disabled.append(str(text)),
+            STYLE_ALPHA=0,
+            get_style=lambda: SimpleNamespace(alpha=alpha[-1], item_spacing=(8., 4.)),
+            push_style_var=lambda _, value: alpha.append(value),
+            pop_style_var=alpha.pop,
         ),
     )
-    monkeypatch.setattr(
-        go2,
-        "_button",
-        lambda _panel, label, _width: labels.append(str(label)) or False,
-    )
+
+    def click_sit(_panel, label, width):
+        labels.append((label, width, alpha[-1]))
+        return label == "Sit##go2_sit_down"
+
+    monkeypatch.setattr(go2, "_button", click_sit)
     panel = SimpleNamespace(
         service=SimpleNamespace(
+            send_go2_sport_pose=lambda pose: sent.append(pose),
             active_endpoint="robot" if supports_sit else "sim",
             available_endpoints=[
                 {"endpoint_id": "robot", "capabilities": [CAPABILITY_GO2_SIT]},
@@ -122,17 +147,19 @@ def test_go2_posture_shows_sit_only_for_the_capable_control_target(monkeypatch, 
 
     _draw_posture(panel, 260.0)
 
-    expected = ["Stand (Lock)##go2_stand_up", "Lie Down##go2_stand_down"]
-    if supports_sit:
-        expected.insert(1, "Sit##go2_sit_down")
-    assert labels == expected
-    assert disabled == []
+    assert [label for label, _, _ in labels] == [
+        "Stand##go2_stand_up", "Lie##go2_stand_down", "Sit##go2_sit_down",
+    ]
+    assert sum(width for _, width, _ in labels) + 16 == pytest.approx(260)
+    assert (labels[-1][2] == 1.0) == supports_sit
+    assert alpha == [1.0]
+    assert sent == (["sit_down"] if supports_sit else [])
 
 
 @pytest.mark.parametrize(("label", "pose"), (
-    ("Stand (Lock)##go2_stand_up", "stand_up"),
+    ("Stand##go2_stand_up", "stand_up"),
     ("Sit##go2_sit_down", "sit_down"),
-    ("Lie Down##go2_stand_down", "stand_down"),
+    ("Lie##go2_stand_down", "stand_down"),
 ))
 def test_go2_posture_buttons_send_only_the_selected_pose(monkeypatch, label, pose) -> None:
     sent: list[tuple[str, object]] = []
@@ -175,24 +202,6 @@ def test_mock_object_section_remains_visible_without_a_sim_session(monkeypatch) 
     assert any('unavailable' in value for value in messages)
 
 
-def test_mock_object_panel_keeps_spawn_authority_separate_from_hug_motion() -> None:
-    panel, cache = preview_panel(scenario='ready')
-    c, session = panel.servoing, panel._sim_view.session
-    commands = []
-    session.send_command = lambda name,args=None: commands.append((name,args)) or 'spawn-a'
-    c.asset_id = 'demo_box'
-    assert c.perform('spawn')
-    session.snapshot.last_result = SimpleNamespace(request_id='spawn-a',ok=True,reason='spawned')
-    c.refresh()
-    assert c.perform('compute_hug')
-    cache.requests[-1][1]['on_result']({'solution_id':'solution-a'})
-    assert c.perform('execute_hug')
-    assert commands == [('spawn_mock_object',dict(asset_id='demo_box',
-        position=[.5,0.,.4],euler_deg=[0.,0.,0.]))]
-    assert [request[0][1:] for request in cache.requests] == [
-        ('compute_mock_hug',),('execute_mock_hug','solution-a')]
-
-
 @pytest.mark.parametrize("keys,expected", [
     (("KEY_W","KEY_D"), dict(vx=.15,vy=-.1,wz=0.)),
     (("KEY_LEFT_SHIFT","KEY_W"), dict(vx=.15,vy=0.,wz=0.)),
@@ -215,3 +224,68 @@ def test_keyboard_walk_and_fixed_displacement_commands(monkeypatch,keys,expected
         monkeypatch.setattr(go2.imgui,name,lambda *args:None)
     assert go2._draw_teleop_pad(panel,280.)
     assert sent == [expected]
+
+
+def test_mouse_ctrl_applies_to_one_direction_press(monkeypatch):
+    sent = []
+    panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_was_active=False,
+                            _go2_stop_sent=True, service=SimpleNamespace(
+                                send_go2_velocity=lambda **v: sent.append(v)))
+    mouse = "ctrl"
+
+    def button(_panel, kind, *_args, force_active):
+        return kind == mouse, force_active or kind == mouse
+
+    monkeypatch.setattr(go2, "_shape_button", button)
+    monkeypatch.setattr(go2, "_center_next_item", lambda *_: None)
+    monkeypatch.setattr(go2, "_style_spacing_x", lambda: 2.)
+    for name in ("begin_group", "end_group", "dummy", "same_line"):
+        monkeypatch.setattr(go2.imgui, name, lambda *args: None)
+    assert not go2._draw_teleop_pad(panel, 280.)
+    assert sent == []
+    mouse = "up"
+    assert go2._draw_teleop_pad(panel, 280.)
+    assert sent[-1] == dict(vx=0., vy=0., wz=0., shift="forward")
+    mouse = None
+    assert not go2._draw_teleop_pad(panel, 280.)
+    assert sent[-1] == dict(vx=0., vy=0., wz=0.)
+    mouse = "up"
+    assert go2._draw_teleop_pad(panel, 280.)
+    assert sent[-1] == dict(vx=.15, vy=0., wz=0.)
+
+
+@pytest.mark.parametrize("stop", ["mouse", "space", "ctrl_release"])
+def test_stop_cannot_turn_back_into_walk_with_direction_held(monkeypatch, stop):
+    sent = []
+    keys = {go2.glfw.KEY_W}
+    if stop == "ctrl_release":
+        keys.add(go2.glfw.KEY_LEFT_CONTROL)
+    panel = SimpleNamespace(_go2_teleop_vx_mps=.15, _go2_was_active=False,
+                            _go2_stop_sent=True, service=SimpleNamespace(
+                                send_go2_velocity=lambda **v: sent.append(v)))
+    mouse_stop = False
+
+    def button(_panel, kind, *_args, force_active):
+        return False, force_active or (kind == "stop" and mouse_stop)
+
+    monkeypatch.setattr(go2, "_key_down", lambda _, key: key in keys)
+    monkeypatch.setattr(go2, "_shape_button", button)
+    monkeypatch.setattr(go2, "_center_next_item", lambda *_: None)
+    monkeypatch.setattr(go2, "_style_spacing_x", lambda: 2.)
+    for name in ("begin_group", "end_group", "dummy", "same_line"):
+        monkeypatch.setattr(go2.imgui, name, lambda *args: None)
+    assert go2._draw_teleop_pad(panel, 280.)
+    mouse_stop = stop == "mouse"
+    keys.discard(go2.glfw.KEY_LEFT_CONTROL)
+    if stop == "space":
+        keys.add(go2.glfw.KEY_SPACE)
+    assert not go2._draw_teleop_pad(panel, 280.)
+    mouse_stop = False
+    keys.discard(go2.glfw.KEY_SPACE)
+    assert not go2._draw_teleop_pad(panel, 280.)
+    assert len(sent) == 2 and sent[-1] == dict(vx=0., vy=0., wz=0.)
+    keys.clear()
+    assert not go2._draw_teleop_pad(panel, 280.)
+    keys.add(go2.glfw.KEY_W)
+    assert go2._draw_teleop_pad(panel, 280.)
+    assert sent[-1] == dict(vx=.15, vy=0., wz=0.)

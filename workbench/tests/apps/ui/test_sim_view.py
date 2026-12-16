@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from types import SimpleNamespace
+
+import pytest
 
 import elesim_ui.sim_view as sim_view
 
@@ -39,48 +42,20 @@ def test_camera_drag_uses_scene_grab_direction() -> None:
     )
 
 
-def test_middle_drag_pans_observer_without_orbiting(monkeypatch) -> None:
+@pytest.mark.parametrize("drag, command", [(2, "pan"), (0, "orbit")])
+def test_observer_drag_sends_only_the_selected_command(monkeypatch, drag, command) -> None:
     sent = []
     view = sim_view.SimView.__new__(sim_view.SimView)
     view.session = SimpleNamespace(
-        send_command=lambda command, arguments: sent.append((command, arguments))
+        send_command=lambda name, arguments: sent.append((name, arguments))
     )
-    monkeypatch.setattr(
-        sim_view.imgui,
-        "get_io",
-        lambda: SimpleNamespace(mouse_delta=(20.0, -10.0), mouse_wheel=0.0),
-    )
-    monkeypatch.setattr(
-        sim_view.imgui,
-        "is_mouse_dragging",
-        lambda button: button == 2,
-    )
+    io = SimpleNamespace(mouse_delta=(20., -10.), mouse_wheel=0.)
+    monkeypatch.setattr(sim_view.imgui, "get_io", lambda: io)
+    monkeypatch.setattr(sim_view.imgui, "is_mouse_dragging", lambda button: button == drag)
 
-    view._handle_observer_input(width=200.0, height=100.0)
+    view._handle_observer_input(width=200., height=100.)
 
-    assert sent == [("pan", {"dx": -0.1, "dy": 0.1})]
-
-
-def test_left_drag_rotates_observer_without_roll_command(monkeypatch) -> None:
-    sent = []
-    view = sim_view.SimView.__new__(sim_view.SimView)
-    view.session = SimpleNamespace(
-        send_command=lambda command, arguments: sent.append((command, arguments))
-    )
-    monkeypatch.setattr(
-        sim_view.imgui,
-        "get_io",
-        lambda: SimpleNamespace(mouse_delta=(20.0, -10.0), mouse_wheel=0.0),
-    )
-    monkeypatch.setattr(
-        sim_view.imgui,
-        "is_mouse_dragging",
-        lambda button: button == 0,
-    )
-
-    view._handle_observer_input(width=200.0, height=100.0)
-
-    assert sent == [("orbit", {"dx": -0.1, "dy": 0.1})]
+    assert sent == [(command, {"dx": -.1, "dy": .1})]
 
 
 def test_hand_eye_operator_view_compensates_the_rolled_mount() -> None:
@@ -91,8 +66,9 @@ def test_hand_eye_operator_view_compensates_the_rolled_mount() -> None:
 
 
 def test_genesis_wheel_zoom_uses_the_pinned_ninety_percent_ratio() -> None:
-    assert _genesis_scroll_zoom_delta(1.0) < 0.0
-    assert _genesis_scroll_zoom_delta(-1.0) > 0.0
+    # ObserverCamera scales the radius by exp(1.5 * delta).
+    assert math.exp(1.5 * _genesis_scroll_zoom_delta(1.)) == pytest.approx(.9)
+    assert math.exp(1.5 * _genesis_scroll_zoom_delta(-1.)) == pytest.approx(1/.9)
     assert _genesis_scroll_zoom_delta(0.0) == 0.0
 
 

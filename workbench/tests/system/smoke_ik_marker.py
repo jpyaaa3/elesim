@@ -31,7 +31,8 @@ def main():
         def capture(camera, name):
             rgb, _, _, _ = camera.render(rgb=True, depth=False, force_render=True)
             rgb = np.asarray(rgb)
-            cv2.imwrite(str(args.output_dir/name), rgb[:, :, ::-1])
+            if not cv2.imwrite(str(args.output_dir/name), rgb[:, :, ::-1]):
+                raise OSError(f"could not write probe frame {args.output_dir/name}")
             green = ((rgb[:, :, 1] > 100) & (rgb[:, :, 1] > rgb[:, :, 0]*1.5)
                      & (rgb[:, :, 1] > rgb[:, :, 2]*1.5))
             return int(green.sum())

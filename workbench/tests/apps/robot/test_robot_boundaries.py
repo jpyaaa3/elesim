@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+from importlib.util import resolve_name
 from pathlib import Path
 
 
@@ -8,38 +9,34 @@ REPO_ROOT = next(parent for parent in Path(__file__).resolve().parents if (paren
 ROBOT_ROOT = REPO_ROOT / "payload" / "runtime" / "native" / "robot" / "app" / "elesim_robot"
 
 
-def test_robot_has_no_monolith_or_sibling_imports() -> None:
-    root = ROBOT_ROOT
-    forbidden = ("engine", "apps", "builders", "elesim_pilot", "elesim_sim", "elesim_ui")
-    violations: list[str] = []
-    for path in root.rglob("*.py"):
+def _imports():
+    for path in sorted(ROBOT_ROOT.rglob("*.py")):
+        package = ".".join(path.parent.relative_to(ROBOT_ROOT.parent).parts)
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
-            names: list[str] = []
             if isinstance(node, ast.Import):
-                names = [item.name for item in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                names = [node.module]
-            for name in names:
-                if name in forbidden or name.startswith(tuple(item + "." for item in forbidden)):
-                    violations.append(f"{path.relative_to(root)}:{node.lineno}: {name}")
+                for item in node.names:
+                    yield path.relative_to(ROBOT_ROOT), node.lineno, item.name
+            elif isinstance(node, ast.ImportFrom):
+                module = resolve_name("." * node.level + (node.module or ""), package)
+                for item in node.names:
+                    yield path.relative_to(ROBOT_ROOT), node.lineno, f"{module}.{item.name}"
+
+
+def test_robot_has_no_monolith_or_sibling_imports() -> None:
+    forbidden = {"engine", "apps", "builders", "elesim_pilot", "elesim_sim", "elesim_ui"}
+    violations = [
+        f"{path}:{line}: {name}" for path, line, name in _imports()
+        if name.split(".", 1)[0] in forbidden
+    ]
     assert not violations, "\n".join(violations)
 
 
 def test_only_the_dedicated_daemon_imports_the_unitree_ros2_bridge() -> None:
-    root = ROBOT_ROOT
-    importers: list[str] = []
-    for path in root.rglob("*.py"):
-        if path.name == "unitree_ros2_bridge.py":
-            continue
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module == (
-                "elesim_robot.go2.unitree_ros2_bridge"
-            ):
-                importers.append(str(path.relative_to(root)))
-            elif isinstance(node, ast.Import):
-                for item in node.names:
-                    if item.name == "elesim_robot.go2.unitree_ros2_bridge":
-                        importers.append(str(path.relative_to(root)))
-    assert importers == ["go2/unitree_bridge_daemon.py"]
+    bridge = "elesim_robot.go2.unitree_ros2_bridge"
+    importers = {
+        str(path) for path, _, name in _imports()
+        if path != Path("go2/unitree_ros2_bridge.py")
+        and (name == bridge or name.startswith(bridge + "."))
+    }
+    assert importers == {"go2/unitree_bridge_daemon.py"}

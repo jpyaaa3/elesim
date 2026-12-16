@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real two-process DDS motion delivery through the installed SimEndpoint.
+"""Real DDS motion delivery through the installed SimEndpoint.
 
 The default probe checks the command mailbox. GPU diagnostics can supply a
 consumer that also checks the real SimRuntime/Genesis actuator path. The pipe
@@ -21,7 +21,9 @@ from elesim_sim.endpoint import SimEndpoint
 COMMANDS = (
     dict(command='target', q=[-.10,.15,.10,-.10], go2_vel=[.2,-.1,.15], claw_closed=True),
     dict(command='target', q=[-.12,-.10,-.08,.12], go2_vel=[-.2,.1,-.15], claw_closed=False),
+    dict(command='torque_on'),
     dict(command='torque_off'),
+    dict(command='estop'),
 )
 
 
@@ -92,17 +94,25 @@ def run_probe(consumer=None, *, mapping=None, timeout_s=25.):
             expected=COMMANDS[min(phase,1)]
             q=state.estimate_q()
             assert [q.linear_m,q.roll_rad,q.theta1_rad,q.theta2_rad]==expected['q']
-            assert state.go2_vel()==(tuple(expected['go2_vel']) if phase<2 else (0.,0.,0.))
+            # Arm torque is independent of Go2. Only the explicit emergency
+            # stop below should zero the last delivered base command.
+            stopping = command['command'] == 'estop'
+            velocity = (0., 0., 0.) if stopping else tuple(expected['go2_vel'])
+            assert state.go2_vel() == velocity, (command, state.go2_vel(), velocity)
+            assert state.control_feedback()['torque_enabled'] == (command['command'] == 'torque_on')
             assert state.claw_closed()==expected['claw_closed']
-            if consumer is not None:consumer(state,phase)
+            # The actuator replay callback takes two motion samples and a stop.
+            consume = consumer is not None and (phase < 2 or stopping)
+            if consume:
+                consumer(state, 2 if stopping else phase)
             phases.append(dict(phase=phase,command=command['command'],accepted=True,
-                               runtime_consumer=consumer is not None))
+                               runtime_consumer=consume))
             parent.send('next')
         assert parent.poll(timeout_s)
         assert parent.recv()==dict(done=True)
         process.join(timeout=3.)
         assert process.exitcode==0,process.exitcode
-        return dict(passed=True,phases=phases,transport='real CycloneDDS, two processes',
+        return dict(passed=True,phases=phases,transport='real CycloneDDS, Pilot and Sim',
                     system_id=settings.system_id,domain_id=settings.domain_id)
     finally:
         if process.pid is not None:

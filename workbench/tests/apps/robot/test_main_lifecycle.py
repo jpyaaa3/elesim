@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 import elesim_robot.main as robot_main
+from elesim_robot.go2.config import Go2HardwareConfig
 
 
 def _config(*, camera_enabled: bool) -> SimpleNamespace:
@@ -27,11 +28,12 @@ def _config(*, camera_enabled: bool) -> SimpleNamespace:
         arm=object(),
         safety=SimpleNamespace(telemetry_period_s=0.1),
         device="",
-        go2=object(),
+        go2=Go2HardwareConfig(enabled=True),
     )
 
 
 def _patch_startup(monkeypatch: pytest.MonkeyPatch, *, camera_enabled: bool) -> None:
+    monkeypatch.setattr(FakeClient, "latest", None)
     args = SimpleNamespace(
         config="unused.yaml",
         id="",
@@ -94,7 +96,9 @@ def test_bridge_start_failure_closes_runtime_and_dds_peer(monkeypatch: pytest.Mo
     assert FakeClient.latest.close_count == 1
 
 
+@pytest.mark.parametrize("stop_fails", [False, True], ids=["clean-stop", "stop-also-fails"])
 def test_camera_start_failure_stops_camera_and_closes_runtime_and_peer(
+    stop_fails: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _patch_startup(monkeypatch, camera_enabled=True)
@@ -128,19 +132,26 @@ def test_camera_start_failure_stops_camera_and_closes_runtime_and_peer(
 
         def stop(self) -> None:
             self.stop_count += 1
+            if stop_fails:
+                raise OSError("camera stuck")
 
     monkeypatch.setattr(robot_main, "PeerClient", FakeClient)
     monkeypatch.setattr(robot_main, "RobotRuntime", OpenRuntime)
     monkeypatch.setattr(robot_main, "CameraPublisherProcess", FailingCamera)
 
-    with pytest.raises(RuntimeError, match="camera start failed"):
+    with pytest.raises(RuntimeError, match="camera start failed") as error:
         robot_main._run()
 
+    if stop_fails:
+        assert "camera stop" in str(error.value) and "camera stuck" in str(error.value)
+        assert str(error.value.__cause__) == "camera start failed"
     assert FailingCamera.latest is not None
     assert FailingCamera.latest.start_count == 1
     assert FailingCamera.latest.stop_count == 1
     assert FailingCamera.latest.kwargs["right_topic"] == "/elesim/robot/rgbd/right"
     assert FailingCamera.latest.kwargs["rotate_180"] is True
+    assert FakeClient.latest.descriptor.role == "robot"
+    assert set(FakeClient.latest.descriptor.capabilities) == {"motion.arm", "motion.go2", "motion.go2.sit.v1", "stream.rgbd"}
     assert FakeClient.latest.descriptor.streams["rgbd_right"].endpoint == "/elesim/robot/rgbd/right"
     assert OpenRuntime.latest is not None
     assert OpenRuntime.latest.open_count == 1
@@ -154,6 +165,8 @@ def test_transient_dds_loss_keeps_robot_safety_loop_alive(
 ) -> None:
     _patch_startup(monkeypatch, camera_enabled=False)
 
+    events = []
+
     class RuntimeWithSafetyLoop:
         latest: "RuntimeWithSafetyLoop | None" = None
 
@@ -161,20 +174,18 @@ def test_transient_dds_loss_keeps_robot_safety_loop_alive(
             type(self).latest = self
             self.active_lease = "lease-1"
             self.pilot_id = "pilot-a"
-            self.revoke_count = 0
-            self.tick_count = 0
             self.close_count = 0
 
         def open(self) -> None:
             return None
 
         def revoke_lease(self) -> None:
-            self.revoke_count += 1
+            events.append("revoke")
             self.active_lease = ""
             self.pilot_id = ""
 
         def tick(self) -> None:
-            self.tick_count += 1
+            events.append("tick")
 
         def close(self) -> None:
             self.close_count += 1
@@ -198,6 +209,8 @@ def test_transient_dds_loss_keeps_robot_safety_loop_alive(
     robot_main._run()
 
     assert RuntimeWithSafetyLoop.latest is not None
-    assert RuntimeWithSafetyLoop.latest.revoke_count == 1
-    assert RuntimeWithSafetyLoop.latest.tick_count >= 1
+    assert events[:2] == ["revoke", "tick"]
+    assert events.count("revoke") == 1
+    assert FlakyClient.receive_count == 2
+    assert FlakyClient.latest.close_count == 1
     assert RuntimeWithSafetyLoop.latest.close_count == 1

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import socket
 import subprocess
@@ -9,6 +10,7 @@ import threading
 import time
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -150,6 +152,17 @@ def test_packet_contract_is_versioned_bounded_and_finite() -> None:
     packet = decode_packet(encoded)
     assert (packet.boot_id, packet.seq, packet.payload) == (boot, 7, {"name": "stop"})
 
+    wire = json.loads(encoded)
+    assert wire["version"] == 1
+    for version in (True, 2):
+        wire["version"] = version
+        with pytest.raises(UnitreeIpcProtocolError, match="protocol version"):
+            decode_packet(json.dumps(wire).encode())
+    with pytest.raises(UnitreeIpcProtocolError, match="size limit"):
+        decode_packet(encoded, truncated=True)
+    with pytest.raises(UnitreeIpcProtocolError, match="size limit"):
+        decode_packet(b"x" * (MAX_PACKET_BYTES + 1))
+
     with pytest.raises(UnitreeIpcProtocolError, match="byte limit"):
         encode_packet(
             "error",
@@ -178,6 +191,7 @@ def test_so_peercred_reads_the_connected_local_process() -> None:
         right.close()
 
 
+@patch.dict(os.environ)
 def test_unitree_daemon_binds_cyclonedds_to_only_its_configured_graph(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -202,6 +216,7 @@ def test_unitree_daemon_binds_cyclonedds_to_only_its_configured_graph(
     assert "ELESIM_DDS_STATIC_PEERS" not in os.environ
 
 
+@patch.dict(os.environ)
 def test_unitree_daemon_sources_the_configured_workspace(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -216,6 +231,7 @@ def test_unitree_daemon_sources_the_configured_workspace(
     assert os.environ["UNITREE_TEST_PREFIX"] == "/unitree/overlay"
 
 
+@patch.dict(os.environ)
 def test_unitree_workspace_environment_is_reexeced_for_native_loader_paths(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -241,6 +257,7 @@ def test_unitree_workspace_environment_is_reexeced_for_native_loader_paths(
     assert captured["argv"][-2:] == ["--config", str(config)]
 
 
+@patch.dict(os.environ)
 def test_unitree_workspace_sources_colcon_scripts_with_unset_optional_variables(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -507,30 +524,35 @@ def test_client_rejects_nonfinite_and_out_of_range_velocity(tmp_path: Path) -> N
         client.set_velocity(safety.max_go2_vx_m_s + 0.1, 0.0, 0.0)
 
 
-def test_stale_replay_and_parse_fault_fail_safe(tmp_path: Path) -> None:
-    for fault in ("replay", "parse"):
-        path = tmp_path / f"{fault}.sock"
-        config, _safety, backend, stop, thread = _start_server(path)
-        raw = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-        try:
-            raw.connect(str(path))
-            assert decode_packet(raw.recv(MAX_PACKET_BYTES)).kind == "hello"
-            boot = new_boot_id()
-            raw.sendall(encode_packet("hello", boot, 0, {}, sent_monotonic_s=1.0))
-            command = encode_packet(
-                "command",
-                boot,
-                1,
-                {"name": "set_velocity", "vx": 0.2, "vy": 0.0, "wz": 0.0},
-                sent_monotonic_s=1.1,
-            )
-            raw.sendall(command)
-            _wait(lambda: any(item[:3] == (0.2, 0.0, 0.0) for item in backend.velocities))
-            raw.sendall(command if fault == "replay" else b"{")
-            _wait(lambda: backend.velocities[-1][:3] == (0.0, 0.0, 0.0))
-        finally:
-            raw.close()
-            _stop_server(stop, thread)
+@pytest.mark.parametrize("fault", ["replay", "parse"])
+def test_stale_replay_and_parse_fault_fail_safe(tmp_path: Path, fault: str) -> None:
+    path = tmp_path / f"{fault}.sock"
+    config, _safety, backend, stop, thread = _start_server(path, deadman=5.0)
+    raw = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    raw.settimeout(1.0)
+    try:
+        raw.connect(str(path))
+        assert decode_packet(raw.recv(MAX_PACKET_BYTES)).kind == "hello"
+        boot = new_boot_id()
+        raw.sendall(encode_packet("hello", boot, 0, {}, sent_monotonic_s=1.0))
+        assert decode_packet(raw.recv(MAX_PACKET_BYTES)).kind == "telemetry"
+        command = encode_packet(
+            "command",
+            boot,
+            1,
+            {"name": "set_velocity", "vx": 0.2, "vy": 0.0, "wz": 0.0},
+            sent_monotonic_s=1.1,
+        )
+        raw.sendall(command)
+        _wait(lambda: any(item[:3] == (0.2, 0.0, 0.0) for item in backend.velocities))
+        assert decode_packet(raw.recv(MAX_PACKET_BYTES)).kind == "telemetry"
+        raw.sendall(command if fault == "replay" else b"{")
+        # A later keepalive timeout must not satisfy the packet rejection check.
+        assert raw.recv(MAX_PACKET_BYTES) == b"", fault
+        _wait(lambda: backend.velocities[-1][:3] == (0.0, 0.0, 0.0))
+    finally:
+        raw.close()
+        _stop_server(stop, thread)
 
 
 def test_client_boot_identity_cannot_be_replayed_after_reconnect(

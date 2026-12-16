@@ -373,7 +373,7 @@ class RobotRuntime:
                 reason = f"{self.safety_fault}; {recovery} failed: {exc!r}"
                 print(f"[robot] {reason}", flush=True)
                 return False, reason
-            go2_command = command in {"go2_velocity", "torque_off"} or (
+            go2_command = command == "go2_velocity" or (
                 command == "target"
                 and any(key in payload for key in (
                     "go2_vel", "go2_sport_pose", "go2_obstacles_avoid_enable",
@@ -414,7 +414,8 @@ class RobotRuntime:
             self.torque_enabled = True
             return True, "torque_on"
         if command == "torque_off":
-            self.emergency_stop()
+            failures = self._stop_safety_components(stop_go2=False)
+            self._raise_failures("arm torque off", failures)
             return True, "torque_off"
         if command == "clear_fault":
             if self.torque_enabled:

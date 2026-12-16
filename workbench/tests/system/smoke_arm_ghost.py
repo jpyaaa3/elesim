@@ -32,24 +32,30 @@ def main():
         def capture(camera, name):
             rgb, _, _, _ = camera.render(rgb=True, depth=False, force_render=True)
             rgb = np.asarray(rgb)
-            cv2.imwrite(str(args.output_dir/name), rgb[:, :, ::-1])
+            if not cv2.imwrite(str(args.output_dir/name), rgb[:, :, ::-1]):
+                raise OSError(f"could not write probe frame {args.output_dir/name}")
             green = ((rgb[:, :, 1] > 100) & (rgb[:, :, 1] > rgb[:, :, 0]*1.5)
                      & (rgb[:, :, 1] > rgb[:, :, 2]*1.5))
-            return int(green.sum())
+            return green
 
         ghost.update(scene, (-.1,0,.2,-.2), base)
-        shown = capture(observer.camera, "ghost-visible.png")
-        clean = capture(eye.camera, "ghost-hand-eye.png")
+        visible_mask = capture(observer.camera, "ghost-visible.png")
+        shown = int(visible_mask.sum())
+        clean = int(capture(eye.camera, "ghost-hand-eye.png").sum())
         materials = [h.primitives[0].material for h in ghost.handles]
-        assert all(m.alphaMode == "BLEND" for m in materials)
+        assert materials and all(m.alphaMode == "BLEND" for m in materials)
+        opacity = np.asarray([mesh.visual.face_colors[0, 3] for _, mesh, _ in ghost.meshes]) / 255.
+        np.testing.assert_allclose(opacity, 85/255)
         ghost.update(scene, (-.13,.5,-.1,.3), base)
-        moved = capture(observer.camera, "ghost-moved.png")
+        moved_mask = capture(observer.camera, "ghost-moved.png")
+        moved = int(moved_mask.sum())
+        assert not np.array_equal(visible_mask, moved_mask), "Ghost did not move after q changed"
         ghost.update(scene, None, None)
-        hidden = capture(observer.camera, "ghost-hidden.png")
+        hidden = int(capture(observer.camera, "ghost-hidden.png").sum())
         assert shown > 100 and moved > 100 and clean < shown/5 and hidden < shown/5, (shown,moved,clean,hidden)
         result = dict(observer_green_pixels=shown, moved_green_pixels=moved,
                       hand_eye_green_pixels=clean, hidden_green_pixels=hidden,
-                      alpha_mode="BLEND", opacity=85/255,
+                      alpha_mode="BLEND", opacity=float(opacity[0]),
                       scope="real Genesis; no DDS or hardware")
         (args.output_dir/"result.json").write_text(json.dumps(result, indent=2)+"\n")
         print(json.dumps(result))

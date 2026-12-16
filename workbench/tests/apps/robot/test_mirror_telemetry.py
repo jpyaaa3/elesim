@@ -1,3 +1,4 @@
+from copy import deepcopy
 from types import SimpleNamespace
 
 from elesim_protocol import (
@@ -6,6 +7,7 @@ from elesim_protocol import (
     PeerAmbiguityError,
     PeerIdentity,
 )
+import elesim_robot.main as robot_main
 from elesim_robot.main import publish_mirror_telemetry
 
 
@@ -17,15 +19,18 @@ def test_disappearing_viewer_cannot_abort_publication_or_mutate_motion_state():
     def send(kind, **kwargs):
         if kwargs["target_id"] == "lost-sim":
             raise DdsTransportError("viewer disappeared")
-        sent.append((kind, kwargs))
+        sent.append((kind, deepcopy(kwargs)))
     client = SimpleNamespace(node=SimpleNamespace(discover=discover), send=send)
     state = {"q": [-0.1, 0.2, 0.3, -0.3], "q_source": "measured", "torque_enabled": False}
+    before = deepcopy(state)
     publish_mirror_telemetry(client, state)
-    assert sent == [("telemetry", {"target_id": "live-sim", "payload": state})]
-    assert state["torque_enabled"] is False
+    assert sent == [("telemetry", {"target_id": "live-sim", "payload": before})]
+    assert state == before
 
 
-def test_ambiguous_sim_identity_skips_mirror_without_stopping_robot(capsys):
+def test_ambiguous_sim_identity_skips_mirror_without_stopping_robot(capsys, monkeypatch):
+    monkeypatch.setattr(robot_main, "_last_mirror_warning", "")
+    monkeypatch.setattr(robot_main, "_last_mirror_warning_at", 0.0)
     peer = SimpleNamespace(identity=PeerIdentity("sim-default", "boot-a"))
 
     def discover(*, role, capability):

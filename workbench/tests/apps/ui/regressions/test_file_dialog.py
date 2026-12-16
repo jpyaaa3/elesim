@@ -1,66 +1,44 @@
 from __future__ import annotations
 
-import os
-import tempfile
-import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
-from elesim_ui.file_dialog import _applescript_escape, _resolve_initial_dir, browse_open_file_path
+import pytest
 
-
-class FileDialogHelpersTests(unittest.TestCase):
-    def test_applescript_escape(self) -> None:
-        self.assertEqual(_applescript_escape('a"b\\c'), 'a\\"b\\\\c')
-
-    def test_resolve_initial_dir_from_file(self) -> None:
-        with tempfile.NamedTemporaryFile(delete=False) as tmp:
-            path = tmp.name
-        try:
-            parent = os.path.dirname(path)
-            self.assertEqual(_resolve_initial_dir(path), os.path.realpath(parent))
-        finally:
-            os.unlink(path)
-
-    def test_path_matches_extensions(self) -> None:
-        from elesim_ui.file_dialog import _path_matches_extensions
-
-        self.assertTrue(_path_matches_extensions("/tmp/a.json", (".json",)))
-        self.assertFalse(_path_matches_extensions("/tmp/a.txt", (".json",)))
-        import elesim_ui.file_dialog as mod
-
-        calls: list[str] = []
-
-        def fake_tk(**kwargs) -> str | None:
-            calls.append(str(kwargs.get("title", "")))
-            return "/tmp/example.json"
-
-        original = mod._browse_open_file_tk
-        original_platform = mod.sys.platform
-        try:
-            mod._browse_open_file_tk = fake_tk  # type: ignore[method-assign]
-            mod.sys.platform = "linux"
-            selected = browse_open_file_path(title="Pick", initial_dir="/tmp", extensions=(".json",))
-        finally:
-            mod._browse_open_file_tk = original  # type: ignore[method-assign]
-            mod.sys.platform = original_platform
-        self.assertEqual(selected, "/tmp/example.json")
-        self.assertEqual(calls, ["Pick"])
-
-    def test_json_browser_preserves_explicit_config_directory(self) -> None:
-        import elesim_ui.file_dialog as dialog
-        root = next(parent for parent in Path(__file__).resolve().parents if (parent / "payload").is_dir())
-        initial = root / "payload" / "config" / "ui" / "perception"
-        calls = []
-        original, platform = dialog._browse_open_file_tk, dialog.sys.platform
-        try:
-            dialog.sys.platform = 'linux'
-            dialog._browse_open_file_tk = lambda **kwargs: calls.append(kwargs['initial_dir'])
-            self.assertIsNone(dialog.browse_open_file_path(title='Select JSON',
-                initial_dir=str(initial),extensions=('.json',)))
-        finally:
-            dialog._browse_open_file_tk, dialog.sys.platform = original, platform
-        self.assertEqual(calls,[str(initial)])
+from elesim_ui import file_dialog
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_applescript_escape() -> None:
+    assert file_dialog._applescript_escape('a"b\\c') == 'a\\"b\\\\c'
+
+
+def test_resolve_initial_dir_from_file(tmp_path):
+    path = tmp_path / "sample.json"
+    path.touch()
+    assert file_dialog._resolve_initial_dir(str(path)) == str(tmp_path.resolve())
+
+
+def test_path_matches_extensions():
+    assert file_dialog._path_matches_extensions("/tmp/a.json", (".json",))
+    assert not file_dialog._path_matches_extensions("/tmp/a.txt", (".json",))
+
+
+@pytest.mark.parametrize("platform", ["linux", "darwin"])
+@pytest.mark.parametrize("select", [True, False], ids=["selected", "cancelled"])
+def test_json_browser_preserves_explicit_config_directory(monkeypatch, tmp_path, platform, select):
+    if select:
+        initial = tmp_path
+    else:
+        initial = Path(__file__).resolve().parents[5] / "payload/config/ui/perception"
+    selected = str(initial / "example.json") if select else None
+    tk, mac = Mock(return_value=selected), Mock(return_value=selected)
+    monkeypatch.setattr(file_dialog, "sys", SimpleNamespace(platform=platform))
+    monkeypatch.setattr(file_dialog, "_browse_open_file_tk", tk)
+    monkeypatch.setattr(file_dialog, "_browse_open_file_macos", mac)
+    assert file_dialog.browse_open_file_path(
+        title="Pick", initial_dir=str(initial), extensions=(".json",)
+    ) == selected
+    used, unused = (mac, tk) if platform == "darwin" else (tk, mac)
+    used.assert_called_once_with(title="Pick", initial_dir=str(initial), extensions=(".json",))
+    unused.assert_not_called()

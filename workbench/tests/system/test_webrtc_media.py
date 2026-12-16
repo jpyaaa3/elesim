@@ -9,6 +9,23 @@ from elesim_sim.vision.webrtc import NamedWebRtcVideoSender
 from elesim_ui.webrtc import WebRtcVideoReceiver
 
 
+def _connect_and_check_streams(sender, receivers, session_id, phase):
+    for stream, receiver in receivers.items():
+        offer = receiver.create_offer()
+        answer = sender.accept_offer(stream, offer["sdp"], offer["type"], None, session_id)
+        receiver.accept_answer(answer["sdp"], answer["type"])
+
+    deadline = time.monotonic() + 8.0
+    while any(r.latest_bgr is None for r in receivers.values()) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    for stream, bright, dark in (("observer", 2, 1), ("hand_eye_preview", 1, 2)):
+        frame = receivers[stream].latest_bgr
+        assert frame is not None, f"{phase} {stream} missing after 8s"
+        assert frame.shape == (48, 64, 3), (phase, stream, frame.shape)
+        bgr = frame.mean(axis=(0, 1))
+        assert bgr[bright] > 150 and bgr[dark] < 40, (phase, stream, bgr)
+
+
 def test_observer_and_hand_eye_are_independent_real_webrtc_streams() -> None:
     observer = np.zeros((48, 64, 3), dtype=np.uint8)
     observer[:, :, 2] = 220
@@ -28,59 +45,13 @@ def test_observer_and_hand_eye_are_independent_real_webrtc_streams() -> None:
     all_receivers = list(receivers.values())
 
     try:
-        for stream, receiver in receivers.items():
-            offer = receiver.create_offer()
-            answer = sender.accept_offer(
-                stream,
-                offer["sdp"],
-                offer["type"],
-                None,
-                "integration-session",
-            )
-            receiver.accept_answer(answer["sdp"], answer["type"])
-
-        deadline = time.monotonic() + 8.0
-        while (
-            any(receiver.latest_bgr is None for receiver in receivers.values())
-            and time.monotonic() < deadline
-        ):
-            time.sleep(0.02)
-
-        observer_frame = receivers["observer"].latest_bgr
-        hand_eye_frame = receivers["hand_eye_preview"].latest_bgr
-        assert observer_frame is not None
-        assert hand_eye_frame is not None
-        assert observer_frame.shape == (48, 64, 3)
-        assert hand_eye_frame.shape == (48, 64, 3)
-        assert float(observer_frame[:, :, 2].mean()) > 150.0
-        assert float(observer_frame[:, :, 1].mean()) < 40.0
-        assert float(hand_eye_frame[:, :, 1].mean()) > 150.0
-        assert float(hand_eye_frame[:, :, 2].mean()) < 40.0
-
+        _connect_and_check_streams(sender, receivers, "integration-session", "initial")
         replacements = {
             "observer": WebRtcVideoReceiver(),
             "hand_eye_preview": WebRtcVideoReceiver(),
         }
         all_receivers.extend(replacements.values())
-        for stream, receiver in replacements.items():
-            offer = receiver.create_offer()
-            answer = sender.accept_offer(
-                stream,
-                offer["sdp"],
-                offer["type"],
-                None,
-                "integration-session",
-            )
-            receiver.accept_answer(answer["sdp"], answer["type"])
-
-        deadline = time.monotonic() + 8.0
-        while (
-            any(receiver.latest_bgr is None for receiver in replacements.values())
-            and time.monotonic() < deadline
-        ):
-            time.sleep(0.02)
-
-        assert all(receiver.latest_bgr is not None for receiver in replacements.values())
+        _connect_and_check_streams(sender, replacements, "integration-session", "replacement")
         assert all(
             len(sender.senders[stream].peers_by_session["integration-session"]) == 1
             for stream in replacements
@@ -111,31 +82,7 @@ def test_private_media_worker_keeps_two_streams_independent() -> None:
         worker.start()
         worker.mailboxes["observer"].publish(observer)
         worker.mailboxes["hand_eye_preview"].publish(hand_eye)
-        for stream, receiver in receivers.items():
-            offer = receiver.create_offer()
-            answer = worker.accept_offer(
-                stream,
-                offer["sdp"],
-                offer["type"],
-                None,
-                "worker-session",
-            )
-            receiver.accept_answer(answer["sdp"], answer["type"])
-
-        deadline = time.monotonic() + 8.0
-        while (
-            any(receiver.latest_bgr is None for receiver in receivers.values())
-            and time.monotonic() < deadline
-        ):
-            time.sleep(0.02)
-        observer_frame = receivers["observer"].latest_bgr
-        hand_eye_frame = receivers["hand_eye_preview"].latest_bgr
-        assert observer_frame is not None
-        assert hand_eye_frame is not None
-        assert float(observer_frame[:, :, 2].mean()) > 150.0
-        assert float(observer_frame[:, :, 1].mean()) < 40.0
-        assert float(hand_eye_frame[:, :, 1].mean()) > 150.0
-        assert float(hand_eye_frame[:, :, 2].mean()) < 40.0
+        _connect_and_check_streams(worker, receivers, "worker-session", "worker")
         worker.close_session("worker-session")
     finally:
         for receiver in receivers.values():

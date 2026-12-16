@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from configparser import ConfigParser
 import tempfile
 from pathlib import Path
 
@@ -72,25 +73,29 @@ def test_unknown_camera_backend_is_rejected_before_hardware_io():
 def test_bad_motion_limits_or_claw_calibration_fail_before_motor_io(name, value):
     raw = yaml.safe_load((ROOT / "payload/config/robot/default.yaml").read_text())
     raw["arm"][name] = value
-    with pytest.raises(ValueError):
+    reason = "open/closed positions must differ" if (name, value) == ("claw_open_deg", 230) else name
+    with pytest.raises(ValueError, match=reason):
         _load_document(raw)
 
 
 def test_systemd_accounts_match_the_default_ipc_peer_identities() -> None:
     config = load_config(ROOT / "payload/config/robot/default.yaml")
-    robot_unit = (ROOT / "payload/runtime/native/robot/systemd/elesim-robot.service").read_text(
-        encoding="utf-8"
-    )
-    bridge_unit = (
-        ROOT / "payload/runtime/native/robot/systemd/elesim-unitree-bridge.service"
-    ).read_text(encoding="utf-8")
+    units = ROOT / "payload/runtime/native/robot/systemd"
 
-    assert f"User={config.go2.ipc_robot_user}\n" in robot_unit
-    assert f"SupplementaryGroups={config.go2.ipc_bridge_user}\n" in robot_unit
-    assert f"User={config.go2.ipc_bridge_user}\n" in bridge_unit
-    assert f"Group={config.go2.ipc_bridge_user}\n" in bridge_unit
-    assert "Type=notify\n" in bridge_unit
-    assert "NotifyAccess=main\n" in bridge_unit
+    def service(name):
+        # A systemd unit can repeat After= for multiple dependencies.
+        unit = ConfigParser(interpolation=None, strict=False)
+        unit.optionxform = str
+        unit.read(units / name, encoding="utf-8")
+        return unit["Service"]
+
+    robot = service("elesim-robot.service")
+    bridge = service("elesim-unitree-bridge.service")
+    assert robot["User"] == config.go2.ipc_robot_user
+    assert robot["SupplementaryGroups"] == config.go2.ipc_bridge_user
+    assert bridge["User"] == bridge["Group"] == config.go2.ipc_bridge_user
+    assert bridge["Type"] == "notify"
+    assert bridge["NotifyAccess"] == "main"
 
 
 def test_public_config_uses_sros2_and_static_vpn_discovery() -> None:

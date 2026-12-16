@@ -19,7 +19,7 @@ def keyboard(monkeypatch):
     panel._clear_respawn_shortcut()
     clock = [10.]
     callbacks, focus_callbacks, renderers, forwarded = {}, {}, {}, []
-    monkeypatch.setattr(control_panel.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(control_panel, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     monkeypatch.setattr(glfw, "get_window_attrib", lambda *_: glfw.TRUE)
     monkeypatch.setattr(glfw, "set_key_callback", lambda window, callback: callbacks.update({window: callback}))
     monkeypatch.setattr(glfw, "set_window_focus_callback", lambda window, callback: focus_callbacks.update({window: callback}))

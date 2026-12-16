@@ -88,7 +88,8 @@ def test_construction_and_submission_do_not_wait_for_a_pilot() -> None:
     assert value.status.pilot_online is False
 
 
-def test_state_set_is_committed_only_after_the_matching_ack() -> None:
+@pytest.mark.parametrize("ok", [True, False], ids=["accepted", "rejected"])
+def test_state_set_is_committed_only_after_the_matching_ack(ok) -> None:
     clock = Clock()
     value = session(clock)
     endpoint = Endpoint()
@@ -98,9 +99,15 @@ def test_state_set_is_committed_only_after_the_matching_ack() -> None:
     value.run_cycle(endpoint, now=clock.now)
     assert value.state_value("visual_target_scale") == 0.16
 
-    endpoint.inbox.append(result(request_id))
+    endpoint.inbox.append(result("unrelated"))
     value.run_cycle(endpoint, now=clock.now)
-    assert value.state_value("visual_target_scale") == 0.22
+    assert value.state_value("visual_target_scale") == 0.16
+    assert request_id in value._requests
+
+    endpoint.inbox.append(result(request_id, ok=ok))
+    value.run_cycle(endpoint, now=clock.now)
+    assert request_id not in value._requests
+    assert value.state_value("visual_target_scale") == (0.22 if ok else 0.16)
 
 
 def test_view_snapshot_atomically_replaces_ui_read_caches() -> None:
@@ -129,6 +136,26 @@ def test_view_snapshot_atomically_replaces_ui_read_caches() -> None:
     assert value.state_value("pick_phase") == "aim"
     assert value.service_value("active_endpoint") == "sim-a"
     assert value.status.pilot_online is True
+
+    def replace_snapshot(version):
+        request = value.request_snapshot()
+        value.run_cycle(endpoint, now=clock.now)
+        endpoint.inbox.append(result(request, {
+            "schema_version": version,
+            "state": {"pick_running": False},
+            "service": {"has_client": False},
+        }))
+        value.run_cycle(endpoint, now=clock.now)
+
+    replace_snapshot(OPERATOR_VIEW_SCHEMA_VERSION + 1)
+    assert "response invalid" in value.status.last_error
+    assert value.state_value("pick_running") is True
+    assert value.service_value("has_client") is True
+    replace_snapshot(OPERATOR_VIEW_SCHEMA_VERSION)
+    assert value.state_value("pick_running") is False
+    assert value.service_value("has_client") is False
+    assert value.state_value("pick_phase") is None
+    assert value.service_value("active_endpoint") is None
 
 
 def test_timed_out_requests_are_retired_without_blocking_the_ui() -> None:
@@ -255,7 +282,7 @@ def test_outbox_flush_is_bounded_per_transport_cycle() -> None:
     assert value.pending_count == 40
 
     value.run_cycle(endpoint, now=clock.now)
-    assert len(endpoint.sent) == 40
+    assert [entry[1]["payload"]["request_id"] for entry in endpoint.sent] == request_ids
     assert value.pending_count == 40
 
 
@@ -273,9 +300,11 @@ def test_peer_error_retires_the_exact_request_immediately() -> None:
     clock = Clock()
     value = session(clock)
     endpoint = Endpoint()
-    value.submit("service_call", "torque_on")
+    errors, successes = [], []
+    failed = value.submit("service_call", "torque_on", on_error=errors.append)
+    other = value.submit("service_call", "torque_off", on_result=successes.append)
     value.run_cycle(endpoint, now=clock.now)
-    sent = next(entry for entry in endpoint.sent if entry[0] == "operator_intent")
+    sent = next(entry for entry in endpoint.sent if entry[1]["payload"]["request_id"] == failed)
     endpoint.inbox.append(
         make_envelope(
             "error",
@@ -292,6 +321,13 @@ def test_peer_error_retires_the_exact_request_immediately() -> None:
     value.run_cycle(endpoint, now=clock.now)
 
     assert "pilot is unavailable" in value.status.last_error
+    assert failed not in value._requests and other in value._requests
+    endpoint.inbox.extend([result(failed), result(other, True)])
+    value.run_cycle(endpoint, now=clock.now)
+    assert not errors and not successes
+    value.dispatch_callbacks()
+    assert errors == ["operator pilot is unavailable"]
+    assert successes == [True]
     assert all(
         request[1]["payload"].get("name") != "torque_on"
         for request in endpoint.sent[1:]

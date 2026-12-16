@@ -168,7 +168,7 @@ def draw_hardware_panel(panel) -> None:
             panel.service.disconnect_device()
             panel._port_input = ""
 
-        _control_label(panel, "Torque")
+        _control_label(panel, "Arm Torque")
         if toggle_switch(
             panel,
             "hardware_torque_switch",

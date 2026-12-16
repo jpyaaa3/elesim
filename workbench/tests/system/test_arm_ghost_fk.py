@@ -23,6 +23,10 @@ def test_fk_matches_pilot_for_every_arm_link_and_nonidentity_base():
     ghost = ArmGhost(ROOT/'payload/data/models/assemblies/zed-mini/arm.urdf')
     for q in ([-.1, 0, 0, 0], [-.142, .7, .3, -.4], [0, -.7, -.2, .5]):
         actual = ghost.transforms(q, base)
-        for link, (pos, rot) in _forward_link_tf(context, q).items():
-            np.testing.assert_allclose(actual[link][:3, 3], pos, atol=1e-7)
-            np.testing.assert_allclose(actual[link][:3, :3], rot, atol=1e-7)
+        expected = _forward_link_tf(context, q)
+        links = {context["fk_root_link"]} | {joint["child"] for joint in context["fk_joint_chain"]}
+        assert set(expected) == links
+        assert links <= actual.keys(), links - actual.keys()
+        for link, (pos, rot) in expected.items():
+            np.testing.assert_allclose(actual[link][:3, 3], pos, atol=1e-7, err_msg=f"{link=} {q=}")
+            np.testing.assert_allclose(actual[link][:3, :3], rot, atol=1e-7, err_msg=f"{link=} {q=}")

@@ -39,6 +39,11 @@ from elesim_protocol import (
 
 
 TIMEOUT_S = float(os.environ.get("ELESIM_TOPOLOGY_TIMEOUT_S", "20"))
+SIM_REQUESTS = {
+    "command-smoke": "pause",
+    "ghost-display-smoke": "set_arm_ghost",
+    "ik-display-smoke": "set_ik_target",
+}
 EXPECTED = {
     "pilot:ack",
     "pilot:operator",
@@ -61,7 +66,7 @@ EXPECTED = {
     "ui:opened",
     "ui:operator",
     "ui:imu_model",
-    "ui:result",
+    *(f"ui:result:{command}" for command in SIM_REQUESTS.values()),
     "ui:status",
     "ui:go2-fault",
     "ui:go2-fault-cleared",
@@ -394,6 +399,25 @@ def _sim_process(barrier: Any, stop: Any, results: Any) -> None:
     _run_child("sim", results, run)
 
 
+def _ui_response(message, session_id: str) -> str:
+    payload = message.payload or {}
+    if message.message_type == "operator_result":
+        expected = {"operator-smoke": "ui:operator", "imu-model-smoke": "ui:imu_model"}
+        assert message.source_id == "pilot-smoke", message.source_id
+        assert payload.get("ok") is True and payload.get("request_id") in expected, payload
+        return expected[payload["request_id"]]
+
+    result = SimulationResultPayload.from_payload(payload)
+    assert message.source_id == "sim-smoke", message.source_id
+    assert session_id and result.session_id == session_id == message.lease_id, (
+        f"expected session {session_id!r}, envelope lease {message.lease_id!r}, result {result!r}"
+    )
+    assert result.request_id in SIM_REQUESTS, f"unexpected simulation response {result!r}"
+    command = SIM_REQUESTS[result.request_id]
+    assert result.ok and result.command == command, f"expected successful {command}, got {result!r}"
+    return f"ui:result:{result.command}"
+
+
 def _ui_process(barrier: Any, stop: Any, results: Any) -> None:
     def run() -> None:
         peer = PeerClient(
@@ -448,16 +472,11 @@ def _ui_process(barrier: Any, stop: Any, results: Any) -> None:
                     )
                     open_sent = True
                 for message in peer.receive(timeout_ms=20):
-                    if message.message_type == "operator_result":
-                        _report(results, "ui:operator")
-                        if (message.payload or {}).get("request_id") == "imu-model-smoke":
-                            _report(results, "ui:imu_model")
+                    if message.message_type in {"operator_result", "simulation_result"}:
+                        _report(results, _ui_response(message, session_id))
                     elif message.message_type == "simulation_session_opened":
                         session_id = message.lease_id
                         _report(results, "ui:opened")
-                    elif message.message_type == "simulation_result":
-                        SimulationResultPayload.from_payload(message.payload or {})
-                        _report(results, "ui:result")
                     elif message.message_type == "simulation_status":
                         SimulationStatusPayload.from_payload(message.payload or {})
                         _report(results, "ui:status")

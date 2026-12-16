@@ -29,6 +29,7 @@ def test_scan_result_apply_is_bound_to_completed_scan_and_exact_live_sim_boot():
     for patch in ({'phase':'capturing'}, {'active':True}, {'sim_id':'sim-b'}, {'sim_boot_id':'boot-b'}):
         with pytest.raises(ValueError, match='same live Sim'):
             session.load_scan_result({**result, **patch})
+    assert session.snapshot.pending_commands == 0
     request_id = session.load_scan_result(result)
     command = session._commands.take()
     assert command.request_id == request_id and command.command == 'load_scene'
@@ -45,7 +46,7 @@ def test_scan_result_cannot_supply_a_missing_or_escaping_scene_reference():
     result = {'phase':'completed', 'sim_id':'sim-a', 'sim_boot_id':'boot', 'scene_revision':'a'*64}
     with pytest.raises(ValueError, match='no published'):
         session.load_scan_result(result)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='bounded relative JSON reference'):
         session.load_scan_result({**result, 'scene_reference':'../outside/scene.json'})
     assert session.snapshot.pending_commands == 0
     session.close()
@@ -162,6 +163,11 @@ class Receiver:
         self.closed = True
 
 
+@pytest.fixture(autouse=True)
+def isolate_receiver_history(monkeypatch):
+    monkeypatch.setattr(Receiver, "created", [])
+
+
 class RejectingObserverReceiver(Receiver):
     def accept_answer(self, sdp: str, answer_type: str) -> None:
         if self.stream_name == "observer":
@@ -228,8 +234,22 @@ def new_session(clock: Clock | None = None) -> UiSimSession:
     )
 
 
+def grant_session(session, endpoint):
+    session.run_cycle(endpoint)
+    kind, options, _ = endpoint.sent[0]
+    assert kind == "open_simulation_session"
+    endpoint.inbox.append(opened(options["payload"]["request_id"]))
+    session.run_cycle(endpoint)
+    assert session.snapshot.session_id == "session-a"
+
+
+def open_session(clock=None):
+    session, endpoint = new_session(clock), Endpoint()
+    grant_session(session, endpoint)
+    return session, endpoint
+
+
 def test_session_waits_for_sim_grant_before_creating_two_offers() -> None:
-    Receiver.created.clear()
     endpoint = Endpoint()
     session = new_session()
 
@@ -254,6 +274,7 @@ def test_session_waits_for_sim_grant_before_creating_two_offers() -> None:
     assert {
         entry[1]["payload"]["stream"] for entry in offers
     } == {"observer", "hand_eye_preview"}
+    assert len(Receiver.created) == 2
     assert all(receiver.turn == turn for receiver in Receiver.created)
     assert session.active_sim_id == "sim-a"
     assert session.connected_streams == ()
@@ -325,56 +346,22 @@ def test_scene_build_errors_back_off_open_requests() -> None:
         )
         session.run_cycle(endpoint)
 
-    reject_open()
-    clock.now = 0.5
-    session.run_cycle(endpoint)
-    assert (
-        len(
-            [
-                entry
-                for entry in endpoint.sent
-                if entry[0] == "open_simulation_session"
-            ]
-        )
-        == 2
-    )
+    def check_attempts(now, expected):
+        clock.now = now
+        session.run_cycle(endpoint)
+        opens = [opts["payload"]["request_id"] for kind, opts, _ in endpoint.sent
+                 if kind == "open_simulation_session"]
+        assert len(opens) == len(set(opens)) == expected, f"{now=}, {opens=}"
 
     reject_open()
-    clock.now = 1.0
-    session.run_cycle(endpoint)
-    assert (
-        len(
-            [
-                entry
-                for entry in endpoint.sent
-                if entry[0] == "open_simulation_session"
-            ]
-        )
-        == 2
-    )
-
-    clock.now = 1.5
-    session.run_cycle(endpoint)
-    assert (
-        len(
-            [
-                entry
-                for entry in endpoint.sent
-                if entry[0] == "open_simulation_session"
-            ]
-        )
-        == 3
-    )
+    check_attempts(.5, 2)
+    reject_open()
+    check_attempts(1., 2)
+    check_attempts(1.5, 3)
 
 
 def test_stream_becomes_connected_only_after_its_answer_is_accepted() -> None:
-    Receiver.created.clear()
-    endpoint = Endpoint()
-    session = new_session()
-    session.run_cycle(endpoint)
-    request_id = endpoint.sent[0][1]["payload"]["request_id"]
-    endpoint.inbox.append(opened(str(request_id)))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session()
 
     endpoint.inbox.append(answer("observer"))
     session.run_cycle(endpoint)
@@ -385,14 +372,8 @@ def test_stream_becomes_connected_only_after_its_answer_is_accepted() -> None:
 
 
 def test_missing_stream_answer_is_retried_without_disturbing_connected_stream() -> None:
-    Receiver.created.clear()
     clock = Clock()
-    endpoint = Endpoint()
-    session = new_session(clock)
-    session.run_cycle(endpoint)
-    request_id = str(endpoint.sent[0][1]["payload"]["request_id"])
-    endpoint.inbox.append(opened(request_id))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session(clock)
     endpoint.inbox.append(answer("observer"))
     session.run_cycle(endpoint)
 
@@ -415,14 +396,8 @@ def test_missing_stream_answer_is_retried_without_disturbing_connected_stream() 
 
 
 def test_media_stream_error_retries_only_the_failed_stream() -> None:
-    Receiver.created.clear()
     clock = Clock()
-    endpoint = Endpoint()
-    session = new_session(clock)
-    session.run_cycle(endpoint)
-    request_id = str(endpoint.sent[0][1]["payload"]["request_id"])
-    endpoint.inbox.append(opened(request_id))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session(clock)
     endpoint.inbox.extend((answer("observer"), answer("hand_eye_preview")))
     session.run_cycle(endpoint)
 
@@ -450,13 +425,8 @@ def test_media_stream_error_retries_only_the_failed_stream() -> None:
 
 @pytest.mark.parametrize("offer_fails", (False, True))
 def test_stream_retry_backoff_is_shared_and_bounded(offer_fails) -> None:
-    Receiver.created.clear()
     clock = Clock()
-    endpoint = Endpoint()
-    session = new_session(clock)
-    session.run_cycle(endpoint)
-    endpoint.inbox.append(opened(str(endpoint.sent[0][1]["payload"]["request_id"])))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session(clock)
     endpoint.inbox.extend((answer("observer"), answer("hand_eye_preview")))
     session.run_cycle(endpoint)
     observer, hand_eye = Receiver.created
@@ -497,11 +467,7 @@ def test_stream_retry_backoff_is_shared_and_bounded(offer_fails) -> None:
 
 def test_connecting_stream_uses_transport_deadline_and_retries_until_first_frame() -> None:
     clock = Clock()
-    endpoint = Endpoint()
-    session = new_session(clock)
-    session.run_cycle(endpoint)
-    endpoint.inbox.append(opened(str(endpoint.sent[0][1]["payload"]["request_id"])))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session(clock)
 
     first = session.receiver("observer")
     first.connection_state = "connecting"
@@ -545,11 +511,7 @@ def test_connecting_stream_uses_transport_deadline_and_retries_until_first_frame
 
 def test_connected_stream_has_separate_first_frame_deadline() -> None:
     clock = Clock()
-    endpoint = Endpoint()
-    session = new_session(clock)
-    session.run_cycle(endpoint)
-    endpoint.inbox.append(opened(str(endpoint.sent[0][1]["payload"]["request_id"])))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session(clock)
     observer = session.receiver("observer")
     observer.connection_state = "connecting"
     observer.frame_age_s = lambda: None
@@ -565,7 +527,6 @@ def test_connected_stream_has_separate_first_frame_deadline() -> None:
 
 
 def test_connected_stream_without_decoded_frames_is_restarted_independently() -> None:
-    Receiver.created.clear()
     clock = Clock()
     endpoint = Endpoint()
     session = UiSimSession(
@@ -576,10 +537,7 @@ def test_connected_stream_without_decoded_frames_is_restarted_independently() ->
         clock=clock,
         autostart=False,
     )
-    session.run_cycle(endpoint)
-    request_id = str(endpoint.sent[0][1]["payload"]["request_id"])
-    endpoint.inbox.append(opened(request_id))
-    session.run_cycle(endpoint)
+    grant_session(session, endpoint)
     endpoint.inbox.extend((answer("observer"), answer("hand_eye_preview")))
 
     # The answer/ICE state alone must not keep a decoder-stalled stream marked
@@ -596,17 +554,14 @@ def test_connected_stream_without_decoded_frames_is_restarted_independently() ->
         if entry[0] == "webrtc_signal"
         and entry[1]["payload"]["stream"] in {"observer", "hand_eye_preview"}
     ]
-    assert len(retries) == 4
+    assert sorted(row[1]["payload"]["stream"] for row in retries) == [
+        "hand_eye_preview", "hand_eye_preview", "observer", "observer",
+    ]
 
 
 @pytest.mark.parametrize("stream", ["observer", "hand_eye_preview"])
 def test_retry_notice_clears_only_after_its_stream_decodes_a_fresh_frame(stream) -> None:
-    endpoint = Endpoint()
-    session = new_session()
-    session.run_cycle(endpoint)
-    request_id = str(endpoint.sent[0][1]["payload"]["request_id"])
-    endpoint.inbox.append(opened(request_id))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session()
     receiver = session.receiver(stream)
     receiver.frame_age_s = lambda: None
     endpoint.inbox.extend((answer("observer"), answer("hand_eye_preview")))
@@ -630,7 +585,6 @@ def test_retry_notice_clears_only_after_its_stream_decodes_a_fresh_frame(stream)
 
 
 def test_stream_answer_failure_keeps_other_video_stream_and_reports_reason() -> None:
-    Receiver.created.clear()
     endpoint = Endpoint()
     session = UiSimSession(
         ui_id="ui-a",
@@ -639,10 +593,7 @@ def test_stream_answer_failure_keeps_other_video_stream_and_reports_reason() -> 
         clock=Clock(),
         autostart=False,
     )
-    session.run_cycle(endpoint)
-    request_id = endpoint.sent[0][1]["payload"]["request_id"]
-    endpoint.inbox.append(opened(str(request_id)))
-    session.run_cycle(endpoint)
+    grant_session(session, endpoint)
     endpoint.inbox.extend((answer("observer"), answer("hand_eye_preview")))
 
     # One bad m-line must not escape run_cycle and tear down the DDS session.
@@ -654,13 +605,9 @@ def test_stream_answer_failure_keeps_other_video_stream_and_reports_reason() -> 
 
 
 def test_transport_reset_discards_stale_session_and_receivers() -> None:
-    Receiver.created.clear()
     endpoint = FailingHeartbeatEndpoint()
     session = new_session()
-    session.run_cycle(endpoint)
-    request_id = str(endpoint.sent[0][1]["payload"]["request_id"])
-    endpoint.inbox.append(opened(request_id))
-    session.run_cycle(endpoint)
+    grant_session(session, endpoint)
     receivers = tuple(Receiver.created)
     assert session.snapshot.session_id == "session-a"
 
@@ -671,16 +618,11 @@ def test_transport_reset_discards_stale_session_and_receivers() -> None:
     assert session.snapshot.session_id == ""
     assert session.active_sim_id == ""
     assert session.connected_streams == ()
-    assert all(receiver.closed for receiver in receivers)
+    assert len(receivers) == 2 and all(receiver.closed for receiver in receivers)
     assert "simulation transport failed" in session.last_error
 
 
-def test_turn_refresh_replaces_both_peers_without_reopening_the_session() -> None:
-    Receiver.created.clear()
-    endpoint = Endpoint()
-    session = new_session()
-    session.run_cycle(endpoint)
-    request_id = str(endpoint.sent[0][1]["payload"]["request_id"])
+def turn_credentials():
     first_turn = TurnCredentials(
         urls=("turn:relay.example:3478",),
         username="first",
@@ -693,6 +635,15 @@ def test_turn_refresh_replaces_both_peers_without_reopening_the_session() -> Non
         credential="second-secret",
         expires_at=2000.0,
     )
+    return first_turn, second_turn
+
+
+def test_turn_refresh_replaces_both_peers_without_reopening_the_session() -> None:
+    endpoint = Endpoint()
+    session = new_session()
+    session.run_cycle(endpoint)
+    request_id = str(endpoint.sent[0][1]["payload"]["request_id"])
+    first_turn, second_turn = turn_credentials()
     endpoint.inbox.append(opened(request_id, turn=first_turn))
     session.run_cycle(endpoint)
     endpoint.inbox.extend((answer("observer"), answer("hand_eye_preview")))
@@ -706,7 +657,7 @@ def test_turn_refresh_replaces_both_peers_without_reopening_the_session() -> Non
     offers = [entry for entry in endpoint.sent if entry[0] == "webrtc_signal"]
     assert len(offers) == 4
     assert len(Receiver.created) == 4
-    assert all(receiver.closed for receiver in old_receivers)
+    assert len(old_receivers) == 2 and all(receiver.closed for receiver in old_receivers)
     assert all(receiver.turn == second_turn for receiver in Receiver.created[-2:])
     assert session.snapshot.session_id == "session-a"
     assert session.connected_streams == ()
@@ -716,15 +667,15 @@ def test_turn_refresh_replaces_both_peers_without_reopening_the_session() -> Non
     assert len(Receiver.created) == 4
 
 
-def test_failed_turn_refresh_keeps_the_working_receivers() -> None:
-    Receiver.created.clear()
+@pytest.mark.parametrize("fail_at", [3, 4], ids=["first-replacement", "second-replacement"])
+def test_failed_turn_refresh_keeps_the_working_receivers(fail_at) -> None:
     endpoint = Endpoint()
     calls = 0
 
     def receiver_factory() -> Receiver:
         nonlocal calls
         calls += 1
-        if calls == 3:
+        if calls == fail_at:
             raise RuntimeError("replacement receiver failed")
         return Receiver()
 
@@ -737,18 +688,7 @@ def test_failed_turn_refresh_keeps_the_working_receivers() -> None:
     )
     session.run_cycle(endpoint)
     request_id = str(endpoint.sent[0][1]["payload"]["request_id"])
-    first_turn = TurnCredentials(
-        urls=("turn:relay.example:3478",),
-        username="first",
-        credential="first-secret",
-        expires_at=1000.0,
-    )
-    second_turn = TurnCredentials(
-        urls=("turn:relay.example:3478",),
-        username="second",
-        credential="second-secret",
-        expires_at=2000.0,
-    )
+    first_turn, second_turn = turn_credentials()
     endpoint.inbox.append(opened(request_id, turn=first_turn))
     session.run_cycle(endpoint)
     old_receivers = tuple(Receiver.created)
@@ -763,15 +703,14 @@ def test_failed_turn_refresh_keeps_the_working_receivers() -> None:
     )
     assert all(not receiver.closed for receiver in old_receivers)
     assert "replacement receiver failed" in session.last_error
+    assert len(old_receivers) == 2 and len(Receiver.created) == fail_at - 1
+    if fail_at == 4:
+        assert Receiver.created[2].closed, "partial TURN replacement leaked"
+    assert len([message for message in endpoint.sent if message[0] == "webrtc_signal"]) == 2
 
 
 def test_commands_use_the_independent_simulation_session_lease() -> None:
-    endpoint = Endpoint()
-    session = new_session()
-    session.run_cycle(endpoint)
-    request_id = endpoint.sent[0][1]["payload"]["request_id"]
-    endpoint.inbox.append(opened(str(request_id)))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session()
 
     command_id = session.send_command("orbit", {"dx": 0.25, "dy": -0.5})
     session.run_cycle(endpoint)
@@ -798,10 +737,7 @@ def test_command_backlog_counts_inflight_commands_and_stays_bounded() -> None:
         max_pending_commands=8,
         autostart=False,
     )
-    session.run_cycle(endpoint)
-    request_id = endpoint.sent[0][1]["payload"]["request_id"]
-    endpoint.inbox.append(opened(str(request_id)))
-    session.run_cycle(endpoint)
+    grant_session(session, endpoint)
 
     for index in range(8):
         assert session.send_command("reset_view")
@@ -814,12 +750,7 @@ def test_command_backlog_counts_inflight_commands_and_stays_bounded() -> None:
 
 
 def test_successful_command_result_releases_inflight_tracking() -> None:
-    endpoint = Endpoint()
-    session = new_session()
-    session.run_cycle(endpoint)
-    request_id = endpoint.sent[0][1]["payload"]["request_id"]
-    endpoint.inbox.append(opened(str(request_id)))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session()
 
     command_id = session.send_command("reset_view")
     session.run_cycle(endpoint)
@@ -830,36 +761,27 @@ def test_successful_command_result_releases_inflight_tracking() -> None:
     ][-1]
     assert session.snapshot.pending_commands == 1
 
-    result = SimulationResultPayload(
-        request_id=command_id,
-        session_id="session-a",
-        command="reset_view",
-        ok=True,
-        reason="reset",
-    )
-    endpoint.inbox.append(
-        make_envelope(
-            "simulation_result",
-            "sim-a",
-            target_id="ui-a",
-            payload=result.to_payload(),
-            lease_id="session-a",
-            seq=3,
+    def acknowledge(source, lease):
+        result = SimulationResultPayload(
+            request_id=command_id, session_id=lease, command="reset_view", ok=True, reason="reset",
         )
-    )
-    session.run_cycle(endpoint)
+        endpoint.inbox.append(make_envelope(
+            "simulation_result", source, target_id="ui-a", payload=result.to_payload(),
+            lease_id=lease, seq=3,
+        ))
+        session.run_cycle(endpoint)
 
+    for source, lease in [("sim-b", "session-a"), ("sim-a", "session-b")]:
+        acknowledge(source, lease)
+        assert session.snapshot.pending_commands == 1, (source, lease)
+        assert command_message.message_id in session._sent_messages
+    acknowledge("sim-a", "session-a")
     assert session.snapshot.pending_commands == 0
     assert command_message.message_id not in session._sent_messages
 
 
 def test_adjacent_camera_deltas_are_summed_without_crossing_command_barriers() -> None:
-    endpoint = Endpoint()
-    session = new_session()
-    session.run_cycle(endpoint)
-    request_id = endpoint.sent[0][1]["payload"]["request_id"]
-    endpoint.inbox.append(opened(str(request_id)))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session()
 
     session.send_command("orbit", {"dx": 0.2, "dy": -0.1})
     session.send_command("orbit", {"dx": 0.3, "dy": 0.4})
@@ -883,20 +805,14 @@ def test_adjacent_camera_deltas_are_summed_without_crossing_command_barriers() -
 
 
 def test_switch_closes_old_peers_and_opens_next_target_after_revocation() -> None:
-    Receiver.created.clear()
-    endpoint = Endpoint()
-    session = new_session()
-    session.run_cycle(endpoint)
-    request_id = endpoint.sent[0][1]["payload"]["request_id"]
-    endpoint.inbox.append(opened(str(request_id)))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session()
     old_receivers = list(Receiver.created)
 
     session.switch_target("sim-b")
     session.run_cycle(endpoint)
     close = [entry for entry in endpoint.sent if entry[0] == "close_simulation_session"]
     assert len(close) == 1
-    assert all(receiver.closed for receiver in old_receivers)
+    assert len(old_receivers) == 2 and all(receiver.closed for receiver in old_receivers)
 
     revoked = SimulationSessionRevokedPayload(
         session_id="session-a",
@@ -921,12 +837,7 @@ def test_switch_closes_old_peers_and_opens_next_target_after_revocation() -> Non
 
 
 def test_status_is_parsed_as_typed_simulation_state() -> None:
-    endpoint = Endpoint()
-    session = new_session()
-    session.run_cycle(endpoint)
-    request_id = endpoint.sent[0][1]["payload"]["request_id"]
-    endpoint.inbox.append(opened(str(request_id)))
-    session.run_cycle(endpoint)
+    session, endpoint = open_session()
     status = SimulationStatusPayload(
         epoch=3,
         paused=True,
@@ -958,20 +869,10 @@ def test_close_is_idempotent_without_starting_the_transport_thread() -> None:
     assert session.frame("observer") is None
 
 
-def _open_command_session():
-    endpoint = Endpoint()
-    session = new_session()
-    session.run_cycle(endpoint)
-    request_id = endpoint.sent[0][1]["payload"]["request_id"]
-    endpoint.inbox.append(opened(str(request_id)))
-    session.run_cycle(endpoint)
-    return session, endpoint
-
-
 def test_command_submission_cannot_cross_session_change(monkeypatch) -> None:
     from elesim_protocol import SimulationCommandRequest
 
-    session, endpoint = _open_command_session()
+    session, endpoint = open_session()
     parse = SimulationCommandRequest.from_payload
 
     def switch_during_validation(payload):
@@ -986,7 +887,7 @@ def test_command_submission_cannot_cross_session_change(monkeypatch) -> None:
 
 
 def test_command_send_completion_cannot_restore_abandoned_tracking(monkeypatch) -> None:
-    session, endpoint = _open_command_session()
+    session, endpoint = open_session()
     send = endpoint.send
 
     def clear_during_send(message_type, **kwargs):
@@ -1003,7 +904,7 @@ def test_command_send_completion_cannot_restore_abandoned_tracking(monkeypatch) 
 
 
 def test_command_capacity_includes_send_in_progress(monkeypatch) -> None:
-    session, endpoint = _open_command_session()
+    session, endpoint = open_session()
     session._commands.capacity = 8
     for _ in range(8):
         assert session.send_command("reset_view")
@@ -1023,7 +924,7 @@ def test_command_capacity_includes_send_in_progress(monkeypatch) -> None:
 
 @pytest.mark.parametrize("age", [float("nan"), float("inf"), -1.0, "invalid", RuntimeError("decoder clock failed")])
 def test_invalid_decoder_clock_is_not_live_and_retries_only_affected_stream(age) -> None:
-    session, endpoint = _open_command_session()
+    session, endpoint = open_session()
     endpoint.inbox.extend([answer("observer"), answer("hand_eye_preview")])
     session.run_cycle(endpoint)
     observer = session.receiver("observer")
@@ -1076,3 +977,15 @@ def test_reset_receipt_survives_display_commands_only_within_its_session():
     assert session.snapshot.last_result.request_id=='2'
     session._clear_session_locked()
     assert session.last_reset_result is None
+
+
+def test_build_retry_has_a_bounded_fast_window_and_resets_on_transport_error():
+    session = new_session(Clock())
+    with session._lock:
+        for attempt in range(65):
+            session._schedule_open_retry_locked(building=True, now=0.0)
+            assert session._retry_after == (0.5 if attempt == 0 else 1.0 if attempt < 60 else 5.0)
+        session._schedule_open_retry_locked(now=0.0)
+        assert session._retry_after == session.retry_s
+        session._schedule_open_retry_locked(building=True, now=0.0)
+        assert session._retry_after == session.retry_s

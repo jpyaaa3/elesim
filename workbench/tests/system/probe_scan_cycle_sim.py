@@ -93,7 +93,10 @@ def main():
             reason = original_edit(runtime, command)
             row.update(reason=reason, ok=True, revision=app.imported_scene.revision,
                 elapsed_s=time.time()-started, timings=scene.scene_rebuilder.last_timings)
-            row['entity_state_preserved'] = True
+            required = set(scene.scene_rebuilder.base_names)
+            missing = required - (before.keys() & {ent.name for ent in scene.scene.entities})
+            row['missing_base_entities'] = sorted(missing)
+            row['entity_state_preserved'] = bool(required) and not missing
             row['entity_pose_errors'] = {}
             for ent in scene.scene.entities:
                 if ent.name not in before:
@@ -102,7 +105,11 @@ def main():
                 for key,value in (('q',ent.get_qpos()), ('v',ent.get_dofs_velocity()),
                         ('position',ent.get_pos()), ('quat',ent.get_quat())):
                     current = array(value)
+                    if current.shape != old[key].shape:
+                        raise ValueError(f"{ent.name}/{key} shape changed: {old[key].shape} to {current.shape}")
                     error = float(np.max(np.abs(current-old[key]))) if current.size else 0.
+                    if not np.isfinite(error):
+                        raise ValueError(f"{ent.name}/{key} non-finite pose error")
                     if error > 1e-6:
                         row['entity_state_preserved'] = False
                         row['entity_pose_errors'][ent.name+'/'+key] = error

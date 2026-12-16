@@ -84,5 +84,9 @@ def test_real_view_planner_acquires_multiple_sensor_only_silhouettes(tmp_path, d
     artifact = SceneArtifact.load(report['scene_manifest'])
     assert artifact.objects[0].observed_points == len(points)
     assert artifact.objects[0].predicted_points == 0
-    for path in (tmp_path/'scan/frames').glob('*.npz'):
-        SensorObservation.load(path)  # Strict packet excludes truth/mesh fields.
+    frames = sorted((tmp_path/'scan/frames').glob('*.npz'))
+    assert len(frames) == len(acquired), (frames, report['stop_reason'])
+    for seq, (path, q) in enumerate(zip(frames, acquired), start=1):
+        packet = SensorObservation.load(path)  # Strict packet excludes truth/mesh fields.
+        assert (packet.source_id, packet.source_boot_id, packet.seq) == ('sim-fixture', 'boot', seq)
+        np.testing.assert_allclose(packet.encoder_q, q, err_msg=str(path))

@@ -58,3 +58,28 @@ def test_rl_respects_a_custom_operating_cap(tmp_path):
     path = tmp_path / "sim.yaml"
     path.write_text(yaml.safe_dump(config))
     assert load_mechanism(path).linear_m == pytest.approx((-150/2000, 0.0))
+
+
+def test_role_mounts_match_shipped_assembly():
+    from elesim_pilot.config.schema import SpawnConfig as PilotSpawn
+    from elesim_sim.config.schema import SpawnConfig as SimSpawn
+
+    model = ET.parse(ROOT / "payload/data/models/assemblies/zed-mini/robot.urdf")
+    origin = model.find("./joint[@name='j_go2_base_arm_plate']/origin")
+    expected = tuple(map(float, origin.attrib["xyz"].split()))
+
+    def mounts(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key == "mount_offset_m":
+                    yield tuple(item)
+                else:
+                    yield from mounts(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from mounts(item)
+
+    for role, spawn, count in (("pilot", PilotSpawn, 3), ("sim", SimSpawn, 1)):
+        assert spawn().go2_mount_offset_m == expected, role
+        config = yaml.safe_load((ROOT / f"payload/config/{role}/config.yaml").read_text())
+        assert list(mounts(config)) == [expected] * count, role

@@ -62,6 +62,7 @@ def test_hidden_manual_pad_releases_velocity_once_and_final_slider_draft():
     requests = [request[0] for request in cache.requests[before:]]
     assert [request[1] for request in requests] == ['send_go2_velocity', 'apply_partial_control_u']
     assert cache.requests[before][1] == dict(vx=0., vy=0., wz=0.)
+    assert requests[1][2:] == ({'s1': 12.},)
     assert panel._go2_respawn_blocked and not panel._go2_was_active
     assert not panel._control_u_dragging and not panel._control_u_dirty
 
@@ -299,7 +300,7 @@ def test_detached_video_is_not_drawn_again_in_main_workspace(ui_context):
         imgui.new_frame()
         panel._draw_controls_window()
         imgui.render()
-    assert drawn == ['video']
+        assert drawn == ([] if detached else ['video'])
 
 
 @pytest.mark.parametrize('streams', [

@@ -10,6 +10,7 @@ from elesim_ui.panels import ik
     ("ready", "Execute path", "execute_arm_trajectory"),
     ("planning", "Execute path", None),
     ("executing", "Plan XYZ", None),
+    ("settling", "Plan XYZ", None),
     ("executing", "Cancel path", "cancel_arm_trajectory"),
 ])
 def test_plan_execute_cancel_are_separate_and_gated(monkeypatch, phase, clicked, expected):
@@ -35,15 +36,38 @@ def test_plan_execute_cancel_are_separate_and_gated(monkeypatch, phase, clicked,
         assert calls[0][1] == ("prepared-id",)
 
 
-def test_request_error_is_kept_after_callback_and_other_snapshots():
+def capture_status(monkeypatch):
+    messages = []
+    no_op = lambda *args, **kwargs: None
+    monkeypatch.setattr(ik, "begin_disabled_ui", lambda _disabled: None)
+    monkeypatch.setattr(ik, "end_disabled_ui", no_op)
+    monkeypatch.setattr(ik, "imgui", NS(
+        separator=no_op,
+        text=lambda value: messages.append(str(value)),
+        text_disabled=lambda value: messages.append(str(value)),
+        text_wrapped=lambda value: messages.append(str(value)),
+        same_line=no_op,
+        button=lambda _label: False,
+    ))
+    return messages
+
+
+def test_request_error_is_kept_after_callback_and_other_snapshots(monkeypatch):
+    messages = capture_status(monkeypatch)
     callbacks = {}
     def request(**kwargs): callbacks.update(kwargs)
-    panel = NS(service=NS(plan_arm_to_target=request))
+    status = dict(available=True, phase="idle")
+    panel = NS(service=NS(plan_arm_to_target=request, session=NS(service_value=lambda *_: status)))
     ik._path_request(panel, "plan_arm_to_target")
     assert panel._curobo_action["pending"]
     callbacks["on_error"]("Robot not connected")
     assert not panel._curobo_action["pending"]
     assert panel._curobo_action["error"] == "Robot not connected"
+    for phase in ("idle", "ready"):
+        status["phase"] = phase
+        messages.clear()
+        ik._draw_curobo(panel)
+        assert "Request failed: Robot not connected" in messages, (phase, messages)
 
 
 @pytest.mark.parametrize("current_xyz", [
@@ -106,18 +130,7 @@ def test_use_current_xyz_copies_a_valid_measured_pose(monkeypatch):
 
 
 def test_settling_status_displays_axis_residual_from_final_goal(monkeypatch):
-    messages = []
-    no_op = lambda *args, **kwargs: None
-    monkeypatch.setattr(ik, "begin_disabled_ui", lambda _disabled: None)
-    monkeypatch.setattr(ik, "end_disabled_ui", no_op)
-    monkeypatch.setattr(ik, "imgui", NS(
-        separator=no_op,
-        text=lambda value: messages.append(str(value)),
-        text_disabled=lambda value: messages.append(str(value)),
-        text_wrapped=lambda value: messages.append(str(value)),
-        same_line=no_op,
-        button=lambda _label: False,
-    ))
+    messages = capture_status(monkeypatch)
     status = {
         "available": True,
         "phase": "settling",
@@ -133,23 +146,12 @@ def test_settling_status_displays_axis_residual_from_final_goal(monkeypatch):
 
 
 def test_target_status_shows_object_and_planned_claw_centers(monkeypatch):
-    messages = []
-    no_op = lambda *args, **kwargs: None
-    monkeypatch.setattr(ik, "begin_disabled_ui", lambda _disabled: None)
-    monkeypatch.setattr(ik, "end_disabled_ui", no_op)
-    monkeypatch.setattr(ik, "imgui", NS(
-        separator=no_op,
-        text=lambda value: messages.append(str(value)),
-        text_disabled=lambda value: messages.append(str(value)),
-        text_wrapped=lambda value: messages.append(str(value)),
-        same_line=no_op,
-        button=lambda _label: False,
-    ))
+    messages = capture_status(monkeypatch)
     status = {
         "available": True,
         "phase": "ready",
         "target_xyz": [.12, -.01, .5],
-        "planned_xyz": [.12, -.01, .5],
+        "planned_xyz": [.121, -.012, .499],
     }
     panel = NS(service=NS(session=NS(service_value=lambda *_args: status)))
 
@@ -157,5 +159,5 @@ def test_target_status_shows_object_and_planned_claw_centers(monkeypatch):
 
     assert any("between the open claws" in value for value in messages)
     assert any("Object center XYZ: 0.1200, -0.0100, 0.5000 m" in value for value in messages)
-    assert any("Planned claw-center XYZ: 0.1200, -0.0100, 0.5000 m" in value
+    assert any("Planned claw-center XYZ: 0.1210, -0.0120, 0.4990 m" in value
                for value in messages)

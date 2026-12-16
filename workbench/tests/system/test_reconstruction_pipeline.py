@@ -49,6 +49,7 @@ from types import SimpleNamespace
 sys.path.extend(json.loads(sys.argv[2]))
 from elesim_sim.simulation.scene_artifact import add_scene_artifact
 assert importlib.util.find_spec("elesim_pilot") is None
+assert importlib.util.find_spec("workbench") is None
 class Scene:
     def __init__(self): self.meshes = []
     def add_entity(self, morph): self.meshes.append(morph); return morph
@@ -56,6 +57,7 @@ genesis = SimpleNamespace(morphs=SimpleNamespace(Mesh=lambda **kw: kw))
 physics, render = Scene(), Scene()
 artifact, entities = add_scene_artifact(physics, genesis, sys.argv[1])
 add_scene_artifact(render, genesis, sys.argv[1], collision=False, expected_revision=artifact.revision)
+assert len(physics.meshes) == len(render.meshes) == 2
 assert [m["file"] for m in physics.meshes] == [m["file"] for m in render.meshes]
 assert all(m["collision"] for m in physics.meshes)
 assert not any(m["collision"] for m in render.meshes)

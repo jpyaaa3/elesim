@@ -28,9 +28,6 @@ def controller_library(tmp_path_factory):
 #include "motion_limits.h"
 extern "C" unsigned fake_read(int id, int address) { return dynamixel::registers[id][address]; }
 extern "C" int fake_bad_enable() { return dynamixel::enabled_before_hold; }
-extern "C" void fake_set_current_raw(int id, unsigned value) {
-  dynamixel::registers[id][126] = value;
-}
 extern "C" void fake_set_load_raw(int id, unsigned value) {
   dynamixel::registers[id][126] = value;
 }
@@ -43,12 +40,14 @@ extern "C" void fake_set_torque(int id, unsigned value) {
 extern "C" void fake_set_hardware_error(int id, int value) {
   dynamixel::hardware_errors[id] = value ? 1 : 0;
 }
+extern "C" unsigned fake_goal_at_reboot(int id) { return dynamixel::goal_at_reboot[id]; }
 extern "C" int fake_reboot_count(int id) { return dynamixel::reboot_count[id]; }
 extern "C" void fake_reset() {
   dynamixel::enabled_before_hold = 0;
   for (int id=1; id<=5; ++id) {
     dynamixel::hardware_errors[id] = 0;
     dynamixel::reboot_count[id] = 0;
+    dynamixel::goal_at_reboot[id] = 0;
     for (int address=0; address<256; ++address) dynamixel::registers[id][address] = 0;
     dynamixel::registers[id][132] = id == 5 ? 3000 : 2048;
   }
@@ -83,6 +82,7 @@ def test_torque_on_preloads_measured_hold_before_enabling_any_motor(controller_l
         arm.torque_on_all()
         assert lib.fake_bad_enable() == 0
         for motor in range(1, 6):
+            assert lib.fake_read(motor, 64) == 1, f"motor {motor} torque not enabled"
             assert lib.fake_read(motor, 116) == lib.fake_read(motor, 132)
     finally:
         arm.close()
@@ -183,7 +183,8 @@ def test_reboot_faulted_motor_rebases_goal_then_verifies_all_torque_off(controll
         assert arm.reboot_faulted_motor() == 5
 
         assert lib.fake_reboot_count(5) == 1
-        assert lib.fake_read(5, 116) == 1777  # Old goal replaced before reboot.
+        assert lib.fake_goal_at_reboot(5) == 1777, "stale goal at SDK reboot entry"
+        assert lib.fake_read(5, 116) == 1777
         assert all(lib.fake_read(motor, 64) == 0 for motor in range(1, 6))
         state = arm.snapshot()
         assert state.fault == ""
@@ -261,7 +262,7 @@ def test_gripper_contact_rebases_goal_without_dropping_arm_torque(controller_lib
 
 def test_gripper_sustained_load_holds_while_still_compressing_object(controller_library):
     arm, lib = make_arm(controller_library)
-    lib.fake_set_current_raw.argtypes = [ctypes.c_int, ctypes.c_uint]
+    lib.fake_set_load_raw.argtypes = [ctypes.c_int, ctypes.c_uint]
     lib.fake_set_position.argtypes = [ctypes.c_int, ctypes.c_uint]
     stop = threading.Event()
     mover = None

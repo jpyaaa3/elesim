@@ -179,21 +179,16 @@ class TestBridgeMock(unittest.TestCase):
         cfg = Go2HardwareConfig(enabled=True, vel_deadband=0.02, stop_on_zero_vel=True)
         bridge = UnitreeRos2Bridge(cfg)
         bridge._started = True
-        bridge._Request = MagicMock()
+        bridge._Request = MagicMock
         bridge._pub = MagicMock()
-        published: list[tuple[int, str]] = []
-
-        def _capture(api_id: int, parameter: str) -> None:
-            published.append((int(api_id), str(parameter)))
-
-        bridge._publish_api = _capture  # type: ignore[method-assign]
-
         bridge.set_velocity(0.3, 0.0, 0.2)
-        self.assertEqual(published[-1][0], API_MOVE)
-        self.assertEqual(json.loads(published[-1][1]), {"x": 0.3, "y": 0.0, "z": 0.2})
-
         bridge.set_velocity(0.0, 0.0, 0.0)
-        self.assertEqual(published[-1][0], API_STOP_MOVE)
+
+        move, stop = [call.args[0] for call in bridge._pub.publish.call_args_list]
+        self.assertEqual(move.header.identity.api_id, 1008)
+        self.assertEqual(json.loads(move.parameter), {"x": 0.3, "y": 0.0, "z": 0.2})
+        self.assertEqual(stop.header.identity.api_id, 1003)
+        self.assertEqual(stop.parameter, "")
 
     def test_sport_move_preserves_admitted_velocity_on_send_and_repeat(self) -> None:
         # Previously installed profiles may explicitly enable the retired feedback loop.
@@ -224,20 +219,15 @@ class TestBridgeMock(unittest.TestCase):
         cfg = Go2HardwareConfig(enabled=True, stop_on_zero_vel=True)
         bridge = UnitreeRos2Bridge(cfg)
         bridge._started = True
-        bridge._Request = MagicMock()
+        bridge._Request = MagicMock
         bridge._pub = MagicMock()
-        published: list[tuple[int, str]] = []
-
-        def _capture(api_id: int, parameter: str) -> None:
-            published.append((int(api_id), str(parameter)))
-
-        bridge._publish_api = _capture  # type: ignore[method-assign]
-
-        bridge.set_velocity(0.2, 0.0, 0.0)
-        published.clear()
+        bridge.set_velocity(0.2, 0., 0.)
+        bridge._pub.publish.reset_mock()
         bridge.call_sport_pose("recovery_stand")
-        self.assertEqual(published[0][0], API_STOP_MOVE)
-        self.assertEqual(published[-1][0], API_RECOVERY_STAND)
+        self.assertEqual(
+            [call.args[0].header.identity.api_id for call in bridge._pub.publish.call_args_list],
+            [1003, 1006],
+        )
 
     def test_sit_to_stand_lock_has_no_intermediate_stop_move(self) -> None:
         bridge = UnitreeRos2Bridge(Go2HardwareConfig())

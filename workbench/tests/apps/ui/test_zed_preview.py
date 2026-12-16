@@ -4,7 +4,6 @@ import threading
 import time
 from types import SimpleNamespace
 
-import av
 import numpy as np
 
 from elesim_ui.sim_view import SimView
@@ -15,6 +14,7 @@ class FakeSubscriber:
     def __init__(self, *_args, **_kwargs) -> None:
         self.closed = False
         self.sent = False
+        self.next_receive = threading.Event()
 
     def connect(self) -> None:
         pass
@@ -23,6 +23,7 @@ class FakeSubscriber:
         if not self.sent:
             self.sent = True
             return SimpleNamespace(source_id="robot-go2")
+        self.next_receive.set()
         time.sleep(min(timeout_ms / 1000.0, 0.01))
         return None
 
@@ -32,18 +33,20 @@ class FakeSubscriber:
 
 def test_zed_preview_receives_latest_frame_off_ui_thread() -> None:
     subscriber = FakeSubscriber()
-    ready = threading.Event()
+    decoders = []
     color = SimpleNamespace(shape=(480, 640, 3))
     preview = ZedCameraPreview(
         "/elesim/pilot_main/rgbd/frame",
         endpoint_id="ui-test",
         settings=SimpleNamespace(),
         subscriber_factory=lambda *_args, **_kwargs: subscriber,
-        decoder=lambda _frame: (ready.set(), color)[1],
+        decoder=lambda _frame: (decoders.append(threading.get_ident()), color)[1],
     )
     preview.start()
     try:
-        assert ready.wait(timeout=1.0)
+        # Publication is complete only after the decoder returns.
+        assert subscriber.next_receive.wait(timeout=1.), preview.last_error
+        assert len(decoders) == 1 and decoders[0] != threading.get_ident()
         assert preview.frame is color
         assert preview.frame_version == 1
         assert preview.source_id == "robot-go2"
@@ -64,6 +67,7 @@ def test_zed_camera_view_is_selected_when_available() -> None:
 
 
 def test_jpeg_color_is_decoded_to_bgr_for_the_ui_texture() -> None:
+    import av
     image = np.zeros((48, 64, 3), dtype=np.uint8)
     image[:, :, 2] = 220
     encoder = av.CodecContext.create("mjpeg", "w")
@@ -85,3 +89,4 @@ def test_jpeg_color_is_decoded_to_bgr_for_the_ui_texture() -> None:
 
     assert decoded.shape == image.shape
     assert decoded.dtype == image.dtype
+    np.testing.assert_allclose(decoded.mean(axis=(0, 1)), [0., 0., 220.], atol=8.)

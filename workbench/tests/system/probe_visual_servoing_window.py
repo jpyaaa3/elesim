@@ -170,7 +170,7 @@ class WindowDemo:
             self.xdo('key','Return')
             self.wait('three-view budget',lambda:c.max_views == 3,10.)
             time.sleep(1.)
-            self.click('Start scan & reconstruction##vs-scan')
+            self.click('##vs-scan')
             self.wait('active scan',lambda:service.object_scan.get('active'),15.)
             self.wait('scan and Poisson completion',lambda:service.object_scan.get('phase')
                 in ('completed','failed','cancelled'),620.)
@@ -184,13 +184,13 @@ class WindowDemo:
             self.wait('apply preflight',lambda:not c.reason('apply'),30.)
             time.sleep(2.)
             self.capture('window-reconstruction')
-            before = {s:sim.frame_version(s) or 0 for s in ('observer','hand_eye_preview')}
             self.click('Apply reconstruction to Sim##vs-apply',scroll=True)
             self.wait('matching Apply acknowledgement',lambda:not c.pending
                 and c.scene_outcome == 'applied',120.)
             assert not c.error,c.error
             self.evidence['application'] = asdict(sim.snapshot.last_result)
             assert self.evidence['application']['ok']
+            before = {s:sim.frame_version(s) or 0 for s in ('observer','hand_eye_preview')}
             self.wait('fresh cameras after apply',lambda:all((sim.frame_version(s) or 0)
                 > before[s]+4 for s in before),30.)
             self.xdo('mousemove','--window',self.window_id,1500,950)

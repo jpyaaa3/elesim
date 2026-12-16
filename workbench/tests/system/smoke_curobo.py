@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import importlib.metadata
 import json
+import re
 from pathlib import Path
 import time
 
@@ -14,6 +15,18 @@ import yaml
 
 from elesim_pilot.robot.arm.curobo import CuRoboError, CuRoboPlanner
 from elesim_pilot.robot.arm.iklib.kinematics import _forward_grasp_world, _forward_link_tf
+
+
+def require_collision(error, expected):
+    # The validator also raises CuRoboError for invalid inputs and failed IK.
+    match = re.search(r"world=([^,]+), self_collision=(\S+)", str(error))
+    if not match:
+        raise AssertionError(f"expected {expected} collision, got {error}") from error
+    world, arm = map(float, match.groups())
+    cause = (world, arm) if expected == "world" else (arm, world)
+    assert np.isfinite(cause).all() and cause[0] != 0 and cause[1] == 0, (
+        f"expected only {expected} collision, got {error}"
+    )
 
 
 def main():
@@ -58,8 +71,11 @@ def main():
         try:
             planner.validate_configuration(q)
             valid.append(q)
-        except CuRoboError:
+        except CuRoboError as error:
+            require_collision(error, "self")
             rejected.append(q)
+    for label, values in (("FK", errors), ("spheres", sphere_errors), ("rotation", orientation_errors)):
+        assert np.isfinite(values).all(), f"non-finite GPU {label} errors: {values}"
     assert max(errors) < 2e-5, f"GPU FK mismatch: {max(errors)} m"
     assert max(sphere_errors) < 2e-5, f"GPU collision geometry mismatch: {max(sphere_errors)}"
     assert max(orientation_errors) < 2e-5, f"GPU tool rotation mismatch: {max(orientation_errors)} rad"
@@ -69,8 +85,8 @@ def main():
     assert rejected, "probe needs at least one self-colliding pose"
     try:
         planner.validate_configuration(rejected[0])
-    except CuRoboError:
-        pass
+    except CuRoboError as error:
+        require_collision(error, "self")
     else:
         raise AssertionError("self-colliding pose was accepted")
     # Stock v0.7.8's serial fallback leaves positive output after a collision.
@@ -100,14 +116,14 @@ def main():
     }}}))
     try:
         planner.validate_configuration(start)
-    except CuRoboError:
-        pass
+    except CuRoboError as error:
+        require_collision(error, "world")
     else:
         raise AssertionError("obstacle collision was not rejected")
     try:
         planner.plan_joint(start, goal)
-    except CuRoboError:
-        pass
+    except CuRoboError as error:
+        require_collision(error, "world")
     else:
         raise AssertionError("blocked planning returned a path")
     result = dict(gpu_fk_samples=len(errors), max_fk_error_m=max(errors),

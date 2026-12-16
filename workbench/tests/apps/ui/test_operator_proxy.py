@@ -74,8 +74,9 @@ def test_remote_service_reads_snapshot_cache_and_submits_commands_nonblocking() 
     assert service.control_mapping() == SimMappingConfig()
     assert service.pick_e2e_running() is False
 
+    assert not session.submitted and session.snapshot_requests == 0
     service.stop_pick_e2e()
-    assert session.submitted[-1][:2] == ("service_call", "stop_pick_e2e")
+    assert session.submitted == [("service_call", "stop_pick_e2e", (), {})]
     assert session.closed is False
 
     assert service.refresh_host_state() is None

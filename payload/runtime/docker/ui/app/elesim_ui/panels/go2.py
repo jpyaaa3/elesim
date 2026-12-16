@@ -7,6 +7,7 @@ import glfw
 import imgui
 
 from elesim_protocol import CAPABILITY_GO2_SIT
+from elesim_protocol.messages import HOME_GAIT_CAPABILITY
 from elesim_ui.helpers import (
     _button,
     _color_u32,
@@ -177,21 +178,16 @@ def _shape_button(
     hovered = bool(getattr(imgui, "is_item_hovered", lambda: False)())
     draw_list = imgui.get_window_draw_list()
 
-    if kind == "stop":
+    if kind in ("stop", "ctrl"):
         base = (0.80, 0.82, 0.85)
         hover = (0.72, 0.75, 0.80)
         down = (0.58, 0.62, 0.68)
-        glyph = "STOP"
-    elif kind in ("turn_left", "turn_right"):
-        base = (0.82, 0.84, 0.87)
-        hover = (0.76, 0.79, 0.84)
-        down = (0.66, 0.70, 0.76)
-        glyph = text
+        glyph = "STOP" if kind == "stop" else "Ctrl"
     else:
         base = (0.86, 0.90, 0.95)
         hover = (0.78, 0.86, 0.98)
         down = (0.66, 0.78, 0.96)
-        glyph = ""
+        glyph = text
 
     fill = down if active else hover if hovered else base
     fg = _color_u32(0.12, 0.14, 0.17, 1.0)
@@ -265,6 +261,7 @@ def _send_go2_velocity(
 
 
 def _stop_go2(panel) -> None:
+    panel._go2_ctrl_latched = False
     # Holding SPACE used to submit a zero command every render frame.  One
     # forced stop is sufficient; the next non-zero command starts a new
     # deadman interval and clears this edge marker.
@@ -334,6 +331,9 @@ def _draw_teleop_pad(panel, width: float) -> bool:
     key_turn_left = _key_down(panel, glfw.KEY_Q)
     key_turn_right = _key_down(panel, glfw.KEY_E)
     key_stop = _key_down(panel, glfw.KEY_SPACE)
+    key_ctrl = _key_down(panel, glfw.KEY_LEFT_CONTROL) or _key_down(panel, glfw.KEY_RIGHT_CONTROL)
+    if getattr(panel, "_go2_respawn_blocked", False) or key_ctrl:
+        panel._go2_ctrl_latched = False
 
     _center_next_item(row_w, width)
     imgui.begin_group()
@@ -360,9 +360,8 @@ def _draw_teleop_pad(panel, width: float) -> bool:
         vy += float(panel._go2_teleop_vy_mps)
         active = True
     imgui.same_line()
-    clicked, _ = _shape_button(panel, "stop", "go2_stop_shape", cell, force_active=key_stop)
-    if clicked or key_stop:
-        _stop_go2(panel)
+    clicked, stop_held = _shape_button(panel, "stop", "go2_stop_shape", cell, force_active=key_stop)
+    key_stop = key_stop or clicked or stop_held
     imgui.same_line()
     _, held = _shape_button(panel, "right", "go2_right_shape", cell, force_active=key_right)
     if held:
@@ -374,7 +373,11 @@ def _draw_teleop_pad(panel, width: float) -> bool:
         wz -= float(panel._go2_teleop_wz_radps)
         active = True
 
-    imgui.dummy(cell, cell)
+    # A mouse can only hold one button. Arm Ctrl until the next movement ends.
+    latched = getattr(panel, "_go2_ctrl_latched", False)
+    ctrl_clicked, _ = _shape_button(panel, "ctrl", "go2_ctrl_shape", cell, force_active=key_ctrl or latched)
+    if ctrl_clicked and not key_ctrl:
+        panel._go2_ctrl_latched = not latched
     imgui.same_line()
     imgui.dummy(cell, cell)
     imgui.same_line()
@@ -391,13 +394,19 @@ def _draw_teleop_pad(panel, width: float) -> bool:
     if _respawn_blocks_teleop(panel, active=active, key_stop=key_stop):
         return False
 
-    if key_stop:
+    ctrl = key_ctrl or getattr(panel, "_go2_ctrl_latched", False)
+    # Releasing Ctrl before the direction must never turn a small shift into a walk.
+    released_ctrl = getattr(panel, "_go2_ctrl_active", False) and not ctrl
+    panel._go2_ctrl_active = active and ctrl
+    if key_stop or released_ctrl:
+        _stop_go2(panel)
+        panel._go2_respawn_blocked = active
         return False
     if active:
         # Send the first command of a new deadman interval immediately even
         # if the one-shot stop was emitted on the previous frame.
         shift = None
-        if _key_down(panel, glfw.KEY_LEFT_CONTROL) or _key_down(panel, glfw.KEY_RIGHT_CONTROL):
+        if ctrl:
             if bool(vx) != bool(vy) and not wz:
                 shift = ("forward" if vx>0 else "backward") if vx else ("left" if vy>0 else "right")
             vx = vy = wz = 0.
@@ -417,25 +426,35 @@ def _draw_teleop_pad(panel, width: float) -> bool:
     return active
 
 
-def _draw_posture(panel, width: float) -> None:
+def _target_supports(panel, capability: str) -> bool:
     target = panel.service.active_endpoint
-    supports_sit = any(
+    return any(
         descriptor.get("endpoint_id") == target
-        and CAPABILITY_GO2_SIT in descriptor.get("capabilities", ())
+        and capability in descriptor.get("capabilities", ())
         for descriptor in panel.service.available_endpoints
     )
-    buttons = [("Stand (Lock)", "stand_up")]
-    if supports_sit:
-        buttons.append(("Sit", "sit_down"))
-    buttons.append(("Lie Down", "stand_down"))
 
-    available = float(width) / ui_scale(panel)
-    columns = 3 if supports_sit and available >= 320.0 else 2
-    button_width = min(160.0, (available - (columns - 1) * 8.0) / columns)
-    for index, (label, pose) in enumerate(buttons):
-        if index % columns:
+
+def _draw_posture(panel, width: float) -> None:
+    supports_sit = _target_supports(panel, CAPABILITY_GO2_SIT)
+    buttons = (
+        ("Stand", "stand_up", True),
+        ("Lie", "stand_down", True),
+        ("Sit", "sit_down", supports_sit),
+    )
+    available = width - (len(buttons) - 1) * _style_spacing_x()
+    button_width = min(160.0, available / len(buttons) / ui_scale(panel))
+    for index, (label, pose, enabled) in enumerate(buttons):
+        if index:
             imgui.same_line()
-        if _button(panel, f"{label}##go2_{pose}", button_width):
+        if not enabled:
+            imgui.push_style_var(imgui.STYLE_ALPHA, imgui.get_style().alpha * 0.45)
+        try:
+            clicked = _button(panel, f"{label}##go2_{pose}", button_width)
+        finally:
+            if not enabled:
+                imgui.pop_style_var()
+        if enabled and clicked:
             panel._go2_was_active = False
             panel._go2_stop_sent = True
             panel.service.send_go2_sport_pose(pose=pose)
@@ -464,6 +483,9 @@ def draw_go2_panel(panel) -> None:
         imgui.text_wrapped(fault)
         imgui.text_disabled('Reset simulation before retrying locomotion.')
     _draw_teleop_pad(panel, width)
-    imgui.text_disabled("Hold Ctrl + W/A/S/D for a fixed body shift.")
+    if _target_supports(panel, HOME_GAIT_CAPABILITY):
+        imgui.text_disabled("Ctrl + W/A/S/D: fixed shift (arm at Home).")
+    else:
+        imgui.text_disabled("Ctrl + W/A/S/D requires Sim Home gait.")
 
     _draw_posture(panel, width)

@@ -5,7 +5,7 @@ import pytest
 from elesim_ui.panels import floor_calibration
 
 
-@pytest.mark.parametrize("stable,expected", [(1, []), (3, [("confirm_floor_calibration", "plane-7")])])
+@pytest.mark.parametrize("stable,expected", [(1, []), (2, []), (3, [("confirm_floor_calibration", "plane-7")])])
 def test_only_stable_plane_can_be_confirmed_and_no_motion_is_requested(monkeypatch, stable, expected):
     calls, buttons, messages = [], [], []
     monkeypatch.setattr(floor_calibration, "panel_header", lambda *_a, **_k: (True,))

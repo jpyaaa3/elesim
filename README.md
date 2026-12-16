@@ -97,9 +97,18 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 
 <br>
 
-### Sim-only Go2 keyboard control (4.5 kg, Home, flat floor)
+### Go2 수동 조작
 
-W/S selects forward/backward walking, A/D sidesteps, Q/E pivots, and W/S with A/D walks diagonally. Walking while turning uses MPC. Hold Ctrl with a single W/S/A/D key to command a fixed body shift (forward 10 mm, backward 25 mm, left/right 25 mm). Holding it maintains that offset. Release to return to Stand.
+Manual → GO2 Locomotion에서 W/S는 전후진, A/D는 좌우 이동, Q/E는 회전이다.
+W/S와 A/D를 함께 누르면 대각선으로 이동한다. Space 또는 STOP으로 정지한 뒤
+이동 키를 모두 놓고 다시 누른다. **Arm Torque OFF는 팔 모터만 끈다.**
+Go2 수동 이동을 멈추려면 Space 또는 STOP을 사용한다.
+
+Sim에서 고정발 이동은 `robot.go2.locomotion.general.home_gait_enabled`가
+켜진 경우에만 사용할 수 있다(기본 설정은 켜짐). 평지, 4.5 kg, 팔 Home 자세에서
+Ctrl과 방향키 하나를 누르면 전방 10 mm, 후방 25 mm, 좌우 25 mm를 목표로 한다.
+키를 놓으면 Stand 복귀를 요청한다. Ctrl을 먼저 놓아도 보행으로 전환되지 않는다.
+실물 Robot에는 이 고정발 이동 기능이 없다.
 
 ## 3. Documents
 

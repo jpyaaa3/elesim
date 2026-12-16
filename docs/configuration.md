@@ -166,6 +166,8 @@ pool fraction은 0.15를 사용하며 명시된 `XLA_PYTHON_CLIENT_*` 설정은 
 Genesis/카메라와의 GPU 경합 때문에 solver 시간과 전체 step/영상 지연을 함께
 측정해야 한다. CPU backend는 JAX를 import하거나 GPU를 초기화하지 않는다.
 
+Sim 프로세스에서 `ELESIM_MPPI_LOOKAHEAD=1`을 주면 JAX MPPI는 안정된 지지발 조합에서 다음 적용 틱의 몸체 상태를 예측해 한 물리 틱 먼저 해를 요청한다. 명령은 한 물리 틱(기본 10ms)의 평면 변위 차이 0.05mm와 회전 차이 0.005° 이내에서 재사용한다. 정지 전환, 지지발, 착지 탐색 상태 또는 적용 틱이 달라지면 그 해를 폐기하고 현 상태로 푼다. 제동은 동기 풀이를 사용한다. 후보 수와 반복 수는 기존 YAML 설정을 따른다. 기본값은 선행 계산 꺼짐이다.
+
 ## 2. 공통 DDS 필드
 
 모든 역할의 runtime DDS profile은 다음 값을 갖는다.
@@ -419,7 +421,9 @@ values further restrict Sim. Robot and Sim have separate installation configs.
 것이며 지형 분류기는 포함하지 않는다. 장면 재결합 시 평지 허가는 해제된다.
 비교 가중치와 원본은 [PPO 인수인계](go2-flat-ppo-handoff.md)를 참조한다.
 
-`robot.go2.locomotion.general.home_gait_enabled`의 기본값은 `false`다.
+`robot.go2.locomotion.general.home_gait_enabled`의 배포 기본값은 `true`다.
+필드 생략 시 로컬 PyMPC/JAX MPPI에서 미러와 별도 flat CTS가 꺼진 경우에만
+활성화한다. 명시한 `false`는 유지한다.
 `true`이면 로컬 PyMPC/JAX MPPI 기반 Sim에서 D100 파지 주차 중 관측된
 평지 회랑에 Home 횡보(±0.35 m/s), 피봇(±0.8 rad/s), 대각 보행을 허용한다.
 수동 조작에서는 W/S와 A/D를 한 개씩 함께 누르면 몸체 기준 전후 ±0.8 m/s,

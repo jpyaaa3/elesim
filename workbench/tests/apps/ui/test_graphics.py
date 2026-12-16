@@ -23,6 +23,7 @@ def test_preflight_checks_vendor_before_runtime_and_always_closes(monkeypatch, v
         glGetString=lambda name: vendor if name == 1 else b"renderer")
     monkeypatch.setitem(sys.modules, "glfw", fake)
     monkeypatch.setitem(sys.modules, "OpenGL", SimpleNamespace(GL=gl))
+    monkeypatch.delenv("ELESIM_UI_GRAPHICS_BACKEND", raising=False)
     monkeypatch.setenv("__GLX_VENDOR_LIBRARY_NAME", requested)
     if valid:
         graphics.main()

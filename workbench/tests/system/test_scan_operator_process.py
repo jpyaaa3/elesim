@@ -51,6 +51,7 @@ for line in sys.stdin:
         capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
     responses = [json.loads(line) for line in result.stdout.splitlines() if line.startswith('{')]
+    assert [r['request_id'] for r in responses] == ['request-0', 'request-1'], responses
     assert all(response['ok'] for response in responses), responses
     assert [r['result']['phase'] for r in responses] == ['preparing', 'cancelled']
     assert responses[0]['result']['predicted_points'] == 8192
