@@ -108,7 +108,7 @@ class _ControlFacade:
     def mobile_manipulation(self):
         return {} if self._mobile is None else self._mobile.status()
 
-    def plan_mobile_manipulation(self, target_id='target', task_profile='cylinder-d100'):
+    def plan_mobile_manipulation(self, target_id='target', task_profile='cylinder'):
         if self._mobile is None or self._arm_trajectory.active:
             raise RuntimeError('Mobile workflow unavailable or arm trajectory busy')
         return self._mobile.plan(target_id, task_profile)
@@ -137,7 +137,7 @@ class _ControlFacade:
         return self._object_scan.cancel()
 
     def plan_reconstructed_hug(self, target_id='target'):
-        from elesim_pilot.reconstruction.hug import HugModel, extract_target
+        from elesim_pilot.reconstruction.hug import HugModel, extract_target, check_stationary_capture
         from elesim_pilot.robot.arm.iklib.kinematics import _forward_link_tf
         import numpy as np
         scan, executor = self._object_scan, self._arm_trajectory
@@ -164,9 +164,23 @@ class _ControlFacade:
         local = np.asarray(rotation).T @ (np.asarray(fit['center_world_m'])-origin)
         if not np.allclose(rotation[:,2], [0.,0.,1.], atol=.01):
             raise RuntimeError('Hug requires a level arm base')
-        commands, report = model.resolve([-local[1]*1000., local[0]*1000.+144.5])
+        # Stationary reconstruction has no walking or arrival budget. Reserve
+        # a millimetre for base drift and monitor it in the original mesh frame.
+        commands, report = model.resolve([-local[1]*1000., local[0]*1000.+144.5],
+            diameter_mm=fit['diameter_mm'], allowance_mm=1.+fit['residual_m']*1000)
+        if 'commands_sha256' in report:
+            import hashlib
+            # Float32 training limits can differ from the actual angle by one ULP.
+            # Preserve the validated reference, snap only roundoff for this executor.
+            commands = np.clip(commands, model.meta['lower'], model.meta['upper'])
+            report['execution_sha256'] = hashlib.sha256(commands.astype('<f8').tobytes()).hexdigest()
         key = (status['job_id'], status['scene_revision'], route, sim.epoch)
         def unchanged():
+            if 'commands_sha256' in report:
+                from elesim_pilot.arm_trajectory import base_world_transform_from_context
+                feedback = executor._feedback(plan_kind='reconstructed-hug')
+                current_base = base_world_transform_from_context(executor._context(feedback))
+                check_stationary_capture(base, current_base, fit['center_world_m'])
             model.validate_physics(self._connection.trajectory_telemetry.get('physics_profile'))
             current = scan.status()
             live = scan.simulation_status()

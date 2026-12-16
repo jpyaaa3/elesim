@@ -96,6 +96,7 @@ _register(
     "sim_config",
     "simulation.runtime",
     {
+        "hug_cylinder_mm",
         "use_gpu",
         "genesis_performance_mode",
         "genesis_warm_nonconvex",
@@ -329,6 +330,8 @@ def build_bundle_from_yaml(data: Mapping[str, Any], *, config_dir: str) -> AppCo
             )
 
     sim_config = components["sim_config"]
+    if type(sim_config.hug_cylinder_mm) is not int or sim_config.hug_cylinder_mm not in range(50,201,5):
+        raise ConfigValidationError('simulation.runtime.hug_cylinder_mm must be 50..200 in 5 mm steps')
     if sim_config.arm_control_mode not in {'ideal','position','kinematic'}:
         raise ConfigValidationError('simulation.arm.control_mode must be ideal, position or kinematic')
     from elesim_sim.robot.arm.actuation import PositionGains

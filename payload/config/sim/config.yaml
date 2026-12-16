@@ -62,6 +62,7 @@ simulation:
     force_limit: 100.0
     friction: 0.5
   runtime:
+    hug_cylinder_mm: 100  # One physical cylinder per scene, 50..200 by 5 mm
     # Dynamic arrays reuse compiled kernels across restarts. Static-array
     # throughput mode is opt-in because it increases scene build time.
     genesis_performance_mode: false

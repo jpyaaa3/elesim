@@ -53,7 +53,9 @@ class SimulationStateSource:
         mock_object_state: Any = None,
         home_gait_enabled: bool = False,
         linear_velocity_enabled: bool = False,
+        arm_clearance=None,
     ) -> None:
+        self.arm_clearance = arm_clearance
         self.mapping = mapping
         self.clock = clock
         self._lock = threading.RLock()
@@ -177,6 +179,8 @@ class SimulationStateSource:
                 raise ValueError('linear velocity needs an active simulated position actuator')
             if self._timed_arm is not None or self._final_sample_pending:
                 raise ValueError('timed arm owns motion; cancel it first')
+            if parsed.q is not None and self.arm_clearance is not None:
+                self.arm_clearance.check_target(self._q, parsed.q)
             if parsed.mock_hug is not None:
                 if self._mock_object_state is None:
                     raise ValueError("mock hug support is unavailable")
@@ -300,6 +304,8 @@ class SimulationStateSource:
             [m.seg1_q_min_rad,m.seg1_q_max_rad],[m.seg2_q_min_rad,m.seg2_q_max_rad]])
         q=np.asarray(raw['q'])
         if np.any(q<bounds[:,0]-1e-7) or np.any(q>bounds[:,1]+1e-7):raise ValueError('timed arm exceeds mapped bounds')
+        if self.arm_clearance is not None:
+            self.arm_clearance.check(q)
         from .simulation.physics_profile import SUPPORTED_SLEW
         slew=np.minimum(SUPPORTED_SLEW,self._physics_profile.get('command_slew_per_s',SUPPORTED_SLEW))
         if np.any(abs(np.diff(q,axis=0))>slew*raw['dt_s']+1e-6):
@@ -316,6 +322,18 @@ class SimulationStateSource:
         self._evaluation_clock_tick = 0
         self._timed_arm=dict(raw,started=None,heartbeat=self.clock(),commands=q)
         self._timed_report=dict(id=raw['id'],state='pending',tick=0,duration_s=(len(q)-1)*raw['dt_s'])
+
+    def _timed_clearance_ok(self, measured_q, target):
+        # The base may have tilted or lowered since admission of the full path.
+        if self.arm_clearance is not None:
+            try:
+                self.arm_clearance.check_target(measured_q, target)
+            except ValueError as exc:
+                self._cancel_timed("arm_clearance")
+                self._timed_report["detail"] = str(exc)
+                self._q = measured_q
+                return False
+        return True
 
     def advance_sim_time(self, sim_time_s, measured_q, physics_dt, *, begin_hug=None):
         """Called before physics commands, never from the DDS thread."""
@@ -358,6 +376,8 @@ class SimulationStateSource:
                     if blocked[1]:
                         key = 'roll_only' if np.count_nonzero(blocked) == 1 else 'roll_and_other'
                         task[key] = task.get(key, 0) + 1
+                if not self._timed_clearance_ok(measured_q, task['commands'][current]):
+                    return
                 self._q=SimQ(*task['commands'][current])
                 self._linear_velocity_m_s = self._roll_velocity_rad_s = 0.0
                 if self.linear_velocity_enabled and 0 < current < len(task['commands'])-1:
@@ -396,6 +416,8 @@ class SimulationStateSource:
                 self._timed_report['tracking_error']=dict(actual=actual.tolist(),command=[
                     self._q.linear_m,self._q.roll_rad,self._q.theta1_rad,self._q.theta2_rad])
                 self._cancel_timed('tracking_error');self._q=measured_q;return
+            if not self._timed_clearance_ok(measured_q, task['commands'][index]):
+                return
             if first_sample and task['operation'] == 'start_hug' and self._physics_profile['arm_control_mode'] == 'ideal':
                 if begin_hug is None:
                     self._cancel_timed('hug_actuator_unavailable')
@@ -429,7 +451,7 @@ class SimulationStateSource:
                 return False
             return key != self._hold_sample_key
 
-    def sample_manipulation_evaluation(self, robot, obj, actual, dt, measured_joints=None, *, mover=None):
+    def sample_manipulation_evaluation(self, robot, obj, actual, dt, measured_joints=None, *, mover=None, radius_m=.05):
         """Physics-only evidence; exposes no object pose to the controller."""
         with self._lock:
             report = dict(self._timed_report)
@@ -440,7 +462,7 @@ class SimulationStateSource:
             self._hold_sample_key=key
             from .simulation.hold_evaluation import HoldEvaluation
             if self._hold_evaluation is None:
-                self._hold_evaluation=HoldEvaluation()
+                self._hold_evaluation=HoldEvaluation(radius_m=radius_m)
                 self._hold_evaluation.reset(report['id'])
             evaluation=self._hold_evaluation
             home = self._home_evaluation

@@ -210,9 +210,16 @@ def _run() -> None:
             streams[stream] = _webrtc_descriptor(endpoint_id, stream)
 
     mock_object_state = MockObjectState(
-        MockObjectCatalog(resolve_mock_object_catalog_root(_CONFIG_ROOT))
+        MockObjectCatalog(resolve_mock_object_catalog_root(_CONFIG_ROOT), hug_cylinder_mm=bundle.sim_config.hug_cylinder_mm)
     )
+    clearance = None
+    if (model_bundle and bundle.sim_config.use_go2 and not bundle.go2_locomotion_config.mirror_from_host
+            and bundle.sim_config.camera_profile == "zed_mini"):
+        from elesim_sim.simulation.arm_clearance import ArmClearance
+        model = Path(model_bundle).parents[1] / "planning" / "zed-mini"
+        clearance = ArmClearance(model, bundle.spawn_config, assembly=Path(model_bundle))
     state = SimulationStateSource(bundle.mapping_config, mock_object_state=mock_object_state,
+                                  arm_clearance=clearance,
                                   home_gait_enabled=bundle.go2_locomotion_config.home_gait_enabled,
                                   linear_velocity_enabled=bundle.sim_config.arm_control_mode in {"ideal", "position"})
     runtime_ready_event = threading.Event()

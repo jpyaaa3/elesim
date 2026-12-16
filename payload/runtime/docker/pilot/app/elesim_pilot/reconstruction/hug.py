@@ -4,12 +4,22 @@ Only simulation is admitted. This is open-loop trajectory interpolation, not
 an averaged neural policy or a claim of measured grasp success.
 """
 from pathlib import Path
+from .wide_hug import WideCapture, policy_diameter
 import hashlib
 import json
 import subprocess
 import numpy as np
 from elesim_protocol.hug_linear import TRAVEL_BUDGET_M
 from elesim_protocol.scene_artifact import SceneArtifact
+
+
+def check_stationary_capture(reference, current, center):
+    # Bound all projected XY changes by the full 3D change at the target.
+    def local(frame):
+        return frame[:3,:3].T @ (np.asarray(center)-frame[:3,3])
+    shift = np.linalg.norm(local(reference)-local(current))
+    if not np.isfinite(shift) or shift > .001:
+        raise RuntimeError('Stationary hug exceeded the 1 mm target drift allowance')
 
 
 def fit_cylinder(vertices):
@@ -35,8 +45,8 @@ def fit_cylinder(vertices):
     cx,cy,k=np.linalg.lstsq(a,np.sum(xy*xy,axis=1),rcond=None)[0]
     radius=np.sqrt(max(0,k+cx*cx+cy*cy));radial=np.linalg.norm(xy-[cx,cy],axis=1)
     residual=float(np.quantile(abs(radial-radius),.95))
-    if residual>.002 or abs(radius-.05)>.001:
-        raise ValueError('Reconstruction is not a supported 100 mm cylinder (2 mm residual / diameter tolerance)')
+    if residual>.002 or policy_diameter(radius*2000) is None:
+        raise ValueError('Reconstruction is not a supported 50–200 mm cylinder (2 mm residual / diameter tolerance)')
     angles=np.sort(np.arctan2(xy[:,1]-cy,xy[:,0]-cx));gaps=np.diff(np.r_[angles,angles[0]+2*np.pi])
     if 2*np.pi-max(gaps)<np.pi/2:raise ValueError('Cylinder fit needs at least 90 degrees of observed surface')
     return dict(center_world_m=[float(origin[0]+cx),float(origin[1]+cy),float((low+high)/2)],
@@ -59,7 +69,11 @@ def barycentric(vertices,target):
 
 class HugModel:
     def __init__(self,root):
-        self.root=Path(root);self.meta=json.loads((self.root/'manifest.json').read_text())
+        self.root=Path(root)
+        raw=(self.root/'manifest.json').read_bytes()
+        self.profile_hash=hashlib.sha256(raw).hexdigest()
+        self.meta=json.loads(raw)
+        self._wide={}
         m=self.meta
         if m.get('schema')!='elesim-hug-interpolation' or m.get('version')!=1 or m.get('scope')!='sim-experimental':
             raise ValueError('Unsupported hug model')
@@ -107,37 +121,47 @@ class HugModel:
         except FileNotFoundError as exc:raise RuntimeError('Pilot needs Node.js for the bundled exact hug solver') from exc
         return json.loads(r.stdout)
 
-    def entry_clearance_samples(self):
+    def table_for(self, d):
+        if d == 100:
+            return self.capture
+        if d not in range(50,201,5):
+            raise ValueError('Unsupported cylinder diameter')
+        if d not in self._wide:
+            self._wide[d] = WideCapture(self, d)
+        return self._wide[d]
+
+    def entry_clearance_samples(self, diameter=100):
         """Free disk radii for approach ranking only, in solver millimetres."""
         # Probe beyond the outermost fan so the disks span several nearby
         # policies. Distance to any rigid envelope decreases by at most travel.
-        points = self.capture.centers + self.capture.vertices.min(axis=1)
+        table = self.table_for(diameter)
+        points = table.centers + table.vertices.min(axis=1)
         left = float(points[:,0].min())
-        y = self.capture.centers[:,1]
+        y = table.centers[:,1]
         probes = np.array([[left,v] for v in np.arange(y.min()-30, y.max()+35, 5)])
-        clearance = self._kernel(probes.tolist(), r"""
-console.log(JSON.stringify(INPUT.map(([x,y])=>{
- const prep=preparationReport({x,y},100);
+        clearance = self._kernel(dict(points=probes.tolist(),D=diameter), r"""
+console.log(JSON.stringify(INPUT.points.map(([x,y])=>{
+ const prep=preparationReport({x,y},INPUT.D);
  return Math.min(prep.minimum_gap_mm-prep.required_clearance_mm,
-                 ...collisionBodies.map(poly=>diskGap(poly,[-x,y-144.5],50)-1));
+                 ...collisionBodies.map(poly=>diskGap(poly,[-x,y-144.5],INPUT.D/2)-1));
 })));
 """)
         return probes, np.asarray(clearance, float)
 
-    def capture_solution(self, xy, allowance_mm, *, diagnostic=None):
-        row = self.capture.select(xy, allowance_mm)
+    def capture_solution(self, xy, allowance_mm, *, diagnostic=None, diameter=100):
+        row = self.table_for(diameter).select(xy, allowance_mm)
         if row is None:
             if diagnostic is not None:
                 diagnostic['reason'] = 'outside_capture'
             return None
         # Test the incoming object against the Home/Extend envelope and rigid
         # housing. Closing contacts are evaluated at the policy's nominal pose.
-        rejection = self._kernel(dict(xy=list(map(float, xy)), radius=50+float(allowance_mm),
+        rejection = self._kernel(dict(xy=list(map(float, xy)), D=diameter, radius=diameter/2+float(allowance_mm),
                                   nominal=row['xy_mm'], q=row['q_deg']), r"""
 const [x,y]=INPUT.xy,[u,v]=INPUT.nominal;
 const p=collisionGeometry(...INPUT.q);
 console.log(JSON.stringify(preparationCollision({x,y},2*INPUT.radius) ? "extend_collision"
-  : selfCollision(p) ? "self_collision" : objectCollision(p,{x:u,y:v},100,-90) ? "object_collision"
+  : selfCollision(p) ? "self_collision" : objectCollision(p,{x:u,y:v},INPUT.D,-90) ? "object_collision"
   : collisionBodies.every(poly=>diskGap(poly,[-x,y-144.5],INPUT.radius)>1) ? null : "housing_collision"));
 """)
         if rejection and diagnostic is not None:
@@ -193,12 +217,25 @@ const out=[];for(const q of INPUT.points){const m=model(...q,INPUT.D,-90),p=coll
         return rows
 
     def commands(self,row):
+        if 'commands_sha256' in row:
+            return self.table_for(row['diameter_mm']).commands(row)
+        if row.get('diameter_mm',100)!=100:
+            raise ValueError('Missing wide hug path binding')
         commands=np.tensordot(row['weights'],self.paths,axes=1)
         ticks=round(self.meta['episode_s']/self.meta['dt_s'])+1
         if len(commands)>ticks:raise ValueError('Anchor path exceeds episode budget')
         return np.concatenate((commands,np.repeat(commands[-1:],ticks-len(commands),axis=0)))
 
-    def resolve(self,xy):
+    def resolve(self,xy,*,diameter_mm=100.,allowance_mm=0.):
+        d=policy_diameter(diameter_mm)
+        if d is None:
+            raise ValueError('Diameter outside supported cylinder layers')
+        if d!=100:
+            row=self.capture_solution(xy,allowance_mm,diameter=d)
+            if row is None:
+                raise ValueError('No measured capture region covers this cylinder and uncertainty')
+            return self.commands(row),dict(row,duration_s=self.meta['episode_s'],scope=self.meta['scope'],
+                                           physical_success_verified=False)
         row=self.solve_many([xy])[0]
         if row is None:raise ValueError('Reconstructed cylinder lies outside the supported C-hug triangle')
         return self.commands(row),dict(row,duration_s=self.meta['episode_s'],scope=self.meta['scope'],physical_success_verified=False)

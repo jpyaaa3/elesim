@@ -123,12 +123,13 @@ def test_partial_observation_retains_axis_without_claiming_full_height():
         t.update(cylinder(),stamp=1.,source=e.source)
 
 
-def test_scan_readiness_reuses_the_final_d100_quality_without_refreshing_the_track():
+def test_scan_readiness_reuses_the_final_cylinder_quality_without_refreshing_the_track():
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
     ports=SimPorts.__new__(SimPorts);ports.target_id='target';ports.clock=lambda:1.
     ports.scan_source=('sim','boot','calib');previous=object();ports.track=NS(estimate=previous)
     assert ports._scan_observation_ready(cylinder())
-    assert not ports._scan_observation_ready(cylinder(r=.055))
+    assert ports._scan_observation_ready(cylinder(r=.055))
+    assert not ports._scan_observation_ready(cylinder(r=.11))
     assert not ports._scan_observation_ready(np.zeros((3,3)))
     assert ports.track.estimate is previous
 
@@ -2046,7 +2047,7 @@ def test_grasp_probe_diagnostics_match_admission(missing,mixed,expected):
     if mixed: rows[-1]=dict(feature='rail',root=2,mu_min=.1)
     model=NS(meta={},solve_many=lambda points:rows)
     planner=BasePlanner(model,None,None,np.eye(4),0.,Settings())
-    target=NS(origin=np.array([.1,.2,.3]),axis=np.array([0.,0.,1.]))
+    target=NS(diameter=.1,origin=np.array([.1,.2,.3]),axis=np.array([0.,0.,1.]))
     diagnostic={}
     row=planner.robust_solution(target,np.zeros(3),.007,np.eye(4),diagnostic=diagnostic)
     assert (row is None)==bool(expected)
@@ -2087,7 +2088,7 @@ def test_unsettled_handoff_waits_in_place_then_rechecks_measured_state():
 def test_ranked_grasp_skips_blocked_routes_and_batches_remaining_probes(batch_timeout):
     from subprocess import TimeoutExpired
     from elesim_pilot.mobile_manipulation.base_planner import BasePlanner
-    target = NS(revision=1, origin=np.array([.40, 0., .5]), axis=np.array([0., 0., 1.]), error_m=.003)
+    target = NS(diameter=.1, revision=1, origin=np.array([.40, 0., .5]), axis=np.array([0., 0., 1.]), error_m=.003)
     active = set()
     calls = []
     def solve(points):
@@ -2326,3 +2327,11 @@ def test_depth_robot_filter_preserves_near_sphere_decisions_and_order(monkeypatc
     expected = points[~np.any(inside, axis=1)]
     np.testing.assert_array_equal(saved[0], expected)
     np.testing.assert_array_equal(saved[1], np.concatenate((expected, expected[::-1])))
+
+
+def test_parked_target_cannot_silently_change_hug_layer():
+    track=TargetTrack()
+    previous=track.update(cylinder(r=.075),stamp=1.,source=('sim','boot','calib'))
+    with pytest.raises(RuntimeError,match='diameter layer'):
+        track.update(cylinder(r=.08),stamp=2.,source=previous.source,reuse_previous=True)
+    assert track.estimate is previous

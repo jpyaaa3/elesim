@@ -27,9 +27,9 @@ class Coordinator:
             mapping_attempts=mapping_attempts,events=self.events[-24:],
             reconstruction_only=self.reconstruction_only)
         return summary
-    def plan(self,target_id='target',task_profile='cylinder-d100'):
+    def plan(self,target_id='target',task_profile='cylinder'):
         if self.active:raise RuntimeError('mobile task is active')
-        if task_profile!='cylinder-d100':raise ValueError('unsupported mobile task profile')
+        if task_profile not in ('cylinder','cylinder-d100'):raise ValueError('unsupported mobile task profile')
         self.ports.preflight(target_id)
         self.reconstruction_only=False
         self.target_id=target_id;self.plan_id=uuid.uuid4().hex;self.phase='ready';self.reason=''

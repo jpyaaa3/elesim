@@ -292,10 +292,21 @@ def _load_path(path: Path, *, asset_id: str, limits: MockObjectLimits) -> MockOb
     )
 
 
+_CYLINDER_RADII = {f'cylinder_{d}mm': d / 2000 for d in range(50, 201, 5)}
+
+
+def cylinder_radius(asset_id):
+    return _CYLINDER_RADII.get(asset_id)
+
+
 class MockObjectCatalog:
     """Resolve direct-child OBJ assets without allowing path escape."""
 
-    def __init__(self, root: str | Path, *, limits: MockObjectLimits | None = None) -> None:
+    def __init__(self, root: str | Path, *, limits: MockObjectLimits | None = None,
+                 hug_cylinder_mm: int = 100) -> None:
+        self.cylinder_id = f'cylinder_{hug_cylinder_mm}mm'
+        if self.cylinder_id not in _CYLINDER_RADII:
+            raise MockObjectError("Invalid physical cylinder diameter")
         raw_root = Path(root)
         if raw_root.is_symlink():
             raise MockObjectError("mock catalog root may not be a symlink")
@@ -320,11 +331,15 @@ class MockObjectCatalog:
                 raise MockObjectError(f"mock catalog symlinks are not allowed: {entry.name}")
             if entry.is_file() and entry.suffix == ".obj":
                 _safe_filename(entry.name)
-                names.append(entry.name)
+                if entry.stem not in _CYLINDER_RADII or entry.stem == self.cylinder_id:
+                    names.append(entry.name)
         return tuple(names)
 
     def load(self, name: str | Path) -> MockObjectArtifact:
         filename = _safe_filename(name)
+        stem = Path(filename).stem
+        if stem in _CYLINDER_RADII and stem != self.cylinder_id:
+            raise MockObjectError("Cylinder is not configured in this scene")
         cached = self._artifacts.get(filename)
         if cached is not None:
             return cached

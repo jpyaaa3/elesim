@@ -61,6 +61,7 @@ class SimConfig:
     floor: bool = True
     use_hardware: bool = False
     use_go2: bool = False
+    hug_cylinder_mm: int = 100
     arm_control_mode: str = 'ideal'
     arm_kp: float = 200.
     arm_kv: float = 20.

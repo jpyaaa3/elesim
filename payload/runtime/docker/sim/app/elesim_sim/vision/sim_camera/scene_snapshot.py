@@ -1,6 +1,8 @@
 """Capture a single physics state for the visual replicas at a camera deadline."""
 from __future__ import annotations
 
+from elesim_sim.simulation.mock_objects import cylinder_radius
+
 import time
 from typing import Any, Mapping, Optional
 
@@ -118,8 +120,8 @@ class SceneCameraSnapshots:
 
         # Capture object and robot at the same render deadline. A combined
         # host transfer keeps the measured object off the control channel.
-        target = (self.mock_object_entities.get('cylinder_100mm')
-                  if mock and mock.get('asset_id') == 'cylinder_100mm' else None)
+        target = (self.mock_object_entities.get(mock["asset_id"])
+                  if mock and cylinder_radius(mock.get("asset_id")) is not None else None)
         if measured:
             if entity is None:
                 raise RuntimeError('measured camera state needs a robot entity')
@@ -282,8 +284,8 @@ class SceneCameraSnapshots:
                 and mover is not None and mover.entity is self._camera_measured_entity
                 and self.go2_entity is mover.entity and mover.joint_names):
             mock = dict(mock_snapshot or {})
-            target = (self.mock_object_entities.get("cylinder_100mm")
-                      if mock.get("asset_id") == "cylinder_100mm" else None)
+            target = (self.mock_object_entities.get(mock["asset_id"])
+                      if cylinder_radius(mock.get("asset_id")) is not None else None)
             binding = reader.binding(mover.entity, target)
             arm = tuple(mover.joint_names)
             names = tuple(dict.fromkeys(self.camera_joint_names + self.camera_hand_eye_joint_names + arm))

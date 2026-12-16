@@ -54,6 +54,11 @@ q 범위를 줄인다. D100 Home은 240°(−120 mm), Extend Arm은 20°(−10 m
 
 재구성 모델은 Pilot의 `reconstruction.example.yaml`을 복사해 별도로 구성한다.
 Sim 자동 scan은 `scan.integrated.yaml`을 사용하며 Pilot의 `--scan-models`로 바꾼다.
+Sim의 `simulation.runtime.hug_cylinder_mm`는 50~200 mm 사이의 5 mm 단위
+정수다(기본 100). Sim 시작 시 해당 물리 원통 하나와 카메라용 OBJ를 선택한다.
+높이 1.1 m, 질량 0.3 kg을 유지하며 지름에 따라 밀도가 달라진다. 이 설정은
+Pilot의 관측값이나 실행 정책을 강제로 지정하지 않는다.
+
 모바일 D100의 시점 선택은 Pilot의 `mobile_manipulation.yaml`에서
 `scan_view_policy: see` 또는 `information`으로 설정한다. `see`는 시점마다
 Go2의 평면 위치·방향과 팔 4축을 함께 풀며, 각 국소 이동의 탐색 범위는 현재 위치에서

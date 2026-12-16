@@ -191,3 +191,15 @@ def test_sim_rejects_invalid_performance_policy(
     )
     with pytest.raises(ConfigValidationError, match=key):
         load_app_config(str(path))
+
+
+@pytest.mark.parametrize('d',[50,150,200,49,51,205,False])
+def test_physical_cylinder_grid(tmp_path,d):
+    import yaml
+    path=tmp_path/'config.yaml'
+    path.write_text(yaml.safe_dump({'schema_version':1,'simulation':{'runtime':{'hug_cylinder_mm':d}}}))
+    if d in (50,150,200):
+        assert load_app_config(str(path)).sim_config.hug_cylinder_mm==d
+    else:
+        with pytest.raises(ConfigValidationError):
+            load_app_config(str(path))

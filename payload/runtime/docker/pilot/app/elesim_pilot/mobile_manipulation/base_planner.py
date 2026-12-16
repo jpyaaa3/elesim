@@ -9,6 +9,7 @@ from scipy.spatial.transform import Rotation
 from .local_map import placement_rejection
 from .contracts import BaseGoal,planar,angle
 from .base_executor import PLANTED_TRIM_DISTANCE
+from ..reconstruction.wide_hug import policy_diameter
 
 
 class NoFlatFloorRoute(ValueError):
@@ -87,16 +88,29 @@ class BasePlanner:
         self.clearance_m=(settings.base_position_tolerance_m
             +2*radius*np.sin(settings.base_yaw_tolerance_rad/2))
     def frame(self,pose):return node_frame(pose,self.node_in_body,self.body_z,self.roll_pitch)
+    def _table(self, target):
+        d = policy_diameter(target.diameter*1000)
+        if d == 100:
+            return getattr(self.model, 'capture', None)
+        if d is None or not hasattr(self.model, 'table_for'):
+            raise ValueError('Diameter outside supported cylinder layers')
+        return self.model.table_for(d)
+
     def robust_solution(self,target,pose,error_m,measured_body=None,*,diagnostic=None):
         frame=self.frame(pose) if measured_body is None else measured_body@self.node_in_body
         xy=solver_xy(target,frame,self.offset)
-        if getattr(self.model, 'capture', None) is not None:
-            row = (self.model.capture_solution(xy, error_m*1000, diagnostic=diagnostic)
-                   if abs(target.diameter-.1) <= .002 else None)
+        d = policy_diameter(target.diameter*1000)
+        if d is None:
+            if diagnostic is not None:
+                diagnostic.update(reason='diameter_mismatch', diameter_mm=target.diameter*1000)
+            return None
+        if self._table(target) is not None:
+            options = {} if d == 100 else dict(diameter=d)
+            row = self.model.capture_solution(xy, error_m*1000, diagnostic=diagnostic, **options)
             if diagnostic is not None:
                 diagnostic.update(allowance_m=float(error_m), measured_xy_mm=xy.tolist())
                 if row is None:
-                    diagnostic.setdefault('reason', 'diameter_mismatch' if abs(target.diameter-.1) > .002 else 'outside_capture')
+                    diagnostic.setdefault('reason', 'outside_capture')
                 else:
                     diagnostic.update(capture_point=row['point'], nominal_xy_mm=row['xy_mm'],
                                       capture_margin_mm=row['capture_margin_mm'])
@@ -161,10 +175,10 @@ class BasePlanner:
         return counts
 
     def scan_grasp_preview(self,target,snapshot,cancelled):
-        if abs(target.diameter-.1)>.002 or target.error_m>.012:
+        if policy_diameter(target.diameter*1000) is None or target.error_m>.012:
             return None
         error=target.error_m+self.s.arrival_error_m+self.s.hug_drift_error_m
-        table = getattr(self.model, 'capture', None)
+        table = self._table(target)
         interior = (table.centers_for(error*1000) if table is not None
                     else self._interior(error,20,cancelled))
         if not interior:
@@ -192,7 +206,7 @@ class BasePlanner:
         relative = self.frame(pose).copy()
         relative[:2, 3] -= pose[:2]
         candidates = []
-        for row in self.model.capture.centers_for(error*1000):
+        for row in self._table(target).centers_for(error*1000):
             goal = self._placement(target, row, pose[2], relative)
             distance = np.linalg.norm(goal[:2] - pose[:2])
             if self.s.arrival_error_m < distance <= PLANTED_TRIM_DISTANCE and not self.rejected(target, goal):
@@ -220,10 +234,11 @@ class BasePlanner:
     def grasp(self,target,current_pose,*,cancelled=lambda:False,restart_margin=0.):
         self.last_grasp_report=dict(stage='checking_start',blocked_goals=0,unknown_goals=0,
             observed_goals=0,route_rejections=0)
-        if abs(target.diameter-.1)>.002:raise ValueError('diameter outside D100 profile')
+        d = policy_diameter(target.diameter*1000)
+        if d is None:raise ValueError('Diameter outside supported cylinder layers')
         self._require_current_clearance(current_pose)
         error=target.error_m+self.s.arrival_error_m+self.s.hug_drift_error_m
-        table = getattr(self.model, 'capture', None)
+        table = self._table(target)
         if table is not None:
             # A stopped body does not need an additional parking error reserve.
             allowance = target.error_m+self.s.hug_drift_error_m
@@ -249,12 +264,15 @@ class BasePlanner:
                     self.last_grasp_report = walking.last_grasp_report
                     if hasattr(walking, '_entry_disks'):
                         self._entry_disks = walking._entry_disks
+                        self._entry_diameter = walking._entry_diameter
             # Build off the feedback thread. The live brake only reads NumPy arrays.
-            if not hasattr(self, '_entry_disks'):
-                self._entry_disks = self.model.entry_clearance_samples()
+            if getattr(self,'_entry_diameter',None) != d:
+                self._entry_disks = (self.model.entry_clearance_samples() if d == 100
+                                     else self.model.entry_clearance_samples(d))
+                self._entry_diameter = d
             interior = table.centers_for(error*1000)
             if not interior:
-                raise ValueError('No capture policy covers the required uncertainty')
+                raise ValueError(f'D{d}: no capture policy covers the required uncertainty ({error*1000:.2f} mm)')
             self.last_grasp_report.update(stage='checking_goals', interior_targets=len(interior))
             yaws = current_pose[2]+np.arange(-12, 12)*np.pi/12
             # When walking is required, prefer an interior anchor blend. Edges
@@ -453,7 +471,7 @@ class BasePlanner:
         limit = min(length, PLANTED_TRIM_DISTANCE+self.s.base_position_tolerance_m)*1000
         depth = 0.
         while depth < limit:
-            row = self.model.capture.select(xy+rate*depth, allowance_mm)
+            row = self._table(target).select(xy+rate*depth, allowance_mm)
             if row is None:
                 break
             slack = row['capture_margin_mm']
@@ -479,7 +497,7 @@ class BasePlanner:
         if count <= 24:
             for i in range(count):
                 mid = xy + (end-xy)*((i+.5)/count)
-                row = self.model.capture.select(mid, allowance_m*1000+radius/(2*count))
+                row = self._table(target).select(mid, allowance_m*1000+radius/(2*count))
                 if row is None:
                     margin = None
                     break

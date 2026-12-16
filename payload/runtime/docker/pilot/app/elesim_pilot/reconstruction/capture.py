@@ -17,7 +17,11 @@ class CaptureTable:
                 or not np.allclose(weights @ anchors, [r['q_deg'] for r in rows], rtol=0, atol=1e-7)
                 or any(not 0 <= r['mu_min'] <= meta['mu_max'] for r in rows)):
             raise ValueError('Invalid D100 capture table')
-        theta = np.arange(16)*np.pi/8
+        self._build_fans(radii)
+
+    def _build_fans(self, radii):
+        self.count = radii.shape[1]
+        theta = np.arange(self.count)*2*np.pi/self.count
         self.vertices = radii[:, :, None]*np.column_stack((np.cos(theta), np.sin(theta)))
         self.edges = np.roll(self.vertices, -1, axis=1)-self.vertices
         self.length2 = np.sum(self.edges**2, axis=2)
@@ -37,7 +41,7 @@ class CaptureTable:
         if xy.shape != (2,) or not np.isfinite(xy).all() or not 0 <= allowance_mm < np.inf:
             raise ValueError('Invalid capture query')
         d = xy-self.centers
-        sector = np.floor(np.arctan2(d[:, 1], d[:, 0])*8/np.pi).astype(int) % 16
+        sector = np.floor(np.arctan2(d[:, 1], d[:, 0])*self.count/(2*np.pi)).astype(int) % self.count
         idx = np.arange(len(d)), sector
         edge = self.edges[idx]
         p = d-self.vertices[idx]

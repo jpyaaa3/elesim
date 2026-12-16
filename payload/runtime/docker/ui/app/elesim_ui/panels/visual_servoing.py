@@ -62,8 +62,9 @@ def _scene(c, v):
         index = available.index(c.asset_id) if c.asset_id in available else 0
         _, index = imgui.combo('Object##vs-asset',index,list(available))
         c.asset_id = available[index]
-        if 'cylinder_100mm.obj' in available and imgui.button('100 mm cylinder preset##vs-cylinder'):
-            c.asset_id = 'cylinder_100mm.obj'
+        diameter = next((d for d in range(50, 201, 5) if f'cylinder_{d}mm.obj' in available), None)
+        if diameter and imgui.button(f'{diameter} mm cylinder preset##vs-cylinder'):
+            c.asset_id = f'cylinder_{diameter}mm.obj'
             c.position, c.euler_deg = [.42, .11, .55], [0., 0., 0.]
         imgui.text_wrapped('Object: '+(obj.asset_id or 'empty')+' / '+obj.state)
         if obj.attached:
@@ -157,7 +158,7 @@ def _scan(c, v):
 
 def _reconstruction(c, v):
     _title('Review the reconstruction', 'Measured geometry and model completion remain separate. Review the result before using it.')
-    if getattr(v.mock_object, 'asset_id', '') == 'cylinder_100mm':
+    if getattr(v.mock_object, 'asset_id', '') in {f'cylinder_{d}mm' for d in range(50, 201, 5)}:
         imgui.text_wrapped('For reconstructed hug, keep the original physical cylinder. Continue to Action without applying a duplicate fixed scene mesh. Return the arm to Home before preparing the path.')
     if not v.reconstructed:
         imgui.text_wrapped('No completed reconstruction is available from Pilot.')
@@ -222,7 +223,7 @@ def _reconstruction(c, v):
 def _actions(c, v):
     _title('Approach, grasp & verify', 'Choose the motion strategy after reconstructing the target.')
     imgui.text('Mobile observation and C-hug')
-    imgui.text_wrapped('Sim / 100 mm upright cylinder. Begin at Home. The task acquires the target, selects observation and grasp positions, walks, scans and runs the interpolated path.')
+    imgui.text_wrapped('Sim / 50-200 mm upright cylinder (5 mm steps). Begin at Home. The task acquires the target, selects observation and grasp positions, walks, scans and runs a matching path if the parking margin is sufficient.')
     _action(c, 'Plan mobile task', 'plan_mobile', explain=True)
     _action(c, 'Start mobile task', 'start_mobile', primary=True, explain=True)
     mobile = c.service.session.service_value('mobile_manipulation', {})
@@ -230,6 +231,8 @@ def _actions(c, v):
         imgui.text_wrapped('Mobile: '+str(mobile.get('phase','idle')))
         if mobile.get('reason'):imgui.text_wrapped(str(mobile['reason']))
         if mobile.get('target_error_m') is not None:imgui.text(f"Target position allowance: {mobile['target_error_m']*1000:.1f} mm")
+        if mobile.get('policy_diameter_mm'):
+            imgui.text(f"Policy D{mobile['policy_diameter_mm']} / {mobile.get('hug_strategy', '')}")
         hold = mobile.get('hold_evaluation') or {}
         seconds = hold.get('hold_s')
         if (mobile.get('phase') == 'completed' and hold.get('success') is True
@@ -237,14 +240,17 @@ def _actions(c, v):
             imgui.text_colored(f'Sim physical hold verified for {seconds:.1f} s', *_GREEN)
     imgui.separator()
     imgui.text('Reconstructed cylinder / interpolated C-hug')
-    imgui.text_wrapped('100 mm upright cylinder, Sim only. Fit the reconstructed mesh, solve q3/q4 and blend three learned paths. Start at Home.')
+    imgui.text_wrapped('50-200 mm upright cylinder (5 mm steps), Sim only. Fit the mesh and select a diameter-specific path. Start at Home.')
     _action(c, 'Prepare reconstructed hug', 'plan_reconstructed_hug', primary=True, explain=True)
     if c.hug_plan:
         fit = c.hug_plan.get('fit', {})
         imgui.text(f"Fitted diameter: {fit.get('diameter_mm', 0):.2f} mm")
         imgui.text('Solver XY (mm): '+str(c.hug_plan.get('xy_mm', [])))
         imgui.text('q3/q4 total bend (deg): '+str(c.hug_plan.get('q_deg', [])))
-        imgui.text('Blend weights: '+str(c.hug_plan.get('weights', [])))
+        if 'commands_sha256' in c.hug_plan:
+            imgui.text(f"Policy D{c.hug_plan['diameter_mm']} / point {c.hug_plan['point']}")
+        else:
+            imgui.text('Blend weights: '+str(c.hug_plan.get('weights', [])))
         imgui.text_wrapped('20 s command path including final hold. Execution completion does not certify grasp success.')
     _action(c, 'Execute reconstructed hug', 'execute_reconstructed_hug', explain=True)
     imgui.separator()

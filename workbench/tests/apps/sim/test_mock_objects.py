@@ -252,3 +252,17 @@ def test_explicit_catalog_override_is_not_silently_replaced(tmp_path, monkeypatc
     assert resolve_mock_object_catalog_root(tmp_path) == missing
     with pytest.raises(MockObjectError, match="not a directory"):
         MockObjectCatalog(missing)
+
+
+def test_catalog_has_one_matching_physical_cylinder_per_scene():
+    from elesim_sim.simulation.mock_objects import cylinder_radius
+    import math
+    for d in range(50,201,5):
+        catalog=MockObjectCatalog(DEMO_BOX.parent,hug_cylinder_mm=d)
+        assert catalog.assets()==(f'cylinder_{d}mm.obj','demo_box.obj')
+        obj=catalog.load(catalog.assets()[0])
+        assert cylinder_radius(obj.asset_id)==d/2000
+        assert {round(math.hypot(x,y),8) for x,y,z in obj.vertices}=={0.,d/2000}
+        assert {z for x,y,z in obj.vertices}=={-.55,.55}
+        with pytest.raises(MockObjectError, match='not configured'):
+            catalog.load('cylinder_100mm.obj' if d!=100 else 'cylinder_150mm.obj')

@@ -24,15 +24,15 @@ def test_fits_geometry_not_mock_pose(center):
     assert fit['residual_m']<1e-10
 
 
-@pytest.mark.parametrize('diameter',[.08,.12])
+@pytest.mark.parametrize('diameter',[.045,.1025,.205])
 def test_wrong_diameter_is_not_rounded_to_supported_model(diameter):
-    with pytest.raises(ValueError, match='not a supported 100 mm cylinder'):
+    with pytest.raises(ValueError, match='not a supported 50–200 mm cylinder'):
         fit_cylinder(cloud(diameter=diameter))
 
 
 def test_rejects_box_and_nonfinite():
     p=cloud();p[:,0]=np.where(p[:,0]>.42,.47,.37)
-    with pytest.raises(ValueError, match="not a supported 100 mm cylinder"):
+    with pytest.raises(ValueError, match="not a supported 50–200 mm cylinder"):
         fit_cylinder(p)
     invalid = cloud()
     invalid[0] = np.nan
@@ -108,3 +108,16 @@ def test_d100_anchors_fit_calibrated_travel_and_declared_playback_rates():
         assert np.abs(np.diff(path[:, 0])).sum() == pytest.approx(.120)
         assert np.all(np.abs(np.diff(path, axis=0)) <= limits * model.meta['dt_s'] + 1e-12)
         assert (len(path) - 1) * model.meta['dt_s'] + 5 <= model.meta['episode_s']
+
+
+def test_stationary_target_drift_and_diameter_layers():
+    from elesim_pilot.reconstruction.hug import check_stationary_capture, policy_diameter
+    for d in range(50,201,5):
+        assert policy_diameter(fit_cylinder(cloud(diameter=d/1000))['diameter_mm'])==d
+    assert all(policy_diameter(d) is None for d in (49.9,102.1,102.5,200.1,float('nan')))
+    frame=np.eye(4)
+    frame[0,3]=.0009
+    check_stationary_capture(np.eye(4),frame,[.2,.1,.55])
+    frame[0,3]=.0011
+    with pytest.raises(RuntimeError,match='drift'):
+        check_stationary_capture(np.eye(4),frame,[.2,.1,.55])

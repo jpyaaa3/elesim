@@ -194,6 +194,13 @@ Go2에 StopMove를 보내지 않는다. Sim은 팔 토크 상태와 독립적으
 보행과 고정발 이동을 처리하며 Home 정책의 실측 팔 자세 검사는 유지한다.
 팔과 베이스를 함께 사용하는 자동 작업은 팔 토크 해제 시 작업을 취소한다.
 
+Go2와 ZED Mini 표준 번들을 쓰는 독립 Sim은 팔 목표를 반영하기 전에
+직선 보간 표본 또는 시간 궤적의 각 표본에서 팔·그리퍼 충돌구 347개와
+몸통·머리 상자 및 바닥의 간격을 계산한다. 20 mm 이하는 명령 전체를 거부한다.
+바닥은 초기 생성 자세에서 시작해 베이스 피드백으로 갱신한다. 이 검사는
+관절 총각에 상한을 두지 않으며 동역학에 따른 궤적 오차나 베이스 이동 중의
+연속 충돌까지 보증하지 않는다. Robot 미러링에는 적용하지 않는다.
+
 팔 fault는 팔 토크를 끄며, EleSim의 GO2 속도 명령이 진행 중이면 정지시킨다.
 GO2 속도 명령이 없는 상태에서 팔 fault만 발생하면 자세를 초기화할 수 있는
 `StopMove`를 보내지 않는다. 전체 비상정지는 두 장치에 계속 적용한다.
@@ -1160,14 +1167,24 @@ requires the measured Home start and stages the result in its existing leased,
 feedback-monitored trajectory executor. The package is Sim-only; a trajectory
 completion is not a grasp-success observation. No runtime imports workbench.
 
-Sim's `cylinder_100mm.obj` catalog entry is dynamic/collidable (nominal 0.3 kg),
+For the 30 additional Sim diameters (50 to 200 mm by 5, excluding 100),
+Pilot uses the observed diameter within the range and at most 2 mm from a
+catalogue layer. Each layer binds four recorded commands to eight-direction XY
+tolerance polygons from paired fixed/planted trials. A shifted parking goal
+does not change the command reference. A different layer on reobservation
+invalidates the handoff. Mobile admission reserves tracking, arrival and drift
+errors. Standalone reconstruction reserves the fitted residual plus 1 mm
+and checks the base-induced change at the target throughout execution.
+The polygons approximate sampled outcomes and do not certify their interiors.
+
+Sim's configured cylinder is dynamic/collidable (nominal 0.3 kg),
 while older reference mock objects retain their visual-only behavior. The physical
 cylinder cannot use logical mock attachment. A reconstructed mesh must not be
 applied as a fixed duplicate of the original cylinder for this experiment.
 Live integrated physics/controller parity and RGB-D fitting remain acceptance
 checks separate from the offline interpolation study.
 
-### Mobile observation and D100 C-hug workflow
+### Mobile observation and cylinder C-hug workflow
 
 `elesim_pilot.mobile_manipulation` owns the Sim-only parent state machine,
 source-fenced separate joint/base histories, observed-cylinder tracking, local

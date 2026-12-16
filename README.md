@@ -118,6 +118,25 @@ Ctrl과 방향키 하나를 누르면 전방 10 mm, 후방 25 mm, 좌우 25 mm�
 키를 놓으면 Stand 복귀를 요청한다. Ctrl을 먼저 놓아도 보행으로 전환되지 않는다.
 실물 Robot에는 이 고정발 이동 기능이 없다.
 
+### Sim 원기둥 감싸기 (D50~D200)
+
+1. Sim 설정 원본 [config.yaml](payload/config/sim/config.yaml)에서
+   `simulation.runtime.hug_cylinder_mm`를 50~200 사이 5 mm 단위 정수로 지정한다.
+   기본값은 100이다. 설치판에서는 해당 설정으로 릴리스를 생성하고 인스턴스를
+   새 릴리스에 연결한 뒤 Sim을 다시 시작한다.
+2. Visual Servoing에서 해당 지름의 **cylinder preset**을 선택하고 위치를
+   조정해 원통을 배치한다. 바닥에 세울 때 중심 Z는 0.55 m다.
+3. Go2가 정지한 상태에서 팔을 Home으로 보내고 **Plan mobile task**와
+   **Start mobile task**를 순서대로 누른다. Pilot이 관측한 지름과 상대 위치로
+   경로를 선택한다. 실제 5초 유지 판정은 **Sim physical hold verified**로 확인한다.
+
+D50·55·60·175는 기본 주차 여유 10 mm를 확보할 수 없다. D175는 이미
+허용 영역에 정지해 있다면 모바일 실행이 가능하다. 정밀 배치한 원통은
+주행 없이 별도로 재구축한 뒤 **Prepare reconstructed hug**와
+**Execute reconstructed hug**를 사용할 수 있다. 이때 원통 위에 고정 메쉬를
+중복 적용하지 않는다. 정지 경로 재생 완료만으로 파지 성공을 판정하지 않는다.
+실물 및 임의 지름에 대한 보장은 없다.
+
 ## 3. Documents
 
 [Setup](docs/setup.md)  

@@ -59,7 +59,7 @@ from elesim_sim.media import FrameDispatchWorker
 from elesim_sim.simulation.operator_control import SimulationOperatorController
 from elesim_sim.simulation.ik_marker import IkTargetMarker
 from elesim_sim.simulation.arm_ghost import ArmGhost, sample_preview
-from elesim_sim.simulation.mock_objects import MockObjectCatalog, resolve_mock_object_catalog_root
+from elesim_sim.simulation.mock_objects import MockObjectCatalog, cylinder_radius, resolve_mock_object_catalog_root
 from elesim_sim.simulation.mock_object_state import MockObjectState
 from elesim_sim.simulation.genesis.utils import to_numpy_1d_copy as _to_numpy_1d
 from elesim_sim.simulation.genesis.source_cache import build_physics_scene
@@ -1844,9 +1844,9 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         euler_deg: tuple[float, float, float],
     ) -> None:
         for name, entity in self.mock_object_entities.items():
-            parked = (100.0, 100.0, .55) if name == 'cylinder_100mm' else (0.0, 0.0, -100.0)
+            parked = (100.0, 100.0, .55) if cylinder_radius(name) is not None else (0.0, 0.0, -100.0)
             entity.set_pos(position if name == asset_id else parked)
-            if name == 'cylinder_100mm':
+            if cylinder_radius(name) is not None:
                 entity.zero_all_dofs_velocity()
             if name == asset_id:
                 quat = Rot.from_euler("xyz", euler_deg, degrees=True).as_quat()
@@ -1859,8 +1859,8 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
 
     def hide_mock_objects(self) -> None:
         for name, entity in self.mock_object_entities.items():
-            entity.set_pos((100.0, 100.0, .55) if name == 'cylinder_100mm' else (0.0, 0.0, -100.0))
-            if name == 'cylinder_100mm':
+            entity.set_pos((100.0, 100.0, .55) if cylinder_radius(name) is not None else (0.0, 0.0, -100.0))
+            if cylinder_radius(name) is not None:
                 entity.zero_all_dofs_velocity()
         self._render_mock_snapshot = {}
 
@@ -3594,10 +3594,11 @@ class RuntimePrep:
         for filename in a.mock_object_catalog.assets():
             artifact = a.mock_object_catalog.load(filename)
             path = a.mock_object_catalog.root / filename
-            physical_cylinder = artifact.asset_id == 'cylinder_100mm'
-            morph = (gs.morphs.Cylinder(radius=.05,height=1.1,pos=(100.,100.,.55),fixed=False)
+            radius = cylinder_radius(artifact.asset_id)
+            physical_cylinder = radius is not None
+            morph = (gs.morphs.Cylinder(radius=radius,height=1.1,pos=(100.,100.,.55),fixed=False)
                 if physical_cylinder else gs.morphs.Mesh(file=str(path),pos=(0.,0.,-100.),fixed=True,collision=False))
-            options = dict(material=gs.materials.Rigid(rho=.3/(np.pi*.05**2*1.1), friction=.01)) if physical_cylinder else {}
+            options = dict(material=gs.materials.Rigid(rho=.3/(np.pi*radius**2*1.1), friction=.01)) if physical_cylinder else {}
             if physical_cylinder:
                 # Match the installed single-target HSV scan profile.
                 options['surface'] = gs.surfaces.Default(color=(.85, .04, .04, 1.))
@@ -4303,7 +4304,8 @@ class SimRuntime:
 
     def _sample_solved_contacts(self):
         a = self.app
-        obj = a.sim_scene.mock_object_entities.get('cylinder_100mm')
+        cid = a.mock_object_catalog.cylinder_id
+        obj = a.sim_scene.mock_object_entities.get(cid)
         mover = a.sim_scene.mover
         if (a.state_source is not None and obj is not None and mover.hug_servo_active
                 and not a.state_source.timed_arm_active() and a.sim_scene.sim_step_count % 10 == 0
@@ -4314,7 +4316,7 @@ class SimRuntime:
                 object_present=obj is not None):
             mover = a.sim_scene.mover
             a.state_source.sample_manipulation_evaluation(
-                mover.entity, obj, None, float(a.params.dt), mover=mover)
+                mover.entity, obj, None, float(a.params.dt), mover=mover, radius_m=cylinder_radius(cid))
 
     def run(self) -> None:
         a = self.app
@@ -4506,8 +4508,12 @@ class SimRuntime:
                                 go2_locomotion_stage=getattr(a.sim_scene.go2, 'locomotion_stage', 'unknown'),
                             )
                             refresh = getattr(a.sim_scene.go2, "refresh_camera_feedback", None)
-                            if camera_base_pose is not None and callable(refresh):
-                                refresh(*camera_base_pose)
+                            if camera_base_pose is not None:
+                                if callable(refresh):
+                                    refresh(*camera_base_pose)
+                                clearance = getattr(a.state_source, "arm_clearance", None)
+                                if clearance is not None:
+                                    clearance.update_base(*camera_base_pose)
                 perf.section("feedback", t_sec)
                 t_sec = time.perf_counter()
                 active_dynamic_keys: set[str] = set()
@@ -4712,7 +4718,7 @@ class GenesisApp:
             visualizer_max_hz=visualizer_max_hz if viewer_enabled else 0.0,
         )
         self.mock_object_state = mock_object_state or MockObjectState(
-            MockObjectCatalog(resolve_mock_object_catalog_root(_REPO_ROOT))
+            MockObjectCatalog(resolve_mock_object_catalog_root(_REPO_ROOT), hug_cylinder_mm=self.cfg.hug_cylinder_mm)
         )
         self.mock_object_catalog = self.mock_object_state.catalog
         self.imported_scene = None

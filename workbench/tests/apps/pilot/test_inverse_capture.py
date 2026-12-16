@@ -376,3 +376,61 @@ def test_failed_reconstruction_during_home_stops_only_the_active_return():
         sim._advance_scan_home(op, 2.)
     sim.stop('scan failed')
     assert sent == ['cancel']
+
+
+def test_all_wide_references_are_bound_to_their_layer_and_wire(planner):
+    import hashlib
+    from elesim_protocol.timed_arm import validate
+    model = planner.model
+    for d in range(50,201,5):
+        table = model.table_for(d)
+        if d == 100:
+            assert table is model.capture
+            continue
+        for row in table.rows:
+            path = model.commands(row)
+            assert hashlib.sha256(path.astype('<f8').tobytes()).hexdigest() == row['commands_sha256']
+            validate(dict(id='wide',operation='start_hug',dt_s=.01,q=path.tolist()))
+        with pytest.raises(ValueError,match='binding|reference'):
+            model.commands(dict(table.rows[0],xy_mm=[0,0]))
+    with pytest.raises(ValueError):
+        model.table_for(205)
+
+
+@requires_node
+def test_wide_stationary_and_mobile_admission(planner):
+    from dataclasses import replace
+    for d in range(50,201,5):
+        if d == 100:
+            continue
+        table = planner.model.table_for(d)
+        def first_valid(budget):
+            for row in table.centers_for(budget):
+                query = replace(target(*row['xy_mm']),diameter=d/1000)
+                result = planner.robust_solution(query,np.zeros(3),budget/1000)
+                if result is not None:
+                    assert result['diameter_mm'] == d
+                    return result
+        assert bool(first_valid(10)) == (d not in (50,55,60,175)), d
+        assert bool(first_valid(7)) == (d >= 65), d
+        solution = first_valid(1)
+        assert solution, d
+        commands, report = planner.model.resolve(solution['measured_xy_mm'],diameter_mm=d,allowance_mm=1)
+        np.testing.assert_array_equal(commands,planner.model.commands(solution))
+        assert not report['physical_success_verified']
+    far = replace(target(-130,500),diameter=.15)
+    goal = planner.grasp(far,np.zeros(3))
+    assert goal.report['diameter_mm']==150
+    assert planner.model.commands(goal.report).shape==(2001,4)
+    with pytest.raises(ValueError, match='uncertainty'):
+        planner.grasp(replace(far,diameter=.05),np.zeros(3))
+
+
+def test_wide_layer_corruption_is_rejected(tmp_path):
+    shutil.copytree(ROOT,tmp_path/'hug-d100')
+    wide=tmp_path/'hug-wide'
+    wide.mkdir()
+    shutil.copy(ROOT.parent/'hug-wide/manifest.json',wide)
+    (wide/'d150.npz').write_bytes(b'corrupt')
+    with pytest.raises(ValueError,match='checksum'):
+        HugModel(tmp_path/'hug-d100').table_for(150)

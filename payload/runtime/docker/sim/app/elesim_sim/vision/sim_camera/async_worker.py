@@ -13,6 +13,8 @@ from making the Sim control process un-importable.
 
 from __future__ import annotations
 
+from elesim_sim.simulation.mock_objects import cylinder_radius
+
 from dataclasses import dataclass, field, replace
 import multiprocessing as mp
 from multiprocessing.queues import Queue
@@ -516,7 +518,7 @@ def _build_camera_scene(
                     pos=(0.0, 0.0, -100.0),
                     fixed=True,
                     collision=False,
-                ), **(dict(surface=gs.surfaces.Default(color=(.85,.04,.04,1.))) if asset_id == 'cylinder_100mm' else {})
+                ), **(dict(surface=gs.surfaces.Default(color=(.85,.04,.04,1.))) if cylinder_radius(asset_id) is not None else {})
             ))
 
         if spec.scene_manifest:

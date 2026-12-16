@@ -2,6 +2,7 @@
 import numpy as np
 from scipy.optimize import least_squares
 from .contracts import TargetEstimate
+from ..reconstruction.wide_hug import policy_diameter
 
 
 def fit_observed_cylinder(points,*,minimum_arc_rad=np.pi/3):
@@ -14,12 +15,12 @@ def fit_observed_cylinder(points,*,minimum_arc_rad=np.pi/3):
     if np.linalg.cond(a)>1e6:raise ValueError('target circle is poorly constrained')
     cx,cy,k=np.linalg.lstsq(a,np.sum(xy*xy,axis=1),rcond=None)[0]
     radius=np.sqrt(max(0,k+cx*cx+cy*cy))
-    if not .035<radius<.065:raise ValueError('target diameter unsupported')
+    if not .02<radius<.105:raise ValueError('target diameter unsupported')
     def residual(v):
         center=np.array(v[:2])+(p[:,2:3]-z)*np.array(v[2:4])
         return np.linalg.norm(xy-center,axis=1)-v[4]
     fit=least_squares(residual,[cx,cy,0,0,radius],loss='soft_l1',f_scale=.002,
-        bounds=([cx-.05,cy-.05,-.087,-.087,.035],[cx+.05,cy+.05,.087,.087,.065]),max_nfev=80)
+        bounds=([cx-.05,cy-.05,-.087,-.087,.02],[cx+.05,cy+.05,.087,.087,.105]),max_nfev=80)
     cx,cy,tx,ty,r=fit.x
     error=abs(residual(fit.x));angles=np.sort(np.arctan2(p[:,1]-cy,p[:,0]-cx))
     coverage=2*np.pi-max(np.diff(np.r_[angles,angles[0]+2*np.pi]))
@@ -64,13 +65,18 @@ class TargetTrack:
             previous=old.at_height(origin[2])
             if np.linalg.norm(origin-previous)>.04+old.error_m:
                 raise RuntimeError('target identity / stationary-object assumption changed')
+            expected = None
+            if reuse_previous and old.error_m <= .012:
+                expected = policy_diameter(old.diameter*1000)
+                if expected is None or policy_diameter(diameter*1000) != expected:
+                    raise RuntimeError('target diameter layer changed after parking; scan again')
             # A fresh, independent sighting must agree with the old cylinder
             # before its wider coverage can contribute to the current fit.
             if (reuse_previous and old.error_m<=.012
                     and abs(diameter-old.diameter)<=.002
                     and np.linalg.norm(origin-previous)<=min(old.error_m,error)):
                 fused=self._refit(old.observed,points,pose_error,error)
-                if fused is not None:
+                if fused is not None and policy_diameter(fused[2]*1000) == expected:
                     origin,axis,diameter,error,points=fused
                     self.reused_views=True
         self.estimate=TargetEstimate(self.target_id,origin,axis,diameter,error,float(stamp),

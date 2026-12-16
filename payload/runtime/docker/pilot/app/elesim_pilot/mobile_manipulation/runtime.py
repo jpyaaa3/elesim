@@ -11,7 +11,7 @@ import yaml
 from scipy.spatial.transform import Rotation
 from elesim_protocol.payloads import LINEAR_VELOCITY_CAPABILITY
 
-from elesim_pilot.reconstruction.hug import HugModel
+from elesim_pilot.reconstruction.hug import HugModel, policy_diameter
 from elesim_pilot.reconstruction.models import load_model
 from elesim_pilot.reconstruction.contracts import Measurement,Task
 from elesim_pilot.reconstruction.scan_collision import ScanCollision
@@ -193,7 +193,7 @@ class SimPorts:
         node=np.eye(4);node[:3,3]=node_pos;node[:3,:3]=node_rot
         self.node_in_body=np.linalg.inv(body)@node;self.arm_in_body=np.linalg.inv(body)@self.base
         map_resolution=.01
-        # This workflow is restricted to the flat D100 Sim profile.
+        # This workflow is restricted to the flat cylinder Sim profile.
         self.grid=LocalMap(resolution=map_resolution,origin_xy=b['pos'][:2]-map_resolution/2,
                            assume_flat_floor=True)
         self.grid.recenter(b['pos'][:2])
@@ -1098,7 +1098,8 @@ class SimPorts:
                     return dict(accepted=False, reason=reason, trim_goal=goal, measured_body=body)
             return dict(accepted=False, reason=reason)
         self._summary.update(solver_xy_mm=row.get('measured_xy_mm', row['xy_mm']),
-                             policy_xy_mm=row['xy_mm'], q_deg=row['q_deg'], weights=row['weights'])
+                             policy_xy_mm=row['xy_mm'], policy_diameter_mm=row.get('diameter_mm',100),
+                             hug_strategy=row.get('strategy','d100'), q_deg=row['q_deg'], weights=row['weights'])
         return dict(accepted=True,prepared=PreparedHug(row,target,body))
 
     def _start_hug(self,op,prepared):
@@ -1110,7 +1111,7 @@ class SimPorts:
         from elesim_protocol.timed_arm import MAX_SAMPLES
         dt = self.model.meta['dt_s']
         end = min(MAX_SAMPLES, 1 + int(24. / dt), len(commands) + int(np.ceil(5. / dt)))
-        if end > len(commands):
+        if end > len(commands) and "commands_sha256" not in prepared.row:
             commands = np.concatenate((commands, np.repeat(commands[-1:], end-len(commands), axis=0)))
         snap=self.feedback.snapshot(self.route()[:2])
         if (prepared.target is not self.track.estimate
@@ -1180,7 +1181,7 @@ class SimPorts:
         return None
     @staticmethod
     def _scan_quality(estimate):
-        return estimate.error_m<=.012 and abs(estimate.diameter-.1)<=.002
+        return estimate.error_m<=.012 and policy_diameter(estimate.diameter*1000) is not None
     def _scan_observation_ready(self,points):
         try:
             temporary = TargetTrack(self.target_id)
