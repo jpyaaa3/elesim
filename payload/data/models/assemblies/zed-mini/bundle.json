@@ -1,10 +1,10 @@
 {
   "build": {
     "format_version": 1,
-    "source_assets_sha256": "15c9031f75d31401019ec7435ba690507c46ae158b8975a5f652d3b189345f60",
+    "source_assets_sha256": "45b75045a078b12391681d863bbc0eeb376e9443b38856b8310a15918ec50f54",
     "use_go2": true
   },
-  "bundle_id": "08851382ba8769bb97e064076e845a8c6ad98292575b826a5dbb470002178fa6",
+  "bundle_id": "742a71ef1f47f01d0f4c8f959bb0c9c22b390e29b20010d240108e4a9793c88b",
   "bundle_type": "elesim.sim-model",
   "entrypoints": {
     "arm_urdf": "arm.urdf",
@@ -149,8 +149,8 @@
       "size": 152
     },
     "assets/plate/plate_mesh.obj": {
-      "sha256": "1c3453d8160a462218a8b9ce6e0d1c3c58d33d0a9a5ff22e3b1f15d5580ad1d3",
-      "size": 58576
+      "sha256": "9fea24abf554a3f5f06c2d877120d9bca5c1d0e10ca874a458d027362c6206b1",
+      "size": 62558
     },
     "assets/plate/plate_physics.json": {
       "sha256": "6f82d1df698799f254cb51b4d70ac8716778f70a529a0aa0ed50ab65d6d42f26",
