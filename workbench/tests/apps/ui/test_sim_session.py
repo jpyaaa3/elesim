@@ -989,3 +989,29 @@ def test_build_retry_has_a_bounded_fast_window_and_resets_on_transport_error():
         assert session._retry_after == session.retry_s
         session._schedule_open_retry_locked(building=True, now=0.0)
         assert session._retry_after == session.retry_s
+
+
+def test_origin_clicks_expire_and_only_latest_is_sent():
+    from types import SimpleNamespace
+
+    now = [10.]
+    session = UiSimSession(ui_id="ui-a", sim_id="sim-a", autostart=False, clock=lambda: now[0])
+    session._session_id, session._active_sim_id = "session", "sim-a"
+    sent = []
+
+    def send(kind, **kwargs):
+        sent.append(kwargs["payload"])
+        return SimpleNamespace(message_id="result")
+
+    client = SimpleNamespace(send=send)
+    args = dict(robot_id="robot-a", robot_boot_id="boot-a", ttl_s=2.)
+    session.send_command("reset_mirror_origin", args)
+    latest = session.send_command("reset_mirror_origin", args)
+    now[0] += .5
+    session._flush_commands(client)
+    assert len(sent) == 1 and sent[0]["request_id"] == latest
+    assert sent[0]["arguments"]["ttl_s"] == 1.5
+    session.send_command("reset_mirror_origin", args)
+    now[0] += 3.
+    session._flush_commands(client)
+    assert len(sent) == 1

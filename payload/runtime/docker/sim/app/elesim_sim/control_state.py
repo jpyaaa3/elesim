@@ -42,6 +42,32 @@ def _vector(raw: object, length: int, *, name: str) -> tuple[float, ...]:
     return tuple(values)
 
 
+class MirrorOrigin:
+    """A planar display frame scoped to one measured Robot boot."""
+
+    def __init__(self, identity: tuple[str, str]):
+        self.identity = identity
+        self.deadline = None
+        self.reference = None
+
+    def transform(self, position, rpy, now):
+        if position is None or rpy is None:
+            return position, rpy
+        x, y, z = position
+        roll, pitch, yaw = rpy
+        if self.deadline is not None:
+            if now <= self.deadline:
+                self.reference = (x, y, yaw)
+            self.deadline = None
+        if self.reference is None:
+            return position, rpy
+        x0, y0, heading = self.reference
+        c, s = math.cos(heading), math.sin(heading)
+        dx, dy = x - x0, y - y0
+        angle = math.atan2(math.sin(yaw - heading), math.cos(yaw - heading))
+        return (c * dx + s * dy, -s * dx + c * dy, z), (roll, pitch, angle)
+
+
 class SimulationStateSource:
     """Latest-value command mailbox shared by protocol and simulation threads."""
 
@@ -598,7 +624,7 @@ class SimulationStateSource:
             if leg_q is not None:
                 self._go2_leg_q = tuple(_vector(leg_q, 12, name="go2 leg q"))
 
-    def apply_robot_telemetry(self, payload: Mapping[str, Any]) -> None:
+    def apply_robot_telemetry(self, payload: Mapping[str, Any], *, origin: MirrorOrigin | None = None) -> None:
         """Replace presentation state without creating a motion command."""
         q = _vector(payload.get("q"), 4, name="measured robot q")
         claw_closed = payload.get("claw_closed")
@@ -615,6 +641,10 @@ class SimulationStateSource:
         ):
             value = payload.get(key, go2.get(nested))
             optional[key] = None if value is None else tuple(_vector(value, length, name=key))
+        # All fields must validate before a sample can consume a pending reset.
+        if origin is not None and payload.get("go2_pose_source", "measured") == "measured":
+            optional["go2_base_pos"], optional["go2_base_rpy"] = origin.transform(
+                optional["go2_base_pos"], optional["go2_base_rpy"], self.clock())
         with self._lock:
             self._hug_servo_active = False
             self._cancel_timed("robot_mirror", invalidate_completed=True)

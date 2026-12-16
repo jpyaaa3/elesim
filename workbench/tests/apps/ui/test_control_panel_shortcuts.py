@@ -13,7 +13,9 @@ from elesim_ui.panels import control_4dof
 def keyboard(monkeypatch):
     panel = object.__new__(control_panel.ControlPanel)
     resets = []
-    panel.service = SimpleNamespace(reset_simulation=lambda: resets.append("reset"))
+    panel.service = SimpleNamespace(reset_simulation=lambda: resets.append("reset"),
+                                    active_endpoint="sim-1",
+                                    available_endpoints=[dict(endpoint_id="sim-1", role="sim")])
     panel._go2_was_active = True
     panel._go2_respawn_blocked = False
     panel._clear_respawn_shortcut()
@@ -200,3 +202,26 @@ def test_camera_source_selection_preserves_control_target(monkeypatch):
     assert camera_changes == ["sim-one"]
     assert control_changes == []
     assert panel._sim_view.state.camera_source == "sim"
+
+
+def test_robot_respawn_only_requests_display_origin(keyboard):
+    panel = keyboard.panel
+    sent = []
+    panel._sim_view = SimpleNamespace(session=SimpleNamespace(
+        send_command=lambda *args: sent.append(args)))
+    panel.service.available_endpoints = [
+        dict(endpoint_id="robot-go2", role="robot", instance_id="boot-a"),
+        dict(endpoint_id="other-robot", role="robot", instance_id="boot-b"),
+        dict(endpoint_id="other-sim", role="sim")]
+    for active in ("", "unknown", "other-robot", "other-sim"):
+        panel.service.active_endpoint = active
+        panel.respawn_simulation()
+    panel.service.active_endpoint = "robot-go2"
+    keyboard.event(10.)
+    keyboard.event(10.2)
+    panel.respawn_simulation()
+    panel._sim_view = None
+    panel.respawn_simulation()
+    assert sent == [("reset_mirror_origin", {
+        "robot_id": "robot-go2", "robot_boot_id": "boot-a", "ttl_s": 2.0})] * 2
+    assert not keyboard.resets and panel._go2_was_active and not panel._go2_respawn_blocked

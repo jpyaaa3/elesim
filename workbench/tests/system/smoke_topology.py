@@ -40,6 +40,7 @@ from elesim_protocol import (
 
 TIMEOUT_S = float(os.environ.get("ELESIM_TOPOLOGY_TIMEOUT_S", "20"))
 SIM_REQUESTS = {
+    "origin-smoke": "reset_mirror_origin",
     "command-smoke": "pause",
     "ghost-display-smoke": "set_arm_ghost",
     "ik-display-smoke": "set_ik_target",
@@ -59,6 +60,7 @@ EXPECTED = {
     "sim:command",
     "sim:ik-target", "sim:arm-ghost",
     "sim:robot-mirror",
+    "sim:mirror-origin",
     "sim:presentation-route",
     "sim:session",
     "sim:webrtc",
@@ -120,6 +122,8 @@ def _robot_process(barrier: Any, stop: Any, results: Any) -> None:
             while not stop.is_set():
                 peer.heartbeat()
                 publish_mirror_telemetry(peer, {
+                    "go2_pose_source": "measured",
+                    "go2": {"position": [3., 4., .3], "rpy": [.1, .2, 1.]},
                     "q": [-0.1, 0.2, 0.3, -0.3], "q_source": "measured",
                 })
                 for message in peer.receive(timeout_ms=20):
@@ -326,7 +330,10 @@ def _sim_process(barrier: Any, stop: Any, results: Any) -> None:
                         mirror.handle_envelope(peer, message)
                         if state.estimate_q().roll_rad == 0.2:
                             _report(results, "sim:robot-mirror")
+                        if state.go2_base_pos() == (0., 0., .3) and state.go2_base_rpy() == (.1, .2, 0.):
+                            _report(results, "sim:mirror-origin")
                     elif message.message_type == "simulation_session_granted":
+                        mirror.handle_envelope(peer, message)
                         active_session = message.lease_id
                         ui_id = str((message.payload or {}).get("ui_id", ""))
                         _report(results, "sim:session")
@@ -334,6 +341,9 @@ def _sim_process(barrier: Any, stop: Any, results: Any) -> None:
                         command = SimulationCommandRequest.from_payload(
                             message.payload or {}
                         )
+                        if command.command == "reset_mirror_origin":
+                            mirror.handle_envelope(peer, message)
+                            continue
                         if command.command == "set_arm_ghost":
                             assert len(command.arguments["preview"]["positions"]) == 2
                             _report(results, "sim:arm-ghost")
@@ -499,6 +509,18 @@ def _ui_process(barrier: Any, stop: Any, results: Any) -> None:
                         if answer.signal == "answer":
                             _report(results, "ui:answer")
                 if session_id and not simulation_sent:
+                    robot = peer.node.resolve("robot-smoke")
+                    if robot is None:
+                        continue
+                    peer.send(
+                        "simulation_command", target_id="sim-smoke", lease_id=session_id,
+                        payload=SimulationCommandRequest(
+                            request_id="origin-smoke", session_id=session_id,
+                            command="reset_mirror_origin", arguments={
+                                "robot_id": "robot-smoke", "robot_boot_id": robot.identity.boot_id,
+                                "ttl_s": 2.},
+                        ).to_payload(),
+                    )
                     peer.send(
                         "simulation_command",
                         target_id="sim-smoke",

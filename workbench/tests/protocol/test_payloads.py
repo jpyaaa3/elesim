@@ -510,3 +510,14 @@ def test_measured_body_time_requires_both_pose_and_timestamp(missing):
         del packet[field]
     with pytest.raises(ProtocolError, match="requires its measured base pose and timestamp"):
         TelemetryPayload.from_payload(packet)
+
+
+@pytest.mark.parametrize("patch", [
+    {"robot_id": ""}, {"robot_boot_id": None}, {"ttl_s": 0}, {"ttl_s": 2.01},
+    {"ttl_s": True}, {"ttl_s": float("nan")}, {"position": [0., 0., 0.]},
+])
+def test_origin_request_requires_exact_identity_bounded_ttl_and_no_pose_override(patch):
+    args = {"robot_id": "robot-a", "robot_boot_id": "boot-a", "ttl_s": 2.}
+    assert _simulation_command("reset_mirror_origin", args).arguments == args
+    with pytest.raises(ProtocolError):
+        _simulation_command("reset_mirror_origin", {**args, **patch})

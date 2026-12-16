@@ -218,7 +218,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
     "simulation_command": _contract(
         "simulation_command", ("ui",), ("sim",),
         authority="sim UI-session lease",
-        notes=("validated SimulationCommandRequest; additive v6 set_ik_target and set_arm_ghost are display-only; ghost has <=96 timed q4 samples and a rigid base; "
+        notes=("validated SimulationCommandRequest; additive v6 reset_mirror_origin (exact Robot boot, <=2 s), set_ik_target and set_arm_ghost are display-only; ghost has <=96 timed q4 samples and a rigid base; "
                "mock object commands carry asset id/pose, never OBJ bytes; "
                "load_scene/clear_scene require simulation.scene-rebuild.v1; "
                "load_scene carries a bounded relative manifest reference and optional expected SHA-256, not OBJ data"),

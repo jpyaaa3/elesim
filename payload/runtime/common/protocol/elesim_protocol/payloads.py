@@ -34,6 +34,7 @@ SIMULATION_COMMANDS = frozenset(
         "set_speed",
         "set_debug_visible",
         "set_ik_target",
+        "reset_mirror_origin",
         "set_arm_ghost",
         "spawn_mock_object",
         "remove_mock_object",
@@ -794,6 +795,16 @@ class SimulationCommandRequest:
             if abs(det-1) > 1e-5:
                 raise ProtocolError("ghost base rotation must be proper")
             return {"preview": {"plan_id":plan_id,"times_s":times,"positions":positions,"base":base}}
+        if command == "reset_mirror_origin":
+            _unknown(raw, {"robot_id", "robot_boot_id", "ttl_s"}, context="reset_mirror_origin arguments")
+            ttl = _finite(raw.get("ttl_s"), name="mirror origin TTL")
+            if not 0 < ttl <= 2.0:
+                raise ProtocolError("mirror origin TTL must be positive and at most 2 seconds")
+            if not all(isinstance(raw.get(k), str) for k in ("robot_id", "robot_boot_id")):
+                raise ProtocolError("mirror origin requires robot and boot IDs")
+            return {"robot_id": _identifier(raw["robot_id"], name="mirror robot ID"),
+                    "robot_boot_id": _identifier(raw["robot_boot_id"], name="mirror robot boot"),
+                    "ttl_s": ttl}
         if command == "set_ik_target":
             _unknown(raw, {"position", "direction"}, context="set_ik_target arguments")
             return {

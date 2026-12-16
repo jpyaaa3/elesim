@@ -272,6 +272,16 @@ This path never emits commands to Robot, enables torque, or grants a lease.
 It also carries available GO2 base/leg state for `mirror_from_host` rendering.
 Old Sim peers do not advertise the capability and receive no new traffic.
 
+Protocol v6 / simulation schema 1 adds the display-only `simulation_command`
+verb `reset_mirror_origin` within the current UI–Sim session. Arguments are
+`robot_id`, `robot_boot_id` and `ttl_s` in (0, 2]. UI subtracts its queue delay.
+Sim starts the remaining interval at receipt using its local monotonic clock.
+A successful result acknowledges a pending request for the exact live mirror
+boot. The next valid measured base pose within the interval supplies raw XY
+and heading. Sim subtracts that XY, rotates by the negative heading and wraps
+relative yaw to ±π. Session revocation cancels pending requests. Changing Robot
+identity or boot discards the frame. No motion command or Pilot reset is sent.
+
 Gripper `target.claw_closed` retains its boolean wire meaning. Robot alone maps
 it to calibrated motor degrees (`arm.claw_open_deg=340`, `arm.claw_closed_deg=230`)
 instead of sending logical 0/180 into a physical 230..340 clamp. The additive

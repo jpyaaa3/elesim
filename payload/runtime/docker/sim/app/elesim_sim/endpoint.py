@@ -24,6 +24,7 @@ from elesim_protocol import (
     Envelope,
     MediaStreamDescriptor,
     MotionCommandRequest,
+    PeerAmbiguityError,
     PeerClient,
     PeerIdentity,
     ProtocolError,
@@ -36,7 +37,7 @@ from elesim_protocol import (
     WebRtcSignalPayload,
 )
 
-from .control_state import SimulationStateSource
+from .control_state import MirrorOrigin, SimulationStateSource
 from .dds_process import SimDdsNode, SimDdsUnavailable
 from elesim_protocol.payloads import LINEAR_VELOCITY_CAPABILITY
 from elesim_protocol.tracing import current_trace_context, message_span
@@ -112,6 +113,7 @@ class SimEndpoint:
         self._mirror_boot_id = ""
         self._mirror_seq = -1
         self._mirror_expected_boot = ""
+        self._mirror_origin = MirrorOrigin(("", ""))
         self._mirror_pilot = None
         self._mirror_route_seq = -1
         self.operator_mailbox = operator_mailbox or SimulationOperatorMailbox()
@@ -207,11 +209,13 @@ class SimEndpoint:
         self.simulation_streams = tuple(granted.streams)
         self.turn_credentials = granted.turn
         if changed:
+            self._mirror_origin.deadline = None
             self.last_simulation_seq = -1
             self._webrtc_answer_retries.clear()
             self._webrtc_generations.clear()
 
     def revoke_simulation_session(self) -> None:
+        self._mirror_origin.deadline = None
         self.operator_mailbox.set_session()
         session_id = self.simulation_session_id
         self.simulation_ui_id = ""
@@ -351,6 +355,7 @@ class SimEndpoint:
             self.mirror_robot_id = robot_id
             self._mirror_expected_boot = robot.identity.boot_id
             if changed:
+                self._origin_for(robot_id, robot.identity.boot_id)
                 self._mirror_boot_id = ''
                 self._mirror_seq = -1
             return
@@ -430,6 +435,26 @@ class SimEndpoint:
             if robots:
                 self.mirror_robot_id = robots[0].identity.endpoint_id
 
+    def _origin_for(self, robot_id: str, boot_id: str) -> MirrorOrigin:
+        identity = robot_id, boot_id
+        if self._mirror_origin.identity != identity:
+            self._mirror_origin = MirrorOrigin(identity)
+        return self._mirror_origin
+
+    def _request_mirror_origin(self, client: Any, args: Mapping[str, Any]) -> tuple[bool, str]:
+        robot_id, boot_id = args["robot_id"], args["robot_boot_id"]
+        self._select_discovered_robot(client)
+        try:
+            peer = client.node.resolve(robot_id)
+        except PeerAmbiguityError:
+            return False, "mirror_robot_ambiguous"
+        if (robot_id != self.mirror_robot_id or peer is None or peer.descriptor.role != "robot"
+                or peer.identity.boot_id != boot_id
+                or (self._mirror_expected_boot and self._mirror_expected_boot != boot_id)):
+            return False, "mirror_robot_mismatch"
+        self._origin_for(robot_id, boot_id).deadline = self.state.clock() + args["ttl_s"]
+        return True, "awaiting_measured_pose"
+
     def _mirror_robot_state(self, client: Any, message: Envelope) -> None:
         self._select_discovered_robot(client)
         if (
@@ -438,7 +463,10 @@ class SimEndpoint:
             or message.target_id != self.endpoint_id
         ):
             return
-        peer = client.node.resolve(self.mirror_robot_id)
+        try:
+            peer = client.node.resolve(self.mirror_robot_id)
+        except PeerAmbiguityError:
+            return
         if (
             peer is None
             or peer.descriptor.role != "robot"
@@ -453,7 +481,8 @@ class SimEndpoint:
         if payload.get("q_source") != "measured":
             return
         try:
-            self.state.apply_robot_telemetry(payload)
+            origin = self._origin_for(message.source_id, message.source_boot_id)
+            self.state.apply_robot_telemetry(payload, origin=origin)
         except ValueError:
             return
         self._mirror_boot_id = message.source_boot_id
@@ -567,7 +596,13 @@ class SimEndpoint:
         ok, reason = self._validate_simulation_session(message, request.session_id)
         if ok and request.command in {"load_scene", "clear_scene"} and not self.scene_rebuild_enabled:
             ok, reason = False, "simulation_scene_rebuild_unavailable"
-        if ok:
+        if ok and request.command == "reset_mirror_origin":
+            # The DDS thread owns mirror identity and telemetry, not the Genesis command queue.
+            if message.target_id != self.endpoint_id:
+                ok, reason = False, "simulation_target_mismatch"
+            else:
+                ok, reason = self._request_mirror_origin(client, request.arguments)
+        elif ok:
             queued = self.operator_mailbox.enqueue(
                 SimulationOperatorCommand.from_request(request, ui_id=message.source_id)
             )
@@ -586,12 +621,12 @@ class SimEndpoint:
                     interval=interval,
                 )
                 return
-            reason = "simulation command queue is full"
+            ok, reason = False, "simulation command queue is full"
         result = SimulationResultPayload(
             request_id=request.request_id,
             session_id=request.session_id,
             command=request.command,
-            ok=False,
+            ok=ok,
             reason=reason,
         )
         self._send_best_effort(
@@ -608,11 +643,11 @@ class SimEndpoint:
         )
         self._diagnostic(
             "simulation",
-            dedupe=f"rejected:{dedupe}",
+            dedupe=f"{reason}:{dedupe}",
             source=message.source_id,
             target=self.endpoint_id,
             command=request.command,
-            state="rejected",
+            state="accepted" if ok else "rejected",
             reason=reason,
             interval=interval,
         )

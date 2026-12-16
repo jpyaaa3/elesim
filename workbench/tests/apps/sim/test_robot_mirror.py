@@ -190,3 +190,79 @@ def test_available_go2_pose_is_displayed_without_forwarding_velocity_or_torque()
     assert state.go2_base_rpy() == (0.0, 0.0, 0.4)
     assert state.control_feedback()["torque_enabled"] is False
     assert state.go2_vel() == (0.0, 0.0, 0.0)
+
+
+def request_origin(endpoint, client, seq=1, boot="boot-a", lease="session"):
+    from elesim_protocol import SimulationCommandRequest
+
+    endpoint.simulation_ui_id, endpoint.simulation_session_id = "ui-a", "session"
+    replies = []
+    client.send = lambda kind, **kwargs: replies.append((kind, kwargs))
+    request = SimulationCommandRequest(
+        request_id=f"origin-{seq}", session_id=lease, command="reset_mirror_origin",
+        arguments={"robot_id": "robot-a", "robot_boot_id": boot, "ttl_s": 2.})
+    endpoint.handle_envelope(client, Envelope(
+        "simulation_command", "ui-a", "sim-a", seq=seq, lease_id=lease, payload=request.to_payload()))
+    assert len(replies) == 1 and replies[0][0] == "simulation_result"
+    return replies[0][1]["payload"]["ok"]
+
+
+def test_respawn_zeroes_heading_and_rotates_future_motion_in_the_raw_frame():
+    from math import pi
+
+    endpoint, state, peer, client, message = setup_mirror()
+    assert request_origin(endpoint, client)
+    pose = {"position": [1., 2., .31], "rpy": [.1, -.2, pi / 2], "leg_q": [.2] * 12}
+    sample = replace(message, payload={**message.payload, "go2": pose})
+    endpoint.handle_envelope(client, sample)
+    assert state.go2_base_pos() == (0., 0., .31)
+    assert state.go2_base_rpy() == (.1, -.2, 0.)
+    assert state.go2_leg_q() == (.2,) * 12 and state.estimate_q().roll_rad == .2
+    assert pose["position"] == [1., 2., .31] and pose["rpy"][2] == pi / 2
+    pose["position"][1] += 1.
+    endpoint.handle_envelope(client, replace(sample, seq=11))
+    assert state.go2_base_pos() == pytest.approx((1., 0., .31))
+    assert request_origin(endpoint, client, seq=2)
+    pose["rpy"][2] = pi - .02
+    endpoint.handle_envelope(client, replace(sample, seq=12))
+    assert state.go2_base_pos() == (0., 0., .31)
+    assert state.go2_base_rpy() == (.1, -.2, 0.)
+    pose["rpy"][2] = -pi + .01
+    endpoint.handle_envelope(client, replace(sample, seq=13))
+    assert state.go2_base_rpy() == pytest.approx((.1, -.2, .03))
+    peer.identity = PeerIdentity("robot-a", "boot-b")
+    endpoint.handle_envelope(client, replace(sample, seq=1, source_boot_id="boot-b"))
+    assert state.go2_base_pos() == (1., 3., .31)
+
+
+@pytest.mark.parametrize("case", ["expired", "revoked", "wrong_boot", "wrong_session", "valid"])
+def test_only_a_fresh_valid_sample_and_session_can_establish_origin(case):
+    endpoint, state, _, client, message = setup_mirror()
+    state.clock = lambda: 10.
+    accepted = request_origin(endpoint, client, boot="old" if case == "wrong_boot" else "boot-a",
+                              lease="old" if case == "wrong_session" else "session")
+    assert accepted == (case not in {"wrong_boot", "wrong_session"})
+    raw = dict(message.payload, go2_base_pos=[3., 4., .3], go2_base_rpy=[0., 0., 1.])
+    endpoint.handle_envelope(client, message)
+    endpoint.handle_envelope(client, replace(message, seq=11, payload=dict(raw, go2_pose_source="estimated")))
+    endpoint.handle_envelope(client, replace(message, seq=12, payload=dict(raw, go2_leg_q=[0.])))
+    if case == "revoked":
+        endpoint.revoke_simulation_session()
+    state.clock = lambda: 12.01 if case == "expired" else 11.
+    raw["go2_base_pos"] = [5., 6., .3]
+    endpoint.handle_envelope(client, replace(message, seq=13, payload=raw))
+    assert state.go2_base_pos() == ((0., 0., .3) if case == "valid" else (5., 6., .3))
+
+
+def test_ambiguous_robot_cannot_set_or_update_origin():
+    from elesim_protocol import PeerAmbiguityError
+
+    endpoint, state, peer, client, message = setup_mirror()
+
+    def ambiguous(robot_id):
+        raise PeerAmbiguityError(robot_id, (peer.identity, PeerIdentity(robot_id, "boot-b")))
+
+    client.node.resolve = ambiguous
+    assert not request_origin(endpoint, client)
+    endpoint.handle_envelope(client, message)
+    assert not state.robot_mirror_active

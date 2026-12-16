@@ -117,6 +117,7 @@ class UiSimSession:
         self._connected_streams: set[str] = set()
         self._status: Optional[SimulationStatusPayload] = None
         self._commands = SimulationCommandQueue(self.max_pending_commands)
+        self._origin_request = ("", 0.0)
         self._last_ik_target = None
         self._last_arm_ghost = None
         self._sent_messages: dict[str, tuple[str, str]] = {}
@@ -343,6 +344,8 @@ class UiSimSession:
                     f"({self.max_pending_commands}); waiting for Sim acknowledgements"
                 )
                 return ""
+            if parsed.command == "reset_mirror_origin":
+                self._origin_request = request_id, self.clock() + parsed.arguments["ttl_s"]
         return request_id
 
     def run_cycle(self, client: Any) -> None:
@@ -490,6 +493,15 @@ class UiSimSession:
                 if self._closing_session_id or not self._commands or not self._session_id or not self._active_sim_id:
                     return
                 request = self._commands.take()
+                payload = request.to_payload()
+                if request.command == "reset_mirror_origin":
+                    # Never renew an old click on retry or compare monotonic clocks across hosts.
+                    latest, deadline = self._origin_request
+                    remaining = deadline - self.clock()
+                    if latest != request.request_id or remaining <= 0:
+                        self._commands.complete(request.request_id)
+                        continue
+                    payload["arguments"]["ttl_s"] = min(remaining, request.arguments["ttl_s"])
                 if request.command in {"load_scene", "clear_scene"} and not self._scene_rebuild_supported:
                     self._commands.complete(request.request_id)
                     self._set_error("selected Sim no longer supports runtime scene rebuild")
@@ -515,7 +527,7 @@ class UiSimSession:
                     envelope = client.send(
                         "simulation_command",
                         target_id=target_id,
-                        payload=request.to_payload(),
+                        payload=payload,
                         lease_id=session_id,
                     )
             except Exception:

@@ -157,6 +157,21 @@ class ControlPanel:
 
     def respawn_simulation(self) -> None:
         self._clear_respawn_shortcut()
+        active = self.service.active_endpoint
+        if active not in ("robot-go2", "sim-1"):
+            return
+        target = next((entry for entry in self.service.available_endpoints
+                       if isinstance(entry, dict) and entry.get("endpoint_id") == active), {})
+        if active == "robot-go2" and target.get("role") == "robot":
+            session = self._sim_view.session if self._sim_view is not None else None
+            boot = target.get("instance_id")
+            if session is not None and boot:
+                session.send_command("reset_mirror_origin", {
+                    "robot_id": active, "robot_boot_id": boot, "ttl_s": 2.0,
+                })
+            return
+        if active != "sim-1" or target.get("role") != "sim":
+            return
         self.service.reset_simulation()
         self._go2_last_pose = (None, "")
         self._go2_respawn_blocked = True
