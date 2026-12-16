@@ -35,17 +35,9 @@ def sportmodestate_to_sample(
         offset_xyz,
         yaw_deg,
     )
-    vel_raw = getattr(msg, "velocity", None)
-    if vel_raw is None:
-        lin_body = (0.0, 0.0, 0.0)
-    else:
-        lin_body = _as_xyz(vel_raw)
-
-    gyro_raw = getattr(getattr(msg, "imu_state", None), "gyroscope", None)
-    if gyro_raw is not None:
-        ang_body = _as_xyz(gyro_raw)
-    else:
-        ang_body = (0.0, 0.0, float(getattr(msg, "yaw_speed", 0.0)))
+    # Missing velocity must not satisfy a stationary-arm precondition.
+    lin_body = _as_xyz(msg.velocity)
+    ang_body = _as_xyz(msg.imu_state.gyroscope)
 
     return OdomSample(
         pos=pos,

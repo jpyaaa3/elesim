@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import time
 from pathlib import Path
@@ -93,12 +94,54 @@ def _close_resources(
     return failures
 
 
+def hardware_report(config, *, device="", camera=None, library_path=None):
+    """Inspect configuration and OS metadata only. Do not open buses or start DDS."""
+    from importlib.util import find_spec
+    from elesim_robot.arm.dynamixel import _load_library
+
+    issues = []
+    arm = config.arm
+    active = config.go2.is_active(use_go2=config.use_go2)
+    camera = config.camera.enabled if camera is None else camera
+    report = dict(motor_ids=list(range(1, 6 if arm.claw_enabled else 5)),
+                  baudrate=arm.baudrate, device=device or config.device,
+                  imu_device=config.imu_device, camera=config.camera.backend if camera else None,
+                  go2=active, issues=issues)
+    for key in ("device", "imu_device"):
+        name = report[key]
+        if name and (not Path(name).is_char_device() or not os.access(name, os.R_OK | os.W_OK)):
+            issues.append(f"{key}: missing serial device or insufficient permissions")
+    try:
+        library = _load_library(library_path)
+        if not arm.claw_enabled and not hasattr(library, "elesim_arm_set_claw_enabled"):
+            issues.append("native controller lacks four-motor support")
+    except (RuntimeError, OSError, AttributeError) as exc:
+        issues.append(str(exc))
+    if active:
+        go2 = config.go2
+        report.update(unitree_interface=go2.network_interface, unitree_domain=go2.ros_domain_id)
+        link = Path("/sys/class/net") / go2.network_interface / "carrier"
+        try:
+            if link.read_text().strip() != "1":
+                issues.append("Unitree interface has no carrier")
+        except OSError:
+            issues.append("Unitree interface carrier unavailable")
+        if not (Path(go2.ros_workspace)/"install/setup.bash").is_file():
+            issues.append("Unitree ROS overlay missing")
+    if camera:
+        module = "pyzed" if config.camera.backend == "zed" else "pyrealsense2"
+        if find_spec(module) is None:
+            issues.append(f"camera SDK missing: {module}")
+    return report
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="EleSim physical robot agent")
     parser.add_argument(
         "--config",
         default=os.environ.get("ELESIM_ROBOT_CONFIG", str(PROJECT_CONFIG)),
     )
+    parser.add_argument("--check-hardware", action="store_true", help="inspect without opening devices or DDS")
     parser.add_argument("--id", default="")
     parser.add_argument("--device", default="")
     parser.add_argument("--rgbd-topic", default="")
@@ -109,6 +152,12 @@ def _parser() -> argparse.ArgumentParser:
 def _run() -> None:
     args = _parser().parse_args()
     config = load_config(args.config)
+    if getattr(args, "check_hardware", False):
+        report = hardware_report(config, device=args.device, camera=args.camera)
+        print(json.dumps(report, ensure_ascii=False))
+        if report["issues"]:
+            raise SystemExit(1)
+        return
     endpoint_id = str(args.id).strip() or config.endpoint_id
     camera_enabled = config.camera.enabled if args.camera is None else bool(args.camera)
     # The Robot advertises/publishes its source topic. Pilot relays the

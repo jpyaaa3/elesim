@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Tuple
-import math
 
 
 @dataclass(frozen=True)
@@ -56,15 +56,21 @@ class Go2HardwareConfig:
     # Periodic ROS2 link diagnostics on Jetson (0 = disabled).
     status_log_interval_s: float = 0.0
 
+    pose_timeout_s: float = 0.5
     # Used only until a finite measured body pose has been received. These
     # are in the source world frame, before world_frame_offset/yaw.
     fallback_position_xyz: Tuple[float, float, float] = (0.0, 0.0, 0.32)
     fallback_rpy: Tuple[float, float, float] = (0.0, 0.0, 0.0)
 
     def __post_init__(self) -> None:
+        if (type(self.pose_timeout_s) not in (float, int) or not math.isfinite(self.pose_timeout_s)
+                or self.pose_timeout_s <= 0):
+            raise ValueError("go2.pose_timeout_s must be finite and positive")
         for name in ("fallback_position_xyz", "fallback_rpy"):
             if not isinstance(getattr(self, name), (tuple, list)):
                 raise ValueError(f"go2.{name} requires a vector")
+            if any(type(v) not in (float, int) for v in getattr(self, name)):
+                raise ValueError(f"go2.{name} must contain numeric values")
             values = tuple(float(v) for v in getattr(self, name))
             if len(values) != 3 or not all(math.isfinite(v) for v in values):
                 raise ValueError(f"go2.{name} must contain three finite values")

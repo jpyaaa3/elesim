@@ -237,3 +237,21 @@ def test_v4_config_ignores_legacy_claw_current_threshold() -> None:
         }
     )
     assert config.arm.claw_contact_load_permille == 250
+
+
+def test_offline_report_never_opens_bus_and_checks_optional_abi(monkeypatch):
+    from elesim_robot.main import hardware_report
+    from elesim_robot.arm import dynamixel
+    config = _load_document({"schema_version": 5, "runtime": {"use_go2": False, "device": "/dev/null"},
+                             "arm": {"claw_enabled": False}, "camera": {"enabled": False}})
+    monkeypatch.setattr(dynamixel, "_load_library", lambda path: object())
+    report = hardware_report(config)
+    assert report["motor_ids"] == [1, 2, 3, 4] and not report["go2"]
+    assert report["issues"] == ["native controller lacks four-motor support"]
+
+
+@pytest.mark.parametrize("value", [True, "123", [1, 2], [False, 1, 2], [0., 0., float("nan")]])
+def test_invalid_fallback_rejected(value):
+    with pytest.raises(ValueError):
+        _load_document({"schema_version": 5, "runtime": {"use_go2": False},
+                        "go2": {"fallback_rpy": value}})

@@ -602,3 +602,17 @@ def test_robot_main_import_does_not_load_unitree_or_create_a_ros_context() -> No
         timeout=10.0,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_heartbeat_does_not_refresh_old_pose(tmp_path):
+    from elesim_robot.go2.unitree_ipc_protocol import sample_to_payload
+    cfg, safety = _settings(tmp_path/"bridge.sock")
+    now = [100.]
+    client = UnitreeIpcClient(cfg, safety, clock=lambda: now[0])
+    client._server_boot_id = new_boot_id()
+    packet = decode_packet(encode_packet("telemetry", client._server_boot_id, 1,
+        {"sample": sample_to_payload(FakeBackend().sample)}, sent_monotonic_s=now[0]))
+    client._handle_server_packet(packet)
+    assert client.latest_state().pos == (1., 2., 3.)
+    now[0] += cfg.pose_timeout_s + .01
+    assert client.latest_state() is None

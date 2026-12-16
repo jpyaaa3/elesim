@@ -158,11 +158,12 @@ def test_scheduler_stall_never_becomes_a_large_goal_jump(controller_library):
     assert lib.probe_stalled_step(0.005) == pytest.approx(0.05)
 
 
-def test_reboot_faulted_motor_rebases_goal_then_verifies_all_torque_off(controller_library):
+@pytest.mark.parametrize("motor_id", [5, 3])
+def test_reboot_faulted_motor_rebases_goal_then_verifies_all_torque_off(controller_library, motor_id):
     from dataclasses import replace
 
     arm, lib = make_arm(
-        controller_library,
+        controller_library, hardware=HardwareConfig(claw_enabled=motor_id == 5),
         safety=replace(SafetyConfig(), read_failure_limit=1, monitor_period_s=0.01),
     )
     lib.fake_set_hardware_error.argtypes = [ctypes.c_int, ctypes.c_int]
@@ -170,21 +171,21 @@ def test_reboot_faulted_motor_rebases_goal_then_verifies_all_torque_off(controll
     lib.fake_reboot_count.restype = ctypes.c_int
     try:
         arm.torque_on_all()
-        lib.fake_set_position(5, 1777)
-        lib.fake_set_hardware_error(5, 1)
+        lib.fake_set_position(motor_id, 1777)
+        lib.fake_set_hardware_error(motor_id, 1)
         deadline = time.monotonic() + 1.0
         fault = arm.snapshot().fault
         while not fault and time.monotonic() < deadline:
             time.sleep(0.01)
             fault = arm.snapshot().fault
-        assert "Dynamixel ID 5" in fault and "Hardware error occurred" in fault
+        assert f"Dynamixel ID {motor_id}" in fault and "Hardware error occurred" in fault
         assert all(lib.fake_read(motor, 64) == 0 for motor in range(1, 6))
 
-        assert arm.reboot_faulted_motor() == 5
+        assert arm.reboot_faulted_motor() == motor_id
 
-        assert lib.fake_reboot_count(5) == 1
-        assert lib.fake_goal_at_reboot(5) == 1777, "stale goal at SDK reboot entry"
-        assert lib.fake_read(5, 116) == 1777
+        assert lib.fake_reboot_count(motor_id) == 1
+        assert lib.fake_goal_at_reboot(motor_id) == 1777, "stale goal at SDK reboot entry"
+        assert lib.fake_read(motor_id, 116) == 1777
         assert all(lib.fake_read(motor, 64) == 0 for motor in range(1, 6))
         state = arm.snapshot()
         assert state.fault == ""

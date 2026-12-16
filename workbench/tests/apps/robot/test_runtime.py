@@ -705,3 +705,6 @@ def test_bad_go2_pose_is_diagnostic_only_until_recovery():
         bridge._on_sportmodestate(good)
         assert value.state()["go2_pose_source"] == "measured"
         assert value.state()["go2"]["position"] == good.position
+    bridge._pose_received_at -= 1.
+    assert value.state()["go2_pose_source"] == "last_valid"
+    assert "go2" not in value.state()

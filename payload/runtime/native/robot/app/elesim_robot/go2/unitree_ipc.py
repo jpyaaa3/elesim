@@ -71,6 +71,7 @@ class UnitreeIpcClient:
         self._server_seq = -1
         self._last_heartbeat_at = 0.0
         self._latest: Optional[OdomSample] = None
+        self._sample_sent_at = 0.0
         self._send_lock = threading.Lock()
         self._heartbeat_stop = threading.Event()
         self._heartbeat_thread: Optional[threading.Thread] = None
@@ -203,7 +204,10 @@ class UnitreeIpcClient:
             self._last_heartbeat_at = now
 
     def latest_state(self) -> Optional[OdomSample]:
-        return self._latest
+        # Both IPC peers use the monotonic clock on this host. A live
+        # heartbeat must not keep an old telemetry packet authoritative.
+        age = self._clock() - self._sample_sent_at
+        return self._latest if 0 <= age <= self._config.pose_timeout_s else None
 
     def _handle_server_packet(self, packet: UnitreeIpcPacket) -> None:
         if packet.boot_id != self._server_boot_id:
@@ -215,6 +219,7 @@ class UnitreeIpcClient:
             if set(packet.payload) != {"sample"}:
                 raise UnitreeIpcProtocolError("invalid telemetry payload")
             self._latest = sample_from_payload(packet.payload["sample"])
+            self._sample_sent_at = packet.sent_monotonic_s
             return
         if packet.kind == "error":
             reason = str(packet.payload.get("reason", "bridge error"))[:512]

@@ -63,6 +63,7 @@ class UnitreeRos2Bridge:
         self._lock = threading.Lock()
         self._last_valid_pose: Optional[OdomSample] = None
         self._reported_pose_source = None
+        self._pose_received_at = 0.0
         self._latest: Optional[OdomSample] = None
         self._latest_leg_q: Optional[Tuple[float, ...]] = None
         self._latest_leg_dq: Optional[Tuple[float, ...]] = None
@@ -250,6 +251,9 @@ class UnitreeRos2Bridge:
 
     def latest_state(self) -> Optional[OdomSample]:
         with self._lock:
+            if (self._latest is not None and self._latest.pose_source == "measured"
+                    and time.monotonic() - self._pose_received_at > self._cfg.pose_timeout_s):
+                return self._fallback_pose("Body pose timed out", time.time())
             return self._latest
 
     def maybe_log_status(self, now_s: Optional[float] = None) -> None:
@@ -442,6 +446,7 @@ class UnitreeRos2Bridge:
             sample = self._fallback_pose("Non-finite body state", now)
         if sample.pose_source == "measured":
             self._last_valid_pose = sample
+            self._pose_received_at = time.monotonic()
             self._pose_rx_count += 1
             self._t_last_pose_rx = now
         self._latest = self._attach_leg_state(sample)
