@@ -97,6 +97,10 @@ def test_prepare_two_systems_isolated_and_pinned(tmp_path: Path):
             assert service["image"] == release.image_ids[role]
             assert any("/data:ro" in str(volume) for volume in service["volumes"])
             assert service["labels"]["io.elesim.system_id"] == system
+            if role == "pilot":
+                assert service["environment"]["XDG_STATE_HOME"] == "/var/lib/elesim-pilot"
+                assert any(f"/endpoints/{system}-p/pilot-state:/var/lib/elesim-pilot:rw" in v
+                           for v in service["volumes"])
             if role == "sim":
                 sims[system] = service
     writable = {}

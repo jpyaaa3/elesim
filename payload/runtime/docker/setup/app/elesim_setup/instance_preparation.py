@@ -121,6 +121,7 @@ def prepare_instance_services(
         for candidate in (
             state.prefix_path / "instances" / instance.system_id / "endpoints" / endpoint / "config",
             state.prefix_path / "instances" / instance.system_id / "endpoints" / endpoint / "cache",
+            state.prefix_path / "instances" / instance.system_id / "endpoints" / endpoint / "pilot-state",
         ):
             for parent in (candidate, *candidate.parents):
                 if parent.is_symlink():

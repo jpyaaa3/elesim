@@ -1520,6 +1520,12 @@ class ContainerInstaller:
                 f"{selected_data}:/opt/elesim/data:ro"
             )
         self._apply_tailscale_dependency(service)
+        if role == "pilot":
+            storage = selected_cache.parent / "pilot-state" if instance_scoped else selected_cache / "pilot-state"
+            if storage.is_symlink():
+                raise ValueError("Pilot state path must not be a symlink")
+            service["environment"]["XDG_STATE_HOME"] = "/var/lib/elesim-pilot"
+            service["volumes"].append(f"{storage}:/var/lib/elesim-pilot:rw")
         if role == "sim":
             # Genesis writes its cache through ``Path.home()``/XDG.  General
             # role containers used to run as root, which made the host bind

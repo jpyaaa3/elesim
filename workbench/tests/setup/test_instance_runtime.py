@@ -520,6 +520,12 @@ def test_release_replacement_preserves_endpoint_cache_inodes(local_state, tmp_pa
     caches = []
     for endpoint in original.endpoints:
         cache = state.prefix_path / "instances/alpha/endpoints" / endpoint.endpoint_id / "cache"
+        if endpoint.role == "pilot":
+            paths = cache.parent / "pilot-state"
+            paths.mkdir(exist_ok=True)
+            record = paths / "path.json"
+            record.write_bytes(b"saved path")
+            saved_inode = record.stat().st_ino
         kernel = cache / "compiled-kernel.bin"
         kernel.write_bytes(b"cached kernel must survive")
         caches.append((cache, cache.stat().st_ino, kernel, kernel.stat()))
@@ -547,6 +553,7 @@ def test_release_replacement_preserves_endpoint_cache_inodes(local_state, tmp_pa
         f"alpha after {failure or 'successful replacement'}: expected pin "
         f"{expected.release_key}, got {registered.release_key}"
     )
+    assert record.read_bytes() == b"saved path" and record.stat().st_ino == saved_inode
     for cache, inode, kernel, before in caches:
         assert cache.stat().st_ino == inode
         assert kernel.read_bytes() == b"cached kernel must survive"
