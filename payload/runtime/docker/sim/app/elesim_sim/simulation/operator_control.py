@@ -198,6 +198,7 @@ class SimulationOperatorController:
         mock_object_status: Callable[[], dict[str, Any]] | None = None,
         mock_hug_cancel: Callable[[str], None] | None = None,
         scene_command: Callable[[SimulationOperatorCommand], str] | None = None,
+        debug_markers_enabled: bool = True,
     ) -> None:
         self.reset_environment = reset_environment
         self.observer_command = observer_command
@@ -207,7 +208,8 @@ class SimulationOperatorController:
         self.scene_command = scene_command
         self.paused = False
         self.speed = 1.0
-        self.debug_visible = True
+        self.debug_markers_enabled = debug_markers_enabled
+        self.debug_visible = debug_markers_enabled
         self.arm_ghost = None
         self.arm_ghost_started_at = 0.0
         self.ik_target_position = None
@@ -258,7 +260,12 @@ class SimulationOperatorController:
             self.speed = float(command.arguments["scale"])
             return True, "speed updated"
         if name == "set_debug_visible":
-            self.debug_visible = bool(command.arguments["visible"])
+            visible = bool(command.arguments["visible"])
+            if visible and not self.debug_markers_enabled:
+                return False, "Debug markers disabled by world.debug.markers"
+            if self.debug_visible != visible:
+                self.debug_visible = visible
+                self._observer_dirty = True
             return True, "debug visibility updated"
         if name == "set_arm_ghost":
             self.arm_ghost = command.arguments["preview"]

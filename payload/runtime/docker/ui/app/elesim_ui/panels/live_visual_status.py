@@ -634,6 +634,15 @@ def _draw_go2_brief(panel) -> None:
 
 
 def _draw_sim_brief(panel) -> None:
+    session = getattr(getattr(panel, "_sim_view", None), "session", None)
+    status = session.status if session is not None else None
+    if status is not None:
+        changed, visible = imgui.checkbox("Debug markers##sim", status.debug_visible)
+        if changed:
+            session.send_command("set_debug_visible", {"visible": visible})
+    else:
+        _line("Debug markers", "Sim offline")
+
     host = panel._host_state
     sim_steps = int(getattr(host, "sim_step_count", 0) or 0) if host is not None else 0
     sim_time = float(getattr(host, "sim_time_s", 0.0) or 0.0) if host is not None else 0.0

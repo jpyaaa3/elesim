@@ -180,3 +180,20 @@ def test_mock_object_commands_and_status_use_genesis_thread_callbacks() -> None:
     assert controller.apply(spawn) == (True, "mock object updated")
     assert applied == [("spawn_mock_object", spawn.arguments)]
     assert controller.status(sim_time_s=0.0).mock_object.available_assets == ("demo_box",)
+
+
+def test_debug_toggle_refreshes_paused_observer_and_respects_config():
+    callbacks = dict(reset_environment=lambda: None, observer_command=lambda *_: None)
+    controller = SimulationOperatorController(**callbacks)
+    controller.paused = True
+    for value in (False, True):
+        toggle = command("set_debug_visible", {"visible": value})
+        assert controller.apply(toggle)[0]
+        assert controller.status(sim_time_s=0.).debug_visible is value
+        assert controller.take_observer_dirty()
+        assert not controller.should_step()
+        assert controller.apply(toggle)[0]
+        assert not controller.take_observer_dirty()
+    disabled = SimulationOperatorController(**callbacks, debug_markers_enabled=False)
+    assert not disabled.apply(command("set_debug_visible", {"visible": True}))[0]
+    assert not disabled.status(sim_time_s=0.).debug_visible

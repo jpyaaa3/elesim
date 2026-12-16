@@ -3897,8 +3897,8 @@ class SimRuntime:
             mock_object_status=self.app.mock_object_state.snapshot,
             mock_hug_cancel=self._cancel_mock_hug,
             scene_command=self._apply_scene_command,
+            debug_markers_enabled=bool(app.spawn.draw_debug_markers),
         )
-        self.operator.debug_visible = bool(app.spawn.draw_debug_markers)
         self._ik_marker = IkTargetMarker()
         self._arm_ghost = ArmGhost(os.path.join(app.cfg.build_dir, app.cfg.arm_urdf_name))
         self._ghost_frame = None
