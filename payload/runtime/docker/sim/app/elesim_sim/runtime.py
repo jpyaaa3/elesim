@@ -60,6 +60,7 @@ from elesim_sim.media import FrameDispatchWorker
 from elesim_sim.simulation.operator_control import SimulationOperatorController
 from elesim_sim.simulation.ik_marker import IkTargetMarker
 from elesim_sim.simulation.arm_ghost import ArmGhost, sample_preview
+from elesim_sim.simulation.robot_colors import apply_robot_colors
 from elesim_sim.simulation.mock_objects import MockObjectCatalog, cylinder_radius, resolve_mock_object_catalog_root
 from elesim_sim.simulation.mock_object_state import MockObjectState
 from elesim_sim.simulation.genesis.utils import to_numpy_1d_copy as _to_numpy_1d
@@ -3356,6 +3357,7 @@ class RuntimePrep:
         )
         return CameraRenderSpec(
             urdf_path=str(urdf_path),
+            robot_colors=tuple(a.urdf_export_cfg.part_color_rgba_by_name.items()),
             robot_pos=robot_pos,
             robot_euler_deg=robot_euler,
             use_gpu=bool(a.cfg.use_gpu),
@@ -3590,6 +3592,7 @@ class RuntimePrep:
             )
             print(f"[runtime] arm spawned at {arm_pos} fixed=true from {urdf_path}")
 
+        apply_robot_colors(ent, a.urdf_export_cfg.part_color_rgba_by_name)
         print(f"[runtime] robot model loaded in {time.perf_counter() - t_robot:.2f}s", flush=True)
 
         if bool(a.spawn.sim_target_enable):

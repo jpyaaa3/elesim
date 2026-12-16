@@ -146,6 +146,16 @@ Sim의 `simulation.performance.log_enable` 기본값은 `false`다. 상세 loop,
 camera, GO2 timing 출력은 진단할 때 이 값을 `true`로 켠다. 기존 installed
 config에서 명시적으로 켠 값은 유지되며, 오류·상태 변화 진단과 별개다.
 
+### Sim 로봇 색상
+
+Sim의 `robot.arm.urdf.colors`는 Viewer와 관측·손목 카메라에 공통으로 적용하는
+부품별 RGBA 값이다. 각 성분은 0~1이며 1은 불투명한 알파 값이다.
+`node`는 팔의 굽힘부 전체에 적용하고 `node0`~`node9`를 지정하면 해당 마디만
+따로 칠한다. `camera`, `gripper_base`, `gripper_claw_left`, `gripper_claw_right`는
+각각 독립적으로 지정한다. `go2_lidar`는 머리 아래 라이다와 보호대에만
+적용한다. 정면 카메라 패널은 몸통 색을 따른다. Sim을 다시 시작하면 새 색을 적용하며 기존 모델
+번들의 URDF와 충돌 형상은 바뀌지 않는다.
+
 ### Sim GO2 MPC backend
 
 `robot.go2.locomotion.general.mode: pympc`일 때 다음 설정을 사용한다.

@@ -1,10 +1,10 @@
 {
   "build": {
     "format_version": 1,
-    "source_assets_sha256": "45b75045a078b12391681d863bbc0eeb376e9443b38856b8310a15918ec50f54",
+    "source_assets_sha256": "eedb8e2e7b017533d0fb9c457b5b09b15ce45e74d04a133ad6d0b63391a13ce9",
     "use_go2": true
   },
-  "bundle_id": "742a71ef1f47f01d0f4c8f959bb0c9c22b390e29b20010d240108e4a9793c88b",
+  "bundle_id": "6083a227fd85b7d96c9fcbae1db28c06f7db632c1fcbddd7589994867f6f9dad",
   "bundle_type": "elesim.sim-model",
   "entrypoints": {
     "arm_urdf": "arm.urdf",
@@ -37,16 +37,16 @@
       "size": 454
     },
     "assets/go2/dae/base.dae": {
-      "sha256": "5bfe072988d267167b7dda28e28929c74f1e407b8aeaf9d4c7cd456300e81cdd",
-      "size": 2018664
+      "sha256": "7b9eb00e0c97e4073169df9bc7ee8756fc1f91d117034ccddd5526d24e8c420b",
+      "size": 2016741
     },
     "assets/go2/dae/calf.dae": {
-      "sha256": "6b423d1c4bfed1b0009cbb1145942bacc305312e14835296797b57bfb8472788",
-      "size": 207223
+      "sha256": "a55b2190012d00035e4b565b31cb213189ff1bdfb224cd9d9eccc7925aa07314",
+      "size": 133919
     },
     "assets/go2/dae/calf_mirror.dae": {
-      "sha256": "981f5aa9a1187eb702146097b2f0212eec1ab6f5b556013e9fd57b02a6aca710",
-      "size": 207095
+      "sha256": "13ed11be2e2dbddd8b3e8f4834cfb3dcb5a95928f75cb0a2a755c203761f6441",
+      "size": 136876
     },
     "assets/go2/dae/foot.dae": {
       "sha256": "c371114b72930555b157fff2fb4b9b7213664367e0c6275c30bb4499b16bd89e",

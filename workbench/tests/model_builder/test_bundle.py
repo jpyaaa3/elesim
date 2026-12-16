@@ -33,6 +33,24 @@ def _referenced_paths(bundle: Path) -> list[Path]:
 
 
 class SimBundleTests(unittest.TestCase):
+    def test_foot_sole_is_only_in_the_foot_visual(self) -> None:
+        for profile in ("zed-mini", "d435"):
+            bundle = ASSETS.parents[1] / profile
+            robot = ET.parse(bundle / "robot.urdf")
+            for leg in ("FL", "FR", "RL", "RR"):
+                with self.subTest(profile=profile, leg=leg):
+                    bottoms = {}
+                    for part in ("calf", "foot"):
+                        mesh = robot.find(f"link[@name='{leg}_{part}']/visual/geometry/mesh")
+                        dae = ET.parse(bundle / mesh.get("filename"))
+                        positions = dae.find(".//{*}input[@semantic='POSITION']").get("source")[1:]
+                        coords = dae.find(f".//{{*}}source[@id='{positions}']/{{*}}float_array")
+                        bottoms[part] = min(map(float, coords.text.split()[2::3]))
+                    joint = robot.find(f"joint[@name='{leg}_foot_joint']/origin")
+                    ankle_z = float(joint.get("xyz").split()[2])
+                    # Allow the ankle to enter the boot, but not a second sole.
+                    self.assertGreater(bottoms["calf"], ankle_z + bottoms["foot"] + .01)
+
     def test_estimated_zed_upper_assembly_mass(self) -> None:
         assembly = ASSETS.parent
         bare = ET.parse(ASSETS / "go2/go2.urdf")

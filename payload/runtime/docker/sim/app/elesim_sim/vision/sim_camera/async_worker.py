@@ -14,6 +14,7 @@ from making the Sim control process un-importable.
 from __future__ import annotations
 
 from elesim_sim.simulation.mock_objects import cylinder_radius
+from elesim_sim.simulation.robot_colors import apply_robot_colors
 
 from dataclasses import dataclass, field, replace
 import multiprocessing as mp
@@ -72,6 +73,7 @@ class CameraRenderSpec:
     hand_eye_robot_pos: Optional[tuple[float, float, float]] = None
     hand_eye_robot_euler_deg: Optional[tuple[float, float, float]] = None
     hand_eye_robot_joint_names: tuple[str, ...] = ()
+    robot_colors: tuple[tuple[str, tuple[float, float, float, float]], ...] = ()
 
     def __post_init__(self) -> None:
         if not str(self.urdf_path).strip():
@@ -502,6 +504,7 @@ def _build_camera_scene(
                 fixed=True,
             )
         ))
+        apply_robot_colors(entity, dict(spec.robot_colors))
         if "FL_calf_joint" in spec.robot_joint_names:
             from elesim_sim.robot.go2.initial_pose import validate_initial_stand_pose
 
