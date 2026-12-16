@@ -142,24 +142,25 @@ environment-aware planning. Absolute world mesh paths are recommended.
 
 Run Pilot on the CUDA-equipped Jetson; UI and Sim can remain on the Mac.
 The existing `robot.arm.ik.curobo_model` and `curobo_world` paths configure the
-planner even when the ordinary Solve backend remains `native`. An explicit
+manual planner. Manual IK always uses cuRobo. An explicit
 world YAML is required. Restart Pilot after changing the runtime configuration.
 For an arm-only Sim, set Pilot `simulation.runtime.use_go2: false` as well;
 otherwise its world coordinates include the GO2 mount transform.
 
-In **Inverse Kinematics**:
+In **Grasp & Hug**:
 
 Target XYZ is visualized as a green sphere and direction arrow in the Observer
 view, including when the selected motion target is Robot. This display-only
 UI→Sim command does not move either arm or the red simulation target object.
-The arrow shows Target dir; cuRobo position planning does not constrain it.
+The arrow shows the preferred world approach vector in `Target dir`.
+Use (0, 0, -1) for downward approach or (0, 0, 0) for position only.
 The normal debug-marker visibility switch also controls this marker.
 Hand-eye RGB-D excludes the debug geometry.
 
-1. `Use current XYZ` copies measured grasp FK into Target xyz. Coordinates use
+1. Expand `Details` for diagnostics and path storage. `Use current XYZ` copies measured grasp FK into Target xyz. Coordinates use
    metres in the same world frame as the Sim, not camera coordinates. For
    collision planning, Target XYZ is the center of a 20 mm target object.
-2. Edit Target xyz, then press `Plan XYZ`. Position IK and collision-checked
+2. Edit Target xyz and Target dir, then press `Plan`. Position IK and collision-checked
    joint planning run in a separate, restartable CUDA worker process; this
    button never commands movement. A successful worker keeps its loaded CUDA
    context for the next plan. Cancel terminates a blocked CUDA call, then a
@@ -172,11 +173,17 @@ Hand-eye RGB-D excludes the debug geometry.
    An intersecting start pose, unreachable grasp center or colliding path fails
    explicitly. There is no fallback that stops outside the object. The executor
    leaves the claws open; it does not automatically close them or attach the
-   object. Target dir is not constrained by this four-axis position operation.
-3. Wait for `ready`, inspect planned XYZ and duration, then press `Execute path`.
+   object. For a nonzero direction the planner ranks up to 32 successful
+   cuRobo position solutions by the angle between the grasp frame's negative Z
+   axis and the normalized direction. Only collision-free configurations within
+   1 mm qualify. If the preferred path fails, the planner can retry the first
+   qualifying position solution once. The direction is a preference at the
+   endpoint. Check the planned angular error in `Details` before execution.
+   Changing the direction requires a new plan. Stored paths keep their recorded poses.
+3. Wait for `ready`, inspect planned XYZ in `Details` and check duration, then press `Execute`.
    Torque must already be ON and measured claws open. The executor never sends
    Torque ON, gripper or GO2 commands.
-4. `Cancel path` discards remaining samples and releases the exact Robot lease
+4. `Stop` discards remaining samples and releases the exact Robot lease
    to request its local safe hold. Torque OFF remains available through the
    normal hardware panel.
 
@@ -317,7 +324,7 @@ joint sample fails validation; these are separate checks.
 
 ### Ghost path preview
 
-After **Plan XYZ** succeeds, the Observer/native Sim view automatically shows a
+After **Plan** succeeds, the Observer/native Sim view automatically shows a
 translucent green arm replaying the planned path (original timing, short endpoint
 pause). It also plays when Sim is paused. The physical arm stays still until you
 choose Execute. The Ghost is hidden for a new plan, cancel, execution, expiry,

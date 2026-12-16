@@ -310,3 +310,44 @@ def test_planned_path_checked_in_device_order_and_returned_in_public_order():
     with pytest.raises(CuRoboError, match='operating limits'):
         planner._checked_plan_positions(plan, None)
     assert checked == [None]
+
+
+@pytest.mark.parametrize("blocked_path", [False, True])
+def test_direction_ranking_keeps_position_and_collision_constraints(blocked_path):
+    planner = CuRoboPlanner.__new__(CuRoboPlanner)
+    planner.bounds = np.array([[-1., 1.]] * 4)
+    center = np.array([.2, 0., 0.])
+    candidates = np.asarray([[.2, 0., 0., 0.], [.202, 1., 0., 0.],
+                             [.2, 1., 0., 0.], [.2005, .9, 0., 0.]])
+    attempts = []
+
+    def solve(target, **kw):
+        assert kw["count"] == 32
+        np.testing.assert_equal(kw["target_sphere_center"], center)
+        return candidates
+
+    def forward(q):
+        angle = q[1] * np.pi / 4
+        return dict(position=[q[0], 0., 0.],
+                    quaternion_wxyz=[np.cos(angle), 0., -np.sin(angle), 0.])
+
+    def validate(q, *, target_sphere_center):
+        np.testing.assert_equal(target_sphere_center, center)
+        if q[1] == 1. and q[0] == .2:
+            raise CuRoboError("collision")
+
+    def plan(start, goal, *, target_sphere_center):
+        np.testing.assert_equal(target_sphere_center, center)
+        attempts.append(goal[1])
+        if blocked_path and goal[1] == .9:
+            raise CuRoboError("no feasible path")
+        return SimpleNamespace(positions=[start, goal])
+
+    planner._position_candidates = solve
+    planner.forward = forward
+    planner.validate_configuration = validate
+    planner.plan_joint = plan
+    goal, _, _ = planner.plan_to_target([0.]*4, center, direction=[1., 0., 0.])
+    assert attempts == ([.9, 0.] if blocked_path else [.9])
+    assert goal[1] == attempts[-1]
+    assert abs(goal[0] - center[0]) <= .001

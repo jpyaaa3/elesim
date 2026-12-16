@@ -137,9 +137,7 @@ class _ControlFacade:
         return self._object_scan.cancel()
 
     def plan_reconstructed_hug(self, target_id='target'):
-        from elesim_pilot.reconstruction.hug import HugModel, extract_target, check_stationary_capture
-        from elesim_pilot.robot.arm.iklib.kinematics import _forward_link_tf
-        import numpy as np
+        from elesim_pilot.reconstruction.hug import extract_target, prepare_stationary_hug
         scan, executor = self._object_scan, self._arm_trajectory
         if scan is None or executor is None:
             raise RuntimeError('Reconstruction / trajectory service unavailable')
@@ -155,40 +153,20 @@ class _ControlFacade:
         if sim.epoch != scan._epoch:
             raise RuntimeError('Scene changed since reconstruction; scan again')
         fit = extract_target(status['scene_manifest'], target_id, status['scene_revision'])
-        model = HugModel(self._hug_model_root)
-        model.validate_robot(executor.model_dir/'arm.urdf')
-        model.validate_physics(self._connection.trajectory_telemetry.get('physics_profile'))
-        host = executor._feedback(plan_kind="reconstructed-hug")
-        context = executor._context(host)
-        origin, rotation = _forward_link_tf(context, [0., 0., 0., 0.])['node0']
-        local = np.asarray(rotation).T @ (np.asarray(fit['center_world_m'])-origin)
-        if not np.allclose(rotation[:,2], [0.,0.,1.], atol=.01):
-            raise RuntimeError('Hug requires a level arm base')
-        # Stationary reconstruction has no walking or arrival budget. Reserve
-        # a millimetre for base drift and monitor it in the original mesh frame.
-        commands, report = model.resolve([-local[1]*1000., local[0]*1000.+144.5],
-            diameter_mm=fit['diameter_mm'], allowance_mm=1.+fit['residual_m']*1000)
-        if 'commands_sha256' in report:
-            import hashlib
-            # Float32 training limits can differ from the actual angle by one ULP.
-            # Preserve the validated reference, snap only roundoff for this executor.
-            commands = np.clip(commands, model.meta['lower'], model.meta['upper'])
-            report['execution_sha256'] = hashlib.sha256(commands.astype('<f8').tobytes()).hexdigest()
         key = (status['job_id'], status['scene_revision'], route, sim.epoch)
+
         def unchanged():
-            if 'commands_sha256' in report:
-                from elesim_pilot.arm_trajectory import base_world_transform_from_context
-                feedback = executor._feedback(plan_kind='reconstructed-hug')
-                current_base = base_world_transform_from_context(executor._context(feedback))
-                check_stationary_capture(base, current_base, fit['center_world_m'])
-            model.validate_physics(self._connection.trajectory_telemetry.get('physics_profile'))
             current = scan.status()
             live = scan.simulation_status()
             if (live is None or live.paused or current.get('phase') != 'completed'
                     or (current.get('job_id'), current.get('scene_revision'), scan.route(), live.epoch) != key):
                 raise RuntimeError('Reconstruction / Sim context changed; prepare again')
-        prepared = executor.prepare_hug_trajectory(commands, model.meta['dt_s'], fit['center_world_m'], unchanged)
-        return dict(plan_id=prepared['plan_id'], fit=fit, **report)
+        return prepare_stationary_hug(executor, self._hug_model_root, base, fit, unchanged)
+
+    def start_manual_hug(self, target_xyz, diameter_mm):
+        from elesim_pilot.reconstruction.hug import start_manual_hug
+        return start_manual_hug(self._arm_trajectory, self._object_scan, self._hug_model_root,
+                                target_xyz, diameter_mm)
 
     @property
     def arm_trajectory(self):
@@ -481,6 +459,10 @@ class _ControlFacade:
 
     def plan_arm_to_target(self):
         return self._arm_trajectory.plan_arm_to_target()
+
+    def start_ik_solve(self):
+        # Legacy operator intent may prepare a path, never execute it.
+        return self.plan_arm_to_target()
 
     def execute_arm_trajectory(self, plan_id):
         return self._arm_trajectory.execute_arm_trajectory(plan_id)

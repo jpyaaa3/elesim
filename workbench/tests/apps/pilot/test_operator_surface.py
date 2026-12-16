@@ -201,3 +201,18 @@ def test_allowlists_do_not_overlap():
     """A name in two lists is dispatched by whichever branch is checked first."""
     assert not (SERVICE_CALLS & STATE_VALUES)
     assert not (SERVICE_CALLS & STATE_CALLS)
+
+
+def test_legacy_ik_intent_only_prepares_a_curobo_plan():
+    pytest.importorskip("shapely")
+    from unittest.mock import Mock
+    from elesim_pilot.main import _ControlFacade
+
+    facade = object.__new__(_ControlFacade)
+    facade._service = object.__new__(ControlService)
+    facade._arm_trajectory = Mock(spec=["plan_arm_to_target", "execute_arm_trajectory"])
+    facade._arm_trajectory.plan_arm_to_target.return_value = {"phase": "planning"}
+    assert facade.start_ik_solve() == {"phase": "planning"}
+    facade._arm_trajectory.plan_arm_to_target.assert_called_once_with()
+    facade._arm_trajectory.execute_arm_trajectory.assert_not_called()
+    assert not hasattr(ControlService, "start_ik_solve")

@@ -1,4 +1,4 @@
-"""Reconstructed upright cylinder -> exact mapper inversion -> timed C-hug.
+"""Manual or reconstructed upright cylinder -> stationary Sim C-hug.
 
 Only simulation is admitted. This is open-loop trajectory interpolation, not
 an averaged neural policy or a claim of measured grasp success.
@@ -237,5 +237,78 @@ const out=[];for(const q of INPUT.points){const m=model(...q,INPUT.D,-90),p=coll
             return self.commands(row),dict(row,duration_s=self.meta['episode_s'],scope=self.meta['scope'],
                                            physical_success_verified=False)
         row=self.solve_many([xy])[0]
-        if row is None:raise ValueError('Reconstructed cylinder lies outside the supported C-hug triangle')
+        if row is None:raise ValueError('Cylinder lies outside the supported C-hug triangle')
         return self.commands(row),dict(row,duration_s=self.meta['episode_s'],scope=self.meta['scope'],physical_success_verified=False)
+
+
+def prepare_stationary_hug(executor, model_root, base, fit, validate_scene):
+    """Resolve one upright cylinder with the same policy and checks for both input sources."""
+    from elesim_pilot.robot.arm.iklib.kinematics import _forward_link_tf, base_world_transform_from_context
+
+    model = HugModel(model_root)
+    model.validate_robot(executor.model_dir/'arm.urdf')
+    model.validate_physics(executor.connection.trajectory_telemetry.get('physics_profile'))
+    host = executor._feedback(plan_kind="reconstructed-hug")
+    context = executor._context(host)
+    origin, rotation = _forward_link_tf(context, [0., 0., 0., 0.])['node0']
+    local = np.asarray(rotation).T @ (np.asarray(fit['center_world_m'])-origin)
+    if not np.allclose(rotation[:,2], [0.,0.,1.], atol=.01):
+        raise RuntimeError('Hug requires a level arm base')
+    # Stationary capture has no walking or arrival budget. Reserve
+    # a millimetre for base drift and monitor it in the original mesh frame.
+    commands, report = model.resolve([-local[1]*1000., local[0]*1000.+144.5],
+        diameter_mm=fit['diameter_mm'], allowance_mm=1.+fit['residual_m']*1000)
+    # D100 interpolation and wide policies both use float32 training limits.
+    # Apply the same roundoff bound as the anchor loader before strict admission.
+    bounded = np.clip(commands, model.meta['lower'], model.meta['upper'])
+    if np.any(np.abs(bounded - commands) > 1e-7):
+        raise ValueError('Hug policy exceeds its joint limits')
+    commands = bounded
+    if 'commands_sha256' in report:
+        report['execution_sha256'] = hashlib.sha256(commands.astype('<f8').tobytes()).hexdigest()
+
+    def unchanged():
+        if 'commands_sha256' in report:
+            feedback = executor._feedback(plan_kind='reconstructed-hug')
+            current_base = base_world_transform_from_context(executor._context(feedback))
+            check_stationary_capture(base, current_base, fit['center_world_m'])
+        model.validate_physics(executor.connection.trajectory_telemetry.get('physics_profile'))
+        validate_scene()
+
+    prepared = executor.prepare_hug_trajectory(
+        commands, model.meta['dt_s'], fit['center_world_m'], unchanged,
+        diameter_mm=fit['diameter_mm'])
+    return dict(plan_id=prepared['plan_id'], fit=fit, **report)
+
+
+def start_manual_hug(executor, scan, model_root, target_xyz, diameter_mm):
+    """Run a stationary Sim policy directly, without a reconstruction job."""
+    if type(diameter_mm) is not int or diameter_mm not in range(50, 201, 5):
+        raise ValueError('Hug requires a diameter of 50–200 mm in 5 mm steps')
+    if (not isinstance(target_xyz, (tuple, list)) or len(target_xyz) != 3
+            or any(type(x) not in (int, float) or not np.isfinite(x) for x in target_xyz)):
+        raise ValueError('Hug requires three finite world coordinates')
+    if scan is None or executor is None:
+        raise RuntimeError('Hug requires a connected Sim')
+    if executor.active or executor.status()['phase'] == 'ready':
+        raise RuntimeError('Stop the current path before starting Hug')
+    state = executor.state
+    if not np.allclose(target_xyz, [state.target_x, state.target_y, state.target_z], atol=1e-7, rtol=0):
+        raise RuntimeError('Target XYZ changed. Check the coordinates and retry Hug.')
+    route = scan.route()
+    _, base, sim = scan._checked_feedback()
+    epoch = sim.epoch
+
+    def unchanged():
+        live = scan.simulation_status()
+        if live is None or live.paused or live.epoch != epoch or scan.route() != route:
+            raise RuntimeError('Sim changed or paused during Hug')
+
+    fit = dict(center_world_m=list(target_xyz), diameter_mm=diameter_mm, residual_m=0.)
+    prepared = prepare_stationary_hug(executor, model_root, base, fit, unchanged)
+    try:
+        executor.execute_arm_trajectory(prepared['plan_id'])
+    except Exception:
+        executor.cancel_arm_trajectory()
+        raise
+    return {'plan_id': prepared['plan_id'], 'diameter_mm': diameter_mm}

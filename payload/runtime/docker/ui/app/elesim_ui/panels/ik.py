@@ -5,7 +5,7 @@ import time
 
 import imgui
 
-from elesim_ui.helpers import panel_header, scaled, begin_disabled_ui, end_disabled_ui
+from elesim_ui.helpers import panel_header, scaled
 
 
 _IK_LABEL_W = 82.0
@@ -76,7 +76,7 @@ def draw_ik_panel(panel) -> None:
         imgui.set_next_item_open(True, cond)
         panel._ik_header_init_open = True
 
-    if panel_header("Inverse Kinematics", visible=True)[0]:
+    if panel_header("Grasp & Hug", visible=True)[0]:
         changed, (x, y, z) = _draw_float3_input(
             panel,
             "Target xyz",
@@ -92,26 +92,15 @@ def draw_ik_panel(panel) -> None:
             panel.state.set_target(float(x), float(y), float(z))
             panel.service.send_current_target_meta(source="target")
 
-        changed_dir, (vx, vy, vz) = _draw_float3_input(
-            panel,
-            "Target dir",
-            (
-                float(panel.state.target_vx),
-                float(panel.state.target_vy),
-                float(panel.state.target_vz),
-            ),
-            "ik_target_dir",
-            format="%.3f",
+        changed, direction = _draw_float3_input(
+            panel, "Target dir",
+            (panel.state.target_vx, panel.state.target_vy, panel.state.target_vz),
+            "ik_target_dir", format="%.3f",
         )
-        if changed_dir:
-            panel.state.set_target_dir(float(vx), float(vy), float(vz))
+        if changed:
+            panel.state.set_target_dir(*direction)
             panel.service.send_current_target_meta(source="target")
 
-        if imgui.button("Solve"):
-            panel.service.start_ik_solve()
-        imgui.same_line()
-        if imgui.button("Stop"):
-            panel.state.clear_ik_status()
         _draw_curobo(panel)
 
 
@@ -128,62 +117,130 @@ def _path_request(panel, name, *args):
         failed(exc)
 
 
+def _action_button(label, enabled, width):
+    if not enabled:
+        imgui.push_style_var(imgui.STYLE_ALPHA, imgui.get_style().alpha * 0.45)
+    try:
+        return imgui.button(label, width) and enabled
+    finally:
+        if not enabled:
+            imgui.pop_style_var()
+
+
+def _draw_hug_row(panel, button_width, enabled):
+    imgui.align_text_to_frame_padding()
+    imgui.text("Target diameter")
+    imgui.same_line()
+    field_width = imgui.get_content_region_available_width() - button_width - _style_spacing_x(panel)
+    imgui.push_item_width(max(1.0, field_width))
+    try:
+        diameter = getattr(panel, "_hug_diameter_mm", 100)
+        _, index = imgui.slider_int(
+            "##hug_diameter", (diameter - 50) // 5, 0, 30, format=f"{diameter} mm",
+            flags=imgui.SLIDER_FLAGS_NO_INPUT,
+        )
+        panel._hug_diameter_mm = 50 + 5 * index
+    finally:
+        imgui.pop_item_width()
+    imgui.same_line()
+    if _action_button("Hug", enabled, button_width):
+        xyz = [panel.state.target_x, panel.state.target_y, panel.state.target_z]
+        _path_request(panel, "start_manual_hug", xyz, panel._hug_diameter_mm)
+
+
 def _draw_curobo(panel):
     status = panel.service.session.service_value("arm_trajectory", {}) or {}
-    if not status:
-        return
-    current_xyz = _valid_xyz(status.get("current_xyz"))
-    imgui.separator()
-    imgui.text("cuRobo XYZ path (metres, world frame)")
-    imgui.text_disabled("Position only; Target dir is not constrained.")
-    imgui.text_disabled("Target XYZ is the 20 mm object centre; the path places it between the open claws.")
-    if status.get("preview"):
-        imgui.text_disabled("Observer: translucent green Ghost previews the planned path; Robot stays still.")
     phase = str(status.get("phase", "idle"))
-    available = bool(status.get("available", False))
+    available = bool(status.get("available"))
     active = phase in {"planning", "executing", "settling"}
     action = getattr(panel, "_curobo_action", {})
     pending = bool(action.get("pending"))
-    if active:
-        imgui.text_disabled("Use current XYZ (trajectory active)")
-    elif current_xyz is None:
-        imgui.text_disabled("Use current XYZ (measured pose unavailable)")
-    else:
-        if imgui.button("Use current XYZ"):
-            # Keep the data check even when the button is hidden/disabled:
-            # a remote snapshot can omit the measured pose.
-            if current_xyz is not None:
-                panel.state.set_target(*current_xyz)
-    token = begin_disabled_ui(not available or active or pending or not status.get("can_plan", True))
-    try:
-        if imgui.button("Plan XYZ"):
-            _path_request(panel, "plan_arm_to_target")
-    finally:
-        end_disabled_ui(token)
+    stopping = pending and action["name"] == "cancel_arm_trajectory"
+    can_plan = available and not active and not pending and status.get("can_plan", True)
+    can_execute = phase == "ready" and bool(status.get("plan_id")) and not pending
+    pending_motion = pending and action["name"] in {
+        "plan_arm_to_target", "execute_arm_trajectory", "load_arm_trajectory", "start_manual_hug",
+    }
+    can_stop = not stopping and (active or phase == "ready" or pending_motion)
+
+    width = max(1.0, (imgui.get_content_region_available_width() - 2 * _style_spacing_x(panel)) / 3)
+    if _action_button("Plan", can_plan, width):
+        _path_request(panel, "plan_arm_to_target")
     imgui.same_line()
-    token = begin_disabled_ui(phase != "ready" or not status.get("plan_id") or pending)
-    try:
-        if imgui.button("Return to start" if status.get("returning_to_start") else "Execute path"):
-            _path_request(panel, "execute_arm_trajectory", str(status["plan_id"]))
-    finally:
-        end_disabled_ui(token)
+    if _action_button("Execute", can_execute, width):
+        _path_request(panel, "execute_arm_trajectory", str(status["plan_id"]))
     imgui.same_line()
-    if imgui.button("Cancel path"):
+    if _action_button("Stop", can_stop, width):
         _path_request(panel, "cancel_arm_trajectory")
+
+    _draw_hug_row(panel, width, status.get("can_hug", False) and not active and not pending and phase != "ready")
+
+    action = getattr(panel, "_curobo_action", {})
+    hug = status.get("hug_diameter_mm")
+    summary = [phase]
+    if status.get("returning_to_start") and (active or phase == "ready"):
+        summary.append("Return to start")
+    elif phase == "planning":
+        summary.append(f"{status.get('elapsed_s', 0):.1f} s")
+    elif phase in {"executing", "settling"}:
+        summary.append(f"{status.get('waypoint', 0)}/{status.get('waypoints', 0)}")
+    elif phase == "ready":
+        summary.append(f"{status.get('duration_s', 0):.2f} s")
+    elif hug is not None:
+        if phase == "completed":
+            summary.append("Grasp unverified")
+    elif not available:
+        summary.append("Unavailable")
+    elif status.get("blocked_reason"):
+        summary.append("Blocked")
+    if action.get("pending"):
+        summary.append("Stopping" if action["name"] == "cancel_arm_trajectory" else "Pending")
+    elif action.get("error"):
+        summary.append("Request failed")
+    label = f"Hug {hug:g} mm" if hug is not None else "cuRobo"
+    if action.get("name") == "start_manual_hug" and (action.get("error") or action.get("pending")):
+        label = "Hug"
+        summary = ["Failed" if action.get("error") else "Starting"]
+    imgui.text(label + " | " + " | ".join(summary))
+
+    if imgui.tree_node("Details##ik"):
+        try:
+            _draw_details(panel, status, phase, active or action.get("pending"))
+        finally:
+            imgui.tree_pop()
+
+
+def _draw_details(panel, status, phase, busy):
+    current_xyz = _valid_xyz(status.get("current_xyz"))
+    imgui.text_wrapped("Hug starts immediately in Sim from Home. Use Target XYZ for the upright "
+                       "cylinder centre and select 50–200 mm in 5 mm steps. Stop cancels playback.")
+    imgui.text_wrapped("For cuRobo Plan, Target XYZ is the 20 mm object centre in world metres. "
+                       "The path places it between the open claws.")
+    imgui.text_wrapped("Target dir is the preferred world approach direction. "
+                       "Position takes priority (1 mm). Use 0, 0, 0 for position only.")
+    if status.get("direction_error_deg") is not None:
+        imgui.text(f"Planned direction error: {status['direction_error_deg']:.1f} deg")
+    if status.get("preview"):
+        imgui.text_wrapped("The green Ghost previews the path while the robot stays still.")
+    if current_xyz is None:
+        imgui.text_disabled("Use current XYZ (measured pose unavailable)")
+    elif not busy and imgui.selectable("Use current XYZ")[0]:
+        panel.state.set_target(*current_xyz)
+        panel.service.send_current_target_meta(source="target")
     if status.get("storage_error"):
         imgui.text_wrapped(status["storage_error"])
-    if not active and not pending:
+    if not busy:
         if status.get("completion_id"):
             _, name = imgui.input_text("Path name", getattr(panel, "_path_name", ""), 65)
             panel._path_name = name
-            if name.strip() and imgui.button("Save completed path"):
+            if name.strip() and imgui.selectable("Save completed path")[0]:
                 _path_request(panel, "save_arm_trajectory", name, status["completion_id"])
         paths = status.get("saved_paths", [])
         if paths:
             index = min(getattr(panel, "_saved_index", 0), len(paths)-1)
             _, index = imgui.combo("Saved path", index, [f"{v['name']} ({v['id'][:8]})" for v in paths])
             panel._saved_index = index
-            if imgui.button("Load and validate"):
+            if imgui.selectable("Load and validate")[0]:
                 _path_request(panel, "load_arm_trajectory", paths[index]["id"])
     if status.get("go2_pose_source", "measured") != "measured":
         imgui.text_wrapped(f"GO2 pose unavailable ({status['go2_pose_source']}) {status.get('go2_pose_reason', '')}")
@@ -209,22 +266,19 @@ def _draw_curobo(panel):
         imgui.text_wrapped(f"Goal residual: Linear {error[0]*1000:.2f} mm | "
                           f"Roll {error[1]:.4f}, Bend1 {error[2]:.4f}, Bend2 {error[3]:.4f} rad "
                           "(limit 8 mm / 0.12 rad)")
-    if status.get("blocked_reason"):
+    if status.get("blocked_reason") and not status.get("hug_diameter_mm"):
         imgui.text_wrapped("Planning unavailable: " + str(status["blocked_reason"]))
     imgui.text_wrapped(f"Stage: {status.get('stage', phase)} | planning elapsed: {status.get('elapsed_s', 0):.1f} s")
-    imgui.text(f"{phase} | {status.get('waypoint', 0)}/{status.get('waypoints', 0)}"
-               f" | {status.get('duration_s', 0):.2f} s")
-    if current_xyz is not None:
-        xyz = current_xyz
-        imgui.text(f"Current XYZ: {xyz[0]:.4f}, {xyz[1]:.4f}, {xyz[2]:.4f} m")
-    if status.get("target_xyz") is not None:
-        xyz = status["target_xyz"]
-        imgui.text(f"Object center XYZ: {xyz[0]:.4f}, {xyz[1]:.4f}, {xyz[2]:.4f} m")
-    if status.get("planned_xyz") is not None:
-        xyz = status["planned_xyz"]
-        imgui.text(f"Planned claw-center XYZ: {xyz[0]:.4f}, {xyz[1]:.4f}, {xyz[2]:.4f} m")
-    imgui.text_wrapped(str(status.get("world", "")))
-    if not available:
+    for key, label in (("current_xyz", "Current XYZ"), ("target_xyz", "Object center XYZ"),
+                       ("planned_xyz", "Planned claw-center XYZ")):
+        xyz = _valid_xyz(status.get(key))
+        if xyz is not None:
+            imgui.text_wrapped(f"{label}: {xyz[0]:.4f}, {xyz[1]:.4f}, {xyz[2]:.4f} m")
+    if status.get("world"):
+        imgui.text_wrapped(str(status["world"]))
+    if not status:
+        imgui.text_wrapped("Waiting for Pilot trajectory status.")
+    elif not status.get("available") and not status.get("can_hug") and not status.get("hug_diameter_mm"):
         imgui.text_wrapped("Configure curobo_world on the Jetson Pilot to enable planning.")
     if status.get("reason"):
         imgui.text_wrapped(str(status["reason"]))

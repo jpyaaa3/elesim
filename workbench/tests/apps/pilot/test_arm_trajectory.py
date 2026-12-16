@@ -1,3 +1,4 @@
+import shutil
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -11,7 +12,7 @@ from elesim_protocol import SimQ
 def rig(tmp_path):
     stamp = [10.0]
     sent, released = [], []
-    state = NS(target_x=0., target_y=0., target_z=0., ik_running=False,
+    state = NS(target_x=0., target_y=0., target_z=0., target_vx=1., target_vy=0., target_vz=0., ik_running=False,
                set_q=lambda *q: None)
     host = NS(connected=True, q=SimQ(-.1, 0., 0., 0.), torque_enabled=True,
               safety_fault="", reply_ok=True, reply_reason="", claw_closed=False,
@@ -485,6 +486,7 @@ def test_cuda_worker_returns_object_center_goal_and_rejects_partial_approach(
                              warmup=lambda **kw: warmups.append(kw))
 
         def plan_to_target(self, start, local, **_kwargs):
+            np.testing.assert_allclose(_kwargs["direction"], [0., -1., 0.])
             np.testing.assert_allclose(local, [.2, 0., 0.], atol=1e-8)
             goal = [.2, 0., 0., 0.]
             endpoint = [.17, 0., 0., 0.] if failure == "endpoint" else goal
@@ -500,7 +502,7 @@ def test_cuda_worker_returns_object_center_goal_and_rejects_partial_approach(
 
     monkeypatch.setattr("elesim_pilot.robot.arm.curobo.CuRoboPlanner", Planner)
     requests = iter([dict(type="plan", digest=["test"], expected_bounds=bounds,
-                          start=[0.]*4, target=target.tolist(), base=base.tolist()),
+                          start=[0.]*4, target=target.tolist(), target_dir=[1., 0., 0.], base=base.tolist()),
                      dict(type="stop")])
     sent = []
     world = tmp_path / "world.yml"
@@ -679,9 +681,9 @@ def test_first_prepare_reconstructed_hug_uses_simulated_feedback(rig, monkeypatc
     scan = NS(status=lambda: manifest, route=lambda: ('robot', 'boot', 'lease'),
               _checked_feedback=lambda: (None, np.eye(4), sim), _base=np.eye(4), _epoch=1,
               simulation_status=lambda: sim)
-    monkeypatch.setattr(hug, 'extract_target', lambda *_: {'center_world_m': [.45, .11, .5]})
-    model = NS(meta={'dt_s': .01}, validate_robot=lambda _: None, validate_physics=lambda _: None,
-               resolve=lambda _: (path, {}))
+    monkeypatch.setattr(hug, 'extract_target', lambda *_: {'center_world_m': [.45, .11, .5], 'diameter_mm': 100., 'residual_m': 0.})
+    model = NS(meta={'dt_s': .01, 'lower': [-1.]*4, 'upper': [1.]*4}, validate_robot=lambda _: None, validate_physics=lambda _: None,
+               resolve=lambda _, **kw: (path, {}))
     monkeypatch.setattr(hug, 'HugModel', lambda _: model)
     monkeypatch.setattr(kinematics, '_forward_link_tf', lambda *_: {'node0': (np.zeros(3), np.eye(3))})
     facade = NS(_object_scan=scan, _arm_trajectory=rig.r, _hug_model_root=rig.tmp, _connection=rig.c)
@@ -868,3 +870,115 @@ def test_loading_return_then_replay_demands_distinct_execute_ids(rig, monkeypatc
     assert not rig.sent
     r.tick()
     assert len(rig.sent) == 1
+
+
+def test_direction_change_requires_replan_but_rescaling_does_not(rig):
+    from elesim_pilot.arm_trajectory import _target_direction, _plate_direction
+    rig.s.target_vx = 0.
+    assert _plate_direction(np.eye(4), _target_direction(rig.s)) is None
+    rig.s.target_vx = float("nan")
+    with pytest.raises(ValueError, match="finite"):
+        _target_direction(rig.s)
+    rig.s.target_vx = 3.
+    rig.r._target_dir = _target_direction(rig.s)
+    rig.s.target_vx = -1.
+    with pytest.raises(RuntimeError, match="Target dir changed"):
+        rig.r.execute_arm_trajectory("plan")
+    assert not rig.sent
+    rig.s.target_vx = 1.
+    rig.r.execute_arm_trajectory("plan")
+    assert rig.r._phase == "executing"
+
+
+@pytest.mark.parametrize("vx,angle", [(2., 90.), (0., None)])
+def test_manual_plan_reports_endpoint_direction_without_moving(rig, monkeypatch, vx, angle):
+    from elesim_pilot import arm_trajectory as module
+    from elesim_protocol import SimMappingConfig, linear_effective_q_bounds
+    rig.s.target_vx = vx
+    rig.c.mapping = SimMappingConfig()
+    r = rig.r
+    r._context = lambda host: dict(base_world_T=np.eye(4), limit=NS(
+        roll_min_rad=lambda: -1., roll_max_rad=lambda: 1., bend_lim_rad=lambda: 1.))
+    monkeypatch.setattr(module, "_ReachModel", lambda **kw: NS(
+        grasp_position=lambda q: np.zeros(3), error_vec=lambda q, target: np.zeros(3),
+        grasp_direction=lambda q: np.array([0., 0., -1.])))
+
+    def plan(start, local, *, direction, progress):
+        if vx:
+            np.testing.assert_allclose(direction, [1., 0., 0.])
+        else:
+            assert direction is None
+        return start, NS(positions=[start, start], dt_s=.05), local
+
+    r.planner_factory = lambda *args, **kw: NS(
+        bounds=np.asarray([linear_effective_q_bounds(rig.c.mapping)] + [(-1., 1.)]*3),
+        validate_path=lambda *args, **kw: None, forward=lambda q: {"position": [0.]*3},
+        plan_to_target=plan)
+    r.plan_arm_to_target()
+    r._worker.join(timeout=2)
+    r.tick()
+    assert r._phase == "ready", r._reason
+    assert r.status()["direction_error_deg"] == angle
+    assert not rig.sent
+    assert r.cancel_arm_trajectory()["direction_error_deg"] is None
+
+
+@pytest.mark.parametrize("diameter", [49, 51, 201, 100.5, True])
+def test_manual_hug_rejects_invalid_diameter_before_motion(rig, diameter):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+    with pytest.raises(ValueError, match="diameter"):
+        start_manual_hug(rig.r, None, None, [0., 0., 0.], diameter)
+    assert not rig.sent
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+@pytest.mark.parametrize("diameter", range(50, 201, 5))
+def test_manual_hug_starts_bundled_sim_policy_without_scan_or_execute(rig, diameter):
+    import csv
+    import json
+    from pathlib import Path
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+    from elesim_pilot.robot.arm.iklib.kinematics import _forward_link_tf
+    from elesim_protocol import SimMappingConfig
+    from workbench.tests.system.smoke_arm_trajectory import context
+
+    root = Path(__file__).resolve().parents[4]
+    models = root / "payload/data/models"
+    policy = root / "payload/data/policies/hug-d100"
+    meta = json.loads((policy / "manifest.json").read_text())
+    with (root / "workbench/evidence/curated/hug_stationary_examples_20261216.csv").open() as stream:
+        row = next(v for v in csv.DictReader(stream) if int(v["diameter_mm"]) == diameter)
+    ctx = context()
+    origin, rotation = _forward_link_tf(ctx, [0.]*4)["node0"]
+    # The D100 CSV rounds a triangle vertex. Use a point inside the triangle
+    # that can be entered at the Manual panel's 0.1 mm precision.
+    local = ([.1145, .1562, 0.] if diameter == 100 else
+             [round(float(row["node0_local_x_mm"])/1000, 4),
+              round(float(row["node0_local_y_mm"])/1000, 4), 0.])
+    target = (origin + rotation @ local).tolist()
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = target
+    rig.s.set_target = lambda *args: None
+    rig.h.q = SimQ(*meta["home"])
+    rig.c.endpoints[0]["role"] = "sim"
+    rig.c.mapping = SimMappingConfig()
+    rig.c.trajectory_telemetry = dict(q_source="simulated",
+        physics_profile=dict(meta["required_physics"], mirroring=False))
+    rig.c.send_workflow_motion = lambda payload, route: rig.sent.append(payload["timed_arm"])
+    rig.r._phase = "idle"
+    rig.r.world_path = None
+    rig.r.model_dir = models / "planning/zed-mini"
+    rig.r._context = lambda host: ctx
+    sim = NS(paused=False, epoch=1)
+    scan = NS(route=lambda: rig.r.route(plan_kind="reconstructed-hug"),
+              _checked_feedback=lambda: (None, np.eye(4), sim), simulation_status=lambda: sim)
+    result = start_manual_hug(rig.r, scan, policy, target, diameter)
+    assert rig.r.status()["phase"] == "executing"
+    assert rig.r.status()["hug_diameter_mm"] == diameter
+    rig.r.tick()
+    assert rig.sent[0]["operation"] == "start_hug"
+    assert rig.sent[0]["id"] == result["plan_id"]
+    assert len(rig.sent[0]["q"]) == 2001
+    sim.epoch += 1
+    rig.r.tick()
+    assert rig.r.status()["phase"] == "failed"
+    assert rig.released and len(rig.sent) == 1

@@ -74,6 +74,8 @@ def preview_panel(*, robot_camera=False, scenario='offline'):
         active_endpoint='sim-preview', current_control_u=ControlU(0., 0., 0., 0.),
         control_mapping=SimMappingConfig(), has_client=False, pick_config=PickConfig(),
         gaze_config=GazeStabilizerConfig(),
+        arm_trajectory=dict(phase='idle', available=False, can_plan=False,
+                            blocked_reason='UI preview: no runtime is connected.'),
         object_scan=dict(phase='idle', active=False, can_start=False,
             blocked_reason='UI preview: no runtime is connected.',
             accepted_views=0, observed_points=0, predicted_points=0))
@@ -81,6 +83,10 @@ def preview_panel(*, robot_camera=False, scenario='offline'):
     service = RemoteControlService(cache, state)
 
     class Camera:
+        @property
+        def status(self):
+            return self.snapshot.status
+
         def __init__(self):
             self.active_sim_id = self.active_sim_boot_id = ''
             self.snapshot = NS(requested_sim_id='sim-preview', active_sim_id='',session_id='',

@@ -124,7 +124,8 @@ def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_
                 continue
             send_stage("Solving position IK")
             goal, path, goal_local = planner.plan_to_target(
-                start, local, progress=send_stage)
+                start, local, direction=_plate_direction(base, request.get("target_dir")),
+                progress=send_stage)
             goal = np.asarray(goal, dtype=float)
             goal_local = np.asarray(goal_local, dtype=float)
             if (goal_local.shape != (3,) or not np.isfinite(goal_local).all()
@@ -240,12 +241,30 @@ def measured_planning_start(measured, bounds):
     return projected
 
 
+def _target_direction(state):
+    vector = np.asarray([state.target_vx, state.target_vy, state.target_vz], dtype=float)
+    if not np.isfinite(vector).all():
+        raise ValueError("Target dir must be a finite world direction")
+    scale = np.max(np.abs(vector))
+    if scale == 0:
+        return vector
+    vector /= scale
+    return vector / np.linalg.norm(vector)
+
+
+def _plate_direction(base, direction):
+    if direction is None or not np.any(direction):
+        return None
+    return base[:3, :3].T @ direction
+
+
 class ArmTrajectory:
     def __init__(self, connection, service, state, *, model_dir, world_path,
                  clock=time.monotonic, planner_factory=None, store_dir=None):
         self.store = TrajectoryStore(store_dir) if store_dir else None
         self._completion_id = ""
         self._returning = False
+        self._target_dir = self._direction_error_deg = None
         self.connection, self.service, self.state = connection, service, state
         self.model_dir = Path(model_dir).resolve()
         self.world_path = Path(world_path).resolve() if world_path else None
@@ -278,8 +297,9 @@ class ArmTrajectory:
         self._tracking = None
         self._plan_validator = None
         self._plan_kind = 'curobo'
+        self._hug_diameter_mm = None
 
-    def prepare_hug_trajectory(self, positions, dt, target, validator):
+    def prepare_hug_trajectory(self, positions, dt, target, validator, *, diameter_mm=None):
         """Admit a reconstructed-target path to the existing measured executor."""
         if self.active or self._busy() or (self._worker and self._worker.is_alive()):
             raise RuntimeError('Stop other workflows before preparing hug')
@@ -301,13 +321,18 @@ class ArmTrajectory:
         if np.any(np.abs(q_values(host.q)-positions[0]) > [.001, .015, .015, .015]):
             raise RuntimeError('Return to Home before preparing the hug; no scripted connector is added')
         validator()
-        self._route, self._digest_at_plan = route, self._digest()
+        self._route, self._digest_at_plan = route, self._hug_digest()
         self._base = base_world_transform_from_context(self._context(host))
+        self._target_dir = self._direction_error_deg = None
         self._target, self._start = list(target), q_values(host.q).copy()
         self.state.set_target(*map(float, target))
         self._plan = positions.copy(), dt
         self._completion_id, self._returning = "", False
         self._plan_validator, self._plan_kind = validator, 'reconstructed-hug'
+        self._hug_diameter_mm = diameter_mm
+        self._tracking = None
+        self._index = 0
+        self._started_at = self._finished_at = None
         self._phase, self._plan_id = 'ready', uuid.uuid4().hex
         self._stage = 'Reconstructed hug ready; grasp outcome unverified'
         self._prepared_at = self.clock()
@@ -331,8 +356,9 @@ class ArmTrajectory:
         plan = self._plan
         blocked = ""
         try:
-            self.route()
-            self._feedback()
+            # Plan always asks for a new cuRobo path, even after a Sim Hug.
+            self.route(plan_kind="curobo")
+            self._feedback(plan_kind="curobo")
         except RuntimeError as exc:
             blocked = str(exc)
         if self.world_path is None:
@@ -356,7 +382,11 @@ class ArmTrajectory:
             self._current_xyz = current.tolist()
         except (KeyError, TypeError, ValueError, RuntimeError, AttributeError):
             self._current_xyz = None
+        sim_selected = any(d.get('role') == 'sim' and d.get('endpoint_id') == self.connection.active_target
+                           for d in self.connection.endpoints)
         return dict(available=self.world_path is not None, phase=self._phase,
+                    can_hug=sim_selected and not self.active and self._phase != 'ready',
+                    hug_diameter_mm=self._hug_diameter_mm,
                     stage=self._stage,
                     saved_paths=self.store.catalog() if self.store else [],
                     storage_error=self.store.error if self.store else "",
@@ -365,7 +395,7 @@ class ArmTrajectory:
                     elapsed_s=(0.0 if self._started_at is None else max(0.0,
                         (self.clock() if self._finished_at is None else self._finished_at)-self._started_at)),
                     blocked_reason=blocked,
-                    can_plan=not blocked and not self.active and not self._busy() and
+                    can_plan=not sim_selected and not blocked and not self.active and not self._busy() and
                         not (self._worker is not None and self._worker.is_alive()),
                     reason=self._reason, plan_id=self._plan_id, waypoint=self._index,
                     waypoints=0 if plan is None else len(plan[0]),
@@ -375,10 +405,11 @@ class ArmTrajectory:
                     execution_elapsed_s=(0. if self._execution_started_at is None else
                         max(0., self.clock()-self._execution_started_at)) if self.active else 0.,
                     target_xyz=getattr(self, "_target", None),
+                    direction_error_deg=self._direction_error_deg if self._plan is not None else None,
                     planned_xyz=getattr(self, "_planned_xyz", None),
                     current_xyz=self._current_xyz,
                     goal_q=None if plan is None else plan[0][-1].tolist(),
-                    world="Reconstructed C-hug; sampled simulation evidence only; no live grasp verification" if self._plan_kind == 'reconstructed-hug' else "unconfigured" if self.world_path is None else (
+                    world="Sim C-hug. Grasp outcome is unverified." if self._plan_kind == 'reconstructed-hug' else "unconfigured" if self.world_path is None else (
                         "20 mm target + self collision; no other world obstacles"
                         if getattr(self, "_empty_world", False)
                         else "static file + 20 mm target; no live Genesis sync"))
@@ -463,6 +494,12 @@ class ArmTrajectory:
                     )
         return s
 
+    def _hug_digest(self):
+        # Timed Sim policies bind to the arm model without requiring a cuRobo world.
+        if self.world_path is not None:
+            return self._digest()
+        return (hashlib.sha256((self.model_dir / "arm.urdf").read_bytes()).hexdigest(),)
+
     def _digest(self):
         if self.world_path is None:
             raise RuntimeError("configure an explicit curobo_world file on the Pilot host")
@@ -516,6 +553,7 @@ class ArmTrajectory:
         if self.active or (self._worker is not None and self._worker.is_alive()) or self._busy():
             raise RuntimeError("another arm workflow is active or still stopping")
         self._plan_validator, self._plan_kind = None, 'curobo'
+        self._hug_diameter_mm = None
         host = self._feedback()
         route, digest = self.route(), self._digest()
         context = self._context(host)
@@ -527,6 +565,7 @@ class ArmTrajectory:
             target = base[:3, :3] @ saved["target_local_xyz"] + base[:3, 3]
         if not np.isfinite(target).all():
             raise ValueError("Target XYZ must be finite world coordinates in metres")
+        direction = _target_direction(self.state) if saved is None else None
         measured = q_values(host.q)
         limit = context["limit"]
         expected_bounds = [linear_effective_q_bounds(self.connection.mapping),
@@ -537,6 +576,7 @@ class ArmTrajectory:
         self._completion_id, self._returning = "", False
         if saved is not None:
             self.state.set_target(*target)
+        self._target_dir, self._direction_error_deg = direction, None
         self._target, self._start, self._base = target.tolist(), measured.copy(), base
         model = _ReachModel(context=context, limit=context["limit"])
         self._current_xyz = model.grasp_position(start).tolist()
@@ -586,7 +626,8 @@ class ArmTrajectory:
                     return checked_replay(validate_replay(planner, saved, start, local))
                 self._progress("Solving position IK", generation)
                 goal, path, goal_local = planner.plan_to_target(
-                    start, local, progress=lambda stage: self._progress(stage, generation))
+                    start, local, direction=_plate_direction(base, direction),
+                    progress=lambda stage: self._progress(stage, generation))
                 goal, goal_local = np.asarray(goal, dtype=float), np.asarray(goal_local, dtype=float)
                 if (goal_local.shape != (3,) or not np.isfinite(goal_local).all()
                         or np.linalg.norm(goal_local-local) > 1e-6):
@@ -634,7 +675,7 @@ class ArmTrajectory:
                 "type": "plan", "digest": digest, "saved": saved,
                 "expected_bounds": expected_bounds,
                 "start": start.tolist(), "target": target.tolist(),
-                "base": base.tolist(),
+                "base": base.tolist(), "target_dir": None if direction is None else direction.tolist(),
             })
             stage = ("Loading CUDA and collision model" if process is self._startup_process
                      else "Starting CUDA worker")
@@ -689,12 +730,17 @@ class ArmTrajectory:
             return "cuRobo plan cancelled"
 
         def worker():
+            angle = None
             try:
                 result = thread_plan() if self.planner_factory is not None else process_plan()
+                if not isinstance(result, str) and direction is not None and np.any(direction):
+                    approach = model.grasp_direction(result[0][-1])
+                    angle = float(np.degrees(np.arccos(np.clip(approach @ direction, -1., 1.))))
             except Exception as exc:
                 result = str(exc)
             with self._lock:
                 if generation == self._generation:
+                    self._direction_error_deg = angle
                     self._result = generation, result
 
         self._worker = threading.Thread(target=worker, name="curobo-plan", daemon=True)
@@ -868,7 +914,8 @@ class ArmTrajectory:
         host = self._feedback(torque=True)
         if self._plan_validator is not None:
             self._plan_validator()
-        if (self.route() != self._route or self._digest() != self._digest_at_plan
+        digest = self._hug_digest() if self._plan_kind == "reconstructed-hug" else self._digest()
+        if (self.route() != self._route or digest != self._digest_at_plan
                 or self.clock()-self._prepared_at > 120 or self._busy()):
             raise RuntimeError("plan expired, route/model/world changed or arm workflow busy; replan")
         require_stable_arm_base(
@@ -878,6 +925,9 @@ class ArmTrajectory:
         current_target = [self.state.target_x, self.state.target_y, self.state.target_z]
         if not np.allclose(current_target, self._target, atol=1e-7, rtol=0):
             raise RuntimeError("Target XYZ changed; replan")
+        if self._target_dir is not None and not np.allclose(
+                _target_direction(self.state), self._target_dir, atol=1e-7, rtol=0):
+            raise RuntimeError("Target dir changed; replan")
         self.connection.clear_pending_motion()
         self._phase, self._index, self._last = "executing", 0, self._start.copy()
         self._stage = "Streaming timed path"
@@ -903,6 +953,7 @@ class ArmTrajectory:
         planning = self._phase == "planning"
         self._generation += 1
         self._phase, self._reason, self._plan_id = "cancelled", str(reason), ""
+        self._direction_error_deg = None
         self._planned_xyz = None
         self._stage, self._finished_at = "cancelled", self.clock()
         self.connection.clear_pending_motion()

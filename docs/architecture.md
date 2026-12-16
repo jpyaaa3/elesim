@@ -715,10 +715,13 @@ mimic 관계로 결합한다. 전체 경로 실행, GO2/주변 물체의 live sc
 접촉 허용 정책은 이 IK backend 선택으로 활성화되지 않는다. 모델 생성,
 Jetson 설치 및 검증 경계는 `curobo.md`를 따른다.
 
-별도 `Plan XYZ` operator 경로는 Pilot의 격리된 CUDA worker process에서
-position IK와 cuRobo joint trajectory를 계산한다. CUDA 호출은 Python thread
+수동 IK 패널의 `Plan`은 Pilot의 격리된 CUDA worker process에서
+cuRobo로 position IK와 joint trajectory를 계산한다. 월드 기준 Target dir은
+베이스 회전의 역변환만 적용한다. 위치 오차 1 mm 이내의 유효한 후보에서
+grasp 프레임의 -Z축과 목표 방향의 각도가 작은 자세를 우선한다. 영벡터는
+방향 선호를 해제한다. CUDA 호출은 Python thread
 취소를 따르지 않을 수 있으므로 취소/timeout은 해당 process를 종료한다.
-성공한 worker는 CUDA context를 유지하고, `Execute path`에서만 기존 canonical q command로
+성공한 worker는 CUDA context를 유지하고, `Execute`에서만 기존 canonical q command로
 실제 Robot에 전송한다. Robot boot/lease, advancing measured sample, 시작 자세,
 identity/v1 보정, 열린 claw, 고정된 arm base와 정적 world/model digest를 검사한다.
 Target XYZ는 지름 20 mm 물체의 중심이며, 최종 열린 claw 사이의 grasp 중심을
@@ -1185,6 +1188,15 @@ cylinder cannot use logical mock attachment. A reconstructed mesh must not be
 applied as a fixed duplicate of the original cylinder for this experiment.
 Live integrated physics/controller parity and RGB-D fitting remain acceptance
 checks separate from the offline interpolation study.
+
+The Manual tab's Grasp & Hug panel can start a stationary Sim attempt directly
+from world XYZ and a selected diameter. It shares the upright cylinder policy
+resolver and timed executor with reconstructed C-hug. The projected horizontal
+centre in the zero-pose node0 frame selects the path. D100 uses three-anchor
+interpolation. Other diameters use their own measured capture tables.
+The operator supplies the centre, so there is no scan residual or automatic
+parking. A rejected target sends no trajectory. The UI reports playback and
+leaves physical grasp outcome unverified.
 
 ### Mobile observation and cylinder C-hug workflow
 

@@ -53,10 +53,26 @@ For future sessions, simply use `./elesim up <system-id>` to start it.
 Jetson의 그리퍼 없는 팔과 카메라 없는 GO2 구성은 [Robot 설치 프로필](docs/setup.md#jetson-robot-설치-프로필)에서 선택한다.
 Robot 호스트의 설치 `bin`에서 `./elesim-robot --check-hardware`로 장치와 링크를 확인할 수 있다.
 
-Pilot에서 실측 도달이 확인된 경로는 `Save completed path`로 저장한다.
+`Manual` 탭의 `Grasp & Hug`에서 물체 중심의 월드 좌표를 미터 단위로 입력한다.
+`Target dir`에는 월드 기준 그리퍼 접근 방향을 입력한다. 아래쪽은 `0, 0, -1`,
+방향을 지정하지 않을 때는 `0, 0, 0`을 쓴다. `Plan`은 cuRobo로 위치 오차 1 mm
+이내의 충돌 없는 후보 중 입력 방향에 가장 가까운 자세를 우선한다.
+`Details`에서 계획한 최종 방향의 각도 오차를 확인할 수 있다.
+`ready`가 되면 미리보기를 확인하고 `Execute`로 실행한다.
+`Stop`은 계획이나 실행을 중단하고 준비된 경로를 폐기한다.
+
+Sim에서 세워진 원통을 감싸려면 팔을 Home에 두고 토크를 켠 뒤 그리퍼를 연다.
+Go2가 정지한 상태에서 `Target xyz`에 원통 중심을 입력하고 `Target diameter`
+슬라이더로 지름을 선택한다(50~200 mm, 5 mm 간격, 기본 100 mm).
+**`Hug`를 누르면 즉시 시도한다.** 별도 스캔이나 `Execute` 조작은 필요 없다.
+원통 위치가 정책 범위 밖이면 실패하며 `Details`에 이유가 표시된다.
+`Stop`으로 중단할 수 있다. 경로 재생 완료만으로 실제 파지 여부는 알 수 없다.
+
+`Details` 삼각형을 펼치면 상태 설명과 오차를 확인하고 `Use current XYZ`로
+실측 좌표를 복사할 수 있다. 도달이 확인된 경로는 `Save completed path`로 저장한다.
 `Load and validate`는 현재 모델과 장치 설정에서 실행할 수 있는지 검사한다.
-시작 자세가 다르면 `Return to start`로 복귀한 뒤 다시 불러온다.
-실제 재생은 `Execute path`를 눌러야 시작한다.
+`Return to start`가 표시되면 `Execute`는 시작 자세로 복귀한다.
+복귀 후 경로를 다시 불러오고 `Execute`를 눌러 재생한다.
 
 UI는 기본적으로 작업 조작과 카메라를 한 창에 표시한다. 왼쪽의 `Visual Servoing`,
 `Manual`, `Status` 탭에서 작업을 선택한다.

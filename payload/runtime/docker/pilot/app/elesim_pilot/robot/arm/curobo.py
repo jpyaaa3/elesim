@@ -16,12 +16,14 @@ import time
 
 import numpy as np
 import yaml
+from scipy.spatial.transform import Rotation
 
 
 class CuRoboError(RuntimeError):
     pass
 
 
+_IK_SEEDS = 32
 _TARGET_OBJECT_RADIUS_M = 0.01
 _TARGET_CLEARANCE_MARGIN_M = 0.002
 
@@ -330,7 +332,7 @@ class CuRoboPlanner:
         self._validate_device_collisions(ordered.contiguous(), target_sphere_center)
         return canonical.cpu().numpy()
 
-    def plan_to_target(self, start, object_center, *, progress=None):
+    def plan_to_target(self, start, object_center, *, direction=None, progress=None):
         """Place the open-claw grasp centre at the 20 mm object's centre.
 
         The grasp frame occupies the empty space between the claws. The object
@@ -342,22 +344,80 @@ class CuRoboPlanner:
             raise CuRoboError("target object center must contain three finite coordinates")
         start = self._q(start)
         self.validate_configuration(start, target_sphere_center=center)
-        goal = self.solve_position(center, seed=start, tolerance_m=0.001,
-                                   target_sphere_center=center, progress=progress)
-        self.validate_configuration(goal, target_sphere_center=center)
-        if np.linalg.norm(np.asarray(self.forward(goal)["position"]) - center) > 0.001:
-            raise CuRoboError("planned grasp centre does not reach the target object centre")
+        if direction is None:
+            goals = [self.solve_position(center, seed=start, tolerance_m=0.001,
+                                         target_sphere_center=center, progress=progress)]
+        else:
+            candidates = self._position_candidates(
+                center, seed=start, tolerance_m=0.001, target_sphere_center=center,
+                progress=progress, count=_IK_SEEDS)
+            goals = self._direction_goals(candidates, center, direction)
 
-        if progress is not None:
-            progress("Planning collision-checked joint path")
-        trajectory = self.plan_joint(start, goal, target_sphere_center=center)
-        if np.linalg.norm(np.asarray(self.forward(trajectory.positions[-1])["position"]) - center) > 0.001:
-            raise CuRoboError("trajectory endpoint does not place the target between the claws")
-        return tuple(map(float, goal)), trajectory, tuple(map(float, center))
+        for index, goal in enumerate(goals):
+            if progress is not None:
+                progress("Planning collision-checked joint path" if not index
+                         else "Retrying position-first path")
+            try:
+                self.validate_configuration(goal, target_sphere_center=center)
+                if not self._within_target(goal, center, 0.001):
+                    raise CuRoboError("planned grasp centre does not reach the target object centre")
+                trajectory = self.plan_joint(start, goal, target_sphere_center=center)
+                if not self._within_target(trajectory.positions[-1], center, 0.001):
+                    raise CuRoboError("trajectory endpoint does not place the target between the claws")
+                return tuple(map(float, goal)), trajectory, tuple(map(float, center))
+            except CuRoboError:
+                if index + 1 == len(goals):
+                    raise
+
+    def _within_target(self, q, target, tolerance_m):
+        return np.linalg.norm(np.asarray(self.forward(q)["position"]) - target) <= tolerance_m
+
+    def _direction_goals(self, candidates, center, direction):
+        """Prefer the best approach, retaining cuRobo's first valid goal for a bounded retry."""
+        ranked = []
+        for q in candidates:
+            try:
+                pose = self.forward(q)
+            except CuRoboError:
+                continue
+            error = np.linalg.norm(np.asarray(pose["position"]) - center)
+            if not np.isfinite(error) or error > 0.001:
+                continue
+            # The generated elesim_grasp frame includes approach_rot_tip.
+            w, x, y, z = pose["quaternion_wxyz"]
+            approach = Rotation.from_quat([x, y, z, w]).apply([0., 0., -1.])
+            ranked.append((float(approach @ direction), q))
+        if not ranked:
+            raise CuRoboError("no cuRobo candidate within 1 mm of target")
+        # Preserve solver order as the tie-breaker and the position-only fallback.
+        first = best = None
+        best_score = -np.inf
+        for score, q in ranked:
+            if score <= best_score:
+                continue
+            try:
+                self.validate_configuration(q, target_sphere_center=center)
+            except CuRoboError:
+                continue
+            if first is None:
+                first = q
+            best, best_score = q, score
+        if best is None:
+            raise CuRoboError("no collision-free cuRobo candidate within 1 mm of target")
+        return [best] if best is first else [best, first]
 
     def solve_position(self, target_base, *, seed, tolerance_m: float = 0.001,
                        target_sphere_center=None, progress=None):
-        """Position-only IK: the four-axis arm cannot satisfy an arbitrary 6D pose."""
+        candidates = self._position_candidates(
+            target_base, seed=seed, tolerance_m=tolerance_m, target_sphere_center=target_sphere_center,
+            progress=progress, count=1)
+        answer = self._q(candidates[0])
+        if not self._within_target(answer, np.asarray(target_base), tolerance_m):
+            raise CuRoboError("IK result failed independent position tolerance check")
+        return tuple(map(float, answer))
+
+    def _position_candidates(self, target_base, *, seed, tolerance_m, target_sphere_center,
+                             progress, count):
         from curobo.rollout.cost.pose_cost import PoseCostMetric
         from curobo.types.math import Pose
         from curobo.geom.types import WorldConfig
@@ -375,7 +435,7 @@ class CuRoboPlanner:
                     progress("Initializing CUDA position IK solver")
                 self._ik = IKSolver(IKSolverConfig.load_from_robot_config(
                     self.robot_config, self._world_config, tensor_args=self.tensor_args,
-                    use_cuda_graph=self.use_cuda_graph, num_seeds=32, position_threshold=tolerance_m,
+                    use_cuda_graph=self.use_cuda_graph, num_seeds=_IK_SEEDS, position_threshold=tolerance_m,
                     collision_cache={"obb": 32, "mesh": 16},
                     high_precision=tolerance_m < 0.001,
                 ))
@@ -395,18 +455,16 @@ class CuRoboPlanner:
                 result = self._ik.solve_single(Pose(
                     position=self.tensor_args.to_device(target).reshape(1, 3),
                     quaternion=self.tensor_args.to_device([1., 0., 0., 0.]).reshape(1, 4)),
-                    retract_config=self._tensor(q, order),
+                    return_seeds=count, retract_config=self._tensor(q, order),
                     seed_config=self._tensor(q, order).unsqueeze(0))
             finally:
                 if target_world is not None:
                     self._ik.update_world(self._world_config)
-            if not bool(result.success.reshape(-1)[0].item()):
+            success = result.success.reshape(-1).detach().cpu().numpy().astype(bool)
+            solutions = result.solution.reshape(-1, 4).detach().cpu().numpy()
+            if not success.any():
                 raise CuRoboError("cuRobo position IK failed")
-            solution = result.solution.reshape(-1, 4)[0].detach().cpu().numpy()
-            answer = self._q(solution[np.argsort(order)])
-        if np.linalg.norm(np.asarray(self.forward(answer)["position"]) - target) > tolerance_m:
-            raise CuRoboError("IK result failed independent position tolerance check")
-        return tuple(map(float, answer))
+            return solutions[success][:, np.argsort(order)]
 
 
 def main() -> None:

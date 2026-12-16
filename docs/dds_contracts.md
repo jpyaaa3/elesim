@@ -154,7 +154,8 @@ camera snapshot; hand-eye RGB-D excludes these debug markers.
 
 Arm trajectory execution is an additive protocol-v6 operator extension:
 `plan_arm_to_target()` computes a bounded cuRobo path to the current UI XYZ without
-moving; `execute_arm_trajectory(plan_id)` consumes the prepared plan once;
+moving. The existing v6 `start_ik_solve()` intent now also prepares only a cuRobo
+path. Neither intent executes it. `execute_arm_trajectory(plan_id)` consumes the prepared plan once and
 `cancel_arm_trajectory()` cancels it. `view_snapshot.service.arm_trajectory`
 reports progress. Older Pilots reject these allowlisted calls. No new Robot
 wire payload or protocol-major change is introduced: Pilot streams existing
@@ -164,6 +165,10 @@ execution rechecks these and rejects concurrent operator motion. Route loss,
 stale feedback, tracking error or timing overrun cancels remaining samples.
 Planning uses the Pilot's explicit static world file; it does not synchronize
 Genesis obstacles or certify physical clearance.
+The existing `set_target_dir` state intent supplies a world approach vector for XYZ
+planning. Zero clears the preference. Pilot pins the normalized direction until
+execution. Protocol v6 / view schema 1 adds the optional `arm_trajectory.direction_error_deg`
+field for the planned endpoint, null for unconstrained or replayed paths.
 For XYZ target planning, `target_xyz` denotes the 20 mm object's center and
 `planned_xyz` the intended final open-claw grasp center at that same coordinate.
 The prepared path's final FK must be within 1 mm of the requested object center;
@@ -540,6 +545,16 @@ Sim interpolates visual samples in wall time, caps playback at 120 seconds,
 and draws translucent URDF debug meshes. These meshes are excluded from hand-eye
 RGB-D and have no physics or collision entity. Older Sims reject the unknown
 command; all participating software must be updated together.
+
+Manual Sim C-hug adds `start_manual_hug(target_xyz, diameter_mm)` to protocol v6
+with operator view schema 1. The service call authorizes one immediate attempt
+with a matching world XYZ and an integer diameter from 50 to 200 mm in 5 mm
+steps. The optional arm trajectory fields `can_hug` and `hug_diameter_mm` expose
+availability and the selected policy. The UI disables Hug with older Pilots.
+Pilot checks the selected Sim, boot, lease, fresh joint state, scene epoch,
+stationary base, physics and Home. It uses timed `start_hug` with keepalives
+and the existing `cancel_arm_trajectory` stop intent. No Robot route is allowed.
+Playback completion does not establish physical grasp success.
 
 Reconstructed C-hug is an additive protocol-v6 operator extension:
 `plan_reconstructed_hug(target_id='target')` fits a Pilot-local completed scene,
