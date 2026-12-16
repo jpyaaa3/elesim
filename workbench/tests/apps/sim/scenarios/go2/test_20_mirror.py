@@ -28,10 +28,11 @@ class Go2SimMirrorConfigTests(unittest.TestCase):
         bundle = load_app_config(str(ROOT / "payload/config/sim/config.yaml"))
         self.assertFalse(bundle.go2_locomotion_config.mirror_from_host)
 
-    def test_local_config_loads_sim_target_ball_spawn_options(self) -> None:
+    def test_default_scene_omits_calibration_ball_but_keeps_debug_markers(self) -> None:
         bundle = load_app_config(str(ROOT / "payload/config/sim/config.yaml"))
         spawn = bundle.spawn_config
-        self.assertTrue(spawn.sim_target_enable)
+        self.assertFalse(spawn.sim_target_enable)
+        self.assertTrue(spawn.draw_debug_markers)
         self.assertEqual(spawn.sim_target_xyz, (0.8, 0.0, 0.2))
         self.assertAlmostEqual(spawn.sim_target_radius, 0.025)
         self.assertEqual(spawn.sim_target_color_rgba, (0.85, 0.15, 0.15, 1.0))

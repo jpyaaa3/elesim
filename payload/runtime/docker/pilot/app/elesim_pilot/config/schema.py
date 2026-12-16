@@ -183,7 +183,7 @@ class SpawnConfig:
     go2_teleop_vx_mps: float = 0.35
     go2_teleop_vy_mps: float = 0.25
     go2_teleop_wz_radps: float = 0.80
-    sim_target_enable: bool = True
+    sim_target_enable: bool = False
     sim_target_xyz: Tuple[float, float, float] = (0.8, 0.0, 0.2)
     sim_target_radius: float = 0.05
     sim_target_color_rgba: Tuple[float, float, float, float] = (0.85, 0.15, 0.15, 1.0)

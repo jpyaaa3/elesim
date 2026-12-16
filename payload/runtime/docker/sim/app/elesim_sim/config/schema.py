@@ -152,7 +152,7 @@ class SpawnConfig:
     go2_teleop_vy_mps: float = 0.25
     go2_teleop_wz_radps: float = 0.80
 
-    sim_target_enable: bool = True
+    sim_target_enable: bool = False
     sim_target_xyz: tuple[float, float, float] = (0.8, 0.0, 0.2)
     sim_target_radius: float = 0.025
     #: "sphere", "cylinder" or a procedural hollow "jar". A sphere is the target this started

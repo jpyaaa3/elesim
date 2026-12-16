@@ -228,7 +228,7 @@ robot:
 
 world:
   target:
-    enable: true
+    enable: false
     xyz: [0.8, 0.0, 0.2]
     radius: 0.025
     color_rgba: [0.85, 0.15, 0.15, 1.0]
