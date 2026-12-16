@@ -227,6 +227,7 @@ class LiveScan:
         self._bounds = bounds
         self._tracking_uncertainty = uncertainty.copy()
         self._general_object = general_object and finish_drift_bounds is None
+        self._camera_collision = None
         self._finish_drift_bounds=finish_drift_bounds
         self._capture_finish_reason='';self._finish_hold_set=False
         self.connection.clear_pending_motion()
@@ -259,6 +260,8 @@ class LiveScan:
                         base_world_transform=base)
                     arm = ArmSelfCollision(self.model_dir, joint_uncertainty=self._tracking_uncertainty)
                     collision = ScanCollision(arm, base, reserve_tracking=True)
+                    if self._general_object and mobility is None:
+                        self._camera_collision = collision
                     if scene_points is not None:
                         collision.add_observed(scene_points)
                     options = dict(collision_checker=collision, cancelled=cancelled,
@@ -330,7 +333,8 @@ class LiveScan:
                             sample = SensorObservation(frame.color_bgr, frame.depth_raw, frame.depth_scale,
                                 frame.intrinsics, frame.seq, frame.ts, frame.source_id, frame.source_boot_id,
                                 frame.calibration_id, tuple(frame.arm_q))
-                            measurement = Measurement(sample, base_world_transform=base).validated()
+                            measurement = Measurement(sample, base_world_transform=(
+                                current_base if self._general_object else base)).validated()
                         calibration, last_seq = frame.calibration_id, frame.seq
                         return measurement
                     if cancelled():
@@ -528,6 +532,11 @@ class LiveScan:
                             if now > motion['deadline']:
                                 raise TimeoutError('scan settling deadline exceeded')
                             if feedback['sim_time']<motion['last_sim_time']:raise RuntimeError('scan Sim clock reset')
+                            if self._camera_collision is not None:
+                                from .scan_collision import refresh_camera_clearance
+                                if not refresh_camera_clearance(motion, self._camera_collision, base,
+                                                                feedback['q'], motion['goal']):
+                                    raise RuntimeError('camera path lost observed surface clearance')
                             dt=min(.1,feedback['sim_time']-motion['last_sim_time'])
                             q=motion['approach'].step(feedback['q'],dt)
                             motion['last_sim_time']=feedback['sim_time']

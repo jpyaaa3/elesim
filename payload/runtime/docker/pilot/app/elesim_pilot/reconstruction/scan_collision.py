@@ -182,3 +182,25 @@ class ScanCollision:
                 return {'accepted': False, 'reason': 'observed_surface_collision_on_path'}
             pending.extend(((a, mid, ca, cm), (mid, b, cm, cb)))
         return {**own, 'environment_scope': 'observed_surfaces_only', 'environment_checks': checks}
+
+
+def refresh_camera_clearance(motion, collision, measured_base, start, goal):
+    """Reuse a bounded clearance certificate, refreshing it at the measured pose."""
+    from elesim_pilot.arm_trajectory import arm_base_pose_delta, arm_base_clearance_reserve
+
+    if collision.tree is None:
+        return True
+    reserve = arm_base_clearance_reserve(reconstruction_only=True)
+    previous = motion.get('clearance_base')
+    if previous is not None and motion.get('clearance_tree') is collision.tree:
+        distance, angle = arm_base_pose_delta(previous, measured_base)
+        if distance <= reserve[0] and angle <= reserve[1]:
+            return True
+    # Keep the planner's world frame immutable while the control tick checks the tail.
+    checker = ScanCollision(collision.arm, measured_base, margin_m=collision.margin_m,
+                            reserve_tracking=collision.reserve_tracking)
+    checker.tree = collision.tree
+    if not checker.certify_segment(start, goal, base_drift=reserve)['accepted']:
+        return False
+    motion.update(clearance_base=np.array(measured_base, copy=True), clearance_tree=checker.tree)
+    return True

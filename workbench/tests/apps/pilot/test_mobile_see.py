@@ -1562,10 +1562,8 @@ def test_placement_checker_matches_literal_union_and_rejects_stale_map():
         check(np.zeros(3))
 
 
-@pytest.mark.parametrize('mm, degrees, accepted', [
-    (10., 1., True), (10.01, 0., False), (0., 1.001, False),
-])
-def test_reconstruction_only_base_budget(mm, degrees, accepted):
+@pytest.mark.parametrize('mm, degrees', [(10., 1.), (50., 0.), (0., 5.), (100., 15.)])
+def test_general_reconstruction_accepts_measured_base_drift(mm, degrees):
     from elesim_pilot.arm_trajectory import ArmBaseMoved
     p, _ = ports()
     p.clock = lambda: 1.
@@ -1575,11 +1573,7 @@ def test_reconstruction_only_base_budget(mm, degrees, accepted):
     angle = np.deg2rad(degrees)
     pose[:2, :2] = [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]
     pose[2, 3] = mm / 1000
-    if accepted:
-        motion._check_base(np.eye(4), pose)
-    else:
-        with pytest.raises(ArmBaseMoved, match='10.00 mm.*1.000 deg'):
-            motion._check_base(np.eye(4), pose)
+    motion._check_base(np.eye(4), pose)
     p.reconstruction_only = False
     with pytest.raises(ArmBaseMoved, match='2.00 mm.*0.250 deg'):
         motion._check_base(np.eye(4), pose)
@@ -1598,3 +1592,17 @@ def test_general_camera_route_reserves_base_motion_near_observed_surface():
     with SearchCollisionCache.scope(view):
         assert view.motion(snapshot['pose'], q, snapshot, cancelled=lambda: False) is None
         assert view.last_motion_rejection == 'observed_surface_collision'
+
+
+def test_camera_rechecks_geometry_after_drift_without_rejecting_free_motion():
+    from elesim_pilot.reconstruction.scan_collision import refresh_camera_clearance
+    p, snapshot = ports()
+    q = snapshot['joint']['q']
+    p.collision.add_observed([[.1, 0., .15]])
+    motion, base = {}, np.eye(4)
+    assert refresh_camera_clearance(motion, p.collision, base, q, q)
+    base[0, 3] = .04
+    assert refresh_camera_clearance(motion, p.collision, base, q, q)
+    base[0, 3] = .09
+    assert not refresh_camera_clearance(motion, p.collision, base, q, q)
+    np.testing.assert_array_equal(p.collision.base, np.eye(4))

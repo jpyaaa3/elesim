@@ -188,7 +188,7 @@ class ArmBaseMoved(RuntimeError):
     """A valid plan no longer starts in the measured arm-base frame."""
 
 
-def arm_base_tolerances(*, reconstruction_only=False):
+def arm_base_clearance_reserve(*, reconstruction_only=False):
     if reconstruction_only:
         return .010, np.deg2rad(1.)
     return _ARM_BASE_POSITION_TOLERANCE_M, _ARM_BASE_ANGLE_TOLERANCE_RAD
@@ -196,8 +196,11 @@ def arm_base_tolerances(*, reconstruction_only=False):
 
 def require_stable_arm_base(reference, current, *, reconstruction_only=False):
     """Reject meaningful base motion while tolerating measured pose jitter."""
-    position_limit, angle_limit = arm_base_tolerances(reconstruction_only=reconstruction_only)
     position_m, angle_rad = arm_base_pose_delta(reference, current)
+    if reconstruction_only:
+        # The camera uses measured world poses. Path clearance is checked separately.
+        return
+    position_limit, angle_limit = arm_base_clearance_reserve()
     if (position_m > position_limit + 1e-12
             or angle_rad > angle_limit + 1e-12):
         raise ArmBaseMoved(

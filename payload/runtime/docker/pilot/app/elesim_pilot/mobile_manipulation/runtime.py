@@ -538,9 +538,9 @@ class SimPorts:
     def _refine_floor_prepare(self,current,probes,model,seeds):
         from elesim_pilot.robot.arm.view_refinement import refine_view,frustum_clearances
         from elesim_pilot.arm_trajectory import (arm_base_pose_delta,require_stable_arm_base,
-            arm_base_tolerances)
+            arm_base_clearance_reserve)
         general = getattr(self, 'reconstruction_only', False)
-        position_limit, angle_limit = arm_base_tolerances(reconstruction_only=general)
+        position_limit, angle_limit = arm_base_clearance_reserve(reconstruction_only=general)
         intr=getattr(self,'mapping_intrinsics',None)
         if intr is None or not len(probes):return None
         half=self.grid.resolution*.5

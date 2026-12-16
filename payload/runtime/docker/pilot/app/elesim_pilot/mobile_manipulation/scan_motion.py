@@ -5,7 +5,7 @@ import uuid
 import numpy as np
 
 from elesim_protocol.payloads import MAX_LINEAR_VELOCITY_M_S
-from elesim_pilot.arm_trajectory import ArmBaseMoved, require_stable_arm_base, arm_base_pose_delta, arm_base_tolerances
+from elesim_pilot.arm_trajectory import ArmBaseMoved, require_stable_arm_base, arm_base_pose_delta, arm_base_clearance_reserve
 from elesim_pilot.reconstruction.contracts import Measurement
 from elesim_pilot.reconstruction.pipeline import ObservationPending
 from elesim_pilot.reconstruction.scan import AcquisitionLimit, ParkedOpticalMiss, ParkedReturnMiss, ViewParkingMiss
@@ -514,7 +514,7 @@ class ScanMotion:
         for q in points[1:]:
             snapshot = p.feedback.snapshot(p.route()[:2])
             self.planner.update_base(snapshot)
-            drift = (arm_base_tolerances(reconstruction_only=True)
+            drift = (arm_base_clearance_reserve(reconstruction_only=True)
                      if getattr(p, 'reconstruction_only', False) else None)
             certificate = p.collision.certify_segment(snapshot['joint']['q'], q, base_drift=drift)
             if not certificate['accepted']:
@@ -761,6 +761,11 @@ class ScanMotion:
                     if 'replan_reason' not in request:
                         try:
                             self._check_base(plan.start_arm_base, actual_base)
+                            if getattr(p, 'reconstruction_only', False):
+                                from elesim_pilot.reconstruction.scan_collision import refresh_camera_clearance
+                                if not refresh_camera_clearance(request, p.collision, actual_base,
+                                                                joint['q'], plan.base.arm_q):
+                                    raise ArmBaseMoved('camera path lost observed surface clearance')
                             if self.op.get('timed_id') and not base_done:
                                 raise ArmBaseMoved('body lost stationary hold during local camera motion')
                         except ArmBaseMoved as exc:

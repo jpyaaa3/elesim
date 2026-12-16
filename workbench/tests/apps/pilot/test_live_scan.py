@@ -561,3 +561,24 @@ def test_frozen_scene_handoff_does_not_overwrite_home_cancel_or_keepalive(rig):
     scan.tick()
     assert not scan.active and not scan.finalizing
     assert not rig.sent and not rig.released
+
+
+def test_general_scan_uses_new_measured_pose_after_drift(rig):
+    base = np.eye(4)
+    rig.service._ik_context_for_host = lambda host: {'base_world_T': base.copy()}
+    poses = []
+
+    class Engine:
+        def run(self, acquire, start, task, output, **kwargs):
+            for offset in (0., .05):
+                base[0, 3] = offset
+                frame = acquire(start, dict(accepted=True))
+                poses.append(frame.base_world_transform[0, 3])
+            return None, dict(accepted_views=2, stop_reason='view_budget')
+
+    rig.scan.engine_factory = lambda *_: Engine()
+    rig.scan.start(max_views=2, general_object=True)
+    rig.pump()
+    rig.scan.tick()
+    assert rig.scan.status()['phase'] == 'completed', rig.scan.status()
+    np.testing.assert_allclose(poses, [0., .05])
