@@ -51,12 +51,12 @@ def test_a_digit_string_is_accepted_where_an_int_is_wanted():
 
 def test_a_non_numeric_string_is_still_refused():
     """The digit-string allowance must not become "anything goes"."""
-    with pytest.raises(ConfigError):
+    with pytest.raises(ConfigError, match=r'max_steps.*expected an integer'):
         load_config(overrides=["macro_step.max_steps=abc"])
 
 
 def test_an_unknown_key_is_refused():
-    with pytest.raises(ConfigError):
+    with pytest.raises(ConfigError, match="unknown configuration keys.*no_such_field"):
         load_config(overrides=["macro_step.no_such_field=1"])
 
 

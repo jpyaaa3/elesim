@@ -148,12 +148,12 @@ def test_five_family_catalog_rejects_unused_knobs_and_separates_truth_inputs():
         with pytest.raises(ValueError, match="unused/unknown"):
             build(recipe.name, inputs, {"no_eye_video": True})
     for params in ({"duration": -1}, {"repeat": 1.5}, {"cameras": "false"}, {"command": [float("nan"), 0, 0]}):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=next(iter(params))):
             build("sim-step", {"config": "a", "data": "b"}, params)
     with pytest.raises(ValueError, match="poses must be 4..128"):
         build("visual-tilt", {"config": "a", "data": "b"}, {"poses": 2})
     for params in ({"max_views": 1}, {"candidates": 99}):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=next(iter(params))):
             build("multiview-scan", {"data": "b"}, params)
 
 
@@ -175,6 +175,7 @@ def test_legacy_index_does_not_claim_acceptance_or_remove_copied_source(tmp_path
         (folder / "run.py").write_text("same old script\n")
     result = index(tmp_path)
     assert result["code_files"] == 2 and result["distinct_code_contents"] == 1
+    assert len(result["runs"]) == 2
     assert all(row["classification"] == "legacy-unverified" for row in result["runs"])
     assert (tmp_path / "first/run.py").read_text() == "same old script\n"
 

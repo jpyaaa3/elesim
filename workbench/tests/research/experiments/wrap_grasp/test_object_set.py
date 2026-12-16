@@ -86,8 +86,8 @@ def test_parking_moves_every_unused_size_away():
     s.assignment[:] = torch.tensor([0, 1, 2, 0])
     s.park_unassigned(None)
     # env 0 uses entity 0, so entities 1 and 2 are parked there.
-    assert s.entities[1].pos[0].tolist() == pytest.approx(s.park_pose(1))
-    assert s.entities[2].pos[0].tolist() == pytest.approx(s.park_pose(2))
+    assert s.entities[1].pos[0].tolist() == pytest.approx((6.6, 6., 1.))
+    assert s.entities[2].pos[0].tolist() == pytest.approx((7.2, 6., 1.))
     # ...and entity 0 is left where it was for that env.
     assert s.entities[0].pos[0, 0].item() == 0.0
 
@@ -117,13 +117,13 @@ def test_radius_of_follows_the_assignment():
 def test_links_cover_every_entity():
     """The contact classifier has to recognise any of them as the object."""
     s = _set()
-    assert len(s.links) == len(s.entities)
+    assert sorted(s.links) == ["link0.0", "link1.0", "link2.0"]
 
 
 def test_bind_is_required_before_use():
     ents = [_FakeEntity(2, 0.0)]
     s = ObjectSet(ents, (0.05,), park_xy=(6.0, 6.0), park_step_m=0.6)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="ObjectSet.bind"):
         _ = s.assignment
 
 
@@ -133,7 +133,6 @@ def test_the_shipped_radii_are_evenly_spaced():
     basin happened to be: over 256 envs, 35 mm drew 16 and 87 mm drew 58 -- the
     hardest size getting the fewest episodes.
     """
-    import elesim_sim.rl  # noqa: F401
     from workbench.research.experiments.wrap_grasp.configs.loader import load_config
 
     choices = sorted(load_config().object.radius_choices_m)
@@ -148,7 +147,6 @@ def test_the_shipped_radii_span_what_the_arm_can_hold():
     so every episode got 50 mm: a morph's geometry is fixed at build time, and
     `_reset_idx` snaps a sampled radius to the nearest one that exists.
     """
-    import elesim_sim.rl  # noqa: F401
     from workbench.research.experiments.wrap_grasp.configs.loader import load_config
 
     cfg = load_config(overrides=["curriculum.stage=3"]).resolved_for_curriculum()
@@ -164,7 +162,6 @@ def test_the_shipped_radii_span_what_the_arm_can_hold():
 
 def test_stage_2_still_pins_the_radius():
     """Sizes are stage 3's business; stage 2 randomises the pose only."""
-    import elesim_sim.rl  # noqa: F401
     from workbench.research.experiments.wrap_grasp.configs.loader import load_config
 
     cfg = load_config(overrides=["curriculum.stage=2"]).resolved_for_curriculum()
@@ -180,8 +177,6 @@ def test_a_pinned_radius_survives_the_uniform_draw():
     the same mixture and came back at about 71% each -- and a clip row labelled
     45 mm showed three visibly different cylinders.
     """
-    import elesim_sim.rl  # noqa: F401
-    import torch
     from workbench.research.experiments.wrap_grasp.envs.wrap_env import choose_object_entity
 
     built = torch.tensor([0.050, 0.045, 0.056, 0.067, 0.078, 0.089, 0.100])
@@ -195,8 +190,6 @@ def test_a_pinned_radius_survives_the_uniform_draw():
 
 
 def test_an_unpinned_size_is_drawn_over_the_built_sizes_in_range():
-    import elesim_sim.rl  # noqa: F401
-    import torch
     from workbench.research.experiments.wrap_grasp.envs.wrap_env import choose_object_entity
 
     built = torch.tensor([0.050, 0.045, 0.056, 0.067, 0.078, 0.089, 0.100])
@@ -213,8 +206,6 @@ def test_an_unpinned_size_is_drawn_over_the_built_sizes_in_range():
 
 
 def test_a_range_narrower_than_the_built_sizes_selects_only_those_inside():
-    import elesim_sim.rl  # noqa: F401
-    import torch
     from workbench.research.experiments.wrap_grasp.envs.wrap_env import choose_object_entity
 
     built = torch.tensor([0.045, 0.067, 0.100])
@@ -227,8 +218,6 @@ def test_a_range_narrower_than_the_built_sizes_selects_only_those_inside():
 
 
 def test_a_range_no_entity_satisfies_falls_back_to_the_nearest():
-    import elesim_sim.rl  # noqa: F401
-    import torch
     from workbench.research.experiments.wrap_grasp.envs.wrap_env import choose_object_entity
 
     built = torch.tensor([0.045, 0.067, 0.100])

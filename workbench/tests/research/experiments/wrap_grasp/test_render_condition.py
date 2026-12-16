@@ -12,6 +12,7 @@ These tests pin the pinning.
 from __future__ import annotations
 
 import elesim_sim.rl  # noqa: F401  # numpy-before-torch ordering
+import pytest
 import torch
 
 from workbench.research.experiments.wrap_grasp.eval import _record_episode
@@ -43,6 +44,7 @@ class _FakeEnv:
         self._eval_override = {"stale": 1.0}
         self.support_moves: list[tuple[float, float]] = []
         self.overrides_at_reset: list[object] = []
+        self.support_at_reset = []
         self._substeps = substeps
         self._done_after = done_after
         self._steps = 0
@@ -53,6 +55,7 @@ class _FakeEnv:
     def reset(self):
         # What the object is built from is decided here, so this is the moment
         # the override has to already be in place.
+        self.support_at_reset.append(self.support_moves.copy())
         self.overrides_at_reset.append(
             None if self._eval_override is None else dict(self._eval_override)
         )
@@ -74,39 +77,12 @@ def _policy(obs):
 CONDITION = {"dx_m": 0.02, "dy_m": -0.03, "yaw_rad": 0.1, "radius_m": 0.100}
 
 
-def test_the_condition_is_pinned_before_the_reset_that_builds_the_object():
+def test_recording_replaces_stale_condition_and_moves_support_before_reset():
     env = _FakeEnv()
-    _record_episode(
-        env, _policy, macro_steps=4, every=1, episodes=1, condition=CONDITION
-    )
-    assert env.overrides_at_reset == [dict(CONDITION)]
-
-
-def test_the_pin_carries_every_key_the_reset_reads():
-    env = _FakeEnv()
-    _record_episode(
-        env, _policy, macro_steps=4, every=1, episodes=1, condition=CONDITION
-    )
-    # `_reset_object` indexes radius_m and yaw_rad rather than .get()-ing them,
-    # so a partial condition would raise there instead of here.
-    assert set(env.overrides_at_reset[0]) == {"dx_m", "dy_m", "yaw_rad", "radius_m"}
-
-
-def test_the_support_follows_the_offset_object():
-    env = _FakeEnv()
-    _record_episode(
-        env, _policy, macro_steps=4, every=1, episodes=1, condition=CONDITION
-    )
-    assert env.support_moves == [(0.02, -0.03)]
-
-
-def test_the_pin_replaces_a_stale_one_rather_than_being_merged_into_it():
-    env = _FakeEnv()
-    env._eval_override = {"radius_m": 0.045, "dx_m": 0.9, "dy_m": 0.9, "yaw_rad": 0.0}
-    _record_episode(
-        env, _policy, macro_steps=4, every=1, episodes=1, condition=CONDITION
-    )
-    assert env.overrides_at_reset[0]["radius_m"] == 0.100
+    env._eval_override = {"stale": 1., "radius_m": .045, "dx_m": .9, "dy_m": .9, "yaw_rad": 0.}
+    _record_episode(env, _policy, macro_steps=4, every=1, episodes=1, condition=dict(CONDITION))
+    assert env.overrides_at_reset == [CONDITION]
+    assert env.support_at_reset == [[(.02, -.03)]]
 
 
 def test_no_condition_leaves_the_object_randomised():
@@ -145,3 +121,15 @@ def test_the_previous_substep_monitor_is_restored():
         env, _policy, macro_steps=4, every=1, episodes=1, condition=CONDITION
     )
     assert env.substep_monitor is sentinel
+
+
+def test_recording_restores_monitor_even_if_policy_fails():
+    env = _FakeEnv()
+    previous = env.substep_monitor = object()
+
+    def fail(_):
+        raise RuntimeError("policy failure")
+
+    with pytest.raises(RuntimeError, match="policy failure"):
+        _record_episode(env, fail, macro_steps=4, every=1, episodes=1)
+    assert env.substep_monitor is previous

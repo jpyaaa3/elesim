@@ -45,7 +45,7 @@ class _Runner:
         self.saved.append(Path(path).name)
 
 
-def _run(readings, *, t_lo=0.0, tmp_path=Path("/tmp")):
+def _run(readings, *, t_lo=0.0, tmp_path):
     runner, env = _Runner(), _Env(readings, t_lo)
     _install_best_checkpoint(runner, env, tmp_path)
     for _ in range(len(readings)):

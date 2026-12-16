@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -131,29 +132,34 @@ def run_case(case: MutationCase, *, python: str = sys.executable) -> None:
             mutant_source,
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "*.egg-info"),
         )
-        apply_mutation(mutant_source / case.source_file, case.original, case.mutant)
         python_path = [str(mutant_source)]
         python_path.extend(str((ROOT / path).resolve()) for path in case.python_paths)
         env = os.environ.copy()
         env["PYTHONPATH"] = os.pathsep.join(python_path)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        completed = subprocess.run(
-            (python, "-m", "pytest", *case.tests, "-q"),
-            cwd=ROOT,
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-    if completed.returncode == 0:
-        raise MutationError(f"mutation survived: {case.name}")
-    if completed.returncode != 1:
-        raise MutationError(
-            f"mutation did not produce an assertion failure: {case.name}\n"
-            f"{completed.stdout.rstrip()}"
-        )
+        def run(phase: str):
+            report = Path(td) / f"{phase}.xml"
+            cmd = (python, "-m", "pytest", *case.tests, "-q", f"--junitxml={report}")
+            result = subprocess.run(
+                cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, timeout=120, check=False,
+            )
+            if result.returncode not in (0, 1) or not report.is_file():
+                raise MutationError(f"{case.name} {phase} pytest error ({result.returncode})\n{result.stdout}")
+            return result, ET.parse(report)
+
+        # A broken baseline or fixture error cannot demonstrate detection.
+        baseline, _ = run("baseline")
+        if baseline.returncode:
+            raise MutationError(f"{case.name} baseline failed before mutation\n{baseline.stdout}")
+        apply_mutation(mutant_source / case.source_file, case.original, case.mutant)
+        completed, report = run("mutant")
+        if completed.returncode == 0:
+            raise MutationError(f"mutation survived: {case.name} in {case.tests}")
+        failures = report.findall(".//testcase[failure]")
+        if report.find(".//error") is not None or not failures:
+            raise MutationError(f"{case.name} mutant test error\n{completed.stdout}")
+        print("detected by:", ", ".join(test.attrib["name"] for test in failures))
 
 
 def main() -> int:

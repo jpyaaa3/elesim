@@ -136,6 +136,15 @@ def test_an_object_the_arm_has_let_go_of_is_not_being_held():
     assert int(lift.phase[0]) == int(LiftPhase.FAILED)
 
 
+def test_one_lost_contact_during_hold_cannot_be_undone():
+    lift = _armed(_cfg())
+    _run(lift, 6, _obs())
+    lift.advance(_obs(contacts=0))
+    assert int(lift.phase[0]) == int(LiftPhase.HOLDING)
+    _run(lift, 2, _obs())
+    assert int(lift.phase[0]) == int(LiftPhase.FAILED)
+
+
 def test_a_clean_lift_passes():
     lift = _armed(_cfg())
     _run(lift, 4 + 2 + 3, _obs())

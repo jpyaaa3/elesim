@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import shutil
+import tempfile
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -14,7 +14,10 @@ from pathlib import Path
 from typing import Sequence
 
 
-ROOT = Path(__file__).resolve().parents[3]
+if __package__:
+    from .check import CHECKS, ROOT
+else:
+    from check import CHECKS, ROOT
 
 
 @dataclass(frozen=True)
@@ -23,24 +26,9 @@ class CoverageProfile:
     python_paths: tuple[str, ...]
 
 
-PROFILES: dict[str, CoverageProfile] = {
-    "protocol": CoverageProfile("workbench/tests/protocol", ("payload/runtime/common/protocol",)),
-    "robot": CoverageProfile(
-        "workbench/tests/apps/robot",
-        ("payload/runtime/common/protocol", "payload/runtime/native/robot/app"),
-    ),
-    "pilot": CoverageProfile(
-        "workbench/tests/apps/pilot",
-        ("payload/runtime/common/protocol", "payload/runtime/docker/pilot/app"),
-    ),
-    "sim": CoverageProfile(
-        "workbench/tests/apps/sim",
-        ("payload/runtime/common/protocol", "payload/runtime/docker/sim/app"),
-    ),
-    "ui": CoverageProfile(
-        "workbench/tests/apps/ui",
-        ("payload/runtime/common/protocol", "payload/runtime/docker/ui/app"),
-    ),
+PROFILES = {
+    check.name: CoverageProfile(check.paths[0], check.python_paths)
+    for check in CHECKS if check.name in {"protocol", "robot", "pilot", "sim", "ui"}
 }
 SUMMARY_LINE = re.compile(r"^\s*(\d+)\s+(\d+)%\s+(elesim_[A-Za-z0-9_.]+)\s+")
 
@@ -84,8 +72,12 @@ def run_profile(
 ) -> tuple[tuple[str, int, int], ...]:
     profile = PROFILES[role]
     output_dir = output_root / role
-    shutil.rmtree(output_dir, ignore_errors=True)
-    output_dir.mkdir(parents=True)
+    output_root.mkdir(parents=True, exist_ok=True)
+    try:
+        output_dir.mkdir()
+    except FileExistsError:
+        output_dir = Path(tempfile.mkdtemp(prefix=role + "-", dir=output_root))
+    print(f"Coverage output for {role}: {output_dir}")
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join(
         str((ROOT / path).resolve()) for path in profile.python_paths

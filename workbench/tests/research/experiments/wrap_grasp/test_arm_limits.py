@@ -168,13 +168,7 @@ def test_disabling_the_cap_restores_the_old_reach(cfg):
 
     limits = dataclasses.replace(cfg.arm.limits, curl_limit_per_node_rad=None)
     arm = dataclasses.replace(cfg.arm, limits=limits)
-    rate = cfg.macro_step.rate_limit
-    m = ArmWaypointMapper(
-        arm,
-        n_envs=1,
-        device=torch.device("cpu"),
-        rate_limit=(rate.linear_m, rate.roll_rad, rate.theta_rad, rate.theta_rad),
-    )
+    m = _mapper(dataclasses.replace(cfg, arm=arm))
     m.reset(home=torch.tensor([0.0, 0.0, 0.0, 0.0]))
     lim = float(cfg.arm.limits.bend_per_node_rad)
     for _ in range(20):
@@ -189,8 +183,20 @@ def test_reset_projects_the_near_goal_start_pose(cfg):
     It is written straight into the waypoint rather than driven to, so nothing
     else would hold it inside the envelope.
     """
+    from types import SimpleNamespace
+    from workbench.research.experiments.wrap_grasp.envs.wrap_env import WrapGraspEnv
+
     m = _mapper(cfg)
     near = torch.tensor(list(cfg.start_pose.near_waypoint))
     m.reset(home=near)
     cap = float(cfg.arm.limits.curl_limit_per_node_rad)
     assert abs(_curl(cfg, m)) <= cap + 1e-4
+    # Force a cap violation even if the shipped near pose is already feasible.
+    limit = float(cfg.arm.limits.bend_per_node_rad)
+    env = SimpleNamespace(
+        device="cpu", mapper=m, _generator=torch.Generator().manual_seed(7),
+        _start_t_lo=1., _start_t_hi=1., _home_waypoint=near,
+        _start_path=torch.tensor([[0., 0., limit, limit]]),
+    )
+    WrapGraspEnv._apply_start_pose(env, None, 1)
+    assert _curl(cfg, m) == pytest.approx(cap, abs=1e-4)

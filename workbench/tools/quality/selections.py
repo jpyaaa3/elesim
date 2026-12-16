@@ -50,6 +50,7 @@ WORKFLOWS = (
         _existing(
             (
                 "workbench/tests/apps/pilot/scenarios/pick/test_00_config.py",
+                "workbench/tests/apps/pilot/scenarios/pick/test_01_ownership.py",
             )
         ),
         "움직이기 전 사전 점검입니다. 실제 적용 설정, 컨트롤러 소유권, lease 아래에서 허용되는 명령 source를 확인합니다.",
@@ -109,6 +110,7 @@ WORKFLOWS = (
             (
                 "workbench/tests/apps/pilot/scenarios/pick/test_60_convergence.py",
                 "workbench/tests/apps/pilot/scenarios/pick/test_70_e2e.py",
+                "workbench/tests/apps/pilot/scenarios/pick/test_75_mobile_pipeline.py",
                 "workbench/tests/apps/pilot/scenarios/pick/test_80_timing.py",
             )
         ),

@@ -92,10 +92,12 @@ def test_the_lift_takes_the_measured_time_for_ninety_degrees(tmp_path):
     iface = Interface.from_manifest(_manifest(tmp_path))
     lift = LiftScript(iface)
     lift.start(-math.pi / 2)
-    steps = 0
-    while lift.phase == "rolling":
+    for steps in range(1, 201):
         lift.advance()
-        steps += 1
+        if lift.phase != "rolling":
+            break
+    else:
+        pytest.fail(f"lift still rolling after 2 s at {lift.roll_command} rad")
     assert steps * 0.01 == pytest.approx(1.05, abs=0.02)
 
 
@@ -165,15 +167,7 @@ def test_progress_can_be_supplied_instead_of_counted(tmp_path):
     with the rest of the vector; computing it from a local step count made an
     equivalence check drift while the actions themselves matched exactly.
     """
-    import torch
-    from workbench.research.experiments.wrap_grasp.deploy import DeployedPolicy
-
-    class _Stub(DeployedPolicy):
-        def __init__(self, iface):          # no weights, no mapper
-            self.iface = iface
-            self.step_index = 3
-
-    stub = _Stub(Interface.from_manifest(_manifest(tmp_path)))
+    stub = _stub(Interface.from_manifest(_manifest(tmp_path)), step_index=3)
     counted = stub.observation(
         joint_estimate=[0] * 4, object_geometry=[0] * 7, load_proxy=[0] * 4,
     )
@@ -186,14 +180,7 @@ def test_progress_can_be_supplied_instead_of_counted(tmp_path):
 
 
 def test_a_wrong_observation_width_is_refused(tmp_path):
-    from workbench.research.experiments.wrap_grasp.deploy import DeployedPolicy
-
-    class _Stub(DeployedPolicy):
-        def __init__(self, iface):
-            self.iface = iface
-            self.step_index = 0
-
-    stub = _Stub(Interface.from_manifest(_manifest(tmp_path)))
+    stub = _stub(Interface.from_manifest(_manifest(tmp_path)))
     with pytest.raises(ValueError, match="16"):
         stub.observation(joint_estimate=[0] * 4, object_geometry=[0] * 6,
                          load_proxy=[0] * 4)
@@ -238,7 +225,6 @@ def test_the_arm_config_comes_out_of_the_manifest(tmp_path):
 # ---------------------------------------------------------------------------
 
 def _load_free_manifest(tmp_path: Path) -> Path:
-    from workbench.research.experiments.wrap_grasp.deploy import Interface  # noqa: F401
     p = _manifest(tmp_path)
     m = json.loads(p.read_text(encoding="utf-8"))
     m["observation"] = {"dim": 12, "channels": _channels(load=False)}
@@ -294,11 +280,10 @@ def test_handing_load_to_a_load_free_policy_is_refused(tmp_path):
 
 
 def test_an_omitted_load_proxy_defaults_to_zero_when_the_policy_reads_load(tmp_path):
-    from workbench.research.experiments.wrap_grasp.deploy import DeployedPolicy
     stub = _stub(Interface.from_manifest(_manifest(tmp_path)))
     obs = stub.observation(joint_estimate=[0] * 4, object_geometry=[0] * 7)
     assert obs.shape == (1, 16)
-    assert [float(v) for v in obs[0, 11:15]] == list(DeployedPolicy.ZERO_LOAD)
+    assert [float(v) for v in obs[0, 11:15]] == [0.0] * 4
 
 
 def test_the_width_error_names_the_channels_it_wanted(tmp_path):

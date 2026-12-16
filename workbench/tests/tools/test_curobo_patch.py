@@ -20,14 +20,14 @@ def test_patch_is_exact_and_idempotent(tmp_path):
     assert path.read_bytes() == after
 
 
-@pytest.mark.parametrize("source,expected,target", [
-    (b"unknown source", b"expected source", b"expected target"),
-    (b"old", b"old", b"wrong target digest"),
-    (b"old old", b"old old", b"new old"),
+@pytest.mark.parametrize("source,expected,target,reason", [
+    (b"unknown source", b"expected source", b"expected target", "unexpected cuRobo generator source"),
+    (b"old", b"old", b"wrong target digest", "patch digest mismatch"),
+    (b"old old", b"old old", b"new old", "patch location is not unique"),
 ])
-def test_patch_refuses_unknown_or_ambiguous_source_without_writing(tmp_path, source, expected, target):
+def test_patch_refuses_unknown_or_ambiguous_source_without_writing(tmp_path, source, expected, target, reason):
     path = tmp_path / "source"
     path.write_bytes(source)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match=reason):
         _patch_file(path, digest(expected), digest(target), [(b"old", b"new")])
     assert path.read_bytes() == source

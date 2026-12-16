@@ -31,7 +31,10 @@ def test_failed_parallel_stage_cleans_only_its_own_process_group(tmp_path, failu
     try:
         result = run(plan, tmp_path / "run", executor)
         assert not result["complete"] and not result["accepted"]
-        assert result["error"].startswith("TimeoutError" if failure == "timeout" else "RuntimeError")
+        expected = ("TimeoutError: stage timed out: producer" if failure == "timeout"
+                    else "RuntimeError: stage failed: reject (exit 4)")
+        assert expected in result["error"]
+        assert len(executor.processes) == 2
         assert all(process.poll() is not None for process in executor.processes)
         assert unrelated.poll() is None
     finally:
@@ -48,12 +51,12 @@ def test_cleanup_reaches_camera_child_after_worker_parent_has_exited(tmp_path):
     parent = f"import subprocess,sys;subprocess.Popen([sys.executable,'-c',{child!r}])"
     executor = LocalExecutor()
     process = executor.launch([sys.executable, "-c", parent], os.environ.copy(), tmp_path / "worker.log")
-    process.wait(timeout=5)
-    deadline = time.monotonic()+5
-    while not ready.exists() and time.monotonic() < deadline:
-        time.sleep(.01)
-    assert ready.exists()
     try:
+        assert process.wait(timeout=5) == 0
+        deadline = time.monotonic()+5
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(.01)
+        assert ready.exists(), (tmp_path / "worker.log").read_text()
         executor.cleanup()
         deadline = time.monotonic()+2
         while not marker.exists() and time.monotonic() < deadline:
@@ -182,10 +185,20 @@ def test_real_compose_merge_drops_inherited_credentials_network_and_gpu_set(tmp_
         if stage.name == "scan":
             assert not any("truth" in m["target"] or "arm_scan_scene.py" in m["target"] for m in mounts)
         assert "CUDA_VISIBLE_DEVICES" not in env
-        override = command[max(i for i, value in enumerate(command) if value == '-f') + 1]
-        settings = next(line for line in Path(override).read_text().splitlines()
-                        if line.strip().startswith('environment:'))
-        runtime_env = json.loads(settings.split('!override ', 1)[1])
+        # Check the merged service. An override can look correct while
+        # inherited environment keys are still present in the effective config.
+        config = subprocess.run(
+            [*command[:command.index("run")], "config", "--format", "json"],
+            env=env, text=True, capture_output=True, check=True, timeout=30,
+        )
+        service = command[command.index("--entrypoint") + 2]
+        resolved = json.loads(config.stdout)["services"][service]
+        runtime_env = resolved["environment"]
+        assert "SECRET" not in runtime_env and "CUDA_VISIBLE_DEVICES" not in runtime_env
+        assert resolved["network_mode"] == "none" and not resolved.get("ports")
+        assert not resolved.get("depends_on")
+        devices = resolved["deploy"]["resources"]["reservations"].get("devices", [])
+        assert [d["device_ids"] for d in devices] == ([["GPU-selected"]] if stage.gpu else [])
         assert runtime_env['PYTHONPATH'] == '/bench/source:/image/runtime-deps'
         assert 'PRIVATE' not in runtime_env
         if stage.role == 'sim' and 'data' in stage.inputs:

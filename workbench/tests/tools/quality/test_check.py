@@ -70,9 +70,16 @@ class QualityMatrixTests(unittest.TestCase):
             select_checks(group="required", names=("missing",))
 
     def test_research_gates_declare_their_sim_dependency(self) -> None:
-        for check in CHECKS:
-            if check.name in ("analysis-tools", "experiment-tools"):
-                self.assertIn("payload/runtime/docker/sim/app", check.python_paths)
+        from workbench.tools.quality.check import checks_by_name
+        for name in ("analysis-tools", "experiment-tools"):
+            self.assertIn("payload/runtime/docker/sim/app", checks_by_name()[name].python_paths)
+
+    def test_every_pytest_file_has_a_matrix_owner(self):
+        from workbench.tools.quality.check import ROOT
+        roots = [ROOT / path for c in CHECKS if c.module == "pytest" for path in c.paths]
+        missing = [str(p.relative_to(ROOT)) for p in (ROOT / "workbench/tests").rglob("test_*.py")
+                   if not any(p.is_relative_to(root) for root in roots)]
+        self.assertEqual(sorted(missing), [], "unassigned pytest files in quality matrix")
 
     def test_outer_python_path_cannot_grant_a_sibling_role(self) -> None:
         from workbench.tools.quality.check import ROOT
@@ -88,3 +95,15 @@ class QualityMatrixTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+def test_listing_a_workflow_reports_its_actual_files_without_running(monkeypatch, capsys):
+    from workbench.tools.quality import check
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("--list must not launch tests")
+
+    monkeypatch.setattr(check, "run_checks", unexpected)
+    assert check.main(["--selection", "workflow-1", "--list"]) == 0
+    output = capsys.readouterr().out
+    assert "test_00_config.py" in output and "test_01_ownership.py" in output
+    assert "test_10_look.py" not in output

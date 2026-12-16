@@ -148,7 +148,7 @@ CHECKS: tuple[Check, ...] = (
     ),
     Check(
         "quality-tools",
-        ("workbench/tests/tools/quality",),
+        ("workbench/tests/tools/quality", "workbench/tests/tools/test_curobo_patch.py"),
         (PROTOCOL_SRC,),
         group="extended",
         description="Repository quality-gate behavior and readability budgets",
@@ -249,7 +249,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--check", action="append", default=[], help="run one named check; repeatable")
     parser.add_argument("--selection", help="GUI/workflow catalog selection; mutually exclusive with --check")
-    parser.add_argument("--list", action="store_true", help="list checks without running them")
+    parser.add_argument("--list", action="store_true", help="list checks and selected paths without running them")
     parser.add_argument("--fail-fast", action="store_true")
     return parser
 
@@ -269,6 +269,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.list:
         for check in selected:
             print(f"{check.name:18} {check.group:8} {check.description}")
+            if args.selection or args.check:
+                for path in check.paths:
+                    print(f"  {path}")
         return 0
     return run_checks(selected, fail_fast=bool(args.fail_fast))
 

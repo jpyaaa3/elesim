@@ -143,35 +143,18 @@ def test_home_stays_in_the_range_at_the_bottom():
     assert c.t[0] == 0.0
 
 
-def test_restoring_a_collapsed_window_reopens_it():
-    """Checkpoints from before the width was kept record (0, 0) at the bottom.
-
-    Restored literally that starts every episode at exactly Home, and a policy
-    between the two gates never moves, so it could never recover.
-    """
+@pytest.mark.parametrize("saved,expected", [
+    ((0., 0.), (0., .15)),  # Reopen pre-window checkpoints at Home.
+    ((.35, .5), (.35, .5)),
+])
+def test_restore_preserves_window_width_and_discards_old_outcomes(saved, expected):
     from workbench.research.experiments.wrap_grasp.envs.wrap_env import WrapGraspEnv
 
-    class _Env:
-        cfg = _cfg()
-        _start_t_lo = _start_t_hi = 0.0
-        _start_window_n = _start_window_ok = _start_steps_since_move = 0
-
-    env = _Env()
-    WrapGraspEnv.start_pose_range.fset(env, (0.0, 0.0))
-    assert (env._start_t_lo, round(env._start_t_hi, 3)) == (0.0, 0.15)
-
-
-def test_restoring_a_mid_curriculum_position_keeps_it():
-    from workbench.research.experiments.wrap_grasp.envs.wrap_env import WrapGraspEnv
-
-    class _Env:
-        cfg = _cfg()
-        _start_t_lo = _start_t_hi = 0.0
-        _start_window_n = _start_window_ok = _start_steps_since_move = 0
-
-    env = _Env()
-    WrapGraspEnv.start_pose_range.fset(env, (0.35, 0.5))
-    assert (round(env._start_t_lo, 3), round(env._start_t_hi, 3)) == (0.35, 0.5)
+    env = _Curriculum(_cfg())
+    env.feed(episodes=99, successes=99)
+    WrapGraspEnv.start_pose_range.fset(env, saved)
+    assert env.t == expected
+    assert (env._start_window_n, env._start_window_ok) == (0, 0)
 
 
 def test_a_thin_reading_accumulates_instead_of_being_thrown_away():

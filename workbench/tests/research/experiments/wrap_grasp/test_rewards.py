@@ -43,11 +43,21 @@ def device():
 
 
 def _book(cfg, device, n_envs=1):
-    return RewardBook(
+    book = RewardBook(
         cfg.reward,
         n_envs=n_envs,
         device=device,
         wrap_threshold_rad=cfg.success.coverage_target_rad,
+    )
+    book.reset(None, phi0=torch.zeros(n_envs), dist0=torch.zeros(n_envs), enclosure0=torch.zeros(n_envs))
+    return book
+
+
+def _meter(cfg, device):
+    return CoverageMeter(
+        n_bins=cfg.reward.coverage.n_bins,
+        radial_band_m=cfg.reward.coverage.radial_band_m,
+        device=device,
     )
 
 
@@ -102,8 +112,6 @@ def test_object_disturbance_has_a_deadband():
 
 def test_step_cost_is_the_only_term_on_an_idle_step(cfg, device):
     book = _book(cfg, device)
-    book.reset(None, phi0=torch.zeros(1), dist0=torch.zeros(1),
-           enclosure0=torch.zeros(1))
     out = book.step(_inputs())
     assert out.total.item() == pytest.approx(cfg.reward.weights.step_cost)
     assert not bool(out.terminate.item())
@@ -111,8 +119,6 @@ def test_step_cost_is_the_only_term_on_an_idle_step(cfg, device):
 
 def test_non_target_collision_penalises_and_terminates(cfg, device):
     book = _book(cfg, device)
-    book.reset(None, phi0=torch.zeros(1), dist0=torch.zeros(1),
-           enclosure0=torch.zeros(1))
     out = book.step(
         _inputs(
             non_target_collision=torch.ones(1, dtype=torch.bool),
@@ -133,8 +139,6 @@ def test_a_charged_collision_can_be_configured_not_to_terminate(cfg, device):
     the reward book only sees the two flags.
     """
     book = _book(cfg, device)
-    book.reset(None, phi0=torch.zeros(1), dist0=torch.zeros(1),
-           enclosure0=torch.zeros(1))
     out = book.step(_inputs(non_target_collision=torch.ones(1, dtype=torch.bool)))
     assert out.terms["non_target_collision"].item() == pytest.approx(
         cfg.reward.weights.non_target_collision
@@ -144,8 +148,6 @@ def test_a_charged_collision_can_be_configured_not_to_terminate(cfg, device):
 
 def test_topple_terminates_and_costs_more_than_disturbance(cfg, device):
     book = _book(cfg, device)
-    book.reset(None, phi0=torch.zeros(1), dist0=torch.zeros(1),
-           enclosure0=torch.zeros(1))
     beyond = cfg.reward.disturbance.max_displacement_m + 0.01
     out = book.step(_inputs(object_displacement=torch.tensor([beyond])))
     assert bool(out.termination_reason["topple"].item())
@@ -159,8 +161,6 @@ def test_topple_terminates_and_costs_more_than_disturbance(cfg, device):
 
 def test_success_pays_the_bonus_and_terminates(cfg, device):
     book = _book(cfg, device)
-    book.reset(None, phi0=torch.zeros(1), dist0=torch.zeros(1),
-           enclosure0=torch.zeros(1))
     out = book.step(_inputs(success=torch.ones(1, dtype=torch.bool)))
     assert out.terms["success"].item() == pytest.approx(cfg.reward.weights.success)
     assert bool(out.termination_reason["success"].item())
@@ -169,8 +169,6 @@ def test_success_pays_the_bonus_and_terminates(cfg, device):
 def test_disturbance_stops_being_charged_once_wrapped(cfg, device):
     """Moving a wrapped object is the goal, not a fault."""
     book = _book(cfg, device)
-    book.reset(None, phi0=torch.zeros(1), dist0=torch.zeros(1),
-           enclosure0=torch.zeros(1))
     wrapped = torch.tensor([cfg.success.coverage_target_rad])
     book.step(_inputs(phi=wrapped))
     out = book.step(_inputs(phi=wrapped, object_displacement=torch.tensor([0.03])))
@@ -187,8 +185,6 @@ def test_a_running_success_test_is_not_charged_for_moving_the_object(cfg, device
     the wrap threshold has been reached, since the lift arms below it.
     """
     book = _book(cfg, device)
-    book.reset(None, phi0=torch.zeros(1), dist0=torch.zeros(1),
-               enclosure0=torch.zeros(1))
     laid_down = dict(
         object_displacement=torch.tensor([0.40]),
         object_tilt=torch.tensor([math.pi / 2]),
@@ -208,8 +204,6 @@ def test_a_running_success_test_is_not_charged_for_moving_the_object(cfg, device
 
 def test_episode_sums_accumulate_every_term(cfg, device):
     book = _book(cfg, device)
-    book.reset(None, phi0=torch.zeros(1), dist0=torch.zeros(1),
-           enclosure0=torch.zeros(1))
     for _ in range(3):
         book.step(_inputs())
     sums = book.episode_sums()
@@ -223,11 +217,7 @@ def test_episode_sums_accumulate_every_term(cfg, device):
 def test_half_wrapped_arm_scores_a_half_turn_of_coverage(cfg, device):
     """Twelve links on a semicircle at the surface -> phi = 180 deg, +1.0 reward."""
     radius = cfg.object.radius_m
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     angles = torch.linspace(0.0, math.pi, 12)
     links = torch.stack(
         (radius * torch.cos(angles), radius * torch.sin(angles), torch.zeros(12)),
@@ -246,8 +236,6 @@ def test_half_wrapped_arm_scores_a_half_turn_of_coverage(cfg, device):
     assert 175.0 <= phi_deg <= 180.0 + _FLOAT_TOL_DEG
 
     book = _book(cfg, device)
-    book.reset(None, phi0=torch.zeros(1), dist0=torch.zeros(1),
-           enclosure0=torch.zeros(1))
     out = book.step(_inputs(phi=res.phi_rad, object_touch=torch.ones(1, dtype=torch.bool)))
     expected = cfg.reward.weights.coverage_progress * (float(res.phi_rad[0]) / _TWO_PI)
     assert out.terms["coverage_progress"].item() == pytest.approx(expected)
@@ -257,11 +245,7 @@ def test_half_wrapped_arm_scores_a_half_turn_of_coverage(cfg, device):
 def test_coverage_never_exceeds_the_true_arc(cfg, device):
     """Guard against the success gate being met by quantisation."""
     radius = cfg.object.radius_m
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     for true_deg in (30.0, 90.0, 172.0, 270.0):
         angles = torch.linspace(0.0, math.radians(true_deg), 24)
         links = torch.stack(
@@ -290,11 +274,7 @@ def test_contact_span_bridges_two_distant_contacts(cfg, device):
     the span rule credits the run the arm is anchored on at both ends.
     """
     radius = cfg.object.radius_m
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     angles = torch.linspace(0.0, math.pi, 8)
     links = torch.stack(
         (radius * torch.cos(angles), radius * torch.sin(angles), torch.zeros(8)),
@@ -326,11 +306,7 @@ def test_contact_coverage_ignores_links_that_are_merely_close(cfg, device):
     trained on it never pays the six macro steps of roll a coil costs.
     """
     radius = cfg.object.radius_m
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     angles = torch.linspace(0.0, math.pi, 8)
     links = torch.stack(
         (radius * torch.cos(angles), radius * torch.sin(angles), torch.zeros(8)),
@@ -361,11 +337,7 @@ def test_contact_coverage_ignores_links_that_are_merely_close(cfg, device):
 def test_contact_coverage_rewards_a_spread_of_contacts(cfg, device):
     """Several contacts around the circumference do score an arc."""
     radius = cfg.object.radius_m
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     angles = torch.linspace(0.0, math.pi, 8)
     links = torch.stack(
         (radius * torch.cos(angles), radius * torch.sin(angles), torch.zeros(8)),
@@ -400,11 +372,7 @@ def test_enclosure_progress_is_signed_fraction_of_a_turn(cfg, device):
 
 def test_enclosure_needs_two_links_around_the_object(cfg, device):
     """One link has no bearing span, so it encloses nothing."""
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     single = torch.tensor([[[0.2, 0.0, 0.0]]])
     result = meter.measure(
         single,
@@ -423,11 +391,7 @@ def test_enclosure_ignores_distance(cfg, device):
     around the object *before* anything is close enough to touch.  Every other
     signal is a distance, and a distance is minimised by poking.
     """
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     angles = torch.linspace(0.0, 2 * math.pi, 9)[:-1]
     common = dict(
         object_pos=torch.zeros(1, 3),
@@ -445,11 +409,7 @@ def test_enclosure_ignores_distance(cfg, device):
 
 
 def test_an_arm_all_on_one_side_encloses_little(cfg, device):
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     angles = torch.linspace(0.0, 0.3, 8)
     links = torch.stack(
         (0.2 * torch.cos(angles), 0.2 * torch.sin(angles), torch.zeros(8)),
@@ -474,11 +434,7 @@ def test_plane_alignment_separates_a_wrap_from_a_curl_beside_it(cfg, device):
     the 34-80 deg a real approach passes through.  The alignment factor is what
     distinguishes them, so what is pinned here is that it does.
     """
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     angles = torch.linspace(0.0, 1.8 * math.pi, 8)
     ring = 0.09
     common = dict(
@@ -506,11 +462,7 @@ def test_a_straight_arm_has_no_bend_plane_to_align(cfg, device):
     product, which vanishes for a straight chain, and the clamp keeps the
     normalisation from amplifying numerical noise into a full score.
     """
-    meter = CoverageMeter(
-        n_bins=cfg.reward.coverage.n_bins,
-        radial_band_m=cfg.reward.coverage.radial_band_m,
-        device=device,
-    )
+    meter = _meter(cfg, device)
     line = torch.stack(
         (torch.linspace(0.06, 0.30, 8), torch.zeros(8), torch.zeros(8)), dim=-1
     ).unsqueeze(0)

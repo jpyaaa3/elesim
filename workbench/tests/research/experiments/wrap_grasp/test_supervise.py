@@ -11,7 +11,12 @@ what these tests pin down.
 from __future__ import annotations
 
 import elesim_sim.rl  # noqa: F401
-from pathlib import Path  # numpy-before-torch ordering
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from workbench.research.experiments.wrap_grasp import supervise, train
 
 from workbench.research.experiments.wrap_grasp.supervise import build_command, latest_checkpoint
 from workbench.research.experiments.wrap_grasp.train import create_run_dir, resolve_checkpoint, resolve_run_dir
@@ -79,25 +84,34 @@ def test_equals_form_flags_are_replaced_too():
     assert "old.pt" not in cmd
 
 
-def test_a_seed_checkpoint_is_used_only_until_the_run_has_its_own(tmp_path):
-    """`--resume` starts a fresh run directory from another run's checkpoint.
-
-    Once this run writes one, restarts must pick that up instead -- otherwise a
-    blow-up would throw away everything since the seed.
-    """
-    from workbench.research.experiments.wrap_grasp.supervise import _iteration_of, latest_checkpoint
-
-    seed = tmp_path / "old" / "model_100.pt"
-    seed.parent.mkdir()
-    seed.write_text("x")
+@pytest.mark.parametrize("progress,limit,expected", [
+    (False, 2, [("model_100.pt", 100)]),
+    (True, 0, [("model_100.pt", 100)]),
+    (True, 2, [("model_100.pt", 100), ("model_150.pt", 50)]),
+])
+def test_restart_uses_local_progress_and_the_remaining_budget(tmp_path, monkeypatch, progress, limit, expected):
     run = tmp_path / "new"
     run.mkdir()
+    seed = tmp_path / "model_100.pt"
+    seed.write_text("seed")
     assert latest_checkpoint(run) == (None, 0)
-    assert _iteration_of(seed) == 100
+    monkeypatch.setattr(train, "resolve_run_dir", lambda cfg, stamp: run)
+    calls = []
 
-    (run / "model_150.pt").write_text("x")
-    path, n = latest_checkpoint(run)
-    assert (path.name, n) == ("model_150.pt", 150)
+    def fail(cmd):
+        calls.append(cmd)
+        assert len(calls) <= len(expected), calls
+        assert "--continue-run" in cmd
+        if progress:
+            (run / "model_150.pt").write_text("partial")
+        return 17
+
+    monkeypatch.setattr(supervise, "subprocess", SimpleNamespace(call=fail))
+    monkeypatch.setattr(supervise, "time", SimpleNamespace(sleep=lambda _: None))
+    assert supervise.main(["--resume", str(seed), "--iterations", "200", "--max-restarts", str(limit)]) == 17
+    assert [(cmd[cmd.index("--resume") + 1], int(cmd[cmd.index("--iterations") + 1]))
+            for cmd in calls] == [(str((run if i else tmp_path) / name), n)
+                                  for i, (name, n) in enumerate(expected)], calls
 
 
 def test_the_seeds_own_iteration_counts_against_the_total():
@@ -108,53 +122,42 @@ def test_the_seeds_own_iteration_counts_against_the_total():
     assert _iteration_of(Path("whatever.pt")) == 0
 
 
-def test_an_explicit_resume_refuses_to_be_overridden_by_a_reused_stamp(tmp_path):
-    """A stamp that collides with an old run silently ignored --resume.
-
-    It picked up that run's model_300.pt -- a policy from before the action
-    gained its fifth column -- and printed "resuming from model_300.pt" as
-    though that were what had been asked for.
-    """
-    from workbench.research.experiments.wrap_grasp.supervise import latest_checkpoint
-
+def test_an_explicit_resume_refuses_to_be_overridden_by_a_reused_stamp(tmp_path, monkeypatch, capsys):
     run = tmp_path / "run"
     run.mkdir()
-    (run / "model_300.pt").write_text("x")
-    existing, at = latest_checkpoint(run)
-    # The precondition the guard tests: a seed was given and the directory is
-    # not empty, so the seed would never be reached.
-    assert (existing.name, at) == ("model_300.pt", 300)
+    (run / "model_300.pt").write_text("existing")
+    seed = tmp_path / "model_100.pt"
+    seed.write_text("seed")
+    monkeypatch.setattr(train, "resolve_run_dir", lambda cfg, stamp: run)
+    monkeypatch.setattr(supervise, "subprocess", SimpleNamespace(call=lambda cmd: pytest.fail(str(cmd))))
+    assert supervise.main(["--resume", str(seed), "--iterations", "400"]) == 2
+    message = capsys.readouterr().out
+    assert "model_300.pt" in message and "--resume model_100.pt" in message, message
 
 
-def test_run_directory_creation_is_exclusive(tmp_path):
-    from types import SimpleNamespace
-
-    cfg = SimpleNamespace(
-        train=SimpleNamespace(
-            log_dir=str(tmp_path), experiment_name="exp", run_name="",
-        ),
-        curriculum=SimpleNamespace(stage=1),
-    )
-    created = create_run_dir(cfg, stamp="one")
-    assert created == resolve_run_dir(cfg, stamp="one")
-    try:
-        create_run_dir(cfg, stamp="one")
-    except SystemExit as exc:
-        assert "already exists" in str(exc)
-    else:
-        raise AssertionError("reusing a run stamp must fail")
-
-
-def test_supervisor_can_continue_only_with_an_in_run_checkpoint(tmp_path):
-    from types import SimpleNamespace
-
-    cfg = SimpleNamespace(
+@pytest.fixture
+def cfg(tmp_path):
+    return SimpleNamespace(
         train=SimpleNamespace(log_dir=str(tmp_path), experiment_name="exp", run_name=""),
         curriculum=SimpleNamespace(stage=1),
     )
+
+
+def test_run_directory_creation_is_exclusive(cfg):
+    assert create_run_dir(cfg, stamp="one") == resolve_run_dir(cfg, stamp="one")
+    with pytest.raises(SystemExit, match="already exists"):
+        create_run_dir(cfg, stamp="one")
+
+
+def test_supervisor_can_continue_only_with_an_in_run_checkpoint(tmp_path, cfg):
     run = create_run_dir(cfg, stamp="one")
     checkpoint = run / "model_10.pt"
     checkpoint.write_text("checkpoint")
+    external = tmp_path / checkpoint.name
+    external.write_text("other")
+    for invalid in (None, external):
+        with pytest.raises(SystemExit, match="exact run directory"):
+            create_run_dir(cfg, stamp="one", continue_run=True, resume=invalid)
     assert create_run_dir(
         cfg, stamp="one", continue_run=True, resume=checkpoint
     ) == run
@@ -166,3 +169,5 @@ def test_checkpoint_resolution_prefers_cwd_and_expands_user(tmp_path, monkeypatc
     checkpoint.write_text("checkpoint")
     monkeypatch.chdir(tmp_path)
     assert resolve_checkpoint("external/model_10.pt") == checkpoint
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert resolve_checkpoint("~/external/model_10.pt") == checkpoint

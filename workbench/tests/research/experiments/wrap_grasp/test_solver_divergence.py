@@ -85,7 +85,8 @@ class _Env(WrapGraspEnv):
         self.zeroed.append(sorted(int(v) for v in env_ids))
 
 
-def _patch_qd(monkeypatch, holder):
+@pytest.fixture
+def solver_bridge(monkeypatch):
     """Route genesis's qd_to_torch at the module the recovery imports it from."""
     import sys
     import types
@@ -98,70 +99,60 @@ def _patch_qd(monkeypatch, holder):
     monkeypatch.setitem(sys.modules, "genesis", root)
     monkeypatch.setitem(sys.modules, "genesis.utils", pkg)
     monkeypatch.setitem(sys.modules, "genesis.utils.misc", mod)
-    return holder
 
 
-def test_only_the_diverged_envs_are_reset(monkeypatch):
+def test_only_the_diverged_envs_are_reset_and_flagged(solver_bridge):
     mask = torch.tensor([False, True, False, True])
     solver = _Solver(mask)
-    _patch_qd(monkeypatch, solver)
     env = _Env(4, solver, raises=1)
     env._step_scene_or_recover()
     assert env.reset_calls == [[1, 3]]
     assert env.zeroed == [[1, 3]]
 
-
-def test_the_diverged_envs_are_flagged(monkeypatch):
-    mask = torch.tensor([False, True, False, True])
-    solver = _Solver(mask)
-    _patch_qd(monkeypatch, solver)
-    env = _Env(4, solver, raises=1)
-    env._step_scene_or_recover()
     assert env._diverged.tolist() == [False, True, False, True]
 
 
-def test_the_errno_is_cleared_so_the_next_step_is_not_refused(monkeypatch):
+def test_the_errno_is_cleared_so_the_next_step_is_not_refused(solver_bridge):
     mask = torch.tensor([True, False])
     solver = _Solver(mask)
-    _patch_qd(monkeypatch, solver)
     env = _Env(2, solver, raises=1)
     env._step_scene_or_recover()
     assert int(solver._errno.values.sum()) == 0
+    env._step_scene_or_recover()
+    assert env.scene.steps == 2
+    assert env.reset_calls == [[0]]
 
 
-def test_a_clean_step_touches_nothing(monkeypatch):
+def test_a_clean_step_touches_nothing(solver_bridge):
     solver = _Solver(torch.tensor([False, False]))
-    _patch_qd(monkeypatch, solver)
     env = _Env(2, solver, raises=0)
     env._step_scene_or_recover()
     assert env.reset_calls == []
     assert env._diverged.tolist() == [False, False]
 
 
-def test_an_unattributable_error_still_propagates(monkeypatch):
+def test_an_unattributable_error_still_propagates(solver_bridge):
     # No env flagged: the solver cannot say which one, so swallowing it would
     # hide a fault that belongs to the whole scene.
     solver = _Solver(torch.tensor([False, False]))
-    _patch_qd(monkeypatch, solver)
     env = _Env(2, solver, raises=1)
     with pytest.raises(RuntimeError, match="nan"):
         env._step_scene_or_recover()
 
 
-def test_a_missing_solver_still_propagates(monkeypatch):
-    solver = _Solver(None)
-    _patch_qd(monkeypatch, solver)
+@pytest.mark.parametrize("solver", [None, _Solver(None)], ids=["no_solver", "no_mask"])
+def test_missing_solver_or_mask_still_propagates(solver):
     env = _Env(2, solver, raises=1)
     with pytest.raises(RuntimeError, match="nan"):
         env._step_scene_or_recover()
 
 
-def test_an_unrelated_error_is_not_masked_by_a_stale_solver_mask(monkeypatch):
+@pytest.mark.parametrize("message", ["unrelated", "nonfinite nan", "invalid constraint forces"])
+def test_an_unrelated_error_is_not_masked_by_a_stale_solver_mask(message):
     solver = _Solver(torch.tensor([True, False]))
-    _patch_qd(monkeypatch, solver)
     env = _Env(2, solver, raises=1)
-    env.scene.step = lambda: (_ for _ in ()).throw(RuntimeError("unrelated"))
-    with pytest.raises(RuntimeError, match="unrelated"):
+    env.scene.step = lambda: (_ for _ in ()).throw(RuntimeError(message))
+    with pytest.raises(RuntimeError, match=message):
         env._step_scene_or_recover()
 
 
@@ -169,9 +160,8 @@ def test_an_unrelated_error_is_not_masked_by_a_stale_solver_mask(monkeypatch):
     "mask",
     [torch.tensor([True]), torch.tensor([[True, False]]), torch.tensor([1, 0])],
 )
-def test_malformed_solver_mask_does_not_enable_recovery(monkeypatch, mask):
+def test_malformed_solver_mask_does_not_enable_recovery(solver_bridge, mask):
     solver = _Solver(mask)
-    _patch_qd(monkeypatch, solver)
     env = _Env(2, solver, raises=1)
     with pytest.raises(RuntimeError, match="nan"):
         env._step_scene_or_recover()

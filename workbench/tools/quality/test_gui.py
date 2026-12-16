@@ -56,6 +56,7 @@ class TestGui:
         self._thread: Optional[threading.Thread] = None
         self._auto_scroll = False
         self._log_dirty = False
+        self._run_start = 0
 
     def _install_font(self) -> None:
         from elesim_ui.theme import CONTENT_FONT_CANDIDATES, FONT_SPEC, TITLE_FONT, add_font_with_korean_ranges
@@ -110,7 +111,9 @@ class TestGui:
         for raw in str(text).splitlines() or [""]:
             self.log_lines.append(raw.rstrip())
         if len(self.log_lines) > MAX_LOG_LINES:
-            del self.log_lines[: len(self.log_lines) - MAX_LOG_LINES]
+            dropped = len(self.log_lines) - MAX_LOG_LINES
+            del self.log_lines[:dropped]
+            self._run_start = max(0, self._run_start - dropped)
         self._log_dirty = True
 
     def _error_summary_text(self) -> str:
@@ -122,7 +125,7 @@ class TestGui:
         picked: list[str] = []
         in_failure_block = False
         in_short_summary = False
-        for line in self.log_lines:
+        for line in self.log_lines[self._run_start:]:
             raw = str(line).rstrip()
             text = raw.strip()
             if not text:
@@ -144,7 +147,8 @@ class TestGui:
                 picked.append(text)
                 continue
             if (
-                text.startswith("FAILED ")
+                text.startswith(("Failed checks:", "[runner] Failed", "$ "))
+                or text.startswith("FAILED ")
                 or text.startswith("ERROR ")
                 or text.startswith("E   ")
                 or text.startswith("E ")
@@ -228,12 +232,14 @@ class TestGui:
         return [sys.executable, *command[1:]]
 
     def _run_group(self, group: TestCaseGroup) -> None:
-        if self._proc is not None:
+        self._drain_queue()
+        if self._proc is not None or (self._thread and self._thread.is_alive()):
             self._append_log("[runner] A test run is already active. Stop it first.")
             return
         if not group.paths and not group.checks:
             self._append_log(f"[runner] No test files belong to {group.label}.")
             return
+        self._run_start = len(self.log_lines)
         self.selected = group
         self.exit_code = None
         self.status = f"{group.label} 실행 중"
@@ -319,6 +325,7 @@ class TestGui:
                 imgui.same_line()
                 if imgui.button("지우기", 92.0, 34.0):
                     self.log_lines = []
+                    self._run_start = 0
                 imgui.same_line()
                 _, self._auto_scroll = imgui.checkbox("따라가기", bool(self._auto_scroll))
                 imgui.text(f"실행기: {self.runner}")
