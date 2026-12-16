@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Tuple
+import math
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,20 @@ class Go2HardwareConfig:
     obstacles_avoid_api_id: int = 1001
     # Periodic ROS2 link diagnostics on Jetson (0 = disabled).
     status_log_interval_s: float = 0.0
+
+    # Used only until a finite measured body pose has been received. These
+    # are in the source world frame, before world_frame_offset/yaw.
+    fallback_position_xyz: Tuple[float, float, float] = (0.0, 0.0, 0.32)
+    fallback_rpy: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+
+    def __post_init__(self) -> None:
+        for name in ("fallback_position_xyz", "fallback_rpy"):
+            if not isinstance(getattr(self, name), (tuple, list)):
+                raise ValueError(f"go2.{name} requires a vector")
+            values = tuple(float(v) for v in getattr(self, name))
+            if len(values) != 3 or not all(math.isfinite(v) for v in values):
+                raise ValueError(f"go2.{name} must contain three finite values")
+            object.__setattr__(self, name, values)
 
     def is_active(self, *, use_go2: bool) -> bool:
         return bool(self.enabled) and bool(use_go2) and str(self.backend).strip().lower() == "unitree_ros2"

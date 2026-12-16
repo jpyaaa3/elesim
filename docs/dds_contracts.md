@@ -631,3 +631,15 @@ GO2 실제 착석은 기존 lease-bound `target.go2_sport_pose`에 추가한
 기존 IPC sport-pose allowlist에서 `sit_down`은 Unitree Sit(1009)이다.
 이전 `sit` 별칭과 `stand_down`은 StandDown(1005) 의미를 유지한다.
 이 추가 값은 DDS v6와 Unix IPC의 메시지 구조, QoS, 권한을 그대로 사용한다.
+
+### 선택 장착 그리퍼와 GO2 자세 출처
+
+DDS v6의 선택적 capability와 telemetry 필드를 사용한다. 그리퍼가 없는 Robot은
+`hardware.arm.without_claw.v1`을 광고하고 그리퍼 측정값을 생략한다. 광고가
+없는 장치에서 측정값 누락을 열린 그리퍼로 간주할 수 없다.
+
+Robot과 전용 브리지는 함께 갱신한다. 로컬 IPC v2는 v1을 거부하고 자세의
+출처와 오류를 전달한다. Robot은 `go2_pose_source=measured`일 때만 `go2`를
+보낸다. 수신 전에는 `unavailable`, 파싱 실패 시에는 `last_valid` 또는
+`configured_default`와 진단용 `go2_fallback`을 보낸다. 이때 `go2_pose_reason`은
+최대 512자이며 대체 자세는 실측 시각, 속도, 관절 또는 제어 입력을 제공하지 않는다.

@@ -678,3 +678,30 @@ def test_no_claw_rejects_standalone_commands_and_keeps_arm_targets():
     assert arm.target is not None and arm.claw_target is None
     with pytest.raises(ValueError, match="claw_enabled"):
         HardwareConfig(claw_enabled="false")
+
+
+def test_bad_go2_pose_is_diagnostic_only_until_recovery():
+    from elesim_protocol.payloads import ProtocolError, TelemetryPayload
+    from elesim_robot.go2.config import Go2HardwareConfig
+    from elesim_robot.go2.unitree_ros2_bridge import UnitreeRos2Bridge
+    from elesim_robot.go2.unitree_ipc_protocol import sample_from_payload, sample_to_payload
+
+    bridge = UnitreeRos2Bridge(Go2HardwareConfig())
+    client = FakeGo2()
+    client.latest_state = lambda: sample_from_payload(sample_to_payload(bridge.latest_state()))
+    value, _ = runtime(go2=client)
+    good = SimpleNamespace(position=[1., 2., 3.], imu_state=SimpleNamespace(
+        rpy=[0.] * 3, gyroscope=[0.] * 3), velocity=[0.] * 3)
+    for source in ("configured_default", "last_valid"):
+        bridge._on_sportmodestate(SimpleNamespace(position=[math.nan] * 3))
+        state = value.state()
+        assert state["go2_pose_source"] == source
+        assert "go2" not in state and state["go2_pose_reason"]
+        TelemetryPayload.from_payload(state)
+        with pytest.raises(ProtocolError):
+            TelemetryPayload.from_payload(dict(state, go2_base_pos=[0.] * 3))
+        if source == "last_valid":
+            assert state["go2_fallback"]["position"] == good.position
+        bridge._on_sportmodestate(good)
+        assert value.state()["go2_pose_source"] == "measured"
+        assert value.state()["go2"]["position"] == good.position

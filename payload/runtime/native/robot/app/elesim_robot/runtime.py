@@ -635,7 +635,12 @@ class RobotRuntime:
                 result["claw_load_permille"] = int(snapshot.claw_load_permille)
         if self.go2 is not None:
             sample = self.go2.latest_state()
-            if sample is not None:
+            source = "unavailable" if sample is None else getattr(sample, "pose_source", "measured")
+            result["go2_pose_source"] = source
+            result["go2_pose_reason"] = getattr(sample, "pose_reason", "")[:512]
+            if source in ("last_valid", "configured_default"):
+                result["go2_fallback"] = {"position": list(sample.pos), "rpy": list(sample.rpy)}
+            elif source == "measured":
                 result["go2"] = {
                     "position": list(sample.pos),
                     "rpy": list(sample.rpy),

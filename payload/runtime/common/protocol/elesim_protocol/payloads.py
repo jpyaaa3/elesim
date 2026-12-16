@@ -436,6 +436,20 @@ class TelemetryPayload:
             _integer(status.get('outputs'), name='home gait outputs', minimum=0, maximum=2**31-1)
             _text(status.get('segment'), name='home gait segment', maximum=128, allow_empty=True)
             _text(status.get('reason'), name='home gait reason', maximum=512, allow_empty=True)
+        if any(k in raw for k in ("go2_pose_source", "go2_pose_reason", "go2_fallback")):
+            source = raw.get("go2_pose_source")
+            if source not in ("measured", "unavailable", "last_valid", "configured_default"):
+                raise ProtocolError("invalid GO2 pose source")
+            _text(raw.get("go2_pose_reason", ""), name="go2_pose_reason", maximum=512, allow_empty=True)
+            if source != "measured" and any(
+                    k == "go2" or k.startswith(("go2_base_", "go2_leg_")) for k in raw):
+                raise ProtocolError("substituted GO2 pose cannot supply measurements")
+            if "go2_fallback" in raw:
+                fallback = _object(raw["go2_fallback"], context="go2_fallback")
+                if source not in ("last_valid", "configured_default") or set(fallback) != {"position", "rpy"}:
+                    raise ProtocolError("invalid GO2 fallback")
+                for key in fallback:
+                    _vector(fallback[key], 3, name=key)
         if 'go2_controller_fault' in raw:
             _text(raw['go2_controller_fault'], name='go2_controller_fault', maximum=512, allow_empty=True)
         if 'go2_base_sim_time_s' in raw:

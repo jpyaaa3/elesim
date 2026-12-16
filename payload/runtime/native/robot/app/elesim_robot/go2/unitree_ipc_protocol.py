@@ -15,7 +15,7 @@ from elesim_robot.go2.odom_parser import OdomSample
 from elesim_robot.go2.sport_api import normalize_go2_sport_pose, sport_pose_api_id
 
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 MAX_PACKET_BYTES = 64 * 1024
 MAX_SEQUENCE = (1 << 63) - 1
 PACKET_KINDS = frozenset({"hello", "heartbeat", "command", "telemetry", "error"})
@@ -123,7 +123,7 @@ def decode_packet(data: bytes, *, truncated: bool = False) -> UnitreeIpcPacket:
         raise UnitreeIpcProtocolError("packet must be an object")
     expected = {"version", "kind", "boot_id", "seq", "sent_monotonic_s", "payload"}
     if set(raw) != expected:
-        raise UnitreeIpcProtocolError("packet fields do not match protocol v1")
+        raise UnitreeIpcProtocolError("packet fields do not match protocol v2")
     if raw["version"] != PROTOCOL_VERSION or isinstance(raw["version"], bool):
         raise UnitreeIpcProtocolError("unsupported Unitree IPC protocol version")
     kind = str(raw["kind"]).strip()
@@ -198,6 +198,7 @@ def validate_command(
 
 
 def sample_to_payload(sample: OdomSample) -> dict[str, object]:
+    source, reason = _pose_metadata(sample.pose_source, sample.pose_reason)
     def vector(values: Sequence[object], *, name: str, length: int) -> list[float]:
         if len(values) != length:
             raise UnitreeIpcProtocolError(f"{name} must contain {length} values")
@@ -215,7 +216,17 @@ def sample_to_payload(sample: OdomSample) -> dict[str, object]:
         "leg_q": optional(sample.leg_q, name="leg_q"),
         "leg_dq": optional(sample.leg_dq, name="leg_dq"),
         "leg_torque_nm": optional(sample.leg_torque_nm, name="leg_torque_nm"),
+        "pose_source": source,
+        "pose_reason": reason,
     }
+
+
+def _pose_metadata(source, reason):
+    if not isinstance(source, str) or source not in {"measured", "last_valid", "configured_default"}:
+        raise UnitreeIpcProtocolError("invalid body pose source")
+    if not isinstance(reason, str) or len(reason) > 512:
+        raise UnitreeIpcProtocolError("body pose reason exceeds 512 characters")
+    return source, reason
 
 
 def sample_from_payload(raw: object) -> OdomSample:
@@ -224,9 +235,11 @@ def sample_from_payload(raw: object) -> OdomSample:
     expected = {
         "pos", "rpy", "lin_vel_body", "ang_vel_body", "timestamp_s",
         "leg_q", "leg_dq", "leg_torque_nm",
+        "pose_source", "pose_reason",
     }
     if set(raw) != expected:
-        raise UnitreeIpcProtocolError("telemetry fields do not match protocol v1")
+        raise UnitreeIpcProtocolError("telemetry fields do not match protocol v2")
+    source, reason = _pose_metadata(raw["pose_source"], raw["pose_reason"])
 
     def vector(name: str, length: int) -> tuple[float, ...]:
         value = raw[name]
@@ -246,6 +259,8 @@ def sample_from_payload(raw: object) -> OdomSample:
         leg_q=optional("leg_q"),
         leg_dq=optional("leg_dq"),
         leg_torque_nm=optional("leg_torque_nm"),
+        pose_source=source,
+        pose_reason=reason,
     )
 
 

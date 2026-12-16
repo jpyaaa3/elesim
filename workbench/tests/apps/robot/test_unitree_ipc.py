@@ -153,8 +153,8 @@ def test_packet_contract_is_versioned_bounded_and_finite() -> None:
     assert (packet.boot_id, packet.seq, packet.payload) == (boot, 7, {"name": "stop"})
 
     wire = json.loads(encoded)
-    assert wire["version"] == 1
-    for version in (True, 2):
+    assert wire["version"] == 2
+    for version in (True, 1, 3):
         wire["version"] = version
         with pytest.raises(UnitreeIpcProtocolError, match="protocol version"):
             decode_packet(json.dumps(wire).encode())

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import threading
 import time
 from dataclasses import replace
@@ -8,7 +9,7 @@ from typing import Any, Optional, Tuple
 from elesim_robot.go2.config import Go2HardwareConfig
 from elesim_robot.go2.obstacles_avoid_api import build_obstacles_avoid_parameter
 from elesim_robot.go2.ros_env import bootstrap_ros_python_path, ros_import_hint
-from elesim_robot.go2.odom_parser import OdomSample, odom_msg_to_sample
+from elesim_robot.go2.odom_parser import OdomSample, odom_msg_to_sample, world_to_elesim
 from elesim_robot.go2.lowstate_parser import lowstate_motor_sample_genesis_order
 from elesim_robot.go2.sport_state_parser import sportmodestate_to_sample
 from elesim_robot.go2.sport_api import (
@@ -60,6 +61,8 @@ class UnitreeRos2Bridge:
         self._ros_args = tuple(str(value) for value in ros_args)
         self._pose_source = str(cfg.pose_source).strip().lower()
         self._lock = threading.Lock()
+        self._last_valid_pose: Optional[OdomSample] = None
+        self._reported_pose_source = None
         self._latest: Optional[OdomSample] = None
         self._latest_leg_q: Optional[Tuple[float, ...]] = None
         self._latest_leg_dq: Optional[Tuple[float, ...]] = None
@@ -383,26 +386,29 @@ class UnitreeRos2Bridge:
             ts = float(stamp.sec) + float(stamp.nanosec) * 1e-9
         except Exception:
             ts = now
-        pose = msg.pose.pose
-        twist = msg.twist.twist
-        sample = odom_msg_to_sample(
-            position=(pose.position.x, pose.position.y, pose.position.z),
-            orientation_quat_xyzw=(
-                pose.orientation.x,
-                pose.orientation.y,
-                pose.orientation.z,
-                pose.orientation.w,
-            ),
-            lin_vel_world=(twist.linear.x, twist.linear.y, twist.linear.z),
-            ang_vel_world=(twist.angular.x, twist.angular.y, twist.angular.z),
-            timestamp_s=ts,
-            offset_xyz=self._cfg.world_frame_offset_xyz,
-            yaw_deg=float(self._cfg.world_frame_yaw_deg),
-        )
+        try:
+            pose = msg.pose.pose
+            twist = msg.twist.twist
+            sample = odom_msg_to_sample(
+                position=(pose.position.x, pose.position.y, pose.position.z),
+                orientation_quat_xyzw=(
+                    pose.orientation.x,
+                    pose.orientation.y,
+                    pose.orientation.z,
+                    pose.orientation.w,
+                ),
+                lin_vel_world=(twist.linear.x, twist.linear.y, twist.linear.z),
+                ang_vel_world=(twist.angular.x, twist.angular.y, twist.angular.z),
+                timestamp_s=ts,
+                offset_xyz=self._cfg.world_frame_offset_xyz,
+                yaw_deg=float(self._cfg.world_frame_yaw_deg),
+            )
+        except Exception as exc:
+            with self._lock:
+                self._store_pose(self._fallback_pose(str(exc), now), now)
+            return
         with self._lock:
-            self._pose_rx_count += 1
-            self._t_last_pose_rx = now
-            self._latest = self._attach_leg_state(sample)
+            self._store_pose(sample, now)
 
     def _attach_leg_state(self, sample: OdomSample) -> OdomSample:
         if self._latest_leg_q is not None:
@@ -413,6 +419,36 @@ class UnitreeRos2Bridge:
                 leg_torque_nm=self._latest_leg_torque_nm,
             )
         return sample
+
+    def _fallback_pose(self, reason: str, now: float) -> OdomSample:
+        last = self._last_valid_pose
+        if last is None:
+            pos, rpy = world_to_elesim(
+                self._cfg.fallback_position_xyz, self._cfg.fallback_rpy,
+                self._cfg.world_frame_offset_xyz, self._cfg.world_frame_yaw_deg)
+            source = "configured_default"
+        else:
+            pos, rpy, source = last.pos, last.rpy, "last_valid"
+        return OdomSample(
+            pos=pos, rpy=rpy, lin_vel_body=(0., 0., 0.),
+            ang_vel_body=(0., 0., 0.), timestamp_s=now,
+            pose_source=source, pose_reason=str(reason)[:512])
+
+    def _store_pose(self, sample: OdomSample, now: float) -> None:
+        """Caller holds the lock; never turn a substituted pose into history."""
+        if not math.isfinite(sample.timestamp_s) or not all(math.isfinite(v) for vector in (
+                sample.pos, sample.rpy, sample.lin_vel_body, sample.ang_vel_body)
+                for v in vector):
+            sample = self._fallback_pose("Non-finite body state", now)
+        if sample.pose_source == "measured":
+            self._last_valid_pose = sample
+            self._pose_rx_count += 1
+            self._t_last_pose_rx = now
+        self._latest = self._attach_leg_state(sample)
+        if self._reported_pose_source != sample.pose_source:
+            self._reported_pose_source = sample.pose_source
+            print(f"[go2_bridge] body pose source={sample.pose_source} "
+                  f"reason={sample.pose_reason or 'valid measured pose'}", flush=True)
 
     @sampled_traced(
         "go2.sportmodestate.receive",
@@ -429,12 +465,11 @@ class UnitreeRos2Bridge:
                 yaw_deg=float(self._cfg.world_frame_yaw_deg),
             )
         except Exception as exc:
-            print(f"[go2_bridge] sportmodestate parse failed: {exc}")
+            with self._lock:
+                self._store_pose(self._fallback_pose(str(exc), now), now)
             return
         with self._lock:
-            self._pose_rx_count += 1
-            self._t_last_pose_rx = now
-            self._latest = self._attach_leg_state(sample)
+            self._store_pose(sample, now)
 
     @sampled_traced("go2.lowstate.receive", sample_key="go2.lowstate.receive", every=50, kind="consumer")
     def _on_lowstate(self, msg: Any) -> None:

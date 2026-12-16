@@ -18,6 +18,8 @@ class OdomSample:
     leg_q: Optional[Tuple[float, ...]] = None
     leg_dq: Optional[Tuple[float, ...]] = None
     leg_torque_nm: Optional[Tuple[float, ...]] = None
+    pose_source: str = "measured"
+    pose_reason: str = ""
 
 
 def parse_odom_pose(

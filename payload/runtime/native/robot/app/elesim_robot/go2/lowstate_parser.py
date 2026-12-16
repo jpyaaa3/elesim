@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Sequence, Tuple
+import math
 
 from elesim_robot.go2.joints import GO2_LEG_JOINTS
 
@@ -44,6 +45,8 @@ def _read_required_series(motors: Sequence[Any], field: str) -> Tuple[float, ...
     out: list[float] = []
     for motor in motors:
         out.append(float(getattr(motor, field, 0.0)))
+    if not all(math.isfinite(v) for v in out):
+        raise ValueError("non-finite measured leg joint value")
     if len(out) != 12:
         raise ValueError(f"expected 12 leg joint values, got {len(out)}")
     return tuple(out)
@@ -58,7 +61,11 @@ def _read_optional_series(motors: Sequence[Any], fields: Sequence[str]) -> Tuple
                 ok = False
                 break
             try:
-                vals.append(float(getattr(motor, field)))
+                value = float(getattr(motor, field))
+                if not math.isfinite(value):
+                    ok = False
+                    break
+                vals.append(value)
             except (TypeError, ValueError):
                 ok = False
                 break

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any, Sequence, Tuple
+import math
 
 from elesim_robot.go2.odom_parser import OdomSample, world_to_elesim
 
@@ -9,7 +10,10 @@ def _as_xyz(raw: Sequence[float]) -> tuple[float, float, float]:
     arr = list(raw)
     if len(arr) < 3:
         raise ValueError(f"expected 3 values, got {len(arr)}")
-    return (float(arr[0]), float(arr[1]), float(arr[2]))
+    values = (float(arr[0]), float(arr[1]), float(arr[2]))
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError(f"SportModeState contains non-finite vector: {values}")
+    return values
 
 
 def sportmodestate_to_sample(
