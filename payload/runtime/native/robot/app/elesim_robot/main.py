@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from elesim_protocol import (
+    CAPABILITY_ARM_WITHOUT_CLAW,
     CAPABILITY_GO2_SIT,
     CAPABILITY_MOTION_ARM,
     CAPABILITY_MOTION_GO2,
@@ -147,6 +148,8 @@ def _run() -> None:
             )
 
     capabilities = [CAPABILITY_MOTION_ARM]
+    if not config.arm.claw_enabled:
+        capabilities.append(CAPABILITY_ARM_WITHOUT_CLAW)
     if camera_enabled:
         capabilities.append(CAPABILITY_STREAM_RGBD)
     if config.use_go2:

@@ -103,7 +103,7 @@ class NativeArmState:
     sampled_at: float
     ticks: dict[int, int]
     currents_ma: dict[int, int]
-    claw_load_permille: int
+    claw_load_permille: int | None
     torque_enabled: bool
     read_failures: int
     fault: str
@@ -228,6 +228,10 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         ctypes.POINTER(ctypes.c_double),
     ]
     library.elesim_arm_eval_model.restype = ctypes.c_int
+    claw_option = getattr(library, "elesim_arm_set_claw_enabled", None)
+    if claw_option is not None:
+        claw_option.argtypes = [pointer, ctypes.c_int32, error, size]
+        claw_option.restype = ctypes.c_int
     return library
 
 
@@ -253,7 +257,17 @@ class NativeArm:
         )
         if not self._handle:
             raise RuntimeError(error.value.decode("utf-8", errors="replace"))
-        self.ids = list(MOTOR_IDS)
+        self.claw_enabled = bool(getattr(hardware, "claw_enabled", True))
+        if not self.claw_enabled:
+            try:
+                if not hasattr(self._library, "elesim_arm_set_claw_enabled"):
+                    raise RuntimeError("claw_enabled=false requires rebuilding the native controller")
+                self._call("elesim_arm_set_claw_enabled", 0)
+            except Exception:
+                self._library.elesim_arm_destroy(self._handle)
+                self._handle = None
+                raise
+        self.ids = list(MOTOR_IDS if self.claw_enabled else MOTOR_IDS[:4])
         self.direction = {
             motor_id: int(hardware.motor_direction[index])
             for index, motor_id in enumerate(MOTOR_IDS[:4])
@@ -325,9 +339,9 @@ class NativeArm:
             raise RuntimeError(fault.value.decode("utf-8", errors="replace"))
         return NativeArmState(
             sampled_at=float(result.sampled_monotonic_s),
-            ticks={key: int(result.ticks[index]) for index, key in enumerate(MOTOR_IDS)},
+            ticks={key: int(result.ticks[index]) for index, key in enumerate(self.ids)},
             currents_ma={key: int(result.currents_ma[index]) for index, key in enumerate(MOTOR_IDS[:4])},
-            claw_load_permille=int(result.claw_load_permille),
+            claw_load_permille=int(result.claw_load_permille) if self.claw_enabled else None,
             torque_enabled=bool(result.torque_enabled),
             read_failures=int(result.read_failures),
             fault=fault.value.decode("utf-8", errors="replace"),

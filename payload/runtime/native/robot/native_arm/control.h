@@ -61,6 +61,9 @@ void* elesim_arm_create(const char* device, const ElesimArmConfig* config,
                         char* error, size_t error_size);
 int elesim_arm_abi_version();
 int elesim_arm_open(void* handle, char* error, size_t error_size);
+// Additive ABI-5 option; may only be changed before opening the bus.
+int elesim_arm_set_claw_enabled(void* handle, int32_t enabled,
+                                char* error, size_t error_size);
 int elesim_arm_command_q(void* handle, const double* q,
                          char* error, size_t error_size);
 int elesim_arm_select_model(void* handle, const char* model_id, int32_t version,

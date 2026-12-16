@@ -211,6 +211,11 @@ def _draw_lock_and_offset_row(panel, *, editing_offsets: bool) -> None:
 
 def _draw_gripper_row(panel) -> None:
     _control_label(panel, "Gripper")
+    if any(d.get("endpoint_id") == getattr(panel.service, "active_endpoint", None)
+           and proto.CAPABILITY_ARM_WITHOUT_CLAW in d.get("capabilities", ())
+           for d in getattr(panel.service, "available_endpoints", ())):
+        imgui.text_disabled("Not installed")
+        return
     claw_closed = bool(panel.state.claw_closed)
     host = getattr(panel, "_host_state", None)
     measured = getattr(host, "claw_closed", None)

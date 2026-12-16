@@ -17,6 +17,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <vector>
 #include <time.h>
 
 namespace {
@@ -134,6 +135,12 @@ class ArmController {
     }
   }
 
+  void set_claw_enabled(bool enabled) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (opened_) throw std::runtime_error("claw configuration requires a closed bus");
+    ids_.assign(kIds.begin(), kIds.begin() + (enabled ? 5 : 4));
+  }
+
   void open() {
     std::lock_guard<std::mutex> guard(mutex_);
     if (opened_) return;
@@ -142,7 +149,7 @@ class ArmController {
       throw std::runtime_error("failed to open Dynamixel bus at configured baudrate");
     }
     reader_.clearParam();
-    for (uint8_t id : kIds) {
+    for (uint8_t id : ids_) {
       if (!reader_.addParam(id)) {
         port_->closePort();
         throw std::runtime_error("failed to configure Dynamixel position read");
@@ -237,6 +244,7 @@ class ArmController {
     std::lock_guard<std::mutex> guard(mutex_);
     require_open();
     require_healthy();
+    if (ids_.size() != 5) throw std::runtime_error("claw_not_installed");
     const auto tick = tick_for_degrees(degrees, 1, 230.0, 340.0);
     int32_t measured_tick = snapshot_.valid ? snapshot_.ticks[4] : -1;
     if (measured_tick < 0) {
@@ -264,8 +272,8 @@ class ArmController {
     require_healthy();
     try {
       torque_off_locked();
-      for (uint8_t id : kIds) write1(id, kOperatingMode, 3);
-      for (size_t index = 0; index < kIds.size(); ++index) {
+      for (uint8_t id : ids_) write1(id, kOperatingMode, 3);
+      for (size_t index = 0; index < ids_.size(); ++index) {
         int velocity = config_.profile_velocity[index];
         if (index < 4) {
           velocity = std::min(velocity, std::max(1, static_cast<int>(std::floor(
@@ -281,7 +289,7 @@ class ArmController {
       std::array<int32_t, 5> ticks{};
       read_positions(ticks);
       std::array<double, 4> degrees{};
-      for (size_t i = 0; i < kIds.size(); ++i) {
+      for (size_t i = 0; i < ids_.size(); ++i) {
         if (ticks[i] < 0 || ticks[i] > kTickMax)
           throw std::runtime_error("motor position outside single-turn range");
         write4(kIds[i], kGoalPosition, static_cast<uint32_t>(ticks[i]));
@@ -292,7 +300,7 @@ class ArmController {
       }
       commanded_degrees_ = degrees;
       last_control_at_ = std::chrono::steady_clock::now();
-      for (uint8_t id : kIds) write1(id, kTorqueEnable, 1);
+      for (uint8_t id : ids_) write1(id, kTorqueEnable, 1);
       torque_enabled_ = true;
     } catch (...) {
       try {
@@ -353,7 +361,7 @@ class ArmController {
     }
 
     int motor_id = 0;
-    for (uint8_t id : kIds) {
+    for (uint8_t id : ids_) {
       const std::string marker = "Dynamixel ID " + std::to_string(id) + ":";
       if (fault_.find(marker) == std::string::npos) continue;
       if (motor_id != 0 && motor_id != id) {
@@ -368,7 +376,7 @@ class ArmController {
     // The software flag is not proof that every actuator actually accepted
     // the earlier torque-off writes. Read the hardware registers before the
     // reboot, and fail closed if any motor is still energized or unreadable.
-    for (uint8_t id : kIds) {
+    for (uint8_t id : ids_) {
       uint8_t torque = 1;
       uint8_t error = 0;
       const int result = packet_->read1ByteTxRx(port_.get(), id, kTorqueEnable,
@@ -421,10 +429,10 @@ class ArmController {
     }
     if (!online) throw std::runtime_error("faulted_motor_did_not_return_after_reboot");
 
-    // Shutdown recovery can re-enable the actuator. Force all five actuators
+    // Shutdown recovery can re-enable the actuator. Force all configured actuators
     // off, then read the register back before reporting recovery complete.
-    for (uint8_t id : kIds) write1_allow_hardware_alert(id, kTorqueEnable, 0);
-    for (uint8_t id : kIds) {
+    for (uint8_t id : ids_) write1_allow_hardware_alert(id, kTorqueEnable, 0);
+    for (uint8_t id : ids_) {
       uint8_t torque = 1;
       uint8_t error = 0;
       const int result = packet_->read1ByteTxRx(port_.get(), id, kTorqueEnable,
@@ -536,7 +544,7 @@ class ArmController {
     last_corrected_q_.reset();
     commanded_degrees_.reset();
     std::string first_error;
-    for (uint8_t id : kIds) {
+    for (uint8_t id : ids_) {
       try {
         write1(id, kTorqueEnable, 0);
       } catch (const std::exception& error) {
@@ -569,7 +577,7 @@ class ArmController {
 
   void read_positions(std::array<int32_t, 5>& ticks) {
     check_result(reader_.txRxPacket(), 0, 254);
-    for (size_t index = 0; index < kIds.size(); ++index) {
+    for (size_t index = 0; index < ids_.size(); ++index) {
       if (!reader_.isAvailable(kIds[index], kPresentPosition, 4)) {
         throw std::runtime_error("missing Dynamixel position sample");
       }
@@ -582,7 +590,7 @@ class ArmController {
     std::array<int32_t, 5> ticks{};
     read_positions(ticks);
     std::array<int32_t, 5> currents{};
-    for (size_t index = 0; index < kIds.size() - 1; ++index) {
+    for (size_t index = 0; index < 4; ++index) {
       uint16_t raw = 0;
       uint8_t error = 0;
       const int result = packet_->read2ByteTxRx(
@@ -591,21 +599,24 @@ class ArmController {
       currents[index] = static_cast<int32_t>(
           std::lround(static_cast<int16_t>(raw) * kCurrentUnitMa));
     }
-    uint16_t raw_load = 0;
-    uint8_t load_error = 0;
-    const int load_result = packet_->read2ByteTxRx(
-        port_.get(), kIds[4], kPresentLoad, &raw_load, &load_error);
-    check_result(load_result, load_error, kIds[4]);
-    const int32_t signed_load = static_cast<int16_t>(raw_load);
-    const int32_t claw_load_permille = std::min(1000, std::abs(signed_load));
+    int32_t claw_load_permille = -1;
+    if (ids_.size() == 5) {
+      uint16_t raw_load = 0;
+      uint8_t load_error = 0;
+      const int load_result = packet_->read2ByteTxRx(
+          port_.get(), kIds[4], kPresentLoad, &raw_load, &load_error);
+      check_result(load_result, load_error, kIds[4]);
+      const int32_t signed_load = static_cast<int16_t>(raw_load);
+      claw_load_permille = std::min(1000, std::abs(signed_load));
+    }
     snapshot_.sampled_monotonic_s = monotonic_seconds();
     std::copy(ticks.begin(), ticks.end(), snapshot_.ticks);
     std::copy(currents.begin(), currents.end(), snapshot_.currents_ma);
     snapshot_.claw_load_permille = claw_load_permille;
     snapshot_.valid = 1;
     read_failures_ = 0;
-    update_claw_contact_locked(ticks[4], claw_load_permille);
-    for (size_t index = 0; index < kIds.size() - 1; ++index) {
+    if (ids_.size() == 5) update_claw_contact_locked(ticks[4], claw_load_permille);
+    for (size_t index = 0; index < 4; ++index) {
       // Gripper address 126 is an estimated load value, not a current sample.
       // Only the four arm-axis current readings participate in this limit.
       if (std::abs(currents[index]) > config_.current_limit_ma) {
@@ -711,6 +722,7 @@ class ArmController {
   dynamixel::PacketHandler* packet_;
   dynamixel::GroupSyncWrite writer_;
   dynamixel::GroupSyncRead reader_;
+  std::vector<uint8_t> ids_ = std::vector<uint8_t>(kIds.begin(), kIds.end());
   std::mutex mutex_;
   std::thread monitor_;
   std::atomic<bool> stop_monitor_{false};
@@ -772,6 +784,12 @@ void* elesim_arm_create(const char* device, const ElesimArmConfig* config,
   return status == 0 ? result : nullptr;
 }
 
+int elesim_arm_set_claw_enabled(void* handle, int32_t enabled, char* error, size_t size) {
+  return guarded([&] {
+    if (enabled != 0 && enabled != 1) throw std::invalid_argument("invalid claw option");
+    arm(handle).set_claw_enabled(enabled != 0);
+  }, error, size);
+}
 int elesim_arm_open(void* handle, char* error, size_t size) {
   return guarded([&] { arm(handle).open(); }, error, size);
 }

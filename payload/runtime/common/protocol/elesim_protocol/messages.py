@@ -255,6 +255,7 @@ MAX_ENVELOPE_BYTES = 1_048_576
 ENDPOINT_ROLES = frozenset({"pilot", "robot", "sim", "ui"})
 
 CAPABILITY_OPERATOR_CONTROL = "operator_control"
+CAPABILITY_ARM_WITHOUT_CLAW = "hardware.arm.without_claw.v1"
 CAPABILITY_MOTION_ARM = "motion.arm"
 HOME_LOCAL_BRAKE_CAPABILITY = "simulation.home_gait.local_brake.v1"
 HOME_DIAGONAL_CAPABILITY = "simulation.home_gait.diagonal.v1"

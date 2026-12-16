@@ -25,7 +25,7 @@ def _config(*, camera_enabled: bool) -> SimpleNamespace:
         rgbd=SimpleNamespace(format="encoded-rgbd-v1"),
         use_go2=True,
         mapping=object(),
-        arm=object(),
+        arm=SimpleNamespace(claw_enabled=True),
         safety=SimpleNamespace(telemetry_period_s=0.1),
         device="",
         go2=Go2HardwareConfig(enabled=True),

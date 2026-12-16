@@ -300,7 +300,7 @@ class RobotRuntime:
             degrees=degrees,
             currents_ma=dict(sample.currents_ma),
             q=motor_deg_to_sim_q(motor, self.mapping),
-            claw_load_permille=int(sample.claw_load_permille),
+            claw_load_permille=sample.claw_load_permille,
         )
 
     def _read_arm_snapshot(self, now: float) -> ArmSnapshot:
@@ -446,6 +446,8 @@ class RobotRuntime:
                 return False, "unsafe_to_clear: " + self.safety_fault
             return True, f"motor_id_{motor_id}_rebooted; torque_off_verified"
         if command == "claw":
+            if not self.hardware_config.claw_enabled:
+                return False, "claw_not_installed"
             degrees = self._finite_number(payload.get("degrees"), name="claw degrees")
             if not 0.0 <= degrees <= 360.0:
                 return False, "claw_out_of_bounds"
@@ -481,6 +483,9 @@ class RobotRuntime:
         if "claw_closed" in payload and not isinstance(payload["claw_closed"], bool):
             return False, "bad_claw_state"
 
+        if "claw_closed" in payload and not self.hardware_config.claw_enabled and q is None:
+            return False, "claw_not_installed"
+
         pose = None
         obstacles_avoid = None
         if self.go2 is not None:
@@ -506,7 +511,7 @@ class RobotRuntime:
                     motor.u_s1,
                     motor.u_s2,
                 )
-        if "claw_closed" in payload and self.hw is not None:
+        if "claw_closed" in payload and self.hardware_config.claw_enabled and self.hw is not None:
             self.hw.command_claw_deg(
                 self.hardware_config.claw_closed_deg
                 if payload["claw_closed"] else self.hardware_config.claw_open_deg
@@ -596,7 +601,7 @@ class RobotRuntime:
             result["imu_reader"] = self.imu_reader.snapshot()
         snapshot = self._arm_snapshot
         if snapshot is not None:
-            claw_deg = snapshot.degrees.get(5)
+            claw_deg = snapshot.degrees.get(5) if self.hardware_config.claw_enabled else None
             if claw_deg is not None:
                 result["claw_closed"] = (
                     abs(claw_deg - self.hardware_config.claw_closed_deg)

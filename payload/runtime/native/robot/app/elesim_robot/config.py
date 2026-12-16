@@ -43,6 +43,11 @@ class HardwareConfig:
     max_bend_rad_s: float = ArmSpeedProfile.max_bend_rad_s
     claw_open_deg: float = 340.0
     claw_closed_deg: float = 230.0
+    claw_enabled: bool = True
+
+    def __post_init__(self) -> None:
+        if type(self.claw_enabled) is not bool:
+            raise ValueError("arm.claw_enabled must be a boolean")
 
 
 @dataclass(frozen=True)

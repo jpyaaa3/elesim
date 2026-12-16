@@ -294,3 +294,20 @@ def test_gripper_sustained_load_holds_while_still_compressing_object(controller_
         if mover is not None:
             mover.join(timeout=1.0)
         arm.close()
+
+
+def test_four_motor_bus_never_enables_or_commands_claw(controller_library):
+    arm, lib = make_arm(controller_library, hardware=HardwareConfig(claw_enabled=False, baudrate=57600))
+    try:
+        arm.torque_on_all()
+        assert all(lib.fake_read(i, 64) == 1 for i in range(1, 5))
+        assert lib.fake_read(5, 64) == 0
+        snapshot = arm.snapshot()
+        assert set(snapshot.ticks) == {1, 2, 3, 4}
+        assert snapshot.claw_load_permille is None
+        with pytest.raises(RuntimeError, match="claw_not_installed"):
+            arm.command_claw_deg(230)
+        arm.torque_off_all()
+        assert all(lib.fake_read(i, 64) == 0 for i in range(1, 6))
+    finally:
+        arm.close()

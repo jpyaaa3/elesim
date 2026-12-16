@@ -666,3 +666,15 @@ def test_arm_torque_switch_preserves_drive_and_original_deadman():
     clock.advance(.11)
     value.tick()
     assert go2.velocities[-1] == (0., 0., 0.)
+
+
+def test_no_claw_rejects_standalone_commands_and_keeps_arm_targets():
+    value, arm = runtime()
+    value.hardware_config = HardwareConfig(claw_enabled=False)
+    value.grant_lease("pilot-a", "lease-a")
+    for seq, payload in enumerate([dict(command="claw", degrees=230), dict(command="target", claw_closed=True)], 1):
+        assert value.apply(command(payload, seq=seq)) == (False, "claw_not_installed")
+    assert value.apply(command(dict(command="target", q=[-.1, 0., .1, -.1], claw_closed=False), seq=3))[0]
+    assert arm.target is not None and arm.claw_target is None
+    with pytest.raises(ValueError, match="claw_enabled"):
+        HardwareConfig(claw_enabled="false")

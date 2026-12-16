@@ -402,7 +402,13 @@ class ArmTrajectory:
             raise RuntimeError("Robot hardware read failure")
         if torque and not s.torque_enabled:
             raise RuntimeError("Torque must already be ON; executor never enables it")
-        if s.claw_closed is not False:
+        from elesim_protocol import CAPABILITY_ARM_WITHOUT_CLAW
+        without_claw = any(
+            d.get("role") == "robot" and d.get("endpoint_id") == self.connection.active_target
+            and CAPABILITY_ARM_WITHOUT_CLAW in d.get("capabilities", ())
+            for d in getattr(self.connection, "endpoints", ())
+        )
+        if s.claw_closed is not False and not (without_claw and s.claw_closed is None):
             raise RuntimeError("planning model requires measured open claws")
         if max(abs(float(v)) for v in s.go2_vel) > 1e-4:
             raise RuntimeError("GO2 must be stationary for arm-only planning")
