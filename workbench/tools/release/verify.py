@@ -129,6 +129,7 @@ SETUP_PYTHON_MODULES = frozenset(
         "releases",
         "readable_names",
         "request",
+        "robot_profile",
         "runtime_status",
         "security_provisioning",
         "security_views",

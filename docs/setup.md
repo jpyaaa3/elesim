@@ -829,3 +829,36 @@ Jetson safety를 증명하지 않는다. 그 항목은 [`status.md`](status.md)�
 로컬 세션에서 적용한다. 원복은 기록한 profile·powersave·autoconnect 값으로
 되돌리고 현장 임시 oneshot unit이 있다면 그 정확한 unit도 해제한다.
 EleSim 설치/시작은 NetworkManager나 Wi-Fi 설정을 자동 변경하지 않는다.
+
+### Jetson Robot 설치 프로필
+
+Robot 설치를 시작하는 셸에서 아래 환경 변수를 지정할 수 있다. 설정을
+생략하면 기존 설치값을 유지하고 신규 설치에는 배포 기본값을 쓴다.
+
+| ELESIM_ROBOT_PROFILE | GO2 및 브리지 의존성 | 카메라 | 팔 IMU |
+| --- | --- | --- | --- |
+| arm-only | 끔 | 끔 | 기본 끔 |
+| arm-go2 | 켬 | 끔 | 기본 끔 |
+| full | 켬 | 켬 | 설치된 경로 유지 |
+
+`ELESIM_ROBOT_DEVICE`와 `ELESIM_ROBOT_IMU_DEVICE`는 해당 호스트의
+`/dev/` 경로다. IMU 경로는 명시하면 프로필보다 우선하고 빈 문자열이면 끈다.
+`ELESIM_ROBOT_BAUDRATE`는 모터 버스 속도이고 `ELESIM_ROBOT_CLAW`는
+장착 시 1, 미장착 시 0이다. 이 두 값은 프로필과 별개다.
+
+GO2 사용 시 `ELESIM_UNITREE_INTERFACE`, `ELESIM_UNITREE_DOMAIN_ID`,
+`ELESIM_UNITREE_ROS2_WS`를 사설 NIC, 도메인, ROS 워크스페이스에 맞춘다.
+관리용 SSH 주소로 이 값을 추론하지 않는다. 연결 관리자에서 DDS 설정을
+재생성해도 장치 경로, 모터 보정, 카메라, 자세 출처와 대체값은 보존된다.
+프로필 변경 시 생성한 systemd unit의 의존성도 바뀌므로 실제 서비스 등록 전에
+새 unit과 기존 unit을 비교한다. 설치기가 기존 unit을 직접 바꾸지는 않는다.
+
+Robot 호스트의 설치 bin에서 `./elesim-robot --check-hardware`를 실행하면
+모터와 DDS를 열지 않고 직렬 장치 권한, 라이브러리, 활성화된 카메라 SDK와
+Unitree 링크·overlay를 점검한다. 문제가 있으면 종료 코드는 1이다.
+이 검사는 모터 응답, 카메라 프레임이나 DDS 수신을 증명하지 않는다.
+
+팔을 독립 고정대에 장착했다면 Pilot의 해당 배포 설정에서도
+`simulation.runtime.use_go2: false`와 실제 고정대 위치를 확인한다.
+Robot의 프로필은 다른 호스트의 Pilot 좌표계를 자동 변경하지 않는다.
+GO2에 장착된 팔은 자세 수신이 끊겨도 고정대 좌표로 전환하지 않는다.

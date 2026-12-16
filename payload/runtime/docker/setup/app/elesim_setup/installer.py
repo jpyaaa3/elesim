@@ -12,7 +12,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Iterable, Mapping, Sequence
 
+from .robot_profile import RobotProfile
 from .configuration import (
+    installed_uses_go2,
     RobotHostSettings,
     installed_robot_host_settings,
     bind_installed_data_paths,
@@ -139,6 +141,9 @@ class Installer:
             if shell_bashrc is None
             else Path(os.path.abspath(os.fspath(shell_bashrc.expanduser())))
         )
+        self.profile = RobotProfile.from_env(os.environ)
+        self.use_go2 = (self.profile.name != "arm-only" if self.profile.name
+                        else installed_uses_go2(self.state))
         self.robot_host = _resolve_native_robot_host()
         saved_host = installed_robot_host_settings(self.state)
         if saved_host is not None:
@@ -173,7 +178,8 @@ class Installer:
         self._validate_source()
         self.state.require_installable_dds()
         self._validate_robot_network_boundary()
-        self._validate_unitree_workspace()
+        if self.use_go2:
+            self._validate_unitree_workspace()
         if self.state.turn.mode == "external" and "sim" in self.state.roles:
             credentials = self.state.turn.credential_path
             if credentials is None:
@@ -210,7 +216,7 @@ class Installer:
             self._install_role(role)
         generate_role_configs(
             self.state,
-            robot_host=self.robot_host.config_settings,
+            robot_host=self.robot_host.config_settings, robot_profile=self.profile,
         )
         self._write_wrappers()
         robot_services = self._write_robot_service_units()
@@ -339,6 +345,8 @@ class Installer:
             raise ValueError(
                 "Robot installation requires an explicit inter-host EleSim DDS interface"
             )
+        if not self.use_go2:
+            return
         if elesim_interface == self.robot_host.unitree_interface:
             raise ValueError(
                 "The EleSim DDS interface matches the private Unitree interface. "
@@ -702,7 +710,7 @@ class Installer:
                 self.state.bin_path / "elesim-status",
                 render_native_status_wrapper(
                     robot_unit=ROBOT_SYSTEMD_UNIT,
-                    bridge_unit=UNITREE_BRIDGE_SYSTEMD_UNIT,
+                    bridge_unit=UNITREE_BRIDGE_SYSTEMD_UNIT if self.use_go2 else None,
                 ),
             )
         write_executable(
@@ -745,18 +753,21 @@ class Installer:
         robot_wrapper = self.state.bin_path / "elesim-robot"
         bridge_wrapper = self.state.bin_path / "elesim-unitree-bridge"
         marker = provisioning_required_path(self.state)
+        bridge_order = f" {UNITREE_BRIDGE_SYSTEMD_UNIT}" if self.use_go2 else ""
+        bridge_binding = f"BindsTo={UNITREE_BRIDGE_SYSTEMD_UNIT}\n" if self.use_go2 else ""
+        groups = f"SupplementaryGroups={self.robot_host.bridge_user}\n" if self.use_go2 else ""
         robot_content = (
             "[Unit]\n"
             "Description=EleSim robot hardware endpoint\n"
-            f"After=network-online.target {UNITREE_BRIDGE_SYSTEMD_UNIT}\n"
+            f"After=network-online.target{bridge_order}\n"
             "Wants=network-online.target\n"
-            f"BindsTo={UNITREE_BRIDGE_SYSTEMD_UNIT}\n"
+            f"{bridge_binding}"
             f"ConditionPathExists=!{_systemd_path(marker)}\n"
             "\n"
             "[Service]\n"
             "Type=simple\n"
             f"User={self.robot_host.robot_user}\n"
-            f"SupplementaryGroups={self.robot_host.bridge_user}\n"
+            f"{groups}"
             f"Environment={_systemd_quote(f'HOME={self.robot_host.robot_home}')}\n"
             f"WorkingDirectory={_systemd_path(role_root)}\n"
             f"ExecStart={_systemd_quote(robot_wrapper)}\n"
@@ -811,6 +822,24 @@ class Installer:
     def _log_robot_service_registration(self, services: Sequence[Path]) -> None:
         robot_service, bridge_service = tuple(services)
         self.log("[Robot systemd] The installer did not change sudo/systemd state.")
+        if self.use_go2:
+            self._log_bridge_registration(bridge_service)
+        self.log(
+            "$ sudo install -m 0644 -- "
+            + shlex.quote(str(robot_service))
+            + f" /etc/systemd/system/{ROBOT_SYSTEMD_UNIT}"
+        )
+        self.log("$ sudo systemctl daemon-reload")
+        if self.state.dds.managed_security_pending:
+            self.log(f"$ sudo systemctl enable {ROBOT_SYSTEMD_UNIT}")
+            self.log(
+                "[Robot systemd] Do not start services until elesim-connections "
+                "has completed provisioning."
+            )
+        else:
+            self.log(f"$ sudo systemctl enable --now {ROBOT_SYSTEMD_UNIT}")
+
+    def _log_bridge_registration(self, bridge_service: Path) -> None:
         self.log(
             "$ sudo groupadd --force --system "
             + shlex.quote(self.robot_host.bridge_user)
@@ -861,20 +890,6 @@ class Installer:
             + shlex.quote(str(bridge_service))
             + f" /etc/systemd/system/{UNITREE_BRIDGE_SYSTEMD_UNIT}"
         )
-        self.log(
-            "$ sudo install -m 0644 -- "
-            + shlex.quote(str(robot_service))
-            + f" /etc/systemd/system/{ROBOT_SYSTEMD_UNIT}"
-        )
-        self.log("$ sudo systemctl daemon-reload")
-        if self.state.dds.managed_security_pending:
-            self.log(f"$ sudo systemctl enable {ROBOT_SYSTEMD_UNIT}")
-            self.log(
-                "[Robot systemd] Do not start services until elesim-connections "
-                "has completed provisioning."
-            )
-        else:
-            self.log(f"$ sudo systemctl enable --now {ROBOT_SYSTEMD_UNIT}")
 
     def _dds_environment(
         self,
@@ -978,7 +993,7 @@ def preflight_notes(
     if "ui" in selected:
         notes.append("UI requires OpenGL/GLFW and a desktop display environment.")
     if "robot" in selected:
-        notes.append("Robot requires ROS2 Humble, unitree_ros2, RealSense, and serial-device permissions.")
+        notes.append("Robot requires ROS2 Humble and serial access. Check the configured camera SDK and Unitree overlay when enabled.")
     notes.append("The installer does not automatically run sudo or configure the firewall.")
     return tuple(notes)
 

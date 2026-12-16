@@ -15,6 +15,8 @@ from typing import Any, Mapping
 
 import yaml
 
+from .robot_profile import RobotProfile
+
 from .state import DdsSettings, InstallState, RobotHostSettings
 from .instances import InstanceState
 
@@ -282,6 +284,7 @@ def generate_role_configs(
     state: InstallState,
     *,
     robot_host: RobotHostSettings | None = None,
+    robot_profile: RobotProfile | None = None,
 ) -> dict[str, Path]:
     """Write only installed copies; source-tree defaults remain untouched."""
 
@@ -306,7 +309,7 @@ def generate_role_configs(
             payload = _robot_config(
                 state,
                 destination.parent / "default.yaml",
-                robot_host=robot_host,
+                robot_host=robot_host, robot_profile=robot_profile,
             )
         else:
             raise ValueError(f"unknown role: {role}")
@@ -709,6 +712,16 @@ def _sim_app_config(state: InstallState) -> dict[str, Any]:
     }
 
 
+def installed_uses_go2(state: InstallState) -> bool:
+    path = generated_config_path(state, "robot")
+    if not path.is_file():
+        return True
+    _reject_symlink_ancestors(path, name="existing Robot configuration")
+    raw = _read_yaml(path)
+    return (raw.get("runtime", {}).get("use_go2") is not False
+            and raw.get("go2", {}).get("enabled") is not False)
+
+
 def installed_robot_host_settings(state: InstallState) -> RobotHostSettings | None:
     if state.robot_host is not None:
         return state.robot_host.validate()
@@ -729,6 +742,7 @@ def _robot_config(
     source: Path,
     *,
     robot_host: RobotHostSettings | None = None,
+    robot_profile: RobotProfile | None = None,
 ) -> dict[str, Any]:
     raw = _read_yaml(source)
     runtime = dict(raw.get("runtime") or {})
@@ -755,6 +769,10 @@ def _robot_config(
     if installed.is_file():
         _reject_symlink_ancestors(installed, name="existing Robot configuration")
         existing = _read_yaml(installed)
+        for key in ("enabled", "pose_source", "pose_timeout_s", "fallback_position_xyz", "fallback_rpy",
+                    "world_frame_offset_xyz", "world_frame_yaw_deg", "leg_sync"):
+            if key in (existing.get("go2") or {}):
+                raw["go2"][key] = existing["go2"][key]
         for section in ("arm", "mapping", "safety"):
             if isinstance(existing.get(section), Mapping):
                 raw[section].update(existing[section])
@@ -780,6 +798,8 @@ def _robot_config(
             }
         )
         raw["go2"] = go2
+    if robot_profile is not None:
+        robot_profile.apply(raw)
     raw["dds"] = _dds_payload(state, "robot")
     raw.pop("security", None)
     return raw

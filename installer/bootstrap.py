@@ -191,6 +191,7 @@ _BOOTSTRAP_SETUP_PYTHON_FILES = frozenset(
         "release_publication",
         "readable_names",
         "request",
+        "robot_profile",
         "runtime_status",
         "security_provisioning",
         "security_views",

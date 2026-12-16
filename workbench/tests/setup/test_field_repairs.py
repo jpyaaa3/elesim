@@ -164,3 +164,37 @@ def test_ui_policy_rejects_dangling_symlink(local_state):
     policy.symlink_to(policy.parent / "missing.json")
     with pytest.raises(ValueError, match="non-symlinked"):
         ContainerInstaller(state)
+
+
+@pytest.mark.parametrize("profile,go2,camera", [
+    ("arm-only", False, False), ("arm-go2", True, False), ("full", True, True)])
+def test_native_profile_survives_regeneration(local_state, monkeypatch, profile, go2, camera):
+    state = local_state(roles=("robot",), dds=DdsSettings(domain_id=1, interface="tailscale0"))
+    copy_role_configs(state)
+    monkeypatch.setenv("ELESIM_ROBOT_PROFILE", profile)
+    monkeypatch.setenv("ELESIM_ROBOT_CLAW", "0")
+    monkeypatch.setenv("ELESIM_ROBOT_BAUDRATE", "57600")
+    setup = installer.Installer(state, dry_run=True)
+    written = configuration.generate_role_configs(setup.state, robot_profile=setup.profile)["robot"]
+    original = yaml.safe_load(written.read_text())
+    original["go2"]["fallback_rpy"] = [0.1, 0., 0.]
+    written.write_text(yaml.safe_dump(original))
+    monkeypatch.delenv("ELESIM_ROBOT_PROFILE")
+    again = installer.Installer(setup.state, dry_run=True)
+    configuration.generate_role_configs(again.state)
+    raw = yaml.safe_load(written.read_text())
+    assert raw["runtime"]["use_go2"] is raw["go2"]["enabled"] is again.use_go2 is go2
+    assert raw["camera"]["enabled"] is camera
+    assert raw["arm"]["baudrate"] == 57600 and raw["arm"]["claw_enabled"] is False
+    assert raw["go2"]["fallback_rpy"] == [0.1, 0., 0.]
+    robot, _ = again._write_robot_service_units()
+    assert ("BindsTo=elesim-unitree-bridge.service" in robot.read_text()) is go2
+
+
+@pytest.mark.parametrize("key,value", [
+    ("PROFILE", "unknown"), ("CLAW", "false"), ("BAUDRATE", "0"),
+    ("DEVICE", "/dev/../tmp/path"), ("IMU_DEVICE", "ttyACM0")])
+def test_invalid_robot_profile_options_are_rejected(key, value):
+    from elesim_setup.robot_profile import RobotProfile
+    with pytest.raises(ValueError):
+        RobotProfile.from_env({"ELESIM_ROBOT_" + key: value})

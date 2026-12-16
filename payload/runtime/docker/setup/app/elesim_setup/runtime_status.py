@@ -187,7 +187,7 @@ def render_compose_status_wrapper(
 def render_native_status_wrapper(
     *,
     robot_unit: str,
-    bridge_unit: str,
+    bridge_unit: str | None,
 ) -> str:
     """Render a read-only status command for a native Robot installation."""
 
@@ -219,9 +219,7 @@ def render_native_status_wrapper(
         "status_unit robot "
         + _quoted(robot_unit)
         + "\n"
-        "status_unit unitree_bridge "
-        + _quoted(bridge_unit)
-        + "\n"
+        + ("status_unit unitree_bridge " + _quoted(bridge_unit) + "\n" if bridge_unit else "")
     )
 
 

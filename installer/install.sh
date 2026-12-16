@@ -276,9 +276,6 @@ docker_args=(
   --env "LOGNAME=$host_user"
   --env "USERNAME=$host_user"
   --env "ELESIM_OPERATOR_HOME=$HOME"
-  --env "ELESIM_UNITREE_ROS2_WS=$unitree_ros2_ws"
-  --env "ELESIM_UNITREE_INTERFACE=${ELESIM_UNITREE_INTERFACE:-eth0}"
-  --env "ELESIM_UNITREE_DOMAIN_ID=${ELESIM_UNITREE_DOMAIN_ID:-1}"
   --env "ELESIM_REPOSITORY=$repository"
   --env "ELESIM_REF=$ref"
   --env "ELESIM_CACHE_DIR=$cache_dir"
@@ -309,6 +306,16 @@ docker_args=(
   --volume "$HOME:$HOME"
   --volume "$bootstrap_tmp:/tmp/elesim-bootstrap.py:ro"
 )
+# Unset options must not overwrite the installed hardware or private network.
+robot_options=(
+  ELESIM_UNITREE_INTERFACE ELESIM_UNITREE_DOMAIN_ID ELESIM_UNITREE_ROS2_WS UNITREE_ROS2_WS
+  ELESIM_ROBOT_PROFILE ELESIM_ROBOT_DEVICE ELESIM_ROBOT_IMU_DEVICE ELESIM_ROBOT_BAUDRATE ELESIM_ROBOT_CLAW
+)
+for key in "${robot_options[@]}"; do
+  if [[ -v "$key" ]]; then
+    docker_args+=(--env "$key=${!key}")
+  fi
+done
 if [[ -n "$source_revision_file" ]]; then
   docker_args+=(--env "ELESIM_SOURCE_REVISION_FILE=$source_revision_file")
 fi
@@ -364,9 +371,6 @@ host_bootstrap_env=(
   "LOGNAME=$host_user"
   "USERNAME=$host_user"
   "ELESIM_OPERATOR_HOME=$HOME"
-  "ELESIM_UNITREE_ROS2_WS=$unitree_ros2_ws"
-  "ELESIM_UNITREE_INTERFACE=${ELESIM_UNITREE_INTERFACE:-eth0}"
-  "ELESIM_UNITREE_DOMAIN_ID=${ELESIM_UNITREE_DOMAIN_ID:-1}"
   "ELESIM_REPOSITORY=$repository"
   "ELESIM_REF=$ref"
   "ELESIM_CACHE_DIR=$cache_dir"
@@ -399,6 +403,11 @@ host_bootstrap_env=(
   "ELESIM_HOST_DOCKER_ENDPOINT=$docker_context_endpoint"
   "ELESIM_HOST_DOCKER_HOST_OVERRIDE=$docker_host_override"
 )
+for key in "${robot_options[@]}"; do
+  if [[ -v "$key" ]]; then
+    host_bootstrap_env+=("$key=${!key}")
+  fi
+done
 if [[ -n "${ELESIM_ARCHIVE_URL:-}" ]]; then
   # Keep a custom archive URL in the environment rather than exposing it in
   # the host bootstrap command line.  The container path uses the same

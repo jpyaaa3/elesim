@@ -582,8 +582,9 @@ topics를 Tailscale/LAN으로 노출하지 않는다.
 
 Bridge unit의 `Type=notify`는 ROS 초기화와 IPC socket listen이 완료된 뒤의
 `READY=1`을 기다린다. Robot은 그 뒤 시작하므로 `Type=simple`에서 발생했던
-socket 생성 전 연결 실패와 두 unit의 반복 재시작을 피한다. GO2 비활성화
-설정에서도 준비 완료를 알리므로 팔 전용 Robot이 대기 상태에 갇히지 않는다.
+socket 생성 전 연결 실패와 두 unit의 반복 재시작을 피한다. 신규 arm-only 설치는
+Robot unit이 브리지에 의존하지 않는다. GO2 사용 시 Robot과 브리지의
+IPC 버전이 일치하도록 두 실행 파일과 unit을 같은 배포본으로 준비한다.
 
 기본 NIC/domain이 실제 기기의 값이라는 뜻은 아니다. 설치 시
 `ELESIM_UNITREE_INTERFACE`, `ELESIM_UNITREE_DOMAIN_ID`,
@@ -599,7 +600,7 @@ Unitree daemon은 colcon/ament overlay를 nounset 없이 읽되 source 실패는
 `COLCON_TRACE` 등 내부 변수를 임의로 정의할 필요가 없다.
 
 `dist/releases/robot`은 standalone/manual artifact다. Managed connection
-topology에는 native setup으로 생성한 prefix와 두 unit을 사용하고, standalone
+topology에는 native setup으로 생성한 prefix와 해당 프로필의 unit을 사용하고, standalone
 release layout을 managed host처럼 등록하지 않는다.
 
 Robot native 설치는 포함된 Dynamixel SDK 소스와 C++ arm controller를 Jetson에서
