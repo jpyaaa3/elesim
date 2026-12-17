@@ -272,11 +272,19 @@ class DeployedPolicy:
 
     ZERO_LOAD = (0.0, 0.0, 0.0, 0.0)
 
-    def __init__(self, policy_path: Path, manifest_path: Path, *, mapping: Any = None) -> None:
+    def __init__(self, policy_path: Path, manifest_path: Path, *, mapping: Any = None, demo_home=None) -> None:
         import torch
 
         self._torch = torch
-        self.iface = Interface.from_manifest(Path(manifest_path)).restricted_to_mapping(mapping)
+        interface = Interface.from_manifest(Path(manifest_path))
+        if demo_home is not None:
+            # Only the Oct 27 fixed fixture uses a different starting rail position.
+            if (mapping is None or len(demo_home) != 4 or abs(demo_home[0] + .12) > 1e-8
+                    or abs(interface.home[0] + .1656) > 1e-8
+                    or any(abs(a-b) > 1e-8 for a, b in zip(demo_home[1:], interface.home[1:]))):
+                raise ValueError("Unexpected Wrap demo Home")
+            interface = replace(interface, home=(-.12, *interface.home[1:]))
+        self.iface = interface.restricted_to_mapping(mapping)
         self.iface.validate_mapping(mapping)
         if self.iface.action_dim not in (4, 5):
             raise ValueError("exported wrap policy action.dim must be 4 or 5")

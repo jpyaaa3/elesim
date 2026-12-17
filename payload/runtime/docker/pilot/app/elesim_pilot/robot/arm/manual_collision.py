@@ -33,6 +33,9 @@ class ManualArmCollision:
         self.bounds = arm.bounds
         self.motion = np.vstack((arm.pair_lipschitz, self.geometry._lipschitz))
 
+    def _self_clearances(self, q, gaps, span, deadline):
+        return gaps - self.geometry.arm.required_gap
+
     def require_path(self, start, goal, world_from_arm, body_from_arm=None, previous=None):
         """Cover independent motor rates and any target still being superseded."""
         g = self.geometry
@@ -63,11 +66,11 @@ class ManualArmCollision:
                 external = np.minimum(floor, trunk)
             return external - g.margin_m - g._tracking_margin, external == floor
 
-        def clearances(q):
+        def clearances(q, span=None):
             centers, gaps = g.arm.centers_and_clearances(q)
             centers = centers @ g.base[:3, :3].T + g.base[:3, 3]
             env, floor_closest = external_gaps(q, centers, np.zeros_like(centers), 0.)
-            own = gaps - g.arm.required_gap
+            own = self._self_clearances(q, gaps, span, deadline)
             if np.any(own <= 0):
                 a, b = g.arm.pairs[int(np.argmin(own))]
                 raise ArmClearanceViolation(f'manual arm path blocked: self-collision margin between {a} and {b}', q)
@@ -112,7 +115,7 @@ class ManualArmCollision:
                 left[1] = right[1] = mid[1]
                 pending.extend(((low, left), (right, high)))
                 continue
-            gaps = clearances(mid)
+            gaps = clearances(mid, radii)
             uncertain = gaps <= self.motion @ radii
             if uncertain.any():
                 centers, widths = sphere_intervals(g.arm, mid, radii)

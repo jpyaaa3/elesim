@@ -44,6 +44,21 @@ def test_fan_notches_and_uncertainty(planner):
         table.select([0,0], float('nan'))
 
 
+def test_planned_fan_keeps_its_own_margin_and_never_falls_back(planner):
+    model = planner.model
+    rows = [dict(r, xy_mm=[x, 0], radii_mm=[30]*16)
+            for x, r in zip((0, 20), model.capture.rows)]
+    table = CaptureTable(rows, model.meta)
+    point = rows[1]['point']
+    assert table.select([5, 0], 1.)['point'] != point
+    assert table.select([5, 0], 1., planned_point=point)['point'] == point
+    assert table.select([-9.5, 0], 1.)
+    assert table.select([-9.5, 0], 1., planned_point=point) is None
+    assert table.select([5, 0], 1., planned_point=-1) is None
+    with pytest.raises(ValueError, match="Ambiguous"):
+        CaptureTable([rows[0], rows[0]], model.meta)
+
+
 def test_capture_asset_integrity(tmp_path):
     shutil.copytree(ROOT, tmp_path/'model')
     (tmp_path/'model/capture.json').write_text('[]')
@@ -311,8 +326,22 @@ def test_admission_distinguishes_extend_from_missing_fan(planner):
     note = {}
     assert planner.model.capture_solution([-98.95784,299.2755],7.745,diagnostic=note) is None
     assert note['reason'] == 'extend_collision' and note['capture_margin_mm'] > 0
+    point = note['rejected_point']
+    note.clear()
+    assert planner.model.capture_solution([-98.95784,299.2755], 7.745,
+                                          diagnostic=note, planned_point=point) is None
+    assert note['reason'] == 'extend_collision' and note['rejected_point'] == point
     assert planner.model.capture_solution([0.,500.],7.745,diagnostic=note) is None
     assert note['reason'] == 'outside_capture'
+
+
+def test_all_diameters_recheck_the_same_fan_margin(planner):
+    for diameter in range(50, 201, 5):
+        table = planner.model.table_for(diameter)
+        for center in table.centers:
+            best = table.select(center, 1.)
+            if best is not None:
+                assert table.select(center, 1., planned_point=best['point']) == best
 
 
 @requires_node

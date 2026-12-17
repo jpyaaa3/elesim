@@ -127,7 +127,12 @@ def _action_button(label, enabled, width):
             imgui.pop_style_var()
 
 
-def _draw_hug_row(panel, button_width, enabled):
+def _draw_hug_row(panel, button_width, enabled, *, robot=False):
+    if getattr(panel, "_hug_demo", False):
+        imgui.text("Demo Mode | Oct 27 Wrap RL | 100 mm")
+        if _action_button("Plan Hug", enabled, button_width):
+            _path_request(panel, "start_manual_hug", None, 100, robot, "oct27-wrap-100")
+        return
     imgui.align_text_to_frame_padding()
     imgui.text("Target diameter")
     imgui.same_line()
@@ -143,9 +148,12 @@ def _draw_hug_row(panel, button_width, enabled):
     finally:
         imgui.pop_item_width()
     imgui.same_line()
-    if _action_button("Hug", enabled, button_width):
+    if _action_button("Plan Hug" if robot else "Hug", enabled, button_width):
         xyz = [panel.state.target_x, panel.state.target_y, panel.state.target_z]
-        _path_request(panel, "start_manual_hug", xyz, panel._hug_diameter_mm)
+        if robot:
+            _path_request(panel, "start_manual_hug", xyz, panel._hug_diameter_mm, True)
+        else:
+            _path_request(panel, "start_manual_hug", xyz, panel._hug_diameter_mm)
 
 
 def _draw_curobo(panel):
@@ -158,22 +166,47 @@ def _draw_curobo(panel):
     stopping = pending and action["name"] == "cancel_arm_trajectory"
     can_plan = available and not active and not pending and status.get("can_plan", True)
     can_execute = phase == "ready" and bool(status.get("plan_id")) and not pending
+    robot_plan = bool(status.get("robot_hug_plan")) and phase == "ready"
+    if not status.get("hug_demo_available"):
+        panel._hug_demo = False
+    demo = getattr(panel, "_hug_demo", False)
+    demo_plan = bool(status.get("hug_demo")) and phase == "ready"
+    if demo and not demo_plan:
+        can_execute = False
+    if demo_plan:
+        can_execute = (can_execute and demo and bool(status.get("preview"))
+                       and status.get("hug_diameter_mm") == 100
+                       and bool(status.get("hug_demo_sim")) != bool(status.get("robot_hug_target")))
+    if robot_plan:
+        can_execute = (can_execute and status.get("robot_hug_target")
+                       and bool(status.get("hug_demo")) == demo
+                       and status.get("hug_diameter_mm") == (100 if demo else getattr(panel, "_hug_diameter_mm", 100))
+                       and bool(status.get("preview")))
     pending_motion = pending and action["name"] in {
         "plan_arm_to_target", "execute_arm_trajectory", "load_arm_trajectory", "start_manual_hug",
     }
     can_stop = not stopping and (active or phase == "ready" or pending_motion)
 
     width = max(1.0, (imgui.get_content_region_available_width() - 2 * _style_spacing_x(panel)) / 3)
-    if _action_button("Plan", can_plan, width):
+    if _action_button("Plan", can_plan and not demo, width):
         _path_request(panel, "plan_arm_to_target")
     imgui.same_line()
-    if _action_button("Execute", can_execute, width):
-        _path_request(panel, "execute_arm_trajectory", str(status["plan_id"]))
+    execute_label = "Execute Policy" if demo_plan else ("Execute Hug" if robot_plan else "Execute")
+    if _action_button(execute_label, can_execute, width):
+        extra = (status["hug_diameter_mm"],) if robot_plan or demo_plan else ()
+        _path_request(panel, "execute_arm_trajectory", str(status["plan_id"]), *extra)
     imgui.same_line()
     if _action_button("Stop", can_stop, width):
         _path_request(panel, "cancel_arm_trajectory")
 
-    _draw_hug_row(panel, width, status.get("can_hug", False) and not active and not pending and phase != "ready")
+    _draw_hug_row(panel, width, status.get("can_hug", False) and not active and not pending and phase != "ready",
+                  robot=bool(status.get("robot_hug_target")))
+    if demo_plan:
+        imgui.text_wrapped("Execute Policy moves the real arm." if robot_plan else "Execute Policy runs in Sim.")
+        imgui.text_wrapped("Preview assumes ideal tracking. The policy uses live feedback. Stop cancels.")
+    elif robot_plan:
+        imgui.text_wrapped("Execute Hug moves the real arm. Confirm the cylinder and clear the workspace. "
+                           "Stop discards this plan.")
 
     action = getattr(panel, "_curobo_action", {})
     hug = status.get("hug_diameter_mm")
@@ -205,6 +238,15 @@ def _draw_curobo(panel):
 
     if imgui.tree_node("Details##ik"):
         try:
+            if status.get("hug_demo_available"):
+                locked = active or phase == "ready" or action.get("pending")
+                if locked:
+                    imgui.text_disabled("Demo Mode " + ("ON" if demo else "OFF") + " (Stop to change)")
+                else:
+                    _, panel._hug_demo = imgui.checkbox("Demo Mode", demo)
+                if getattr(panel, "_hug_demo", False):
+                    imgui.text_wrapped("Hug ignores Target XYZ and diameter. Fixed 100 mm cylinder, "
+                                       "Go2 frame (m) 0.368, 0.160, 0.550. Place the cylinder manually.")
             _draw_details(panel, status, phase, active or action.get("pending"))
         finally:
             imgui.tree_pop()
@@ -212,8 +254,15 @@ def _draw_curobo(panel):
 
 def _draw_details(panel, status, phase, busy):
     current_xyz = _valid_xyz(status.get("current_xyz"))
-    imgui.text_wrapped("Hug starts immediately in Sim from Home. Use Target XYZ for the upright "
-                       "cylinder centre and select 50–200 mm in 5 mm steps. Stop cancels playback.")
+    if getattr(panel, "_hug_demo", False):
+        imgui.text_wrapped("From Home, choose Plan Hug, review the preview, then Execute Policy. "
+                           "One attempt only. Clear the workspace.")
+    elif status.get("robot_hug_target"):
+        imgui.text_wrapped("Plan Hug checks a stationary Robot path from Home. Use the measured world "
+                           "centre of an upright 1.1 m cylinder. No external obstacles are sensed.")
+    else:
+        imgui.text_wrapped("Hug starts immediately in Sim from Home. Use Target XYZ for the upright "
+                           "cylinder centre and select 50–200 mm in 5 mm steps. Stop cancels playback.")
     imgui.text_wrapped("For cuRobo Plan, Target XYZ is the 20 mm object centre in world metres. "
                        "The path places it between the open claws.")
     imgui.text_wrapped("Target dir is the preferred world approach direction. "

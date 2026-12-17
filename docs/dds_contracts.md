@@ -70,8 +70,10 @@ epoch·token·sequence 검사와 제어 상태 갱신은 부모가 맡는다.
 
 이 분리는 Sim 내부 구현에 한정된다. Protocol 6의 ROSIDL, topic, registry와
 QoS는 그대로다. 일반 제어와 시그널링은 reliable·volatile·keep-last 64,
-연속 motion 명령은 best-effort·volatile·keep-last 1을 사용한다. 비상 정지
-명령은 기존 reliable 제어 경로를 사용한다.
+연속 motion 명령은 best-effort·volatile·keep-last 1을 사용한다. 일회성 요청인
+`torque_on`, `torque_off`, `ports`는 `estop`과 함께 기존 reliable 제어 경로를
+사용한다. v6의 봉투와 토픽 정의는 유지한다. 수신자는 경로와 무관하게
+`estop` 이외의 명령에 기존 lease, boot, 순서 검사를 적용한다.
 
 ### 영상 경로
 
@@ -565,6 +567,15 @@ Pilot checks the selected Sim, boot, lease, fresh joint state, scene epoch,
 stationary base, physics and Home. It uses timed `start_hug` with keepalives
 and the existing `cancel_arm_trajectory` stop intent. No Robot route is allowed.
 Playback completion does not establish physical grasp success.
+
+The optional `hug_demo_available` operator status enables the fixed preset
+`start_manual_hug(null, 100, robot_plan, "oct27-wrap-100")`. The Boolean
+selects Robot (true) or Sim (false) and must match the active role. Both
+only prepare. The optional `hug_demo` and `hug_demo_sim` fields distinguish
+the preview. Execution requires `execute_arm_trajectory(plan_id, 100)` on
+the same boot and lease. Normal Robot Hug uses the third argument true
+with measured XYZ and no preset. Protocol v6 and view schema 1 remain
+unchanged. Existing role permissions, motion messages and QoS are unchanged.
 
 Reconstructed C-hug is an additive protocol-v6 operator extension:
 `plan_reconstructed_hug(target_id='target')` fits a Pilot-local completed scene,

@@ -298,6 +298,55 @@ class ArmTrajectory:
         self._plan_validator = None
         self._plan_kind = 'curobo'
         self._hug_diameter_mm = None
+        self._robot_hug = None
+
+    @property
+    def _manual_hug_plan(self):
+        return self._plan_kind in ("robot-hug", "wrap-demo-sim")
+
+    def plan_robot_hug(self, root, target, diameter, *, demo=False, validate_scene=None):
+        from .robot_hug import RobotHug
+
+        if (self.active or self._phase == "ready" or self._busy()
+                or (self._worker and self._worker.is_alive()) or self.state.controls_locked):
+            raise RuntimeError("Stop other workflows and unlock manual controls before Robot Hug")
+        if self.world_path is None:
+            raise RuntimeError("Robot Hug requires a configured world")
+        simulation = validate_scene is not None
+        kind = "wrap-demo-sim" if simulation else "robot-hug"
+        if simulation and not demo:
+            raise ValueError("Sim wrap requires the fixed demo preset")
+        route = self.route(plan_kind=kind)
+        host = self._feedback(plan_kind=kind)
+        hug = RobotHug(self, root, host, target, diameter, demo=demo, simulation=simulation)
+        start = q_values(host.q)
+        digest = self._digest()
+        self.connection.clear_pending_motion()
+        self._generation += 1
+        generation = self._generation
+        self._robot_hug = hug
+        self._plan_kind, self._plan_validator = kind, validate_scene
+        self._route, self._digest_at_plan = route, digest
+        self._target, self._base, self._start = hug.target.tolist(), hug.base, start
+        self._plan, self._plan_id, self._completion_id = None, "", ""
+        self._target_dir = self._direction_error_deg = self._planned_xyz = None
+        self._returning, self._index, self._tracking = False, 0, None
+        self._started_at, self._finished_at, self._execution_started_at = self.clock(), None, None
+        self._phase, self._reason, self._hug_diameter_mm = "planning", "", diameter
+        self._stage = "Checking Robot Hug clearance (no movement)"
+
+        def worker():
+            try:
+                result = hug.prepare(start, lambda: generation != self._generation)
+            except Exception as exc:
+                result = str(exc) or type(exc).__name__
+            with self._lock:
+                if generation == self._generation:
+                    self._result = generation, result
+
+        self._worker = threading.Thread(target=worker, name="robot-hug-plan", daemon=True)
+        self._worker.start()
+        return {"phase": "planning", "diameter_mm": diameter}
 
     def prepare_hug_trajectory(self, positions, dt, target, validator, *, diameter_mm=None):
         """Admit a reconstructed-target path to the existing measured executor."""
@@ -384,8 +433,14 @@ class ArmTrajectory:
             self._current_xyz = None
         sim_selected = any(d.get('role') == 'sim' and d.get('endpoint_id') == self.connection.active_target
                            for d in self.connection.endpoints)
+        robot_selected = any(d.get('role') == 'robot' and d.get('endpoint_id') == self.connection.active_target
+                             for d in self.connection.endpoints)
         return dict(available=self.world_path is not None, phase=self._phase,
-                    can_hug=sim_selected and not self.active and self._phase != 'ready',
+                    can_hug=(sim_selected or (robot_selected and not blocked)) and not self.active and self._phase != 'ready',
+                    robot_hug_target=robot_selected, hug_demo_available=True,
+                    hug_demo=self._manual_hug_plan and self._robot_hug.demo,
+                    robot_hug_plan=self._plan_kind == 'robot-hug',
+                    hug_demo_sim=self._plan_kind == 'wrap-demo-sim',
                     hug_diameter_mm=self._hug_diameter_mm,
                     stage=self._stage,
                     saved_paths=self.store.catalog() if self.store else [],
@@ -409,7 +464,8 @@ class ArmTrajectory:
                     planned_xyz=getattr(self, "_planned_xyz", None),
                     current_xyz=self._current_xyz,
                     goal_q=None if plan is None else plan[0][-1].tolist(),
-                    world="Sim C-hug. Grasp outcome is unverified." if self._plan_kind == 'reconstructed-hug' else "unconfigured" if self.world_path is None else (
+                    world="Robot Hug: self, floor and Go2 body. Clear the workspace." if self._plan_kind == 'robot-hug' else
+                    "Sim C-hug. Grasp outcome is unverified." if self._plan_kind == 'reconstructed-hug' else "unconfigured" if self.world_path is None else (
                         "20 mm target + self collision; no other world obstacles"
                         if getattr(self, "_empty_world", False)
                         else "static file + 20 mm target; no live Genesis sync"))
@@ -430,7 +486,7 @@ class ArmTrajectory:
         if not c.active_target:
             raise RuntimeError("Robot is not connected. Start Robot and select its endpoint.")
         d = next((v for v in c.endpoints if v.get("endpoint_id") == c.active_target), {})
-        expected_role = 'sim' if (plan_kind or self._plan_kind) == 'reconstructed-hug' else 'robot'
+        expected_role = 'sim' if (plan_kind or self._plan_kind) in ('reconstructed-hug', 'wrap-demo-sim') else 'robot'
         if d.get("role") != expected_role or not d.get("instance_id") or not c.lease_id:
             raise RuntimeError(f"trajectory requires an exact live {expected_role.title()} boot and motion lease")
         return c.active_target, d["instance_id"], c.lease_id
@@ -451,9 +507,14 @@ class ArmTrajectory:
             raise RuntimeError(s.safety_fault or s.reply_reason or "Robot rejected a command")
         raw = self.connection.trajectory_telemetry
         kind = plan_kind or self._plan_kind
-        if kind == 'reconstructed-hug' and raw.get('q_source') != 'simulated':
+        if kind == "robot-hug":
+            from .robot_hug import require_measurements
+            require_measurements(s, raw)
+            if self.state.controls_locked or self.service.sim_reset_in_progress:
+                raise RuntimeError("Manual arm controls locked")
+        if kind in ('reconstructed-hug', 'wrap-demo-sim') and raw.get('q_source') != 'simulated':
             raise RuntimeError('Hug requires simulated joint feedback')
-        if kind != 'reconstructed-hug' and raw.get("imu_model") != {"id": "identity", "version": 1}:
+        if kind not in ('reconstructed-hug', 'wrap-demo-sim') and raw.get("imu_model") != {"id": "identity", "version": 1}:
             raise RuntimeError("trajectory requires Robot identity/v1 correction model")
         if raw.get("hardware_read_failures", 0) or raw.get("read_error"):
             raise RuntimeError("Robot hardware read failure")
@@ -908,22 +969,33 @@ class ArmTrajectory:
             else:
                 self._close_curobo_process_locked()
 
-    def execute_arm_trajectory(self, plan_id):
+    def execute_arm_trajectory(self, plan_id, robot_hug_diameter=None):
         if self._phase != "ready" or not plan_id or plan_id != self._plan_id:
             raise RuntimeError("no matching unconsumed prepared trajectory")
+        if self._manual_hug_plan:
+            if type(robot_hug_diameter) is not int or robot_hug_diameter != self._hug_diameter_mm:
+                raise RuntimeError("Confirm the planned diameter with Execute Hug")
+        elif robot_hug_diameter is not None:
+            raise RuntimeError("Execute Hug requires a Robot Hug plan")
         host = self._feedback(torque=True)
+        if self._manual_hug_plan:
+            from .robot_hug import require_home
+            require_home(q_values(host.q), self._plan[0][0])
+            self._robot_hug.validate(base_world_transform_from_context(self._context(host)), before_start=True)
         if self._plan_validator is not None:
             self._plan_validator()
         digest = self._hug_digest() if self._plan_kind == "reconstructed-hug" else self._digest()
         if (self.route() != self._route or digest != self._digest_at_plan
                 or self.clock()-self._prepared_at > 120 or self._busy()):
             raise RuntimeError("plan expired, route/model/world changed or arm workflow busy; replan")
-        require_stable_arm_base(
-            self._base, base_world_transform_from_context(self._context(host)))
+        if not self._manual_hug_plan:
+            require_stable_arm_base(
+                self._base, base_world_transform_from_context(self._context(host)))
         if np.any(np.abs(q_values(host.q)-self._start) > [0.001, 0.015, 0.015, 0.015]):
             raise RuntimeError("measured start moved; replan from the current posture")
         current_target = [self.state.target_x, self.state.target_y, self.state.target_z]
-        if not np.allclose(current_target, self._target, atol=1e-7, rtol=0):
+        fixed_demo = self._manual_hug_plan and self._robot_hug.demo
+        if not fixed_demo and not np.allclose(current_target, self._target, atol=1e-7, rtol=0):
             raise RuntimeError("Target XYZ changed; replan")
         if self._target_dir is not None and not np.allclose(
                 _target_direction(self.state), self._target_dir, atol=1e-7, rtol=0):
@@ -957,7 +1029,7 @@ class ArmTrajectory:
         self._planned_xyz = None
         self._stage, self._finished_at = "cancelled", self.clock()
         self.connection.clear_pending_motion()
-        if planning:
+        if planning and not self._manual_hug_plan:
             self._terminate_curobo_process()
             # The isolated worker has been killed and its channel closed, so
             # do not make the operator wait for the monitor thread's next poll.
@@ -1062,6 +1134,8 @@ class ArmTrajectory:
                 self._phase, self._plan_id = "ready", uuid.uuid4().hex
                 self._stage = ("Return to saved start only. Reload after return." if self._returning
                                else "Ready to execute (no movement sent)")
+                if self._plan_kind == "robot-hug" and self._hug_diameter_mm == 100 and not self._robot_hug.demo:
+                    self._stage = f"Robot D100 servo path #{self._robot_hug.point} ready (no movement sent)"
                 self._prepared_at = self.clock()
         if self._phase not in {"executing", "settling"}:
             return
@@ -1072,8 +1146,13 @@ class ArmTrajectory:
             host = self._feedback(torque=True)
             if self._plan_validator is not None:
                 self._plan_validator()
-            require_stable_arm_base(
-                self._base, base_world_transform_from_context(self._context(host)))
+            base = base_world_transform_from_context(self._context(host))
+            if self._manual_hug_plan:
+                if self.state.controls_locked or self.service.sim_reset_in_progress:
+                    raise RuntimeError("Manual arm controls locked")
+                self._robot_hug.validate(base)
+            else:
+                require_stable_arm_base(self._base, base)
             measured = q_values(host.q)
             if self._plan_kind == "reconstructed-hug":
                 self._tick_reconstructed_hug(now, measured)
@@ -1083,6 +1162,9 @@ class ArmTrajectory:
                               "error":error.tolist(), "waiting":False}
             limits = np.array([0.008, 0.12, 0.12, 0.12])
             positions, dt = self._plan
+            demo = self._manual_hug_plan and self._robot_hug.demo
+            if demo:
+                currents = self._robot_hug.checked_currents(host)
             self._tracking["goal_error"] = np.abs(measured-positions[-1]).tolist()
             if np.any(error > limits):
                 i = int(np.argmax(error/limits))
@@ -1125,7 +1207,7 @@ class ArmTrajectory:
                         self._settle_stable_samples += 1
                     if self._settle_stable_samples >= _TRAJECTORY_GOAL_SETTLE_STABLE_SAMPLES:
                         self._phase, self._plan_id = "completed", ""
-                        self._completion_id = "" if self._returning else uuid.uuid4().hex
+                        self._completion_id = "" if self._returning or self._plan_kind != "curobo" else uuid.uuid4().hex
                         self._stage = ("Returned to start. Load the saved path again." if self._returning
                                        else "Measured goal stable within tracking tolerance")
                         self.state.set_q(*map(float, measured))
@@ -1140,7 +1222,11 @@ class ArmTrajectory:
                     self._stage = "Settling measured goal within tracking tolerance"
                 q = positions[-1]
             else:
-                candidate = positions[self._index]
+                if demo:
+                    hug = self._robot_hug
+                    candidate = hug.next_demo_target(currents, measured, self._last)
+                else:
+                    candidate = positions[self._index]
                 # Keep headroom under the unchanged hard tracking bound. A
                 # delayed servo/telemetry sample must not make the command run
                 # farther ahead. Resend the existing goal to maintain deadman.
@@ -1155,12 +1241,29 @@ class ArmTrajectory:
                     self._stage = "Waiting for measured Robot feedback (path clock paused)"
                 else:
                     self._wait_started_at = None
-                    self._stage = "Streaming path with measured feedback"
+                    self._stage = ("Oct 27 Wrap policy with live feedback" if demo
+                                   else "Streaming path with measured feedback")
                     q = candidate
                 if advance:
                     self._index += 1
-                    if self._index == len(positions):
+                    if demo:
+                        if np.allclose(q, hug.pending, rtol=0, atol=1e-9):
+                            hug.pending = None
+                        if hug.policy.done and np.allclose(q, hug.policy.last, rtol=0, atol=1e-9):
+                            # Settle against the actual closed-loop goal, not the preview.
+                            positions[-1] = q
+                            self._phase, self._settling_at = "settling", now
+                    elif self._index == len(positions):
                         self._phase, self._settling_at = "settling", now
+            if self._manual_hug_plan:
+                hug = self._robot_hug
+                start = measured_planning_start(measured, hug.guard.bounds)
+                hug.guard.require_path(start, q, base, hug.body, previous=self._last)
+                self._measured_state()
+                if self._cancel_requested.is_set():
+                    raise RuntimeError("Robot Hug cancelled")
+                if self.clock() - self._next_at > _TRAJECTORY_MAX_TICK_STALL_S:
+                    raise RuntimeError("Robot Hug collision check overran the control deadline")
             self.connection.send_trajectory_q(q.tolist(), self._route)
             self._last = q.copy()
             self.state.set_q(*map(float, q))

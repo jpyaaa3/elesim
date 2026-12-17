@@ -163,10 +163,10 @@ class _ControlFacade:
                 raise RuntimeError('Reconstruction / Sim context changed; prepare again')
         return prepare_stationary_hug(executor, self._hug_model_root, base, fit, unchanged)
 
-    def start_manual_hug(self, target_xyz, diameter_mm):
+    def start_manual_hug(self, target_xyz, diameter_mm, robot_plan=False, preset=None):
         from elesim_pilot.reconstruction.hug import start_manual_hug
         return start_manual_hug(self._arm_trajectory, self._object_scan, self._hug_model_root,
-                                target_xyz, diameter_mm)
+                                target_xyz, diameter_mm, robot_plan=robot_plan, preset=preset)
 
     @property
     def arm_trajectory(self):
@@ -464,8 +464,10 @@ class _ControlFacade:
         # Legacy operator intent may prepare a path, never execute it.
         return self.plan_arm_to_target()
 
-    def execute_arm_trajectory(self, plan_id):
-        return self._arm_trajectory.execute_arm_trajectory(plan_id)
+    def execute_arm_trajectory(self, plan_id, robot_hug_diameter=None):
+        if robot_hug_diameter is None:
+            return self._arm_trajectory.execute_arm_trajectory(plan_id)
+        return self._arm_trajectory.execute_arm_trajectory(plan_id, robot_hug_diameter)
 
     def save_arm_trajectory(self, name, completion_id):
         return self._arm_trajectory.save_arm_trajectory(name, completion_id)

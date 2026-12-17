@@ -248,3 +248,50 @@ def test_hug_slider_selects_policy_only_on_click(monkeypatch, index, diameter):
     ik._draw_curobo(panel)
     ik._draw_curobo(panel)
     assert calls == [([.4, .1, .5], diameter)]
+
+
+def test_robot_hug_plans_without_executing_and_binds_diameter(monkeypatch):
+    capture_status(monkeypatch)
+    calls = []
+    status = dict(can_hug=True, robot_hug_target=True, phase="idle")
+    panel = NS(state=NS(target_x=.4703, target_y=.1391, target_z=.55), _hug_diameter_mm=180,
+               service=NS(session=NS(service_value=lambda *_: status),
+                          start_manual_hug=lambda *a, **kw: calls.append(a),
+                          execute_arm_trajectory=lambda *a, **kw: calls.append(a)))
+    ik.imgui.button = lambda label, width: label == "Plan Hug"
+    ik._draw_curobo(panel)
+    assert calls == [([.4703, .1391, .55], 180, True)]
+    panel._curobo_action = {}
+    status.update(phase="ready", robot_hug_plan=True, plan_id="one", preview={"plan_id": "one"},
+                  hug_diameter_mm=180)
+    ik.imgui.button = lambda label, width: label == "Execute Hug"
+    panel._hug_diameter_mm = 185
+    ik._draw_curobo(panel)
+    assert len(calls) == 1
+    panel._hug_diameter_mm = 180
+    ik._draw_curobo(panel)
+    assert calls[1] == ("one", 180)
+
+
+@pytest.mark.parametrize("robot", [True, False])
+def test_demo_toggle_plan_and_execute_are_separate(monkeypatch, robot):
+    capture_status(monkeypatch)
+    calls = []
+    status = dict(can_hug=True, robot_hug_target=robot, phase="idle", hug_demo_available=True)
+    panel = NS(state=NS(target_x=8., target_y=9., target_z=10.), _hug_diameter_mm=80,
+               service=NS(session=NS(service_value=lambda *_: status),
+                          start_manual_hug=lambda *a, **kw: calls.append(a),
+                          execute_arm_trajectory=lambda *a, **kw: calls.append(a)))
+    ik.imgui.checkbox = lambda label, old: (True, label == "Demo Mode")
+    ik._draw_curobo(panel)
+    assert panel._hug_demo and not calls
+    ik.imgui.tree_node = lambda _: False
+    ik.imgui.button = lambda label, width: label == "Plan Hug"
+    ik._draw_curobo(panel)
+    assert calls == [(None, 100, robot, "oct27-wrap-100")]
+    panel._curobo_action = {}
+    status.update(phase="ready", robot_hug_plan=robot, hug_demo=True, hug_demo_sim=not robot,
+                  plan_id="demo", preview={"plan_id": "demo"}, hug_diameter_mm=100)
+    ik.imgui.button = lambda label, width: label == "Execute Policy"
+    ik._draw_curobo(panel)
+    assert calls[-1] == ("demo", 100)

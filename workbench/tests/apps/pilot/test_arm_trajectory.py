@@ -982,3 +982,338 @@ def test_manual_hug_starts_bundled_sim_policy_without_scan_or_execute(rig, diame
     rig.r.tick()
     assert rig.r.status()["phase"] == "failed"
     assert rig.released and len(rig.sent) == 1
+
+
+def _robot_hug_fixture(rig):
+    import json
+    from pathlib import Path
+    from elesim_protocol import CAPABILITY_ARM_WITHOUT_CLAW, SimMappingConfig
+    from workbench.tests.system.smoke_arm_trajectory import context
+
+    data = Path(__file__).resolve().parents[4] / "payload/data"
+    policy = data / "policies/hug-d100"
+    home = json.loads((policy / "manifest.json").read_text())["home"]
+    body = np.eye(4)
+    body[:3, 3] = [.315, 0., .087]
+    ctx = context()
+    ctx["base_world_T"] = body.copy()
+    ctx["base_world_T"][2, 3] += .32
+    rig.r.model_dir = data / "models/planning/zed-mini"
+    rig.r._context = lambda _: ctx
+    rig.r.service._go2_arm_mount = NS(arm_base_world_transform=lambda *_: body)
+    rig.r._phase = "idle"
+    rig.c.mapping = SimMappingConfig()
+    rig.c.endpoints[0]["capabilities"] = [CAPABILITY_ARM_WITHOUT_CLAW]
+    rig.c.trajectory_telemetry.update(q_source="measured", go2_pose_source="measured",
+                                      measurement_time_s=10., lease_active=True, hardware_read_failures=0)
+    rig.h.q = SimQ(*home)
+    rig.h.claw_closed = None
+    rig.h.go2_leg_q = [0.] * 12
+    rig.h.go2_base_pos = [0., 0., .32]
+    rig.h.go2_base_rpy = rig.h.go2_base_lin_vel_body = rig.h.go2_base_ang_vel = [0.] * 3
+    rig.h.go2_base_timestamp_s = 10.
+    rig.s.controls_locked = False
+    target = [.4703, .1391, .55]
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = target
+    return policy, target
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+def test_robot_hug_offline_checked_path_requires_execute_and_measured_feedback(rig):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+
+    policy, target = _robot_hug_fixture(rig)
+    r = rig.r
+    rig.h.torque_enabled = False
+    start_manual_hug(r, None, policy, target, 180, robot_plan=True)
+    r._worker.join(timeout=50)
+    r.tick()
+    assert r._phase == "ready", r._reason
+    assert r.preview() and not rig.sent
+    assert r._plan[0].shape == (2001, 4)
+    with pytest.raises(RuntimeError, match="Confirm"):
+        r.execute_arm_trajectory(r._plan_id)
+    with pytest.raises(RuntimeError, match="Confirm"):
+        r.execute_arm_trajectory(r._plan_id, 175)
+    with pytest.raises(RuntimeError, match="Torque"):
+        r.execute_arm_trajectory(r._plan_id, 180)
+    rig.h.torque_enabled = True
+    with pytest.raises(RuntimeError, match="matching"):
+        r.execute_arm_trajectory("stale")
+    rig.c.lease_id = "different"
+    with pytest.raises(RuntimeError, match="route"):
+        r.execute_arm_trajectory(r._plan_id, 180)
+    rig.c.lease_id = "lease"
+    assert not rig.sent
+    r.execute_arm_trajectory(r._plan_id, 180)
+    r.tick()
+    assert len(rig.sent) == 1 and rig.sent[0][1] == ("robot", "boot", "lease")
+    rig.c.trajectory_telemetry["q_source"] = "simulated"
+    r.tick()
+    assert len(rig.sent) == 1 and rig.released == [("robot", "boot", "lease")]
+    assert r._phase == "failed"
+
+
+@pytest.mark.parametrize("bad", ["simulation", "fallback", "stale", "moving", "fault", "locked", "boot", "target"])
+def test_robot_hug_fails_closed_without_dispatch(rig, bad):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+    policy, target = _robot_hug_fixture(rig)
+    if bad == "simulation":
+        rig.c.trajectory_telemetry["q_source"] = "simulated"
+    if bad == "fallback":
+        rig.c.trajectory_telemetry["go2_pose_source"] = "last_valid"
+    if bad == "stale":
+        rig.h.go2_base_timestamp_s = 9.
+    if bad == "moving":
+        rig.h.go2_base_lin_vel_body = [.02, 0., 0.]
+    if bad == "fault":
+        rig.h.safety_fault = "fault"
+    if bad == "locked":
+        rig.s.controls_locked = True
+    if bad == "boot":
+        rig.c.endpoints[0]["instance_id"] = ""
+    if bad == "target":
+        rig.s.target_x += .01
+    with pytest.raises(RuntimeError):
+        start_manual_hug(rig.r, None, policy, target, 180, robot_plan=True)
+    assert not rig.sent and rig.r._worker is None
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+def test_robot_hug_rejects_unsafe_d100_before_ready(rig, monkeypatch):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+    from elesim_pilot import robot_hug
+    # The original uncorrected reference must still fail the physical sweep.
+    monkeypatch.setattr(robot_hug, "robot_d100_commands", lambda model, row: model.commands(row))
+    policy, _ = _robot_hug_fixture(rig)
+    rig.s.target_x, rig.s.target_y = .407, .102
+    start_manual_hug(rig.r, None, policy, [.407, .102, .55], 100, robot_plan=True)
+    rig.r._worker.join(timeout=50)
+    rig.r.tick()
+    assert rig.r._phase == "failed" and "manual arm path blocked" in rig.r._reason
+    assert not rig.sent and not rig.r._plan_id
+
+
+def test_d100_profiles_bound_to_the_replayed_commands(rig):
+    from elesim_pilot.robot_hug import HugModel, bind_robot_d100, robot_d100_commands
+    policy, _ = _robot_hug_fixture(rig)
+    model = HugModel(policy)
+    old = {r["point"]: r for r in model.capture.rows}
+    bind_robot_d100(model)
+    assert len(model.capture.rows) == 68
+    for row in model.capture.rows:
+        q = robot_d100_commands(model, row)
+        assert np.all(np.asarray(row["radii_mm"]) <= old[row["point"]]["radii_mm"])
+        assert np.all(abs(np.diff(q,axis=0)) <= np.array(model.meta["max_step"])+1e-7)
+        np.testing.assert_allclose(q[:, :2], model.commands(row)[:, :2], atol=1e-7)
+        assert (q[:, 2] + .5*q[:, 3]).min() >= -.56000001
+    with pytest.raises(ValueError, match="targets differ"):
+        robot_d100_commands(model, dict(row, servo_sha256="wrong"))
+    assert len(HugModel(policy).capture.rows) == len(old)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+def test_d100_servo_path_requires_separate_execute(rig):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+    policy, _ = _robot_hug_fixture(rig)
+    rig.s.target_x, rig.s.target_y = .407, .102
+    r = rig.r
+    start_manual_hug(r, None, policy, [.407, .102, .55], 100, robot_plan=True)
+    r._worker.join(timeout=60)
+    r.tick()
+    assert r._phase == "ready" and not rig.sent, r._reason
+    assert "D100 servo" in r._stage
+    r.execute_arm_trajectory(r._plan_id, 100)
+    for _ in range(2100):
+        rig.time[0] = r._next_at
+        if rig.sent:
+            rig.h.q = SimQ(*rig.sent[-1][0])
+        rig.c.telemetry_received_at = rig.time[0]
+        rig.c.trajectory_telemetry["measurement_time_s"] = rig.time[0]
+        rig.h.go2_base_timestamp_s = rig.time[0]
+        r.tick()
+        if not r.active:
+            break
+    assert r._phase == "completed", r._reason
+    np.testing.assert_allclose([q for q, _ in rig.sent[:2001]], r._plan[0])
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+def test_robot_hug_synthetic_following_no_hardware(rig):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+
+    policy, target = _robot_hug_fixture(rig)
+    r = rig.r
+    start_manual_hug(r, None, policy, target, 180, robot_plan=True)
+    r._worker.join(timeout=50)
+    r.tick()
+    assert r._phase == "ready", r._reason
+    r.execute_arm_trajectory(r._plan_id, 180)
+    for step in range(2100):
+        rig.time[0] = r._next_at
+        if step % 10 == 0 and rig.sent:
+            rig.h.q = SimQ(*rig.sent[-1][0])
+            rig.c.telemetry_received_at = rig.time[0]
+            rig.c.trajectory_telemetry["measurement_time_s"] = rig.time[0]
+            rig.h.go2_base_timestamp_s = rig.time[0]
+        r.tick()
+        if not r.active:
+            break
+    assert r._phase == "completed", r._reason
+    assert not rig.released and not r._completion_id
+    assert all(route == r._route for _, route in rig.sent)
+    np.testing.assert_allclose([q for q, _ in rig.sent[:2001]], r._plan[0])
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+def test_robot_hug_d80_mesh_plan_without_dispatch(rig):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+
+    policy, _ = _robot_hug_fixture(rig)
+    target = [.4786, .0908, .55]
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = target
+    start_manual_hug(rig.r, None, policy, target, 80, robot_plan=True)
+    rig.r._worker.join(timeout=75)
+    rig.r.tick()
+    assert rig.r._phase == "ready", rig.r._reason
+    assert rig.r._plan[0].shape == (2001, 4)
+    assert not rig.sent
+
+
+def test_hug_mesh_rechecks_only_unresolved_pairs_and_rejects_timeout(rig):
+    from elesim_pilot.reconstruction.hug import HugModel
+    from elesim_pilot.robot_hug import HugCollision
+    from elesim_pilot.robot.arm.manual_collision import ArmClearanceViolation
+
+    policy, _ = _robot_hug_fixture(rig)
+    model = HugModel(policy)
+    guard = HugCollision(rig.r.model_dir)
+    arm = guard.geometry.arm
+    q = np.clip(model.paths[0, 910], *guard.bounds.T)
+    pair = arm.pairs.index(("housing", "gripper_claw_right"))
+    assert arm.pair_clearances(q)[pair] < 0
+    # The meshes are separated at this one pose even over the claw stroke.
+    guard.mesh.require(q, np.zeros(4), [pair], float("inf"))
+    with pytest.raises(ArmClearanceViolation):
+        guard.mesh.require(q, np.zeros(4), [pair], 0.)
+    with pytest.raises(ArmClearanceViolation):
+        guard.mesh.require(np.clip(model.paths[1, 820], *guard.bounds.T), np.zeros(4), [pair], float("inf"))
+
+
+def test_robot_hug_pose_limits_and_capture_binding():
+    from scipy.spatial.transform import Rotation
+    from elesim_pilot.robot_hug import RobotHug, require_frame
+
+    hug = RobotHug.__new__(RobotHug)
+    hug.demo = False
+    hug.base = np.eye(4)
+    hug.target = np.array([.2, 0., .15])
+    hug.node_from_base = np.eye(3)
+    hug.solver_xy = np.array([0., 0.])
+    hug.diameter, hug.point = 80, 1
+    table = NS(select=lambda xy, reserve, *, planned_point: {"point": planned_point})
+    hug.model = NS(table_for=lambda diameter: table)
+    base = np.eye(4)
+    for mm in (1.78, 20.):
+        base[0, 3] = mm / 1000
+        hug.validate(base)
+    base[0, 3] = .02001
+    with pytest.raises(RuntimeError, match="base moved"):
+        hug.validate(base)
+    base = np.eye(4)
+    for deg in (.69, 1.):
+        base[:3, :3] = Rotation.from_euler("y", deg, degrees=True).as_matrix()
+        hug.validate(base)
+    base[:3, :3] = Rotation.from_euler("y", 1.01, degrees=True).as_matrix()
+    with pytest.raises(RuntimeError, match="tilt"):
+        require_frame(base)
+    base[:3, :3] = Rotation.from_euler("z", 1.01, degrees=True).as_matrix()
+    with pytest.raises(RuntimeError, match="base moved"):
+        hug.validate(base)
+    base[:3, :3] = Rotation.from_euler("z", 1., degrees=True).as_matrix()
+    base[1, 3] = .019
+    with pytest.raises(RuntimeError, match="target drift"):
+        hug.validate(base)
+    table.select = lambda xy, reserve, *, planned_point: {"point": 9}
+    with pytest.raises(RuntimeError, match="capture region"):
+        hug.validate(np.eye(4))
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+def test_robot_hug_recheck_preserves_valid_runner_up():
+    from pathlib import Path
+    from elesim_pilot.robot_hug import RobotHug, HugModel
+
+    hug = RobotHug.__new__(RobotHug)
+    hug.model = HugModel(Path(__file__).resolve().parents[4] / "payload/data/policies/hug-d100")
+    hug.demo = False
+    hug.diameter = 100
+    hug.base = np.eye(4)
+    hug.node_from_base = np.eye(3)
+    hug.target = np.array([.2, 0., .15])
+    table = hug.model.capture
+    hug.solver_xy = table.centers[0]
+    hug.point = hug.model.capture_solution(hug.solver_xy, 1.)["point"]
+    shift = .4 * (table.centers[1] - hug.solver_xy)
+    assert table.select(hug.solver_xy + shift, 1.)["point"] != hug.point
+    moved = np.eye(4)
+    moved[:2, 3] = np.array([-shift[1], shift[0]]) / 1000
+    hug.validate(moved, before_start=True)
+    hug.validate(moved)
+    assert hug.point == 1
+
+
+def test_robot_hug_home_roll_four_degree_boundary():
+    from elesim_pilot.robot_hug import require_home
+
+    home = np.array([-.12, 0., np.deg2rad(-34.), np.deg2rad(34.)])
+    for angle in (-4., 1.16, 4.):
+        require_home(home + [0., np.deg2rad(angle), 0., 0.], home)
+    for axis, offset in ((0, .00101), (1, np.deg2rad(4.01)), (2, .01501), (3, .01501), (1, np.nan)):
+        for sign in (-1, 1):
+            measured = home.copy()
+            measured[axis] += sign * offset
+            with pytest.raises(RuntimeError, match="Home"):
+                require_home(measured, home)
+
+
+@pytest.mark.parametrize("robot", [True, False])
+def test_oct27_demo_plan_and_feedback_without_hardware(rig, robot):
+    pytest.importorskip("torch")
+    from elesim_pilot.reconstruction.hug import start_manual_hug, DEMO_PRESET
+
+    root, _ = _robot_hug_fixture(rig)
+    rig.h.motor_currents_ma = {str(i): 0 for i in range(1, 5)}
+    if not robot:
+        rig.h.claw_closed = False
+        rig.c.endpoints[0]["role"] = "sim"
+        rig.c.trajectory_telemetry["q_source"] = "simulated"
+    rig.s.target_x = 100.
+    r = rig.r
+    sim = NS(epoch=1, paused=False)
+    scan = NS(route=lambda: ("sim", "boot", "lease"), simulation_status=lambda: sim,
+              _checked_feedback=lambda: (None, np.eye(4), sim))
+    start_manual_hug(r, scan, root, None, 100, robot_plan=robot, preset=DEMO_PRESET)
+    r._worker.join(timeout=60)
+    r.tick()
+    assert r._phase == "ready" and not rig.sent, r._reason
+    assert r.status()["hug_demo"] and r.status()["hug_diameter_mm"] == 100
+    np.testing.assert_allclose(r._target, [.368, .16, .55])
+    np.testing.assert_allclose(r._plan[0][0], [-.12, 0., -np.deg2rad(34), np.deg2rad(34)])
+    rig.s.target_x = -200.
+    r.execute_arm_trajectory(r._plan_id, 100)
+    for _ in range(2400):
+        rig.time[0] = r._next_at
+        if rig.sent:
+            rig.h.q = SimQ(*rig.sent[-1][0])
+        rig.c.telemetry_received_at = rig.time[0]
+        rig.c.trajectory_telemetry["measurement_time_s"] = rig.time[0]
+        rig.h.go2_base_timestamp_s = rig.time[0]
+        r.tick()
+        if not r.active:
+            break
+    assert r._phase == "completed", r._reason
+    commands = np.array([q for q, _ in rig.sent])
+    assert len(commands) > 500 and commands[:, 1].min() < -1.
+    assert np.all(abs(np.diff(commands, axis=0)) <= r._robot_hug.max_step + 1e-9)
+    assert abs(commands[-1, 1]) < 1e-6

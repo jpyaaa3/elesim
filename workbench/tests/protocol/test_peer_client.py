@@ -826,6 +826,35 @@ def test_second_pilot_cannot_take_busy_target() -> None:
     assert "unavailable" in error[0].payload["reason"]
 
 
+@pytest.mark.parametrize("command", ["ports", "torque_on", "torque_off", "estop", "target"])
+def test_one_shot_command_route_and_authority(command):
+    bus = _Bus()
+    pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)
+    robot = PeerClient(EndpointDescriptor("robot-a", "robot", ("motion.arm",)), node_factory=bus.factory)
+    pilot.send("select_target", payload={"target_id": "robot-a"})
+    grant, = _messages(robot)
+    _messages(pilot)
+    routes = []
+    publish = pilot.node.publish
+
+    def record(envelope, *, motion=False):
+        routes.append(motion)
+        publish(envelope, motion=motion)
+
+    pilot.node.publish = record
+    payload = {"command": command}
+    if command == "target":
+        payload["q"] = [0.0] * 4
+    sent = pilot.send("motion_command", target_id="robot-a", lease_id=grant.lease_id, payload=payload)
+    assert routes == [command == "target"]
+    delivered, = _messages(robot)
+    assert delivered.payload == payload
+    if command != "estop":
+        publish(sent, motion=routes[0])
+        assert not _messages(robot)
+        assert "stale_sequence" in _messages(pilot)[0].payload["reason"]
+
+
 def _check_motion_delivery(role, capabilities, body, rejection):
     bus = _Bus()
     pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)

@@ -1335,7 +1335,9 @@ class PeerClient:
         motion = False
         if message_type == "motion_command":
             command = MotionCommandRequest.from_payload(body).command
-            motion = command != "estop"
+            # One-shot requests must not compete with the latest-only setpoint.
+            # The receiver still validates the motion lease on either topic.
+            motion = command not in {"estop", "torque_on", "torque_off", "ports"}
         self.node.publish(envelope, motion=motion)
         return envelope
 

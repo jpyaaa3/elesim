@@ -20,6 +20,9 @@ class CaptureTable:
         self._build_fans(radii)
 
     def _build_fans(self, radii):
+        self._point_index = {row['point']: i for i, row in enumerate(self.rows)}
+        if len(self._point_index) != len(self.rows):
+            raise ValueError('Ambiguous capture point')
         self.count = radii.shape[1]
         theta = np.arange(self.count)*2*np.pi/self.count
         self.vertices = radii[:, :, None]*np.column_stack((np.cos(theta), np.sin(theta)))
@@ -27,30 +30,38 @@ class CaptureTable:
         self.length2 = np.sum(self.edges**2, axis=2)
         self.center_clearance = self._distance(-self.vertices)
 
-    def _distance(self, delta):
+    def _distance(self, delta, rows=slice(None)):
         # Distance to ALL segments, including notches on either side of a query.
-        t = np.sum(delta*self.edges, axis=2)/np.where(self.length2 > 0, self.length2, 1)
-        nearest = delta-np.clip(t, 0, 1)[:, :, None]*self.edges
+        edges, length2 = self.edges[rows], self.length2[rows]
+        t = np.sum(delta*edges, axis=2)/np.where(length2 > 0, length2, 1)
+        nearest = delta-np.clip(t, 0, 1)[:, :, None]*edges
         return np.sqrt(np.min(np.sum(nearest**2, axis=2), axis=1))
 
     def centers_for(self, allowance_mm):
         return [r for r, clearance in zip(self.rows, self.center_clearance) if clearance >= allowance_mm]
 
-    def select(self, xy, allowance_mm):
+    def select(self, xy, allowance_mm, *, planned_point=None):
         xy = np.asarray(xy, float)
         if xy.shape != (2,) or not np.isfinite(xy).all() or not 0 <= allowance_mm < np.inf:
             raise ValueError('Invalid capture query')
-        d = xy-self.centers
+        # Revalidate the command already certified, independently of competing fans.
+        first, rows = 0, slice(None)
+        if planned_point is not None:
+            if planned_point not in self._point_index:
+                return None
+            first = self._point_index[planned_point]
+            rows = slice(first, first + 1)
+        d = xy-self.centers[rows]
         sector = np.floor(np.arctan2(d[:, 1], d[:, 0])*self.count/(2*np.pi)).astype(int) % self.count
-        idx = np.arange(len(d)), sector
+        idx = first + np.arange(len(d)), sector
         edge = self.edges[idx]
         p = d-self.vertices[idx]
         inside = edge[:, 0]*p[:, 1]-edge[:, 1]*p[:, 0] >= -1e-9
-        margin = self._distance(d[:, None, :]-self.vertices)-allowance_mm
+        margin = self._distance(d[:, None, :]-self.vertices[rows], rows)-allowance_mm
         area = self.vertices[idx][:, 0]*edge[:, 1]-self.vertices[idx][:, 1]*edge[:, 0]
         valid = inside & (area > 1e-9) & (margin >= 0)
         if not valid.any():
             return None
         i = int(np.argmax(np.where(valid, margin, -np.inf)))
-        return dict(self.rows[i], measured_xy_mm=xy.tolist(), capture_margin_mm=float(margin[i]),
+        return dict(self.rows[first+i], measured_xy_mm=xy.tolist(), capture_margin_mm=float(margin[i]),
                     capture_allowance_mm=float(allowance_mm))

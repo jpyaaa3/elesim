@@ -148,8 +148,8 @@ console.log(JSON.stringify(INPUT.points.map(([x,y])=>{
 """)
         return probes, np.asarray(clearance, float)
 
-    def capture_solution(self, xy, allowance_mm, *, diagnostic=None, diameter=100):
-        row = self.table_for(diameter).select(xy, allowance_mm)
+    def capture_solution(self, xy, allowance_mm, *, diagnostic=None, diameter=100, planned_point=None):
+        row = self.table_for(diameter).select(xy, allowance_mm, planned_point=planned_point)
         if row is None:
             if diagnostic is not None:
                 diagnostic['reason'] = 'outside_capture'
@@ -241,6 +241,9 @@ const out=[];for(const q of INPUT.points){const m=model(...q,INPUT.D,-90),p=coll
         return self.commands(row),dict(row,duration_s=self.meta['episode_s'],scope=self.meta['scope'],physical_success_verified=False)
 
 
+DEMO_PRESET = "oct27-wrap-100"
+
+
 def prepare_stationary_hug(executor, model_root, base, fit, validate_scene):
     """Resolve one upright cylinder with the same policy and checks for both input sources."""
     from elesim_pilot.robot.arm.iklib.kinematics import _forward_link_tf, base_world_transform_from_context
@@ -251,11 +254,11 @@ def prepare_stationary_hug(executor, model_root, base, fit, validate_scene):
     host = executor._feedback(plan_kind="reconstructed-hug")
     context = executor._context(host)
     origin, rotation = _forward_link_tf(context, [0., 0., 0., 0.])['node0']
-    local = np.asarray(rotation).T @ (np.asarray(fit['center_world_m'])-origin)
     if not np.allclose(rotation[:,2], [0.,0.,1.], atol=.01):
         raise RuntimeError('Hug requires a level arm base')
     # Stationary capture has no walking or arrival budget. Reserve
     # a millimetre for base drift and monitor it in the original mesh frame.
+    local = np.asarray(rotation).T @ (np.asarray(fit['center_world_m'])-origin)
     commands, report = model.resolve([-local[1]*1000., local[0]*1000.+144.5],
         diameter_mm=fit['diameter_mm'], allowance_mm=1.+fit['residual_m']*1000)
     # D100 interpolation and wide policies both use float32 training limits.
@@ -281,20 +284,30 @@ def prepare_stationary_hug(executor, model_root, base, fit, validate_scene):
     return dict(plan_id=prepared['plan_id'], fit=fit, **report)
 
 
-def start_manual_hug(executor, scan, model_root, target_xyz, diameter_mm):
-    """Run a stationary Sim policy directly, without a reconstruction job."""
+def start_manual_hug(executor, scan, model_root, target_xyz, diameter_mm, *, robot_plan=False, preset=None):
+    """A Robot request only plans. Never reinterpret it as immediate Sim execution."""
     if type(diameter_mm) is not int or diameter_mm not in range(50, 201, 5):
         raise ValueError('Hug requires a diameter of 50–200 mm in 5 mm steps')
-    if (not isinstance(target_xyz, (tuple, list)) or len(target_xyz) != 3
+    demo = preset == DEMO_PRESET
+    if preset is not None and (not demo or diameter_mm != 100 or target_xyz is not None):
+        raise ValueError("Invalid fixed D100 Hug request")
+    if not demo and (not isinstance(target_xyz, (tuple, list)) or len(target_xyz) != 3
             or any(type(x) not in (int, float) or not np.isfinite(x) for x in target_xyz)):
         raise ValueError('Hug requires three finite world coordinates')
-    if scan is None or executor is None:
+    if type(robot_plan) is not bool:
+        raise ValueError("Invalid Hug mode")
+    if executor is None or (not robot_plan and scan is None):
         raise RuntimeError('Hug requires a connected Sim')
     if executor.active or executor.status()['phase'] == 'ready':
         raise RuntimeError('Stop the current path before starting Hug')
     state = executor.state
-    if not np.allclose(target_xyz, [state.target_x, state.target_y, state.target_z], atol=1e-7, rtol=0):
+    if not demo and not np.allclose(target_xyz, [state.target_x, state.target_y, state.target_z], atol=1e-7, rtol=0):
         raise RuntimeError('Target XYZ changed. Check the coordinates and retry Hug.')
+    if robot_plan and demo:
+        return executor.plan_robot_hug(model_root, None, 100, demo=True)
+    if robot_plan:
+        return executor.plan_robot_hug(model_root, target_xyz, diameter_mm)
+    executor.route(plan_kind="reconstructed-hug")
     route = scan.route()
     _, base, sim = scan._checked_feedback()
     epoch = sim.epoch
@@ -304,6 +317,8 @@ def start_manual_hug(executor, scan, model_root, target_xyz, diameter_mm):
         if live is None or live.paused or live.epoch != epoch or scan.route() != route:
             raise RuntimeError('Sim changed or paused during Hug')
 
+    if demo:
+        return executor.plan_robot_hug(model_root, None, 100, demo=True, validate_scene=unchanged)
     fit = dict(center_world_m=list(target_xyz), diameter_mm=diameter_mm, residual_m=0.)
     prepared = prepare_stationary_hug(executor, model_root, base, fit, unchanged)
     try:
