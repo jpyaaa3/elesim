@@ -236,3 +236,32 @@ def test_encoded_rgbd_identifies_hand_eye_and_intrinsics_without_tracking_frame_
     assert publish('hand-eye-a',replace(frame,seq=2,ts=1001.,arm_q=(0.,.1,0.,0.))) == initial
     assert publish('hand-eye-b',frame) != initial
     assert publish('hand-eye-a',replace(frame,intrinsics=replace(frame.intrinsics,fx=3.))) != initial
+
+
+def test_publisher_prepares_only_selected_codecs_before_opening_dds(monkeypatch):
+    from elesim_sim.vision.sim_camera import publisher
+
+    events = []
+
+    def encode(image, codec, **options):
+        events.append((codec, str(image.dtype), options))
+
+    def factory(topic, **kwargs):
+        events.append("open")
+        return type("Writer", (), {"bound_endpoint": topic})()
+
+    monkeypatch.setattr(publisher, "encode_image_payload", encode)
+    for wire, depth, expected in (
+        ("raw-rgbd-v1", True, []),
+        ("encoded-rgbd-v1", False, [("jpeg", "uint8", {"encoding": "bgr8", "quality": 75})]),
+        ("encoded-rgbd-v1", True, [
+            ("jpeg", "uint8", {"encoding": "bgr8", "quality": 75}),
+            ("png", "uint16", {"encoding": "16uc1"}),
+        ]),
+    ):
+        events.clear()
+        SimCameraPublisher(
+            "/test", endpoint_id="sim", wire_format=wire, send_depth=depth,
+            jpeg_quality=75, depth_codec="png", publisher_factory=factory,
+        )
+        assert events == [*expected, "open"]

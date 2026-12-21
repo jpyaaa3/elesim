@@ -18,6 +18,7 @@ from elesim_sim.vision.sim_camera.async_worker import (
     CameraRenderWorker,
     SharedRgbdMailbox,
     _CameraSnapshotCache,
+    _FixedReplicaPose,
     _apply_snapshot,
     _camera_render_process_main,
     _genesis_init_kwargs,
@@ -359,6 +360,47 @@ def test_snapshot_defers_root_fk_and_flushes_with_one_joint_write():
     ]
 
 
+@pytest.mark.parametrize("case", ["offset", "floating", "order", "joint", "collision", "subscriber"])
+def test_fixed_replica_requires_unambiguous_visual_coordinates(case):
+    from types import SimpleNamespace as NS
+
+    gs = NS(use_zerocopy=True, device=NS(type="cpu"))
+    solver = NS(n_envs=0, _subscribers=[1] if case == "subscriber" else [], _use_hibernation=False,
+                _enable_collision=case == "collision", _disable_constraint=True,
+                _links_offset_pos_is_identity=[case != "offset"], _links_offset_quat_is_identity=[True])
+    joints = [NS(n_dofs=1, n_qs=1, qs_idx_local=[i], dofs_idx_local=[i]) for i in range(2)]
+    if case == "joint":
+        joints[0].qs_idx_local = [1]
+    entity = NS(_solver=solver, base_link_idx=0, _is_attached=False, n_dofs=2, n_qs=2,
+                base_link=NS(is_fixed=case != "floating"), joints=joints)
+    assert _FixedReplicaPose.bind(gs, entity, (1, 0) if case == "order" else (0, 1)) is None
+
+
+def test_fixed_replica_combines_root_and_joints_and_rejects_stale_views():
+    from types import SimpleNamespace
+
+    entity = _SnapshotEntity()
+    entity._solver = SimpleNamespace(dyn_state=object(), _subscribers=[])
+    entity.set_qpos = lambda q, **kwargs: entity._write("full", q, kwargs)
+    plan = _FixedReplicaPose(entity, entity._solver.dyn_state, np.zeros(3), np.zeros(4))
+    cache = _CameraSnapshotCache(fixed_pose=plan)
+
+    def apply(snapshot):
+        _apply_snapshot(entity, (0, 1), {}, None, None, snapshot, cache=cache)
+
+    apply(_snapshot_full())
+    apply(_snapshot_full(step=2))
+    assert entity.calls == [("full", (.25, -.5), {"zero_velocity": True})]
+    np.testing.assert_equal(plan.position, [.3, -.2, .6])
+    np.testing.assert_equal(plan.quaternion, [1., 0., 0., 0.])
+    apply(_snapshot_full(root_pos=(1., 2., 3.), robot_joint_positions=None))
+    assert entity.calls[-1] == ("pos", (1., 2., 3.), {})
+    entity._solver.dyn_state = object()
+    apply(_snapshot_full(epoch=1, root_pos=(4., 5., 6.)))
+    assert [item[0] for item in entity.calls[-3:]] == ["pos", "quat", "joints"]
+    np.testing.assert_equal(plan.position, [.3, -.2, .6])
+
+
 def test_snapshot_cache_skips_exact_unchanged_state_and_invalidates_epoch():
     entity, cache = _SnapshotEntity(), _CameraSnapshotCache()
     _snapshot_apply(entity, _snapshot_full(), cache=cache)
@@ -658,6 +700,137 @@ def _observer_spec():
     )
 
 
+@pytest.mark.parametrize("gpu,count,system,threads,mode", [
+    (True, 2, "microsoft-standard-WSL2", "1", "forkserver"),
+    (True, 1, "microsoft-standard-WSL2", "1", "spawn"),
+    (False, 2, "microsoft-standard-WSL2", "1", "spawn"),
+    (True, 2, "linux", "1", "spawn"),
+    (True, 2, "microsoft-standard-WSL2", "4", "spawn"),
+])
+def test_camera_context_is_local_to_wsl_dual_rendering(monkeypatch, gpu, count, system, threads, mode):
+    from dataclasses import replace
+    from elesim_sim.vision.sim_camera import async_worker
+
+    preload = []
+    monkeypatch.setattr(async_worker.platform, "release", lambda: system)
+    monkeypatch.setattr(mp, "set_forkserver_preload", preload.extend)
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", threads)
+    monkeypatch.setattr(CameraRenderWorker, "start", lambda self, **kw: None)
+    streams = dict.fromkeys(("observer", "hand_eye_preview")[:count], (8, 6))
+    worker = CameraRenderWorker.start_for_scene(
+        replace(_observer_spec(), use_gpu=gpu), streams, lambda *a: None,
+        defer_build=True, wait=False, timeout_s=30,
+    )
+    try:
+        assert worker._context.get_start_method() == mode
+        assert preload == (["elesim_sim.vision.sim_camera._camera_preload"] if mode == "forkserver" else [])
+    finally:
+        worker.close()
+
+
+def test_early_camera_imports_use_prepared_cache_and_defer_failures(monkeypatch):
+    from multiprocessing import forkserver
+    from types import SimpleNamespace
+    from elesim_sim import cache
+    from elesim_sim.vision.sim_camera import async_worker
+
+    calls = []
+    cfg = SimpleNamespace(camera_execution="async_process", sim_camera_enable=True,
+                          sim_observer_camera_enable=True, hand_eye_config="eye", use_gpu=True)
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "1")
+    monkeypatch.setenv("GALLIUM_DRIVER", "d3d12")
+    monkeypatch.setenv("PYOPENGL_PLATFORM", "glx")
+    monkeypatch.setattr(async_worker.platform, "release", lambda: "microsoft-standard-WSL2")
+    monkeypatch.setattr(cache, "prepare_runtime_cache", lambda: calls.append("cache"))
+    monkeypatch.setattr(mp, "set_forkserver_preload", calls.extend)
+
+    def unavailable():
+        calls.append("start")
+        raise OSError("unavailable")
+
+    monkeypatch.setattr(forkserver, "ensure_running", unavailable)
+    for arg in ("--cpu", "--no-sim-camera"):
+        async_worker.start_camera_imports(cfg, [arg])
+    cfg.sim_observer_camera_enable = False
+    async_worker.start_camera_imports(cfg, [])
+    assert not calls
+    cfg.sim_observer_camera_enable = True
+    async_worker.start_camera_imports(cfg, [])
+    assert calls == ["cache", "elesim_sim.vision.sim_camera._camera_preload", "start"]
+
+
+@pytest.mark.parametrize("driver,gl,share", [
+    ("d3d12", "glx", True),
+    ("d3d12", "egl", False),
+    ("other", "glx", False),
+])
+def test_camera_preload_keeps_notification_queues_private(monkeypatch, driver, gl, share):
+    import gc
+    import runpy
+    import sys
+    from types import SimpleNamespace
+    from elesim_sim.vision.sim_camera import async_worker
+
+    parent = object()
+    app = SimpleNamespace(windows=[], platform_event_loop=parent, PlatformEventLoop=object)
+    pyglet = SimpleNamespace(app=app, gl=SimpleNamespace(current_context=None))
+    monkeypatch.setenv("GALLIUM_DRIVER", driver)
+    monkeypatch.setenv("PYOPENGL_PLATFORM", gl)
+    monkeypatch.setitem(sys.modules, "pyglet", pyglet)
+    monkeypatch.setitem(sys.modules, "genesis", SimpleNamespace(device=None))
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(cuda=SimpleNamespace(is_initialized=lambda: False)))
+    monkeypatch.setattr(gc, "freeze", lambda: None)
+    listdir = os.listdir
+    monkeypatch.setattr(os, "listdir", lambda path: ["1"] if path == "/proc/self/task" else listdir(path))
+    path = Path(async_worker.__file__).with_name("_camera_preload.py")
+    prepare = runpy.run_path(str(path))["prepare_child"]
+    assert app.platform_event_loop is parent
+    prepare()
+    first = app.platform_event_loop
+    prepare()
+    if share:
+        assert first is not parent and app.platform_event_loop is not first
+        pyglet.gl.current_context = object()
+        with pytest.raises(RuntimeError, match="initialized renderer"):
+            runpy.run_path(str(path))
+    else:
+        assert first is app.platform_event_loop is parent
+
+
+@pytest.mark.parametrize("cause", [EOFError(), RuntimeError("render failed")])
+def test_camera_preload_retries_only_startup_ipc_failure(monkeypatch, cause):
+    from dataclasses import replace
+    from elesim_sim.vision.sim_camera import async_worker
+
+    modes = []
+    monkeypatch.setattr(async_worker.platform, "release", lambda: "microsoft-standard-WSL2")
+    monkeypatch.setattr(mp, "set_forkserver_preload", lambda names: None)
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "1")
+
+    def start(worker, **kw):
+        modes.append(worker._context.get_start_method())
+        assert kw == {"timeout_s": 30, "wait": False}
+        worker.close()
+        if len(modes) == 1:
+            raise RuntimeError("startup") from cause
+
+    monkeypatch.setattr(CameraRenderWorker, "start", start)
+
+    def attempt():
+        CameraRenderWorker.start_for_scene(
+            replace(_observer_spec(), use_gpu=True), {"observer": (8, 6), "hand_eye_preview": (8, 6)},
+            lambda *a: None, defer_build=True, wait=False, timeout_s=30,
+        )
+
+    if isinstance(cause, EOFError):
+        attempt()
+        assert modes == ["forkserver", "spawn"]
+    else:
+        with pytest.raises(RuntimeError, match="startup"):
+            attempt()
+        assert modes == ["forkserver"]
+
+
 def test_camera_worker_reports_a_dead_render_process() -> None:
     worker = CameraRenderWorker(
         _observer_spec(),
@@ -914,6 +1087,27 @@ def test_visualizer_refresh_is_rate_limited_when_legacy_step_refresh_is_off(monk
     assert len(genesis_scene.visualizer.calls) == 2
 
 
+def test_deferred_viewer_retries_busy_draw_and_syncs_paused_edits(monkeypatch):
+    from types import SimpleNamespace
+
+    calls = []
+
+    def refresh(*, wait, advanced, markers):
+        calls.append((wait, advanced))
+        return wait or not advanced
+
+    viewer = SimpleNamespace(defer_rigid_viewer_sync=True, refresh_rigid_viewer=refresh)
+    scene = SimScene(scene=SimpleNamespace(visualizer=viewer),
+                     update_visualizer_on_step=False, visualizer_max_hz=10.0)
+    clock = iter([100., 100.11, 100.12, 100.21, 100.22, 100.32])
+    monkeypatch.setattr("elesim_sim.runtime.time.monotonic", lambda: next(clock))
+    for _ in range(4):
+        scene.update_visualizer_if_due()
+    scene.update_visualizer_if_due(advanced=False)
+    scene.update_visualizer_if_due(advanced=False)
+    assert calls == [(True, True), (False, True), (False, True), (True, True), (False, False)]
+
+
 @pytest.mark.skipif(
     os.environ.get("ELESIM_RUN_ASYNC_CAMERA_INTEGRATION") != "1",
     reason="real Genesis camera worker smoke is opt-in",
@@ -999,7 +1193,7 @@ def test_real_async_camera_workers_keep_hand_eye_and_observer_live() -> None:
         received_frames[stream].append(frame)
         received_events[stream].set()
 
-    worker = CameraRenderWorker(
+    worker = CameraRenderWorker.start_for_scene(
         CameraRenderSpec(
             urdf_path=str(robot_urdf),
             robot_pos=(0.0, 0.0, 0.42),
@@ -1026,9 +1220,9 @@ def test_real_async_camera_workers_keep_hand_eye_and_observer_live() -> None:
         ),
         {"hand_eye_preview": (64, 48), "observer": (64, 48)},
         on_frame,
+        defer_build=False, wait=True, timeout_s=180.0,
     )
     try:
-        worker.start(timeout_s=180.0)
         assert worker.diagnostics()["alive"] is True
         assert set(worker.diagnostics()["ready_streams"]) == {
             "hand_eye_preview",

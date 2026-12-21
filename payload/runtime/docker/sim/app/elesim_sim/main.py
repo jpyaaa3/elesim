@@ -9,35 +9,12 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from elesim_protocol import (
-    MEDIA_KIND_RGB,
-    MEDIA_KIND_RGBD,
-    MEDIA_SECURITY_DDS,
-    MEDIA_SECURITY_DTLS_SRTP,
-    MEDIA_SECURITY_NONE,
-    MEDIA_TRANSPORT_DDS,
-    MEDIA_TRANSPORT_WEBRTC,
-    MediaStreamDescriptor,
-)
-from elesim_sim.config import load_app_config, load_runtime_role_config
-from elesim_sim.control_state import SimulationStateSource
-from elesim_sim.endpoint import SimEndpoint
 from elesim_sim.shutdown import graceful_sigterm
-from elesim_sim.model_bundle import resolve_camera_profile_bundle
-from elesim_sim.media import (
-    MediaWorkerClient,
-    MediaWorkerUnavailable,
-    VideoStreamSpec,
-)
-from elesim_protocol.tracing import configure_tracing, shutdown_tracing, span
-from elesim_sim.simulation.operator_control import SimulationOperatorMailbox
-from elesim_sim.simulation.mock_objects import MockObjectCatalog, resolve_mock_object_catalog_root
-from elesim_sim.simulation.mock_object_state import MockObjectState
-from elesim_sim.telemetry import RuntimeTelemetry
-from elesim_sim.turn import load_turn_credential_provider
-from elesim_sim.vision.frame_hub import FrameHub
-from elesim_sim.vision.webrtc import available as webrtc_available
+
+if TYPE_CHECKING:
+    from elesim_protocol import MediaStreamDescriptor
 
 
 def _default_config_root() -> Path:
@@ -72,10 +49,14 @@ def _configure_gpu_render_environment(*, use_gpu: bool, viewer: bool) -> None:
     # inherit-mode exposes every GPU and narrows CUDA with this variable.
     os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
     if bool(viewer):
+        if os.environ.get("GALLIUM_DRIVER") == "d3d12":
+            os.environ.setdefault("PYOPENGL_PLATFORM", "glx")
         return
     # Headless pyrender must use EGL.  Otherwise DISPLAY can select a separate
     # graphics GPU and every camera render crosses the device boundary.
     os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
+    if os.environ.get("GALLIUM_DRIVER") == "d3d12":
+        os.environ.setdefault("EGL_PLATFORM", "surfaceless")
     visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
     if visible.isdecimal() and "," not in visible:
         # CUDA_VISIBLE_DEVICES is a host-facing selection, but CUDA and EGL
@@ -92,6 +73,11 @@ def _rgbd_descriptor(
     secure: bool,
     format: str = "",
 ) -> MediaStreamDescriptor:
+    from elesim_protocol import (
+        MEDIA_KIND_RGBD, MEDIA_SECURITY_DDS, MEDIA_SECURITY_NONE, MEDIA_TRANSPORT_DDS,
+        MediaStreamDescriptor,
+    )
+
     return MediaStreamDescriptor(
         transport=MEDIA_TRANSPORT_DDS,
         media_kind=MEDIA_KIND_RGBD,
@@ -102,6 +88,10 @@ def _rgbd_descriptor(
 
 
 def _webrtc_descriptor(endpoint_id: str, stream: str) -> MediaStreamDescriptor:
+    from elesim_protocol import (
+        MEDIA_KIND_RGB, MEDIA_SECURITY_DTLS_SRTP, MEDIA_TRANSPORT_WEBRTC, MediaStreamDescriptor,
+    )
+
     return MediaStreamDescriptor(
         transport=MEDIA_TRANSPORT_WEBRTC,
         media_kind=MEDIA_KIND_RGB,
@@ -112,6 +102,22 @@ def _webrtc_descriptor(endpoint_id: str, stream: str) -> MediaStreamDescriptor:
 
 def _run() -> None:
     startup_begin = time.perf_counter()
+    from elesim_sim.config import load_app_config, load_runtime_role_config
+    from elesim_sim.control_state import SimulationStateSource
+    from elesim_sim.endpoint import SimEndpoint
+    from elesim_sim.model_bundle import resolve_camera_profile_bundle
+    from elesim_sim.media import (
+        MediaWorkerClient,
+        MediaWorkerUnavailable,
+        VideoStreamSpec,
+    )
+    from elesim_sim.simulation.operator_control import SimulationOperatorMailbox
+    from elesim_sim.simulation.mock_objects import MockObjectCatalog, resolve_mock_object_catalog_root
+    from elesim_sim.simulation.mock_object_state import MockObjectState
+    from elesim_sim.telemetry import RuntimeTelemetry
+    from elesim_sim.turn import load_turn_credential_provider
+    from elesim_sim.vision.frame_hub import FrameHub
+
     parser = argparse.ArgumentParser(description="EleSim distributed Genesis agent")
     parser.add_argument("--config", default=str(_CONFIG_ROOT / "config.yaml"))
     parser.add_argument("--mode", default=None, help="select a profile from the application YAML")
@@ -136,7 +142,9 @@ def _run() -> None:
 
     _configure_gpu_render_environment(
         use_gpu=bool(bundle.sim_config.use_gpu) and "--cpu" not in sim_args,
-        viewer="--viewer" in sim_args,
+        viewer="--no-viewer" not in sim_args and (
+            "--viewer" in sim_args or bundle.sim_config.enable_viewer
+        ),
     )
 
     development_rebuild = os.environ.get("ELESIM_SIM_DEV_REBUILD", "").strip() == "1"
@@ -168,15 +176,14 @@ def _run() -> None:
         )
 
     media: MediaWorkerClient | None = None
-    if video_specs and webrtc_available():
+    # The worker checks aiortc and PyAV before reporting ready.
+    if video_specs:
         try:
             media = MediaWorkerClient(video_specs)
             media.start()
         except MediaWorkerUnavailable as exc:
             print(f"[sim-media] WebRTC worker unavailable; RGB-D remains enabled: {exc}")
             media = None
-    elif video_specs:
-        print("[sim-media] WebRTC unavailable; install aiortc and av")
     print(f"[sim-startup] config and media setup={time.perf_counter() - startup_begin:.2f}s",
           flush=True)
 
@@ -253,6 +260,9 @@ def _run() -> None:
             raise RuntimeError("sim DDS endpoint did not establish a boot identity")
         print(f"[sim-startup] DDS endpoint start={time.perf_counter() - dds_begin:.2f}s", flush=True)
         runtime_import_begin = time.perf_counter()
+        from elesim_sim.vision.sim_camera.async_worker import start_camera_imports
+
+        start_camera_imports(bundle.sim_config, sim_args)
         from elesim_sim.runtime import run_runtime
 
         print(f"[sim-startup] Genesis runtime import={time.perf_counter() - runtime_import_begin:.2f}s",
@@ -284,6 +294,11 @@ def _run() -> None:
 
 @graceful_sigterm()
 def main() -> None:
+    # Spawn imports this entry point in every child. Keep parent-only imports
+    # local, and set the inherited BLAS policy before NumPy starts its pool.
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    from elesim_protocol.tracing import configure_tracing, shutdown_tracing, span
+
     configure_tracing("elesim-sim-agent", local_log=True)
     try:
         with span(

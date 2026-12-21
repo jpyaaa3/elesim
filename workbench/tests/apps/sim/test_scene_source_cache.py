@@ -46,6 +46,42 @@ def test_reuse_only_inside_one_build(compiler):
         assert module.textwrap is text
 
 
+@pytest.mark.parametrize("failed", [False, True])
+def test_warmup_shares_only_build_thread_source_and_absolute_paths(compiler, monkeypatch, failed):
+    module, read, text = compiler
+    classify = Mock(side_effect=lambda path: path == "/qd/internal.py")
+    transformer = SimpleNamespace(_is_quadrants_internal_file=classify)
+    monkeypatch.setitem(sys.modules, "quadrants.lang.ast.ast_transformer", transformer)
+
+    def build():
+        module.get_source_info_and_src(build)
+        check = transformer._is_quadrants_internal_file
+        assert check("/qd/internal.py")
+        assert not check("/app/kernel.py")
+        assert not check("relative.py")
+
+    scene = SimpleNamespace(build=build)
+
+    def warmup(target):
+        assert target is scene
+        build()
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            worker.submit(build).result()
+        if failed:
+            raise RuntimeError("warmup failed")
+
+    if failed:
+        with pytest.raises(RuntimeError, match="warmup failed"):
+            build_physics_scene(scene, warmup=warmup)
+    else:
+        build_physics_scene(scene, warmup=warmup)
+    assert read.call_count == 2
+    assert classify.call_count == 7
+    assert transformer._is_quadrants_internal_file is classify
+    assert module.get_source_info_and_src is read
+    assert module.textwrap is text
+
+
 def test_failure_restores_bindings_and_other_threads_bypass_cache(compiler):
     module, read, text = compiler
 

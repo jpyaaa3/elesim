@@ -52,6 +52,7 @@ def test_headless_gpu_render_remaps_single_selected_device_for_egl(monkeypatch) 
 
 
 def test_viewer_does_not_force_headless_egl(monkeypatch) -> None:
+    monkeypatch.delenv("GALLIUM_DRIVER", raising=False)
     monkeypatch.setattr(os, "environ", os.environ.copy())
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
@@ -387,3 +388,40 @@ def test_parallel_optimizer_handoff_respects_startup_barrier(monkeypatch, fails)
     with pytest.raises(RuntimeError, match="optimizer failed" if fails else "stop after handoff"):
         runtime.GenesisApp.run(app)
     assert events == ["imports", "build", "dispatch closed", "worker closed"]
+
+
+@pytest.mark.parametrize("viewer,platform", [(True, "glx"), (False, "egl")])
+def test_wslg_render_context_matches_window_type(monkeypatch, viewer, platform):
+    monkeypatch.setattr(os, "environ", os.environ.copy())
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("GALLIUM_DRIVER", "d3d12")
+    monkeypatch.delenv("PYOPENGL_PLATFORM", raising=False)
+    _configure_gpu_render_environment(use_gpu=True, viewer=viewer)
+    assert os.environ["PYOPENGL_PLATFORM"] == platform
+    monkeypatch.setenv("PYOPENGL_PLATFORM", "explicit")
+    _configure_gpu_render_environment(use_gpu=True, viewer=viewer)
+    assert os.environ["PYOPENGL_PLATFORM"] == "explicit"
+
+
+@pytest.mark.parametrize("override", [None, "3"])
+def test_spawn_entry_point_is_light_and_parent_respects_blas_override(override):
+    import subprocess
+
+    env = os.environ.copy()
+    env.pop("OPENBLAS_NUM_THREADS", None)
+    if override:
+        env["OPENBLAS_NUM_THREADS"] = override
+    subprocess.run(
+        [sys.executable, "-c", """
+import os, sys
+from elesim_sim import main
+assert 'elesim_sim.endpoint' not in sys.modules
+assert 'elesim_sim.vision.webrtc' not in sys.modules
+assert 'elesim_sim.runtime' not in sys.modules
+from unittest.mock import patch
+with patch.object(main, '_run'), patch('elesim_protocol.tracing.configure_tracing'), patch('elesim_protocol.tracing.shutdown_tracing'):
+    main.main()
+assert os.environ['OPENBLAS_NUM_THREADS'] == sys.argv[1]
+""", override or "1"],
+        env=env, check=True, timeout=15,
+    )

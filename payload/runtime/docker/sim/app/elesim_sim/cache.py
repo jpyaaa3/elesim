@@ -7,6 +7,7 @@ those packages are being imported.
 
 from __future__ import annotations
 
+from functools import lru_cache
 import hashlib
 import os
 from pathlib import Path
@@ -170,6 +171,12 @@ def _install_numba_buckets(source: Path, destination: Path) -> None:
             continue
         if _install_seed_tree(bucket, destination / bucket.name):
             print(f"[sim-cache] installed Numba {bucket.name.split('_')[0]} cache", flush=True)
+
+
+@lru_cache(maxsize=1)
+def prepare_runtime_cache() -> None:
+    """Prepare once, before either runtime or camera server imports Genesis."""
+    _configure_numba_cache_dir()
 
 
 def _configure_numba_cache_dir() -> None:

@@ -26,8 +26,28 @@ except ImportError:
     RTCSessionDescription = None  # type: ignore[assignment]
 
 
+def _run_receiver_loop(loop: asyncio.AbstractEventLoop) -> None:
+    try:
+        loop.run_forever()
+    finally:
+        # The owner thread may outlive close()'s bounded join. Release the
+        # selector and notification sockets here, never while it is running.
+        loop.close()
+
+
 def available() -> bool:
     return RTCPeerConnection is not None
+
+
+def _decoded_bgr(frame: Any, converter: Any) -> np.ndarray:
+    """Keep the PyAV plane alive through the last GL upload of this frame."""
+    bgr = converter.reformat(frame, format="bgr24")
+    plane = bgr.planes[0]
+    row_bytes = 3 * bgr.width
+    if plane.line_size != row_bytes:
+        # Padded rows must be repacked for the tightly packed GL texture.
+        return np.ascontiguousarray(bgr.to_ndarray())
+    return np.ndarray((bgr.height, bgr.width, 3), dtype=np.uint8, buffer=plane)
 
 
 def _ice_configuration(turn: Optional[TurnCredentials]) -> Any:
@@ -59,14 +79,19 @@ class WebRtcVideoReceiver:
         self._on_error = on_error
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(
-            target=self.loop.run_forever,
+            target=_run_receiver_loop,
+            args=(self.loop,),
             name="webrtc-receiver",
             daemon=True,
         )
         self.thread.start()
         self.peer: Any = None
         self._turn_configured = False
-        self.latest_bgr: Optional[np.ndarray] = None
+        self._bgr: Optional[np.ndarray] = None
+        self._rgba: Optional[np.ndarray] = None
+        self._texture_requested = False
+        self._pending_frame: Any = None
+        self._last_view_at = 0.0
         self._frame_version = 0
         self._first_frame_at = 0.0
         self._last_frame_at = 0.0
@@ -127,6 +152,11 @@ class WebRtcVideoReceiver:
         }
 
     async def _consume(self, track: Any) -> None:
+        from av import VideoFrame
+        from av.video.reformatter import VideoReformatter
+
+        converter = VideoReformatter()
+        converted_size = None
         while True:
             try:
                 frame = await track.recv()
@@ -141,7 +171,24 @@ class WebRtcVideoReceiver:
             # otherwise the UI can remain seconds behind the simulation.
             try:
                 frame = self._drain_to_latest(track, frame)
-                value = frame.to_ndarray(format="bgr24")
+                # A connected Sim stream keeps decoding even when the operator
+                # selects Robot. Retain only its newest decoded picture until
+                # a consumer returns. Always convert the first frame and
+                # validate a new layout before advertising it as ready.
+                size = (frame.width, frame.height) if (
+                    isinstance(frame, VideoFrame) and frame.format.name == "yuv420p"
+                    and not frame.is_corrupt
+                ) else None
+                # A WSLg view can consume the decoder's latest picture directly.
+                # Keep validating layout changes and the first picture as BGR.
+                if size and size == converted_size and (
+                    time.monotonic() - self._last_view_at > 0.5
+                    or (self._texture_requested and size == (1280, 720))
+                ):
+                    value = None
+                else:
+                    value = _decoded_bgr(frame, converter)
+                    converted_size = size
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -153,7 +200,9 @@ class WebRtcVideoReceiver:
                 continue
             with self._frame_lock:
                 first_frame = self._first_frame_at <= 0.0
-                self.latest_bgr = np.ascontiguousarray(value)
+                self._bgr = value
+                self._rgba = None
+                self._pending_frame = frame if value is None else None
                 self._frame_version += 1
                 now = time.monotonic()
                 if self._first_frame_at <= 0.0:
@@ -225,11 +274,39 @@ class WebRtcVideoReceiver:
                 return frame
             frame = candidate
 
+    @property
+    def latest_bgr(self) -> Optional[np.ndarray]:
+        return self.latest_frame_view()
+
     def latest_frame(self) -> Optional[np.ndarray]:
         """Return a stable latest-only copy for the rendering thread."""
 
+        frame = self.latest_frame_view()
+        return None if frame is None else frame.copy()
+
+    def latest_texture_view(self) -> Optional[np.ndarray]:
+        """Return RGBA for the tested 720p layout, otherwise the normal BGR view."""
         with self._frame_lock:
-            return None if self.latest_bgr is None else self.latest_bgr.copy()
+            self._last_view_at = time.monotonic()
+            self._texture_requested = True
+            if self._rgba is not None:
+                return self._rgba
+            pending = self._pending_frame
+            if pending is None:
+                return self._bgr
+        # Some libswscale builds abort on unaligned YUV -> RGBA sizes.
+        # Only verified, non-corrupt yuv420p frames can become pending.
+        if (pending.width, pending.height) == (1280, 720):
+            try:
+                pixels = pending.reformat(format="rgba").to_ndarray()
+            except (AttributeError, TypeError, ValueError, BufferError, RuntimeError, OSError):
+                pass
+            else:
+                with self._frame_lock:
+                    if self._pending_frame is pending:
+                        self._rgba = pixels
+                return pixels
+        return self.latest_frame_view()
 
     def latest_frame_view(self) -> Optional[np.ndarray]:
         """Return the immutable-by-replacement latest frame without a copy.
@@ -241,7 +318,24 @@ class WebRtcVideoReceiver:
         """
 
         with self._frame_lock:
-            return self.latest_bgr
+            self._last_view_at = time.monotonic()
+            self._texture_requested = False
+            pending = self._pending_frame
+            if pending is None:
+                return self._bgr
+        # The receive loop's reformatter belongs to its own thread. Convert
+        # outside the publication lock and never overwrite a newer frame.
+        from av.video.reformatter import VideoReformatter
+        try:
+            image = _decoded_bgr(pending, VideoReformatter())
+        except Exception as exc:
+            self._report_error("decode", exc)
+            return None
+        with self._frame_lock:
+            if self._pending_frame is pending:
+                self._bgr = image
+                self._pending_frame = None
+        return image
 
     def frame_version(self) -> int:
         with self._frame_lock:
@@ -356,15 +450,18 @@ class WebRtcVideoReceiver:
                     pass
             await self._cancel_consumer_tasks()
 
-        if self.loop.is_running():
+        if self.thread is threading.current_thread():
+            task = self.loop.create_task(shutdown())
+            task.add_done_callback(lambda _: self.loop.stop())
+            return
+        if self.thread.is_alive() and not self.loop.is_closed():
+            # Also enqueue shutdown when close races the initial run_forever.
             try:
                 asyncio.run_coroutine_threadsafe(shutdown(), self.loop).result(timeout=5.0)
             except Exception:
                 pass
-        if self.loop.is_running():
             self.loop.call_soon_threadsafe(self.loop.stop)
-        if self.thread is not threading.current_thread():
-            self.thread.join(timeout=3.0)
+        self.thread.join(timeout=3.0)
 
 
 __all__ = ["WebRtcVideoReceiver", "available"]

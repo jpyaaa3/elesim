@@ -18,6 +18,30 @@ from elesim_ui.panels import visual_servoing
 from workbench.tools.ui_preview import preview_panel
 
 
+def test_go2_idle_keys_avoid_focus_roundtrips_but_presses_require_focus(monkeypatch):
+    window = object()
+    panel = SimpleNamespace(_glfw_window=window)
+    state = SimpleNamespace(pressed=False, focused=False, want_text_input=False)
+    queries = []
+
+    def focus(handle, attribute):
+        queries.append((handle, attribute))
+        return go2.glfw.TRUE if state.focused else go2.glfw.FALSE
+
+    monkeypatch.setattr(go2.glfw, "get_window_attrib", focus)
+    monkeypatch.setattr(go2.glfw, "get_key", lambda *_: int(state.pressed))
+    monkeypatch.setattr(go2.imgui, "get_io", lambda: state)
+    assert not go2._key_down(panel, go2.glfw.KEY_W)
+    assert not queries
+    state.pressed = True
+    assert not go2._key_down(panel, go2.glfw.KEY_W)
+    state.focused = state.want_text_input = True
+    assert not go2._key_down(panel, go2.glfw.KEY_W)
+    state.want_text_input = False
+    assert go2._key_down(panel, go2.glfw.KEY_W)
+    assert queries == [(window, go2.glfw.FOCUSED)] * 3
+
+
 @pytest.mark.parametrize("acknowledged", [True, False], ids=["matched", "grace-expired"])
 def test_control_slider_draft_survives_delayed_remote_snapshot(monkeypatch, acknowledged) -> None:
     now = [10.]

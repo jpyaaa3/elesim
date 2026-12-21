@@ -367,6 +367,95 @@ def test_dds_empty_pump_performs_only_the_requested_wait():
     assert list(node.receive(timeout_ms=10))==[] and waits==[.01,0.]
 
 
+def test_idle_recheck_never_consumes_or_replaces_staged_work(monkeypatch):
+    from elesim_protocol import dds_transport
+
+    now = [1.]
+    monkeypatch.setattr(dds_transport.time, "monotonic", lambda: now[0])
+    node, pending, waits = _callback_burst_node([])
+    probes = []
+    node._idle_probe = SimpleNamespace(empty=lambda: probes.append(True) or not pending)
+    node._idle_until = 0.
+    assert not node.wait_for_activity(timeout_s=0.)
+    assert not node.wait_for_activity(timeout_s=0.)
+    assert waits == [0.] and probes == [True]
+    now[0] += .011
+    assert not node.wait_for_activity(timeout_s=0.)
+    assert not node.wait_for_activity(timeout_s=.01)
+    assert waits == [0., 0., .01] and probes == [True]
+    pending.append(("arm", "sim"))
+    assert node.wait_for_activity(timeout_s=0.)
+    assert node.wait_for_activity(timeout_s=0.)
+    assert len(probes) == 2 and not node._inbox
+    assert list(node.receive()) == [("arm", "sim")]
+
+
+def test_idle_probe_failure_uses_executor_on_same_call():
+    def failed():
+        raise RuntimeError("secondary wait set unavailable")
+
+    node, pending, waits = _callback_burst_node([("arm", "sim")])
+    node._idle_probe = SimpleNamespace(empty=failed)
+    node._idle_until = float("inf")
+    assert list(node.receive()) == [("arm", "sim")]
+    assert node._idle_probe is None
+    assert not pending and waits == [0., 0., 0.]
+
+
+def test_idle_probe_rebuilds_handles_and_detects_services_and_qos():
+    from contextlib import nullcontext
+    from elesim_protocol.dds_transport import _IdleProbe
+
+    capacities = []
+    ready = set()
+    bindings = []
+
+    class Event(nullcontext):
+        def add_to_wait_set(self, ws):
+            bindings.append(self)
+
+    class WaitSet:
+        def __init__(self, *args):
+            capacities.append(args[:-1])
+
+        def clear_entities(self):
+            bindings.clear()
+
+        add_subscription = add_service = staticmethod(bindings.append)
+
+        def wait(self, timeout):
+            assert timeout == 0
+
+        def is_ready(self, kind, index):
+            return (kind, index) in ready
+
+        def get_ready_entities(self, kind):
+            return [1] if kind in ready else []
+
+    probe = object.__new__(_IdleProbe)
+    probe._event_type, probe._factory, probe._counts = Event, WaitSet, None
+    probe.context = SimpleNamespace(ok=lambda: True, handle=nullcontext())
+    node = probe.node = SimpleNamespace(
+        timers=[], clients=[], guards=[], subscriptions=[SimpleNamespace(handle=nullcontext())],
+        services=[SimpleNamespace(handle=nullcontext())], waitables=[Event()],
+    )
+    assert probe.empty()
+    node.subscriptions[0].handle = nullcontext()
+    for kind in ("subscription", "service", ("event", 0)):
+        ready.add(kind)
+        assert not probe.empty()
+        ready.clear()
+    assert bindings[0] is node.subscriptions[0].handle
+    assert capacities == [(1, 0, 0, 0, 1, 1)]
+    node.waitables.append(Event())
+    assert probe.empty() and capacities[-1][-1] == 2
+    node.waitables.append(object())
+    assert not probe.empty()
+    node.waitables.clear()
+    node.timers.append(object())
+    assert not probe.empty()
+
+
 def test_dds_ready_task_failure_is_not_hidden_by_burst_drain():
     node,_,_=_callback_burst_node([])
     class Handler:

@@ -120,8 +120,8 @@
                      prog.set_current_cuda_stream(0)
 --- /dev/null
 +++ quadrants/lang/_rigid_replay.py
-@@ -0,0 +1,57 @@
-+"""Experiment for the SM86 Newton path. Scope all prepared calls to one physics tick."""
+@@ -0,0 +1,85 @@
++"""SM86 Newton replay. Scope all prepared calls to one physics tick."""
 +from contextvars import ContextVar
 +
 +
@@ -142,6 +142,10 @@
 +        return 0
 +    if tuple(record[0].func.__name__ for record in records) != (first, *_TAIL):
 +        return 0
++    if not prescribed:
++        post_args = records[-1][4]
++        if len(post_args) != 12 or post_args[-2] is not True or post_args[-1] is not False:
++            return 0
 +    prog = runtime.prog
 +    plans = records if prescribed else records[1:]
 +    # Both the records and args are local strong references. A cache eviction,
@@ -160,18 +164,42 @@
 +    # launch discards all checked-out contexts and propagates without retry.
 +    for kernel, key, ctx, *_ in plans:
 +        del kernel.launch_context_buffer_cache._graph_contexts[key]
-+    count = 3 if prescribed else 2
++    count = 3
 +    rigid = sim.rigid_solver
-+    launch = prog.launch_kernel
-+    for _ in range(count):
++    batch = getattr(type(prog), "_launch_rigid_repeats", None)
++    if batch is not None:
++        # No intervening contact or constraint queries within the native
++        # call. Keep the simulated clock exact even on partial failure.
 +        rigid.collider._contact_data_cache.clear()
 +        rigid.constraint_solver._eq_const_info_cache.clear()
-+        for _, _, ctx, compiled, _, _ in plans:
-+            launch(compiled, ctx)
-+            if not prog.get_graph_cache_used_on_last_call():
-+                raise RuntimeError("Quadrants switched away from a validated rigid graph during replay")
-+        rigid._is_forward_pos_updated = rigid._is_forward_vel_updated = True
-+        sim._cur_substep_global += 1
++        progress = [0]
++        try:
++            batch(prog, tuple((compiled, ctx) for _, _, ctx, compiled, *_ in plans), progress)
++        finally:
++            if progress[0]:
++                rigid._is_forward_pos_updated = rigid._is_forward_vel_updated = True
++                sim._cur_substep_global += progress[0]
++        if not prescribed:
++            post, _, _, _, args, _ = plans[-1]
++            post(*args[:-2], False, True)
++            sim._cur_substep_global += 1
++    else:
++        launch = prog.launch_kernel
++        for i in range(count):
++            rigid.collider._contact_data_cache.clear()
++            rigid.constraint_solver._eq_const_info_cache.clear()
++            last = not prescribed and i == count - 1
++            for _, _, ctx, compiled, _, _ in (plans[:-1] if last else plans):
++                launch(compiled, ctx)
++                if not prog.get_graph_cache_used_on_last_call():
++                    raise RuntimeError("Quadrants switched away from a validated rigid graph during replay")
++            if last:
++                # Resolve the final post kernel normally. Its template flags skip
++                # the next dynamics pass and clear external forces before sensors.
++                post, _, _, _, args, _ = plans[-1]
++                post(*args[:-2], False, True)
++            rigid._is_forward_pos_updated = rigid._is_forward_vel_updated = True
++            sim._cur_substep_global += 1
 +    for kernel, key, ctx, *_ in plans:
 +        cache = kernel.launch_context_buffer_cache
 +        if cache._launch_ctx_cache_tracker.get(key):

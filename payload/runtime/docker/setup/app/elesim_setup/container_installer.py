@@ -1384,7 +1384,7 @@ class ContainerInstaller:
         if self.state.turn.managed:
             services["coturn"] = self._coturn_service()
         if self.state.developer_attachment.enabled:
-            services["dev"] = developer_service(
+            dev = developer_service(
                 state=self.state,
                 context=self._build_root / "development",
                 data_root=self._runtime_cache_root / "developer",
@@ -1394,6 +1394,9 @@ class ContainerInstaller:
                 container_name=self._infra_container_name("dev"),
                 project=(self._compose_project if self._scoped_namespace else None),
             )
+            if self.state.developer_attachment.wslg and self.state.compute.gpu_mode != "cpu":
+                self._apply_wslg_graphics(dev, self.state.compute, optional=True)
+            services["dev"] = dev
         services["tools"] = self._tools_service()
         if self.state.container_network.uses_tailscale_sidecar:
             services["runtime-tools"] = self._runtime_tools_service()
@@ -1630,6 +1633,8 @@ class ContainerInstaller:
                 # NVENC needs the driver's video libraries in addition to the
                 # compute/graphics libraries used by Genesis rendering.
                 service["environment"]["NVIDIA_DRIVER_CAPABILITIES"] += ",video"
+                if detect_install_wslg():
+                    self._apply_wslg_graphics(service, compute or self.state.compute)
         return service
 
     def _image_build_labels(self, image: str) -> dict[str, str]:
@@ -1662,32 +1667,42 @@ class ContainerInstaller:
             })
             return
 
+        ContainerInstaller._apply_wslg_graphics(service, compute)
+        environment["ELESIM_UI_GRAPHICS_BACKEND"] = "wslg"
+        environment["LD_LIBRARY_PATH"] = "/usr/lib/wsl/lib:/usr/local/nvidia/lib:/usr/local/nvidia/lib64"
+
+    @staticmethod
+    def _apply_wslg_graphics(
+        service: dict[str, object], compute: ComputeSettings, *, optional: bool = False
+    ) -> None:
+        environment = service["environment"]
+        assert isinstance(environment, dict)
         # WSLg OpenGL uses Mesa's D3D12 driver, including on NVIDIA hardware.
         # A CUDA reservation alone does not expose the WSL graphics device or
         # libraries. Mesa selects by adapter name, not CUDA index/UUID.
         devices = detect_install_gpu_devices()
+        if optional and not devices:
+            return
         if compute.gpu_mode == "specific":
             selected = [gpu for gpu in devices if compute.gpu_device in (gpu.index, gpu.uuid)]
             if len(selected) != 1:
-                raise ValueError("WSLg UI GPU selection is missing from the host GPU inventory")
+                raise ValueError("WSLg GPU selection is missing from the host GPU inventory")
             adapter = selected[0].name.strip()
             if sum(adapter.casefold() in gpu.name.casefold() for gpu in devices) != 1:
                 raise ValueError(
                     "WSLg cannot distinguish the selected GPU by adapter name; "
-                    "choose Free or disable UI GPU acceleration"
+                    "choose Free or disable GPU acceleration"
                 )
         else:
             if not devices:
-                raise ValueError("WSLg UI GPU acceleration requires a host GPU inventory")
+                raise ValueError("WSLg GPU acceleration requires a host GPU inventory")
             adapter = devices[0].name.strip()
         if not adapter:
-            raise ValueError("WSLg UI GPU adapter name is empty")
+            raise ValueError("WSLg GPU adapter name is empty")
         environment.update({
-            "ELESIM_UI_GRAPHICS_BACKEND": "wslg",
             "__GLX_VENDOR_LIBRARY_NAME": "mesa",
             "GALLIUM_DRIVER": "d3d12",
             "MESA_D3D12_DEFAULT_ADAPTER_NAME": adapter,
-            "LD_LIBRARY_PATH": "/usr/lib/wsl/lib:/usr/local/nvidia/lib:/usr/local/nvidia/lib64",
         })
         service.setdefault("devices", []).append("/dev/dxg:/dev/dxg")
         service["volumes"].append("/usr/lib/wsl:/usr/lib/wsl:ro")
@@ -2997,6 +3012,9 @@ def _entrypoint(role: str) -> str:
         raise ValueError(f"unsupported container role: {role}") from exc
     if role == "sim":
         command = (
+            'if [[ ${GALLIUM_DRIVER:-} == d3d12 && -d /usr/lib/wsl/lib ]]; then\n'
+            '  export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
+            'fi\n'
             "viewer_preflight_only=0\n"
             "if [[ ${1:-} == --elesim-viewer-preflight ]]; then\n"
             "  (( $# == 1 )) || { printf 'Sim Viewer preflight accepts no arguments.\\n' >&2; exit 64; }\n"

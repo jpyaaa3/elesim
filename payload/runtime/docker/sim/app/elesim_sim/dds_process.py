@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import multiprocessing as mp
 import pickle
+import platform
 import socket
 import struct
 import time
@@ -86,11 +87,31 @@ def _serve(sock, factory, descriptor, kwargs):
                 node.close()
 
 
+class _WslPeerNode(DdsPeerNode):
+    """Bound each ROS wait to a nonblocking probe on WSL."""
+
+    def wait_for_activity(self, *, timeout_s: float) -> bool:
+        if timeout_s <= 0:
+            return super().wait_for_activity(timeout_s=0.0)
+        # A 10 ms rclpy wait has stalled for >700 ms on WSL under GPU load.
+        # Stage at most one callback, just like the ordinary peer. Keep the
+        # 350 ms IPC deadline, pump cap and authority checks unchanged.
+        deadline = time.monotonic() + timeout_s
+        while not super().wait_for_activity(timeout_s=0.0):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            time.sleep(min(0.002, remaining))
+        return True
+
+
 class SimDdsNode:
     """PeerClient node_factory for the single Sim control thread."""
 
     def __init__(self, descriptor, *, settings=None, clock=time.monotonic,
                  wall_clock=time.time, node_factory=DdsPeerNode):
+        if node_factory is DdsPeerNode and "microsoft" in platform.release().lower():
+            node_factory = _WslPeerNode
         ctx = mp.get_context("spawn")
         self._socket, child = socket.socketpair()
         self._closed = False

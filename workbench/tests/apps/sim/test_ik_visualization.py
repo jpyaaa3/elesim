@@ -61,6 +61,27 @@ def test_scene_markers_update_and_clear_without_growing_each_frame():
     assert not marker.handles
 
 
+def test_marker_tracks_in_place_edits_and_restores_after_invalid_pose():
+    import numpy as np
+
+    cleared = []
+    scene = NS(draw_debug_sphere=lambda **kw: "sphere", draw_debug_arrow=lambda **kw: "arrow",
+               clear_debug_object=cleared.append)
+    marker = IkTargetMarker()
+    pos = np.array([.1, .2, .3])
+    direction = np.array([0., 0., 1.])
+    marker.update(scene, pos, direction)
+    direction[0] = 1.
+    marker.update(scene, pos, direction)
+    assert cleared == ["sphere", "arrow"]
+    pos[0] = np.nan
+    marker.update(scene, pos, direction)
+    assert not marker.handles
+    pos[0] = .1
+    marker.update(scene, pos, direction)
+    assert marker.handles == ["sphere", "arrow"]
+
+
 def test_paused_display_state_is_ready_before_camera_submission():
     from elesim_sim.runtime import SimRuntime
     updates = []

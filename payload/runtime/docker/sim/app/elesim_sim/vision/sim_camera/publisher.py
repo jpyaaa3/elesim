@@ -9,6 +9,7 @@ from elesim_protocol import (
     DdsEncodedRgbdPublisher,
     DdsRgbdPublisher,
     DdsRuntimeSettings,
+    encode_image_payload,
     encoded_frame_from_rgbd,
 )
 from elesim_protocol.tracing import sampled_traced
@@ -47,6 +48,19 @@ class SimCameraPublisher:
         self._send_depth = bool(send_depth)
         self._endpoint_id = str(endpoint_id)
         self._boot_id = str(boot_id)
+        if self._encoded:
+            # OpenCV loads lazily. Initialize only the configured codecs in
+            # the startup budget, before the first frame's ACK timer starts.
+            # No synthetic image is ever sent to DDS.
+            import numpy as np
+
+            if self._color_codec == "jpeg":
+                encode_image_payload(
+                    np.zeros((8, 8, 3), dtype=np.uint8), "jpeg", encoding="bgr8",
+                    quality=self._jpeg_quality,
+                )
+            if self._send_depth and self._depth_codec == "png":
+                encode_image_payload(np.zeros((8, 8), dtype=np.uint16), "png", encoding="16uc1")
         self._publisher = publisher_factory(
             self.topic,
             endpoint_id=str(endpoint_id),

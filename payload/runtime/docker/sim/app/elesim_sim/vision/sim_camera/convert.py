@@ -23,6 +23,56 @@ import numpy as np
 
 
 TimingSink = Callable[[str, float], None]
+_raster_rgb = None
+_raster_depth = None
+
+
+def _swap_rgb(source):
+    h, w, _ = source.shape
+    result = np.empty((h, w, 3), np.uint8)
+    for i in range(h):
+        for j in range(w):
+            result[i, j, 0] = source[i, j, 2]
+            result[i, j, 1] = source[i, j, 1]
+            result[i, j, 2] = source[i, j, 0]
+    return result
+
+
+def _millimetres(source):
+    h, w = source.shape
+    result = np.empty((h, w), np.uint16)
+    for i in range(h):
+        for j in range(w):
+            value = source[i, j]
+            # Match the NumPy path's double precision and truncation at mm
+            # boundaries. Both infinities and NaN denote missing depth.
+            mm = np.float64(value) * 1000.0 if np.isfinite(value) else 0.0
+            result[i, j] = min(65535.0, max(0.0, mm))
+    return result
+
+
+def prepare_raster_converters(*, depth: bool) -> None:
+    """Warm single-pass host conversions only in Genesis render processes."""
+    global _raster_rgb, _raster_depth
+    try:
+        from numba import config, njit
+        if config.DISABLE_JIT:
+            return
+        # OpenGL readback can present a vertically flipped view. Warm both
+        # layouts before reporting ready, including during installation.
+        rgb = njit(cache=True, nogil=True)(_swap_rgb)
+        pixels = np.zeros((2, 2, 3), np.uint8)
+        rgb(pixels)
+        rgb(pixels[::-1])
+        _raster_rgb = rgb
+        if depth:
+            convert = njit(cache=True, nogil=True)(_millimetres)
+            metres = np.zeros((2, 2), np.float32)
+            convert(metres)
+            convert(metres[::-1])
+            _raster_depth = convert
+    except Exception as exc:
+        print(f"[sim-camera] raster converter warmup unavailable, using NumPy for unprepared formats: {exc}", flush=True)
 
 
 def _emit(sink: Optional[TimingSink], name: str, started: float) -> None:
@@ -214,7 +264,10 @@ def rgb_to_bgr(
             rgb_np = np.clip(rgb_f * 255.0, 0.0, 255.0).astype(np.uint8)
         else:
             rgb_np = np.clip(rgb_f, 0.0, 255.0).astype(np.uint8)
-    color_bgr = np.ascontiguousarray(rgb_np[..., :3][:, :, ::-1], dtype=np.uint8)
+    if _raster_rgb is not None and rgb_np.flags.writeable and rgb_np.flags.aligned:
+        color_bgr = _raster_rgb(rgb_np)
+    else:
+        color_bgr = np.ascontiguousarray(rgb_np[..., :3][:, :, ::-1], dtype=np.uint8)
     _emit(timing_sink, "rgb_convert", started)
     return color_bgr
 
@@ -240,13 +293,19 @@ def depth_to_uint16(
         _emit(timing_sink, "depth_convert", started)
         return converted
 
-    depth_np = np.asarray(_as_numpy(value), dtype=float)
+    depth_np = _as_numpy(value)
     if depth_np.ndim == 3:
         if depth_np.shape[-1] != 1:
             raise ValueError("depth camera output must have shape HxW or HxWx1")
         depth_np = depth_np[..., 0]
     if depth_np.ndim != 2:
         raise ValueError("depth camera output must have shape HxW or HxWx1")
+    if (_raster_depth is not None and depth_np.dtype == np.float32
+            and depth_np.flags.writeable and depth_np.flags.aligned):
+        depth_mm = _raster_depth(depth_np)
+        _emit(timing_sink, "depth_convert", started)
+        return depth_mm
+    depth_np = np.asarray(depth_np, dtype=float)
     depth_m = np.nan_to_num(depth_np, nan=0.0, posinf=0.0, neginf=0.0)
     depth_mm = np.clip(depth_m * 1000.0, 0.0, 65535.0).astype(np.uint16)
     _emit(timing_sink, "depth_convert", started)

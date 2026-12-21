@@ -38,6 +38,14 @@ waitset으로 빈 큐인지 확인하고 끝낸다. 빈 확인과 discovery/무�
 남기지 않기 위한 runtime scheduling이다. Protocol 6의 wire/registry/QoS,
 source/boot 검증과 512개 startup/inbox 한도는 바뀌지 않는다.
 
+WSL의 ROS 2 Humble에서 UI·Pilot·Sim은 실행기가 준비된 작업을 찾지 못한 뒤
+10ms 동안 대기 시간이 0인 재확인에만 별도 waitset을 쓴다. 구독·서비스·QoS
+이벤트를 매번 등록하고 비어 있는지만 조회한다. 이 조회는 메시지를 가져오거나
+콜백을 실행하지 않는다. 준비된 항목이 있거나 지원하지 않는 엔티티가 있으면
+같은 호출에서 원래 실행기로 처리한다. 양수 시간 대기와 이미 준비된 콜백은
+기존 경로를 따른다. 별도 waitset에 오류가 생기면 해당 노드의 최적화를 해제한다.
+Robot의 수신 방식과 protocol 6의 메시지·QoS·권한 규칙은 그대로 유지한다.
+
 동일 endpoint에 두 live boot가 겹치면 어느 쪽도 authority 대상으로 선택하지
 않는다. Exact-identity 조회는 unavailable을 반환하고 발행은 재시도 가능한
 transport 오류로 거부한다. Lease/session의 로컬 해제와 DDS 루프는 계속
@@ -59,6 +67,10 @@ epoch·token·sequence 검사와 제어 상태 갱신은 부모가 맡는다.
 한 번에 반환하기 위한 것으로, 개별 DDS payload 1 MiB와 trace 16 KiB 제한은
 그대로다. 로컬 직렬화 형식은 이 소켓 쌍에서만 사용하며 외부 수신 포트를 열지
 않는다. 영상 데이터는 이 경로를 거치지 않는다.
+
+WSL에서 Sim은 ROS 대기 집합을 비차단으로 조회한다. 대기할 시간이 남아
+있고 준비된 콜백이 없으면 최대 2 ms씩 쉰다. 최초 대기 예산과 한 번에
+처리하는 콜백 수는 유지하며, 후속 비차단 조회에는 대기를 추가하지 않는다.
 
 자식의 초기 응답은 최대 2.8초 기다린다. 운용 중에는 요청 송신과 응답 수신에
 각각 350 ms의 대기 한도를 둔다. 응답 기한이 지나면 이미 도착한 바이트만
@@ -453,7 +465,9 @@ protocol major bump는 이 migration에 필요하지 않다. `stream.rgbd.broker
 capability가 없는 peer에 encoded를 raw로 오인시켜 보내지 않는다.
 
 Sim's native millimetre `uint16` depth uses the already supported lossless PNG
-codec with row filtering/compression level 3. The decoded pixels, `16uc1`
+codec at compression level 3. For contiguous 1280×720 depth with at most 256
+horizontal transitions, the encoder can use PNG filter None if the compressed
+scanlines fit in 12 KiB. Other frames retain adaptive filtering. The decoded pixels, `16uc1`
 encoding, depth scale, resolution and source/capture metadata are unchanged.
 This encoder choice uses existing protocol-v6 codec metadata; it introduces no
 new field or codec, and subscribers still accept existing zlib/raw depth.

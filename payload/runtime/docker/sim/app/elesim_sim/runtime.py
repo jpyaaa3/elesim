@@ -13,21 +13,21 @@ from pathlib import Path
 import time
 import threading
 from dataclasses import dataclass, field, replace
-from functools import cached_property
+from functools import cached_property, partial
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 import xml.etree.ElementTree as ET
 from elesim_sim.shutdown import graceful_sigterm
 
 
 from elesim_sim.cache import (
-    _configure_numba_cache_dir,
+    prepare_runtime_cache,
     _ensure_genesis_cache_dir,
     _new_private_cache_root,
     _prepare_cache_dir,
     _warn_cache_fallback,
 )
 
-_configure_numba_cache_dir()
+prepare_runtime_cache()
 
 import numpy as np
 from scipy.spatial.transform import Rotation as Rot
@@ -919,7 +919,7 @@ class Go2Locomotion:
     def record_arm_q_sample(self, arm_q: tuple[float, float, float, float]) -> None:
         self._arm_q = tuple(float(x) for x in arm_q)
 
-    def refresh_camera_feedback(self, position, quat_wxyz) -> None:
+    def refresh_camera_feedback(self, position, quat_wxyz, *, snapshot=None) -> None:
         """Reuse bounded telemetry readbacks while MPC kinematics are idle."""
         cts = getattr(self, "_flat_cts", None)
         gait = getattr(self, "_home_gait", None)
@@ -927,7 +927,12 @@ class Go2Locomotion:
             return
         self._camera_root_pos = np.asarray(position, dtype=float).reshape(3).copy()
         self._camera_root_quat = self._normalized_quat(np.asarray(quat_wxyz, dtype=float))
-        self._camera_leg_q = self._read_leg_q()
+        if snapshot is not None and snapshot.entity is self._entity and self._leg_dof_idxs:
+            # The same tick's full DOF getter already supplied the arm and
+            # base sample. List indexing owns the reordered camera joints.
+            self._camera_leg_q = snapshot.position[self._leg_dof_idxs]
+        else:
+            self._camera_leg_q = self._read_leg_q()
 
     def camera_render_state(self) -> tuple[dict[str, float], tuple[float, ...], tuple[float, ...]]:
         """Return a no-readback visual state for the async camera replica."""
@@ -1335,11 +1340,21 @@ class MarkerSet:
 
     def draw_dynamic_sphere(self, scene, key: str, pos: np.ndarray, color, radius: float) -> None:
         pos_arr = np.asarray(pos, dtype=float).reshape(3)
-        sig = pos_arr.copy()
+        sig = np.array([*pos_arr, radius, *color], dtype=float)
         marker = self._dynamic_markers.get(key, None)
         prev_sig = self._dynamic_marker_sig.get(key, None)
-        if marker is not None and prev_sig is not None and np.allclose(prev_sig, sig, atol=1e-9):
-            return
+        if marker is not None and prev_sig is not None and np.array_equal(prev_sig[3:], sig[3:]):
+            if np.allclose(prev_sig[:3], pos_arr, atol=1e-9):
+                return
+            # Replacing a mesh makes PyRender rebuild the whole scene's
+            # primitive table. A translation needs only its instance matrix.
+            update = getattr(scene, "update_debug_objects", None)
+            if callable(update):
+                pose = np.eye(4, dtype=np.float32)
+                pose[:3, 3] = pos_arr
+                update((marker,), (pose,))
+                self._dynamic_marker_sig[key] = sig
+                return
         self._clear_marker(scene, marker)
         self._dynamic_markers[key] = scene.draw_debug_sphere(pos=pos_arr, radius=float(radius), color=color)
         self._dynamic_marker_sig[key] = sig
@@ -1633,6 +1648,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
     camera_gpu_convert: bool = True
     update_visualizer_on_step: bool = True
     visualizer_max_hz: float = 0.0
+    viewer_markers: Callable[[], None] | None = None
     _last_visualizer_update_t: float = 0.0
     hand_eye_config_path: str = ""
     sim_target_entity: object = None
@@ -1686,8 +1702,10 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
 
         if self.camera_render_worker is not None:
             return
-        worker = CameraRenderWorker(spec, streams, self._on_async_frame, defer_build=defer_build)
-        worker.start(timeout_s=float(timeout_s), wait=bool(wait))
+        worker = CameraRenderWorker.start_for_scene(
+            spec, streams, self._on_async_frame, defer_build=defer_build,
+            timeout_s=float(timeout_s), wait=bool(wait),
+        )
         self.camera_render_worker = worker
         self.camera_joint_names = tuple(spec.robot_joint_names)
         self.camera_hand_eye_joint_names = tuple(
@@ -1964,7 +1982,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
                 self.scene.visualizer.update(force=False, auto=True)
             self.update_visualizer_if_due()
 
-    def update_visualizer_if_due(self) -> None:
+    def update_visualizer_if_due(self, *, advanced: bool = True) -> None:
         """Refresh the optional native viewer at a bounded rate.
 
         Genesis' default ``Scene.step`` refreshes the visualizer on every
@@ -1985,6 +2003,16 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         if now - float(self._last_visualizer_update_t) < period:
             return
         visualizer = getattr(self.scene, "visualizer", None)
+        if getattr(visualizer, "defer_rigid_viewer_sync", False):
+            # A busy render must not consume the deadline. Retry on the next
+            # tick and wait after one more period so continuous draws cannot
+            # starve the viewer. Paused edits still need a fresh pose.
+            wait = now - self._last_visualizer_update_t >= 2 * period
+            if visualizer.refresh_rigid_viewer(wait=wait, advanced=advanced, markers=self.viewer_markers):
+                self._last_visualizer_update_t = now
+            return
+        if not advanced:
+            return
         update = getattr(visualizer, "update", None)
         if not callable(update):
             return
@@ -2078,6 +2106,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         self._next_camera_publish_sim_t = 0.0
         self._next_observer_camera_publish_sim_t = 0.0
         self._latest_camera_axes = None
+        self.viewer_markers = None
         self._last_visualizer_update_t = 0.0
         self._camera_dof_indices = ()
         self._camera_measured_names = ()
@@ -3653,12 +3682,16 @@ class RuntimePrep:
                 lookat=tuple(float(x) for x in a.cfg.sim_observer_camera_lookat),
             )
 
+        if (not attach_scene_cameras and not build_only and a.cfg.enable_viewer
+                and a.sim_scene.visualizer_max_hz > 0 and not a.sim_scene.update_visualizer_on_step):
+            visualizer = a.sim_scene.scene.visualizer
+            if hasattr(visualizer, "refresh_rigid_viewer"):
+                visualizer.defer_rigid_viewer_sync = True
         if before_build is not None:before_build(a.sim_scene.scene)
         t_build = time.perf_counter()
         print("[runtime] building scene: solver, collision filtering and kernel compilation", flush=True)
-        build_physics_scene(a.sim_scene.scene)
-        if a.cfg.use_gpu and a.cfg.arm_control_mode == "ideal":
-            _warm_ideal_substeps(a.sim_scene.scene)
+        warm_ideal = a.cfg.use_gpu and a.cfg.arm_control_mode == "ideal"
+        build_physics_scene(a.sim_scene.scene, warmup=_warm_ideal_substeps if warm_ideal else None)
         if build_only:
             print("[runtime] scene built in %.2fs" % (time.perf_counter() - t_build), flush=True)
             if use_go2 and go2_entity is not None and not diagnostic_base_fixed:
@@ -4309,6 +4342,67 @@ class SimRuntime:
         if a.feedback_pub is not None:
             a.feedback_pub.close()
 
+    def _draw_dynamic_markers(self, cam_origin, cam_look, cam_right):
+        a = self.app
+        scene = a.sim_scene
+        active_dynamic_keys: set[str] = set()
+        _HOST_VISIBLE_MARKER_NAMES = frozenset({"ready_pose", "ready_pose_dir"})
+        _HOST_CAMERA_MARKER_NAMES = frozenset({"camera_optical", "camera_look", "camera_right"})
+        # The replica has its own marker layer. The physical scene
+        # is visible only in the native viewer or a direct renderer.
+        debug_visible = bool(a.spawn.draw_debug_markers and self.operator.debug_visible
+                             and (a.cfg.enable_viewer or scene.camera_render_worker is None))
+        if debug_visible and cam_origin is not None and cam_look is not None and cam_right is not None:
+            pos_arr = np.asarray(cam_origin, dtype=float).reshape(3)
+            active_dynamic_keys.add("sim_camera:sphere")
+            a.markers.draw_dynamic_sphere(
+                a.sim_scene.scene,
+                "sim_camera:sphere",
+                pos_arr,
+                [0.1, 0.7, 1.0, 0.95],
+                0.004,
+            )
+        if debug_visible and a.state_source is not None:
+            for marker in a.state_source.debug_markers():
+                if str(marker.get("frame", "world")) != "world":
+                    continue
+                pos = marker.get("pos", None)
+                if not isinstance(pos, (list, tuple)) or len(pos) != 3:
+                    continue
+                name = str(marker.get("name", "")).strip()
+                if (
+                    not name
+                    or name in _HOST_CAMERA_MARKER_NAMES
+                    or name not in _HOST_VISIBLE_MARKER_NAMES
+                ):
+                    continue
+                color_raw = marker.get("color", [0.1, 1.0, 0.1, 0.95])
+                if isinstance(color_raw, (list, tuple)) and len(color_raw) >= 3:
+                    rgba = [float(color_raw[0]), float(color_raw[1]), float(color_raw[2]), float(color_raw[3]) if len(color_raw) >= 4 else 0.95]
+                else:
+                    rgba = [0.1, 1.0, 0.1, 0.95]
+                radius = float(marker.get("radius", 0.012))
+                pos_arr = np.asarray(pos, dtype=float).reshape(3)
+                if name != "ready_pose_dir":
+                    sphere_key = f"{name}:sphere"
+                    active_dynamic_keys.add(sphere_key)
+                    a.markers.draw_dynamic_sphere(a.sim_scene.scene, sphere_key, pos_arr, rgba, radius)
+                direction = marker.get("dir", None)
+                if isinstance(direction, (list, tuple)) and len(direction) == 3:
+                    arrow_key = f"{name}:dir"
+                    active_dynamic_keys.add(arrow_key)
+                    length = float(marker.get("length", 0.09))
+                    a.markers.draw_dynamic_arrow(
+                        a.sim_scene.scene,
+                        arrow_key,
+                        pos_arr,
+                        np.asarray(direction, dtype=float).reshape(3),
+                        rgba,
+                        max(0.0025, radius * 0.35),
+                        length,
+                    )
+        a.markers.clear_dynamic_missing(a.sim_scene.scene, active_dynamic_keys)
+
     def _sample_solved_contacts(self):
         a = self.app
         cid = a.mock_object_catalog.cylinder_id
@@ -4517,69 +4611,21 @@ class SimRuntime:
                             refresh = getattr(a.sim_scene.go2, "refresh_camera_feedback", None)
                             if camera_base_pose is not None:
                                 if callable(refresh):
-                                    refresh(*camera_base_pose)
+                                    refresh(*camera_base_pose, snapshot=feedback_snapshot)
                                 clearance = getattr(a.state_source, "arm_clearance", None)
                                 if clearance is not None:
                                     clearance.update_base(*camera_base_pose)
                 perf.section("feedback", t_sec)
                 t_sec = time.perf_counter()
-                active_dynamic_keys: set[str] = set()
-                _HOST_VISIBLE_MARKER_NAMES = frozenset({"ready_pose", "ready_pose_dir"})
-                _HOST_CAMERA_MARKER_NAMES = frozenset({"camera_optical", "camera_look", "camera_right"})
-                # The replica has its own marker layer. The physical scene
-                # is visible only in the native viewer or a direct renderer.
-                debug_visible = bool(a.spawn.draw_debug_markers and self.operator.debug_visible
-                                     and (a.cfg.enable_viewer or scene.camera_render_worker is None))
-                if debug_visible and cam_origin is not None and cam_look is not None and cam_right is not None:
-                    pos_arr = np.asarray(cam_origin, dtype=float).reshape(3)
-                    active_dynamic_keys.add("sim_camera:sphere")
-                    a.markers.draw_dynamic_sphere(
-                        a.sim_scene.scene,
-                        "sim_camera:sphere",
-                        pos_arr,
-                        [0.1, 0.7, 1.0, 0.95],
-                        0.004,
-                    )
-                if debug_visible and a.state_source is not None:
-                    for marker in a.state_source.debug_markers():
-                        if str(marker.get("frame", "world")) != "world":
-                            continue
-                        pos = marker.get("pos", None)
-                        if not isinstance(pos, (list, tuple)) or len(pos) != 3:
-                            continue
-                        name = str(marker.get("name", "")).strip()
-                        if (
-                            not name
-                            or name in _HOST_CAMERA_MARKER_NAMES
-                            or name not in _HOST_VISIBLE_MARKER_NAMES
-                        ):
-                            continue
-                        color_raw = marker.get("color", [0.1, 1.0, 0.1, 0.95])
-                        if isinstance(color_raw, (list, tuple)) and len(color_raw) >= 3:
-                            rgba = [float(color_raw[0]), float(color_raw[1]), float(color_raw[2]), float(color_raw[3]) if len(color_raw) >= 4 else 0.95]
-                        else:
-                            rgba = [0.1, 1.0, 0.1, 0.95]
-                        radius = float(marker.get("radius", 0.012))
-                        pos_arr = np.asarray(pos, dtype=float).reshape(3)
-                        if name != "ready_pose_dir":
-                            sphere_key = f"{name}:sphere"
-                            active_dynamic_keys.add(sphere_key)
-                            a.markers.draw_dynamic_sphere(a.sim_scene.scene, sphere_key, pos_arr, rgba, radius)
-                        direction = marker.get("dir", None)
-                        if isinstance(direction, (list, tuple)) and len(direction) == 3:
-                            arrow_key = f"{name}:dir"
-                            active_dynamic_keys.add(arrow_key)
-                            length = float(marker.get("length", 0.09))
-                            a.markers.draw_dynamic_arrow(
-                                a.sim_scene.scene,
-                                arrow_key,
-                                pos_arr,
-                                np.asarray(direction, dtype=float).reshape(3),
-                                rgba,
-                                max(0.0025, radius * 0.35),
-                                length,
-                            )
-                a.markers.clear_dynamic_missing(a.sim_scene.scene, active_dynamic_keys)
+                if getattr(getattr(scene.scene, "visualizer", None), "defer_rigid_viewer_sync", False):
+                    # The standalone viewer alone consumes these markers. Publish
+                    # their latest values with the pose under one render lock.
+                    # A tick without telemetry has no new camera sample. Keep
+                    # the previous one until feedback explicitly replaces it.
+                    if feedback_due or scene.viewer_markers is None:
+                        scene.viewer_markers = partial(self._draw_dynamic_markers, cam_origin, cam_look, cam_right)
+                else:
+                    self._draw_dynamic_markers(cam_origin, cam_look, cam_right)
                 perf.section("markers", t_sec)
                 t_sec = time.perf_counter()
                 if did_step:
@@ -4587,6 +4633,8 @@ class SimRuntime:
                         a.sim_scene.step()
                     else:
                         a.sim_scene.step(walk_snapshot)
+                elif a.sim_scene.visualizer_max_hz > 0:
+                    a.sim_scene.update_visualizer_if_due(advanced=False)
                 perf.section("physics", t_sec)
                 perf.mark_step(did_step, float(a.params.dt))
                 q_cam = q_errmodel

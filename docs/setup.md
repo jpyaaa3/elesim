@@ -274,6 +274,8 @@ inventory 디렉터리는 업데이트 시 하위를 다시 소유 목록에 넣
 
 개발 attachment는 기존의 완전한 Git checkout을 같은 install-scoped Compose
 project에 profile-scoped 영속 privileged `elesim-dev`로 연결한다.
+개발 컨테이너에는 Compose의 `init: true`를 적용해 셸 종료 후 남은
+Python 자식 프로세스가 끝날 때 종료 상태를 회수한다.
 ROS/scientific stack, 모든 role, model tooling과 tests가 들어가지만 설치기는
 checkout을 생성·갱신·소유하지 않는다. `pilot`/`sim`/`ui` 컨테이너와 역할은
 그대로 분리되며, 개발 셸에는 런타임 DDS/SROS2 identity를 자동 지급하지 않는다.
@@ -344,7 +346,12 @@ Tailscale admin record, 외부 keystore/TURN credential은 EleSim이 생성했�
 | `specific` | `device_ids` 한 개 reservation | 한 index/UUID만 노출하며 container 안에서 host index를 다시 적용하지 않음 |
 | `cpu` | GPU reservation 없음 | Sim Genesis backend와 encoder를 CPU로 고정 |
 
-Pilot·Sim·UI는 독립적으로 policy를 가질 수 있다. UI는 software GL 또는 GPU GL을 선택하며 실제 renderer를 시작 전 확인한다. WSLg의 GPU GL은 Mesa D3D12이고 일반 Linux는 NVIDIA GLX다. GUI에서 GPU가 고정되었거나
+Pilot·Sim·UI는 독립적으로 policy를 가질 수 있다. UI는 software GL 또는 GPU GL을 선택하며 실제 renderer를 시작 전 확인한다. WSLg의 GPU GL은 Mesa D3D12이고 일반 Linux는 NVIDIA GLX다.
+WSLg의 GPU Sim 및 WSLg 개발 환경은 `/dev/dxg`와 읽기 전용 `/usr/lib/wsl`을
+사용한다. GPU를 지정하면 CUDA 예약과 동일한 어댑터 이름을 Mesa에 전달한다.
+Sim의 창 모드는 GLX, 헤드리스 모드는 EGL을 기본값으로 사용한다.
+Sim은 프로세스별 OpenBLAS 스레드 수를 기본 1로 두며 명시한
+`OPENBLAS_NUM_THREADS` 값은 보존한다. GUI에서 GPU가 고정되었거나
 CPU-only로 감지된 role은 상속 checkbox를 미리 선택/해제한 상태로 보여주며
 사용자가 설치 뒤 임의로 바꾸지 못한다. `specific`은 UUID/index를 예약할
 뿐이며, `CUDA_VISIBLE_DEVICES`만 바꿔서 container runtime이 차단한 장치를

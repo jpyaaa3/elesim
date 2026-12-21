@@ -53,6 +53,7 @@ def test_developer_attachment_joins_the_canonical_runtime_project(local_state) -
     assert {"pilot", "sim", "ui", "dev"} <= set(compose["services"])
     dev = compose["services"]["dev"]
     assert dev["profiles"] == ["developer"]
+    assert dev["init"] is True
     assert dev["image"].startswith(f"elesim/dev:{install_name}-")
     assert dev["container_name"] == installation_container_name(install_name, "dev")
     assert dev["privileged"] is True
@@ -95,8 +96,9 @@ def test_developer_attachment_joins_the_canonical_runtime_project(local_state) -
 
 @pytest.mark.parametrize("gpu_mode", ("inherit", "specific"))
 def test_developer_image_build_does_not_split_runtime_gpu_policies(
-    local_state, gpu_mode: str
+    local_state, monkeypatch, gpu_mode: str
 ) -> None:
+    monkeypatch.setenv("ELESIM_HOST_WSLG", "0")  # Synthetic native GPU inventory.
     state = local_state(
         roles=("sim",),
         compute=ComputeSettings(
@@ -255,3 +257,25 @@ else:
         user_args = ["--runtime-parity", *command[1:]] if command else ["bash"]
         expected.append(["compose", "exec", "dev", "/usr/local/bin/elesim-dev-env", *user_args])
     assert actions == expected
+
+
+def test_development_wslg_exposes_d3d12_and_video(local_state, monkeypatch):
+    from elesim_setup import container_installer
+    from elesim_setup.capabilities import GpuDevice
+
+    monkeypatch.setattr(container_installer, "detect_install_gpu_devices", lambda: (
+        GpuDevice("0", "NVIDIA RTX 3050 Laptop GPU", "GPU-display"),
+    ))
+    state = local_state(
+        roles=("pilot",),
+        compute=ComputeSettings("inherit"),
+        developer_attachment=_attachment(ROOT, wslg=True),
+    )
+    ContainerInstaller(state).run()
+    service = yaml.safe_load(
+        (state.prefix_path / "containers/compose.yaml").read_text(encoding="utf-8")
+    )["services"]["dev"]
+    assert service["environment"]["GALLIUM_DRIVER"] == "d3d12"
+    assert "video" in service["environment"]["NVIDIA_DRIVER_CAPABILITIES"]
+    assert "/usr/lib/wsl:/usr/lib/wsl:ro" in service["volumes"]
+    assert "/dev/dxg:/dev/dxg" in service["devices"]

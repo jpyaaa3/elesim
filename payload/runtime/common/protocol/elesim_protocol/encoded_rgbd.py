@@ -12,6 +12,7 @@ the same wire metadata and limits.
 from __future__ import annotations
 
 import math
+import struct
 import time
 import uuid
 import zlib
@@ -103,6 +104,35 @@ def _cv2() -> Any:
     return cv2
 
 
+def _png_chunk(kind: bytes, data: bytes) -> bytes:
+    return (struct.pack(">I", len(data)) + kind + data
+            + struct.pack(">I", zlib.crc32(data, zlib.crc32(kind))))
+
+
+def _scanline_depth_png(depth: Any) -> bytes | None:
+    """Avoid adaptive PNG filtering on 720p depth dominated by flat scanlines."""
+    if getattr(depth, "shape", None) != (720, 1280):
+        return None
+    import numpy as np
+
+    if type(depth) is not np.ndarray or not depth.flags.c_contiguous:
+        return None
+    # An unobstructed Sim floor has very few changes within a row. Keep
+    # adaptive filtering for clutter, cross-slopes and noisy sensor data.
+    if np.count_nonzero(depth[:, 1:] != depth[:, :-1]) > 256:
+        return None
+    height, width = depth.shape
+    rows = np.empty((height, 1 + width * 2), dtype=np.uint8)
+    rows[:, 0] = 0  # PNG filter None, followed by big-endian grayscale samples.
+    rows[:, 1:].view(">u2")[:] = depth
+    compressed = zlib.compress(rows, level=3)
+    if len(compressed) > 12 * 1024:
+        return None
+    header = struct.pack(">IIBBBBB", width, height, 16, 0, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", header)
+            + _png_chunk(b"IDAT", compressed) + _png_chunk(b"IEND", b""))
+
+
 def encode_image_payload(
     image: Any,
     codec: str,
@@ -150,6 +180,9 @@ def encode_image_payload(
             raise ValueError("PNG RGB-D depth input must be uint16; use zlib for float depth")
         if getattr(array, "dtype", None) is None or str(array.dtype) != "uint16":
             raise ValueError("PNG RGB-D depth input must be uint16")
+        scanlines = _scanline_depth_png(array)
+        if scanlines is not None:
+            return encode_payload(scanlines, "raw")
         # Explicit compression enables PNG's row filters. OpenCV's default
         # RLE strategy is much larger on smooth uint16 depth / sloped floors.
         ok, encoded = cv2.imencode(".png", array, [cv2.IMWRITE_PNG_COMPRESSION, 3])

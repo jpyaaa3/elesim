@@ -11,6 +11,28 @@ from elesim_sim.vision.sim_camera.convert import (
 )
 
 
+def test_raster_kernels_match_numpy_for_flipped_rgba_and_depth_boundaries(monkeypatch):
+    numba = pytest.importorskip("numba")
+    if numba.config.DISABLE_JIT:
+        pytest.skip("Numba JIT is disabled")
+    monkeypatch.setattr(convert_module, "_raster_rgb", None)
+    monkeypatch.setattr(convert_module, "_raster_depth", None)
+    rgb = np.arange(4 * 3 * 4, dtype=np.uint8).reshape(4, 3, 4)
+    metres = np.arange(65536, dtype=np.float32).reshape(256, 256) / np.float32(1000)
+    metres[0, :6] = np.nan, np.inf, -np.inf, -1, 66, 1.234
+    original = metres.copy()
+    expected = depth_to_uint16(metres, target_width=256, target_height=256)
+    convert_module.prepare_raster_converters(depth=True)
+    assert convert_module._raster_depth is not None and convert_module._raster_rgb is not None
+    for direction in (1, -1):
+        actual = depth_to_uint16(metres[::direction, :, None], target_width=256, target_height=256)
+        np.testing.assert_array_equal(actual, expected[::direction])
+        color = rgb_to_bgr(rgb[::direction], target_width=3, target_height=4)
+        np.testing.assert_array_equal(color, rgb[::direction, :, 2::-1])
+        assert color.flags.c_contiguous and actual.flags.c_contiguous
+    np.testing.assert_array_equal(original, metres)
+
+
 @pytest.fixture
 def cuda_torch():
     try:

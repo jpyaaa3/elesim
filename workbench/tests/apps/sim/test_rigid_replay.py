@@ -40,23 +40,32 @@ def first_substep(prescribed=False):
         cache = NS(_prog_weakref=ref(program), _graph_contexts={key: ctx}, _launch_ctx_cache_tracker={key: [None]})
         kernel = NS(func=NS(__name__=name), launch_context_buffer_cache=cache,
                     _resolve_struct_ndarray=lambda args, idx, path: getattr(args[idx], path[0]))
-        records.append((kernel, key, ctx, name, (state,), [(0, ("counter",))]))
+        args = (state,)
+        if name == "kernel_substep_post":
+            kernel = Mock(**vars(kernel))
+            args += (object(),) * 9 + (True, False)
+        records.append((kernel, key, ctx, name, args, [(0, ("counter",))]))
     return sim, NS(prog=program), records
 
 
-@pytest.mark.parametrize("prescribed, count", [(False, 2), (True, 3)])
-def test_replay_preserves_post_order_and_returns_contexts(replay, prescribed, count):
+@pytest.mark.parametrize("prescribed", [False, True])
+def test_replay_preserves_post_order_and_returns_contexts(replay, prescribed):
     sim, runtime, records = first_substep(prescribed)
-    assert replay(sim, runtime, records, prescribed) == count
+    post, _, _, _, args, _ = records[-1]
+    runtime.prog.attach_mock(post, "final_post")
+    assert replay(sim, runtime, records, prescribed) == 3
     steps = records if prescribed else records[1:]
-    assert runtime.prog.launch_kernel.call_args_list == [call(r[3], r[2]) for r in steps] * count
-    assert sim._cur_substep_global == 1 + count
+    expected = [call.launch_kernel(r[3], r[2]) for r in steps] * 3
+    if not prescribed:
+        expected[-1] = call.final_post(*args[:-2], False, True)
+    assert [c for c in runtime.prog.mock_calls if c[0] in ("launch_kernel", "final_post")] == expected
+    assert sim._cur_substep_global == 4
     assert not sim.rigid_solver.collider._contact_data_cache
     assert not sim.rigid_solver.constraint_solver._eq_const_info_cache
     assert all(k.launch_context_buffer_cache._graph_contexts[key] is ctx for k, key, ctx, *_ in records)
 
 
-@pytest.mark.parametrize("change", ["program", "counter", "expired", "fallback", "order"])
+@pytest.mark.parametrize("change", ["program", "counter", "expired", "fallback", "order", "flags", "arity"])
 def test_stale_or_unexpected_first_substep_never_partially_replays(replay, change):
     sim, runtime, records = first_substep()
     if change == "program":
@@ -67,6 +76,10 @@ def test_stale_or_unexpected_first_substep_never_partially_replays(replay, chang
         records[4][0].launch_context_buffer_cache._launch_ctx_cache_tracker.clear()
     elif change == "fallback":
         records[3] = None
+    elif change in ("flags", "arity"):
+        *head, args, mutable = records[-1]
+        args = args[:-2] + (False, True) if change == "flags" else args[:-1]
+        records[-1] = (*head, args, mutable)
     else:
         records.reverse()
     assert replay(sim, runtime, records, False) == 0
@@ -82,3 +95,51 @@ def test_mid_replay_graph_miss_discards_checked_out_contexts_without_retry(repla
     assert runtime.prog.launch_kernel.call_count == 5
     assert sim._cur_substep_global == 2
     assert all(not r[0].launch_context_buffer_cache._graph_contexts for r in records[1:])
+
+
+def test_final_post_failure_does_not_retry_or_advance_clock(replay):
+    sim, runtime, records = first_substep()
+    records[-1][0].side_effect = RuntimeError("post failed")
+    with pytest.raises(RuntimeError, match="post failed"):
+        replay(sim, runtime, records, False)
+    assert runtime.prog.launch_kernel.call_count == 11
+    assert sim._cur_substep_global == 3
+    assert all(not r[0].launch_context_buffer_cache._graph_contexts for r in records[1:])
+
+
+@pytest.mark.parametrize("prescribed", [False, True])
+@pytest.mark.parametrize("fail", [False, True])
+def test_native_replay_verifies_contexts_and_counts_completed_substeps(replay, prescribed, fail):
+    sim, runtime, records = first_substep(prescribed)
+    selected = records if prescribed else records[1:]
+    post = records[-1][0]
+    expected = tuple((compiled, ctx) for _, _, ctx, compiled, *_ in selected)
+
+    class Program:
+        def _launch_rigid_repeats(self, kernels, progress):
+            assert kernels == expected
+            assert not sim.rigid_solver.collider._contact_data_cache
+            assert not sim.rigid_solver.constraint_solver._eq_const_info_cache
+            assert all(not rec[0].launch_context_buffer_cache._graph_contexts for rec in selected)
+            progress[0] = 1
+            if fail:
+                raise RuntimeError("second repeat failed")
+            progress[0] = 3 if prescribed else 2
+
+    runtime.prog = Program()
+    for kernel, *_ in records:
+        kernel.launch_context_buffer_cache._prog_weakref = ref(runtime.prog)
+    if fail:
+        with pytest.raises(RuntimeError, match="second repeat failed"):
+            replay(sim, runtime, records, prescribed)
+        assert sim._cur_substep_global == 2
+        assert all(not rec[0].launch_context_buffer_cache._graph_contexts for rec in selected)
+        post.assert_not_called()
+    else:
+        assert replay(sim, runtime, records, prescribed) == 3
+        assert sim._cur_substep_global == 4
+        assert all(k.launch_context_buffer_cache._graph_contexts[key] is ctx for k, key, ctx, *_ in selected)
+        if prescribed:
+            post.assert_not_called()
+        else:
+            post.assert_called_once_with(*records[-1][4][:-2], False, True)

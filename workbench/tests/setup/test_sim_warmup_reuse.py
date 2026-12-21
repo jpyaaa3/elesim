@@ -36,10 +36,10 @@ def warmup(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "check_output", probe)
     monkeypatch.setattr(subprocess, "run", compile_scene)
 
-    def prepare(letter, gpu=True):
+    def prepare(letter, gpu=True, environment=None):
         image = "sha256:" + letter * 64
         (tmp_path / "cache/sim-floor-numba" / image[7:]).mkdir(parents=True, exist_ok=True)
-        install.prepare(tmp_path, snapshot, image, {"gpus": gpu})
+        install.prepare(tmp_path, snapshot, image, {"gpus": gpu, "environment": environment or {}})
         return install.seed_path(tmp_path, image, install.runtime_data_digest(snapshot))
 
     return prepare, identity, calls, snapshot
@@ -209,3 +209,18 @@ def test_numba_rejects_partial_output_before_publication(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="Numba"):
         install.prepare_numba(tmp_path, "sha256:" + "b" * 64)
     assert not list((tmp_path / "cache/sim-floor-numba").iterdir())
+
+
+def test_wslg_warmup_matches_sim_and_partitions_seed_by_adapter(warmup):
+    prepare, _, calls, _ = warmup
+    env = {"GALLIUM_DRIVER": "d3d12", "MESA_D3D12_DEFAULT_ADAPTER_NAME": "NVIDIA RTX A"}
+    prepare("a", environment=env)
+    prepare("b", environment=env)
+    prepare("c", environment=dict(env, MESA_D3D12_DEFAULT_ADAPTER_NAME="NVIDIA RTX B"))
+    prepare("d", gpu=False, environment=env)
+    assert len(calls) == 3
+    assert "/dev/dxg:/dev/dxg" in calls[0]
+    assert "/usr/lib/wsl:/usr/lib/wsl:ro" in calls[0]
+    assert "EGL_PLATFORM=surfaceless" in calls[0]
+    assert "MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA RTX B" in calls[1]
+    assert "/dev/dxg:/dev/dxg" not in calls[2]

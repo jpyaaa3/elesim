@@ -166,6 +166,9 @@ def developer_service(
             },
         },
         "profiles": ("developer",),
+        # The persistent sleep process cannot reap orphaned multiprocessing
+        # helpers after an exec session exits (resource tracker, forkserver).
+        "init": True,
         "privileged": True,
         "labels": {DOCKER_INSTALL_UUID_LABEL: install_uuid},
         "network_mode": "host",
@@ -186,7 +189,7 @@ def developer_service(
     if state.compute.gpu_mode == "cpu":
         environment["CUDA_VISIBLE_DEVICES"] = ""
     elif state.compute.gpu_mode == "specific":
-        environment["NVIDIA_DRIVER_CAPABILITIES"] = "compute,utility,graphics"
+        environment["NVIDIA_DRIVER_CAPABILITIES"] = "compute,utility,graphics,video"
         service["deploy"] = {
             "resources": {
                 "reservations": {
@@ -201,7 +204,7 @@ def developer_service(
             }
         }
     else:
-        environment["NVIDIA_DRIVER_CAPABILITIES"] = "compute,utility,graphics"
+        environment["NVIDIA_DRIVER_CAPABILITIES"] = "compute,utility,graphics,video"
         environment["CUDA_VISIBLE_DEVICES"] = None
         service["gpus"] = "all"
     if state.developer_attachment.wslg:

@@ -114,7 +114,11 @@ def test_prepare_two_systems_isolated_and_pinned(tmp_path: Path):
     assert writable["alpha"].isdisjoint(writable["beta"])
 
 
-def test_prepare_applies_per_instance_compute_policy_to_pilot_and_sim(tmp_path: Path):
+def test_prepare_applies_per_instance_compute_policy_to_pilot_and_sim(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("ELESIM_HOST_WSLG", "1")
+    monkeypatch.setenv("ELESIM_HOST_GPU_LIST", (
+        "GPU 0: NVIDIA RTX A (UUID: GPU-abc123)\nGPU 1: NVIDIA RTX B (UUID: GPU-def456)"
+    ))
     state = _state(tmp_path)
     release = _release(state, tmp_path)
     instance = replace(
@@ -143,7 +147,11 @@ def test_prepare_applies_per_instance_compute_policy_to_pilot_and_sim(tmp_path: 
     assert cpu_roles["sim"]["environment"]["CUDA_VISIBLE_DEVICES"] == ""
 
 
-def test_role_gpu_and_viewer_choices_survive_registration_rendering(tmp_path: Path):
+def test_role_gpu_and_viewer_choices_survive_registration_rendering(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("ELESIM_HOST_WSLG", "1")
+    monkeypatch.setenv("ELESIM_HOST_GPU_LIST", (
+        "GPU 0: NVIDIA RTX A (UUID: GPU-abc123)\nGPU 1: NVIDIA RTX B (UUID: GPU-def456)"
+    ))
     state = _state(tmp_path)
     release = _release(state, tmp_path)
     instance = replace(
@@ -158,6 +166,8 @@ def test_role_gpu_and_viewer_choices_survive_registration_rendering(tmp_path: Pa
     assert by_role["pilot"]["deploy"]["resources"]["reservations"]["devices"][0]["device_ids"] == ("0",)
     assert by_role["sim"]["deploy"]["resources"]["reservations"]["devices"][0]["device_ids"] == ("1",)
     assert by_role["sim"]["environment"]["ELESIM_SIM_VIEWER"] == "1"
+    assert by_role["sim"]["environment"]["MESA_D3D12_DEFAULT_ADAPTER_NAME"] == "NVIDIA RTX B"
+    assert "GALLIUM_DRIVER" not in by_role["pilot"]["environment"]
     assert "CUDA_VISIBLE_DEVICES" not in by_role["sim"]["environment"]
 
 

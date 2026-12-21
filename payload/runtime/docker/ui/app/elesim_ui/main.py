@@ -2,7 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
+
+# GLFW uses X11/GLX even when WSLg also exports a Wayland socket.
+if os.environ.get("GALLIUM_DRIVER") == "d3d12":
+    os.environ.setdefault("PYOPENGL_PLATFORM", "glx")
 
 from elesim_ui.config import load_config
 from elesim_ui.control_panel import ControlPanel

@@ -20,6 +20,38 @@ from elesim_ui.sim_view import (
 )
 
 
+@pytest.mark.parametrize("wslg", [False, True])
+def test_texture_upload_matches_bgr_and_skips_unchanged_versions(monkeypatch, wslg):
+    from unittest.mock import Mock
+    import numpy as np
+
+    if wslg:
+        pytest.importorskip("av")
+    monkeypatch.setenv("ELESIM_UI_GRAPHICS_BACKEND", "wslg" if wslg else "native")
+    gl = Mock()
+    gl.glGenTextures.return_value = 31
+    monkeypatch.setattr(sim_view, "GL", gl)
+    view = sim_view.SimView()
+    for i, width in enumerate((64, 64, 46, 1281)):
+        bgr = np.random.default_rng(i).integers(0, 256, (16, width, 3), np.uint8)
+        bgr.setflags(write=False)
+        assert view._upload("observer", bgr, width, 16, version=i) == 31
+        assert view._upload("observer", None, width, 16, version=i) == 31
+        upload = gl.glTexSubImage2D if i == 1 else gl.glTexImage2D
+        pixel_format, pixel_type, pixels = upload.call_args.args[-3:]
+        assert pixel_type == gl.GL_UNSIGNED_BYTE
+        if wslg:
+            assert pixel_format == gl.GL_RGBA
+            np.testing.assert_array_equal(pixels[:, :, 2::-1], bgr)
+            assert (pixels[:, :, 3] == 255).all()
+        else:
+            assert pixel_format == gl.GL_BGR and pixels is bgr
+    assert gl.glTexImage2D.call_count == 3
+    assert gl.glTexSubImage2D.call_count == 1
+    view.close()
+    assert not view._reformatters
+
+
 @dataclass
 class ImGuiVector:
     x: float

@@ -10,6 +10,35 @@ from elesim_sim.runtime import GenesisApp, Go2Locomotion, JointLayout, SimMover,
 from elesim_sim.robot.go2.locomotion.kinematics import GO2_STAND_Q
 
 
+def test_dynamic_sphere_moves_in_place_and_rebuilds_for_style_changes():
+    from unittest.mock import Mock
+    from elesim_sim.runtime import MarkerSet
+
+    scene = Mock()
+    first, second, third = object(), object(), object()
+    scene.draw_debug_sphere.side_effect = [first, second, third]
+    markers = MarkerSet()
+    color = [0.1, 0.7, 1.0, 0.95]
+    markers.draw_dynamic_sphere(scene, "camera", [0, 0, 0], color, 0.004)
+    for _ in range(2):
+        markers.draw_dynamic_sphere(scene, "camera", [1, 2, 3], color, 0.004)
+    scene.draw_debug_sphere.assert_called_once()
+    scene.clear_debug_object.assert_not_called()
+    scene.update_debug_objects.assert_called_once()
+    handles, (pose,) = scene.update_debug_objects.call_args.args
+    assert handles == (first,)
+    expected = np.eye(4)
+    expected[:3, 3] = [1, 2, 3]
+    np.testing.assert_array_equal(pose, expected)
+    markers.draw_dynamic_sphere(scene, "camera", [1, 2, 3], color, 0.01)
+    scene.clear_debug_object.assert_called_once_with(first)
+    color[0] = 0.5
+    markers.draw_dynamic_sphere(scene, "camera", [1, 2, 3], color, 0.01)
+    scene.clear_debug_object.assert_called_with(second)
+    markers.clear_dynamic_missing(scene, set())
+    scene.clear_debug_object.assert_called_with(third)
+
+
 def test_measured_pose_bypasses_command_smoothing_but_sim_commands_do_not():
     from elesim_protocol import SimQ
     calls = []
@@ -466,6 +495,25 @@ def test_idle_camera_uses_feedback_instead_of_stale_mpc_pose():
     go2.refresh_camera_feedback([3., 1., .32], [1., 0., 0., 0.])
     _, pos, _ = go2.camera_render_state()
     assert pos == (3., 1., .32)
+
+
+def test_camera_leg_feedback_reuses_only_matching_entity_in_leg_order():
+    from unittest.mock import Mock
+    go2 = object.__new__(Go2Locomotion)
+    go2._controller = SimpleNamespace(_torque_mode_active=False)
+    go2._entity = object()
+    go2._leg_dof_idxs = list(range(17, 5, -1))
+    go2._read_leg_q = Mock(return_value=np.zeros(12))
+    pose = ([2., 1., .32], [1., 0., 0., 0.])
+    snapshot = SimpleNamespace(entity=go2._entity, position=np.arange(24, dtype=float))
+    go2.refresh_camera_feedback(*pose, snapshot=snapshot)
+    snapshot.position.fill(-1)
+    np.testing.assert_array_equal(go2._camera_leg_q, np.arange(17, 5, -1))
+    go2._read_leg_q.assert_not_called()
+    snapshot.entity = object()
+    go2.refresh_camera_feedback(*pose, snapshot=snapshot)
+    go2._read_leg_q.assert_called_once()
+    np.testing.assert_array_equal(go2._camera_leg_q, np.zeros(12))
 
 
 def test_walk_feedback_reuses_current_entity_link_pose_without_another_device_read():

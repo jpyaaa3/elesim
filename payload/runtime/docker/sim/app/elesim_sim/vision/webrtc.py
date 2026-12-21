@@ -20,6 +20,7 @@ try:
         RTCConfiguration,
         RTCIceServer,
         RTCPeerConnection,
+        RTCRtpSender,
         RTCSessionDescription,
         VideoStreamTrack,
     )
@@ -28,6 +29,7 @@ except ImportError:
     RTCConfiguration = None  # type: ignore[assignment]
     RTCIceServer = None  # type: ignore[assignment]
     RTCPeerConnection = None  # type: ignore[assignment]
+    RTCRtpSender = None  # type: ignore[assignment]
     RTCSessionDescription = None  # type: ignore[assignment]
     VideoStreamTrack = object  # type: ignore[assignment,misc]
 
@@ -118,19 +120,38 @@ def _nvenc_h264_encoder_class() -> Any:
             super().__init__()
             self._nvenc_failed = False
             self._fallback_reported = False
+            self._hardware_reported = False
             self._initial_keyframe_pending = True
+            self._colors = _NvencColors()
+            self._live_bitrate = hasattr(os, "uname") and "microsoft" in os.uname().release.lower()
 
         def _encode_frame_nvenc(self, frame: Any, force_keyframe: bool) -> Any:
-            if self.codec and (
-                frame.width != self.codec.width
-                or frame.height != self.codec.height
-                or abs(self.target_bitrate - self.codec.bit_rate)
-                / self.codec.bit_rate
-                > 0.1
-            ):
+            frame = self._colors.convert(frame)
+            rate = self.target_bitrate
+            if self.codec is not None:
+                resize = frame.width != self.codec.width or frame.height != self.codec.height
+                change = abs(rate - self.codec.bit_rate) > 0.1 * self.codec.bit_rate
+                if not resize and change and self._live_bitrate:
+                    # Recreating an NVENC session on WSL can stall both tracks.
+                    # Keep the IDR boundary and apply REMB on this same frame.
+                    try:
+                        self.codec.bit_rate = rate
+                        picture = tuple(self._encode_picture(frame, True, rate))
+                    except Exception:
+                        # Retry once with the original session replacement path
+                        # on drivers rejecting a live bitrate update.
+                        self._live_bitrate = False
+                    else:
+                        yield from picture
+                        return
+                if resize or change:
+                    self.codec = None
+            yield from self._encode_picture(frame, force_keyframe, rate)
+
+        def _encode_picture(self, frame: Any, force_keyframe: bool, rate: int) -> Any:
+            if self.codec is None:
                 self.buffer_data = b""
                 self.buffer_pts = None
-                self.codec = None
                 self._initial_keyframe_pending = True
 
             force_keyframe = bool(force_keyframe or self._initial_keyframe_pending)
@@ -140,11 +161,10 @@ def _nvenc_h264_encoder_class() -> Any:
                 frame.pict_type = av.video.frame.PictureType.NONE
 
             if self.codec is None:
-                self._initial_keyframe_pending = True
                 self.codec = av.CodecContext.create("h264_nvenc", "w")
                 self.codec.width = frame.width
                 self.codec.height = frame.height
-                self.codec.bit_rate = self.target_bitrate
+                self.codec.bit_rate = rate
                 self.codec.pix_fmt = "yuv420p"
                 # Keep the codec clock aligned with the track.  The stock
                 # aiortc encoder uses a 30 Hz clock, but this worker also
@@ -169,7 +189,14 @@ def _nvenc_h264_encoder_class() -> Any:
                 self.codec.max_b_frames = 0
                 self.codec.options = {
                     "preset": "p1",
-                    "tune": "ll",
+                    # aiortc stamps the returned packets with *this* input's
+                    # PTS. The default NVENC pool delayed output by two frames
+                    # even with zerolatency and B-frames disabled.
+                    "tune": "ull",
+                    "surfaces": "1",
+                    "delay": "0",
+                    "rc-lookahead": "0",
+                    "rc": "vbr",
                     "zerolatency": "1",
                     "forced-idr": "1",
                 }
@@ -178,9 +205,13 @@ def _nvenc_h264_encoder_class() -> Any:
             data_to_send = b""
             for package in self.codec.encode(frame):
                 data_to_send += bytes(package)
-            if data_to_send:
-                self._initial_keyframe_pending = False
-                yield from self._split_bitstream(data_to_send)
+            if not data_to_send:
+                raise RuntimeError("NVENC buffered a live frame")
+            if not self._hardware_reported:
+                print("[sim-media] first encoded frame via h264_nvenc", flush=True)
+                self._hardware_reported = True
+            self._initial_keyframe_pending = False
+            yield from self._split_bitstream(data_to_send)
 
         def _encode_frame(self, frame: Any, force_keyframe: bool) -> Any:
             if self._nvenc_failed:
@@ -299,6 +330,63 @@ def ice_configuration(turn: Optional[TurnCredentials]) -> Any:
     return RTCConfiguration(iceServers=[server])
 
 
+class _Publication:
+    """Identity for a single private snapshot, even across scene clears."""
+
+
+class PrivateFrameProvider:
+    """One stream's event loop owns a single BGR snapshot shared by its peers."""
+
+    def __init__(self, read: Callable[[int, Optional[np.ndarray]], tuple[int, Optional[np.ndarray]]]):
+        self.read = read
+        self._sequence = -1
+        self._pixels: Optional[np.ndarray] = None
+        self.publication = _Publication()
+
+    def __call__(self) -> Optional[np.ndarray]:
+        sequence, pixels = self.read(self._sequence, self._pixels)
+        if sequence != self._sequence:
+            self.publication = _Publication()
+            self._sequence, self._pixels = sequence, pixels
+        return pixels
+
+
+class _NvencColors:
+    """Reuse YUV pixels on repeated RTP ticks, never packet or timing state."""
+
+    def __init__(self) -> None:
+        self._publication = None
+        self._yuv = None
+        self._repeated = False
+        self._reformatter = None
+
+    def convert(self, frame: Any) -> Any:
+        publication = getattr(frame, "opaque", None)
+        if not isinstance(publication, _Publication) or frame.width % 2 or frame.height % 2:
+            self._publication = self._yuv = None
+            self._repeated = False
+            return frame
+        if self._publication is not publication:
+            expect_repeat = self._repeated
+            self._publication = publication
+            self._repeated = False
+            self._yuv = None
+            # A full-rate stream is cheaper to convert inside the codec.
+            # When the preceding sample repeated, convert this one just once
+            # from the outset. Only keep pixels, never a mutable frame header.
+            if not expect_repeat:
+                return frame
+        else:
+            self._repeated = True
+        if self._yuv is None:
+            if self._reformatter is None:
+                self._reformatter = av.video.reformatter.VideoReformatter()
+            self._yuv = self._reformatter.reformat(frame, format="yuv420p").to_ndarray()
+        video = av.VideoFrame.from_numpy_buffer(self._yuv, format="yuv420p")
+        video.pts, video.time_base = frame.pts, frame.time_base
+        return video
+
+
 class LatestFrameTrack(VideoStreamTrack):  # type: ignore[misc]
     def __init__(
         self,
@@ -356,10 +444,15 @@ class LatestFrameTrack(VideoStreamTrack):  # type: ignore[misc]
                 print(f"[sim-media]{label} frame=fallback source=empty", flush=True)
         encoded_real = frame is not self._fallback
         try:
-            video = av.VideoFrame.from_ndarray(
-                np.ascontiguousarray(frame),
-                format="bgr24",
-            )
+            # The mailbox already copied under its lock. PyAV retains that
+            # snapshot until encode completes. Other providers may reuse their
+            # arrays on the next call and must keep the defensive copy.
+            if isinstance(self.provider, PrivateFrameProvider) and hasattr(av.VideoFrame, "from_numpy_buffer"):
+                video = av.VideoFrame.from_numpy_buffer(frame, format="bgr24")
+                if encoded_real and hasattr(video, "opaque"):
+                    video.opaque = self.provider.publication
+            else:
+                video = av.VideoFrame.from_ndarray(np.ascontiguousarray(frame), format="bgr24")
             if self._enforce_frame_size and (
                 video.width != self.frame_size[0]
                 or video.height != self.frame_size[1]
@@ -402,6 +495,18 @@ class LatestFrameTrack(VideoStreamTrack):  # type: ignore[misc]
             return
         label = f" stream={self.stream_name}" if self.stream_name else ""
         print(f"[sim-media]{label} frame=fallback error={detail}", flush=True)
+
+
+def _prefer_hardware_video(peer: Any) -> None:
+    """Apply preferences before aiortc intersects the remote offer with ours."""
+    if not _NVENC_ENCODER_CONFIGURED:
+        return
+    codecs = RTCRtpSender.getCapabilities("video").codecs
+    # Keep every profile, VP8 and RTX. A VP8-only offer must still work.
+    preferred = sorted(codecs, key=lambda codec: codec.mimeType.lower() != "video/h264")
+    for transceiver in peer.getTransceivers():
+        if transceiver.kind == "video":
+            transceiver.setCodecPreferences(preferred)
 
 
 class WebRtcVideoSender:
@@ -472,6 +577,7 @@ class WebRtcVideoSender:
                 self._forget_peer(peer)
 
         try:
+            _prefer_hardware_video(peer)
             await peer.setRemoteDescription(RTCSessionDescription(sdp=sdp, type=offer_type))
             answer = await peer.createAnswer()
             await peer.setLocalDescription(answer)

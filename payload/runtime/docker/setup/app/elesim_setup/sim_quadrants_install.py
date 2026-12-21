@@ -186,6 +186,21 @@ def prepare(prefix: Path, snapshot: Path, image_id: str, service: dict) -> None:
             raise ValueError(f"missing or unsafe Sim warmup input: {path}")
 
     compute, cpu = compute_arguments(service)
+    # Warmup bypasses Compose and the normal Sim entrypoint. Mirror only the
+    # specific read-only WSL driver mount and graphics device we generate.
+    environment = service.get("environment", {})
+    if not cpu and environment.get("GALLIUM_DRIVER") == "d3d12":
+        adapter = environment.get("MESA_D3D12_DEFAULT_ADAPTER_NAME")
+        if not adapter:
+            raise ValueError("missing WSLg Sim warmup adapter")
+        compute.extend((
+            "--device", "/dev/dxg:/dev/dxg",
+            "--volume", "/usr/lib/wsl:/usr/lib/wsl:ro",
+            "--env", "GALLIUM_DRIVER=d3d12",
+            "--env", "EGL_PLATFORM=surfaceless",
+            "--env", "__GLX_VENDOR_LIBRARY_NAME=mesa",
+            "--env", f"MESA_D3D12_DEFAULT_ADAPTER_NAME={adapter}",
+        ))
     seed_root.mkdir(mode=0o700, parents=True, exist_ok=True)
     run = [
         "docker", "run", "--rm", "--network", "none", "--pull", "never",
@@ -221,6 +236,9 @@ def prepare(prefix: Path, snapshot: Path, image_id: str, service: dict) -> None:
                 """
 source /opt/ros/humble/setup.bash
 source /opt/elesim/ros/install/setup.bash
+if [[ ${GALLIUM_DRIVER:-} == d3d12 ]]; then
+    export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 mkdir -p -- "$CUDA_CACHE_PATH"
 python3 -m elesim_sim.quadrants_warmup /opt/elesim/config/sim/config.yaml "$@"
 # Snapshot the physics cache before EGL work. Only the renderer writes to

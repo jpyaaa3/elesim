@@ -2,7 +2,7 @@
 
 The physics Scene must not be rendered from a helper thread: Genesis owns the
 Scene and its device context, and the synchronous camera API can force a GPU
-readback.  This module therefore owns a small visual-only Scene in a spawned
+readback.  This module therefore owns a small visual-only Scene in a separate
 process.  The parent sends bounded state snapshots and receives frame metadata
 through latest-only queues; pixel buffers stay in fixed shared-memory slots.
 
@@ -19,7 +19,10 @@ from elesim_sim.simulation.robot_colors import apply_robot_colors
 from dataclasses import dataclass, field, replace
 import multiprocessing as mp
 from multiprocessing.queues import Queue
+import os
+import platform
 import queue
+import sys
 import threading
 import time
 import xml.etree.ElementTree as ET
@@ -28,6 +31,38 @@ from typing import Any, Callable, Mapping, Optional
 import numpy as np
 
 from elesim_sim.vision.sim_camera.types import SimCameraFrame, SimCameraIntrinsics
+
+
+def _share_camera_imports(use_gpu, stream_count):
+    return (
+        stream_count > 1 and use_gpu
+        and "microsoft" in platform.release().lower()
+        and os.environ.get("OPENBLAS_NUM_THREADS") == "1"
+        and "forkserver" in mp.get_all_start_methods()
+    )
+
+
+def start_camera_imports(config, argv):
+    """Overlap only the private server's CPU imports with the Sim imports."""
+    if (config.camera_execution != "async_process" or not config.sim_camera_enable
+            or not config.sim_observer_camera_enable or not str(config.hand_eye_config).strip()
+            or "--cpu" in argv or "--no-sim-camera" in argv
+            or os.environ.get("GALLIUM_DRIVER") != "d3d12"
+            or os.environ.get("PYOPENGL_PLATFORM") != "glx"
+            or not _share_camera_imports(config.use_gpu, 2)):
+        return
+    from elesim_sim.cache import prepare_runtime_cache
+
+    prepare_runtime_cache()
+    try:
+        from multiprocessing import forkserver
+
+        mp.set_forkserver_preload([__package__ + "._camera_preload"])
+        # This only starts the server interpreter. Workers and their GL
+        # contexts are still created by start_for_scene after model validation.
+        forkserver.ensure_running()
+    except (ImportError, AttributeError, OSError, RuntimeError) as exc:
+        print(f"[sim-camera-worker] deferring camera imports: {exc}", flush=True)
 
 
 @dataclass(frozen=True)
@@ -295,11 +330,60 @@ def resolve_single_dof_indices(
 
 
 @dataclass
+class _FixedReplicaPose:
+    """Borrow a fixed visual root only for the lifetime of one CPU replica."""
+
+    entity: Any
+    state: Any
+    position: np.ndarray
+    quaternion: np.ndarray
+
+    @classmethod
+    def bind(cls, gs, entity, indices):
+        # The two root writes below mirror Genesis' zero-copy fixed-link setters.
+        # A full qpos write then resets velocities, runs FK and clears contacts once.
+        if not indices or not gs.use_zerocopy or gs.device.type != "cpu":
+            return None
+        solver = entity._solver
+        root = entity.base_link_idx
+        if (solver.n_envs or solver._subscribers or solver._use_hibernation
+                or solver._enable_collision or not solver._disable_constraint
+                or entity._is_attached or not entity.base_link.is_fixed
+                or not solver._links_offset_pos_is_identity[root]
+                or not solver._links_offset_quat_is_identity[root]
+                or indices != tuple(range(entity.n_dofs)) or entity.n_qs != len(indices)):
+            return None
+        # Count alone cannot establish that every DOF is a scalar q coordinate.
+        scalar = [j for j in entity.joints if j.n_dofs]
+        if len(scalar) != len(indices) or any(
+            j.n_qs != 1 or j.n_dofs != 1 or tuple(j.qs_idx_local) != (i,)
+            or tuple(j.dofs_idx_local) != (i,) for i, j in enumerate(scalar)
+        ):
+            return None
+        from genesis.utils.misc import qd_to_torch
+
+        state = solver.dyn_state
+        pos = qd_to_torch(state.links.pos, transpose=True, copy=False)[0, root].numpy()
+        quat = qd_to_torch(state.links.quat, transpose=True, copy=False)[0, root].numpy()
+        return cls(entity, state, pos, quat)
+
+    def apply(self, entity, pos, quat, q):
+        if (entity is not self.entity or entity._solver.dyn_state is not self.state
+                or entity._solver._subscribers):
+            return False
+        self.position[:] = pos
+        self.quaternion[:] = quat
+        entity.set_qpos(q, zero_velocity=True)
+        return True
+
+
+@dataclass
 class _CameraSnapshotCache:
     """Last successfully applied values in one never-stepped visual scene."""
 
     epoch: Optional[int] = None
     values: dict[tuple[str, ...], tuple[float, ...]] = field(default_factory=dict)
+    fixed_pose: Optional[_FixedReplicaPose] = None
 
 
 def _apply_snapshot(
@@ -347,27 +431,23 @@ def _apply_snapshot(
                 f"{q.size} values for {len(robot_dof_indices)} joints"
             )
         joints_changed = changed(("joints",), q)
-    root_changed = False
-    if snapshot.root_pos is not None:
-        pos = np.asarray(snapshot.root_pos, dtype=float).reshape(3)
-        if changed(("root_pos",), pos):
-            if q is not None:
-                entity.set_pos(pos, zero_velocity=False, skip_forward=True)
-            else:
-                entity.set_pos(pos)
-            root_changed = True
-    if snapshot.root_quat_wxyz is not None:
-        quat = np.asarray(snapshot.root_quat_wxyz, dtype=float).reshape(4)
-        if changed(("root_quat",), quat):
-            if q is not None:
-                entity.set_quat(quat, zero_velocity=False, skip_forward=True)
-            else:
-                entity.set_quat(quat)
-            root_changed = True
-    if q is not None and (joints_changed or root_changed):
-        # The default zero_velocity=True preserves the old final velocity.
-        # Reapply unchanged joints after a root change to flush deferred FK.
-        entity.set_dofs_position(q, dofs_idx_local=list(robot_dof_indices))
+    pos = None if snapshot.root_pos is None else np.asarray(snapshot.root_pos, dtype=float).reshape(3)
+    quat = (None if snapshot.root_quat_wxyz is None
+            else np.asarray(snapshot.root_quat_wxyz, dtype=float).reshape(4))
+    move = pos is not None and changed(("root_pos",), pos)
+    rotate = quat is not None and changed(("root_quat",), quat)
+    write_joints = q is not None and (joints_changed or move or rotate)
+    packed = (write_joints and pos is not None and quat is not None
+              and cache is not None and cache.fixed_pose is not None
+              and cache.fixed_pose.apply(entity, pos, quat, q))
+    if not packed:
+        deferred = dict(zero_velocity=False, skip_forward=True) if q is not None else {}
+        if move:
+            entity.set_pos(pos, **deferred)
+        if rotate:
+            entity.set_quat(quat, **deferred)
+        if write_joints:
+            entity.set_dofs_position(q, dofs_idx_local=list(robot_dof_indices))
 
     active = str(snapshot.mock_asset_id).strip()
     position = snapshot.mock_position
@@ -434,6 +514,7 @@ def _add_base_entity(scene, descriptions, key, factory):
 
 def _build_camera_scene(
     gs, spec, streams, base_descriptions, *, wait_for_physics: Callable[[], bool] | None = None,
+    private_worker: bool = False,
 ):
     """Construct a visual scene in an already initialized render process."""
     from elesim_sim.vision.sim_camera.mount import Node9EyeInHandCamera, ObserverCamera
@@ -556,11 +637,16 @@ def _build_camera_scene(
             verify_scene_revision(spec.scene_manifest, imported_scene.revision)
         from elesim_sim.vision.render_device import check_camera_renderer
 
-        check_camera_renderer(
-            scene.visualizer.rasterizer._renderer,
+        rasterizer = scene.visualizer.rasterizer
+        device = check_camera_renderer(
+            rasterizer._renderer,
             use_gpu=bool(spec.use_gpu),
             label=",".join(streams),
+            color_targets=getattr(rasterizer, "_camera_targets", {}).values(),
         )
+        if (private_worker and spec.use_gpu and os.environ.get("GALLIUM_DRIVER") == "d3d12"
+                and os.environ.get("PYOPENGL_PLATFORM") == "glx" and device.startswith("D3D12 (")):
+            rasterizer.keep_camera_context = True
         print(f"[sim-camera-worker] {streams} scene built in {time.perf_counter() - t_build:.2f}s", flush=True)
         robot_dof_indices = resolve_single_dof_indices(entity, spec.robot_joint_names)
         if eye is not None:
@@ -580,6 +666,8 @@ def warm_render_cache(gs, spec: CameraRenderSpec, *, observer: bool, hand_eye: b
     if not streams:
         return
     gs.init(**_genesis_init_kwargs(gs, use_gpu=spec.use_gpu))
+    from .convert import prepare_raster_converters
+    prepare_raster_converters(depth=hand_eye and spec.hand_eye_depth)
     scene, _, _, _, eye, view, _ = _build_camera_scene(gs, spec, streams, {})
     try:
         if view is not None:
@@ -602,17 +690,23 @@ def _camera_render_process_main(
     stop: Any,
     build_allowed: Any = None,
 ) -> None:
-    """Spawn target; all Genesis imports and device work stay here."""
+    """Initialize each worker's own Genesis runtime and graphics context."""
 
     startup_complete = False
+    snapshot_cache = _CameraSnapshotCache()
     gs = None
     try:
+        preload = sys.modules.get(__package__ + "._camera_preload")
+        if preload is not None:
+            preload.prepare_child()
         import genesis as gs
 
         if stop.is_set():
             return
         t_startup = time.perf_counter()
         gs.init(**_genesis_init_kwargs(gs, use_gpu=bool(spec.use_gpu)))
+        from .convert import prepare_raster_converters
+        prepare_raster_converters(depth="hand_eye_preview" in streams and spec.hand_eye_depth)
         print(f"[sim-camera-worker] {streams} Genesis initialized in {time.perf_counter() - t_startup:.2f}s", flush=True)
 
         def wait_for_physics() -> bool:
@@ -625,10 +719,12 @@ def _camera_render_process_main(
         replica = _build_camera_scene(
             gs, spec, streams, base_descriptions,
             wait_for_physics=wait_for_physics if build_allowed is not None else None,
+            private_worker=True,
         )
         if replica is None:
             return
         scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices = replica
+        snapshot_cache.fixed_pose = _FixedReplicaPose.bind(gs, entity, robot_dof_indices)
         results.put_nowait({"type": "ready", "ok": True})
         ready.set()
         startup_complete = True
@@ -638,7 +734,6 @@ def _camera_render_process_main(
         from elesim_sim.simulation.arm_ghost import ArmGhost
         arm_ghost = ArmGhost(spec.hand_eye_urdf_path or spec.urdf_path)
         capture_logged: set[str] = set()
-        snapshot_cache = _CameraSnapshotCache()
         pending_edit = None
 
         while not stop.is_set():
@@ -654,16 +749,21 @@ def _camera_render_process_main(
             if isinstance(command, _CameraSceneEdit):
                 ready.clear()
                 try:
+                    snapshot_cache.fixed_pose = None
                     if scene is not None:
                         scene.destroy()
                     scene = None
                     candidate_spec = replace(spec, scene_manifest=command.manifest,
                         scene_revision=command.revision)
-                    scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices = _build_camera_scene(gs, candidate_spec, streams, base_descriptions)
+                    scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices = _build_camera_scene(
+                        gs, candidate_spec, streams, base_descriptions, private_worker=True,
+                    )
                     spec = candidate_spec
                     ik_marker = IkTargetMarker()
                     arm_ghost = ArmGhost(spec.hand_eye_urdf_path or spec.urdf_path)
-                    snapshot_cache = _CameraSnapshotCache()
+                    snapshot_cache = _CameraSnapshotCache(
+                        fixed_pose=_FixedReplicaPose.bind(gs, entity, robot_dof_indices),
+                    )
                     capture_logged.clear()
                     ready.set()
                     response = {'type':'scene_rebuilt', 'epoch':command.epoch, 'ok':True}
@@ -825,6 +925,7 @@ def _camera_render_process_main(
             pass
     finally:
         ready.set()
+        snapshot_cache.fixed_pose = None
         # multiprocessing exits with os._exit, so Genesis' atexit callback is
         # not sufficient here. The parent still bounds shutdown with join and
         # terminate if a renderer is stuck.
@@ -884,6 +985,28 @@ class CameraRenderWorker:
     hand-eye RGB-D pass from starving the observer pass (and vice versa).
     Each process still has its own two-item latest-only command queue.
     """
+
+    @classmethod
+    def start_for_scene(cls, spec, streams, on_frame, *, defer_build, wait, timeout_s):
+        """Share CPU import pages only between the two WSL camera workers."""
+        if _share_camera_imports(spec.use_gpu, len(streams)):
+            # Only camera workers use Sim's forkserver. It starts a fresh
+            # interpreter, without the parent's CUDA, GL, DDS or JAX state.
+            mp.set_forkserver_preload([__package__ + "._camera_preload"])
+            worker = cls(spec, streams, on_frame, defer_build=defer_build,
+                         context=mp.get_context("forkserver"))
+            try:
+                worker.start(timeout_s=timeout_s, wait=wait)
+                return worker
+            except RuntimeError as exc:
+                # start() already closed the failed worker. Only retry an IPC
+                # startup failure. Never hide a renderer error or a timeout.
+                if not isinstance(exc.__cause__, (EOFError, OSError)):
+                    raise
+                print(f"[sim-camera-worker] forkserver unavailable, using spawn: {exc}", flush=True)
+        worker = cls(spec, streams, on_frame, defer_build=defer_build)
+        worker.start(timeout_s=timeout_s, wait=wait)
+        return worker
 
     def __init__(
         self,

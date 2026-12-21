@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from elesim_protocol.encoded_rgbd import (
+    _scanline_depth_png,
     DdsEncodedRgbdPublisher,
     DdsEncodedRgbdSubscriber,
     MAX_ENCODED_PAYLOAD_BYTES,
@@ -76,6 +77,33 @@ def test_image_codecs_round_trip_without_a_second_publisher_decode() -> None:
         ),
         depth,
     )
+
+
+def test_scanline_png_preserves_full_uint16_range_and_readonly_slot(monkeypatch):
+    cv2 = pytest.importorskip("cv2")
+    depth = np.repeat(np.arange(720, dtype=np.uint16)[:, None], 1280, axis=1)
+    depth[0, :5] = [0, 255, 256, 32768, 65535]
+    depth[-1, -1] = 12345
+    depth.flags.writeable = False
+    original = depth.copy()
+
+    def unexpected(*args):
+        pytest.fail("flat rows should not need adaptive PNG compression")
+
+    monkeypatch.setattr(cv2, "imencode", unexpected)
+    encoded = encode_image_payload(depth, "png", encoding="16uc1")
+    decoded = decode_image_payload(encoded, "png", width=1280, height=720, encoding="16uc1")
+    assert decoded.dtype == np.uint16
+    np.testing.assert_array_equal(decoded, original)
+    np.testing.assert_array_equal(depth, original)
+
+
+def test_scanline_png_keeps_adaptive_filter_for_nonmatching_images():
+    depth = np.zeros((720, 1280), dtype=np.uint16)
+    assert _scanline_depth_png(depth[:100]) is None
+    assert _scanline_depth_png(depth[:, ::-1]) is None
+    depth[:257, 0] = 1
+    assert _scanline_depth_png(depth) is None
 
 
 def test_png_depth_gradient_fits_a_small_receive_buffer_without_changing_pixels() -> None:

@@ -39,7 +39,7 @@ RUN set -eux; \
     case "$ROLE" in \
       pilot) packages="$packages libpcl-common1.12 libpcl-octree1.12 libnlopt0 liblemon1.3.1 nodejs libgl1 libglib2.0-0 libgomp1 curl xz-utils git build-essential python3-dev" ;; \
       ui) packages="$packages libgl1 libgl1-mesa-dri libglx-mesa0 libglu1-mesa libglfw3 libx11-6 libxcursor1 libxi6 libxinerama1 libxrandr2 libxxf86vm1 libfontconfig1" ;; \
-      sim) packages="$packages build-essential cmake curl git python3-dev swig python3-pip python-is-python3 libgl1 libegl1 libglx-mesa0 libosmesa6 libglfw3 libglib2.0-0 libx11-6 libxext6 libxrender1" ;; \
+      sim) packages="$packages build-essential cmake curl git python3-dev swig python3-pip python-is-python3 libgl1 libgl1-mesa-dri libegl1 libegl-mesa0 libglx-mesa0 libosmesa6 libglfw3 libglib2.0-0 libx11-6 libxext6 libxrender1" ;; \
       *) echo "unsupported role: $ROLE" >&2; exit 2 ;; \
     esac; \
     sed -i -E 's@https?://(archive|security)\.ubuntu\.com/ubuntu@https://archive.ubuntu.com/ubuntu@g' /etc/apt/sources.list; \

@@ -16,11 +16,13 @@ import hashlib
 import json
 import math
 import os
+import platform
 import re
 import threading
 import time
 import uuid
 from collections import deque
+from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Optional
@@ -380,6 +382,52 @@ def _ros_time_to_float(message: Any) -> float:
     return float(message.sec) + float(message.nanosec) / 1_000_000_000.0
 
 
+class _IdleProbe:
+    """Non-consuming, zero-time recheck for a private Humble peer node on WSL."""
+
+    def __init__(self, node, context):
+        from rclpy.impl.implementation_singleton import rclpy_implementation
+        from rclpy.qos_event import QoSEventHandler
+
+        self.node = node
+        self.context = context
+        self._event_type = QoSEventHandler
+        self._factory = rclpy_implementation.WaitSet
+        self._counts = self._wait_set = None
+
+    def empty(self) -> bool:
+        node = self.node
+        if (not self.context.ok() or any(node.timers) or any(node.clients) or any(node.guards)):
+            return False
+        subs = tuple(node.subscriptions)
+        services = tuple(node.services)
+        events = tuple(node.waitables)
+        if any(type(event) is not self._event_type for event in events):
+            return False
+        # Publishers can add QoS events after startup. Cache capacity only,
+        # never handles, readiness bits or messages from the previous wait.
+        counts = len(subs), 0, 0, 0, len(services), len(events)
+        with ExitStack() as stack:
+            stack.enter_context(self.context.handle)
+            if counts != self._counts:
+                self._wait_set = self._factory(*counts, self.context.handle)
+                self._counts = counts
+            ws = self._wait_set
+            ws.clear_entities()
+            for sub in subs:
+                stack.enter_context(sub.handle)
+                ws.add_subscription(sub.handle)
+            for service in services:
+                stack.enter_context(service.handle)
+                ws.add_service(service.handle)
+            for event in events:
+                stack.enter_context(event)
+                event.add_to_wait_set(ws)
+            ws.wait(0)
+            return not (ws.get_ready_entities("subscription") or ws.get_ready_entities("service")
+                        or any(ws.is_ready("event", i) for i in range(len(events))))
+
+
 class DdsPeerNode:
     """One DDS participant/node with direct per-peer inbox topics."""
 
@@ -485,6 +533,14 @@ class DdsPeerNode:
         )
         self._executor = SingleThreadedExecutor(context=self._context)
         self._ready_handler = None
+        self._idle_probe = None
+        self._idle_until = 0.0
+        if (descriptor.role in {"ui", "pilot", "sim"} and os.environ.get("ROS_DISTRO") == "humble"
+                and "microsoft" in platform.release().lower()):
+            try:
+                self._idle_probe = _IdleProbe(self._node, self._context)
+            except (ImportError, AttributeError):
+                pass
         self._executor_timeout_errors = (ShutdownException, TimeoutException)
         self._executor.add_node(self._node)
 
@@ -597,10 +653,24 @@ class DdsPeerNode:
         if self._closed:
             return False
         if self._ready_handler is None:
+            probe = getattr(self, "_idle_probe", None)
+            # Only after the executor reported no task. Never skip a staged
+            # task, a positive wait, or the full dispatcher for ready data.
+            if probe is not None and timeout_s == 0 and time.monotonic() < self._idle_until:
+                try:
+                    if probe.empty():
+                        return False
+                except Exception:
+                    # A different RMW or a retiring handle can reject the
+                    # secondary wait set. The normal executor remains authoritative.
+                    self._idle_probe = probe = None
+            self._idle_until = 0.0
             try:
                 self._ready_handler, _, _ = self._executor.wait_for_ready_callbacks(
                     timeout_sec=max(0.0, float(timeout_s)))
             except self._executor_timeout_errors:
+                if probe is not None:
+                    self._idle_until = time.monotonic() + 0.010
                 return False
         return True
 
@@ -754,6 +824,7 @@ class DdsPeerNode:
             return
         self._closed = True
         self._ready_handler = None
+        self._idle_probe = None
         try:
             self._executor.remove_node(self._node)
         except Exception:

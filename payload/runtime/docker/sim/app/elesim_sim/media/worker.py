@@ -139,6 +139,17 @@ class SharedFrameMailbox:
             image = source.copy()
         return image, sequence, captured_at
 
+    def video_snapshot(self, previous: int, pixels: Optional[np.ndarray]) -> tuple[int, Optional[np.ndarray]]:
+        """Reuse only a private snapshot of the exact same publication."""
+        with self._lock:
+            sequence = int(self._sequence.value)
+            if not self._valid.value:
+                return sequence, None
+            if previous == sequence and pixels is not None:
+                return sequence, pixels
+            source = np.frombuffer(self._buffer, dtype=np.uint8).reshape(self.shape)
+            return sequence, source.copy()
+
     def clear(self) -> None:
         with self._lock:
             self._sequence.value += 1
@@ -174,6 +185,7 @@ def _media_worker_main(
     try:
         from elesim_sim.vision.webrtc import (
             NamedWebRtcVideoSender,
+            PrivateFrameProvider,
             available,
             configure_h264_encoder,
             h264_rtp_payload_max,
@@ -191,7 +203,7 @@ def _media_worker_main(
         )
 
         providers = {
-            spec.name: (lambda mailbox=mailboxes[spec.name]: mailbox.latest()[0])
+            spec.name: PrivateFrameProvider(mailboxes[spec.name].video_snapshot)
             for spec in specs
         }
         sender = NamedWebRtcVideoSender(

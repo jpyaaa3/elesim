@@ -10,20 +10,20 @@ from elesim_setup.state import ComputeSettings
 
 @pytest.fixture
 def ui_service(local_state, monkeypatch):
-    def make(compute, *, wslg=True, devices=None, scoped=False):
+    def make(compute, *, wslg=True, devices=None, scoped=False, role="ui"):
         monkeypatch.setattr(container_installer, "detect_install_wslg", lambda: wslg)
         monkeypatch.setattr(container_installer, "detect_install_gpu_devices", lambda:
             tuple(devices if devices is not None else [
                 GpuDevice("0", "NVIDIA GeForce RTX 3050 Laptop GPU", "GPU-display"),
                 GpuDevice("2", "NVIDIA RTX A6000", "GPU-compute"),
             ]))
-        state = local_state(roles=("ui",))
+        state = local_state(roles=(role,))
         installer = ContainerInstaller(state)
-        installer._image_fingerprints["elesim/ui:local"] = "a" * 64
+        installer._image_fingerprints[f"elesim/{role}:local"] = "a" * 64
         root = state.prefix_path / "instances/test"
         paths = dict(config_root=root / "config", cache_root=root / "cache",
             data_root=root / "data", instance_scoped=True) if scoped else {}
-        return installer._role_service("ui", compute=compute, **paths)
+        return installer._role_service(role, compute=compute, **paths)
     return make
 
 
@@ -89,3 +89,19 @@ def test_tools_registration_keeps_outer_wslg_facts_without_exposing_devices(loca
     assert env["ELESIM_HOST_GPU_LIST"] == "GPU 0: NVIDIA RTX 3050 Laptop GPU (UUID: GPU-display)"
     assert not service.get("devices")
     assert not any("/usr/lib/wsl" in item for item in service["volumes"])
+
+
+@pytest.mark.parametrize("mode,wslg", [("specific", True), ("specific", False), ("cpu", True)])
+def test_sim_wslg_preserves_compute_selection_and_video(ui_service, mode, wslg):
+    compute = ComputeSettings(mode, "2" if mode == "specific" else "")
+    service = ui_service(compute, wslg=wslg, role="sim")
+    env = service["environment"]
+    accelerated = wslg and mode != "cpu"
+    assert ("/usr/lib/wsl:/usr/lib/wsl:ro" in service["volumes"]) == accelerated
+    assert ("/dev/dxg:/dev/dxg" in service.get("devices", [])) == accelerated
+    assert ("GALLIUM_DRIVER" in env) == accelerated
+    assert "ELESIM_UI_GRAPHICS_BACKEND" not in env
+    if accelerated:
+        assert env["MESA_D3D12_DEFAULT_ADAPTER_NAME"] == "NVIDIA RTX A6000"
+        assert "CUDA_VISIBLE_DEVICES" not in env
+        assert "video" in env["NVIDIA_DRIVER_CAPABILITIES"]

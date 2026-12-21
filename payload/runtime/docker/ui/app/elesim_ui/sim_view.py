@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass
 from typing import Any
 
@@ -194,6 +195,8 @@ class SimView:
         self._textures: dict[str, int] = {}
         self._texture_versions: dict[str, int] = {}
         self._texture_sizes: dict[str, tuple[int, int]] = {}
+        self._rgba_upload = os.environ.get("ELESIM_UI_GRAPHICS_BACKEND") == "wslg"
+        self._reformatters: dict[str, Any] = {}
 
     def draw(self) -> None:
         if self.state.camera_source == 'zed':
@@ -337,7 +340,7 @@ class SimView:
         # between the two reads, the next draw will see the newer version and
         # upload it instead of accidentally marking the older pointer fresh.
         version = version_getter(stream) if callable(version_getter) else None
-        frame = self.session.frame(stream)
+        frame = self._display_frame(stream)
         if (
             GL is None
             or frame is None
@@ -386,7 +389,7 @@ class SimView:
         rect = (rect_min[0], rect_min[1], rect_max[0], rect_max[1])
         hovered = bool(imgui.is_item_hovered())
         if hovered and pip_stream is not None:
-            preview = self.session.frame(pip_stream)
+            preview = self._display_frame(pip_stream)
             aspect = (float(preview.shape[1])/max(1, int(preview.shape[0]))
                       if preview is not None and len(preview.shape) == 3 else OBSERVER_ASPECT)
             px0, py0, px1, py1 = _pip_rect(rect, source_aspect=aspect)
@@ -407,7 +410,7 @@ class SimView:
         label = 'OBSERVER' if stream == 'observer' else 'HAND-EYE'
         version_getter = getattr(self.session, "frame_version", None)
         version = version_getter(stream) if callable(version_getter) else None
-        frame = self.session.frame(stream)
+        frame = self._display_frame(stream)
         valid_frame = (
             GL is not None
             and frame is not None
@@ -515,6 +518,32 @@ class SimView:
                 pass
         return max(1.0, float(fallback))
 
+    def _display_frame(self, stream):
+        if self._rgba_upload:
+            getter = getattr(self.session, "texture_frame", None)
+            if callable(getter):
+                return getter(stream)
+        return self.session.frame(stream)
+
+    def _texture_pixels(self, stream, frame):
+        # Mesa's D3D12 path expands BGR one pixel at a time. Feed the
+        # driver native RGBA8 instead, keeping camera inputs immutable.
+        if self._rgba_upload:
+            if stream in ("observer", "hand_eye_preview") and frame.shape[2] == 4:
+                return GL.GL_RGBA, frame
+            try:
+                from av import VideoFrame
+                from av.video.reformatter import VideoReformatter
+                converter = self._reformatters.get(stream)
+                if converter is None:
+                    converter = self._reformatters[stream] = VideoReformatter()
+                source = VideoFrame.from_numpy_buffer(frame, format="bgr24")
+                return GL.GL_RGBA, converter.reformat(source, format="rgba").to_ndarray()
+            except (ImportError, AttributeError, TypeError, ValueError, BufferError):
+                # Older PyAV builds and strided BGR inputs retain the GL path.
+                pass
+        return GL.GL_BGR, frame
+
     def _upload(
         self,
         stream: str,
@@ -536,6 +565,7 @@ class SimView:
         GL.glBindTexture(GL.GL_TEXTURE_2D, texture)
         GL.glPixelStorei(GL.GL_UNPACK_ALIGNMENT, 1)
         size = (int(width), int(height))
+        pixel_format, pixels = self._texture_pixels(stream, frame)
         if self._texture_sizes.get(stream) == size and hasattr(GL, "glTexSubImage2D"):
             # Reuse the allocation for the steady-state streams. Replacing
             # a texture with glTexImage2D on every decoded frame can force a
@@ -547,21 +577,21 @@ class SimView:
                 0,
                 width,
                 height,
-                GL.GL_BGR,
+                pixel_format,
                 GL.GL_UNSIGNED_BYTE,
-                frame,
+                pixels,
             )
         else:
             GL.glTexImage2D(
                 GL.GL_TEXTURE_2D,
                 0,
-                GL.GL_RGB,
+                GL.GL_RGBA8 if self._rgba_upload else GL.GL_RGB,
                 width,
                 height,
                 0,
-                GL.GL_BGR,
+                pixel_format,
                 GL.GL_UNSIGNED_BYTE,
-                frame,
+                pixels,
             )
             self._texture_sizes[stream] = size
         if version is not None:
@@ -589,6 +619,7 @@ class SimView:
             self.session.send_command("zoom", {"delta": _genesis_scroll_zoom_delta(wheel)})
 
     def close(self) -> None:
+        self._reformatters.clear()
         if GL is None:
             self._textures.clear()
             self._texture_versions.clear()

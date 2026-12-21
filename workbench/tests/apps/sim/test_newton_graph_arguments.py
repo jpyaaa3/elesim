@@ -78,6 +78,56 @@ def check_bindings():
     np.testing.assert_array_equal(d.to_numpy(), [9, 27])
 
     import torch
+
+    # A graph can mix an external CUDA pointer with an internal allocation.
+    # Changing either binding must leave the other output untouched.
+    @qd.kernel(graph=True)
+    def mixed_sources(left: qd.types.ndarray(qd.i32, ndim=1),
+                      right: qd.types.ndarray(qd.i32, ndim=1),
+                      result: qd.types.ndarray(qd.i32, ndim=1)):
+        for i in range(result.shape[0]):
+            result[i] = left[i] + right[i]
+
+    x = torch.tensor([1, 2], dtype=torch.int32, device="cuda")
+    y = torch.tensor([-2, -4], dtype=torch.int32, device="cuda")
+    for left, right, out, expected in ((a, x, c, [8, 19]), (b, y, d, [1, 5]), (a, y, c, [5, 13])):
+        mixed_sources(left, right, out)
+        assert qd.lang.impl.get_runtime().prog.get_graph_cache_used_on_last_call()
+        np.testing.assert_array_equal(out.to_numpy(), expected)
+    np.testing.assert_array_equal(d.to_numpy(), [1, 5])
+
+    # The optional SM86 extension must submit all three repeats in order,
+    # including the distinct last-post branch. Alternate live allocations.
+    prog = qd.lang.impl.get_runtime().prog
+    if hasattr(prog, "_launch_rigid_repeats") and torch.cuda.get_device_capability() == (8, 6):
+        from quadrants.lang._rigid_replay import recording
+
+        @qd.kernel(graph=True)
+        def kernel_substep_post(x: qd.types.ndarray(qd.i32, ndim=1), offset: qd.types.ndarray(qd.i32, ndim=1)):
+            for i in range(x.shape[0]):
+                x[i] = 2 * x[i] + offset[i]
+
+        offsets = [qd.ndarray(qd.i32, shape=(2,)) for _ in range(5)]
+        for i, offset in enumerate(offsets):
+            offset.fill(i + 1)
+        for dst, count in ((a, 4), (b, 5), (a, 5), (b, 4)):
+            dst.fill(0)
+            records = []
+            token = recording.set(records)
+            try:
+                for offset in offsets[:count]:
+                    kernel_substep_post(dst, offset)
+            finally:
+                recording.reset(token)
+            assert len(records) == count and all(records)
+            progress = [0]
+            prog._launch_rigid_repeats(tuple((r[3], r[2]) for r in records), progress)
+            assert progress == [2 if count == 4 else 3]
+            expected = 0
+            for bias in (list(range(1, count + 1)) * 4)[:15 if count == 4 else 20]:
+                expected = 2 * expected + bias
+            np.testing.assert_array_equal(dst.to_numpy(), [expected, expected])
+
     if torch.cuda.get_device_capability() == (8, 6):
         from ctypes import CDLL, byref, c_int
         version = c_int()

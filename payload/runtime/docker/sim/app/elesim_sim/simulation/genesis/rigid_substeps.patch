@@ -9,7 +9,7 @@
  from genesis.grad.bridge import ReadNode, StepNode
  from genesis.options.morphs import Morph
  from genesis.options.solvers import IPCCouplerOptions, LegacyCouplerOptions, SAPCouplerOptions
-@@ -411,11 +413,56 @@
+@@ -411,11 +413,57 @@
          if not in_backward:
              self._steps += 1
  
@@ -55,6 +55,7 @@
 +                        finally:
 +                            recording.reset(token)
 +                        start = 1 + replay_middle(self, qd_impl.get_runtime(), records, prescribed)
++                        cleared_external = not prescribed and start == self._substeps
 +                    for i in range(start, self._substeps):
 +                        if prescribed:
 +                            rigid.prescribed_substep(self.cur_substep_local)
@@ -69,7 +70,7 @@
              else:
                  inputs = self.process_input(in_backward=in_backward)
                  for _ in range(self._substeps):
-@@ -435,7 +482,7 @@
+@@ -435,7 +483,7 @@
                          self, self.cur_step_global, self._grad_epoch, self._grad_token, *step_inputs.values()
                      )
  
@@ -687,3 +688,354 @@
  
  
  @qd.kernel(fastcache=True)
+--- genesis/vis/visualizer.py
++++ genesis/vis/visualizer.py
+@@ -31,4 +31,5 @@
+
+     def __init__(self, scene, show_viewer, vis_options, viewer_options, renderer_options):
++        self.defer_rigid_viewer_sync = False
+         self._t = -1
+         self._scene = scene
+@@ -206,4 +207,8 @@
+             )
+             for solver in self._scene.active_solvers:
++                # A standalone, rate-limited viewer consumes the completed pose
++                # once per refresh. Keep all other solver subscriptions intact.
++                if self.defer_rigid_viewer_sync and solver is self._scene.rigid_solver:
++                    continue
+                 solver.subscribe(viewer_subscriber)
+
+@@ -227,4 +232,22 @@
+         # Make sure that the viewer is fully compiled and in a clean state
+         self.reset()
++
++    def refresh_rigid_viewer(self, *, wait, advanced, markers):
++        """Retry a busy renderer on the next physics tick, without pacing under its lock."""
++        viewer = self._viewer
++        if viewer is None:
++            return True
++        lock = viewer._pyrender_viewer.render_lock
++        if not lock.acquire(blocking=wait):
++            return False
++        try:
++            if markers is not None:
++                markers()
++            viewer.update(auto_refresh=True)
++        finally:
++            lock.release()
++        if advanced:
++            viewer.update_on_sim_step(advanced=True)
++        return True
+
+     def sync(self):
+--- genesis/ext/pyrender/font.py
++++ genesis/ext/pyrender/font.py
+@@ -160,6 +160,7 @@
+         self._vao = glGenVertexArrays(1)
+         glBindVertexArray(self._vao)
+         self._vbo = glGenBuffers(1)
++        self._glyph_layout = None
+         glBindBuffer(GL_ARRAY_BUFFER, self._vbo)
+         glBufferData(GL_ARRAY_BUFFER, FLOAT_SZ * 6 * 4, None, GL_DYNAMIC_DRAW)
+         glEnableVertexAttribArray(0)
+@@ -261,36 +262,40 @@
+         y += yoff
+
+         ch = None
+-        for c in text:
+-            ch = self._character_map[c]
+-            xpos = x + ch.bearing[0] * scale
+-            ypos = y - (ch.size[1] - ch.bearing[1]) * scale
+-            w = ch.size[0] * scale
+-            h = ch.size[1] * scale
+-
+-            vertices = np.array(
+-                [
+-                    [xpos, ypos, 0.0, 0.0],
+-                    [xpos + w, ypos, 1.0, 0.0],
+-                    [xpos + w, ypos + h, 1.0, 1.0],
+-                    [xpos + w, ypos + h, 1.0, 1.0],
+-                    [xpos, ypos + h, 0.0, 1.0],
+-                    [xpos, ypos, 0.0, 0.0],
+-                ],
+-                dtype=np.float32,
+-            )
++        layout = (text, x, y, scale)
++        # Keep the original UVs, texture order and blend state. Only the
++        # placement data is shared across glyphs and repeated overlays.
++        if text:
++            glBindBuffer(GL_ARRAY_BUFFER, self._vbo)
++        if text and self._glyph_layout != layout:
++            quads = []
++            for c in text:
++                ch = self._character_map[c]
++                xpos = x + ch.bearing[0] * scale
++                ypos = y - (ch.size[1] - ch.bearing[1]) * scale
++                w = ch.size[0] * scale
++                h = ch.size[1] * scale
++
++                quads.append(
++                    [
++                        [xpos, ypos, 0.0, 0.0],
++                        [xpos + w, ypos, 1.0, 0.0],
++                        [xpos + w, ypos + h, 1.0, 1.0],
++                        [xpos + w, ypos + h, 1.0, 1.0],
++                        [xpos, ypos + h, 0.0, 1.0],
++                        [xpos, ypos, 0.0, 0.0],
++                    ],
++                )
++
++                x += (ch.advance >> 6) * scale
++            vertices = np.asarray(quads, dtype=np.float32)
++            glBufferData(GL_ARRAY_BUFFER, vertices.nbytes, vertices, GL_DYNAMIC_DRAW)
++            self._glyph_layout = layout
+
++        for i, c in enumerate(text):
++            ch = self._character_map[c]
+             ch.texture._bind()
+-
+-            glBindBuffer(GL_ARRAY_BUFFER, self._vbo)
+-            glBufferData(GL_ARRAY_BUFFER, FLOAT_SZ * 6 * 4, vertices, GL_DYNAMIC_DRAW)
+-            # TODO MAKE THIS MORE EFFICIENT, glBufferSubData is broken
+-            # glBufferSubData(
+-            #     GL_ARRAY_BUFFER, 0, 6 * 4 * FLOAT_SZ,
+-            #     np.ascontiguousarray(vertices.flatten)
+-            # )
+-            glDrawArrays(GL_TRIANGLES, 0, 6)
+-            x += (ch.advance >> 6) * scale
++            glDrawArrays(GL_TRIANGLES, i * 6, 6)
+
+         self._unbind()
+         if ch:
+--- genesis/vis/rasterizer_context.py
++++ genesis/vis/rasterizer_context.py
+@@ -484,6 +484,19 @@
+     def _states_T(self, states):
+         """4x4 transform of every element of a solver state (links, geoms or visual geoms) in every rendered
+         environment, shaped (n_envs, n_elements, 4, 4)."""
++        if (gs.use_zerocopy and gs.device.type == "cuda" and self.sim._B == 1
++                and self.rendered_envs_idx == [0]
++                and getattr(self.scene.visualizer, "defer_rigid_viewer_sync", False)):
++            # One synchronization under the viewer lock. Read the live arrays
++            # each refresh so a rebuild cannot leave us with stale bindings.
++            from genesis.utils.misc import qd_to_torch
++
++            pos = qd_to_torch(states.pos, transpose=True, copy=False)
++            quat = qd_to_torch(states.quat, transpose=True, copy=False)
++            packet = torch.cat((pos, quat), dim=-1).cpu().numpy()
++            # Restore the two original contiguous layouts on the host.
++            return gu.trans_quat_to_T(packet[..., :3].copy(), packet[..., 3:].copy())
++
+         pos = qd_to_numpy(states.pos, self.rendered_envs_idx, transpose=True)
+         quat = qd_to_numpy(states.quat, self.rendered_envs_idx, transpose=True)
+         return gu.trans_quat_to_T(pos, quat)
+--- genesis/ext/pyrender/renderer.py
++++ genesis/ext/pyrender/renderer.py
+@@ -3,6 +3,7 @@
+ Author: Matthew Matl
+ """
+
++import os
+ import sys
+
+ import PIL
+@@ -408,6 +409,9 @@
+             # No markers contribute to the output in these modes — single pass.
+             self.jit.forward_pass(self, V, P, cam_pos, flags, ProgramFlags.USE_MATERIAL, screen_size, **common_kwargs)
+         else:
++            # All three passes share the current context and framebuffer.
++            # On WSLg submit them together at the final opaque marker pass.
++            flush = bool(flags & RenderFlags.OFFSCREEN) or os.environ.get("GALLIUM_DRIVER") != "d3d12"
+             # Draw non-marker geometry first so the depth buffer only contains
+             # real geometry when the x-ray pass runs. This way the GL_GREATER
+             # depth test in _marker_xray_pass cannot see marker-on-marker
+@@ -421,6 +425,7 @@
+                 flags | RenderFlags.SKIP_MARKERS,
+                 ProgramFlags.USE_MATERIAL,
+                 screen_size,
++                flush=flush,
+                 **common_kwargs,
+             )
+
+@@ -428,7 +433,7 @@
+             # happen before markers themselves are drawn so the depth buffer
+             # used for the GL_GREATER test is free of marker depths.
+             if flags & RenderFlags.MARKER_XRAY:
+-                self._marker_xray_pass(V, P, cam_pos, flags, screen_size, env_idx)
++                self._marker_xray_pass(V, P, cam_pos, flags, screen_size, env_idx, flush)
+
+             # Now draw opaque markers on top
+             self.jit.forward_pass(
+@@ -447,7 +452,7 @@
+         if flags & RenderFlags.OFFSCREEN:
+             return self._read_main_framebuffer(scene, flags)
+
+-    def _marker_xray_pass(self, V, P, cam_pos, flags, screen_size, env_idx):
++    def _marker_xray_pass(self, V, P, cam_pos, flags, screen_size, env_idx, flush=True):
+         """Render markers behind geometry with darkened transparency (X-ray effect)."""
+         marker_mask = self.jit.render_flags[:, 6].astype(bool)
+         if not np.any(marker_mask):
+@@ -466,7 +471,8 @@
+
+         xray_flags = flags & ~(RenderFlags.SHADOWS_DIRECTIONAL | RenderFlags.SHADOWS_SPOT | RenderFlags.SHADOWS_POINT)
+         self.jit.forward_pass(
+-            self, V, P, cam_pos, xray_flags, ProgramFlags.USE_MATERIAL, screen_size, env_idx=env_idx, markers_only=True
++            self, V, P, cam_pos, xray_flags, ProgramFlags.USE_MATERIAL, screen_size,
++            env_idx=env_idx, markers_only=True, flush=flush,
+         )
+
+         # Restore GL state and marker data
+@@ -1059,7 +1065,13 @@
+             return (depth_im,)
+
+         # Read color
+-        color_im = self.jit.read_color_buf(width, height, flags & RenderFlags.RGBA)
++        rgba = flags & RenderFlags.RGBA
++        if not rgba and not flags & RenderFlags.SEG and getattr(self, "prefer_rgba_readback", False):
++            # D3D12 can read four-byte pixels without repacking each row.
++            # Keep the three-channel view for the existing BGR conversion.
++            color_im = self.jit.read_color_buf(width, height, True)[:, :, :3]
++        else:
++            color_im = self.jit.read_color_buf(width, height, rgba)
+
+         # Resize
+         color_im = self._resize_image(color_im, antialias=not flags & RenderFlags.SEG)
+--- genesis/vis/rasterizer.py
++++ genesis/vis/rasterizer.py
+@@ -31,6 +31,7 @@
+         self._offscreen = self._viewer is None
+         self._renderer = None
+         self._buffer_updates = None
++        self.keep_camera_context = False
+
+     def build(self):
+         if self._context is None:
+@@ -75,8 +76,10 @@
+         rgb_arr, depth_arr, seg_idxc_arr, normal_arr = None, None, None, None
+         skip_markers = not camera.debug if isinstance(camera, Camera) else True
+         if self._offscreen:
+-            # Set the context
+-            self._renderer.make_current()
++            # Only a private single-threaded worker owns the context across frames.
++            if not self.keep_camera_context or not self._renderer._has_valid_context:
++                self._renderer.make_current()
++            completed = False
+
+             try:
+                 if rgb or depth or normal:
+@@ -108,9 +111,10 @@
+                         shadow=False,
+                         skip_markers=skip_markers,
+                     )
++                completed = True
+             finally:
+-                # Unset the context
+-                self._renderer.make_uncurrent()
++                if not completed or not self.keep_camera_context:
++                    self._renderer.make_uncurrent()
+         else:
+             # Render
+             if rgb or depth or normal:
+@@ -164,6 +168,9 @@
+                 # destroying our context so the other renderer is left current rather than stranded. The saved
+                 # restore callable is self-contained, so it still works once our own platform is gone.
+                 try:
++                    # Never restore our own context after deleting it.
++                    if self.keep_camera_context and self._renderer._has_valid_context:
++                        self._renderer.make_uncurrent()
+                     restore_context = self._renderer.save_current_context()
+                     self._renderer.make_current()
+                     for camera_target in self._camera_targets.values():
+--- genesis/ext/pyrender/jit_render.py
++++ genesis/ext/pyrender/jit_render.py
+@@ -273,7 +273,11 @@
+                 self.centroid_local[idx] = centres
+             else:
+                 self.centroid_local[idx, :n_instances] = centres
+-            self._set_translation_bounds(idx, poses[:, :, :3, 3])
++            if n_instances == 1 and not self.envs_offset.any():
++                self.translation_bounds[idx] = poses[:, :, :3, 3]
++                self.translation_bounds_grid[idx] = poses[:, :, :3, 3]
++            else:
++                self._set_translation_bounds(idx, poses[:, :, :3, 3])
+
+     def _set_translation_bounds(self, idx, translations):
+         """Record the range the instance translations of the primitives 'idx' span, given as (k, n_instances, 3), both
+@@ -305,7 +309,12 @@
+         elif self._scene_revision != scene.revision:
+             # A node moves through Scene.set_pose, which advances the revision. Its own transform setters leave it alone.
+             for i, node in enumerate(self.node_list):
+-                self.pose[i] = scene.get_pose(node)
++                # A cached direct child of world needs no parent transforms.
++                # Assignment snapshots the matrix without an intermediate copy.
++                if len(scene._path_cache.get(node, ())) == 2 and node._matrix is not None:
++                    self.pose[i] = node._matrix
++                else:
++                    self.pose[i] = scene.get_pose(node)
+             # Instances move with the simulation, so where they place their primitive has to be refreshed as well
+             self._update_instances()
+         if self._scene_revision != scene.revision:
+@@ -320,6 +329,9 @@
+                     (False, self.translation_bounds),
+                     (True, self.translation_bounds_grid),
+                 ):
++                    if is_grid and np.array_equal(self.translation_bounds_grid, self.translation_bounds):
++                        self.scene_bounds[True] = self.scene_bounds[False].copy()
++                        break
+                     bounds = self.bounds_geom + translation_bounds
+                     corners = bounds.reshape((-1, 6))[:, CORNER_INDICES]
+                     corners[self.is_floor] = bounds[self.is_floor].mean(axis=1)[:, np.newaxis]
+@@ -736,6 +748,7 @@
+                 nb.float32,
+                 nb.boolean[:],
+                 nb.int32,
++                nb.boolean,
+                 self.gl.wrapper_type,
+             ),
+             cache=True,
+@@ -771,6 +784,7 @@
+             env_offset_scale,
+             is_env_instanced,
+             env_offset_buffer,
++            flush,
+             gl,
+         ):
+             is_rgba = not (flags & RenderFlags_DEPTH_ONLY or flags & RenderFlags_SEG)
+@@ -960,7 +974,8 @@
+
+                 gl.glBindVertexArray(0)
+             gl.glUseProgram(0)
+-            gl.glFlush()
++            if flush:
++                gl.glFlush()
+
+         @nb.jit(
+             nb.none(
+@@ -1319,6 +1334,7 @@
+         floor_tex=0,
+         env_idx=-1,
+         markers_only=False,
++        flush=True,
+     ):
+         self.load_programs(renderer, flags, program_flags)
+         if self._forward_pass is None:
+@@ -1381,6 +1397,7 @@
+                 0.0 if is_env_pass(flags) else 1.0,
+                 self.is_env_instanced,
+                 self.env_offset_buffer if self.env_offset_buffer is not None else 0,
++                flush,
+                 self.gl.wrapper_instance,
+             )
+         if flags & RenderFlags.SKIP_MARKERS:
+--- genesis/ext/pyrender/utils.py
++++ genesis/ext/pyrender/utils.py
+@@ -71,8 +71,8 @@
+         if texture.ndim == 2:
+             texture = texture[:, :, np.newaxis]
+         if target_channels == "R":
++            # Keep both spatial axes even for one-pixel glyphs.
+             texture = texture[:, :, 0]
+-            texture = texture.squeeze()
+         elif target_channels == "RG":
+             if texture.shape[2] == 1:
+                 texture = np.repeat(texture, 2, axis=2)

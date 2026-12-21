@@ -57,8 +57,9 @@ from elesim_setup.uninstall import DockerObject, UninstallSafetyError
     (("cpu", "cpu"), ("inherit", "cuda"), ("specific", "cuda")),
 )
 def test_image_build_collapses_runtime_gpu_selection(
-    local_state, gpu_mode: str, build_mode: str
+    local_state, monkeypatch, gpu_mode: str, build_mode: str
 ) -> None:
+    monkeypatch.setenv("ELESIM_HOST_WSLG", "0")  # Synthetic native GPU inventory.
     state = local_state(
         roles=("sim",),
         compute=ComputeSettings(
@@ -3607,7 +3608,8 @@ def test_sros2_environment_and_keystore_mount_are_role_specific(
     assert not (state.prefix_path / "security/provisioning-required").exists()
 
 
-def test_specific_gpu_uses_one_compose_device_reservation(local_state) -> None:
+def test_specific_gpu_uses_one_compose_device_reservation(local_state, monkeypatch) -> None:
+    monkeypatch.setenv("ELESIM_HOST_WSLG", "0")  # Synthetic native GPU inventory.
     state = local_state(
         roles=("sim",),
         install_mode="container",

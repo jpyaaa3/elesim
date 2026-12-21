@@ -216,3 +216,30 @@ def test_sim_endpoint_revokes_motion_on_transport_exit_during_ack(monkeypatch):
         assert {p.pid for p in mp.active_children()} <= before
     finally:
         endpoint.close()
+
+
+@pytest.mark.parametrize("budget,ready_after,expected", [(0., 2, False), (.01, 2, True), (.01, 100, False)])
+def test_wsl_wait_is_bounded_and_stages_at_most_one_callback(monkeypatch, budget, ready_after, expected):
+    from types import SimpleNamespace
+    from elesim_sim import dds_process
+
+    elapsed = 0.
+    probes = []
+
+    def sleep(delay):
+        nonlocal elapsed
+        assert 0 < delay <= .002
+        elapsed += delay
+
+    def probe(self, *, timeout_s):
+        probes.append(timeout_s)
+        return len(probes) >= ready_after
+
+    monkeypatch.setattr(dds_process, "time", SimpleNamespace(monotonic=lambda: elapsed, sleep=sleep))
+    monkeypatch.setattr(dds_process.DdsPeerNode, "wait_for_activity", probe)
+    node = object.__new__(dds_process._WslPeerNode)
+    assert node.wait_for_activity(timeout_s=budget) is expected
+    assert probes and not any(probes)
+    assert elapsed == pytest.approx(.002 if expected else budget)
+    if expected or not budget:
+        assert len(probes) == (ready_after if expected else 1)

@@ -225,6 +225,12 @@ class UiSimSession:
             return self._receivers.get(str(stream))
 
     def frame(self, stream: str):
+        return self._frame(stream, texture=False)
+
+    def texture_frame(self, stream: str):
+        return self._frame(stream, texture=True)
+
+    def _frame(self, stream: str, *, texture: bool):
         name = str(stream)
         with self._lock:
             if (
@@ -235,6 +241,10 @@ class UiSimSession:
             receiver = self._receivers.get(name)
         if receiver is None:
             return None
+        if texture:
+            texture_getter = getattr(receiver, "latest_texture_view", None)
+            if callable(texture_getter):
+                return texture_getter()
         view_getter = getattr(receiver, "latest_frame_view", None)
         if callable(view_getter):
             return view_getter()

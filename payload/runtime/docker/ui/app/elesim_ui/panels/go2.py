@@ -372,12 +372,15 @@ def _keyboard_teleop_enabled(panel) -> bool:
 
 
 def _key_down(panel, key: int) -> bool:
-    if not _keyboard_teleop_enabled(panel):
-        return False
+    # GLFW keeps key state locally. Querying window focus can require a
+    # round trip to the display server for every key, even while idle.
     try:
-        return glfw.get_key(panel._glfw_window, int(key)) == glfw.PRESS
+        window = getattr(panel, "_glfw_window", None)
+        if window is None or glfw.get_key(window, int(key)) != glfw.PRESS:
+            return False
     except Exception:
         return False
+    return _keyboard_teleop_enabled(panel)
 
 
 def _draw_pad_buttons(panel, width, held, key_ctrl, supports_sit, last_pose):

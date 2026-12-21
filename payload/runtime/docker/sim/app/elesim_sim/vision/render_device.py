@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Iterable
 
 
-def check_camera_renderer(renderer: Any, *, use_gpu: bool, label: str) -> None:
+def check_camera_renderer(
+    renderer: Any, *, use_gpu: bool, label: str, color_targets: Iterable[Any] = ()
+) -> str:
+    """Validate the offscreen device and return its reported GL renderer name."""
     from OpenGL import GL
 
     renderer.make_current()
@@ -33,3 +36,7 @@ def check_camera_renderer(renderer: Any, *, use_gpu: bool, label: str) -> None:
             "Check NVIDIA graphics capability and the EGL vendor registration "
             "(/usr/share/glvnd/egl_vendor.d/10_nvidia.json); rebuild the Sim image."
         )
+    if use_gpu and device.startswith("D3D12 ("):
+        for target in color_targets:
+            target.prefer_rgba_readback = True
+    return device

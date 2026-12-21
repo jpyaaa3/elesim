@@ -317,26 +317,31 @@ index 930c723..bc88818 100644
      kConditionKernelFatbin_0,
      kConditionKernelFatbin_1,
 diff --git a/quadrants/runtime/cuda/graph_manager.cpp b/quadrants/runtime/cuda/graph_manager.cpp
-index f36d90b..ed7e9f1 100644
+index f36d90b..f7def64 100644
 --- a/quadrants/runtime/cuda/graph_manager.cpp
 +++ b/quadrants/runtime/cuda/graph_manager.cpp
-@@ -5,6 +5,7 @@
- 
+@@ -2,9 +2,12 @@
+ #include "quadrants/runtime/cuda/graph_do_while_cond_fatbin.h"
+ #include "quadrants/runtime/cuda/cuda_utils.h"
+ #include "quadrants/rhi/cuda/cuda_context.h"
++#include "quadrants/runtime/cuda/rigid_batch.h"
++#include "quadrants/rhi/cuda/cuda_device.h"
+
  #include <climits>
  #include <cstdint>
 +#include <cstring>
  #include <vector>
- 
+
  namespace quadrants::lang {
-@@ -26,6 +27,7 @@ CachedGraph::CachedGraph(std::size_t arg_buf_size,
- 
+@@ -26,6 +29,7 @@ CachedGraph::CachedGraph(std::size_t arg_buf_size,
+
    if (num_graph_do_while_levels > 0) {
      counter_ptr_slots.resize(num_graph_do_while_levels, nullptr);
 +    counter_bindings.resize(num_graph_do_while_levels, nullptr);
      for (auto &slot : counter_ptr_slots) {
        CUDADriver::get_instance().malloc(&slot, sizeof(void *));
      }
-@@ -105,10 +107,12 @@ CachedGraph::CachedGraph(CachedGraph &&other) noexcept
+@@ -105,10 +109,12 @@ CachedGraph::CachedGraph(CachedGraph &&other) noexcept
      : graph_exec(other.graph_exec),
        persistent_device_arg_buffer(other.persistent_device_arg_buffer),
        persistent_device_result_buffer(other.persistent_device_result_buffer),
@@ -349,7 +354,7 @@ index f36d90b..ed7e9f1 100644
        const_one_dev(other.const_one_dev),
        const_one_slot(other.const_one_slot),
        resume_point_dev_ptr(other.resume_point_dev_ptr),
-@@ -134,10 +138,12 @@ CachedGraph &CachedGraph::operator=(CachedGraph &&other) noexcept {
+@@ -134,10 +140,12 @@ CachedGraph &CachedGraph::operator=(CachedGraph &&other) noexcept {
    std::swap(graph_exec, raii_guard.graph_exec);
    std::swap(persistent_device_arg_buffer, raii_guard.persistent_device_arg_buffer);
    std::swap(persistent_device_result_buffer, raii_guard.persistent_device_result_buffer);
@@ -362,9 +367,52 @@ index f36d90b..ed7e9f1 100644
    std::swap(const_one_dev, raii_guard.const_one_dev);
    std::swap(const_one_slot, raii_guard.const_one_slot);
    std::swap(resume_point_dev_ptr, raii_guard.resume_point_dev_ptr);
-@@ -244,6 +250,18 @@ void GraphManager::ensure_condition_kernel_loaded() {
+@@ -163,6 +171,11 @@ void GraphManager::resolve_ctx_ndarray_ptrs(LaunchContextBuilder &ctx,
+   // table populated in Python `Kernel.__call__`.
+   ctx.checkpoint_yield_on_dev_ptrs.assign(ctx.checkpoint_yield_on_arg_ids.size(), nullptr);
+
++  // On SM86 the rigid solve binds hundreds of device arrays per graph.
++  // Resolve the CUDA device once, but validate every live allocation on every
++  // invocation. No device address is retained between calls.
++  const bool fast = CUDAContext::get_instance().get_compute_capability() == 86;
++  auto *device = fast ? executor->llvm_device()->as<CudaDevice>() : nullptr;
+   for (int i = 0; i < (int)parameters.size(); i++) {
+     const auto &kv = parameters[i];
+     const auto &arg_id = kv.first;
+@@ -190,7 +203,8 @@ void GraphManager::resolve_ctx_ndarray_ptrs(LaunchContextBuilder &ctx,
+       // external array (raw pointer) or a DeviceAllocation handle.
+       void *resolved_data = nullptr;
+
+-      if (ctx.device_allocation_type[arg_id] == LaunchContextBuilder::DevAllocType::kNone) {
++      const auto kind = ctx.device_allocation_type[arg_id];
++      if (kind == LaunchContextBuilder::DevAllocType::kNone) {
+         QD_ERROR_IF(!on_cuda_device(data_ptr),
+                     "graph requires all ndarrays to be device-resident; "
+                     "ndarray arg {} is host-resident",
+@@ -198,11 +212,18 @@ void GraphManager::resolve_ctx_ndarray_ptrs(LaunchContextBuilder &ctx,
+         resolved_data = data_ptr;
+       } else if (arr_sz > 0) {
+         DeviceAllocation *ptr = static_cast<DeviceAllocation *>(data_ptr);
+-        resolved_data = executor->get_device_alloc_info_ptr(*ptr);
++        resolved_data = device ? device->get_alloc_info(*ptr).ptr : executor->get_device_alloc_info_ptr(*ptr);
+       }
+
+       if (resolved_data) {
+-        ctx.set_ndarray_ptrs(arg_id, (uint64)resolved_data, (uint64) nullptr);
++        if (fast && kind == LaunchContextBuilder::DevAllocType::kNdarray && !parameter.needs_grad) {
++          // Internal ndarray data slots have a known pointer type. Use the
++          // launcher's checked offset writer without rediscovering that type.
++          ctx.set_struct_arg_impl(std::array{arg_id, TypeFactory::DATA_PTR_POS_IN_NDARRAY},
++                                  reinterpret_cast<uint64>(resolved_data));
++        } else {
++          ctx.set_ndarray_ptrs(arg_id, (uint64)resolved_data, (uint64) nullptr);
++        }
+         // Resolve every graph_do_while level whose condition ndarray is this arg (multi-level table).
+         ctx.resolve_graph_do_while_flag(arg_id, resolved_data);
+         // Mirror the resolution for every `qd.checkpoint(yield_on=foo)` -- walk the per-cp_id arg-id table and stash
+@@ -244,6 +265,18 @@ void GraphManager::ensure_condition_kernel_loaded() {
      return;
- 
+
    int cc = CUDAContext::get_instance().get_compute_capability();
 +  if (cc == 86) {
 +    auto &driver = CUDADriver::get_instance();
@@ -381,7 +429,7 @@ index f36d90b..ed7e9f1 100644
    if (cc < 90) {
      QD_INFO(
          "CUDA graph conditional nodes require SM 9.0+, but this device is "
-@@ -592,7 +610,10 @@ bool GraphManager::launch_cached_graph(CachedGraph &cached, LaunchContextBuilder
+@@ -592,7 +625,10 @@ bool GraphManager::launch_cached_graph(CachedGraph &cached, LaunchContextBuilder
      QD_ASSERT(cached.counter_ptr_slots.size() == ctx.graph_do_while_levels.size());
      for (size_t level = 0; level < ctx.graph_do_while_levels.size(); level++) {
        void *flag_ptr = ctx.graph_do_while_levels[level].flag_dev_ptr;
@@ -392,11 +440,11 @@ index f36d90b..ed7e9f1 100644
 +      }
      }
    }
- 
-@@ -625,9 +646,26 @@ bool GraphManager::launch_cached_graph(CachedGraph &cached, LaunchContextBuilder
+
+@@ -625,9 +661,26 @@ bool GraphManager::launch_cached_graph(CachedGraph &cached, LaunchContextBuilder
      }
    }
- 
+
 -  if (ctx.arg_buffer_size > 0) {
 -    CUDADriver::get_instance().memcpy_host_to_device(cached.persistent_device_arg_buffer, ctx.get_context().arg_buffer,
 -                                                     cached.arg_buffer_size);
@@ -423,9 +471,9 @@ index f36d90b..ed7e9f1 100644
    }
    auto *stream = CUDAContext::get_instance().get_stream();
    CUDADriver::get_instance().graph_launch(cached.graph_exec, stream);
-@@ -661,6 +699,12 @@ bool GraphManager::try_launch(int launch_id,
+@@ -661,6 +714,12 @@ bool GraphManager::try_launch(int launch_id,
    }
- 
+
    const bool use_graph_do_while = ctx.has_graph_do_while();
 +  // Only the EleSim forward Newton loop opts in on Ampere. Other graph/checkpoint
 +  // combinations keep Quadrants' standard streaming fallback.
@@ -433,13 +481,31 @@ index f36d90b..ed7e9f1 100644
 +      offloaded_tasks.front().name.rfind("_kernel_solve_graph_", 0) != 0) {
 +    return false;
 +  }
- 
+
    QD_ERROR_IF(ctx.result_buffer_size > 0,
                "graph=True is not supported for kernels with struct return "
-@@ -699,6 +743,13 @@ bool GraphManager::try_launch(int launch_id,
- 
+@@ -682,7 +741,16 @@ bool GraphManager::try_launch(int launch_id,
+                 task.name, task.ad_stack.allocas.size());
+   }
+
+-  resolve_ctx_ndarray_ptrs(ctx, parameters, executor);
++  auto *batch = RigidBatch::active;
++  if (batch && CUDAContext::get_instance().get_compute_capability() == 86) {
++    auto &slot = batch->bindings[batch->slot];
++    if (slot.manager != this || slot.context != &ctx || slot.launch_id != launch_id) {
++      resolve_ctx_ndarray_ptrs(ctx, parameters, executor);
++      slot = {this, &ctx, launch_id};
++    }
++  } else {
++    resolve_ctx_ndarray_ptrs(ctx, parameters, executor);
++  }
+
+   auto it = cache_.find(launch_id);
+   if (it != cache_.end()) {
+@@ -699,6 +767,13 @@ bool GraphManager::try_launch(int launch_id,
+
    CUDAContext::get_instance().make_current();
- 
+
 +  // A driver too old to load the SM86 fatbin must fall back before allocating a graph.
 +  if (use_graph_do_while && CUDAContext::get_instance().get_compute_capability() == 86) {
 +    ensure_condition_kernel_loaded();
@@ -450,10 +516,10 @@ index f36d90b..ed7e9f1 100644
    CachedGraph cached(ctx.arg_buffer_size, ctx.result_buffer_size, (int)ctx.graph_do_while_levels.size(),
                       cp_plan.has_checkpoints, cp_plan.has_yield, executor);
    cached.num_checkpoints = cp_plan.num_distinct_checkpoints;
-@@ -710,6 +761,19 @@ bool GraphManager::try_launch(int launch_id,
+@@ -710,6 +785,19 @@ bool GraphManager::try_launch(int launch_id,
                                                       cached.arg_buffer_size);
    }
- 
+
 +  const auto &name = offloaded_tasks.front().name;
 +  // Only opt in the launch families used by the EleSim rigid forward step.
 +  const bool reuse_args = name.rfind("kernel_newton_init_", 0) == 0 ||
@@ -491,3 +557,86 @@ index b092ee7..42e4472 100644
    // Persistent device int holding the constant 1, plus a slot pointing at it. Used to re-arm a nested conditional
    // handle at the start of each parent iteration: the condition kernel invoked with this slot unconditionally sets the
    // handle to 1 (cudaGraphCondAssignDefault only re-arms at top-level launch, not per child-body re-execution -- see
+diff --git a/quadrants/runtime/cuda/rigid_batch.h b/quadrants/runtime/cuda/rigid_batch.h
+new file mode 100644
+index 0000000..599cec5
+--- /dev/null
++++ b/quadrants/runtime/cuda/rigid_batch.h
+@@ -0,0 +1,28 @@
++#pragma once
++
++#include <array>
++#include <cstddef>
++
++namespace quadrants::lang::cuda {
++
++// One synchronous Python call, no callbacks and no releases of the GIL.
++// Repeated calls use the same compiled kernels and launch contexts. A new
++// batch always resolves every array from its live device allocation again.
++struct RigidBatch {
++  struct Binding {
++    const void *manager{};
++    const void *context{};
++    int launch_id{};
++  };
++  static inline thread_local RigidBatch *active = nullptr;
++  RigidBatch *previous = active;
++  std::array<Binding, 5> bindings{};
++  std::size_t slot{};
++
++  RigidBatch() { active = this; }
++  ~RigidBatch() { active = previous; }
++  RigidBatch(const RigidBatch &) = delete;
++  RigidBatch &operator=(const RigidBatch &) = delete;
++};
++
++}  // namespace quadrants::lang::cuda
+diff --git a/quadrants/python/export_lang.cpp b/quadrants/python/export_lang.cpp
+index 23dbe96..d74e583 100644
+--- a/quadrants/python/export_lang.cpp
++++ b/quadrants/python/export_lang.cpp
+@@ -36,6 +36,7 @@
+
+ #if defined(QD_WITH_CUDA)
+ #include "quadrants/rhi/cuda/cuda_context.h"
++#include "quadrants/runtime/cuda/rigid_batch.h"
+ #endif
+
+ namespace quadrants {
+@@ -534,6 +535,36 @@ void export_lang(nb::module_ &m) {
+       .def("get_graphics_device", [](Program *program) { return program->get_graphics_device(); })
+       .def("compile_kernel", &Program::compile_kernel, nb::rv_policy::reference)
+       .def("launch_kernel", &Program::launch_kernel)
++#if defined(QD_WITH_CUDA)
++      .def("_launch_rigid_repeats", [](Program *program, nb::tuple kernels, nb::list progress) {
++        // Resolve all nanobind objects before entering the batch. The tuple
++        // owns its elements and the GIL stays held throughout the launches.
++        const auto n = nb::len(kernels);
++        QD_ERROR_IF(n != 4 && n != 5, "Invalid rigid substep kernel count");
++        std::array<const CompiledKernelData *, 5> compiled{};
++        std::array<LaunchContextBuilder *, 5> contexts{};
++        for (size_t i = 0; i < n; ++i) {
++          auto pair = nb::cast<nb::tuple>(kernels[i]);
++          QD_ERROR_IF(nb::len(pair) != 2, "Invalid rigid substep kernel");
++          compiled[i] = &nb::cast<const CompiledKernelData &>(pair[0]);
++          contexts[i] = &nb::cast<LaunchContextBuilder &>(pair[1]);
++        }
++        QD_ERROR_IF(nb::len(progress) != 1, "Missing rigid replay progress counter");
++        cuda::RigidBatch batch;
++        for (int step = 0; step < 3; ++step) {
++          // The final non-prescribed post uses different template flags.
++          const auto end = (n == 4 && step == 2) ? n - 1 : n;
++          for (size_t i = 0; i < end; ++i) {
++            batch.slot = i;
++            program->launch_kernel(*compiled[i], *contexts[i]);
++            QD_ERROR_IF(!program->get_graph_cache_used_on_last_call(), "Rigid replay lost its CUDA graph");
++          }
++          // Only report a completed substep. Python dispatches the special
++          // final post outside this call and counts it only after success.
++          if (end == n) progress[0] = step + 1;
++        }
++      })
++#endif
+       .def("get_device_caps", &Program::get_device_caps)
+       .def("subgroup_size", &Program::subgroup_size)
+       .def("get_graph_cache_size", &Program::get_graph_cache_size)
