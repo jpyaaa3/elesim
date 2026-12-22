@@ -25,19 +25,11 @@ class HugCollision(ManualArmCollision):
     def __init__(self, model_dir):
         super().__init__(model_dir)
         self.mesh = HugMesh(self.geometry.arm)
-        self.certified_boxes = None
 
     def _self_clearances(self, q, gaps, span, deadline):
         arm = self.geometry.arm
         if not np.isfinite(gaps).all():
             raise ValueError("manual arm path blocked: invalid self clearance")
-        # Only reuse a proof from this plan if the entire new motor interval
-        # lies inside one certified box. Body and floor use live transforms.
-        if self.certified_boxes is not None:
-            low, high = self.certified_boxes
-            width = 0. if span is None else span
-            if np.any(np.all((q-width >= low) & (q+width <= high), axis=1)):
-                return np.full_like(gaps, np.inf)
         half = arm.uncertainty if span is None else arm.uncertainty + span
         unresolved = np.flatnonzero(gaps <= arm.pair_lipschitz @ half + 1e-9)
         if unresolved.size:
@@ -114,8 +106,7 @@ def require_frame(base):
 
 
 def require_home(measured, home):
-    # Roll is a joint angle, not the raw motor angle. The sweep still starts
-    # at the measured pose and the plan-to-execute drift check is independent.
+    # Roll uses the joint angle. Plan-to-execute drift is checked separately.
     error = np.abs(measured - home)
     if not np.isfinite(error).all() or np.any(error > [.001, np.deg2rad(4.), .015, .015]):
         raise RuntimeError("Return to measured Home before preparing Robot Hug")
@@ -139,8 +130,11 @@ class RobotHug:
         if mount is None:
             raise RuntimeError("Robot Hug requires the configured Go2 arm mount")
         self.body = mount.arm_base_world_transform((0.,)*3, (0.,)*3)
+        self.demo_abort_roll_current_ma = None
         if demo:
             from .pick.wrap_demo import GEOMETRY
+            if not simulation:
+                self.demo_abort_roll_current_ma = executor.service.wrap_grasp_config().abort_roll_current_ma
             # The historical fixture is expressed relative to the Go2 body.
             world = self.base @ np.linalg.inv(self.body)
             target = (world @ [GEOMETRY[2], GEOMETRY[3], 0., 1.])[:3]
@@ -148,8 +142,8 @@ class RobotHug:
         self.target = np.array(target, dtype=float, copy=True)
         self.guard = None
 
-    def prepare(self, start, cancelled):
-        # The manual sweep certifies the floor and Go2, not arbitrary world files.
+    def prepare(self, start, cancelled, validate_path):
+        # Both Hug modes require the stationary Go2 scene.
         if yaml.safe_load(self.world_path.read_text()) != {}:
             raise RuntimeError("Robot Hug cannot certify a custom obstacle world")
         model = HugModel(self.root)
@@ -158,11 +152,14 @@ class RobotHug:
         if self.demo:
             from .pick.wrap_demo import WrapDemo
             self.node_from_base = np.eye(3)
-            self.policy = WrapDemo(self.root.parent / "wrap-grasp", model.meta["home"], self.mapping)
+            self.policy = WrapDemo(
+                self.root.parent / "wrap-grasp", model.meta["home"], self.mapping,
+                abort_roll_current_ma=self.demo_abort_roll_current_ma,
+            )
             self.max_step = np.array(model.meta["max_step"])
             self.pending = None
             path, dt = self.policy.preview(cancelled)
-            return self._certify(start, path, dt, model, cancelled)
+            return self._certify(start, path, dt, model, cancelled, validate_path)
         origin, rotation = _forward_link_tf(self.context, [0.] * 4)["node0"]
         local = rotation.T @ (self.target - origin)
         if abs(self.target[2] - model.meta["height_m"] / 2) > .015:
@@ -196,52 +193,39 @@ class RobotHug:
                 or np.any(abs(np.diff(path, axis=0)) > np.asarray(model.meta["max_step"]) + 1e-7)
                 or abs(np.diff(path[:, 0])).sum() > TRAVEL_BUDGET_M + 1e-9):
             raise ValueError("Invalid Robot Hug path, joint step or linear travel")
-        return self._certify(start, path, dt, model, cancelled)
+        return self._certify(start, path, dt, model, cancelled, validate_path)
 
-    def _certify(self, start, path, dt, model, cancelled):
-        self.guard = HugCollision(self.model_dir)
+    def _certify(self, start, path, dt, model, cancelled, validate_path):
+        if self.demo:
+            self.guard = HugCollision(self.model_dir)
+            self.bounds = self.guard.bounds.copy()
+        else:
+            from .robot.arm.curobo import load_planning_model
+            _, self.bounds = load_planning_model(self.model_dir)
         m = self.mapping
         limits = np.array([linear_effective_q_bounds(m), (m.roll_q_min_rad, m.roll_q_max_rad),
                            (m.seg1_q_min_rad, m.seg1_q_max_rad), (m.seg2_q_min_rad, m.seg2_q_max_rad)])
-        lower = np.maximum.reduce([self.guard.bounds[:, 0], limits[:, 0], model.meta["lower"]])
-        upper = np.minimum.reduce([self.guard.bounds[:, 1], limits[:, 1], model.meta["upper"]])
+        lower = np.maximum.reduce([self.bounds[:, 0], limits[:, 0], model.meta["lower"]])
+        upper = np.minimum.reduce([self.bounds[:, 1], limits[:, 1], model.meta["upper"]])
         bounded = np.clip(path, lower, upper)
         if np.any(abs(path - bounded) > 1e-7):
             raise ValueError("Robot Hug exceeds arm limits")
-        # A joint box enclosing consecutive targets also covers every
-        # transition inside it. Split an inconclusive box down to one step.
-        deadline = time.monotonic() + 90
-        points = np.vstack((start, bounded))
-        boxes = []
-
-        def check(i, j):
-            if cancelled() or time.monotonic() > deadline:
-                raise RuntimeError("Robot Hug cancelled or planning timed out")
-            if j == i + 1:
-                self.guard.require_path(points[i], points[j], self.base, self.body)
-                return
-            block = points[i:j+1]
-            low, high = block.min(0), block.max(0)
-            if high[1] - low[1] < .2:
-                try:
-                    self.guard.require_path(low, high, self.base, self.body)
-                    boxes.append((low, high))
-                    return
-                except ValueError:
-                    pass
-            mid = (i+j)//2
-            check(i, mid)
-            check(mid, j)
-
-        if self.diameter == 100 and not self.demo:
-            for i in range(0, len(bounded), 12):
-                check(i, min(i+12, len(bounded)))
-            if boxes:
-                self.guard.certified_boxes = np.asarray(boxes).transpose(1, 0, 2)
+        if not np.isfinite(start).all() or np.any(start < lower - 1e-9) or np.any(start > upper + 1e-9):
+            raise ValueError("Robot Hug start exceeds arm limits")
+        if cancelled():
+            raise RuntimeError("Robot Hug cancelled")
+        if self.demo:
+            # Wrap computes new commands from live feedback. Its preview is
+            # not a fixed Hug path and still needs its existing sweep.
+            self.guard.require_path(start, bounded[0], self.base, self.body)
+            deadline = time.monotonic() + 90
+            for left, right in zip(bounded, bounded[1:]):
+                if cancelled() or time.monotonic() > deadline:
+                    raise RuntimeError("Robot Hug cancelled or planning timed out")
+                if not np.array_equal(left, right):
+                    self.guard.require_path(left, right, self.base, self.body)
         else:
-            for i in range(len(bounded)):
-                if i == 0 or not np.array_equal(points[i], points[i+1]):
-                    check(i, i+1)
+            validate_path(bounded, start=start, max_step=model.meta["max_step"])
         return bounded, dt
 
     def validate(self, base, *, before_start=False):
@@ -279,7 +263,8 @@ class RobotHug:
         if not self.simulation and not {"1", "2", "3", "4"}.issubset(currents):
             raise RuntimeError("Wrap demo needs all four arm currents")
         cfg = self.policy.cfg
-        if any(not np.isfinite(v) or abs(v) > cfg.abort_current_ma for v in currents.values()):
+        if any(not np.isfinite(current) or cfg.exceeds_abort_current(motor, current)
+               for motor, current in currents.items()):
             raise RuntimeError("Wrap demo current limit or invalid reading")
         return currents
 

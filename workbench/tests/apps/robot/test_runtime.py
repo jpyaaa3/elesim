@@ -341,6 +341,24 @@ def test_runtime_rejects_mock_hug_target_without_touching_hardware() -> None:
     assert arm.target is None
 
 
+def test_only_explicit_manual_goals_use_direct_write():
+    value, _ = runtime()
+    native = FakeNativeArm()
+    calls = []
+    native.manual_q = lambda q: calls.append("manual")
+    native.command_q = lambda q: calls.append("stream")
+    value.hw = native
+    value.grant_lease("pilot-a", "lease-a")
+    payload = dict(command="target", source="manual_arm", q=[-.1, 0., 0., 0.])
+    assert value.apply(command(payload)) == (False, "arm_torque_off")
+    value.torque_enabled = True
+    for seq, source in enumerate(("manual_arm", "slider", "curobo", "target"), 3):
+        request = command(dict(payload, source=source), seq=seq)
+        assert value.apply(request)[0]
+        assert not value.apply(request)[0]
+    assert calls == ["manual", "stream", "stream", "stream"]
+
+
 def test_imu_model_requires_native_arm_and_reports_exact_selection() -> None:
     value, _arm = runtime()
     value.grant_lease("pilot-a", "lease-a")
@@ -414,6 +432,17 @@ def test_measured_motor_positions_are_reported_as_canonical_q() -> None:
     assert state["q_source"] == "measured"
 
 
+def test_port_search_lists_usb_devices_without_opening_the_bus(monkeypatch):
+    from pathlib import Path
+
+    value, arm = runtime()
+    value.grant_lease("pilot-a", "lease-a")
+    monkeypatch.setattr(Path, "glob", lambda _, pattern: [Path("/dev/ttyUSB0")] if "USB" in pattern else [])
+    monkeypatch.setattr(Path, "is_char_device", lambda _: True)
+    assert value.apply(command({"command": "ports"})) == (True, "ports: /dev/ttyUSB0")
+    assert value.hw is arm and not value.safety_fault
+
+
 def test_overcurrent_trips_without_controller_or_telemetry_request() -> None:
     safety = replace(SafetyConfig(), monitor_period_s=0.0)
     value, arm = runtime(safety=safety)
@@ -425,6 +454,19 @@ def test_overcurrent_trips_without_controller_or_telemetry_request() -> None:
     assert "current limit exceeded" in value.safety_fault
     assert arm.torque_off_count == 1
     assert value.torque_enabled is False
+
+
+def test_fallback_current_monitor_respects_roll_override() -> None:
+    value, arm = runtime(safety=replace(SafetyConfig(), monitor_period_s=0.0))
+    value.hardware_config = HardwareConfig(roll_current_limit_ma=4400)
+    value.torque_enabled = True
+    arm.currents_raw[2] = 1500
+    value.tick()
+    assert value.torque_enabled and not value.safety_fault
+    arm.currents_raw[2] = 1700
+    value.tick()
+    assert "current limit exceeded" in value.safety_fault
+    assert not value.torque_enabled
 
 
 def test_repeated_hardware_read_failure_is_fail_safe_without_lease() -> None:

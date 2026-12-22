@@ -68,6 +68,7 @@ class GroupSyncRead {
   bool isAvailable(uint8_t, int, int) { return true; }
   uint32_t getData(uint8_t id, int address, int) { return registers[id][address]; }
 };
+inline std::atomic<int> arm_writes{0};
 class GroupSyncWrite {
   std::map<uint8_t, uint32_t> pending;
  public:
@@ -79,6 +80,7 @@ class GroupSyncWrite {
     return true;
   }
   int txPacket() {
+    ++arm_writes;
     for (auto item : pending) registers[item.first][116] = item.second;
     return 0;
   }

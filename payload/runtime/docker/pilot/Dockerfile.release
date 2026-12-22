@@ -13,7 +13,9 @@ ARG APP_WHEEL
 RUN python3 -m zipfile -e "/tmp/wheels/${APP_WHEEL}" /tmp/see-wheel && \
     cmake -S /tmp/see-wheel/elesim_pilot/vision/see_native -B /tmp/see-build \
       -DCMAKE_BUILD_TYPE=Release && \
-    cmake --build /tmp/see-build -j2
+    cmake --build /tmp/see-build -j2 && \
+    c++ -std=c++17 -O3 -shared -fPIC /tmp/see-wheel/elesim_pilot/robot/arm/manual_sweep.cpp \
+      -o /tmp/see-build/libelesim_manual.so
 
 FROM ros:humble-ros-base-jammy
 
@@ -62,8 +64,9 @@ RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked python3 -m pip ins
     rm -rf /tmp/wheels
 
 # No compiler, ROS 1, or PCL visualization dependencies in the final role image.
+COPY --from=see_builder /tmp/see-build/libelesim_manual.so /opt/elesim/native/libelesim_manual.so
 COPY --from=see_builder /tmp/see-build/libelesim_see.so /opt/elesim/native/libelesim_see.so
-RUN python3 -c 'import ctypes; ctypes.CDLL("/opt/elesim/native/libelesim_see.so")'
+RUN python3 -c 'import ctypes; ctypes.CDLL("/opt/elesim/native/libelesim_see.so"); ctypes.CDLL("/opt/elesim/native/libelesim_manual.so").manual_sweep_v2'
 
 COPY config/ /opt/elesim/config/
 COPY data/ /opt/elesim/data/

@@ -83,7 +83,6 @@ class ControlPanel:
         self._go2_teleop_vy_mps = float(go2_teleop_vy_mps)
         self._go2_teleop_wz_radps = float(go2_teleop_wz_radps)
         hw_cfg = hardware_cfg or HardwareConfig()
-        self._current_yellow_ma = abs(int(hw_cfg.current_yellow_ma))
         self._current_limit_ma = abs(int(hw_cfg.current_limit_ma))
         self._stop = False
         self._hw_header_init_open = False

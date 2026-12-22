@@ -48,7 +48,8 @@ class StaleArmMeasurement(RuntimeError):
     """The selected endpoint is connected but its sample needs refreshing."""
 
 
-def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_digest=None, see_channel=None) -> None:
+def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_digest=None, see_channel=None,
+                           body_from_plate=None) -> None:
     """Keep the CUDA context in an isolated, restartable process.
 
     cuRobo/Torch calls can block inside native CUDA code, where Python thread
@@ -67,13 +68,14 @@ def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_
         if not isinstance(world, dict):
             raise ValueError("cuRobo world must be a mapping; {} explicitly means empty")
         from elesim_pilot.robot.arm.curobo import CuRoboPlanner
-        return CuRoboPlanner(model_dir, world=world), not bool(world)
+        return CuRoboPlanner(model_dir, world=world, body_from_plate=body_from_plate), not bool(world)
 
+    from elesim_pilot.curobo_warmup import restore
+    restore(Path(model_dir), Path(world_path))
     if startup_digest is not None:
         try:
             planner, empty_world = load()
-            planner.motion.warmup(warmup_joint_index=planner.motion.kinematics.joint_names.index(planner.joint_names[1]),
-                                  warmup_joint_delta=.01)
+            planner.warmup()
             planner_digest = startup_digest
             print("[pilot] cuRobo planner ready", flush=True)
         except Exception as exc:
@@ -104,6 +106,8 @@ def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_
                 planner, empty_world = load()
                 planner_digest = digest
 
+            if body_from_plate is not None:
+                planner.set_base(request["base"])
             if request.get("type") == "home":
                 path = planner.plan_joint(request["start"], request["goal"])
                 connection.send(dict(type="home", positions=path.positions))
@@ -112,6 +116,15 @@ def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_
             expected_bounds = np.asarray(request["expected_bounds"], dtype=float)
             if not np.allclose(planner.bounds, expected_bounds, atol=1e-9, rtol=0):
                 raise RuntimeError("planning model differs from configured joint bounds")
+
+            if request.get("type") == "validate_hug":
+                if body_from_plate is None or not empty_world:
+                    raise RuntimeError("Robot Hug requires the mounted empty file world")
+                send_stage("Checking Robot Hug with cuRobo")
+                planner.validate_hug_path(request["positions"], start=request["start"],
+                                          max_step=request["max_step"])
+                connection.send({"type": "validate_hug", "ok": True})
+                continue
 
             start = np.asarray(request["start"], dtype=float)
             target = np.asarray(request["target"], dtype=float)
@@ -337,7 +350,10 @@ class ArmTrajectory:
 
         def worker():
             try:
-                result = hug.prepare(start, lambda: generation != self._generation)
+                result = hug.prepare(
+                    start, lambda: generation != self._generation,
+                    lambda path, *, start, max_step: self._check_hug_path(
+                        hug, path, digest, generation, start=start, max_step=max_step))
             except Exception as exc:
                 result = str(exc) or type(exc).__name__
             with self._lock:
@@ -347,6 +363,44 @@ class ArmTrajectory:
         self._worker = threading.Thread(target=worker, name="robot-hug-plan", daemon=True)
         self._worker.start()
         return {"phase": "planning", "diameter_mm": diameter}
+
+    def _check_hug_path(self, hug, path, digest, generation, *, start, max_step):
+        """Run on the preparation thread. Never leave an unread reply after cancel."""
+        if self.planner_factory is not None:
+            planner = self.planner_factory(self.model_dir, world={}, body_from_plate=hug.body)
+            planner.set_base(hug.base)
+            if not np.allclose(planner.bounds, hug.bounds, atol=1e-9, rtol=0):
+                raise RuntimeError("Robot Hug model bounds mismatch")
+            planner.validate_hug_path(path.copy(), start=start, max_step=max_step)
+            return
+
+        process, channel = self._ensure_curobo_process()
+        pending = True
+        try:
+            channel.send(dict(type="validate_hug", digest=digest, base=hug.base,
+                              expected_bounds=hug.bounds, positions=path, start=start, max_step=max_step))
+            deadline = time.monotonic() + 90.
+            while generation == self._generation:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("Robot Hug cuRobo validation timed out")
+                if channel.poll(.1):
+                    reply = channel.recv()
+                    if reply.get("type") == "stage":
+                        self._progress(str(reply["stage"]), generation)
+                        continue
+                    if reply.get("type") == "result" and reply.get("ok") is False:
+                        pending = False
+                        raise RuntimeError(reply.get("error") or "cuRobo rejected Robot Hug")
+                    if reply.get("type") != "validate_hug" or reply.get("ok") is not True:
+                        raise RuntimeError("invalid cuRobo Hug response")
+                    pending = False
+                    return
+                if not process.is_alive():
+                    raise RuntimeError("cuRobo Hug worker exited")
+            raise RuntimeError("Robot Hug cancelled")
+        finally:
+            if pending:
+                self._terminate_curobo_process(expected=process)
 
     def prepare_hug_trajectory(self, positions, dt, target, validator, *, diameter_mm=None):
         """Admit a reconstructed-target path to the existing measured executor."""
@@ -466,6 +520,9 @@ class ArmTrajectory:
                     goal_q=None if plan is None else plan[0][-1].tolist(),
                     world="Robot Hug: self, floor and Go2 body. Clear the workspace." if self._plan_kind == 'robot-hug' else
                     "Sim C-hug. Grasp outcome is unverified." if self._plan_kind == 'reconstructed-hug' else "unconfigured" if self.world_path is None else (
+                        "Go2 body + floor + 20 mm target + self collision"
+                        + ("" if getattr(self, "_empty_world", False) else " + static file")
+                        if getattr(self.service, "_go2_arm_mount", None) is not None else
                         "20 mm target + self collision; no other world obstacles"
                         if getattr(self, "_empty_world", False)
                         else "static file + 20 mm target; no live Genesis sync"))
@@ -568,6 +625,10 @@ class ArmTrajectory:
             self.model_dir/"metadata.json", self.model_dir/"arm.urdf",
             self.model_dir/"robot.yml", self.world_path))
 
+    def _body_from_plate(self):
+        mount = getattr(self.service, "_go2_arm_mount", None)
+        return None if mount is None else mount.arm_base_world_transform((0.,)*3, (0.,)*3)
+
     def _context(self, host):
         return self.service._ik_context_for_host(host)
 
@@ -618,6 +679,7 @@ class ArmTrajectory:
         host = self._feedback()
         route, digest = self.route(), self._digest()
         context = self._context(host)
+        body_from_plate = self._body_from_plate()
         base = base_world_transform_from_context(context)
         target = np.array([self.state.target_x, self.state.target_y, self.state.target_z], dtype=float)
         if saved is not None:
@@ -672,9 +734,11 @@ class ArmTrajectory:
                         raise ValueError("cuRobo world must be a mapping; {} explicitly means empty")
                     self._empty_world = not bool(world)
                     factory = self.planner_factory or CuRoboPlanner
-                    self._planner = factory(self.model_dir, world=world)
+                    self._planner = factory(self.model_dir, world=world, body_from_plate=body_from_plate)
                     self._planner_digest = digest
                 planner = self._planner
+                if body_from_plate is not None:
+                    planner.set_base(base)
                 expected_linear = linear_effective_q_bounds(self.connection.mapping)
                 limit = context["limit"]
                 expected_bounds = [expected_linear, (limit.roll_min_rad(), limit.roll_max_rad()),
@@ -817,7 +881,10 @@ class ArmTrajectory:
             raise RuntimeError("resident cuRobo Home worker unavailable")
         pending = False
         try:
-            channel.send(dict(type="home", digest=self._digest(),
+            base = None
+            if self._body_from_plate() is not None:
+                base = base_world_transform_from_context(self._context(self._measured_state())).tolist()
+            channel.send(dict(type="home", digest=self._digest(), base=base,
                               start=start.tolist(), goal=goal.tolist()))
             pending = True
             while process.is_alive():
@@ -902,7 +969,8 @@ class ArmTrajectory:
             see_parent, see_child = multiprocessing.get_context("spawn").Pipe(duplex=True)
             process = multiprocessing.get_context("spawn").Process(
                 target=_curobo_worker_process,
-                args=(child, str(self.model_dir), str(self.world_path), startup_digest, see_child),
+                args=(child, str(self.model_dir), str(self.world_path), startup_digest, see_child,
+                      self._body_from_plate()),
                 name="elesim-curobo-cuda",
                 daemon=True,
             )
@@ -1257,13 +1325,16 @@ class ArmTrajectory:
                         self._phase, self._settling_at = "settling", now
             if self._manual_hug_plan:
                 hug = self._robot_hug
-                start = measured_planning_start(measured, hug.guard.bounds)
-                hug.guard.require_path(start, q, base, hug.body, previous=self._last)
+                # Keep the measured joint-limit breaker for both modes. Only
+                # feedback-driven Wrap synthesizes targets outside its preview.
+                start = measured_planning_start(measured, hug.bounds)
+                if demo:
+                    hug.guard.require_path(start, q, base, hug.body, previous=self._last)
                 self._measured_state()
                 if self._cancel_requested.is_set():
                     raise RuntimeError("Robot Hug cancelled")
                 if self.clock() - self._next_at > _TRAJECTORY_MAX_TICK_STALL_S:
-                    raise RuntimeError("Robot Hug collision check overran the control deadline")
+                    raise RuntimeError("Robot Hug missed the control deadline")
             self.connection.send_trajectory_q(q.tolist(), self._route)
             self._last = q.copy()
             self.state.set_q(*map(float, q))

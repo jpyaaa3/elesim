@@ -43,6 +43,8 @@ class HugMesh:
             self.vertices[name] = vertices[hull.vertices]
             self.axes[name] = np.unique(hull.equations[:, :3].round(9), axis=0)
             self.radius[name] = np.linalg.norm(vertices, axis=1).max()
+        self.axis_skew = [np.cross(j["axis"] * j["multiplier"], np.eye(3)).T
+                          for j in arm.joints]
         self.chains = []
         for a, b in arm.pairs:
             common = set(arm.ancestry[a]) & set(arm.ancestry[b])
@@ -74,7 +76,7 @@ class HugMesh:
             elif j["kind"] == "revolute":
                 r = Rotation.from_rotvec(value).as_matrix()
                 rot, dr = rot @ r, dr @ r
-                dr[i] += rot @ np.cross(axis, np.eye(3)).T
+                dr[i] += rot @ self.axis_skew[k]
                 angular += np.linalg.norm(axis)*width[i]
             else:
                 raise ValueError("Unsupported Hug joint")

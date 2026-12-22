@@ -34,5 +34,6 @@ where = ["."]
 include = ["elesim_pilot*"]
 
 [tool.setuptools.package-data]
+"elesim_pilot.robot.arm" = ["manual_sweep.cpp"]
 "elesim_pilot.reconstruction" = ["robot_d100.json"]
 elesim_pilot = ["vision/see_native/*.txt", "vision/see_native/*.json", "vision/see_native/*.md", "vision/see_native/*.cpp", "vision/see_native/upstream/LICENSE", "vision/see_native/upstream/**/*.h", "vision/see_native/upstream/**/*.cpp"]

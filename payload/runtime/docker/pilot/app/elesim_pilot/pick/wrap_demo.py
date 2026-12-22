@@ -13,7 +13,7 @@ DT = .01
 
 
 class WrapDemo:
-    def __init__(self, directory, home, mapping):
+    def __init__(self, directory, home, mapping, *, abort_roll_current_ma=None):
         policy, manifest = directory / "policy.pt", directory / "interface.json"
         for path, digest in (
             (policy, "9712131dbe7fa474af7dd36c2fd01dc1830b0b14ce5dac91dfbf70d5bf109683"),
@@ -21,7 +21,7 @@ class WrapDemo:
         ):
             if sha256(path.read_bytes()).hexdigest() != digest:
                 raise ValueError("Oct 27 Wrap policy digest mismatch")
-        self.cfg = WrapGraspConfig(object_geometry=GEOMETRY)
+        self.cfg = WrapGraspConfig(object_geometry=GEOMETRY, abort_roll_current_ma=abort_roll_current_ma)
         self.policy = DeployedPolicy(policy, manifest, mapping=mapping, demo_home=home)
         self.reset()
 
@@ -35,7 +35,7 @@ class WrapDemo:
 
     def advance(self, measured, currents):
         cfg = self.cfg
-        if any(abs(float(v)) > cfg.abort_current_ma for v in currents.values()):
+        if any(cfg.exceeds_abort_current(motor, float(current)) for motor, current in currents.items()):
             raise RuntimeError("Wrap demo current limit")
         loaded = any(abs(float(currents.get(k, 0))) >= cfg.grasp_current_ma
                      for k in cfg.grasp_current_motor_ids)

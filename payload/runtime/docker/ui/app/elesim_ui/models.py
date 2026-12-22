@@ -7,7 +7,7 @@ from typing import Any
 
 @dataclass(frozen=True)
 class HardwareConfig:
-    current_yellow_ma: int = 1800
+    current_yellow_ma: int = 0  # Accepted for existing installations only.
     current_limit_ma: int = 2500
 
 

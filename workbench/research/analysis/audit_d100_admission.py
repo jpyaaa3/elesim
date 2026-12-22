@@ -59,7 +59,7 @@ def placements(folder, paths):
 
 def sweep_paths():
     """Fixed level Go2, ZED Mini, exact Home. Stop at the first failed transition."""
-    from elesim_pilot.robot_hug import RobotHug
+    from elesim_pilot.robot_hug import HugCollision, RobotHug
     from elesim_protocol import SimMappingConfig
 
     root = DATA / "policies/hug-d100"
@@ -76,10 +76,19 @@ def sweep_paths():
                               service=SimpleNamespace(_go2_arm_mount=mount))
     hug = RobotHug(fixture, root, None, [.4, .1, .55], 100)
     model.validate_robot(hug.model_dir / "arm.urdf")
+    # This historical comparison intentionally sweeps the uncorrected references
+    # on CPU. Production uses the calibrated commands and mounted CUDA validator.
+    def sweep(path, *, start, max_step):
+        guard = HugCollision(hug.model_dir)
+        guard.require_path(start, path[0], base, body)
+        for left, right in zip(path, path[1:]):
+            if not np.array_equal(left, right):
+                guard.require_path(left, right, base, body)
+
     for row in model.capture.rows:
         try:
             hug._certify(np.array(model.meta["home"]), model.commands(row),
-                         model.meta["dt_s"], model, lambda: False)
+                         model.meta["dt_s"], model, lambda: False, sweep)
             reason = "pass"
         except (ValueError, RuntimeError) as exc:
             reason = str(exc)

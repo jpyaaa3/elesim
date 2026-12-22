@@ -20,6 +20,12 @@ RUN if [ "$ROLE" = pilot ]; then \
       cp /tmp/see-build/libelesim_see.so /opt/elesim/native/; \
     fi
 
+RUN --mount=type=bind,source=app,target=/tmp/role-app \
+    if [ "$ROLE" = pilot ]; then \
+      c++ -std=c++17 -O3 -shared -fPIC /tmp/role-app/elesim_pilot/robot/arm/manual_sweep.cpp \
+        -o /opt/elesim/native/libelesim_manual.so; \
+    fi
+
 FROM ${BASE_IMAGE}
 
 ARG ROLE
@@ -221,7 +227,7 @@ RUN if [ "$ROLE" = sim ]; then \
 
 COPY --from=see_builder /opt/elesim/native/ /opt/elesim/native/
 RUN if [ "$ROLE" = pilot ]; then \
-      python -c 'import ctypes; ctypes.CDLL("/opt/elesim/native/libelesim_see.so")'; \
+      python -c 'import ctypes; ctypes.CDLL("/opt/elesim/native/libelesim_see.so"); ctypes.CDLL("/opt/elesim/native/libelesim_manual.so").manual_sweep_v2'; \
     fi
 
 COPY entrypoint /usr/local/bin/elesim-entrypoint

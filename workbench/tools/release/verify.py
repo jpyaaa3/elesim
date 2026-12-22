@@ -95,6 +95,7 @@ SETUP_PYTHON_MODULES = frozenset(
         "build_cache",
         "source_retention",
         "sim_quadrants_install",
+        "pilot_curobo_install",
         "build_progress",
         "capabilities",
         "cli",

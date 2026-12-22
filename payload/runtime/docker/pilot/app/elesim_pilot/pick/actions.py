@@ -724,6 +724,8 @@ class _PilotContextActions(_ControlServiceCore):
         base_world_T = self._current_arm_base_world_T(host_state)
         if base_world_T is None:
             return ctx
+        if "curobo_paths" in ctx:
+            ctx["body_from_plate"] = self._go2_arm_mount.arm_base_world_transform((0.,)*3, (0.,)*3)
         return ik_kin.with_base_world_transform(ctx, base_world_T)
 
     def _ik_context_for_host(
@@ -2142,9 +2144,13 @@ class ControlService(_MotionFeedbackActions):
         preset = self._control_goal(u_linear=240., u_roll=180., u_s1=10., u_s2=10.)
         return replace(preset, roll_rad=0.0)
 
+    def extend_control_goal(self) -> SimQ:
+        return self._control_goal(u_linear=20., u_roll=180., u_s1=180., u_s2=180.)
+
     def extend_arm_controls(self) -> None:
+        goal = self.extend_control_goal()
         self.state.clear_ik_status()
-        self.apply_control_u(u_linear=20.0, u_roll=180.0, u_s1=180.0, u_s2=180.0, apply_offset=True)
+        self.state.set_q(goal.linear_m, goal.roll_rad, goal.theta1_rad, goal.theta2_rad)
         self.send_current_target(source="slider")
 
     def send_current_target(

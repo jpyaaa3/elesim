@@ -84,7 +84,14 @@ WSL에서 Sim은 ROS 대기 집합을 비차단으로 조회한다. 대기할 �
 QoS는 그대로다. 일반 제어와 시그널링은 reliable·volatile·keep-last 64,
 연속 motion 명령은 best-effort·volatile·keep-last 1을 사용한다. 일회성 요청인
 `torque_on`, `torque_off`, `ports`는 `estop`과 함께 기존 reliable 제어 경로를
-사용한다. v6의 봉투와 토픽 정의는 유지한다. 수신자는 경로와 무관하게
+사용한다. Robot 대상의 단독 slider q, Home q와 target·target_dir 조합,
+단독 target 출처의 claw_closed도 같은 제어 경로를 쓴다.
+물리 팔 슬라이더·Home·Extend Arm은 v6의 기존 source 문자열에
+`manual_arm`을 사용한다. 이 값은 Robot 대상의 단독 `command=target`,
+`source`, `q` 조합에만 허용하며 reliable 제어 경로로 보낸다.
+기존 자동화도 사용하는 `slider`는 직접 쓰기를 요청하지 않는다.
+새 필드나 권한이 없어 wire major 6을 유지한다. Sim 목표와 연속
+궤적, 이동 속도는 기존 motion 경로를 유지한다. v6의 봉투와 토픽 정의는 유지한다. 수신자는 경로와 무관하게
 `estop` 이외의 명령에 기존 lease, boot, 순서 검사를 적용한다.
 
 ### 영상 경로
@@ -211,7 +218,7 @@ checking remains active for both claws and every other modeled arm link.
 | `lease_granted` | Robot/Sim → relevant peers | authority 관찰 | reliable control | Pilot identity |
 | `lease_revoked` | Robot/Sim → relevant peers | authority 종료 | reliable control | reason |
 | `presentation_target` | Pilot → capable Sim | read-only selected Robot route; no motion authority | reliable control | exactly `robot_id`, `robot_boot_id` |
-| `motion_command` | Pilot → Robot/Sim | lease-bound motion | best-effort, depth 1 | validated `MotionCommandRequest` |
+| `motion_command` | Pilot → Robot/Sim | lease-bound motion | best-effort depth 1 또는 위의 reliable control | validated `MotionCommandRequest` |
 | `telemetry` | Robot/Sim → Pilot/UI; Robot → opt-in Sim | bounded snapshot, no motion authority | reliable control | additive bounded state map |
 | `ack` | all → all | legacy-compatible ack | reliable control | `reply_to`, `ok`, optional reason |
 | `error` | all → request source | bounded failure | reliable control | `reply_to`, reason |
@@ -225,7 +232,7 @@ checking remains active for both claws and every other modeled arm link.
 Robot 미러 중 Sim motion을 거부한다. 계약 registry, payload 검사와 four-process
 smoke의 `sim:presentation-route`가 같은 surface를 다룬다.
 
-`motion_command`는 latest command 성격의 depth-1 best effort다. Estop과 local
+연속 `motion_command`는 latest command 성격의 depth-1 best effort다. Estop과 local
 deadman은 이 carrier나 DDS discovery callback에 의존하지 않는다.
 
 Sim telemetry의 선택적 `go2_controller_fault`는 최대 512자 문자열이다. GO2
@@ -302,7 +309,7 @@ instead of sending logical 0/180 into a physical 230..340 clamp. The additive
 telemetry `claw_closed` reports the nearest calibrated endpoint from measured
 motor 5 position. Pilot/UI keep this feedback separate from requested state;
 Sim mirrors it. Protocol major 6 and existing command/envelope fields remain
-unchanged. Physical speed limits and native controller ABI 5 are host-local
+unchanged. Physical speed limits and native controller ABI 6 are host-local
 implementation/configuration changes, not new DDS authority.
 
 Sim also publishes the existing `torque_enabled` and `claw_closed` fields from

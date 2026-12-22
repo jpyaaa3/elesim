@@ -121,12 +121,17 @@ def test_prepare_applies_per_instance_compute_policy_to_pilot_and_sim(tmp_path: 
     ))
     state = _state(tmp_path)
     release = _release(state, tmp_path)
+    seed = tmp_path / "pilot-seed"
+    monkeypatch.setattr("elesim_setup.instance_preparation.pilot_seed", lambda *args: seed)
+    mount = f"{seed}:/opt/elesim/pilot-curobo:ro"
     instance = replace(
         _instance("alpha", release),
         compute=ComputeSettings(gpu_mode="specific", gpu_device="GPU-abc123"),
     )
     services = prepare_instance_services(state, INSTALL, instance, release)
     by_role = {service["labels"]["io.elesim.role"]: service for service in services.values()}
+    assert mount in by_role["pilot"]["volumes"]
+    assert mount not in by_role["sim"]["volumes"]
     for role in ("pilot", "sim"):
         service = by_role[role]
         assert service["deploy"]["resources"]["reservations"]["devices"][0]["device_ids"] == ("GPU-abc123",)
@@ -144,6 +149,7 @@ def test_prepare_applies_per_instance_compute_policy_to_pilot_and_sim(tmp_path: 
         for service in cpu_services.values()
     }
     assert cpu_roles["pilot"]["environment"]["CUDA_VISIBLE_DEVICES"] == ""
+    assert mount not in cpu_roles["pilot"]["volumes"]
     assert cpu_roles["sim"]["environment"]["CUDA_VISIBLE_DEVICES"] == ""
 
 

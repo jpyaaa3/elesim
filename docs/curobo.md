@@ -8,10 +8,13 @@ does not import cuRobo, torch or CUDA through this adapter.
 
 Pilot starts its isolated CUDA worker during startup when cuRobo is installed,
 a world file is configured and CUDA is enabled. The child loads the model and
-runs MotionGen warmup while Pilot continues DDS startup. The worker logs
-`[pilot] cuRobo planner ready` when warmup finishes. Planning requests reuse
-the instance for the same model/world digest. Startup warmup issues no robot
-commands. Position IK has a separate initialization on first use.
+warms one joint-space plan and the 1 mm position IK solver while Pilot continues
+DDS startup. The worker logs `[pilot] cuRobo planner ready` after both CUDA
+synchronizations. Readiness describes solver initialization. Each request still
+needs a valid solution and a checked path. Planning requests reuse the instance
+for the same model/world digest. Startup warmup issues no robot commands.
+GPU releases can supply an installation-scoped kernel cache as described in
+[deployment.md](deployment.md). Each worker creates its own CUDA graphs.
 
 ## Environment
 
@@ -66,7 +69,7 @@ installation or its DDS/security setup.
 - Collision spheres generated from the collision meshes and origins in the
   existing Genesis arm URDF. Body meshes use filled 30 mm voxels enclosed by
   spheres; the two claws use 15 mm voxels to preserve their open gap. The model
-  has 1005 spheres. This is a conservative approximation and can reject narrow
+  has 863 spheres in the shipped zed-mini bundle. This is a conservative approximation and can reject narrow
   clearances.
   Self collision ignores directly connected links, their rigid subassemblies,
   and pairs whose original mesh geometry is analytically separated over the
@@ -113,6 +116,19 @@ The probe performs real GPU FK/Pilot FK comparisons, collision checks, a
 nonzero joint trajectory, position IK and rejection of an enclosing obstacle.
 It does not connect to DDS, enable torque or send movement commands.
 
+Measure the time from spawning a worker to receiving the first validated
+trajectory and two repeat requests with the default zed-mini model and empty
+world. Use a fresh HOME per cold run and the same HOME for its retained run.
+To test a prepared installation, pass `--seed` pointing to the verified
+directory containing `identity` and `cache/`. Check the worker log for
+`cuRobo kernel cache selected` to confirm that the environment matched.
+
+```bash
+python workbench/tests/system/smoke_curobo_startup.py \
+  --model payload/data/models/planning/zed-mini \
+  --world payload/config/pilot/world.yaml
+```
+
 The installed `elesim-plan` command (or
 `python -m elesim_pilot.robot.arm.curobo`) accepts an explicit world YAML:
 
@@ -132,11 +148,61 @@ The offline result uses schema v2: target plans report `object_center_xyz` and
 standoff endpoint is no longer produced.
 
 `world.yaml` uses cuRobo's world schema, with obstacle poses in the arm **plate
-frame** and quaternions in wxyz order. `{}` explicitly requests an empty external
-world; self collision is still checked. Genesis's live scene is not automatically
-transferred to cuRobo. Moving objects, GO2 body geometry and contact-permission
-changes must be supplied explicitly; an empty world must not be described as
-environment-aware planning. Absolute world mesh paths are recommended.
+frame** and quaternions in wxyz order. An empty mapping `{}` supplies no
+additional file obstacles. Pilot adds the following geometry for a Go2-mounted
+arm, including when this file contains only `{}`.
+
+- Three fixed cuboids enclose the trunk and the upper and lower head. Pilot
+  transforms them from body coordinates using the configured rigid mount.
+  With the mounted profile, every moving link checks these boxes.
+- The zed-mini `mounted_collision` profile in `metadata.json` moves the fixed
+  plate into a separate pair of cuboids. One encloses the low rail bed and
+  one covers the raised rear section. Only the sliding housing skips the
+  plate query. Fixed plate clearance against the floor and target is checked
+  analytically. For additional file obstacles the original plate sphere
+  cover is checked once at initialization outside the optimizer.
+- The current moving model uses 866 spheres. A 2 × 4 × 3 grid of 24
+  spheres encloses the complete node0 mesh bounding box. The housing uses 200 for the lower
+  block, 16 for the rails and 198 for the semicylindrical roof. Each open
+  claw uses 70 for the blade and 28 for the root. The builder emits this
+  override only for matching collision meshes and transforms. Arm-only
+  planners and CPU guards continue to read the base model. Older bundles
+  without this profile retain their original plate spheres and body mask.
+- The upper face of a 4 × 4 × 2 m cuboid represents the level floor at world
+  Z = 0. Each planning or replay request projects the current plate origin
+  onto the floor and transforms the cuboid into the plate frame. Tilt and
+  height come from the same base pose used for the plan. The existing
+  stationary-base checks still apply during execution.
+
+MotionGen, position IK and the sampled path validator share the mounted
+checker. Target insertion and removal preserve the floor and the fixed body.
+The optional local IK backend also refreshes the floor in a mounted context.
+The names `elesim_go2_trunk`, `elesim_go2_head_upper`, `elesim_go2_head_lower`
+and `elesim_go2_floor` are reserved. Standalone CLI probes and arm-only
+configurations use the file world directly. Other Genesis objects, Go2 legs,
+cables and uneven terrain require separate modelling. Use absolute world
+mesh paths.
+
+## Fixed Robot Hug validation
+
+The worker's `validate_hug` request checks the measured entry and the original
+2,001 positions in chunks of up to 256. For entry, the worker samples the
+Cartesian product of per-axis positions from the planning measurement to
+the first command. Spacing is bounded by the policy's `max_step` on each
+axis, with at least one interior sample per moving axis. The first command
+is already in the timed path. The extra samples are never dispatched.
+The combined query must fit the 20,000-position validation limit. Each of eight batch rows encloses 2.5 mm of the parallel
+claw stroke by moving the sphere centres to the interval midpoint and adding
+1.25 mm to the radii. These are private FK copies. IK and ordinary planning
+keep the open-claw geometry. The intended cylinder contact remains governed
+by the capture policy. No XYZ target sphere is inserted.
+
+The mounted profile and an empty obstacle file are required. Worker failure,
+a nonzero constraint score or timeout rejects preparation. Fixed Hug does not
+construct the legacy CPU sweep checker. The executor monitors measured joint bounds, tracking error, base
+drift, capture validity, telemetry, control authority and deadlines. It does
+not evaluate collisions along the actual motion between samples. Adaptive
+Wrap still checks each feedback-generated target. Sim timed playback is unchanged.
 
 ## UI XYZ planning and execution
 
@@ -222,9 +288,8 @@ swept clearance.
 There is no catch-up jump or unchecked interpolation fallback.
 
 Other operator changes and background motion are blocked during planning and
-execution. Model/world edits require a fresh plan. An empty world is labelled
-`20 mm target + self collision; no other world obstacles` in the UI; surrounding objects, GO2 and cables are
-not automatically covered.
+execution. Model/world edits require a fresh plan. The UI reports the mounted
+body and floor separately from optional file obstacles.
 
 The Home button checks the direct sweep from measured joints to Home (physical
 roll zero). If that sweep is blocked and both endpoints are clear, Pilot asks

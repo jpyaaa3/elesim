@@ -213,6 +213,10 @@ def build_curobo_model(*, assembly: Path, arm_model: Path, output: Path,
                     separated_pairs=separated,
                     sphere_count=sum(map(len, spheres.values())),
                     grasp_offset_local=grasp_offset)
+    from .mounted_collision import mounted_collision
+    profile = mounted_collision(assembly)
+    if profile is not None:
+        metadata["mounted_collision"] = profile
     metadata["artifacts"] = {name: hashlib.sha256((output / name).read_bytes()).hexdigest()
                              for name in ("arm.urdf", "robot.yml")}
     (output / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")

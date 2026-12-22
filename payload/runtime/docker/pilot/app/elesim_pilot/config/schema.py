@@ -92,7 +92,7 @@ class HardwareConfig:
     baudrate: int = 57600
     linear_u_max_deg: float = proto.LINEAR_U_MAX_DEG
     linear_u_limit_deg: float = proto.LINEAR_U_MAX_DEG
-    current_yellow_ma: int = 1800
+    current_yellow_ma: int = 0  # Accepted for existing installations only.
     current_limit_ma: int = 2500
     host_hw_read_hz: float = 20.0
     host_hw_cmd_hz: float = 30.0

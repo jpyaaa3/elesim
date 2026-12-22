@@ -25,6 +25,7 @@ class HardwareConfig:
     linear_u_max_deg: float = LINEAR_U_MAX_DEG
     linear_u_limit_deg: float = LINEAR_U_MAX_DEG
     current_limit_ma: int = 2500
+    roll_current_limit_ma: int | None = None
     claw_contact_load_permille: int = 250
     claw_contact_stall_s: float = 0.05
     claw_stall_position_ticks: int = 3
@@ -32,15 +33,15 @@ class HardwareConfig:
     profile_acc_linear: int = 10
     profile_vel_roll: int = ArmSpeedProfile.profile_vel_roll
     profile_acc_roll: int = 10
-    profile_vel_seg1: int = ArmSpeedProfile.profile_vel_seg1
+    profile_vel_seg1: int = 122
     profile_acc_seg1: int = 6
-    profile_vel_seg2: int = ArmSpeedProfile.profile_vel_seg2
+    profile_vel_seg2: int = 218
     profile_acc_seg2: int = 6
     profile_vel_claw: int = 20
     profile_acc_claw: int = 5
     max_linear_m_s: float = ArmSpeedProfile.max_linear_m_s
     max_roll_rad_s: float = ArmSpeedProfile.max_roll_rad_s
-    max_bend_rad_s: float = ArmSpeedProfile.max_bend_rad_s
+    max_bend_rad_s: float = 1.046
     claw_open_deg: float = 340.0
     claw_closed_deg: float = 230.0
     claw_enabled: bool = True
@@ -48,6 +49,9 @@ class HardwareConfig:
     def __post_init__(self) -> None:
         if type(self.claw_enabled) is not bool:
             raise ValueError("arm.claw_enabled must be a boolean")
+        roll_limit = self.roll_current_limit_ma
+        if roll_limit is not None and (type(roll_limit) is not int or not 0 < roll_limit <= 2**31 - 1):
+            raise ValueError("arm.roll_current_limit_ma must be a positive 32-bit integer")
 
 
 @dataclass(frozen=True)

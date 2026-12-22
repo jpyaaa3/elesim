@@ -19,13 +19,14 @@ def release_install(tmp_path: Path, monkeypatch) -> Path:
     (prefix / "maintenance").mkdir(parents=True)
     maintenance = prefix / "maintenance/elesim_setup"
     maintenance.mkdir()
-    from elesim_setup import instance_identity, operation_lock, readable_names, releases, sim_quadrants_install
+    from elesim_setup import instance_identity, operation_lock, readable_names, releases, sim_quadrants_install, pilot_curobo_install
 
-    for module in (instance_identity, operation_lock, readable_names, releases, sim_quadrants_install):
+    for module in (instance_identity, operation_lock, readable_names, releases, sim_quadrants_install, pilot_curobo_install):
         shutil.copyfile(module.__file__, maintenance / Path(module.__file__).name)
-    config = prefix / "snapshot/config/sim"
-    config.mkdir(parents=True)
-    (config / "config.yaml").write_text("{}")
+    for role in ("sim", "pilot"):
+        config = prefix / "snapshot/config" / role
+        config.mkdir(parents=True)
+        (config / "config.yaml").write_text("{}")
     (prefix / "snapshot/data").mkdir()
     fake_bin = tmp_path / "fake-bin"
     fake_bin.mkdir()
@@ -59,6 +60,16 @@ elif args[0] == 'run':
     if '-c' in args and 'numba_identity' in args[-1]:
         assert '--read-only' in args and '--volume' not in args
         print('d' * 64)
+    elif 'elesim_pilot.curobo_warmup' in args:
+        assert '--read-only' in args and args[args.index('--gpus') + 1] == 'device=2'
+        assert not any('CUDA_VISIBLE_DEVICES' in arg for arg in args)
+        if '--identity' in args:
+            print('e' * 64)
+        else:
+            seed = next(Path(arg.removesuffix(':/seed:rw')) for arg in args if arg.endswith(':/seed:rw'))
+            (seed / 'identity').write_text('e' * 64)
+            (seed / 'cache').mkdir()
+            (seed / 'cache/kernel').write_bytes(b'compiled')
     elif 'elesim_sim.warmup_identity' in args:
         assert '--read-only' in args and '--volume' not in args
         print('c' * 64)
@@ -85,7 +96,7 @@ elif args[0] == 'run':
             (stage / tree).mkdir(parents=True)
             (stage / tree / 'artifact').write_bytes(b'compiled')
 elif args[0] == 'compose' and '--format' in args:
-    print(json.dumps({"services": {"sim": {"deploy": {"resources": {"reservations": {
+    print(json.dumps({"services": {args[-1]: {"deploy": {"resources": {"reservations": {
         "devices": [{"device_ids": ["2"]}]
     }}}}}}))
 elif args[0] == 'compose' and 'config' in args:
@@ -135,6 +146,9 @@ def test_release_evidence_shell_passes_unescaped_template_and_valid_json(
         assert record["image_id"] == "sha256:" + "b" * 64
     assert not list((prefix / "maintenance").glob(".release-evidence.*"))
     assert (prefix / "cache/sim-floor-numba" / ("b" * 64)).is_dir()
+    from elesim_setup.pilot_curobo_install import installed_seed
+    pilot = installed_seed(prefix, "sha256:" + "b" * 64, releases.runtime_data_digest(prefix / "snapshot"))
+    assert (pilot / "cache/kernel").read_bytes() == b"compiled"
     seed = sim_quadrants_install.seed_path(
         prefix, "sha256:" + "b" * 64, releases.runtime_data_digest(prefix / "snapshot")
     )

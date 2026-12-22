@@ -62,6 +62,17 @@ def test_discovery_and_target_selection_are_typed() -> None:
         DiscoverRequest.from_payload({"role": "robot", "typo": True})
 
 
+def test_manual_arm_is_a_standalone_reliable_goal():
+    from elesim_protocol.dds_transport import _manual_arm_request
+
+    goal = dict(command="target", source="manual_arm", q=[-.1, 0., 0., 0.])
+    assert MotionCommandRequest.from_payload(goal).command == "target"
+    assert _manual_arm_request(goal)
+    for extra in ({"go2_vel": [0., 0., 0.]}, {"claw_closed": True}, {"command": "torque_on"}):
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**goal, **extra})
+
+
 def test_motion_contract_rejects_legacy_u_and_invalid_numeric_values() -> None:
     parsed = MotionCommandRequest.from_payload(
         {"command": "target", "q": [-0.1, 0.0, 0.1, -0.1]}

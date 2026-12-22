@@ -48,6 +48,12 @@ Sim에는 ZED Mini `zed-mini`와 D435 `d435` immutable model bundle을 모두 �
 일반 사용자는 release context를 수동으로 조합하기보다 설치기가 생성한
 prefix/build context를 사용한다. 수동 build는 진단·릴리스 개발용이다.
 
+Pilot의 일반 이미지와 release 이미지는 모두 빌드 단계에서
+`robot/arm/manual_sweep.cpp`를 컴파일하고
+`/opt/elesim/native/libelesim_manual.so`의 `manual_sweep_v2` 심벌을 검증한다.
+기존 이미지에 소스만 덮어쓰면 라이브러리가 누락될 수 있다. 이 경우 실물 팔
+슬라이더와 Home·Extend Arm은 명령을 거부한다.
+
 Pilot release는 `elesim-reconstruct`, `config/reconstruction.example.yaml`과
 Sim 자동 scan용 `config/scan.example.yaml`을 포함한다. 설치/release 생성은 두
 example의 arm/hand-eye asset 경로를 해당 data
@@ -124,6 +130,16 @@ CPython의 동결된 importlib 프레임 중 `_call_with_frames_removed`만 클�
 검사한다. 설치용 컨텍스트는 Sim 패키지의 `Dockerfile.import`를 추가하고 릴리스
 wheel 경로는 `Dockerfile.release`에서 적용한다. 다른 버전이나 패치 적용 실패 시
 빌드를 중단한다. 실제 Quadrants 파일이 달라지면 물리 예열 지문도 달라진다.
+
+GPU Pilot 릴리스를 발행할 때 대상 호스트의 선택된 GPU에서 네트워크를
+차단한 임시 컨테이너로 cuRobo 관절 경로와 1mm 위치 IK를 예열한다.
+`cache/pilot-curobo/`에 CUDA와 XDG 커널 캐시를 보관한다. GPU 종류와
+연산 능력, CUDA 드라이버 API, Torch·Warp·cuRobo 버전, 플래너와 생성기,
+네이티브 확장 및 모델·월드 파일의 지문이 같으면 릴리스 간에 재사용한다.
+이미지 ID와 데이터 지문으로 해당 설치의 캐시를 찾아 무결성을 검사한다.
+인스턴스는 읽기 전용 사본을 마운트하고 Pilot 작업자가 사용자 캐시에
+복사해 사용한다. 기존 사용자 캐시를 덮어쓰지 않는다. 예열 실패나 지문
+불일치 시 기동 중에 컴파일한다. 프로세스별 CUDA 그래프는 매번 생성한다.
 
 Sim 릴리스를 발행할 때 대상 호스트에서 해당 Sim 이미지로 Genesis Numba
 시그니처 여덟 개를 미리 컴파일한다. 바닥 처리 세 개, 조명 방향과 강체 메시

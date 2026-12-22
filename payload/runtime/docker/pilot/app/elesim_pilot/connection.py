@@ -121,6 +121,8 @@ class PilotConnection:
         self.trajectory_telemetry: dict[str, Any] = {}
         self._imu_reader_received_at: float | None = None
         self._measurement_stamp: Optional[float] = None
+        self._measured_arm_q: tuple[float, ...] | None = None
+        self.measured_arm_velocity: tuple[float, ...] | None = None
 
         self._outbox: queue.Queue[_Submission] = queue.Queue()
         self._outbox_lock = threading.Lock()
@@ -476,6 +478,7 @@ class PilotConnection:
         if message_type == "target_selected":
             self.telemetry_received_at = None
             self._measurement_stamp = None
+            self._measured_arm_q = self.measured_arm_velocity = None
             self.trajectory_telemetry = {}
             self._imu_reader_received_at = None
             self.active_target = str(payload.get("target_id", ""))
@@ -533,6 +536,7 @@ class PilotConnection:
             self.active_target = ""
             self.telemetry_received_at = None
             self._measurement_stamp = None
+            self._measured_arm_q = self.measured_arm_velocity = None
             self.trajectory_telemetry = {}
             self._imu_reader_received_at = None
             self.lease_id = ""
@@ -574,9 +578,18 @@ class PilotConnection:
                              all(isinstance(v, (int, float)) and math.isfinite(v) for v in q) and
                              isinstance(stamp, (int, float)) and math.isfinite(stamp))
                     if valid and (self._measurement_stamp is None or stamp > self._measurement_stamp):
+                        # Hardware timestamps exclude transport jitter and duplicate snapshots.
+                        last = self._measured_arm_q
+                        self.measured_arm_velocity = None
+                        if last is not None and self._measurement_stamp is not None and payload.get('q_source') == 'measured':
+                            dt = stamp - self._measurement_stamp
+                            if dt <= .35:
+                                self.measured_arm_velocity = tuple((x-y)/dt for x, y in zip(q, last))
+                        self._measured_arm_q = tuple(q) if payload.get('q_source') == 'measured' else None
                         self._measurement_stamp = stamp
                         self.telemetry_received_at = time.monotonic()
                     elif not valid and ('q' in payload or 'device' in payload):
+                        self._measured_arm_q = self.measured_arm_velocity = None
                         self.telemetry_received_at = None
                 with self._imu_model_lock:
                     if (

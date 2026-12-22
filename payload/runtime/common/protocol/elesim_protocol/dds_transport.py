@@ -1216,6 +1216,22 @@ def _authority_fence(
     )
 
 
+def _manual_arm_request(body: Mapping[str, object]) -> bool:
+    # Only standalone operator goals. Never queue a streamed trajectory or base velocity.
+    if body.get("source") == "manual_arm":
+        return body.keys() == {"command", "source", "q"}
+    if body.get("source") == "slider":
+        return body.keys() in (
+            {"command", "source", "q"},
+            {"command", "source", "q", "target", "target_dir"},
+        )
+    return (
+        body.get("source") == "target"
+        and body.keys() == {"command", "source", "claw_closed"}
+        and isinstance(body["claw_closed"], bool)
+    )
+
+
 class PeerClient:
     """Application-facing direct peer lifecycle.
 
@@ -1409,6 +1425,10 @@ class PeerClient:
             # One-shot requests must not compete with the latest-only setpoint.
             # The receiver still validates the motion lease on either topic.
             motion = command not in {"estop", "torque_on", "torque_off", "ports"}
+            if command == "target" and _manual_arm_request(body):
+                peer = self.node.resolve(target_id)
+                if peer is not None and peer.descriptor.role == "robot":
+                    motion = False
         self.node.publish(envelope, motion=motion)
         return envelope
 
@@ -1830,6 +1850,8 @@ class PeerClient:
             raise AuthorityError("this peer does not accept motion commands")
         parsed = MotionCommandRequest.from_payload(request.payload or {})
         command = parsed.command
+        if (request.payload or {}).get("source") == "manual_arm" and self.descriptor.role != "robot":
+            raise AuthorityError("manual_arm requires a Robot motion target")
         if parsed.linear_velocity_m_s is not None:
             if self.descriptor.role != "sim" or LINEAR_VELOCITY_CAPABILITY not in self.descriptor.capabilities:
                 raise AuthorityError("linear_velocity_m_s requires a capable Sim motion target")

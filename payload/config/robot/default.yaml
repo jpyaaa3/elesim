@@ -37,14 +37,17 @@ arm:
   claw_contact_load_permille: 250
   claw_contact_stall_s: 0.05
   claw_stall_position_ticks: 3
-  profile_vel_seg1: 60
+  # Velocity-based Profile Velocity (0.229 rpm/unit). Linear uses 2 deg/mm.
+  profile_vel_linear: 218
+  profile_vel_roll: 218
+  profile_vel_seg1: 122
   profile_acc_seg1: 6
-  profile_vel_seg2: 60
+  profile_vel_seg2: 218
   profile_acc_seg2: 6
   profile_vel_claw: 20
   max_linear_m_s: 0.20
   max_roll_rad_s: 3.5
-  max_bend_rad_s: 1.0
+  max_bend_rad_s: 1.046  # 218 units at 5:1 requires 1.04556 rad/s
   claw_open_deg: 340.0
   claw_closed_deg: 230.0
 mapping:

@@ -150,7 +150,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         "motion_command", ("pilot",), ("robot", "sim"),
         qos="best-effort-motion-depth-1 or reliable-control", authority="target owner motion lease",
         notes=(
-            "estop, torque_on, torque_off and ports use reliable-control; other commands use best-effort-motion-depth-1; "
+            "estop, torque_on, torque_off, ports and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; other commands use best-effort-motion-depth-1; "
             "validated MotionCommandRequest; estop remains local-safe; "
             "simulation.home_gait.diagonal.v1 permits four signed diagonal primitives; simulation.home_gait.local_brake.v1 permits a fixed world XY brake circle for one translation; optional home_gait_segment identifies one authorized direction; optional home_gait requires simulation.home_gait.v1 on a mobile Sim base and arm hold; "
             "optional linear_velocity_m_s on an arm-only q target requires Sim capability "

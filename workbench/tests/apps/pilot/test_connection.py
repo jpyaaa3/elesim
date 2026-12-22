@@ -221,10 +221,15 @@ def test_measurement_freshness_requires_advancing_measured_sample_not_ack(monkey
     deliver(payload)  # Repeated cached hardware snapshot is not a fresh measurement.
     value.handle_envelope(endpoint, envelope("ack", {"ok": True}))
     assert value.telemetry_received_at == 1.
-    deliver({**payload, "measurement_monotonic_s": 20.1})
+    assert value.measured_arm_velocity is None
+    moved = {**payload, "measurement_monotonic_s": 20.1, "q": [-.1, .05, 0., 0.]}
+    deliver(moved)
+    deliver(moved)
+    assert value.measured_arm_velocity == pytest.approx([0., .5, 0., 0.])
     assert value.telemetry_received_at == 2.
     deliver({**payload, "q_source": "commanded"})
     assert value.telemetry_received_at is None
+    assert value.measured_arm_velocity is None
 
 
 def test_motion_interlock_drops_pending_target_but_preserves_torque_off():

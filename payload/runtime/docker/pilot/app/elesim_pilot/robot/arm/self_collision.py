@@ -14,6 +14,7 @@ import time
 import xml.etree.ElementTree as ET
 
 import numpy as np
+from scipy.spatial.distance import cdist
 from scipy.spatial.transform import Rotation
 import yaml
 
@@ -162,8 +163,8 @@ class ArmSelfCollision:
         result = np.linalg.norm(bounds[left]-bounds[right], axis=1)-self._link_radii[left]-self._link_radii[right]
         for i in np.flatnonzero(result <= required+.03):
             a,b = self.pairs[i]
-            delta=centers[a][:,None,:]-centers[b][None,:,:]
-            result[i]=np.min(np.sqrt(np.sum(delta**2,axis=-1))-self.radii[a][:,None]-self.radii[b][None,:])
+            distances = cdist(centers[a], centers[b])
+            result[i] = np.min(distances - self.radii[a][:, None] - self.radii[b][None, :])
         if len(self._cache)>=20_000:self._cache.clear()
         self._cache[key]=result.copy()
         return result

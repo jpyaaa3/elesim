@@ -180,7 +180,7 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         raise RuntimeError("Robot C++ arm ABI mismatch; rebuild the native controller")
     abi.argtypes = []
     abi.restype = ctypes.c_int
-    if abi() != 5:
+    if abi() != 6:
         raise RuntimeError("Robot C++ arm ABI mismatch; rebuild the native controller")
     pointer = ctypes.c_void_p
     error = ctypes.c_void_p
@@ -198,8 +198,9 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         function = getattr(library, name)
         function.argtypes = [pointer, error, size]
         function.restype = ctypes.c_int
-    library.elesim_arm_command_q.argtypes = [pointer, ctypes.POINTER(ctypes.c_double), error, size]
-    library.elesim_arm_command_q.restype = ctypes.c_int
+    for function in (library.elesim_arm_command_q, library.elesim_arm_manual_q):
+        function.argtypes = [pointer, ctypes.POINTER(ctypes.c_double), error, size]
+        function.restype = ctypes.c_int
     library.elesim_arm_select_model.argtypes = [
         pointer, ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(_ArmProgram), error, size,
     ]
@@ -228,10 +229,11 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         ctypes.POINTER(ctypes.c_double),
     ]
     library.elesim_arm_eval_model.restype = ctypes.c_int
-    claw_option = getattr(library, "elesim_arm_set_claw_enabled", None)
-    if claw_option is not None:
-        claw_option.argtypes = [pointer, ctypes.c_int32, error, size]
-        claw_option.restype = ctypes.c_int
+    for name in ("elesim_arm_set_claw_enabled", "elesim_arm_set_roll_current_limit_ma"):
+        option = getattr(library, name, None)
+        if option is not None:
+            option.argtypes = [pointer, ctypes.c_int32, error, size]
+            option.restype = ctypes.c_int
     return library
 
 
@@ -258,15 +260,20 @@ class NativeArm:
         if not self._handle:
             raise RuntimeError(error.value.decode("utf-8", errors="replace"))
         self.claw_enabled = bool(getattr(hardware, "claw_enabled", True))
-        if not self.claw_enabled:
-            try:
+        try:
+            if not self.claw_enabled:
                 if not hasattr(self._library, "elesim_arm_set_claw_enabled"):
                     raise RuntimeError("claw_enabled=false requires rebuilding the native controller")
                 self._call("elesim_arm_set_claw_enabled", 0)
-            except Exception:
-                self._library.elesim_arm_destroy(self._handle)
-                self._handle = None
-                raise
+            roll_limit = getattr(hardware, "roll_current_limit_ma", None)
+            if roll_limit is not None:
+                if not hasattr(self._library, "elesim_arm_set_roll_current_limit_ma"):
+                    raise RuntimeError("roll_current_limit_ma requires rebuilding the native controller")
+                self._call("elesim_arm_set_roll_current_limit_ma", roll_limit)
+        except Exception:
+            self._library.elesim_arm_destroy(self._handle)
+            self._handle = None
+            raise
         self.ids = list(MOTOR_IDS if self.claw_enabled else MOTOR_IDS[:4])
         self.direction = {
             motor_id: int(hardware.motor_direction[index])
@@ -298,6 +305,10 @@ class NativeArm:
     def command_q(self, q: tuple[float, float, float, float]) -> None:
         values = (ctypes.c_double * 4)(*q)
         self._call("elesim_arm_command_q", values)
+
+    def manual_q(self, q: tuple[float, float, float, float]) -> None:
+        values = (ctypes.c_double * 4)(*q)
+        self._call("elesim_arm_manual_q", values)
 
     def select_imu_model(self, model: ImuModelDefinition) -> None:
         program = _native_program(model)

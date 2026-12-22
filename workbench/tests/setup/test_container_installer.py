@@ -4080,6 +4080,8 @@ def test_pilot_context_contains_official_see_core_and_native_build(local_state):
     native = context/'app/elesim_pilot/vision/see_native'
     assert (native/'upstream/LICENSE').is_file()
     assert (native/'upstream/see_core/src/see_core.cpp').is_file()
+    assert (context/'app/elesim_pilot/robot/arm/manual_sweep.cpp').is_file()
+    assert 'libelesim_manual.so' in (context/'Dockerfile').read_text()
     assert (context/'see-native/bridge.cpp').read_bytes() == (native/'bridge.cpp').read_bytes()
     assert not (context/'see-native/elesim_pilot').exists()
     assert (native/'prepare.py').is_file()

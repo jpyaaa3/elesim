@@ -36,7 +36,6 @@ presentation:
     vy_mps: 0.35
     wz_radps: 0.8
 hardware:
-  current_yellow_ma: 1800
   current_limit_ma: 2500
 perception:
   detector_config: config/perception/detector.sim_hsv.json

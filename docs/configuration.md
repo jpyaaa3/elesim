@@ -6,6 +6,19 @@
 
 `simulation.arm.control_mode`의 기본값은 `ideal`이다. 명령한 팔 자세를 매 물리 스텝에 유지한다. `position`은 위치 서보 시험용이며 기존 설치에서 명시한 값은 유지된다.
 
+UI는 전류 절댓값이 `current_limit_ma`를 초과할 때 빨간색으로 표시한다.
+기존 설치의 `current_yellow_ma`는 호환을 위해 읽지만 표시에는 사용하지 않는다.
+Robot의 전류 차단 기준은 UI 색상과 독립적이다.
+
+실물 Robot의 슬라이더·Home·Extend Arm은 Pilot이 실측 자세에서 목표까지의
+예측 경로를 검사한다. Home과 Extend Arm은 전 구간이 통과할 때만 프리셋을
+보낸다. 슬라이더는 충돌이 예상되면 검사에 통과한 부분 목표까지 이동할 수 있다.
+Pilot은 승인된 목표를 한 번만 보낸다. 송신 성공은 실측 도착을 보증하지 않는다.
+실물 Go2의 지면 검사는 Sim의 `runtime.floor`와 별개로 월드 높이 0을 기준으로 한다.
+
+Pilot의 PC와 Jetson 프로필은 공통 Roll 오프셋 0°를 사용한다.
+Home의 Roll 관절 0 rad는 모터와 기본 슬라이더에서 모두 180°에 해당한다.
+
 ## 1. 구성 계층
 
 ```text
@@ -208,8 +221,25 @@ authentication/access-control/encryption을 사용한다. `ROS_DOMAIN_ID`만으�
 ### Robot 측정 자세를 Sim에 표시
 
 Robot `arm.max_linear_m_s`, `max_roll_rad_s`, `max_bend_rad_s`는 실제 팔의
-canonical q 목표 변화율 상한이다. 기본값은 각각 0.02 m/s, 0.35 rad/s,
-0.10 rad/s다. 로컬 C++ 루프와 motor profile velocity가 함께 제한하며
+canonical q 목표 변화율 상한이다. 기본값은 각각 0.20 m/s, 3.5 rad/s,
+1.046 rad/s다. Robot은 이를 모터축으로 환산하고 `arm.profile_vel_*` 및
+모델별 상한 중 가장 낮은 값을 적용한다. 로컬 목표 변화율도 최종 프로파일
+속도로 제한한다. 1단위 미만에서는 레지스터에 1을 쓰고 더 낮은 소프트웨어
+제한을 유지한다.
+
+속도 기반 프로파일(1단위 = 0.229 rpm)을 전제로
+[XM540-W150](https://emanual.robotis.com/docs/en/dxl/x/xm540-w150/)과
+[XM540-W270](https://emanual.robotis.com/docs/en/dxl/x/xm540-w270/)의
+11.1 V 무부하 속도 50, 28 rpm을 각각 218, 122단위로 내림한다.
+모델은 ID별로 고정하며 실제 전압이나 모터 모델을 자동 식별하지 않는다.
+
+| ID | 축 | 모델 | 기본 적용값 | 기본 매핑의 목표 변화율 상한 |
+|---|---|---|---:|---:|
+| 1 | Linear | W150 | 218 | 149.766 mm/s (2°/mm) |
+| 2 | Roll | W150 | 218 | 149.766°/s |
+| 3 | Bend1 | W270 | 122 | 33.526°/s |
+| 4 | Bend2 | W150 | 218 | 59.906°/s |
+
 실제 부하·버스 지연을 포함한 속도/정지 성능 측정은 별도다.
 `arm.claw_open_deg`와 `claw_closed_deg`는 물리 그리퍼 모터 목표이고 기본
 340°/230°다. 두 값은 서로 달라야 하며 230–340° 범위 안이어야 한다.
@@ -419,11 +449,12 @@ descriptor/heartbeat, SROS2 permission, RGB-D/WebRTC media는 별도 live gate�
 `elesim-instance <system> status`의 `gpu.cuda_visible_devices`, device request, `sim.video.*`,
 `dds.*`를 함께 읽어 host/container 설정을 혼동하지 않는다.
 
-Sim arm position commands use the Robot position-mode velocity profile. Set
+Sim arm position commands use independently configured velocity profiles. Set
 `robot.arm.speed.profile_vel_{linear,roll,seg1,seg2}` in Sim YAML to match
-custom Robot register settings (defaults 240, 240, 60, 60). The corresponding
+effective Robot register settings (Robot defaults 218, 218, 122, 218 and Sim
+defaults 240, 240, 60, 60). The corresponding
 software ceilings are `max_linear_m_s`, `max_roll_rad_s` and `max_bend_rad_s`
-(defaults 0.20, 3.5 and 1.0). Sim applies the axis calibration and integer
+(Sim defaults 0.20, 3.5 and 1.0). Sim applies the axis calibration and integer
 register limit. Explicit lower `simulation.physics.roll_rate` or `bend_rate`
 values further restrict Sim. Robot and Sim have separate installation configs.
 
@@ -456,8 +487,16 @@ Home Gait라는 이름은 정책 묶음을 가리킨다. Sim은 팔 Home 여부�
 Robot 설정 schema 5의 `arm.claw_enabled`는 불리언이며 기본값은 `true`다.
 `false`이면 ID 1–4만 열고 읽기, 토크 전환, 정지와 오류 복구에 사용한다.
 단독 그리퍼 명령은 `claw_not_installed`로 거절한다. 팔 관절 목표에 포함된
-그리퍼 상태는 무시한다. 4축 모드는 ABI 5의 추가 심벌
-`elesim_arm_set_claw_enabled`가 필요하다. 이전 라이브러리는 5축에서만 쓸 수 있다.
+그리퍼 상태는 무시한다. 4축·5축 모두 직접 수동 목표를 지원하는 ABI 6이 필요하다.
+4축 모드는 `elesim_arm_set_claw_enabled`로 설정한다.
+
+`arm.roll_current_limit_ma`를 설정하면 ID 2의 소프트웨어 전류 차단 기준만
+바뀐다. 값을 생략하면 ID 1–4 모두에 `arm.current_limit_ma`를 적용한다.
+Robot은 시작할 때 값을 읽고 ARM 라이브러리에 전달한다. 이 설정은
+서보의 제어 모드와 EEPROM 보호 설정에 영향을 주지 않는다.
+Pilot의 `wrap_grasp.yaml`에 있는 `abort_roll_current_ma`는 실물 Wrap RL과
+Robot에서 실행하는 Wrap Demo의 ID 2 중단 기준이다. 나머지 축과 Sim Wrap
+Demo는 기본 설정을 사용한다.
 
 `go2.fallback_position_xyz`와 `go2.fallback_rpy`는 원본 좌표계에서 유한한
 세 값으로 지정한다. 단위는 m와 rad이며 기본값은 각각 `[0, 0, 0.32]`와

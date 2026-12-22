@@ -5,6 +5,7 @@ World geometry and Cartesian targets are expressed in the arm's plate frame.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, fields, replace
 import copy
 import importlib.metadata
@@ -17,6 +18,19 @@ import time
 import numpy as np
 import yaml
 from scipy.spatial.transform import Rotation
+
+
+def _place_hug_envelopes(result, left, right, offsets):
+    """Apply eight slide intervals to private copies of the open FK spheres."""
+    # The mounted slides have mirrored clouds. The centroid difference points
+    # along the closing axis in the plate frame even as the wrist rotates.
+    # Claw/claw is excluded, so each slide is covered independently.
+    axis = (result[:1, :, right, :3].mean(2) - result[:1, :, left, :3].mean(2))
+    axis = axis / ((axis**2).sum(2)**.5)[:, :, None]
+    delta = axis[:, :, None, :] * ((offsets + .5) * .0025)
+    for indices, shift in ((left, delta), (right, -delta)):
+        result[:, :, indices, :3] += shift
+        result[:, :, indices, 3] += .00125
 
 
 class CuRoboError(RuntimeError):
@@ -53,6 +67,42 @@ class JointTrajectory:
     dt_s: float
 
 
+def load_planning_model(model_dir: Path):
+    """Read the same verified model limits in Pilot and the CUDA worker."""
+    metadata = json.loads((model_dir / "metadata.json").read_text())
+    if metadata.get("schema_version") != 1:
+        raise CuRoboError("unsupported cuRobo model schema")
+    for name in ("arm.urdf", "robot.yml"):
+        if hashlib.sha256((model_dir / name).read_bytes()).hexdigest() != metadata.get("artifacts", {}).get(name):
+            raise CuRoboError(f"planning artifact changed; regenerate the model: {name}")
+    joint_names = list(metadata["joint_names"])
+    if len(joint_names) != 4 or len(set(joint_names)) != 4:
+        raise CuRoboError("planning model must have exactly four independent axes")
+    bounds = np.asarray(metadata["q_bounds"], dtype=float)
+    if bounds.shape != (4, 2) or not np.isfinite(bounds).all():
+        raise CuRoboError("invalid planning bounds")
+    if np.any(bounds[:, 0] >= bounds[:, 1]):
+        raise CuRoboError("planning bounds must have positive spans")
+    return metadata, bounds
+
+
+def hug_entry_samples(start, first, max_step):
+    """Validation-only grid for axes that may reach the first target independently."""
+    start, first, step = (np.asarray(v, dtype=float) for v in (start, first, max_step))
+    if any(v.shape != (4,) or not np.isfinite(v).all() for v in (start, first, step)):
+        raise CuRoboError("invalid or nonfinite Robot Hug entry")
+    if np.any(step <= 0):
+        raise CuRoboError("invalid Robot Hug step limits")
+    # Include a midpoint even for sub-step travel. Fixed axes need one value.
+    span = abs(first - start)
+    counts = np.where(span == 0, 1, 1 + np.maximum(2, np.ceil(span / step)))
+    if np.prod(counts) > 20000 - 2001:
+        raise CuRoboError("Robot Hug entry exceeds path validation budget")
+    axes = [np.linspace(a, b, int(n)) for a, b, n in zip(start, first, counts, strict=True)]
+    grid = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 4)
+    return grid[:-1]  # The timed path already includes the final grid corner.
+
+
 class CuRoboPlanner:
     """cuRobo v0.7.8 adapter for EleSim's mechanically coupled four-axis arm.
 
@@ -60,23 +110,13 @@ class CuRoboPlanner:
     Failure never silently falls back to unchecked interpolation.
     """
 
-    def __init__(self, model_dir: str | Path, *, world: dict,
+    _plate_boxes = None
+
+    def __init__(self, model_dir: str | Path, *, world: dict, body_from_plate=None,
                  interpolation_dt: float = 0.05, use_cuda_graph: bool = True) -> None:
         self.model_dir = Path(model_dir).resolve()
-        self.metadata = json.loads((self.model_dir / "metadata.json").read_text())
-        if self.metadata.get("schema_version") != 1:
-            raise CuRoboError("unsupported cuRobo model schema")
-        for name in ("arm.urdf", "robot.yml"):
-            if hashlib.sha256((self.model_dir / name).read_bytes()).hexdigest() != self.metadata.get("artifacts", {}).get(name):
-                raise CuRoboError(f"planning artifact changed; regenerate the model: {name}")
+        self.metadata, self.bounds = load_planning_model(self.model_dir)
         self.joint_names = list(self.metadata["joint_names"])
-        if len(self.joint_names) != 4 or len(set(self.joint_names)) != 4:
-            raise CuRoboError("planning model must have exactly four independent axes")
-        self.bounds = np.asarray(self.metadata["q_bounds"], dtype=float)
-        if self.bounds.shape != (4, 2) or not np.isfinite(self.bounds).all():
-            raise CuRoboError("invalid planning bounds")
-        if np.any(self.bounds[:, 0] >= self.bounds[:, 1]):
-            raise CuRoboError("planning bounds must have positive spans")
         if not isinstance(world, dict):
             raise CuRoboError("world must be a mapping; use {} for an explicitly empty world")
         if not 0.01 <= float(interpolation_dt) <= 0.1:
@@ -108,21 +148,41 @@ class CuRoboPlanner:
         raw = yaml.safe_load((self.model_dir / "robot.yml").read_text())["robot_cfg"]
         raw["kinematics"]["urdf_path"] = str(self.model_dir / "arm.urdf")
         raw["kinematics"]["asset_root_path"] = str(self.model_dir)
+        self._plate_boxes = None
+        fixed_probe = None
+        if body_from_plate is not None and "mounted_collision" in self.metadata:
+            from .go2_world import apply_mounted_geometry
+            self._plate_boxes, fixed_probe = apply_mounted_geometry(
+                raw["kinematics"], self.metadata["mounted_collision"])
         self.robot_config = raw
-        sphere_count = sum(map(len, raw["kinematics"]["collision_spheres"].values()))
+        collision_spheres = raw["kinematics"]["collision_spheres"]
+        attachment = "plate" if self._plate_boxes is None else "housing"
+        attachment_count = len(collision_spheres.get(attachment, []))
+        sphere_count = sum(map(len, collision_spheres.values()))
         if not 0 < sphere_count < 1024:
             raise CuRoboError("cuRobo v0.7.8 requires 1..1023 collision spheres")
+        self._static_world = copy.deepcopy(world)
         self.world = world
         self._world_config = WorldConfig.from_dict(world).get_collision_check_world()
         self._ik_tolerance = None
         self.use_cuda_graph = bool(use_cuda_graph)
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._mounted_checker = None
+        if body_from_plate is not None:
+            from .go2_world import mounted_checker
+            self._mounted_checker = mounted_checker(
+                self.tensor_args, self._world_config, body_from_plate, self._plate_boxes,
+                fixed_probe if world else None)
         self.motion = MotionGen(MotionGenConfig.load_from_robot_config(
-            raw, self._world_config, tensor_args=self.tensor_args, use_cuda_graph=self.use_cuda_graph,
+            raw, self._world_config, world_coll_checker=self._mounted_checker,
+            tensor_args=self.tensor_args, use_cuda_graph=self.use_cuda_graph,
             collision_cache={"obb": 32, "mesh": 16},
             cspace_threshold=0.0001,
             interpolation_dt=float(interpolation_dt),
         ))
+        if self._mounted_checker is not None:
+            self._mounted_checker.bind_attachment(
+                self.motion.kinematics.kinematics_config, sphere_count, attachment_count)
         # The optimizer samples 32 knots; a zero-clearance self-collision
         # optimum can collide between knots. Give its soft cost 2 mm extra
         # radius per sphere. Keep the model and hard validators unchanged.
@@ -146,7 +206,63 @@ class CuRoboPlanner:
         self._validator = ArmBase(ArmBaseConfig(**{
             field.name: getattr(safety, field.name) for field in fields(ArmBaseConfig)
         }))
+        if self._mounted_checker is not None and (
+                self.motion.world_coll_checker is not self._mounted_checker
+                or self._validator.primitive_collision_constraint.world_coll_checker is not self._mounted_checker):
+            raise CuRoboError("mounted world not shared by MotionGen and validator")
         self._ik = None
+
+    @contextmanager
+    def at_base(self, world_from_plate):
+        # The optional local IK backend shares its cached planner between callers.
+        with self._lock:
+            self.set_base(world_from_plate)
+            yield self
+
+    def set_base(self, world_from_plate):
+        """Refresh the floor before each mounted request, including saved trajectories."""
+        from curobo.geom.types import WorldConfig
+        from .go2_world import floor_world, plate_floor_gap
+
+        if self._mounted_checker is None:
+            raise CuRoboError("Go2 body checker missing")
+        world = floor_world(self._static_world, world_from_plate)
+        if self._plate_boxes is not None and plate_floor_gap(self._plate_boxes, world_from_plate) <= 0:
+            raise CuRoboError("fixed plate intersects floor")
+        config = WorldConfig.from_dict(world).get_collision_check_world()
+        with self._lock:
+            # IK, MotionGen and the independent validator share this checker.
+            self.motion.update_world(config)
+            self.world, self._world_config = world, config
+
+    def warmup(self) -> None:
+        """Exercise only the joint planner and the position IK used by Pilot."""
+        import torch
+        from curobo.types.state import JointState
+        from curobo.wrap.reacher.motion_gen import MotionGenPlanConfig
+
+        start = JointState.from_position(
+            self.motion.rollout_fn.dynamics_model.retract_config.view(1, -1).clone(),
+            joint_names=self.motion.kinematics.joint_names,
+        )
+        goal = start.clone()
+        goal.position[..., self.motion.kinematics.joint_names.index(self.joint_names[1])] += .01
+        try:
+            self.motion.plan_single_js(
+                start.clone(), goal, MotionGenPlanConfig(max_attempts=1, enable_finetune_trajopt=True)
+            )
+        finally:
+            self.motion.rollout_fn.primitive_collision_constraint.enable_cost()
+            self.motion.rollout_fn.robot_self_collision_constraint.enable_cost()
+        torch.cuda.synchronize()
+        print("[pilot] cuRobo joint planner warm", flush=True)
+        seed = start.position[0].detach().cpu().numpy()[np.argsort(self._order)]
+        target = self.forward(seed)["position"]
+        self._position_candidates(target, seed=seed, tolerance_m=.001,
+                                  target_sphere_center=target, progress=None,
+                                  count=_IK_SEEDS, warmup=True)
+        torch.cuda.synchronize()
+        print("[pilot] cuRobo position IK warm", flush=True)
 
     def _joint_order(self, names):
         if set(names) != set(self.joint_names) or len(names) != 4:
@@ -176,6 +292,9 @@ class CuRoboPlanner:
         center = np.asarray(center, dtype=float)
         if center.shape != (3,) or not np.isfinite(center).all():
             raise CuRoboError("target object center must contain three finite coordinates")
+        if self._plate_boxes is not None:
+            closest = np.clip(center, self._plate_boxes[:, 0], self._plate_boxes[:, 1])
+            self._require_target_gap(np.linalg.norm(closest-center, axis=1).min()-_TARGET_OBJECT_RADIUS_M)
         return self.tensor_args.to_device(center).reshape(1, 1, 1, 3)
 
     @staticmethod
@@ -207,6 +326,24 @@ class CuRoboPlanner:
         self.validate_path(q.reshape(1, 4), target_sphere_center=target_sphere_center)
 
     def validate_path(self, positions, *, target_sphere_center=None) -> None:
+        self._validate_device_collisions(self._ordered_path(positions), target_sphere_center)
+
+    def validate_hug_path(self, positions, *, start, max_step) -> None:
+        """Check measured entry and timed targets with the complete claw stroke, without IK."""
+        if self._mounted_checker is None or self._plate_boxes is None:
+            raise CuRoboError("Robot Hug requires the mounted collision profile")
+        if np.shape(positions) != (2001, 4):
+            raise CuRoboError("Robot Hug requires 2001 four-axis targets")
+        entry = hug_entry_samples(start, positions[0], max_step)
+        ordered = self._ordered_path(np.vstack((entry, positions)))
+        kin = self.motion.kinematics.kinematics_config
+        claws = tuple(kin.get_sphere_index_from_link_name("gripper_claw_" + side)
+                      for side in ("left", "right"))
+        if any(index.numel() != 98 for index in claws):
+            raise CuRoboError("unexpected mounted claw sphere mapping")
+        self._validate_device_collisions(ordered, None, claws=claws)
+
+    def _ordered_path(self, positions):
         positions = np.asarray(positions, dtype=float)
         if positions.ndim != 2 or positions.shape[1] != 4 or not 1 <= len(positions) <= 20000:
             raise CuRoboError("path must have 1..20000 four-axis waypoints")
@@ -214,10 +351,9 @@ class CuRoboPlanner:
             raise CuRoboError("path contains nonfinite joint values")
         if np.any(positions < self.bounds[:, 0] - 1e-7) or np.any(positions > self.bounds[:, 1] + 1e-7):
             raise CuRoboError("path exceeds the model's operating limits")
-        ordered = self.tensor_args.to_device(positions[:, self._order]).contiguous()
-        self._validate_device_collisions(ordered, target_sphere_center)
+        return self.tensor_args.to_device(positions[:, self._order]).contiguous()
 
-    def _validate_device_collisions(self, ordered, target_sphere_center):
+    def _validate_device_collisions(self, ordered, target_sphere_center, *, claws=None):
         import torch
         from curobo.types.state import JointState
 
@@ -226,10 +362,16 @@ class CuRoboPlanner:
             # Check static poses, without the optimizer's derivative costs.
             # Retain only scalar reductions across chunks: cuRobo reuses buffers.
             summaries = []
+            if claws is not None:
+                offsets = torch.arange(8, dtype=ordered.dtype, device=ordered.device).view(8, 1, 1, 1)
             for chunk in ordered.split(256):
                 state = self._validator.compute_kinematics(
                     JointState.from_position(chunk.unsqueeze(0), joint_names=self.motion.kinematics.joint_names))
                 spheres = state.robot_spheres
+                if claws is not None:
+                    # Keep time separate from the claw intervals for swept world queries.
+                    spheres = spheres.repeat(8, 1, 1, 1)
+                    _place_hug_envelopes(spheres, *claws, offsets)
                 world = self._validator.primitive_collision_constraint.forward(spheres, env_query_idx=None)
                 self_cost = self._validator.robot_self_collision_constraint.forward(spheres)
                 # Zero alone is admissible. abs().amax() retains NaN, infinity and either sign.
@@ -417,7 +559,7 @@ class CuRoboPlanner:
         return tuple(map(float, answer))
 
     def _position_candidates(self, target_base, *, seed, tolerance_m, target_sphere_center,
-                             progress, count):
+                             progress, count, warmup=False):
         from curobo.rollout.cost.pose_cost import PoseCostMetric
         from curobo.types.math import Pose
         from curobo.geom.types import WorldConfig
@@ -435,10 +577,14 @@ class CuRoboPlanner:
                     progress("Initializing CUDA position IK solver")
                 self._ik = IKSolver(IKSolverConfig.load_from_robot_config(
                     self.robot_config, self._world_config, tensor_args=self.tensor_args,
+                    world_coll_checker=self._mounted_checker,
                     use_cuda_graph=self.use_cuda_graph, num_seeds=_IK_SEEDS, position_threshold=tolerance_m,
                     collision_cache={"obb": 32, "mesh": 16},
                     high_precision=tolerance_m < 0.001,
                 ))
+                if self._mounted_checker is not None and self._ik.world_coll_checker is not self._mounted_checker:
+                    self._ik = None
+                    raise CuRoboError("mounted world not shared by IK")
                 self._ik.update_pose_cost_metric(PoseCostMetric(
                     reach_partial_pose=True,
                     reach_vec_weight=self.tensor_args.to_device([0, 0, 0, 1, 1, 1]),
@@ -462,7 +608,8 @@ class CuRoboPlanner:
                     self._ik.update_world(self._world_config)
             success = result.success.reshape(-1).detach().cpu().numpy().astype(bool)
             solutions = result.solution.reshape(-1, 4).detach().cpu().numpy()
-            if not success.any():
+            # A user-defined world can obstruct the synthetic retract pose.
+            if not warmup and not success.any():
                 raise CuRoboError("cuRobo position IK failed")
             return solutions[success][:, np.argsort(order)]
 

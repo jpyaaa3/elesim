@@ -6,6 +6,7 @@ import math
 import time
 from dataclasses import dataclass
 from numbers import Real
+from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
 from elesim_protocol import (
@@ -271,10 +272,11 @@ class RobotRuntime:
         self._read_failures = 0
         self._read_error = ""
         current_limit = int(getattr(self.hardware_config, "current_limit_ma", 2500))
+        roll_limit = getattr(self.hardware_config, "roll_current_limit_ma", None)
         over_limit = {
             motor_id: current
             for motor_id, current in snapshot.currents_ma.items()
-            if abs(current) > current_limit
+            if abs(current) > (roll_limit if motor_id == 2 and roll_limit is not None else current_limit)
         }
         if over_limit:
             self._trip_safety_fault(f"motor current limit exceeded: {over_limit}")
@@ -383,6 +385,14 @@ class RobotRuntime:
             return False, self.safety_fault
 
     def _dispatch(self, command: str, payload: dict[str, Any]) -> tuple[bool, str]:
+        if command == "ports":
+            # Discovery must never reopen the live Dynamixel bus or probe a second adapter.
+            try:
+                ports = sorted(str(port) for pattern in ("ttyUSB[0-9]*", "ttyACM[0-9]*")
+                               for port in Path("/dev").glob(pattern) if port.is_char_device())
+            except OSError:
+                return False, "port_listing_failed"
+            return True, "ports: " + (", ".join(ports[:16]) or "none")
         if command == "set_imu_model":
             selection_id = payload.get("selection_id")
             if (
@@ -500,9 +510,15 @@ class RobotRuntime:
 
         if q is not None and self.hw is not None:
             if getattr(self.hw, "native_safety", False) is True:
-                self.hw.command_q(
-                    (q.linear_m, q.roll_rad, q.theta1_rad, q.theta2_rad)
-                )
+                if payload.get("source") == "manual_arm":
+                    if set(payload) != {"command", "source", "q"}:
+                        return False, "invalid_manual_arm_target"
+                    if not self.torque_enabled:
+                        return False, "arm_torque_off"
+                    send_q = self.hw.manual_q
+                else:
+                    send_q = self.hw.command_q
+                send_q((q.linear_m, q.roll_rad, q.theta1_rad, q.theta2_rad))
             else:
                 motor = sim_q_to_motor_deg(q, self.mapping)
                 self.hw.command_4dof_deg(

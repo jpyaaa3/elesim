@@ -97,6 +97,37 @@ def test_clear_large_roll_publishes_one_target_immediately(rig):
     assert rig.messages[0]['q'] == pytest.approx([-.12, 1., -.4, .2])
 
 
+def test_robot_operator_presets_and_slider_use_manual_arm_only(rig, checker, manual_library):
+    from elesim_pilot.robot.arm.predicted_manual import PredictedManualCollision, ServoProfile
+
+    rig.facade._predicted_manual = PredictedManualCollision(
+        checker, ServoProfile(rig.service.control_mapping()), manual_library)
+    rig.connection.endpoints[0]['role'] = 'robot'
+    rig.measure([-.12, -1., -.4, .2])
+    assert rig.roll(1.)['ok']
+    rig.measure([-.01, 0., 0., 0.])
+    assert rig.call('home_controls')['ok']
+    rig.measure(rig.messages[-1]['q'])
+    assert rig.call('extend_arm_controls')['ok']
+    assert len(rig.messages) == 3
+    for msg in rig.messages:
+        assert msg['source'] == 'manual_arm'
+        assert set(msg) == {'source', 'command', 'q'}
+
+
+@pytest.mark.parametrize('action', ['home_controls', 'extend_arm_controls'])
+def test_robot_preset_rejects_collision_without_detour(rig, checker, manual_library, action):
+    from elesim_pilot.robot.arm.predicted_manual import PredictedManualCollision, ServoProfile
+
+    rig.connection.endpoints[0]['role'] = 'robot'
+    rig.facade._predicted_manual = PredictedManualCollision(
+        checker, ServoProfile(rig.service.control_mapping()), manual_library)
+    rig.measure([-.039, 0., .357, -.545])
+    result = rig.call(action)
+    assert not result['ok'] and 'blocked' in result['error']
+    assert not rig.messages and rig.facade._home_return is None
+
+
 def test_home_commands_zero_roll_and_blocks_on_body_collision(rig):
     rig.measure([-.039, 0., .357, -.545])
     response = rig.call('home_controls')
@@ -195,6 +226,24 @@ def test_joint_interval_encloses_independently_moving_spheres(checker):
         for name in arm.names:
             actual = arm.local[name] @ poses[name][:3, :3].T + poses[name][:3, 3]
             assert np.all(abs(actual-centers[name]) <= extents[name]+1e-12)
+
+
+def test_robot_drag_checks_only_measured_to_new_goal(rig, checker, manual_library):
+    from elesim_pilot.robot.arm.predicted_manual import PredictedManualCollision, ServoProfile
+
+    rig.connection.endpoints[0]['role'] = 'robot'
+    rig.facade._predicted_manual = PredictedManualCollision(
+        checker, ServoProfile(rig.service.control_mapping()), manual_library)
+    start = [-.001, -1.49, .18, .056]
+    rig.measure(start)
+    rig.client.remember_trajectory_q([start[0], 1.49, *start[2:]])
+    assert rig.roll(start[1])['ok']
+    assert rig.messages[-1]['q'] == pytest.approx(start)
+    assert rig.roll(1.49)['ok']
+    assert len(rig.messages) == 2
+    limited = rig.messages[-1]['q']
+    assert start[1] < limited[1] < 0.
+    assert rig.client.last_commanded_q.roll_rad == limited[1]
 
 
 def test_superseded_goal_still_in_flight_is_included(rig):

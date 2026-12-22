@@ -160,6 +160,7 @@ _BOOTSTRAP_SETUP_PYTHON_FILES = frozenset(
         "build_cache",
         "source_retention",
         "sim_quadrants_install",
+        "pilot_curobo_install",
         "image_cleanup",
         "capabilities",
         "cli",

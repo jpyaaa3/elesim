@@ -9,7 +9,6 @@ from elesim_ui.helpers import _color_u32, _draw_line, _draw_text, _imgui_scale, 
 
 
 _HOST_STALE_S = 2.0
-_CURRENT_YELLOW_COLOR = (1.0, 0.67, 0.08)
 _CURRENT_RED_COLOR = (1.0, 0.18, 0.18)
 _DEFAULT_TEXT_COLOR = (0.10, 0.11, 0.13, 1.0)
 _GO2_VEL_COLOR = (0.12, 0.44, 0.95)
@@ -492,11 +491,8 @@ def _current_color(panel, value: object) -> tuple[float, float, float] | None:
     except (TypeError, ValueError):
         return None
     red = abs(int(getattr(panel, "_current_limit_ma", 2500) or 0))
-    yellow = abs(int(getattr(panel, "_current_yellow_ma", 1800) or 0))
     if red > 0 and current_abs > red:
         return _CURRENT_RED_COLOR
-    if yellow > 0 and current_abs > yellow:
-        return _CURRENT_YELLOW_COLOR
     return None
 
 

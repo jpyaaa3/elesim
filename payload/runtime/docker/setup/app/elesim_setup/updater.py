@@ -640,6 +640,16 @@ def _render_release_publish_lines(
         "  printf '\"%s\":%s' \"$release_role\" \"$release_entry\" >>\"$release_evidence\"",
         "done",
         "printf '%s\\n' '}}' >>\"$release_evidence\"",
+        *(
+            (f"if ! {compose_prefix} config --format json pilot | "
+             f"PYTHONPATH={shlex.quote(str(prefix / 'maintenance'))} PYTHONNOUSERSITE=1 "
+             "python3 -B -S -m elesim_setup.pilot_curobo_install "
+             f'{shlex.quote(str(prefix))} "$release_snapshot" "$release_evidence" '
+             '"$release_install_uuid" "$release_project"; then',
+             "  printf '%s\\n' '[elesim-update] Pilot cache unavailable; cuRobo will warm up on startup' >&2",
+             "fi")
+            if "pilot" in roles else ()
+        ),
         *((_render_floor_numba_install(prefix),) if "sim" in roles else ()),
         *(
             (f"if ! {compose_prefix} config --format json sim | "

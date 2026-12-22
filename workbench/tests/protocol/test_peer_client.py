@@ -944,6 +944,12 @@ def test_one_shot_command_route_and_authority(command):
         assert "stale_sequence" in _messages(pilot)[0].payload["reason"]
 
 
+@pytest.mark.parametrize("role", ["robot", "sim"])
+def test_manual_arm_delivery_requires_robot(role):
+    _check_motion_delivery(role, (), {"source": "manual_arm", "q": [-.1, 0., 0., 0.]},
+                           None if role == "robot" else "requires a Robot")
+
+
 def _check_motion_delivery(role, capabilities, body, rejection):
     bus = _Bus()
     pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)

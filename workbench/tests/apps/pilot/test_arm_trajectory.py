@@ -482,8 +482,8 @@ def test_cuda_worker_returns_object_center_goal_and_rejects_partial_approach(
             self.bounds = np.asarray(bounds)
             loads.append(self)
             self.joint_names = list("abcd")
-            self.motion = NS(kinematics=NS(joint_names=self.joint_names),
-                             warmup=lambda **kw: warmups.append(kw))
+        def warmup(self):
+            warmups.append(self)
 
         def plan_to_target(self, start, local, **_kwargs):
             np.testing.assert_allclose(_kwargs["direction"], [0., -1., 0.])
@@ -999,6 +999,35 @@ def _robot_hug_fixture(rig):
     ctx["base_world_T"] = body.copy()
     ctx["base_world_T"][2, 3] += .32
     rig.r.model_dir = data / "models/planning/zed-mini"
+
+    # Exercise the mounted model on CPU when the isolated CUDA process is absent.
+    class OfflineValidator:
+        def __init__(self, model_dir, *, world, body_from_plate):
+            from workbench.research.debug.mounted_hug_collision import MountedGeometry
+            np.testing.assert_allclose(body_from_plate, body)
+            assert not world
+            self.geometry = MountedGeometry()
+            self.bounds = self.geometry.original.bounds
+
+        def set_base(self, base):
+            np.testing.assert_allclose(base, ctx["base_world_T"])
+
+        def validate_hug_path(self, path, *, start, max_step):
+            from elesim_pilot.robot.arm.curobo import hug_entry_samples
+            from workbench.research.debug.mounted_hug_collision import batch_contacts
+            assert path.shape == (2001, 4)
+            rig.validated = path.copy()
+            rig.entry = hug_entry_samples(start, path[0], max_step)
+            poses = np.unique(np.vstack((rig.entry, path)), axis=0)
+            broad = self.geometry.claw_envelope(0., .02)
+            candidates = poses[batch_contacts(broad, poses)]
+            if candidates.size:
+                for i in range(8):
+                    part = self.geometry.claw_envelope(.0025*i, .0025*(i+1))
+                    if batch_contacts(part, candidates).any():
+                        raise RuntimeError("mounted Hug collision")
+
+    rig.r.planner_factory = OfflineValidator
     rig.r._context = lambda _: ctx
     rig.r.service._go2_arm_mount = NS(arm_base_world_transform=lambda *_: body)
     rig.r._phase = "idle"
@@ -1083,14 +1112,14 @@ def test_robot_hug_fails_closed_without_dispatch(rig, bad):
 def test_robot_hug_rejects_unsafe_d100_before_ready(rig, monkeypatch):
     from elesim_pilot.reconstruction.hug import start_manual_hug
     from elesim_pilot import robot_hug
-    # The original uncorrected reference must still fail the physical sweep.
+    # The original uncorrected reference must still fail mounted validation.
     monkeypatch.setattr(robot_hug, "robot_d100_commands", lambda model, row: model.commands(row))
     policy, _ = _robot_hug_fixture(rig)
     rig.s.target_x, rig.s.target_y = .407, .102
     start_manual_hug(rig.r, None, policy, [.407, .102, .55], 100, robot_plan=True)
     rig.r._worker.join(timeout=50)
     rig.r.tick()
-    assert rig.r._phase == "failed" and "manual arm path blocked" in rig.r._reason
+    assert rig.r._phase == "failed" and "mounted Hug collision" in rig.r._reason
     assert not rig.sent and not rig.r._plan_id
 
 
@@ -1113,15 +1142,24 @@ def test_d100_profiles_bound_to_the_replayed_commands(rig):
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
-def test_d100_servo_path_requires_separate_execute(rig):
+def test_d100_servo_path_requires_separate_execute(rig, monkeypatch):
+    from elesim_pilot.arm_trajectory import q_values
+    monkeypatch.setattr("elesim_pilot.robot_hug.HugCollision",
+                        lambda *_: pytest.fail("fixed Hug constructed the legacy checker"))
     from elesim_pilot.reconstruction.hug import start_manual_hug
     policy, _ = _robot_hug_fixture(rig)
     rig.s.target_x, rig.s.target_y = .407, .102
     r = rig.r
+    measured = q_values(rig.h.q) + [.0008, .04, .003, -.005]
+    rig.h.q = SimQ(*measured)
     start_manual_hug(r, None, policy, [.407, .102, .55], 100, robot_plan=True)
     r._worker.join(timeout=60)
     r.tick()
     assert r._phase == "ready" and not rig.sent, r._reason
+    np.testing.assert_array_equal(rig.entry[0], measured)
+    assert len(rig.entry) > 1
+    np.testing.assert_array_equal(rig.validated, r._plan[0])
+    assert r._robot_hug.guard is None
     assert "D100 servo" in r._stage
     r.execute_arm_trajectory(r._plan_id, 100)
     for _ in range(2100):
@@ -1280,10 +1318,12 @@ def test_robot_hug_home_roll_four_degree_boundary():
 @pytest.mark.parametrize("robot", [True, False])
 def test_oct27_demo_plan_and_feedback_without_hardware(rig, robot):
     pytest.importorskip("torch")
+    from elesim_pilot.pick.wrap import WrapGraspConfig
     from elesim_pilot.reconstruction.hug import start_manual_hug, DEMO_PRESET
 
     root, _ = _robot_hug_fixture(rig)
     rig.h.motor_currents_ma = {str(i): 0 for i in range(1, 5)}
+    rig.r.service.wrap_grasp_config = lambda: WrapGraspConfig(abort_roll_current_ma=4400)
     if not robot:
         rig.h.claw_closed = False
         rig.c.endpoints[0]["role"] = "sim"
@@ -1298,6 +1338,14 @@ def test_oct27_demo_plan_and_feedback_without_hardware(rig, robot):
     r.tick()
     assert r._phase == "ready" and not rig.sent, r._reason
     assert r.status()["hug_demo"] and r.status()["hug_diameter_mm"] == 100
+    assert r._robot_hug.policy.cfg.abort_roll_current_ma == (4400 if robot else None)
+    if robot:
+        rig.h.motor_currents_ma["2"] = -4035
+        assert r._robot_hug.checked_currents(rig.h)["2"] == -4035
+        rig.h.motor_currents_ma["2"] = 4401
+        with pytest.raises(RuntimeError, match="current limit"):
+            r._robot_hug.checked_currents(rig.h)
+        rig.h.motor_currents_ma["2"] = 0
     np.testing.assert_allclose(r._target, [.368, .16, .55])
     np.testing.assert_allclose(r._plan[0][0], [-.12, 0., -np.deg2rad(34), np.deg2rad(34)])
     rig.s.target_x = -200.
@@ -1317,3 +1365,108 @@ def test_oct27_demo_plan_and_feedback_without_hardware(rig, robot):
     assert len(commands) > 500 and commands[:, 1].min() < -1.
     assert np.all(abs(np.diff(commands, axis=0)) <= r._robot_hug.max_step + 1e-9)
     assert abs(commands[-1, 1]) < 1e-6
+
+
+@pytest.mark.parametrize("failure", ["cancel", "worker", "malformed", "collision", "timeout"])
+def test_hug_validation_never_accepts_uncertain_worker_result(rig, monkeypatch, failure):
+    r = rig.r
+    killed = []
+    process = NS(is_alive=lambda: False)
+    reply = (dict(type="result", ok=False, error="collision") if failure == "collision"
+             else dict(type="result", ok=True))
+    channel = NS(send=lambda request: None, poll=lambda _: failure != "worker", recv=lambda: reply)
+    monkeypatch.setattr(r, "_ensure_curobo_process", lambda: (process, channel))
+    monkeypatch.setattr(r, "_terminate_curobo_process", lambda expected: killed.append(expected))
+    if failure == "timeout":
+        times = iter([0., 91.])
+        monkeypatch.setattr("elesim_pilot.arm_trajectory.time", NS(monotonic=lambda: next(times)))
+    hug = NS(base=np.eye(4), bounds=np.ones((4, 2)))
+    with pytest.raises(RuntimeError):
+        r._check_hug_path(hug, np.zeros((2001, 4)), (), r._generation - int(failure == "cancel"),
+                          start=np.zeros(4), max_step=np.ones(4))
+    assert killed == ([] if failure == "collision" else [process])
+    assert not rig.sent
+
+
+def _start_hug_playback(rig):
+    _robot_hug_fixture(rig)
+    r = rig.r
+    r._plan_kind = "robot-hug"
+    r._phase = "executing"
+    r._robot_hug = NS(demo=False, validate=lambda base: None, guard=None,
+                      bounds=np.array([[-.13, 0.], [-1.57, 1.57], [-.628, .628], [-.628, .628]]))
+    r._last = np.array([-.13, 0., 0., 0.])
+    r._plan = np.tile(r._last, (3, 1)), .01
+    r._index = 0
+    r._next_at = r._execution_started_at = rig.time[0]
+    rig.h.q = SimQ(*r._last)
+    r.tick()
+    assert len(rig.sent) == 1 and r._phase == "executing"
+    rig.time[0] = r._next_at
+
+
+@pytest.mark.parametrize("trip", ["tracking", "bound", "stale", "fault", "lease", "stall", "cancel"])
+def test_fixed_hug_breakers_stop_before_next_send(rig, trip):
+    _start_hug_playback(rig)
+    r = rig.r
+    if trip == "tracking":
+        rig.h.q = SimQ(-.12, 0., 0., 0.)
+    elif trip == "bound":
+        rig.h.q = SimQ(-.131, 0., 0., 0.)
+    elif trip == "stale":
+        rig.c.telemetry_received_at -= .4
+    elif trip == "fault":
+        rig.h.safety_fault = "overcurrent"
+    elif trip == "lease":
+        rig.c.lease_id = "replacement"
+    elif trip == "stall":
+        rig.time[0] += .26
+    else:
+        r.request_cancel()
+    r.tick()
+    assert len(rig.sent) == 1
+    assert rig.released == [("robot", "boot", "lease")]
+    assert r._phase == ("cancelled" if trip == "cancel" else "failed")
+
+
+def test_feedback_wrap_still_sweeps_before_sending(rig):
+    _start_hug_playback(rig)
+    r = rig.r
+    hug = r._robot_hug
+    hug.demo = True
+    hug.body = np.eye(4)
+    hug.checked_currents = lambda host: {}
+    hug.pending = r._last.copy()
+    hug.next_demo_target = lambda *_: r._last.copy()
+    hug.policy = NS(done=False)
+
+    def reject(*args, **kwargs):
+        raise ValueError("wrap sweep rejected")
+
+    hug.guard = NS(require_path=reject)
+    r.tick()
+    assert r._phase == "failed" and r._reason == "wrap sweep rejected"
+    assert len(rig.sent) == 1 and rig.released == [r._route]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+def test_hug_entry_rejection_never_issues_execute_id(rig):
+    from elesim_pilot.arm_trajectory import q_values
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+    from elesim_pilot.robot.arm.curobo import CuRoboError, hug_entry_samples
+
+    policy, target = _robot_hug_fixture(rig)
+    rig.h.q = SimQ(*(q_values(rig.h.q) + [0., .02, 0., 0.]))
+
+    class RejectEntry(rig.r.planner_factory):
+        def validate_hug_path(self, path, *, start, max_step):
+            entry = hug_entry_samples(start, path[0], max_step)
+            if np.any(np.isclose(entry[:, 1], .01)):
+                raise CuRoboError("entry blocked")
+
+    rig.r.planner_factory = RejectEntry
+    start_manual_hug(rig.r, None, policy, target, 180, robot_plan=True)
+    rig.r._worker.join(timeout=30)
+    rig.r.tick()
+    assert rig.r._phase == "failed" and rig.r._reason == "entry blocked"
+    assert not rig.r._plan_id and not rig.sent

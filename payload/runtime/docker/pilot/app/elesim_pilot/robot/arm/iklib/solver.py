@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import contextmanager
 from functools import lru_cache
 from dataclasses import dataclass
 from typing import Any, Optional, Sequence
@@ -92,16 +93,30 @@ def load_solver_context(
 
 
 @lru_cache(maxsize=2)
-def _load_curobo(model_path: str, world_path: str):
+def _load_curobo(model_path: str, world_path: str, mount=None):
     from pathlib import Path
     import yaml
     from ..curobo import CuRoboPlanner
-    return CuRoboPlanner(model_path, world=yaml.safe_load(Path(world_path).read_text()))
+    body = None if mount is None else np.asarray(mount).reshape(4, 4)
+    return CuRoboPlanner(model_path, world=yaml.safe_load(Path(world_path).read_text()), body_from_plate=body)
+
+
+@contextmanager
+def _planner_at_base(context):
+    from .kinematics import base_world_transform_from_context
+    body = context.get("body_from_plate")
+    if body is None:
+        yield _load_curobo(*context["curobo_paths"])
+        return
+    planner = _load_curobo(*context["curobo_paths"], tuple(np.asarray(body).flat))
+    with planner.at_base(base_world_transform_from_context(context)):
+        yield planner
 
 
 def validate_backend_configuration(context, q) -> None:
     if "curobo_paths" in context:
-        _load_curobo(*context["curobo_paths"]).validate_configuration(q)
+        with _planner_at_base(context) as planner:
+            planner.validate_configuration(q)
 
 
 def _optimize_position(
@@ -164,14 +179,14 @@ def solve_ik(
 ) -> IkSolveResult:
     if "curobo_paths" in context:
         from .kinematics import base_world_transform_from_context
-        planner = _load_curobo(*context["curobo_paths"])
         target = np.asarray(target_world, dtype=float).reshape(3)
         base = base_world_transform_from_context(context)
         local_target = base[:3, :3].T @ (target - base[:3, 3])
         seed = current_seed if current_seed is not None else Q_NEUTRAL
         try:
-            solution = np.asarray(planner.solve_position(local_target, seed=seed,
-                                                        tolerance_m=position_tol_m))
+            with _planner_at_base(context) as planner:
+                solution = np.asarray(planner.solve_position(local_target, seed=seed,
+                                                             tolerance_m=position_tol_m))
             model = _ReachModel(context=context, limit=context["limit"])
             error = float(np.linalg.norm(model.error_vec(solution, target)))
             if error > position_tol_m:

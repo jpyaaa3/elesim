@@ -30,6 +30,9 @@ from elesim_protocol import (
 from elesim_pilot.connection import PilotConnection
 from elesim_pilot.arm_trajectory import ArmTrajectory, StaleArmMeasurement, measured_planning_start, q_values
 from elesim_pilot.robot.arm import return_path
+from elesim_pilot.robot.arm.predicted_manual import (
+    BUDGET_S, LIBRARY as MANUAL_LIBRARY, ManualBudgetExceeded, PredictedManualCollision, ServoProfile,
+)
 from elesim_pilot.robot.arm.manual_collision import HomePreflightCollision, ManualArmCollision
 from elesim_pilot.robot.arm.iklib.kinematics import base_world_transform_from_context
 from elesim_pilot.imu_models import ImuModelCatalog
@@ -103,6 +106,7 @@ class _ControlFacade:
         self._mobile = None
         self._home_return = None
         self._home_payload = None
+        self._predicted_manual = None
 
     @property
     def mobile_manipulation(self):
@@ -186,7 +190,69 @@ class _ControlFacade:
         self._send_manual_controls(partial_u)
 
     def home_controls(self):
+        route = self._connection.motion_route()
+        if self._robot_route(route):
+            return self._send_robot_preset(route, self._service.home_control_goal)
         self._send_manual_controls(None)
+
+    def extend_arm_controls(self):
+        route = self._connection.motion_route()
+        if self._robot_route(route):
+            return self._send_robot_preset(route, self._service.extend_control_goal)
+        return self._service.extend_arm_controls()
+
+    def _send_robot_preset(self, route, goal):
+        service = self._service
+        with service._sim_reset_lock:
+            if service.sim_reset_in_progress or service.state.controls_locked:
+                raise RuntimeError('manual arm controls are locked')
+            self._send_robot_manual(route, preset=goal)
+            service.state.clear_ik_status()
+
+    def _send_robot_manual(self, route, *, preset=None, partial_u=None):
+        guard = self._predicted_manual
+        if guard is None:
+            raise RuntimeError('Robot manual collision checker unavailable')
+        service = self._service
+        host, start, world, body = self._manual_feedback()
+        # Preserve untouched axes during a drag. Only the measured pose and
+        # the resulting target define the predicted path.
+        goal = preset() if preset else service.partial_control_goal(
+            partial_u, reference_q=service.client.last_commanded_q or host.q)
+        target = q_values(goal)
+        deadline = time.monotonic() + BUDGET_S
+        velocity = self._connection.measured_arm_velocity
+        if preset is not None:
+            guard.require_path(start, target, world, body, velocity=velocity, deadline=deadline)
+        else:
+            keys = {str(key).strip().lower() for key in partial_u}
+            edited = [key in keys for key in ('linear', 'roll', 's1', 's2')]
+            target = guard.slider_target(start, target, world, body, edited,
+                                         velocity=velocity, deadline=deadline)
+        if time.monotonic() >= deadline:
+            raise ManualBudgetExceeded('manual arm check timed out')
+        self._publish_manual(target, route, False)
+
+    def _robot_route(self, route):
+        return any(
+            peer.get("role") == "robot" and peer.get("endpoint_id") == route[0]
+            and peer.get("instance_id") == route[1]
+            for peer in self._connection.endpoints
+        )
+
+    def send_claw_command(self, *, closed: bool) -> None:
+        route = self._connection.motion_route()
+        if not self._robot_route(route):
+            return self._service.send_claw_command(closed=closed)
+        # Just like a slider edit, never replay a manual click after reconnect.
+        with self._service._sim_reset_lock:
+            if self._service.sim_reset_in_progress or self._service.state.controls_locked:
+                raise RuntimeError('manual arm controls are locked')
+            sample = self._arm_trajectory._measured_state()
+            if sample.safety_fault:
+                raise RuntimeError(sample.safety_fault)
+            self._connection.send_manual_arm(
+                dict(command='target', source='target', claw_closed=bool(closed)), route)
 
     def _supports_timed_home(self,route):
         from elesim_protocol.timed_arm import HOME_CAPABILITY
@@ -217,6 +283,8 @@ class _ControlFacade:
             if service.sim_reset_in_progress or service.state.controls_locked:
                 raise RuntimeError('manual arm controls are locked')
             route = self._connection.motion_route()
+            if not home and self._robot_route(route):
+                return self._send_robot_manual(route, partial_u=partial_u)
             prior = service.client.last_commanded_q
             previous = None if prior is None else q_values(prior)
             if home and self._supports_timed_home(route):
@@ -284,6 +352,7 @@ class _ControlFacade:
             self._publish_manual(target, route, home)
             if home:
                 service.state.clear_ik_status()
+                print('[pilot] Home preset sent once; arrival unconfirmed', flush=True)
 
     def _manual_feedback(self, paired=None):
         service = self._service
@@ -316,10 +385,15 @@ class _ControlFacade:
         return host, start, world_from_arm, body_from_arm
 
     def _publish_manual(self, target, route, home):
-        self._arm_trajectory._measured_state()
+        measured = self._arm_trajectory._measured_state()
         state = self._service.state
-        payload = dict(command='target', source='slider', q=target.tolist())
-        if home:
+        # Automated aim/grasp routines also use "slider". Only operator
+        # actions on a physical route may request one servo-profile move.
+        robot = self._robot_route(route)
+        if robot and measured.safety_fault:
+            raise RuntimeError(measured.safety_fault)
+        payload = dict(command='target', source='manual_arm' if robot else 'slider', q=target.tolist())
+        if home and not robot:
             payload.update(target=[state.target_x, state.target_y, state.target_z],
                            target_dir=[state.target_vx, state.target_vy, state.target_vz])
         self._home_payload = payload
@@ -392,8 +466,7 @@ class _ControlFacade:
                 if (received <= run.sent_at or stamp is None or not np.isfinite(stamp)
                         or (run.measurement_stamp is not None and stamp <= run.measurement_stamp)):
                     return
-                error = abs(q_values(host.q) - run.target)
-                if np.any(error > self._manual_collision.geometry.arm.uncertainty):
+                if np.any(abs(q_values(host.q) - run.target) > self._manual_collision.geometry.arm.uncertainty):
                     return
             if run.pending is None:
                 run.pending = deque(range(len(run.steps)))
@@ -715,6 +788,9 @@ def _run() -> None:
         model_dir=directory / bundle.ik_config.curobo_model,
         world_path=(directory / bundle.ik_config.curobo_world) if bundle.ik_config.curobo_world else None)
     facade._manual_collision = ManualArmCollision(trajectory.model_dir)
+    if MANUAL_LIBRARY.is_file():
+        facade._predicted_manual = PredictedManualCollision(
+            facade._manual_collision, ServoProfile(runtime.service.control_mapping()))
     facade._arm_trajectory = trajectory
     mock_hug = MockHugCoordinator(
         link,

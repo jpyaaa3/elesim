@@ -10,7 +10,7 @@ import pytest
 
 from elesim_protocol import SimMappingConfig
 from elesim_robot.arm.dynamixel import NativeArm, _native_config
-from elesim_robot.config import HardwareConfig, SafetyConfig
+from elesim_robot.config import HardwareConfig, SafetyConfig, load_config
 
 ROOT = Path(__file__).resolve().parents[4]
 NATIVE = ROOT / "payload/runtime/native/robot/native_arm"
@@ -27,6 +27,9 @@ def controller_library(tmp_path_factory):
 #include "dynamixel_sdk/dynamixel_sdk.h"
 #include "motion_limits.h"
 extern "C" unsigned fake_read(int id, int address) { return dynamixel::registers[id][address]; }
+extern "C" void probe_profiles(int32_t* profiles, double* rates) {
+  elesim_arm::constrain_arm_profiles(profiles, rates);
+}
 extern "C" int fake_bad_enable() { return dynamixel::enabled_before_hold; }
 extern "C" void fake_set_load_raw(int id, unsigned value) {
   dynamixel::registers[id][126] = value;
@@ -42,7 +45,10 @@ extern "C" void fake_set_hardware_error(int id, int value) {
 }
 extern "C" unsigned fake_goal_at_reboot(int id) { return dynamixel::goal_at_reboot[id]; }
 extern "C" int fake_reboot_count(int id) { return dynamixel::reboot_count[id]; }
+extern "C" int fake_arm_writes() { return dynamixel::arm_writes.load(); }
+extern "C" void fake_time_profile() { dynamixel::registers[3][10] = 4; }
 extern "C" void fake_reset() {
+  dynamixel::arm_writes = 0;
   dynamixel::enabled_before_hold = 0;
   for (int id=1; id<=5; ++id) {
     dynamixel::hardware_errors[id] = 0;
@@ -76,14 +82,58 @@ def make_arm(path, *, safety=None, hardware=None):
     return arm, lib
 
 
+def test_robot_profile_caps_match_local_slew(controller_library):
+    robot = load_config(ROOT / "payload/config/robot/default.yaml")
+    config = _native_config(robot.arm, robot.mapping, robot.safety)
+    lib = ctypes.CDLL(str(controller_library))
+    lib.probe_profiles.argtypes = [ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_double)]
+    lib.probe_profiles.restype = None
+    assert config.max_motor_velocity_deg_s[0] == pytest.approx(200 * 2)
+    lib.probe_profiles(config.profile_velocity, config.max_motor_velocity_deg_s)
+    assert list(config.profile_velocity) == [218, 218, 122, 218, 20]
+    assert list(config.max_motor_velocity_deg_s) == pytest.approx([299.532, 299.532, 167.628, 299.532])
+
+    config.profile_velocity[:] = [240, 240, 240, 240, 20]
+    config.max_motor_velocity_deg_s[:] = [0.5, 100, 400, 400]
+    lib.probe_profiles(config.profile_velocity, config.max_motor_velocity_deg_s)
+    assert list(config.profile_velocity) == [1, 72, 122, 218, 20]
+    assert list(config.max_motor_velocity_deg_s) == pytest.approx([0.5, 98.928, 167.628, 299.532])
+
+
 def test_torque_on_preloads_measured_hold_before_enabling_any_motor(controller_library):
     arm, lib = make_arm(controller_library)
     try:
         arm.torque_on_all()
         assert lib.fake_bad_enable() == 0
+        assert [lib.fake_read(i, 112) for i in range(1, 6)] == [218, 218, 122, 218, 20]
         for motor in range(1, 6):
             assert lib.fake_read(motor, 64) == 1, f"motor {motor} torque not enabled"
             assert lib.fake_read(motor, 116) == lib.fake_read(motor, 132)
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("fault_id,raw", [(2, 1700), (1, 1000), (3, 1000), (4, 1000)])
+def test_roll_current_override_preserves_per_motor_torque_cut(controller_library, fault_id, raw):
+    arm, lib = make_arm(controller_library, hardware=HardwareConfig(roll_current_limit_ma=4400))
+    lib.fake_set_load_raw.argtypes = [ctypes.c_int, ctypes.c_uint]
+    try:
+        arm.torque_on_all()
+        lib.fake_set_load_raw(2, (-1500) & 0xFFFF)
+        deadline = time.monotonic() + 1.
+        while arm.snapshot().currents_ma.get(2) != -4035 and time.monotonic() < deadline:
+            time.sleep(.01)
+        snapshot = arm.snapshot()
+        assert snapshot.currents_ma[2] == -4035
+        assert snapshot.torque_enabled and not snapshot.fault
+        lib.fake_set_load_raw(fault_id, raw)
+        deadline = time.monotonic() + 1.
+        while not arm.snapshot().fault and time.monotonic() < deadline:
+            time.sleep(.01)
+        snapshot = arm.snapshot()
+        assert f"motor current limit exceeded: ID {fault_id} " in snapshot.fault
+        assert not snapshot.torque_enabled
+        assert all(lib.fake_read(motor_id, 64) == 0 for motor_id in range(1, 6))
     finally:
         arm.close()
 
@@ -122,6 +172,50 @@ def test_roll_motor_polarity_matches_command_and_measured_feedback(controller_li
         canonical_ticks = goal if direction > 0 else 4095 - goal
         expected = (canonical_ticks / 4095.0 - 0.5) * math.pi
         assert snapshot.q.roll_rad == pytest.approx(expected)
+    finally:
+        arm.close()
+
+
+def test_manual_goal_writes_once_and_auto_restarts_at_measurement(controller_library):
+    arm, lib = make_arm(controller_library)
+    goal = (-.1, math.pi / 2, math.pi / 5, -math.pi / 5)
+    try:
+        with pytest.raises(RuntimeError, match="torque"):
+            arm.manual_q(goal)
+        arm.torque_on_all()
+        arm.command_q((-.05, -.8, 0., 0.))
+        arm.manual_q(goal)
+        writes = lib.fake_arm_writes()
+        assert [lib.fake_read(i, 116) for i in range(1, 5)] == [
+            round(200 * 4095 / 360), 4095, 4095, 4095]
+        time.sleep(.04)
+        assert lib.fake_arm_writes() == writes
+        arm.manual_q((-.06, -1., 0., 0.))
+        assert lib.fake_arm_writes() == writes + 1
+        arm.command_q((-.1, .8, 0., 0.))
+        deadline = time.monotonic() + 1.
+        assert lib.fake_arm_writes() >= writes + 2
+        while lib.fake_read(2, 116) == 2048 and time.monotonic() < deadline:
+            time.sleep(.002)
+        assert 2048 < lib.fake_read(2, 116) < 3000
+        arm.manual_q(goal)
+        arm.safe_hold_arm()
+        time.sleep(.03)
+        assert lib.fake_read(2, 116) == 2048
+    finally:
+        arm.close()
+
+
+def test_manual_profile_and_bounds_checked_before_write(controller_library):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        with pytest.raises(RuntimeError, match="bounds"):
+            arm.manual_q((-.5, 0., 0., 0.))
+        lib.fake_time_profile()
+        with pytest.raises(RuntimeError, match="velocity profile"):
+            arm.manual_q((-.1, .3, 0., 0.))
+        assert lib.fake_arm_writes() == 0
     finally:
         arm.close()
 

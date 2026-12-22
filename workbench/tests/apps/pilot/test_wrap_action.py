@@ -534,6 +534,17 @@ def test_the_load_limit_can_be_disabled(monkeypatch):
     assert len(arm.waits) == 1
 
 
+def test_roll_abort_override_does_not_change_other_thresholds(monkeypatch):
+    from elesim_pilot.pick.wrap import wrap_grasp_config_from_mapping
+
+    cfg = wrap_grasp_config_from_mapping({"abort_roll_current_ma": 4400})
+    arm = _adapter(monkeypatch, cfg)
+    arm.host.motor_currents_ma = {1: 2401, 2: -4035, 3: -2401, 4: 2401}
+    assert arm.overloaded() == {"1": 2401, "3": -2401, "4": 2401}
+    arm.host.motor_currents_ma = {2: -4401}
+    assert arm.overloaded() == {"2": -4401}
+
+
 def test_runner_advances_one_step_with_load_limit_disabled():
     arm = _Arm()
     outcome = WrapGraspRunner(

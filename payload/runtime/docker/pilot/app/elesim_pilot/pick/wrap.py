@@ -123,6 +123,7 @@ class WrapGraspConfig:
     #: reason to read, and 1500 mA is comfortably under that latch while still
     #: above what an unobstructed move draws.  Zero disables the check.
     abort_current_ma: float = 2400.0
+    abort_roll_current_ma: float | None = None
     #: How close counts as arrived, and whether the arm has to come to rest.
     #:
     #: `_wait_until_q_settled` defaults to 2 mm / 2 deg held for three
@@ -190,6 +191,17 @@ class WrapGraspConfig:
     #: see whether the object is actually up.
     lift_hold_s: float = 2.0
     max_steps: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        limit = self.abort_roll_current_ma
+        if limit is not None and (type(limit) not in (float, int) or not math.isfinite(limit) or limit <= 0):
+            raise ValueError("abort_roll_current_ma must be a finite positive current")
+
+    def exceeds_abort_current(self, motor_id: str, current_ma: float) -> bool:
+        limit = self.abort_roll_current_ma if motor_id == "2" else None
+        if limit is None:
+            limit = self.abort_current_ma
+        return limit > 0.0 and abs(current_ma) > limit
 
 
 @dataclass
@@ -751,13 +763,10 @@ class WrapActions:
 
         def overloaded() -> dict:
             """Which motors are over the abort threshold, if any."""
-            limit = float(cfg.abort_current_ma)
-            if limit <= 0.0:
-                return {}
             return {
                 motor: value
                 for motor, value in currents().items()
-                if abs(float(value)) > limit
+                if cfg.exceeds_abort_current(motor, float(value))
             }
 
         runner = WrapGraspRunner(

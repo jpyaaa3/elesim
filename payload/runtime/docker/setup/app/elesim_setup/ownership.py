@@ -1456,6 +1456,7 @@ def install_host_uninstaller_bundle(
         "build_cache.py",
         "source_retention.py",
         "sim_quadrants_install.py",
+        "pilot_curobo_install.py",
         "image_cleanup.py",
         "releases.py",
         "shell.py",

@@ -355,6 +355,10 @@ class MotionCommandRequest:
             raise ProtocolError("motion command must contain 1..128 non-whitespace characters")
         if "u" in raw:
             raise ProtocolError("legacy u motor targets are not supported by protocol v6")
+        if raw.get("source") == "manual_arm" and (
+            command != "target" or raw.keys() != {"command", "source", "q"}
+        ):
+            raise ProtocolError("manual_arm requires a standalone q target")
         if command == "set_imu_model":
             _unknown(raw, {"command", "model", "selection_id"}, context="IMU model command")
             _identifier(raw.get("selection_id"), name="IMU model selection id")

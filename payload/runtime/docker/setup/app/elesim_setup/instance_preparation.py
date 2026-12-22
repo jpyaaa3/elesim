@@ -25,6 +25,7 @@ from .instance_identity import (
 )
 from .releases import ReleaseManifest, load_release, release_key, runtime_data_digest
 from .sim_quadrants_install import seed_path as quadrants_seed_path
+from .pilot_curobo_install import installed_seed as pilot_seed
 from .instance_compose import render_instance_services
 from .instance_security import active_instance_security_path
 from .state import InstallState
@@ -242,6 +243,10 @@ def prepare_instance_services(
             instance_scoped=True,
             compute=instance.role_compute.get(role, None if role == "ui" else scoped.compute),
         )
+        if role == "pilot" and service["environment"].get("CUDA_VISIBLE_DEVICES") != "":
+            seed = pilot_seed(state.prefix_path, manifest.image_ids[role], manifest.runtime_data_digest)
+            if seed is not None:
+                service["volumes"].append(f"{seed}:/opt/elesim/pilot-curobo:ro")
         if role == "sim":
             service["environment"]["ELESIM_SIM_VIEWER"] = "1" if instance.viewer else "0"
             floor_seed = (

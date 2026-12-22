@@ -123,6 +123,7 @@ class ArmController {
         writer_(port_.get(), packet_, kGoalPosition, 4),
         reader_(port_.get(), packet_, kPresentPosition, 4) {
     validate_config(config_);
+    elesim_arm::constrain_arm_profiles(config_.profile_velocity, config_.max_motor_velocity_deg_s);
     if (device_.empty() || !port_ || !packet_) {
       throw std::invalid_argument("Dynamixel device is unavailable");
     }
@@ -139,6 +140,13 @@ class ArmController {
     std::lock_guard<std::mutex> guard(mutex_);
     if (opened_) throw std::runtime_error("claw configuration requires a closed bus");
     ids_.assign(kIds.begin(), kIds.begin() + (enabled ? 5 : 4));
+  }
+
+  void set_roll_current_limit_ma(int32_t limit) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (opened_) throw std::runtime_error("Roll current configuration requires a closed bus");
+    if (limit <= 0) throw std::invalid_argument("Roll current limit must be positive");
+    roll_current_limit_ma_ = limit;
   }
 
   void open() {
@@ -170,17 +178,34 @@ class ArmController {
     }
   }
 
-  void command_q(const double* raw) {
+  void command_q(const double* raw, bool manual = false) {
     if (raw == nullptr) throw std::invalid_argument("missing q");
     std::array<double, 4> theoretical{};
     std::copy(raw, raw + 4, theoretical.begin());
     std::lock_guard<std::mutex> guard(mutex_);
     require_open();
     require_healthy();
-    // Validate now, but only the rate-limited local loop may write a target.
     const auto corrected =
         elesim_arm::correct_q(theoretical, current_imu_locked(), model_);
-    (void)map_q(config_, corrected);
+    const auto degrees = map_q(config_, corrected);
+    if (manual) {
+      if (!torque_enabled_) throw std::runtime_error("arm torque is off");
+      verify_manual_profile();
+      // The servo owns the entire move. Never let an older streamed goal
+      // overwrite this write or use the endpoint as a measured start.
+      theoretical_q_.reset();
+      commanded_degrees_.reset();
+      write_arm_degrees(degrees);
+      return;
+    }
+    if (torque_enabled_ && !commanded_degrees_) {
+      // Cancel the servo's outstanding final goal even if the first
+      // automatic sample exactly matches the measured position.
+      const auto start = measured_degrees();
+      write_arm_degrees(start);
+      commanded_degrees_ = start;
+      last_control_at_ = std::chrono::steady_clock::now();
+    }
     theoretical_q_ = theoretical;
   }
 
@@ -274,13 +299,8 @@ class ArmController {
       torque_off_locked();
       for (uint8_t id : ids_) write1(id, kOperatingMode, 3);
       for (size_t index = 0; index < ids_.size(); ++index) {
-        int velocity = config_.profile_velocity[index];
-        if (index < 4) {
-          velocity = std::min(velocity, std::max(1, static_cast<int>(std::floor(
-              config_.max_motor_velocity_deg_s[index] / (0.229 * 6.0)))));
-        }
         write4(kIds[index], kProfileVelocity,
-               static_cast<uint32_t>(velocity));
+               static_cast<uint32_t>(config_.profile_velocity[index]));
         write4(kIds[index], kProfileAcceleration,
                static_cast<uint32_t>(config_.profile_acceleration[index]));
       }
@@ -323,6 +343,13 @@ class ArmController {
     theoretical_q_.reset();
     last_corrected_q_.reset();
     if (!torque_enabled_) return;
+    const auto degrees = measured_degrees();
+    write_arm_degrees(degrees);
+    commanded_degrees_ = degrees;
+    last_control_at_ = std::chrono::steady_clock::now();
+  }
+
+  std::array<double, 4> measured_degrees() {
     std::array<int32_t, 5> ticks{};
     read_positions(ticks);
     std::array<double, 4> degrees{};
@@ -331,9 +358,7 @@ class ArmController {
       const int oriented = config_.motor_direction[i] < 0 ? kTickMax - tick : tick;
       degrees[i] = static_cast<double>(oriented) * 360.0 / kTickMax;
     }
-    write_arm_degrees(degrees);
-    commanded_degrees_ = degrees;
-    last_control_at_ = std::chrono::steady_clock::now();
+    return degrees;
   }
 
   void clear_fault() {
@@ -539,7 +564,29 @@ class ArmController {
     check_result(result, error, id);
   }
 
+  void verify_manual_profile() {
+    if (manual_profile_verified_) return;
+    // Drive Mode bit 2 changes the velocity register to a duration in ms.
+    // Check once per torque cycle before delegating motion to the servos.
+    constexpr uint16_t drive_mode = 10;
+    for (int i = 0; i < 4; ++i) {
+      uint8_t mode = 0, error = 0;
+      uint32_t velocity = 0;
+      int result = packet_->read1ByteTxRx(port_.get(), kIds[i], drive_mode, &mode, &error);
+      check_result(result, error, kIds[i]);
+      result = packet_->read4ByteTxRx(port_.get(), kIds[i], kProfileVelocity, &velocity, &error);
+      check_result(result, error, kIds[i]);
+      if ((mode & 4) || !velocity || velocity != static_cast<uint32_t>(config_.profile_velocity[i]) ||
+          velocity * (0.229 * 6.0) > config_.max_motor_velocity_deg_s[i]) {
+        throw std::runtime_error("manual arm needs a bounded velocity profile on ID " +
+                                 std::to_string(kIds[i]));
+      }
+    }
+    manual_profile_verified_ = true;
+  }
+
   void torque_off_locked() {
+    manual_profile_verified_ = false;
     theoretical_q_.reset();
     last_corrected_q_.reset();
     commanded_degrees_.reset();
@@ -619,9 +666,13 @@ class ArmController {
     for (size_t index = 0; index < 4; ++index) {
       // Gripper address 126 is an estimated load value, not a current sample.
       // Only the four arm-axis current readings participate in this limit.
-      if (std::abs(currents[index]) > config_.current_limit_ma) {
+      const int32_t limit = kIds[index] == 2 && roll_current_limit_ma_ > 0
+                                ? roll_current_limit_ma_ : config_.current_limit_ma;
+      if (std::abs(currents[index]) > limit) {
         trip_fault_locked("motor current limit exceeded: ID " +
-                          std::to_string(kIds[index]));
+                          std::to_string(kIds[index]) + " measured " +
+                          std::to_string(currents[index]) + " mA (limit " +
+                          std::to_string(limit) + " mA)");
         break;
       }
     }
@@ -718,6 +769,8 @@ class ArmController {
 
   std::string device_;
   ElesimArmConfig config_;
+  bool manual_profile_verified_ = false;
+  int32_t roll_current_limit_ma_ = 0;
   std::unique_ptr<dynamixel::PortHandler> port_;
   dynamixel::PacketHandler* packet_;
   dynamixel::GroupSyncWrite writer_;
@@ -770,7 +823,7 @@ ArmController& arm(void* handle) {
 
 extern "C" {
 
-int elesim_arm_abi_version() { return 5; }
+int elesim_arm_abi_version() { return 6; }
 
 void* elesim_arm_create(const char* device, const ElesimArmConfig* config,
                         char* error, size_t error_size) {
@@ -790,9 +843,16 @@ int elesim_arm_set_claw_enabled(void* handle, int32_t enabled, char* error, size
     arm(handle).set_claw_enabled(enabled != 0);
   }, error, size);
 }
+int elesim_arm_set_roll_current_limit_ma(void* handle, int32_t limit, char* error, size_t size) {
+  return guarded([&] { arm(handle).set_roll_current_limit_ma(limit); }, error, size);
+}
 int elesim_arm_open(void* handle, char* error, size_t size) {
   return guarded([&] { arm(handle).open(); }, error, size);
 }
+int elesim_arm_manual_q(void* handle, const double* q, char* error, size_t size) {
+  return guarded([&] { arm(handle).command_q(q, true); }, error, size);
+}
+
 int elesim_arm_command_q(void* handle, const double* q, char* error, size_t size) {
   return guarded([&] { arm(handle).command_q(q); }, error, size);
 }
