@@ -13,6 +13,8 @@ with patch.object(sys, 'path', [str(research/'experiments'), str(research/'analy
     from go2_knee_tracking_fit import TRACKING_FIELDS, passes_tracking, phase_table_seeds, rank as tracking_rank
 
 
+# Use the same physical bundle as the clearance tests, including in a dev checkout.
+@patch('go2_flat_ab.MODEL', research.parents[1] / 'payload/data/models/assemblies/zed-mini')
 class HalfStrideTest(unittest.TestCase):
     def test_start_phase_shifts_the_waveform_and_preserves_half_stride_symmetry(self):
         coeff = np.random.default_rng(4).normal(0., .02, (5, 6))

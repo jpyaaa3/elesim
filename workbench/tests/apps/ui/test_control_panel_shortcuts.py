@@ -255,11 +255,11 @@ def test_manual_obstacle_scope_visible_before_first_robot_motion(monkeypatch):
 
 @pytest.mark.parametrize('report,expected', [
     (dict(state='CLEAR', clipped=True, limit=dict(pair='claw / plate', gap_mm=1., margin_mm=2.)),
-     ['Limited', 'claw / plate', 'Path check only']),
+     ['Limited', 'claw / plate', 'Path check only', 'Status > Hardware']),
     (dict(state='CLEAR', cause='DISPATCH', reason='DDS write failed'),
-     ['Dispatch failed', 'DDS write failed', 'Motion may continue']),
+     ['Dispatch failed', 'DDS write failed', 'Motion may continue', 'Status > Hardware']),
     (dict(state='UNRESOLVED', cause='TIMEOUT'), ['No new goal sent', 'Pilot load']),
-    (dict(state='UNRESOLVED', cause='INPUT'), ['No new goal sent', 'feedback']),
+    (dict(state='UNRESOLVED', cause='INPUT'), ['No new goal sent', 'feedback', 'Status > Hardware']),
     (dict(state='UNRESOLVED', cause='CHECKER'), ['No new goal sent', 'native checker']),
     (dict(state='MARGIN'), ['No new goal sent', 'previous move may continue', 'different path']),
 ])

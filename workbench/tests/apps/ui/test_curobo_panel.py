@@ -76,6 +76,7 @@ def test_request_error_is_kept_after_callback_and_other_snapshots(monkeypatch):
         messages.clear()
         ik._draw_curobo(panel)
         assert "Request failed: Robot not connected" in messages, (phase, messages)
+        assert any("Status > Hardware" in line for line in messages)
         assert any("[ID unavailable]" in line for line in messages)
 
 
@@ -98,7 +99,7 @@ def test_stop_failure_keeps_own_request_across_disconnect(monkeypatch):
         ik._draw_curobo(panel)
         assert f"{stamp} cancel_arm_trajectory [req-2]" in messages
         assert "Request failed: timeout" in messages
-        assert any("Stop unconfirmed" in line for line in messages)
+        assert any("Stop unconfirmed" in line and "Status > Hardware" in line for line in messages)
 
 
 @pytest.mark.parametrize("current_xyz", [
@@ -218,7 +219,7 @@ def test_manual_panel_targets_and_hug_with_details_collapsed(monkeypatch, status
     assert inputs == ["Target xyz", "Target dir"]
     assert buttons == ["Plan", "Execute", "Stop", "Hug"]
     assert not hasattr(panel, "_curobo_action")
-    assert messages[:2] == ["Target diameter", "cuRobo | idle | " + ("Blocked" if status else "Unavailable")]
+    assert messages[:2] == ["Target diameter", "Arm trajectory | idle | " + ("Blocked" if status else "Unavailable")]
     if status:
         assert "Planning unavailable: lease required" in messages
 
@@ -404,10 +405,15 @@ def test_worker_exit_does_not_hide_active_execution_or_show_planning_time(monkey
 def test_curobo_stage_visible_when_collapsed(monkeypatch, phase, stage, reason):
     messages = capture_status(monkeypatch)
     ik.imgui.tree_node = lambda _: False
-    status = dict(phase=phase, available=True, stage=stage, reason=reason)
+    status = dict(phase=phase, available=True, stage=stage, reason=reason, elapsed_s=8., execution_elapsed_s=0.,
+                  planner_startup=dict(stage="ready", elapsed_s=11.5))
     panel = NS(service=NS(session=NS(service_value=lambda *_: status)))
     ik._draw_curobo(panel)
     assert any(stage in message for message in messages)
+    assert any(line.startswith(f"Arm trajectory | {phase}") for line in messages)
+    assert any(line.startswith("cuRobo | Planner ready") for line in messages)
+    assert any("planning elapsed: 8.0 s" in line for line in messages) == (phase == "planning")
+    assert not any("execution elapsed" in line for line in messages)
     if reason:
         assert reason in messages
     if stage == "saved path preflight failed":

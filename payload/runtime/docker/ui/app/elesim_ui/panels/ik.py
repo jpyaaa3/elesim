@@ -138,9 +138,9 @@ def _draw_request_error(action):
     label = "Outcome unconfirmed" if action.get("unconfirmed") else "Request failed"
     imgui.text_wrapped(f"{label}: " + action["error"])
     if name == "cancel_arm_trajectory":
-        imgui.text_wrapped("Stop unconfirmed. Check motion and Robot faults before issuing another command.")
+        imgui.text_wrapped("Stop unconfirmed. Check motion and Robot faults in Status > Hardware before issuing another command.")
     else:
-        imgui.text_wrapped("Check Pilot connectivity and Robot state in Hardware before retrying.")
+        imgui.text_wrapped("Check Pilot connectivity and Robot state in Status > Hardware before retrying.")
 
 
 def _action_button(label, enabled, width):
@@ -271,7 +271,7 @@ def _draw_curobo(panel):
         summary.append("Stopping" if action["name"] == "cancel_arm_trajectory" else "Pending")
     elif action.get("error"):
         summary.append("Outcome unconfirmed" if action.get("unconfirmed") else "Request failed")
-    label = f"Hug {hug:g} mm" if hug is not None else "cuRobo"
+    label = f"Hug {hug:g} mm" if hug is not None else "Arm trajectory"
     if action.get("name") == "start_manual_hug" and (action.get("error") or action.get("pending")):
         label = "Hug"
         summary = ["Outcome unconfirmed" if action.get("unconfirmed") else
@@ -282,7 +282,7 @@ def _draw_curobo(panel):
         stage = {"starting": "Starting worker", "cache": "Checking cache", "loading": "Loading model",
                  "joint_warmup": "Warming joint planner", "position_ik_warmup": "Warming position IK",
                  "ready": "Planner ready", "failed": "Startup failed", "stopped": "Worker stopped"}
-        line = f"cuRobo  {stage.get(startup['stage'], startup['stage'])}  {startup['elapsed_s']:.1f} s"
+        line = f"cuRobo | {stage.get(startup['stage'], startup['stage'])}  {startup['elapsed_s']:.1f} s"
         if startup.get("cache"):
             line += "  cache " + startup["cache"].replace("_", " ")
         imgui.text_wrapped(line)
@@ -304,7 +304,7 @@ def _draw_curobo(panel):
         if phase in {"executing", "settling"}:
             if "execution_elapsed_s" in status:
                 line += f" | execution elapsed: {status['execution_elapsed_s']:.1f} s"
-        elif "elapsed_s" in status:
+        elif phase in {"planning", "ready"} and "elapsed_s" in status:
             line += f" | planning elapsed: {status['elapsed_s']:.1f} s"
         imgui.text_wrapped(line)
     if status.get("reason"):

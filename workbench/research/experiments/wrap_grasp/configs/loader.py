@@ -372,11 +372,11 @@ class StartPoseConfig:
     #: began a third of the way to a topple, and 62% of them ended in one with
     #: the pole flat at 90 deg and the wrap angle still 0.
     #: Straighten, retract and roll clear, come back in alongside the pole,
-    #: then close the wrap.  Worst tilt the reset leaves over t = 0.1 to 0.9:
-    #: 23.0 deg for the straight line, 17.4 for one via point, 4.8 for these.
+    #: then close the wrap.  The roll stays at the 130 mm retraction limit.
+    #: Historical tilt data used a longer stroke.
     path: tuple[tuple[float, float, float, float], ...] = (
-        (-0.166, 0.0, 0.0, 0.0),
-        (-0.16666666666666666, -1.5673, 0.0, 0.0),
+        (-0.130, 0.0, 0.0, 0.0),
+        (-0.130, -1.5673, 0.0, 0.0),
         (-0.092, -1.5673, -0.2094, -0.3142),
     )
     #: Interpolation from Home (0) to `near_waypoint` (1), sampled per env.

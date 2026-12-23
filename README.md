@@ -146,10 +146,10 @@ Robot 카메라는 좌우 함께 또는 한쪽을 크게 볼 수 있다. 창 가
 뜻한다. `TIMEOUT`은 검사 시간 초과, `INPUT`은 자세나 입력 조건 문제, `CHECKER`는
 검사기 준비 실패다. `Passed`는 경로 검사 통과만 의미한다. `Blocked`이면 새 목표를
 보내지 않았고 이전 동작은 계속될 수 있다. `DISPATCH`는 검사 통과 뒤 송신 처리 중
-오류가 발생한 경우다. 재시도 전에 Hardware에서 해당 요청 ID와 실측 상태를 확인한다.
+오류가 발생한 경우다. 재시도 전에 `Status → Hardware`에서 해당 요청 ID와 실측 상태를 확인한다.
 검사 결과만으로 실물의 접촉 여부나 명령 도달 여부를 알 수 없다.
 
-실물 조작이 멈추면 UI의 `Hardware`에서 `UI DDS` 등록, `Pilot discovery` 발견 여부,
+실물 조작이 멈추면 `Status` 탭의 `Hardware`에서 `UI DDS` 등록, `Pilot discovery` 발견 여부,
 `Pilot reply` 응답 시각을 차례로 확인한다. Pilot을 발견해도 새 응답이 없으면
 양방향 통신이 확인되지 않은 상태다. 그다음 `Robot discovery`와 `Robot lease reply`를
 확인한다. `received`는 선택한 Robot에서 제어권 부여 응답을 받았다는 뜻이다.
@@ -165,14 +165,17 @@ Robot의 `rejected`이면 토크와 고장 상태를 확인한다.
 `Last sent`는 Pilot이 보낸 마지막 목표다. Robot의 `accepted`는 명령 처리 응답이며,
 모터 적용과 목표 도달은 미확인이다. `Sent - measured`는 리니어 mm와 회전축 도 단위다.
 실측이 오래되면 `-`가 표시된다. 전류 제한은 Robot이 보고한 ID 1~4 순서다.
-cuRobo 패널에서 캐시 확인, 관절 계획 예열, 위치 IK 예열, 준비와 실패를 구분할 수 있다.
+`Manual → Grasp & Hug`에서 캐시 확인, 관절 계획 예열, 위치 IK 예열, 준비와 실패를 구분할 수 있다.
+왼쪽 패널을 아래로 스크롤하면 GO2 Locomotion 아래에 있다.
+`Arm trajectory`는 현재 팔 작업의 결과이고 `cuRobo | Planner ready`는 계획기 준비 상태다.
+계획기가 준비된 상태에서도 실행은 실패할 수 있다. 이때는 `Stage`와 바로 아래 원인을 확인한다.
 `Worker stopped`는 준비를 마친 작업자가 종료됐다는 뜻이다. 다시 계획하기 전에
 Pilot과 GPU 상태를 확인한다. 실행 중에는 `execution elapsed`로 실행 시간을 확인한다.
 `saved path preflight failed`가 표시되면 저장 파일과 현재 모델·월드·모터 설정을
 대조한다. `Stop unconfirmed`가 뜨면 정지 여부와 Robot 고장을 확인한 뒤 조작한다.
 `Outcome unconfirmed`와 `UI callback queue full`이 함께 뜨면 UI가 요청 결과를
 표시하기 전에 대기열이 가득 찬 경우다. 요청은 자동으로 반복되지 않는다.
-최신 Pilot 상태와 Hardware의 요청 ID를 대조하고, 정지 확인이 필요하면 `Stop`을 다시 누른다.
+최신 Pilot 상태와 `Status → Hardware`의 요청 ID를 대조하고, 정지 확인이 필요하면 `Stop`을 다시 누른다.
 `Pilot failure`에는 실패를 기록한 Pilot의 UTC 시각과 원래 요청 ID가 표시된다.
 계획과 실행의 요청 ID는 다르다. 해당 ID로 Pilot 로그를 검색한다. 요청 ID가
 없는 경우에는 최근에 누른 버튼만으로 실패한 명령을 추정하지 않는다.
@@ -222,6 +225,24 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 
 <br>
 
+### 업데이트 대상을 확인하고 적용하기
+
+각 호스트의 설치 `bin/`에서 먼저 다음 명령으로 저장된 저장소와 버전을 확인한다.
+
+```bash
+grep -E '^recorded_(repository|ref)=' ./elesim-update
+```
+
+`recorded_ref=main`이면 `./elesim update`로 main을 받는다. 40자리 커밋으로
+고정된 설치는 기본 명령을 다시 실행해도 그 커밋을 사용한다. main을 계속
+추적하려면 `ELESIM_REF=main ./elesim update`를 실행한다. 여러 호스트에서
+같은 버전을 재현할 때는 [동일 커밋으로 갱신하는 방법](docs/setup.md#update)을 따른다.
+Tailscale 사이드카를 쓰는 설치는 갱신 중 관리 연결이 끊길 수 있다.
+
+컨테이너 설치에서는 업데이트 후에도 기존 시스템이 이전 릴리스를 사용한다.
+대상 호스트의 빌드가 모두 성공하면 연결관리자에서 해당 시스템의 등록을
+교체하고 `./elesim up <system-id>`로 기동한다. 역할 재시작은 기존 이미지를 유지한다.
+
 ### 한 역할만 확인하거나 복구하기
 
 해당 컨테이너가 설치된 호스트에서 실행한다. 아래 세 명령은 상황에 맞게 하나를 고른다.
@@ -234,7 +255,6 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 
 `pilot`, `sim`, `ui` 중 해당 설치에 등록한 역할만 선택한다. Pilot을 재시작하면
 제어권과 실행 중인 작업이 끊길 수 있다. 동작 중인 장비의 상태를 먼저 확인한다.
-현재 이미지와 설정을 유지하며 새 릴리스를 적용하려면 등록을 교체하고 기동한다.
 기존 등록에 역할 명령이 없으면 [이행 절차](docs/setup.md#단일-역할-로그와-복구)를 따른다.
 
 ### Respawn과 화면 정면

@@ -31,7 +31,7 @@ def preview_panel(*, robot_camera=False, scenario='offline'):
     from elesim_ui.operator import RemoteControlService, RemotePanelState
 
     class Cache:
-        status = NS(pilot_online=False)
+        status = NS(pilot_online=False, dds_online=False, last_snapshot_age_s=float("inf"))
 
         def __init__(self):
             self.values, self.services, self.requests, self.callbacks = {}, {}, [], []
@@ -146,7 +146,7 @@ def preview_panel(*, robot_camera=False, scenario='offline'):
     if scenario not in SCENARIOS:
         raise ValueError('Unknown UI preview scenario: '+scenario)
     if scenario != 'offline':
-        cache.status = NS(pilot_online=True)
+        cache.status = NS(pilot_online=True, pilot_discovered=True, dds_online=True, last_snapshot_age_s=.05)
         cache.services.update(has_client=True,current_host_state=NS(connected=True,
             torque_enabled=True,safety_fault='',device='',ports=(),tx_seq=0,rx_age_s=0.,
             reply_ok=True,reply_reason='',motor_positions_raw={},motor_positions_deg={},
@@ -182,6 +182,15 @@ def preview_panel(*, robot_camera=False, scenario='offline'):
             cache.services['object_scan'].update(phase='failed',
                 reason='Illustrative failure: completion model assets unavailable on Pilot.')
         elif scenario == 'robot':
+            cache.services['arm_trajectory'].update(
+                robot_hug_target=True,
+                arm_command=dict(target='robot-preview', discovered=True, lease_reply=True, fresh=True,
+                                 owner='pilot-preview', torque=True, measured=[-.101, 0., 0., 0.],
+                                 currents={'1': 0, '2': -85, '3': 120}, limits=dict.fromkeys('1234', 2500),
+                                 sent=dict(id='preview-motion', source='manual_arm', request_id='preview-ui',
+                                           robot='accepted', q=[-.1, 0., 0., 0.])),
+                manual_clearance=dict(action='button', state='MARGIN', elapsed_ms=1.2,
+                                      pair='housing / gripper_claw_right', gap_mm=1.52, margin_mm=2.0))
             cache.services.update(active_endpoint='robot-preview',available_endpoints=[
                 dict(endpoint_id='robot-preview',role='robot',instance_id='robot-boot-preview')])
             cache.services['object_scan'].update(can_start=False,
@@ -198,6 +207,7 @@ def preview_panel(*, robot_camera=False, scenario='offline'):
 
 def configure_panel(tab, controls, source, scale, scenario='offline', stage=None):
     panel, cache = preview_panel(robot_camera=source == 'robot',scenario=scenario)
+    panel._host_state = panel.service.current_host_state()
     panel._workspace_tab_request = tab
     panel._workspace_controls_visible = controls
     panel._ui_resolution_requested_scale = panel._ui_resolution_scale = scale

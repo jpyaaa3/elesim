@@ -846,11 +846,11 @@ start_pose:
   # as little as it can: the S-shaped Home coil unfolding *while* the arm rolls
   # is what swept it through the pole.
   #
-  # Worst tilt the reset leaves behind, over t = 0.1 to 0.9, no policy acting:
+  # Historical tilt with 166 mm retraction. Remeasure for the 130 mm path.
   #
   #   straight line to the wrap        23.0 deg   27 mm
   #   one via point                    17.4 deg   35 mm
-  #   these three                       4.8 deg    7 mm
+  #   previous three via points         4.8 deg    7 mm
   #
   # The third pose has to do more than leave the pole alone: the wrap has to be
   # reachable *from* it.  Picking it as "closest without touching" gave a coil
@@ -861,8 +861,8 @@ start_pose:
   # surface, nothing touching.  Its linear stage already matches the wrap's, so
   # the last leg only closes the curl and does not advance into the object.
   path:
-    - [-0.166,  0.0000,  0.0000,  0.0000]
-    - [-0.16666666666666666, -1.5673,  0.0000,  0.0000]
+    - [-0.130,  0.0000,  0.0000,  0.0000]
+    - [-0.130, -1.5673,  0.0000,  0.0000]
     - [-0.092, -1.5673, -0.2094, -0.3142]
   # Interpolation from Home (0) to near_waypoint (1), sampled per env so one
   # rollout spans a spread of difficulties rather than a single point.

@@ -327,18 +327,18 @@ def _draw_manual_clearance(panel):
     if 'reason' in report:
         imgui.text_wrapped(report['reason'])
     if dispatch_error:
-        imgui.text_wrapped("Dispatch failed. Check Hardware for the request ID and Robot state before retrying. "
+        imgui.text_wrapped("Dispatch failed. Check Status > Hardware for the request ID and Robot state before retrying. "
                            "Motion may continue.")
     elif blocked:
         imgui.text_wrapped("No new goal sent. A previous move may continue.")
         advice = {
             'TIMEOUT': 'Check Pilot load and current posture before retrying.',
-            'INPUT': 'Check measured arm and Go2 feedback, mount and faults in Hardware.',
+            'INPUT': 'Check feedback and faults in Status > Hardware. Verify the Go2 pose and arm mount.',
             'CHECKER': 'Check the Pilot model bundle and native checker version.',
         }
         imgui.text_wrapped(advice.get(cause, 'Check the link pair and choose a different path.'))
     else:
-        imgui.text_wrapped("Path check only. See Hardware for Pilot send and Robot reply.")
+        imgui.text_wrapped("Path check only. See Status > Hardware for Pilot send and Robot reply.")
 
 
 def draw_control_4dof_panel(panel) -> None:

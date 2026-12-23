@@ -4,8 +4,8 @@ A straight line between two waypoints is not a path.  The direct Home-to-wrap
 line runs through the pole: with no policy acting at all, the reset alone left
 the object 11 deg tilted at t = 0.8, 17 deg at 0.7 and 23 deg at 0.6 against a
 60 deg topple limit, and the run that used it sat at t = 0.70 for 210 iterations
-with 62% of episodes ending as topples.  Three via points bring the worst tilt
-over t = 0.1 to 0.9 down to 4.8 deg.
+with 62% of episodes ending as topples. The historical three-point reset
+used a longer stroke than the current model.
 
 These tests are about the interpolation arithmetic, which is what makes the via
 points reachable at all; the poses themselves are measured, not asserted.
@@ -84,6 +84,9 @@ def test_an_empty_path_leaves_just_the_near_pose():
 def test_the_shipped_path_ends_where_the_wrap_is():
     config = load_config()
     points = config.start_pose.waypoints()
+    assert points == StartPoseConfig().waypoints()
+    assert points[0][0] == points[1][0] == config.arm.limits.linear_m[0]
+    assert points[0][2:] == points[1][2:] == (0., 0.)
     assert points[-1] == tuple(float(v) for v in config.start_pose.near_waypoint)
     limits = config.arm.limits
     outside = [(i, point[0]) for i, point in enumerate(points)

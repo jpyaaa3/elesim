@@ -542,7 +542,10 @@ def test_scoped_update_reads_only_fresh_authenticated_revision_handoff(
     ).returncode == 0
 
 
-def test_update_executes_refreshed_release_with_existing_lock(tmp_path: Path) -> None:
+@pytest.mark.parametrize("override", [None, "main", "b" * 40])
+def test_update_executes_refreshed_release_with_existing_lock(tmp_path: Path, override) -> None:
+    pinned = "a" * 40
+    expected = override or pinned
     prefix = tmp_path / "install"
     bin_dir = tmp_path / "custom bin"
     bin_dir.mkdir()
@@ -561,22 +564,36 @@ def test_update_executes_refreshed_release_with_existing_lock(tmp_path: Path) ->
     )
     curl = bin_dir / "curl"
     # Fake bootstrap replaces the release script while the old updater runs.
-    bootstrap = f"cp {shlex.quote(str(fresh))} {shlex.quote(str(release))}"
-    curl.write_text("#!/bin/bash\nprintf '%s\\n' " + shlex.quote(bootstrap) + "\n")
+    bootstrap = (
+        f'[[ $ELESIM_REF == {expected} ]] || exit 41\n'
+        f"cp {shlex.quote(str(fresh))} {shlex.quote(str(release))}"
+    )
+    curl.write_text(
+        "#!/bin/bash\n"
+        f'[[ $2 == https://raw.githubusercontent.com/lab/elesim/{expected}/installer/install.sh ]] || exit 42\n'
+        "printf '%s\\n' " + shlex.quote(bootstrap) + "\n"
+    )
     curl.chmod(0o755)
     updater = bin_dir / "elesim-update"
     updater.write_text(render_update_wrapper(
         prefix=prefix, state_path=prefix / "install-state.json",
         compose=prefix / "compose.yaml", compose_wrapper=bin_dir / "elesim-compose",
+        repository="lab/elesim", ref=pinned,
         install_uuid="01234567-89ab-cdef-0123-456789abcdef",
         runtime_snapshot=prefix / "snapshot", publish_roles=("sim",),
     ))
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    env.pop("ELESIM_REPOSITORY", None)
+    env.pop("ELESIM_REF", None)
+    if override:
+        env["ELESIM_REF"] = override
     result = subprocess.run(
         ["bash", "-c", f"exec 9>{shlex.quote(str(lock))}; bash {shlex.quote(str(updater))} __elesim_operation_lock_held_v1 9"],
-        env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"},
+        env=env,
         capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stderr
+    assert f"[elesim-update] source=lab/elesim@{expected}" in result.stdout
     assert "fresh-release" in result.stdout
 
 

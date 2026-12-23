@@ -446,6 +446,21 @@ EleSim만 갱신하며 host Tailscale은 변경하지 않는다. 기존 개별 w
 
 ### Update
 
+설치별로 `bin/elesim-update`의 `recorded_repository`와 `recorded_ref`를 확인한다.
+셸에 설정된 `ELESIM_REPOSITORY`와 `ELESIM_REF`가 있으면 해당 값이 우선한다.
+같은 버전을 배포할 때는 대상 호스트마다 설치 `bin/`에서 동일한 40자리 커밋을
+지정한다. 아래 명령은 저장소가 `jpyaaa3/elesim`인 설치를 기준으로 한다.
+
+```bash
+read -r -p '배포할 커밋 SHA (40자리) > ' commit
+[[ $commit =~ ^[0-9a-f]{40}$ ]] && ELESIM_REF="$commit" ./elesim update
+```
+
+시작 로그의 `[elesim-update] source=`에서 저장소와 커밋을 대조한다.
+설치기가 갱신한 상태 파일과 새 래퍼에는 선택한 버전이 저장된다.
+다음 업데이트부터 main을 추적하려면 `ELESIM_REF=main ./elesim update`로
+다시 갱신한다. 소스 버전 선택과 등록된 시스템의 릴리스 교체는 별도 단계다.
+
 Scoped updates hand off to the freshly generated `elesim-release` command after
 bootstrap completes, preserving the installation lock. This keeps publication
 rules aligned with the new installation artifacts. An updater predating this
