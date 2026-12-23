@@ -74,6 +74,14 @@ scene-rebuild capability를 확인한다. 채널에 DDS node 자체를 노출하
 discovery가 motion lease나 simulation session을 대신하지 않는다.
 Discovery의 I/O 대기는 UI session의 snapshot/frame lock 밖에서 수행하고,
 대기 중 대상·boot·session이 바뀐 결과는 폐기한다.
+
+UI의 자동 상태 조회는 DDS에 등록하고 지정한 Pilot의 부팅 ID를 하나로
+확인한 뒤 시작한다. 첫 유효 상태를 받기 전에는 읽기 전용 `view_snapshot`을
+같은 요청 ID로 원래 기한 안에서 최대 두 번 더 보낸다. 간격은 요청 제한 시간의
+3분의 1이다. 첫 응답을 처리하면 같은 ID의 늦은 응답은 폐기한다. Pilot 부팅
+ID가 바뀌면 이전 부팅에 보낸 조회를 폐기한다. 이 재시도는 조작 명령과
+정상 수신 중인 주기 조회에는 적용하지 않는다.
+
 기본 UI는 크기를 조절할 수 있는 GLFW 창 하나에 작업 탭과 카메라를
 함께 배치한다. `Visual Servoing`은 Scene → Scan → Reconstruction → Action의
 한 작업 화면이며 mock 소환·스캔·재구성 scene 적용과 동작 시험을 모은다.

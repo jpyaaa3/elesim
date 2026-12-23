@@ -493,3 +493,60 @@ def test_transport_recovery_cannot_restore_online_from_previously_fresh_reply():
     assert value.status.dds_online and not value.status.pilot_online
     assert value.status.last_snapshot_age_s == float('inf')
     assert endpoint.sent[-1][1]['payload']['operation'] == 'view_snapshot'
+
+
+def test_automatic_reads_wait_for_discovery_but_control_deadlines_do_not():
+    from types import SimpleNamespace as NS
+    clock, endpoint = Clock(), Endpoint()
+    value = session(clock)
+    endpoint.discover = lambda role: []
+    value.run_cycle(endpoint)
+    clock.now = 4.
+    value.run_cycle(endpoint)
+    assert value.pending_count == 0 and not value.status.last_error
+    command = value.submit("service_call", "torque_on")
+    clock.now += 1.1
+    value.run_cycle(endpoint)
+    assert command in value.status.last_failure
+    peer = NS(identity=NS(endpoint_id="pilot-a", boot_id="first"), descriptor=NS(role="pilot"))
+    endpoint.discover = lambda role: [peer]
+    value.run_cycle(endpoint)
+    assert [kwargs["payload"]["operation"] for _, kwargs, _ in endpoint.sent] == ["view_snapshot"]
+
+
+def test_first_snapshot_retries_are_bounded_and_never_replay_controls():
+    clock, endpoint = Clock(), Endpoint()
+    value = session(clock)
+    command = value.submit("service_call", "torque_on")
+    for clock.now in (0., .1, .34, .5, .68, .99):
+        value.run_cycle(endpoint)
+    sent = [kwargs["payload"] for _, kwargs, _ in endpoint.sent]
+    assert [s["request_id"] for s in sent if s["operation"] == "service_call"] == [command]
+    reads = [s["request_id"] for s in sent if s["operation"] == "view_snapshot"]
+    assert len(reads) == 3 and len(set(reads)) == 1
+    assert len(value._message_to_request) == 2
+    clock.now = 1.
+    value.run_cycle(endpoint)
+    assert not value.pending_count and not value._message_to_request
+    assert "timed out" in value.status.last_error and command in value.status.last_failure
+
+
+def test_late_first_snapshot_reply_is_accepted_once_and_regular_poll_is_not_retried():
+    clock, endpoint = Clock(), Endpoint()
+    value = session(clock)
+    value.run_cycle(endpoint)
+    first = endpoint.sent[-1][1]["payload"]["request_id"]
+    clock.now = .4
+    value.run_cycle(endpoint)
+    assert len(endpoint.sent) == 2
+    view = dict(schema_version=OPERATOR_VIEW_SCHEMA_VERSION, state={}, service={})
+    endpoint.inbox.append(result(first, view))
+    value.run_cycle(endpoint)
+    assert value.status.pilot_online and not value.pending_count
+    value.request_snapshot()
+    value.run_cycle(endpoint)
+    clock.now = 1.2
+    endpoint.inbox.append(result(first, view))
+    value.run_cycle(endpoint)
+    assert len(endpoint.sent) == 3 and value.pending_count == 1
+    assert value.status.last_snapshot_age_s == pytest.approx(.8)

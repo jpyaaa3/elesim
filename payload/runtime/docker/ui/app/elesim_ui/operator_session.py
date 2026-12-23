@@ -68,6 +68,7 @@ class _Request:
     sent_at: Optional[float] = None
     message_id: str = ""
     pilot_boot: Optional[str] = None
+    snapshot_retries: int = 0
 
 
 class OperatorSession:
@@ -309,6 +310,7 @@ class OperatorSession:
                     self._last_snapshot_requested_at = None
                 if snapshot is not None and snapshot.sent_at is not None:
                     self._requests.pop(snapshot.request_id)
+                    self._outbox.pop(snapshot.request_id, None)
                     self._message_to_request.pop(snapshot.message_id, None)
                     self._snapshot_request_id = ""
             self._dds_online = registered
@@ -332,8 +334,8 @@ class OperatorSession:
             for message in messages:
                 self._handle_message(message, now=current)
             self._expire_requests(now=current)
-            self._schedule_snapshot(now=current)
             if self._dds_online and boot != "":
+                self._schedule_snapshot(now=current)
                 self._flush_outbox(endpoint, now=current)
         except Exception as exc:
             # Transport failure must not suspend intent deadlines or permit
@@ -372,7 +374,17 @@ class OperatorSession:
 
     def _schedule_snapshot(self, *, now: float) -> None:
         with self._lock:
-            if self._snapshot_request_id in self._requests:
+            pending = self._requests.get(self._snapshot_request_id)
+            if pending is not None:
+                # Discovery can precede matching of the two volatile control
+                # publishers. Only the initial read may retry, within its
+                # original deadline and with the same correlation ID.
+                if (self._last_snapshot_at is None and pending.sent_at is not None
+                        and pending.operation == "view_snapshot"
+                        and pending.pilot_boot == self._pilot_boot
+                        and pending.snapshot_retries < 2
+                        and now - pending.sent_at >= pending.timeout_s / 3):
+                    self._outbox.setdefault(pending.request_id, None)
                 return
             last = self._last_snapshot_requested_at
             due = last is None or now - last >= self.snapshot_period_s
@@ -386,7 +398,12 @@ class OperatorSession:
                     return
                 request_id, _ = self._outbox.popitem(last=False)
                 request = self._requests.get(request_id)
-            if request is None or request.sent_at is not None:
+            if request is None:
+                continue
+            if request.sent_at is not None and (
+                request.operation != "view_snapshot" or request_id != self._snapshot_request_id
+                or request.pilot_boot != self._pilot_boot or self._last_snapshot_at is not None
+            ):
                 continue
             try:
                 payload = {
@@ -432,6 +449,9 @@ class OperatorSession:
             with self._lock:
                 live = self._requests.get(request_id)
                 if live is not None:
+                    if live.sent_at is not None:
+                        self._message_to_request.pop(live.message_id, None)
+                        live.snapshot_retries += 1
                     self._note_action(live, "sent to Pilot, awaiting reply")
                     live.sent_at = now
                     live.pilot_boot = self._pilot_boot
