@@ -39,6 +39,24 @@ def warmup(tmp_path, monkeypatch):
     return prepare, identity, calls
 
 
+def test_pilot_identity_and_compile_use_only_selected_gpu(warmup, monkeypatch):
+    prepare, _, calls = warmup
+    monkeypatch.setenv("ELESIM_WARMUP_GPU", "2")
+    probe = subprocess.check_output
+    probes = []
+
+    def record(args, **kwargs):
+        probes.append(args)
+        return probe(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "check_output", record)
+    assert prepare("a")
+    assert len(probes) == len(calls) == 1
+    for command in probes + calls:
+        assert command[command.index("--gpus") + 1] == "device=2"
+        assert not any("CUDA_VISIBLE_DEVICES" in arg for arg in command)
+
+
 def test_release_reuse_and_device_invalidation(warmup):
     prepare, identity, calls = warmup
     first = prepare("a")

@@ -906,6 +906,7 @@ class ParamikoConnector:
                 # Tailscale server.  Tailscale documents ``user+password`` with
                 # any password as its compatibility spelling for those clients.
                 authenticated = False
+            rejection = None
             if not authenticated:
                 try:
                     transport.auth_password(  # type: ignore[attr-defined]
@@ -913,20 +914,26 @@ class ParamikoConnector:
                     )
                     authenticated = bool(transport.is_authenticated())  # type: ignore[attr-defined]
                 except authentication_errors as exc:
-                    raise SshAuthenticationError(
-                        f"Tailscale SSH authentication failed for "
-                        f"{endpoint.user}@{endpoint.host}. "
+                    rejection = exc
+            if not authenticated:
+                # A banner is a diagnostic hint only. Never use it to switch
+                # authentication modes or to select a different host key.
+                if str(getattr(transport, "remote_version", "")).startswith("SSH-2.0-OpenSSH_"):
+                    hint = (
+                        "The server on port 22 identifies itself as OpenSSH. "
+                        "Check whether Tailscale SSH is enabled on the target. "
+                        "If OpenSSH is intended, select OpenSSH and verify the account and key or agent."
+                    )
+                else:
+                    hint = (
                         "If the ACL uses action=check, approve one interactive "
                         "Tailscale SSH re-authentication first and verify that "
                         "the ACL permits this user. Tailscale SSH uses port 22 "
                         "and does not use a private key path."
-                    ) from exc
-            if not authenticated:
+                    )
                 raise SshAuthenticationError(
-                    f"Tailscale SSH did not authenticate {endpoint.user}@{endpoint.host}. "
-                    "If the ACL uses action=check, approve one interactive "
-                    "Tailscale SSH re-authentication first and verify the ACL user."
-                )
+                    f"Tailscale SSH authentication failed for {endpoint.user}@{endpoint.host}. {hint}"
+                ) from rejection
             if proxy_connection is not None:
                 proxy_connection.mark_established()
             client = paramiko.SSHClient()  # type: ignore[attr-defined]

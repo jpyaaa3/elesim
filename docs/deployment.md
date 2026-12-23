@@ -136,6 +136,10 @@ wheel 경로는 `Dockerfile.release`에서 적용한다. 다른 버전이나 패
 
 GPU Pilot 릴리스를 발행할 때 대상 호스트의 선택된 GPU에서 네트워크를
 차단한 임시 컨테이너로 cuRobo 관절 경로와 1mm 위치 IK를 예열한다.
+설치의 GPU 정책은 개별 인스턴스의 예약과 다를 수 있다. 공유 호스트의
+전체 GPU 요청은 [예열 GPU 선택](setup.md#update)으로 제한할 수 있다.
+Pilot과 Sim 모두 지문 조회와 컴파일에 같은 `--gpus device=…` 인수를 사용한다.
+이 선택은 실행 중인 역할, 이미지 빌드, CPU 전용 Numba 준비에는 적용되지 않는다.
 `cache/pilot-curobo/`에 CUDA와 XDG 커널 캐시를 보관한다. GPU 종류와
 연산 능력, CUDA 드라이버 API, Torch·Warp·cuRobo 버전, 플래너와 생성기,
 네이티브 확장 및 모델·월드 파일의 지문이 같으면 릴리스 간에 재사용한다.

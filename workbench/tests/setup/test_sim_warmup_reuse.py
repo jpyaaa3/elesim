@@ -8,6 +8,33 @@ import pytest
 from elesim_setup import sim_quadrants_install as install
 
 
+@pytest.mark.parametrize("device", ["2", "GPU-01234567-89ab-cdef-0123-456789abcdef"])
+def test_release_warmup_narrows_inherit_without_remapping(monkeypatch, device):
+    monkeypatch.setenv("ELESIM_WARMUP_GPU", device)
+    service = {"gpus": [{"count": -1}], "environment": {"CUDA_VISIBLE_DEVICES": device}}
+    args, cpu = install.compute_arguments(service)
+    assert not cpu and args[:2] == ["--gpus", f"device={device}"]
+    assert not any("CUDA_VISIBLE_DEVICES" in arg for arg in args)
+    assert install.compute_arguments({}) == (["--env", "CUDA_VISIBLE_DEVICES="], True)
+    with pytest.raises(ValueError, match="unrestricted"):
+        install.compute_arguments({"gpus": [{"device_ids": ["0"]}]})
+    with pytest.raises(ValueError, match="CUDA_VISIBLE_DEVICES"):
+        install.compute_arguments({"gpus": "all", "environment": {"CUDA_VISIBLE_DEVICES": "0"}})
+    reserved = {"deploy": {"resources": {"reservations": {"devices": [{"device_ids": ["2"]}]}}}}
+    monkeypatch.setenv("ELESIM_WARMUP_GPU", "0")
+    with pytest.raises(ValueError, match="reservation"):
+        install.compute_arguments(reserved)
+    monkeypatch.setenv("ELESIM_WARMUP_GPU", "2")
+    assert install.compute_arguments(reserved)[0][:2] == ["--gpus", "device=2"]
+
+
+@pytest.mark.parametrize("device", ["", "2,3", "all", "-1", "GPU-", " 2"])
+def test_bad_warmup_device_never_runs_on_all_gpus(monkeypatch, device):
+    monkeypatch.setenv("ELESIM_WARMUP_GPU", device)
+    with pytest.raises(ValueError, match="ELESIM_WARMUP_GPU"):
+        install.compute_arguments({"gpus": "all"})
+
+
 @pytest.fixture
 def warmup(tmp_path, monkeypatch):
     snapshot = tmp_path / "snapshot"
@@ -43,6 +70,14 @@ def warmup(tmp_path, monkeypatch):
         return install.seed_path(tmp_path, image, install.runtime_data_digest(snapshot))
 
     return prepare, identity, calls, snapshot
+
+
+def test_sim_compile_uses_only_selected_gpu(warmup, monkeypatch):
+    prepare, _, calls, _ = warmup
+    monkeypatch.setenv("ELESIM_WARMUP_GPU", "2")
+    prepare("a", gpu=[{"count": -1}])
+    assert len(calls) == 1
+    assert calls[0][calls[0].index("--gpus") + 1] == "device=2"
 
 
 @pytest.mark.parametrize("expected,count,valid", [

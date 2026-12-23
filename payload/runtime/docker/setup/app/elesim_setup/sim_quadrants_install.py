@@ -28,18 +28,33 @@ def compute_arguments(service: dict) -> tuple[list[str], bool]:
     environment = service.get("environment", {})
     reservations = service.get("deploy", {}).get("resources", {}).get("reservations", {})
     devices = reservations.get("devices", [])
+    requested = os.environ.get("ELESIM_WARMUP_GPU")
+    if not devices and not service.get("gpus"):
+        return ["--env", "CUDA_VISIBLE_DEVICES="], True
+    if requested is not None and not re.fullmatch(
+        r"(?:0|[1-9][0-9]*|GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})", requested
+    ):
+        raise ValueError("ELESIM_WARMUP_GPU must be one GPU index or full GPU UUID")
     if devices:
         ids = devices[0].get("device_ids", [])
         if len(devices) != 1 or len(ids) != 1 or not re.fullmatch(r"[A-Za-z0-9_.:/-]+", ids[0]):
-            raise ValueError("expected one specific Sim GPU reservation")
+            raise ValueError("expected one specific warmup GPU reservation")
+        if requested is not None and requested != ids[0]:
+            raise ValueError("ELESIM_WARMUP_GPU conflicts with the installed GPU reservation")
         arguments = ["--gpus", f"device={ids[0]}"]
-    elif service.get("gpus"):
+    elif requested is not None:
+        # Only narrow an unrestricted Compose request. A host index must
+        # never be reapplied inside the resulting single-device container.
+        if service["gpus"] not in ("all", [{"count": -1}]):
+            raise ValueError("ELESIM_WARMUP_GPU requires an unrestricted Compose GPU request")
+        if environment.get("CUDA_VISIBLE_DEVICES") not in (None, requested):
+            raise ValueError("ELESIM_WARMUP_GPU conflicts with CUDA_VISIBLE_DEVICES")
+        arguments = ["--gpus", f"device={requested}"]
+    else:
         arguments = ["--gpus", "all"]
         visible = environment.get("CUDA_VISIBLE_DEVICES")
         if visible is not None:
             arguments.extend(("--env", f"CUDA_VISIBLE_DEVICES={visible}"))
-    else:
-        return ["--env", "CUDA_VISIBLE_DEVICES="], True
     if service.get("runtime") == "nvidia":
         arguments.extend(("--runtime", "nvidia"))
     arguments.extend(("--env", "NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics"))

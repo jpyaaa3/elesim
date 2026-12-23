@@ -446,6 +446,12 @@ EleSim만 갱신하며 host Tailscale은 변경하지 않는다. 기존 개별 w
 
 ### Update
 
+공유 GPU 서버에서 Pilot·Sim의 릴리스 예열에만 GPU 한 장을 쓰려면
+`ELESIM_WARMUP_GPU=2 ./elesim update`처럼 실행한다. 설치 호스트의
+GPU 번호 또는 전체 GPU UUID를 사용한다. 이 옵션을 지원하는 버전의
+릴리스 래퍼와 예열 모듈이 필요하다. 이전 버전에서는 이 변수를 무시한다.
+적용 범위와 충돌 조건은 [GPU 설정](configuration.md#4-gpu와-viewer)을 참조한다.
+
 설치별로 `bin/elesim-update`의 `recorded_repository`와 `recorded_ref`를 확인한다.
 셸에 설정된 `ELESIM_REPOSITORY`와 `ELESIM_REF`가 있으면 해당 값이 우선한다.
 같은 버전을 배포할 때는 대상 호스트마다 설치 `bin/`에서 동일한 40자리 커밋을
@@ -800,6 +806,13 @@ OpenSSH는 proxy 경유 여부와 관계없이 명시적 key 또는 agent로 인
 포트를 유지한다. 명시적 Tailscale SSH의 keyless/22번 포트 계약은 별도다.
 지문 확인 성공은 상대 host key를 읽었다는 뜻이며 사용자 인증, 설치 조회,
 DDS 또는 영상 준비 완료를 의미하지 않는다.
+
+Tailscale에서 호스트가 온라인이어도 그 주소의 22번 포트에서 일반 OpenSSH가
+응답할 수 있다. Tailscale SSH 인증 실패와 함께 `identifies itself as OpenSSH`가
+표시되면 대상 관리자가 선택한 SSH 방식을 확인한다. 일반 SSH를 쓰는 호스트는
+연결관리자에서 OpenSSH를 선택하고 계정과 지정 키 또는 전달된 agent를 확인한다.
+Tailscale SSH를 쓰는 호스트는 대상의 Tailscale SSH 활성 여부와 계정 접근 정책을
+확인한다. 연결관리자는 서버 표시만 보고 인증 방식을 바꾸거나 지문을 갱신하지 않는다.
 
 Docker Desktop은 WSL distribution의 host `tailscale0`를 container namespace에
 상속하지 않는다. sidecar 설치에서는 다음 명령으로 한 번 enrollment하고

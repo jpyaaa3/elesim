@@ -1701,8 +1701,12 @@ def test_paramiko_connector_uses_tailscale_ssh_auth_none_without_a_key(
     assert raw_socket.closed is True
 
 
+@pytest.mark.parametrize("banner,expected", [
+    ("", "action=check"),
+    ("SSH-2.0-OpenSSH_8.9p1 Ubuntu-private", "select OpenSSH"),
+])
 def test_paramiko_connector_reports_tailscale_check_reauth_failure(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, banner: str, expected: str,
 ) -> None:
     import elesim_connections.secure_deployment as secure_deployment
 
@@ -1721,6 +1725,8 @@ def test_paramiko_connector_reports_tailscale_check_reauth_failure(
         pass
 
     class Transport:
+        remote_version = banner
+
         def __init__(self, _connection) -> None:
             self.closed = False
 
@@ -1760,8 +1766,10 @@ def test_paramiko_connector_reports_tailscale_check_reauth_failure(
         auth_mode="tailscale",
     )
 
-    with pytest.raises(RuntimeError, match="Tailscale SSH authentication failed.*action=check"):
+    with pytest.raises(secure_deployment.SshAuthenticationError, match="Tailscale SSH authentication failed") as error:
         ParamikoConnector(timeout_s=4).connect(endpoint)
+    assert expected in str(error.value)
+    assert "Ubuntu-private" not in str(error.value)
 
 
 def test_paramiko_connector_does_not_treat_transport_failure_as_auth_fallback(

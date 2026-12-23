@@ -311,6 +311,14 @@ viewer:
   host index를 다시 CVD로 재적용하지 않는다.
 - `cpu`: GPU request를 만들지 않고 Sim Genesis backend/encoder를 CPU로 한다.
 
+릴리스 발행 명령의 `ELESIM_WARMUP_GPU`는 Pilot·Sim의 GPU 예열 컨테이너에만
+적용하며 설치나 인스턴스 설정에 저장하지 않는다. 미지정 시 기존 정책을 따른다.
+`inherit`에서 모든 GPU를 요청한 경우 호스트 번호 하나 또는 전체 `GPU-…` UUID를
+선택할 수 있다. `CUDA_VISIBLE_DEVICES`가 이미 지정됐다면 동일한 값이어야 한다.
+`specific`은 예약된 값과 일치해야 하며 `cpu`에서는 GPU를 추가하지 않는다.
+잘못된 값이나 충돌이 있으면 해당 GPU 예열을 실행하지 않고 경고를 남긴다.
+릴리스 발행은 계속될 수 있으며 캐시가 없으면 기동 시 컴파일한다.
+
 Pilot·Sim·UI policy는 독립적이다. UI의 `cpu`는 software GL, `inherit`와
 `specific`은 GPU GL이며 Connections의 UI GPU 선택으로 instance에 저장한다.
 일반 Linux는 NVIDIA GLX를 사용한다. WSLg는 `/dev/dxg`, read-only `/usr/lib/wsl`과
