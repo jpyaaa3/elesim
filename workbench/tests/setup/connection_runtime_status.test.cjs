@@ -187,8 +187,8 @@ function bootControlsHarness() {
       replaceChildren(...options) {this.options = options; this.value = options[0]?.value || '';},
     }],
   ]));
-  for (const id of ['use-viewer', 'apply', 'runtime-start', 'save', 'job-status', 'runtime-status']) {
-    controls[id] = {checked: false, disabled: true, dataset: {status: 'completed'}};
+  for (const id of ['headless', 'apply', 'runtime-start', 'save', 'job-status', 'runtime-status']) {
+    controls[id] = {checked: id === 'headless', disabled: true, dataset: {status: 'completed'}};
   }
   const context = vm.createContext({
     renderChangeScope() {},
@@ -255,19 +255,30 @@ test('Pilot and Sim restore scoped GPU selections without overwriting operator e
   assert.equal(context.runtimeLaunchOptions().pilot_gpu_device, '0');
 });
 
-test('Viewer follows the registered Sim even with a fixed GPU and preserves a draft', () => {
+test('Genesis Headless defaults on and round-trips the inverse viewer flag after failed starts', () => {
+  const {context, controls} = bootControlsHarness();
+  loadFunction(context, 'runtimeLaunchOptions');
+  assert.equal(context.runtimeLaunchOptions().viewer, false);
+  for (const viewer of [true, false]) {
+    context.restoreRuntimeOptions({action: 'start', status: 'failed', runtime_options: {viewer}});
+    assert.equal(controls.headless.checked, !viewer);
+    assert.equal(context.runtimeLaunchOptions().viewer, viewer);
+  }
+});
+
+test('Genesis Headless follows the registered Sim even with a fixed GPU and preserves a draft', () => {
   const {context, controls} = bootControlsHarness();
   const hosts = readyBootHosts();
   hosts[1].gpu_policy.sim = {mode: 'specific', device: '2', selection_scope: 'alpha', viewer: true};
   context.applyRuntimeGpuPolicies(hosts);
-  assert.equal(controls['use-viewer'].checked, true);
-  controls['use-viewer'].checked = false;
+  assert.equal(controls['headless'].checked, false);
+  controls['headless'].checked = true;
   context.applyRuntimeGpuPolicies(pendingBootHosts(hosts));
   context.applyRuntimeGpuPolicies(hosts);
-  assert.equal(controls['use-viewer'].checked, false);
+  assert.equal(controls['headless'].checked, true);
   hosts[1].gpu_policy.sim.selection_scope = 'beta';
   context.applyRuntimeGpuPolicies(hosts);
-  assert.equal(controls['use-viewer'].checked, true);
+  assert.equal(controls['headless'].checked, false);
   assert.equal(controls['sim-gpu-device'].disabled, true);
 });
 
@@ -463,8 +474,8 @@ test('launch scope compares effective options to the matching host registration'
   context.renderRuntimeStatus({available: true, hosts});
   assert.deepEqual(diff(), []);
   controls['sim-gpu-inherit'].checked = false;
-  controls['use-viewer'].checked = true;
-  const edits = ['server [sim] GPU 2 → CPU, Viewer OFF → ON — scope.boot'];
+  controls['headless'].checked = false;
+  const edits = ['server [sim] GPU 2 → CPU, Genesis Headless ON → OFF — scope.boot'];
   assert.deepEqual(diff(), edits);
   context.applyRuntimeGpuPolicies(pendingBootHosts(hosts));
   assert.deepEqual(diff(), edits);
@@ -478,7 +489,7 @@ test('launch scope compares effective options to the matching host registration'
   assert.deepEqual(diff(), []);
   form.hosts[0].id = 'server';
   controls['sim-gpu-inherit'].checked = true;
-  controls['use-viewer'].checked = false;
+  controls['headless'].checked = true;
   assert.deepEqual(diff(), []);
   controls['sim-gpu-device'].value = '';
   assert.deepEqual(diff(), ['server [sim] GPU 2 → boot.gpu.free — scope.boot']);
@@ -500,13 +511,13 @@ test('failed management lookup invalidates the displayed launch comparison', () 
   context.sshEdited = false;
   const hosts = readyBootHosts();
   context.renderRuntimeStatus({available: true, hosts});
-  controls['use-viewer'].checked = true;
+  controls['headless'].checked = false;
   context.renderChangeScope();
-  assert.match(controls['change-scope'].textContent, /server \[sim\] Viewer OFF → ON/);
+  assert.match(controls['change-scope'].textContent, /server \[sim\] Genesis Headless ON → OFF/);
   context.renderRuntimeStatus({available: false});
   assert.equal(controls['change-scope'].textContent, 'scope.unverified');
   context.renderRuntimeStatus({available: true, hosts});
-  controls['use-viewer'].checked = false;
+  controls['headless'].checked = true;
   context.renderChangeScope();
   assert.equal(controls['change-scope'].textContent, 'scope.unchanged');
 });

@@ -9,6 +9,7 @@ Docker, writes an installation, probes a real SSH host, or removes anything.
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import sys
 import tempfile
 import time
@@ -35,8 +36,8 @@ def _preview_fingerprint(_host: str, _port: int) -> str:
     return PREVIEW_FINGERPRINT
 
 
-def _preview_capabilities() -> HostCapabilities:
-    return HostCapabilities(
+def _preview_capabilities(*, jetson: bool = False) -> HostCapabilities:
+    pc = HostCapabilities(
         architecture="x86_64",
         os_id="ubuntu",
         os_version="22.04",
@@ -60,6 +61,11 @@ def _preview_capabilities() -> HostCapabilities:
         wsl=True,
         wslg_available=True,
     )
+
+    if jetson:
+        return replace(pc, architecture="aarch64", jetson=True, robot_installable=True,
+                       developer_installable=False, gpu_devices=(), wsl=False, wslg_available=False)
+    return pc
 
 
 def _preview_runner(
@@ -105,6 +111,7 @@ def _application(token: str) -> tuple[PreviewApplication, Path]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--jetson", action="store_true", help="Preview an ARM64 Jetson host")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8791)
     parser.add_argument("--token", default="preview-token")
@@ -115,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
     # can happen accidentally.
     wizard_gui.probe_ssh_fingerprint = _preview_fingerprint
     application, preview_root = _application(args.token)
+    if args.jetson:
+        application.capabilities = _preview_capabilities(jetson=True)
     server = WizardServer((args.host, args.port), application)
     actual_host, actual_port = server.server_address[:2]
     display_host = "127.0.0.1" if actual_host in {"0.0.0.0", "::"} else actual_host

@@ -1,0 +1,16 @@
+#mock-events {
+  position: fixed; z-index: 2147483600; right: 16px; bottom: 16px;
+  width: fit-content; max-height: 85vh; overflow: auto; border-radius: 12px;
+  background: #18263b; color: #fff; box-shadow: 0 4px 24px #12264335;
+  font: 600 13px/1.5 system-ui, sans-serif;
+}
+#mock-events summary { cursor: pointer; padding: 10px 14px; user-select: none; }
+#mock-events div { display: grid; grid-template-columns: repeat(2, 92px); gap: 5px; padding: 0 9px 9px; }
+#mock-events button {
+  display: block; min-width: 0; min-height: 0; width: auto; height: auto; margin: 0;
+  padding: 7px 4px; border: none; border-radius: 6px; font: inherit;
+  color: #e7f2ff; background: #30435d; cursor: pointer;
+}
+#mock-events button:hover, #mock-events button:focus-visible { background: #2161b5; }
+#mock-events button:last-child { background: #e0ecff; color: #163559; }
+#mock-events button[aria-pressed="true"] { background: #a8d5ff; color: #102d4b; }

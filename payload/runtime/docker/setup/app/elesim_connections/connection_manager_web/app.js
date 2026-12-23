@@ -287,6 +287,7 @@ function showNotice(key, detail = "") {
 function applyLanguage(next) {
   language = next;
   document.documentElement.lang = language;
+  byId("headless").closest("label").title = t("boot.headless.help");
   document.querySelectorAll("[data-i18n]").forEach((element) => {
     element.textContent = t(element.dataset.i18n);
   });
@@ -1121,7 +1122,7 @@ function runtimeLaunchOptions() {
     ...roleOptions("pilot"),
     ...roleOptions("sim"),
     ...roleOptions("ui"),
-    viewer: Boolean(byId("use-viewer")?.checked),
+    viewer: byId("headless")?.checked === false,
   };
 }
 
@@ -1170,7 +1171,7 @@ function updateGpuDeviceOptions(role) {
 }
 
 function updateRuntimeOptions() {
-  const viewer = byId("use-viewer");
+  const headless = byId("headless");
   const workflowReady = workflowSaved && workflowApplied;
   const optionsLocked = runtimeOptionsLocked || !workflowReady || !runtimeReady;
   const bootOptions = document.querySelector(".boot-options");
@@ -1197,7 +1198,7 @@ function updateRuntimeOptions() {
     inherit.disabled = optionsLocked || fixed || !available;
     device.disabled = optionsLocked || fixed || !available || !inherit.checked;
   });
-  if (viewer) viewer.disabled = optionsLocked;
+  if (headless) headless.disabled = optionsLocked;
 }
 
 function applyRuntimeCapabilities(context) {
@@ -1270,8 +1271,8 @@ function applyRuntimeGpuPolicies(hosts) {
     const previous = gpuPolicies[role];
     if (role === "sim" && typeof next.sim.viewer === "boolean"
         && (previous?.selection_scope !== next.sim.selection_scope || previous?.viewer == null)) {
-      const viewer = byId("use-viewer");
-      if (viewer) viewer.checked = next.sim.viewer;
+      const headless = byId("headless");
+      if (headless) headless.checked = !next.sim.viewer;
     }
     // Local installation capabilities may arrive before the registered
     // instance. Never carry a draft from one system or host to another.
@@ -1300,7 +1301,7 @@ function setRuntimeOptionsLocked(locked) {
 function restoreRuntimeOptions(job) {
   if (!job || job.action !== "start" || !job.runtime_options) return;
   const options = job.runtime_options;
-  const viewer = byId("use-viewer");
+  const headless = byId("headless");
   ["pilot", "sim", "ui"].forEach((role) => {
     const inherit = byId(`${role}-gpu-inherit`);
     const device = byId(`${role}-gpu-device`);
@@ -1323,7 +1324,7 @@ function restoreRuntimeOptions(job) {
       device.value = String(deviceValue ?? "");
     }
   });
-  if (viewer) viewer.checked = Boolean(options.viewer);
+  if (headless) headless.checked = !options.viewer;
   // A failed start has completed rollback. Preserve its selections while
   // allowing the operator to correct a rejected GPU/Viewer option and retry.
   setRuntimeOptionsLocked(!["failed", "cancelled"].includes(job.status));
@@ -1521,7 +1522,7 @@ function bootScopeMessages(topology) {
           if (saved !== draft) changes.push(saved + " → " + draft);
         }
         if (role === "sim" && options.viewer !== (policy.viewer ?? false)) {
-          changes.push(options.viewer ? "Viewer OFF → ON" : "Viewer ON → OFF");
+          changes.push(options.viewer ? "Genesis Headless ON → OFF" : "Genesis Headless OFF → ON");
         }
         if (changes.length) {
           lines.push(host.id + " [" + role + "] " + changes.join(", ") + " — " + t("scope.boot"));
@@ -2010,7 +2011,7 @@ function bindEvents() {
       });
     }
   });
-  byId("use-viewer").addEventListener("change", () => {
+  byId("headless").addEventListener("change", () => {
     renderChangeScope();
   });
   byId("add-host").addEventListener("click", () => {

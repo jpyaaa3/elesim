@@ -66,6 +66,7 @@ function applyLanguage(nextLanguage) {
     button.classList.toggle("active", button.dataset.language === language);
   });
   renderRoles();
+  updateMode();
   updateStep();
 }
 
@@ -95,8 +96,7 @@ function renderRoles() {
     input.checked = selected.has(role) && !unavailable;
     input.disabled = unavailable;
     input.addEventListener("change", () => {
-      updateConditionalControls();
-      updateTailscaleLoginCommand();
+      updateMode();
     });
     const text = document.createElement("span");
     const title = document.createElement("strong");
@@ -111,7 +111,15 @@ function renderRoles() {
 }
 
 function updateMode() {
-  const attachment = byId("developer-attachment").checked;
+  const dev = byId("developer-attachment");
+  const robot = selectedRoles().includes("robot");
+  dev.disabled = robot || !context.capabilities.developer_installable;
+  if (dev.disabled) dev.checked = false;
+  dev.closest(".attachment-toggle").hidden = dev.disabled;
+  byId("completion").querySelector("h2").textContent = t(
+    dev.disabled ? "complete.runtime" : "complete.title"
+  );
+  const attachment = dev.checked;
   byId("developer-workspace-row").hidden = !attachment;
   byId("developer-workspace").disabled = !attachment;
   updateTailscaleLoginCommand();
@@ -218,8 +226,10 @@ async function prepareReview() {
     body: JSON.stringify(payload())
   });
   const rows = [
-    ["review.attachment", summary.developer_attachment ? t("value.yes") : t("value.no")],
-    ["review.workspace", summary.developer_workspace || "—"],
+    ...(!byId("developer-attachment").disabled ? [
+      ["review.attachment", summary.developer_attachment ? t("value.yes") : t("value.no")],
+      ["review.workspace", summary.developer_workspace || "—"],
+    ] : []),
     ["review.roles", summary.roles.length ? summary.roles.join(", ") : "—"],
     ["review.prefix", summary.prefix],
     ["review.bin", summary.bin_dir],
@@ -462,9 +472,7 @@ async function initialize() {
       gpu.append(option);
     }
     initializeEvents();
-    renderRoles();
     applyLanguage(language);
-    updateMode();
     updateTailscaleLoginCommand();
   } catch (error) {
     setError(error);

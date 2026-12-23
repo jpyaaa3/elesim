@@ -396,6 +396,9 @@ GPU·Viewer 조회가 실패하면 이미 확인된 역할은 계속 표시하�
 
 ## 6. Display와 Sim Viewer
 
+연결관리자의 **Genesis Headless**는 기본 체크 상태이며, 기존 시스템은 등록된 설정을 복원한다.
+체크를 해제하면 Sim 호스트에 Genesis 창이 추가로 열린다. EleSim 영상은 두 모드 모두 제공된다.
+
 원격 Sim은 기본 headless다. observer와 hand-eye WebRTC track은 유지하지만
 native Genesis Viewer는 자동으로 켜지지 않는다. 실제 X11 세션에서 이번
 실행만 Viewer를 열려면 명시적으로 `--view`를 사용한다.

@@ -732,7 +732,7 @@ def test_connection_gui_workflow(manager_assets):
     assert 'id="pilot-gpu-device"' in html
     assert 'id="sim-gpu-inherit"' in html
     assert 'id="sim-gpu-device"' in html
-    assert 'id="use-viewer"' in html
+    assert 'id="headless" type="checkbox" checked' in html
     assert 'class="boot-options"' in html
     assert 'data-i18n="actions.help"' not in html
     assert 'maintenance-actions' not in html
@@ -771,7 +771,7 @@ def test_connection_gui_boot_controls(manager_assets):
     assert "function runtimeLaunchOptions()" in script
     assert '`${role}_gpu_inherit`' in script
     assert '`${role}_gpu_device`' in script
-    assert 'viewer: Boolean(byId("use-viewer")?.checked)' in script
+    assert 'viewer: byId("headless")?.checked === false' in script
     assert "const workflowReady = workflowSaved && workflowApplied;" in script
     assert "const optionsLocked = runtimeOptionsLocked || !workflowReady || !runtimeReady;" in script
     assert 'bootOptions.classList.toggle("runtime-options-locked", optionsLocked);' in script
@@ -819,7 +819,7 @@ def test_connection_gui_boot_controls(manager_assets):
     assert html.index('id="pilot-gpu-device"') < html.index('id="pilot-gpu-inherit"')
     assert html.index('data-i18n="boot.sim.gpu.inherit"') < html.index('id="sim-gpu-device"')
     assert html.index('id="sim-gpu-device"') < html.index('id="sim-gpu-inherit"')
-    assert html.index('data-i18n="boot.viewer"') < html.index('id="use-viewer"')
+    assert html.index('data-i18n="boot.headless"') < html.index('id="headless"')
     assert ".boot-viewer-option" in style and "min-height: 30px" in style
     assert ".workflow-actions { display: grid; grid-column: 1 / -1" in style
     assert '.boot-gpu-option select:disabled' in style

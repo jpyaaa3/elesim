@@ -132,8 +132,7 @@ input[readonly] { background: #f2f4f3; color: #4f5c56; }
 input[data-field="ssh-port"]:disabled,
 input[data-field="ssh-key"]:disabled { background: #f2f4f3; color: #4f5c56; opacity: 1; }
 .host-grid { display: grid; gap: 14px; }
-.host-card { display: grid; overflow: hidden; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #aeb4bd; border-radius: 6px; background: var(--surface-2); transition: box-shadow .15s; }
-.host-card:hover { box-shadow: 0 3px 10px rgb(25 27 32 / 8%); }
+.host-card { display: grid; overflow: hidden; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #aeb4bd; border-radius: 6px; background: var(--surface-2); }
 .host-card > header { display: flex; min-height: 48px; grid-column: 1 / -1; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding: 7px 10px 7px 13px; background: #e3e6eb; }
 .host-card.robot-host > header { background: #e9e7f1; }
 .host-card > header > div { display: flex; align-items: center; gap: 7px; }
@@ -242,7 +241,7 @@ dialog::backdrop { background: rgb(20 26 32 / 48%); }
 .boot-gpu-option { display: grid; width: 100%; min-width: 0; min-height: 30px; grid-template-columns: max-content 12px minmax(0, var(--boot-device-width)) 17px; align-items: center; justify-content: end; gap: 5px; }
 .boot-gpu-label, .boot-viewer-option span { min-width: 0; margin: 0; color: var(--ink); font-size: var(--font-small); font-weight: 700; white-space: nowrap; }
 .boot-viewer-option { display: grid; width: 100%; min-width: 0; min-height: 30px; grid-template-columns: max-content 12px minmax(0, var(--boot-device-width)) 17px; align-items: center; justify-content: end; gap: 5px; }
-.boot-viewer-option span { grid-column: 1; }
+.boot-viewer-option span { grid-column: 1 / 4; justify-self: end; margin-right: 5px; }
 .boot-gpu-option input[type="checkbox"], .boot-viewer-option input[type="checkbox"] { grid-column: 4; width: 17px; min-height: 17px; margin: 0; }
 .boot-gpu-option select { width: var(--boot-device-width); min-width: 0; min-height: 30px; padding: 4px 7px; font-size: var(--font-small); }
 .boot-gpu-option select:disabled { border-color: #c5cbd3; background: #e4e6e9; color: #9aa1a9; opacity: 1; }
