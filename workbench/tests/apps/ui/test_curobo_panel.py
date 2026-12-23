@@ -435,3 +435,48 @@ def test_stale_planner_snapshot_hides_readiness_but_preserves_stop(monkeypatch, 
     assert calls == (["Stop"] if clicked == "Stop" else [])
     assert any("Motion is unconfirmed" in msg for msg in messages)
     assert not any("ready" in msg for msg in messages)
+
+
+@pytest.mark.parametrize("age,online", [(.01, True), (.351, True), (.01, False)])
+def test_status_tab_shows_fresh_planner_error_without_controls(monkeypatch, age, online):
+    from elesim_ui import workspace
+
+    messages = capture_status(monkeypatch)
+    ik.imgui.button = lambda *args: pytest.fail("Status must not draw motion buttons")
+    reason = "CUDA disabled by Pilot device selection"
+    status = dict(phase="idle", available=True,
+                  planner_startup=dict(stage="failed", reason=reason, elapsed_s=0.))
+    session = NS(status=NS(pilot_online=online, last_snapshot_age_s=age),
+                 service_value=lambda *_: status)
+    panel = NS(service=NS(session=session))
+    report = workspace._TABS["Status"][0]
+    report(panel)
+    if online and age <= .35:
+        assert reason in messages
+        assert any("Select a GPU for Pilot" in m for m in messages)
+    else:
+        assert reason not in messages
+        assert any("Motion is unconfirmed" in m for m in messages)
+    messages.clear()
+    status.update(phase="failed", stage="saved path preflight failed",
+                  reason="saved trajectory checksum mismatch",
+                  planner_startup=dict(stage="ready", elapsed_s=12.))
+    report(panel)
+    fresh = online and age <= .35
+    assert any("Planner ready" in m for m in messages) == fresh
+    assert ("saved trajectory checksum mismatch" in messages) == fresh
+    assert any("model, world and motor mapping" in m for m in messages) == fresh
+
+
+@pytest.mark.parametrize("online", [True, False])
+def test_status_tab_reports_dropped_callback_without_opening_manual(monkeypatch, online):
+    messages = capture_status(monkeypatch)
+    session = NS(status=NS(pilot_online=online, last_snapshot_age_s=.01),
+                 service_value=lambda *_: dict(phase="idle", available=True))
+    action = dict(name="execute_arm_trajectory", pending=True, request_id="exec-1",
+                  callback_dropped=NS(is_set=lambda: True))
+    panel = NS(service=NS(session=session), _curobo_action=action)
+    ik.draw_trajectory_status(panel)
+    assert not action["pending"]
+    assert any("Outcome unconfirmed: UI callback queue full" in m for m in messages)
+    assert any("exec-1" in m for m in messages)

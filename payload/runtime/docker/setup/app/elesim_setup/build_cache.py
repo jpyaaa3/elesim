@@ -94,9 +94,6 @@ def _worker_free_kib(worker: str) -> int:
     return int(row[3])
 
 
-_RESERVE_KIB = 8 * 1024**2
-
-
 def _desktop_disk() -> Path | None:
     """Only inspect a Windows disk for the same local Docker Desktop engine."""
     if not os.environ.get("WSL_DISTRO_NAME"):
@@ -142,9 +139,8 @@ foreach ($name in 'disk\docker_data.vhdx','docker_data.vhdx','data\ext4.vhdx') {
 def _check_desktop_space(disk: Path | None) -> None:
     if disk is None:
         return
-    free = shutil.disk_usage(disk.parent).free // 1024
-    if free <= _RESERVE_KIB:
-        raise RuntimeError(f"Docker Desktop data drive has {free} KiB free (8 GiB reserve). "
+    if shutil.disk_usage(disk.parent).free == 0:
+        raise RuntimeError("Docker Desktop data drive is full. "
                            "Free space on the Windows drive holding the Docker disk image and retry.")
 
 
@@ -160,8 +156,7 @@ def build_space_floor(directory: Path, owner: str) -> tuple[str, int, Path | Non
         subprocess.run(["docker", "buildx", "inspect", "--bootstrap", name],
                        check=True, stdout=subprocess.DEVNULL, timeout=120)
     initial = _worker_free_kib(worker)
-    # Device headroom is independent of the optional per-update growth limit.
-    minimum = _RESERVE_KIB
+    minimum = 0
     releases = directory.parent.parent / "releases"
     configured = os.environ.get("ELESIM_UPDATE_BUILD_BUDGET_GIB", "").strip()
     if configured and any(releases.glob("*/manifest.json")):
@@ -169,8 +164,8 @@ def build_space_floor(directory: Path, owner: str) -> tuple[str, int, Path | Non
             raise ValueError("ELESIM_UPDATE_BUILD_BUDGET_GIB must be a positive integer or unset")
         budget = int(configured)
         minimum = max(minimum, initial - budget * 1024**2)
-    if initial <= minimum:
-        raise RuntimeError(f"Insufficient Docker space for build: {initial} KiB free, reserve {minimum} KiB")
+    if initial <= 0:
+        raise RuntimeError("No free space on the Docker BuildKit volume")
     return worker, minimum, disk
 
 
@@ -190,8 +185,8 @@ def guarded_build(directory: Path, owner: str, command: list[str]) -> int:
                 _check_desktop_space(disk)
                 available = _worker_free_kib(worker)
                 if available <= minimum:
-                    reason = "8 GiB free-space reserve; free disk space"
-                    if minimum > _RESERVE_KIB:
+                    reason = "BuildKit volume full"
+                    if minimum > 0:
                         reason = (f"ELESIM_UPDATE_BUILD_BUDGET_GIB={os.environ['ELESIM_UPDATE_BUILD_BUDGET_GIB']}; "
                                   "unset to remove the growth limit")
                     raise RuntimeError(f"Docker build space limit: {available} KiB free, floor {minimum} KiB ({reason})")

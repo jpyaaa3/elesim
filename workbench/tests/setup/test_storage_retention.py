@@ -187,7 +187,7 @@ def test_mount_inventory_uses_pinned_daemon_and_includes_stopped_containers(monk
     assert len(calls) == 4
 
 
-@pytest.mark.parametrize("initial,remaining,started", [(7, 7, False), (30, 21, True)])
+@pytest.mark.parametrize("initial,remaining,started", [(0, 0, False), (30, 21, True)])
 def test_private_build_space_limit(tmp_path, monkeypatch, initial, remaining, started):
     monkeypatch.setenv("ELESIM_UPDATE_BUILD_BUDGET_GIB", "8")
     import sys

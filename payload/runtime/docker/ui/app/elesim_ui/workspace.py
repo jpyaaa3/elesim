@@ -10,6 +10,7 @@ from .panels import (
     draw_status_panel, draw_visual_servoing_panel,
 )
 from .panels.control_4dof import update_arm_input
+from .panels.ik import draw_trajectory_status
 from .panels.go2 import _stop_go2, update_go2_input
 
 
@@ -17,7 +18,7 @@ _TABS = {
     "Visual Servoing": (draw_visual_servoing_panel,),
     "Manual": (draw_hardware_panel, draw_control_4dof_panel, draw_go2_panel,
                draw_ik_panel),
-    "Status": (draw_status_panel, draw_imu_model_panel,
+    "Status": (draw_trajectory_status, draw_status_panel, draw_imu_model_panel,
                draw_floor_calibration_panel, draw_resolution_panel),
 }
 

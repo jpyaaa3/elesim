@@ -182,18 +182,27 @@ def _draw_hug_row(panel, button_width, enabled, *, robot=False):
             _path_request(panel, "start_manual_hug", xyz, panel._hug_diameter_mm)
 
 
-def _draw_curobo(panel):
-    live = getattr(panel.service.session, "status", None)
-    stale = live is not None and (not live.pilot_online or live.last_snapshot_age_s > .35)
-    status = panel.service.session.service_value("arm_trajectory", {}) or {}
-    phase = str(status.get("phase", "idle"))
-    available = bool(status.get("available"))
-    active = phase in {"planning", "executing", "settling"}
+def _trajectory_action(panel):
     action = getattr(panel, "_curobo_action", {})
     dropped = action.get("callback_dropped")
     if action.get("pending") and dropped is not None and dropped.is_set():
         action["unconfirmed"] = True
         _request_failure(action, "UI callback queue full. Check the latest Pilot status.")
+    return action
+
+
+def _trajectory_stale(session):
+    live = getattr(session, "status", None)
+    return live is not None and (not live.pilot_online or live.last_snapshot_age_s > .35)
+
+
+def _draw_curobo(panel):
+    stale = _trajectory_stale(panel.service.session)
+    status = panel.service.session.service_value("arm_trajectory", {}) or {}
+    phase = str(status.get("phase", "idle"))
+    available = bool(status.get("available"))
+    active = phase in {"planning", "executing", "settling"}
+    action = _trajectory_action(panel)
     pending = bool(action.get("pending"))
     stopping = pending and action["name"] == "cancel_arm_trajectory"
     can_plan = available and not active and not pending and status.get("can_plan", True)
@@ -249,7 +258,38 @@ def _draw_curobo(panel):
         imgui.text_wrapped("Execute Hug moves the real arm. Confirm the cylinder and clear the workspace. "
                            "Stop discards this plan.")
 
-    action = getattr(panel, "_curobo_action", {})
+    _draw_trajectory_report(panel, status, phase, active)
+    if imgui.tree_node("Details##ik"):
+        try:
+            if status.get("hug_demo_available"):
+                locked = active or phase == "ready" or action.get("pending")
+                if locked:
+                    imgui.text_disabled("Demo Mode " + ("ON" if demo else "OFF") + " (Stop to change)")
+                else:
+                    _, panel._hug_demo = imgui.checkbox("Demo Mode", demo)
+                if getattr(panel, "_hug_demo", False):
+                    imgui.text_wrapped("Hug ignores Target XYZ and diameter. Fixed 100 mm cylinder, "
+                                       "Go2 frame (m) 0.368, 0.160, 0.550. Place the cylinder manually.")
+            _draw_details(panel, status, phase, active or action.get("pending"))
+        finally:
+            imgui.tree_pop()
+
+
+def draw_trajectory_status(panel):
+    """Read-only report shared with Manual, independent of the Grasp & Hug header."""
+    session = panel.service.session
+    status = session.service_value("arm_trajectory", {}) or {}
+    if _trajectory_stale(session) or not status:
+        imgui.text_wrapped("cuRobo | Waiting for fresh Pilot status. Motion is unconfirmed.")
+        _draw_request_error(_trajectory_action(panel))
+        return
+    phase = str(status.get("phase", "idle"))
+    _draw_trajectory_report(panel, status, phase, phase in {"planning", "executing", "settling"})
+
+
+def _draw_trajectory_report(panel, status, phase, active):
+    available = bool(status.get("available"))
+    action = _trajectory_action(panel)
     hug = status.get("hug_diameter_mm")
     summary = [phase]
     if status.get("returning_to_start") and (active or phase == "ready"):
@@ -290,7 +330,10 @@ def _draw_curobo(panel):
             imgui.text_wrapped(startup["reason"])
 
         if startup['stage'] == 'failed':
-            imgui.text_wrapped("Check Pilot GPU access, model files and cache permissions before planning.")
+            if startup.get("reason") == "CUDA disabled by Pilot device selection":
+                imgui.text_wrapped("Select a GPU for Pilot in Connections. Apply it at the next system startup and check for Planner ready.")
+            else:
+                imgui.text_wrapped("Check Pilot GPU access, model files and cache permissions before planning.")
         elif startup['stage'] == 'stopped':
             imgui.text_wrapped("Planner worker exited after startup. Check Pilot and GPU status before replanning.")
 
@@ -317,21 +360,6 @@ def _draw_curobo(panel):
             imgui.text_wrapped("Check the saved path, model, world and motor mapping. Replan from the current posture.")
         else:
             imgui.text_wrapped("Check measured posture, faults and obstacles. Replan before executing.")
-
-    if imgui.tree_node("Details##ik"):
-        try:
-            if status.get("hug_demo_available"):
-                locked = active or phase == "ready" or action.get("pending")
-                if locked:
-                    imgui.text_disabled("Demo Mode " + ("ON" if demo else "OFF") + " (Stop to change)")
-                else:
-                    _, panel._hug_demo = imgui.checkbox("Demo Mode", demo)
-                if getattr(panel, "_hug_demo", False):
-                    imgui.text_wrapped("Hug ignores Target XYZ and diameter. Fixed 100 mm cylinder, "
-                                       "Go2 frame (m) 0.368, 0.160, 0.550. Place the cylinder manually.")
-            _draw_details(panel, status, phase, active or action.get("pending"))
-        finally:
-            imgui.tree_pop()
 
 
 def _draw_details(panel, status, phase, busy):

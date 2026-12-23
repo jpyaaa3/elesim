@@ -297,7 +297,6 @@ function applyLanguage(next) {
     button.classList.toggle("active", button.dataset.language === language);
   });
   slots.forEach(updateSshMode);
-  renderChangeScope();
   renderRoleBlocks();
   updateRoleChoices();
   updateInstallationLookupButtons();
@@ -1087,6 +1086,7 @@ function updateWorkflow(running = ["running", "cancelling"].includes(byId("job-s
     "runtime-start": !busy && !initializerComplete && workflowSaved && workflowApplied && runtimeReady,
   });
   updateRuntimeOptions();
+  renderChangeScope();
 }
 
 function runtimeLaunchOptions() {
@@ -1254,6 +1254,7 @@ function applyRuntimeGpuPolicies(hosts) {
       next[role] = {
         mode: policy.mode,
         device: policy.mode === "specific" ? String(policy.device || "") : "",
+        host_id: host.host_id,
         selected_mode: policy.selected_mode,
         selected_device: policy.selected_device,
         selection_scope: policy.selection_scope,
@@ -1470,7 +1471,6 @@ async function runApplyJob() {
 
 // Compare to the form as opened. Saving a draft never proves that a host is running it.
 let initialScope = null;
-const changedBootRoles = new Set();
 let sshEdited = false;
 
 function scopeSnapshot(topology) {
@@ -1493,7 +1493,46 @@ function scopeSnapshot(topology) {
     dds: JSON.stringify(topology.dds_graph), hosts};
 }
 
-function scopeMessages(before, after, management, bootRoles) {
+function bootScopeMessages(topology) {
+  const options = runtimeLaunchOptions();
+  const lines = [];
+  for (const host of topology.hosts) {
+    for (const unit of host.units) {
+      if (unit.install_mode !== "container") continue;
+      const scope = JSON.stringify([topology.system_id, host.id, unit.id, unit.install_uuid]);
+      for (const {role} of unit.assignments) {
+        const policy = gpuPolicies[role];
+        if (!policy || policy.mode === "unknown" || policy.host_id !== host.id) continue;
+        // A pending edit can point at another system, even on the same machine.
+        if (policy.selection_scope) {
+          try {
+            if (JSON.stringify(JSON.parse(policy.selection_scope)) !== scope) continue;
+          } catch {
+            continue;
+          }
+        }
+        const changes = [];
+        if (policy.mode === "inherit") {
+          const mode = policy.selected_mode ?? (role === "ui" ? "cpu" : "inherit");
+          const label = (enabled, device) => !enabled ? "CPU" : device ? "GPU " + device : t("boot.gpu.free");
+          const saved = label(mode !== "cpu", mode === "specific" ? policy.selected_device : "");
+          const device = options[role + "_gpu_device"];
+          const draft = label(options[role + "_gpu_inherit"], device);
+          if (saved !== draft) changes.push(saved + " → " + draft);
+        }
+        if (role === "sim" && options.viewer !== (policy.viewer ?? false)) {
+          changes.push(options.viewer ? "Viewer OFF → ON" : "Viewer ON → OFF");
+        }
+        if (changes.length) {
+          lines.push(host.id + " [" + role + "] " + changes.join(", ") + " — " + t("scope.boot"));
+        }
+      }
+    }
+  }
+  return lines;
+}
+
+function scopeMessages(before, after, management) {
   const lines = [];
   if (management) lines.push(t("scope.ssh"));
   if (!before) lines.push(t("scope.initial"));
@@ -1512,27 +1551,28 @@ function scopeMessages(before, after, management, bootRoles) {
     }
     if (graphChanged) lines.push(t("scope.graph"));
   }
-  if (bootRoles.size) lines.push([...bootRoles].join(", ") + " — " + t("scope.boot"));
   return lines;
 }
 
-function renderChangeScope(event) {
+function renderChangeScope() {
   const output = byId("change-scope");
   if (!output || !pageReady) return;
-  if (event?.target?.dataset?.field?.startsWith("ssh-")) sshEdited = true;
-  let current;
+  let topology;
   try {
-    current = scopeSnapshot(topologyFromForm());
+    topology = topologyFromForm();
   } catch {
     output.textContent = (sshEdited ? t("scope.ssh") + "\n" : "") + t("scope.incomplete");
     return;
   }
-  const lines = scopeMessages(initialScope, current, sshEdited, changedBootRoles);
-  output.textContent = lines.join("\n") || t("scope.unchanged");
+  const lines = scopeMessages(initialScope, scopeSnapshot(topology), sshEdited);
+  if (runtimeReady) lines.push(...bootScopeMessages(topology));
+  else if (workflowApplied) lines.push(t("scope.unverified"));
+  const summary = lines.join("\n") || t("scope.unchanged");
+  if (output.textContent !== summary) output.textContent = summary;
 }
 
 function markWorkflowDirty(event) {
-  renderChangeScope(event);
+  if (event?.target?.dataset?.field?.startsWith("ssh-")) sshEdited = true;
   runtimeReady = false;
   runtimeRevision += 1;
   workflowStarted = false;
@@ -1966,13 +2006,11 @@ function bindEvents() {
     for (const option of ["inherit", "device"]) {
       byId(`${role}-gpu-${option}`)?.addEventListener("change", () => {
         updateRuntimeOptions();
-        changedBootRoles.add(role);
         renderChangeScope();
       });
     }
   });
   byId("use-viewer").addEventListener("change", () => {
-    changedBootRoles.add("sim");
     renderChangeScope();
   });
   byId("add-host").addEventListener("click", () => {

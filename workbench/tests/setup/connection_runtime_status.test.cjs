@@ -429,8 +429,8 @@ test('scope describes graph changes, shared release pins and security without ex
         {id: 'native', install_mode: 'native', assignments: [{role: 'robot', endpoint_id: 'arm'}]}]}],
   };
   const before = context.scopeSnapshot(form);
-  const diff = (ssh = false, boot = []) => Array.from(context.scopeMessages(
-    before, context.scopeSnapshot(form), ssh, new Set(boot)));
+  const diff = (ssh = false) => Array.from(context.scopeMessages(
+    before, context.scopeSnapshot(form), ssh));
   assert.deepEqual(diff(), []);
   assert.ok(!JSON.stringify([...before.hosts]).includes('secret'));
   form.hosts[0].ssh.host = 'new-address';
@@ -442,9 +442,71 @@ test('scope describes graph changes, shared release pins and security without ex
   assert.deepEqual(diff(), ['scope.graph']);
   form.hosts[0].dds.interface = 'test0';
   form.security_profile = 'trusted-network';
-  assert.deepEqual(diff(false, ['sim']), ['scope.security', 'sim — scope.boot']);
+  assert.deepEqual(diff(), ['scope.security']);
   form.hosts[0].units[1].assignments[0].endpoint_id = 'arm-b';
   assert.deepEqual(diff(), ['scope.security', 'scope.graph']);
   form.system_id = 'other';
   assert.ok(diff().includes('scope.system'));
+});
+
+
+test('launch scope compares effective options to the matching host registration', () => {
+  const {context, controls} = bootControlsHarness();
+  for (const name of ['runtimeLaunchOptions', 'bootScopeMessages']) loadFunction(context, name);
+  const hosts = readyBootHosts();
+  const policy = hosts[1].gpu_policy.sim;
+  Object.assign(policy, {selected_mode: 'specific', selected_device: '2', viewer: false,
+    selection_scope: '["test", "server", "runtime", "uuid"]'});
+  const unit = {id: 'runtime', install_uuid: 'uuid', install_mode: 'container', assignments: [{role: 'sim'}]};
+  const form = {system_id: 'test', hosts: [{id: 'server', units: [unit]}]};
+  const diff = () => Array.from(context.bootScopeMessages(form));
+  context.renderRuntimeStatus({available: true, hosts});
+  assert.deepEqual(diff(), []);
+  controls['sim-gpu-inherit'].checked = false;
+  controls['use-viewer'].checked = true;
+  const edits = ['server [sim] GPU 2 → CPU, Viewer OFF → ON — scope.boot'];
+  assert.deepEqual(diff(), edits);
+  context.applyRuntimeGpuPolicies(pendingBootHosts(hosts));
+  assert.deepEqual(diff(), edits);
+  form.system_id = 'other';
+  assert.deepEqual(diff(), []);
+  form.system_id = 'test';
+  unit.install_uuid = 'replacement';
+  assert.deepEqual(diff(), []);
+  unit.install_uuid = 'uuid';
+  form.hosts[0].id = 'elsewhere';
+  assert.deepEqual(diff(), []);
+  form.hosts[0].id = 'server';
+  controls['sim-gpu-inherit'].checked = true;
+  controls['use-viewer'].checked = false;
+  assert.deepEqual(diff(), []);
+  controls['sim-gpu-device'].value = '';
+  assert.deepEqual(diff(), ['server [sim] GPU 2 → boot.gpu.free — scope.boot']);
+  policy.selected_mode = 'inherit';
+  context.renderRuntimeStatus({available: true, hosts});
+  assert.deepEqual(diff(), []);
+});
+
+test('failed management lookup invalidates the displayed launch comparison', () => {
+  const {context, controls} = bootControlsHarness();
+  const form = {system_id: 'test', hosts: [{id: 'server', units: [
+    {id: 'runtime', install_mode: 'container', assignments: [{role: 'sim'}]},
+  ]}]};
+  controls['change-scope'] = {textContent: ''};
+  for (const name of ['scopeSnapshot', 'scopeMessages', 'bootScopeMessages',
+    'runtimeLaunchOptions', 'renderChangeScope']) loadFunction(context, name);
+  context.topologyFromForm = () => form;
+  context.initialScope = context.scopeSnapshot(form);
+  context.sshEdited = false;
+  const hosts = readyBootHosts();
+  context.renderRuntimeStatus({available: true, hosts});
+  controls['use-viewer'].checked = true;
+  context.renderChangeScope();
+  assert.match(controls['change-scope'].textContent, /server \[sim\] Viewer OFF → ON/);
+  context.renderRuntimeStatus({available: false});
+  assert.equal(controls['change-scope'].textContent, 'scope.unverified');
+  context.renderRuntimeStatus({available: true, hosts});
+  controls['use-viewer'].checked = false;
+  context.renderChangeScope();
+  assert.equal(controls['change-scope'].textContent, 'scope.unchanged');
 });

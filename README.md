@@ -44,7 +44,8 @@ Run `./elesim connections` to configure your system ID and launch EleSim for the
 
 기존 시스템을 열면 역할별 GPU와 Sim Viewer 선택을 불러온다. 시작 전에 대상
 시스템 ID와 각 호스트의 선택을 확인한다. 다른 호스트의 같은 GPU 번호는
-서로 다른 장치를 가리킨다.
+서로 다른 장치를 가리킨다. 적용 범위에서 호스트와 역할별로 이전 선택과 다음
+기동에 보낼 값을 확인한다. `./elesim role ... restart`는 기존 컨테이너 설정을 유지한다.
 
 For future sessions, simply use `./elesim up <system-id>` to start it.
 
@@ -165,8 +166,10 @@ Robot의 `rejected`이면 토크와 고장 상태를 확인한다.
 `Last sent`는 Pilot이 보낸 마지막 목표다. Robot의 `accepted`는 명령 처리 응답이며,
 모터 적용과 목표 도달은 미확인이다. `Sent - measured`는 리니어 mm와 회전축 도 단위다.
 실측이 오래되면 `-`가 표시된다. 전류 제한은 Robot이 보고한 ID 1~4 순서다.
-`Manual → Grasp & Hug`에서 캐시 확인, 관절 계획 예열, 위치 IK 예열, 준비와 실패를 구분할 수 있다.
-왼쪽 패널을 아래로 스크롤하면 GO2 Locomotion 아래에 있다.
+`Status` 탭 상단에서 캐시 확인, 관절 계획 예열, 위치 IK 예열, 준비와 실패를 확인한다.
+`Manual → Grasp & Hug`에도 같은 진단이 표시된다. 상태 수신이 끊기면 이전 준비 표시는 사라진다.
+`CUDA disabled by Pilot device selection`이 보이면 연결관리자에서 Pilot의 GPU를 선택하고
+다음 시스템 기동에 반영한 뒤 `Planner ready`를 확인한다.
 `Arm trajectory`는 현재 팔 작업의 결과이고 `cuRobo | Planner ready`는 계획기 준비 상태다.
 계획기가 준비된 상태에서도 실행은 실패할 수 있다. 이때는 `Stage`와 바로 아래 원인을 확인한다.
 `Worker stopped`는 준비를 마친 작업자가 종료됐다는 뜻이다. 다시 계획하기 전에

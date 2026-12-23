@@ -718,6 +718,31 @@ elesim-dev python3 workbench/tools/release/verify.py dist/releases
 - GPU/CPU policy, NVENC/libx264, X11/WSLg Viewer와 observer/hand-eye 화면
 - Jetson Unitree bridge deadman, arm cleanup, 물리 Look–Aim–Grasp
 
+### 두 시험 인스턴스의 역할별 Docker 격리 확인
+
+호스트에서 설치에 고정된 Docker Engine과 Compose를 사용할 수 있고 같은 역할의
+서로 다른 이미지 두 개가 발행돼 있을 때 실행한다. 최신 릴리스를 포함해야 한다.
+저장소 루트에서 설치기 의존성이 있는 Python을 사용한다. 개발 컨테이너에
+Docker 소켓을 추가하지 않는다.
+
+노트북 UI 호스트에서 실행한다.
+
+```bash
+PYTHONPATH=payload/runtime/common/protocol:payload/runtime/docker/setup/app \
+  python3 workbench/tests/system/smoke_role_docker.py --prefix "$HOME/ws/newsim" --role ui
+```
+
+Pilot·Sim 호스트에서는 같은 명령의 설치 경로를 해당 호스트에 맞추고
+`--role pilot`, `--role sim`을 각각 실행한다. 시험마다 별도 임시 설치 경로와
+임의 UUID로 두 인스턴스를 등록한다. 이미지 ID와 설치·빌드 라벨을 검증하고
+시험용 Compose에서 역할 프로그램 대신 대기 프로세스를 네트워크·호스트 마운트 없이
+실행한다. 시험 대상 하나에서 로그, 재시작, 강제 종료 후 복구, 등록 교체 실패,
+이미지 교체와 이전 버전 복원을 검사한다. 다른 인스턴스의 동일성을 각 단계에서
+대조한다. 시험 종료 시 해당 UUID와 식별 라벨을 확인한 시험 컨테이너만 정리한다.
+이 절차로 실제 역할의 DDS 준비, GUI 표시나 실물 동작을 판정할 수 없다.
+
+### 연결관리자 중단과 인스턴스 로그
+
 Connections의 빨간 중단 버튼은 각 참여 호스트의 scoped container 설치에서
 `<bin_dir>/elesim down <system-id>`를 호출한다. 로컬 host helper와 원격 SSH가
 동일한 operator 명령을 실행하며 한 호스트의 실패 뒤에도 나머지 호스트를
@@ -747,16 +772,16 @@ Pilot 네이티브 컴파일 입력은 `see_native` 소스로 한정한다. 일�
 BuildKit 기록이 이미 GC됐으면 전체 빌드에서 해당 단계를 다시 실행할 수 있다.
 
 설치판의 명시적 Compose `build`는 전용 BuildKit 볼륨 내부에서 가용 공간을
-확인하고 실행 중 약 2초마다 다시 측정한다. 8 GiB 이하에서 거부 또는
-중단한다. 업데이트 중 공간 사용 증가량은 기본적으로 제한하지 않는다.
+확인하고 실행 중 약 2초마다 다시 측정한다. 고정 예비 공간을 요구하지 않으며
+가용 공간이 소진되면 중단한다. 업데이트 중 공간 사용 증가량은 기본적으로 제한하지 않는다.
 기존 릴리스가 있고 `ELESIM_UPDATE_BUILD_BUDGET_GIB`를 양의 정수로 지정하면
 해당 GiB만큼만 가용 공간 감소를 허용한다. 변수를 해제하면 증가량 제한이 사라진다.
 이는 공유 디스크의 순가용량을 측정하므로 다른 작업이 공간을 소비해도
 중단될 수 있다. 이 검사는 캐시를 삭제하지 않는다.
 
 WSL에서 현재 Docker 엔진 ID가 Windows의 `desktop-linux` 엔진 ID와 같고
-데이터 VHDX를 확인할 수 있으면 Windows 드라이브의 여유 공간에도 8 GiB
-기준을 적용한다. 명시적 Compose `build`는 시작 전과 실행 중에 두 공간을
+데이터 VHDX를 확인할 수 있으면 Windows 드라이브의 공간 소진도 확인한다.
+명시적 Compose `build`는 시작 전과 실행 중에 두 공간을
 확인한다. `up --build`와 `run --build`는 시작 전에만 검사한다.
 Windows 연동이 꺼졌거나 데이터 파일 위치를 알 수 없으면 경고를 출력하고
 기존 BuildKit 볼륨 검사를 유지한다. 다른 엔진에는 로컬 드라이브 기준을
