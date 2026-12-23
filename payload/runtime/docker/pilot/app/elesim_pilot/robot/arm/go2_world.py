@@ -13,14 +13,21 @@ BODY_NAMES = ('elesim_go2_trunk', 'elesim_go2_head_upper', 'elesim_go2_head_lowe
 FLOOR = 'elesim_go2_floor'
 
 
-def _plate_box(frame_from_plate, center, dims):
-    transform = np.asarray(frame_from_plate, dtype=float)
+def collision_frame(frame_from_plate):
+    """Validate a plate-to-body or plate-to-world transform for both planners."""
+    transform = np.ascontiguousarray(frame_from_plate, dtype=np.float64)
     if transform.shape != (4, 4) or not np.isfinite(transform).all():
         raise ValueError('invalid Go2 collision frame')
     r = transform[:3, :3]
     if (not np.allclose(transform[3], [0, 0, 0, 1], atol=1e-8, rtol=0)
             or not np.allclose(r.T @ r, np.eye(3), atol=1e-8, rtol=0) or np.linalg.det(r) < 0):
         raise ValueError('Go2 collision frame must be rigid')
+    return transform
+
+
+def _plate_box(frame_from_plate, center, dims):
+    transform = collision_frame(frame_from_plate)
+    r = transform[:3, :3]
     xyz = r.T @ (center - transform[:3, 3])
     xyzw = Rotation.from_matrix(r.T).as_quat()
     return dict(pose=[*xyz.tolist(), *xyzw[[3, 0, 1, 2]].tolist()], dims=list(map(float, dims)))

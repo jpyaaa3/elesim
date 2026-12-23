@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import datetime
 from numbers import Real
 from typing import Any, Mapping, Optional
 
@@ -265,6 +266,25 @@ class OperatorViewSnapshot:
             raise ProtocolError("operator view snapshot state must be an object")
         if not isinstance(service, Mapping):
             raise ProtocolError("operator view snapshot service must be an object")
+        trajectory = service.get("arm_trajectory")
+        if isinstance(trajectory, Mapping):
+            if "failure_origin" in trajectory:
+                origin = _object(trajectory["failure_origin"], context="failure_origin")
+                _unknown(origin, {"request_id", "failed_utc"}, context="failure_origin")
+                request = origin.get("request_id")
+                if (trajectory.get("phase") != "failed" or not isinstance(request, str)
+                        or _identifier(request, name="failure_origin request_id") != request):
+                    raise ProtocolError("invalid failure_origin request or phase")
+                stamp = origin.get("failed_utc")
+                try:
+                    if not isinstance(stamp, str) or len(stamp) != 20:
+                        raise ValueError
+                    datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
+                except ValueError as exc:
+                    raise ProtocolError("invalid failure_origin UTC timestamp") from exc
+            command = trajectory.get("arm_command")
+            if isinstance(command, Mapping) and "lease_reply" in command and type(command["lease_reply"]) is not bool:
+                raise ProtocolError("operator view arm_command.lease_reply must be a boolean")
         return cls(
             state={str(key): value for key, value in state.items()},
             service={str(key): value for key, value in service.items()},
@@ -434,6 +454,12 @@ class TelemetryPayload:
     @classmethod
     def from_payload(cls, payload: object) -> "TelemetryPayload":
         raw = _object(payload, context="telemetry")
+        if "motor_current_limits_ma" in raw:
+            limits = _object(raw["motor_current_limits_ma"], context="arm current limits")
+            if set(limits) != {"1", "2", "3", "4"}:
+                raise ProtocolError("expected arm current limits for IDs 1-4")
+            for limit in limits.values():
+                _integer(limit, name="arm current limit mA", minimum=1, maximum=2**31-1)
         if 'home_gait_status' in raw:
             status = _object(raw['home_gait_status'], context='home gait status')
             if status.get('phase') not in ('idle','entry','travel','brake','landing','mpc'):

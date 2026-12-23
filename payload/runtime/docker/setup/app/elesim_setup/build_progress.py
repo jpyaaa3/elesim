@@ -13,6 +13,7 @@ import secrets
 import selectors
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -229,10 +230,95 @@ def _parse_expected_images(values: list[str]) -> dict[str, tuple[str, str]]:
     return images
 
 
+class _FailureContext:
+    """Retain classified errors by BuildKit vertex, without copying command text."""
+
+    _step = re.compile(r"^#(\d+) (.*)")
+    _role = re.compile(r"^\[(pilot|sim|ui|tools|robot|setup|dev)(?: |\])")
+    _target = re.compile(r"^(?:ERROR: )?target (pilot|sim|ui|tools|robot|setup|dev): failed")
+    _hints = (
+        (("no module named 'triton", "role=pilot stage=jetson-dependencies"),
+         "Triton import failed. Check the pinned wheel, Python ABI and architecture before rebuilding."),
+        (("temporary failure in name resolution", "eai_again", "could not resolve host"),
+         "DNS failure. Check name resolution on the build host before retrying."),
+        (("502 bad gateway", "http error 502", "502 server error"),
+         "HTTP 502. Wait for the upstream service to recover before retrying."),
+        (("no matching distribution found", "not a supported wheel on this platform"),
+         "Incompatible dependency. Check Python and CPU architecture against the pinned packages."),
+        (("no space left on device",), "Disk full. Check available space on the build host."),
+        (("permission denied",), "Permission denied. Check the installation owner and access to the failed path."),
+    )
+
+    def __init__(self, command, title):
+        roles = set()
+        if "build" in command:
+            roles = set(command[command.index("build")+1:]) & {"pilot", "sim", "ui", "tools", "robot", "dev"}
+        self.role = next(iter(roles)) if len(roles) == 1 else "unconfirmed"
+        if title.startswith("[bootstrap]"):
+            self.role = "setup"
+        elif title == "Connection manager image build":
+            self.role = "manager"
+        self.stage = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "unknown"
+        self.steps = {}
+        self.failed = ""
+        self.hint = ""
+
+    def observe(self, line):
+        match = self._step.match(line)
+        step, body = match.groups() if match else ("", line)
+        role = self._role.match(body)
+        if step and step not in self.steps:
+            if len(self.steps) >= 256:
+                self.steps.pop(next(iter(self.steps)))
+            self.steps[step] = (self.role, "")
+        if role and step:
+            self.steps[step] = (role[1], "")
+            return
+        target = self._target.match(body)
+        if target:
+            self.role = target[1]
+        if step and body.startswith("ERROR:"):
+            self.failed = step
+            # BuildKit echoes the entire RUN command, including unused error branches.
+            if 'process "' in body or "process '/" in body:
+                return
+        if "role=pilot stage=jetson-dependencies" in body and not re.match(
+                r"^(?:[0-9.]+ )?role=pilot stage=jetson-dependencies", body):
+            return
+        lower = body.lower()
+        for needles, hint in self._hints:
+            if any(needle in lower for needle in needles):
+                if step:
+                    self.steps[step] = (self.steps[step][0], hint)
+                else:
+                    self.hint = hint
+                break
+
+    def summary(self, cancelled, *, advice=""):
+        role, hint = self.steps.get(self.failed, (self.role, self.hint))
+        if cancelled:
+            hint = "Interrupted. Check the private log before resuming."
+        elif advice:
+            hint = advice
+        elif not hint:
+            hint = "Review the first failing step in the private log before rerunning."
+        vertex = f" step=#{self.failed}" if self.failed else ""
+        return (f"host={_display_text(socket.gethostname())} role={role}{vertex} "
+                f"stage={self.stage} | automatic stage retry=off | {hint}")
+
+
 def run(command: list[str], log_dir: Path, mode: str = "auto", *,
         title: str = "Runtime image build", notice_prefixes: tuple[str, ...] = (),
         hidden_prefixes: tuple[str, ...] = (), result_file: Path | None = None) -> int:
-    log_path, transcript = _open_log(log_dir)
+    failure = _FailureContext(command, title)
+    try:
+        log_path, transcript = _open_log(log_dir)
+    except OSError as exc:
+        advice = "Check log directory ownership, private permissions, symlinks and disk space before retrying."
+        print(f"Build progress error: {_display_text(str(exc))} | log=unavailable "
+              f"directory={_display_text(str(log_dir))} | {failure.summary(False, advice=advice)}",
+              file=sys.stderr, flush=True)
+        return 74
     tty = sys.stdout.isatty() and sys.stderr.isatty() and os.environ.get("TERM") != "dumb"
     verbose = mode == "verbose" or (mode == "auto" and not tty)
     animate = tty and not verbose and mode != "plain"
@@ -271,6 +357,7 @@ def run(command: list[str], log_dir: Path, mode: str = "auto", *,
         for line in lines:
             line_count += 1
             safe = _display_text(line[-1024:])
+            failure.observe(safe)
             image_match = _image_output_match(safe)
             if image_match:
                 image = image_match.group(1).lower()
@@ -296,9 +383,17 @@ def run(command: list[str], log_dir: Path, mode: str = "auto", *,
         print(f"{heading}\n{_muted(f'  └ Full log: {log_path}', tty)}",
               file=sys.stderr, flush=True)
         environment = {**os.environ, "ELESIM_PROGRESS_ACTIVE": "1", "PYTHONUNBUFFERED": "1"}
-        environment, temporary_docker_config = _prepare_docker_environment(environment)
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   start_new_session=True, env=environment)
+        try:
+            environment, temporary_docker_config = _prepare_docker_environment(environment)
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                       start_new_session=True, env=environment)
+        except OSError as exc:
+            advice = "Check the build executable, PATH, permissions and temporary storage before retrying."
+            detail = (f"Build progress error: launch failed: {_display_text(str(exc))} | "
+                      f"{failure.summary(False, advice=advice)}")
+            print(detail, file=sys.stderr, flush=True)
+            transcript.write((detail + "\n").encode("utf-8", errors="replace"))
+            return 74
         for sig in (signal.SIGINT, signal.SIGTERM):
             handlers[sig] = signal.signal(sig, stop)
         with selectors.DefaultSelector() as selector:
@@ -325,6 +420,7 @@ def run(command: list[str], log_dir: Path, mode: str = "auto", *,
         pending += decoder.decode(b"", final=True)
         if pending:
             safe = _display_text(pending)
+            failure.observe(safe)
             image_match = _image_output_match(safe)
             if image_match:
                 image = image_match.group(1).lower()
@@ -356,8 +452,11 @@ def run(command: list[str], log_dir: Path, mode: str = "auto", *,
         if status == 0 and built_images and result_file is not None:
             _write_image_report(result_file, built_images)
         label = "Completed" if status == 0 else f"Failed (exit {status})"
+        footer = f"  └ {label} in {time.monotonic() - started:.1f}s"
+        if status:
+            footer += f" | {failure.summary(cancelled)}"
         print(_muted(
-            f"  └ {label} in {time.monotonic() - started:.1f}s",
+            footer,
             tty), file=sys.stderr, flush=True)
         return status
     finally:

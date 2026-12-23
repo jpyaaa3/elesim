@@ -66,7 +66,7 @@ RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked python3 -m pip ins
 # No compiler, ROS 1, or PCL visualization dependencies in the final role image.
 COPY --from=see_builder /tmp/see-build/libelesim_manual.so /opt/elesim/native/libelesim_manual.so
 COPY --from=see_builder /tmp/see-build/libelesim_see.so /opt/elesim/native/libelesim_see.so
-RUN python3 -c 'import ctypes; ctypes.CDLL("/opt/elesim/native/libelesim_see.so"); ctypes.CDLL("/opt/elesim/native/libelesim_manual.so").manual_sweep_v2'
+RUN python3 -c 'import ctypes; ctypes.CDLL("/opt/elesim/native/libelesim_see.so"); lib=ctypes.CDLL("/opt/elesim/native/libelesim_manual.so"); lib.manual_sweep_v4'
 
 COPY config/ /opt/elesim/config/
 COPY data/ /opt/elesim/data/

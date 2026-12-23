@@ -100,7 +100,8 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
                "and diameter 100 plans only for either role, execute_arm_trajectory(plan_id, 100) confirms; "
                "plan_reconstructed_hug(target_id) prepares a Sim-only path from the completed local scan; "
                "save_arm_trajectory(name, completion_id) and load_arm_trajectory(id) use Pilot-local files. "
-               "Loading only prepares replay or a separate return. Optional arm_residual is diagnostic. "
+               "Loading only prepares replay or a separate return. Optional arm_residual, manual_clearance, arm_command and planner_startup are diagnostic. Optional arm_command.lease_reply is a boolean grant receipt only. "
+               "Optional arm_trajectory.failure_origin links a failed action to request_id and failed_utc. "
                "execution uses execute_arm_trajectory(plan_id); no mesh bytes or model paths in the intent; "
                "additive plan/start/cancel_mobile_manipulation orchestrates Sim-only observation and placement; "
                "mobile_manipulation status distinguishes motion completion from verified hold; "
@@ -173,6 +174,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
     "telemetry": _contract(
         "telemetry", ("robot", "sim"), ("pilot", "ui", "sim"),
         qos="reliable-control", notes=(
+            "Optional motor_current_limits_ma maps IDs 1-4 to positive integer mA; "
             "bounded state map; fields are additive by design; Robot measured state "
             "may feed opt-in Sim presentation.robot-state.v1 without motion authority; "
             "Sim torque_enabled/claw_closed report its applied virtual actuator state; "

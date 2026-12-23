@@ -12,6 +12,16 @@ from scipy.spatial.transform import Rotation
 import yaml
 
 
+def _velocity_limits(robot_config: Path):
+    """Keep the shipped automatic bend rate when manual servo limits increase."""
+    arm = yaml.safe_load(robot_config.read_text())["arm"]
+    caps = [arm["max_linear_m_s"], arm["max_roll_rad_s"], arm["max_bend_rad_s"]]
+    if any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in caps):
+        raise ValueError("Robot arm velocity limits must be finite and positive")
+    bend = min(caps[2], 1.0)
+    return [*caps, caps[2]], [*caps[:2], bend, bend]
+
+
 def _min_projection(points, lower, upper):
     """Exact minima of x*cos(t)+z*sin(t), including interior extrema."""
     x, z = points[:, 0], points[:, 2]
@@ -66,10 +76,7 @@ def build_curobo_model(*, assembly: Path, arm_model: Path, output: Path,
     if not 0.005 <= voxel_m <= 0.03:
         raise ValueError("voxel_m must be between 0.005 and 0.03")
     context = json.loads(arm_model.read_text())["context"]
-    hardware = yaml.safe_load(robot_config.read_text())["arm"]
-    # Use the complete Robot-configured physical speed caps for planning.
-    velocities = [hardware["max_linear_m_s"], hardware["max_roll_rad_s"],
-                  hardware["max_bend_rad_s"], hardware["max_bend_rad_s"]]
+    robot_caps, velocities = _velocity_limits(robot_config)
     root = ET.parse(assembly / "arm.urdf").getroot()
     joints = {j.get("name"): j for j in root.findall("joint")}
     bend = context["bend_joint_names"]
@@ -209,7 +216,7 @@ def build_curobo_model(*, assembly: Path, arm_model: Path, output: Path,
     metadata = dict(schema_version=1, curobo_version="0.7.8+elesim.1", joint_names=active,
                     q_bounds=bounds, sources=sources, voxel_m=voxel_m,
                     link_voxel_m=link_voxel_m,
-                    max_velocity=velocities, robot_velocity_scale=1.0,
+                    max_velocity=velocities, robot_max_velocity=robot_caps, robot_velocity_scale=1.0,
                     separated_pairs=separated,
                     sphere_count=sum(map(len, spheres.values())),
                     grasp_offset_local=grasp_offset)
@@ -268,10 +275,9 @@ def narrow_curobo_model(*, assembly: Path, arm_model: Path, output: Path,
     previous = metadata["q_bounds"][0]
     if not previous[0] <= bounds[0] < bounds[1] <= previous[1]:
         raise ValueError("linear limits must narrow the verified interval")
-    hardware = yaml.safe_load(robot_config.read_text())["arm"]
-    velocities = [hardware["max_linear_m_s"], hardware["max_roll_rad_s"],
-                  hardware["max_bend_rad_s"], hardware["max_bend_rad_s"]]
-    if velocities != metadata["max_velocity"]:
+    robot_caps, velocities = _velocity_limits(robot_config)
+    if (velocities != metadata["max_velocity"]
+            or robot_caps != metadata.get("robot_max_velocity", metadata["max_velocity"])):
         raise ValueError("planning velocities changed; rebuild the model")
     tree = ET.parse(output / "arm.urdf")
     limit = tree.getroot().find(f"joint[@name='{context['linear_joint_name']}']/limit")

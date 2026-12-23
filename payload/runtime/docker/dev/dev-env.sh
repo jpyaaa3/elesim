@@ -59,6 +59,14 @@ mkdir -p "$state_root" "$ros_overlay"
 exec 9>"$lock_file"
 flock 9
 
+# Docker Desktop can expose only the versioned WSL driver. Quadrants dlopens libcuda.so.
+cuda_driver="$(ldconfig -p | awk '$1 == "libcuda.so.1" && $NF ~ /^\/usr\/lib\/wsl\// {print $NF; exit}' || true)"
+if [[ -n "$cuda_driver" && -r "$cuda_driver" ]]; then
+  mkdir -p "$state_root/wsl-driver"
+  ln -sfnT "$cuda_driver" "$state_root/wsl-driver/libcuda.so"
+  export LD_LIBRARY_PATH="$state_root/wsl-driver${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
 fingerprint_inputs=(
   "$interfaces/package.xml"
   "$interfaces/CMakeLists.txt"

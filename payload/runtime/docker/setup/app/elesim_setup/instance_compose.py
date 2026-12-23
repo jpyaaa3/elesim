@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import hashlib
+import json
 import os
 from typing import Mapping
 
@@ -24,6 +26,15 @@ from .releases import ReleaseManifest, release_key
 _ROLES = frozenset(("pilot", "sim", "ui"))
 _INSTALL_LABEL = "io.elesim.install_uuid"
 _TAILSCALE_IMAGE = "tailscale/tailscale:stable"
+
+
+def instance_digest(instance: InstanceState) -> str:
+    """Bind containers to the registration while allowing independent SROS2 rotation."""
+    record = instance.to_dict()
+    # Rotation switches the managed current link without regenerating Compose.
+    record.pop("security_generation", None)
+    raw = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(raw).hexdigest()
 
 
 def _env(service: dict[str, object]) -> dict[str, str | None]:
@@ -282,6 +293,7 @@ def render_instance_services(
             raise ValueError("service labels must be an object")
         labels = dict(raw_labels)
         labels.update({_INSTALL_LABEL: install_uuid, "io.elesim.system_id": instance.system_id, "io.elesim.endpoint_id": endpoint_id, "io.elesim.role": role})
+        labels["io.elesim.instance_digest"] = instance_digest(instance)
         service["labels"] = labels
         volumes = service.get("volumes", [])
         if not isinstance(volumes, (list, tuple)):

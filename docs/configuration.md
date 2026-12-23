@@ -227,6 +227,10 @@ canonical q 목표 변화율 상한이다. 기본값은 각각 0.20 m/s, 3.5 rad
 속도로 제한한다. 1단위 미만에서는 레지스터에 1을 쓰고 더 낮은 소프트웨어
 제한을 유지한다.
 
+cuRobo 모델을 생성할 때 두 Bend의 계획 상한은 기존 자동조작의 1.0 rad/s와
+Robot 설정 중 작은 값으로 정한다. 모델의 `robot_max_velocity`는 Robot 설정,
+`max_velocity`는 계획 상한이다. 소스 설정이 바뀌면 모델을 다시 검증한다.
+
 속도 기반 프로파일(1단위 = 0.229 rpm)을 전제로
 [XM540-W150](https://emanual.robotis.com/docs/en/dxl/x/xm540-w150/)과
 [XM540-W270](https://emanual.robotis.com/docs/en/dxl/x/xm540-w270/)의
@@ -523,3 +527,18 @@ Pilot은 모델 3개 파일과 월드의 SHA-256, 모터 매핑, 동작 범위, 
 `--residual-log`에는 새 JSONL 파일 경로를 지정한다. 기록은 최대 64 MiB로
 제한된다. 센서 시각이나 보정 기준이 검증되지 않은 추정치는 유효하지 않다.
 이 추정치는 진단 화면과 로그에만 사용하며 모터 명령과 IK에는 적용하지 않는다.
+
+## 실물 팔 임의 조작
+
+Pilot은 실물 팔 슬라이더와 Home·Extend Arm에 장착형 모델과 `manual_sweep_v4`만 사용한다.
+이전 시험본의 `--manual-collision-policy` 인수와 `ELESIM_MANUAL_COLLISION_POLICY` 환경변수는
+실행 설정에서 제거한다. 구 CLI 인수는 거부되고 환경변수는 더 이상 읽지 않는다.
+Pilot과 네이티브 라이브러리를 함께 갱신한다. 형상·심벌·실측 Go2 자세가 없으면
+명령을 보내지 않는다. 자기 충돌 2 mm, 외부 15 mm를 적용하며 고정 추종 오차를 더하지 않는다.
+실물 사용 전 모터 프로파일과 실제 추종·제동, Go2 좌표계와 바닥 높이를 확인해야 한다.
+[검증 현황](status.md#실물-팔-장착형-검사-비교)을 참조한다.
+
+수동 검사에 `world.yaml`의 추가 장애물을 포함하지 않는다.
+Robot의 Go2 브리지가 `go2.world_frame_offset_xyz`와 yaw를 적용한 실측 자세를
+보낸다. Pilot은 이 좌표에서 Z=0을 지면으로 사용한다. Sim의 `floor` 설정은
+Sim 내부 평면의 생성 여부만 결정한다.

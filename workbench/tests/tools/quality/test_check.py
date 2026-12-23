@@ -24,6 +24,7 @@ class QualityMatrixTests(unittest.TestCase):
                 "topology",
                 "dds-sim-motor",
                 "dds-scene-commands",
+                "arm-command-diagnostics",
                 "arm-operating-range",
                 "arm-ghost-fk",
                 "reconstruction-pipeline",

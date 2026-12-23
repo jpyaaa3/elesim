@@ -29,6 +29,7 @@ from elesim_protocol import (
     EndpointDescriptor,
     MotionCommandRequest,
     OpenSimulationSessionRequest,
+    OperatorViewSnapshot,
     PeerClient,
     SimulationCommandRequest,
     SimulationResultPayload,
@@ -47,6 +48,7 @@ SIM_REQUESTS = {
 }
 EXPECTED = {
     "pilot:ack",
+    "pilot:arm-feedback",
     "pilot:operator",
     "pilot:selected",
     "pilot:renewal-lost",
@@ -156,6 +158,10 @@ def _robot_process(barrier: Any, stop: Any, results: Any) -> None:
                                 "q": [-0.1, 0.0, 0.0, 0.0],
                                 "q_source": "measured",
                                 "torque_enabled": False,
+                                "lease_active": True,
+                                "measurement_monotonic_s": time.monotonic(),
+                                "motor_current_limits_ma": dict.fromkeys("1234", 2500),
+                                "motor_currents_ma": {"1": 0, "2": -12},
                                 **({
                                     "imu_model": {"id": "identity", "version": 1},
                                     "imu_model_selection_id": command.raw["selection_id"],
@@ -191,6 +197,7 @@ def _controller_process(barrier: Any, stop: Any, results: Any) -> None:
         last_selection_at = 0.0
         last_motion_at = 0.0
         motion_attempts = 0
+        pending_motion = {}
         model_requested = False
         model_confirmed = False
         last_model_at = 0.0
@@ -236,6 +243,7 @@ def _controller_process(barrier: Any, stop: Any, results: Any) -> None:
                             renewal_lost = True
                             _report(results, "pilot:renewal-lost")
                         selected = False
+                        pending_motion.clear()
                         lease_id = ""
                         model_confirmed = False
                     elif message.message_type == "operator_intent":
@@ -248,13 +256,31 @@ def _controller_process(barrier: Any, stop: Any, results: Any) -> None:
                             payload={
                                 "request_id": request_id,
                                 "ok": True,
-                                "result": {"pong": True},
+                                "result": (OperatorViewSnapshot(state={}, service={"arm_trajectory": {
+                                    "arm_command": {"lease_reply": bool(selected and lease_id)},
+                                    "phase": "failed", "reason": "collision at sample 11",
+                                    "failure_origin": {"request_id": "plan-before-snapshot",
+                                                       "failed_utc": "2026-12-22T09:34:26Z"},
+                                }}).to_payload() if request_id == "operator-smoke" else {"pong": True}),
                             },
                         )
                         _report(results, "pilot:operator")
                     elif message.message_type == "ack":
-                        _report(results, "pilot:ack")
+                        ack = message.payload or {}
+                        route = pending_motion.get(ack.get("reply_to"))
+                        if (route == (message.source_id, message.source_boot_id, message.lease_id)
+                                and message.lease_id == lease_id and ack.get("ok") is True):
+                            _report(results, "pilot:ack")
                     elif message.message_type == "telemetry":
+                        if (robot_peer and message.source_id == "robot-smoke"
+                                and message.source_boot_id == robot_peer.identity.boot_id
+                                and lease_id and message.lease_id == lease_id):
+                            feedback = TelemetryPayload.from_payload(message.payload).raw
+                            assert feedback["motor_current_limits_ma"] == dict.fromkeys("1234", 2500)
+                            assert feedback["motor_currents_ma"] == {"1": 0, "2": -12}
+                            assert feedback["lease_active"] is True and feedback["torque_enabled"] is False
+                            assert feedback["q_source"] == "measured"
+                            _report(results, "pilot:arm-feedback")
                         if (
                             model_requested
                             and (message.payload or {}).get("imu_model_selection_id") == "smoke-selection"
@@ -275,12 +301,14 @@ def _controller_process(barrier: Any, stop: Any, results: Any) -> None:
                     if renewal_lost and robot_peer is not None:
                         assert CAPABILITY_GO2_SIT in robot_peer.descriptor.capabilities
                         payload = {"command": "target", "go2_sport_pose": "sit_down"}
-                    peer.send(
+                    sent = peer.send(
                         "motion_command",
                         target_id="robot-smoke",
                         lease_id=lease_id,
                         payload=payload,
                     )
+                    if robot_peer is not None:
+                        pending_motion[sent.message_id] = ("robot-smoke", robot_peer.identity.boot_id, lease_id)
                     motion_attempts += 1
                     last_motion_at = now
                 if selected and model_requested and not model_confirmed and now - last_model_at >= 0.1:
@@ -415,6 +443,11 @@ def _ui_response(message, session_id: str) -> str:
         expected = {"operator-smoke": "ui:operator", "imu-model-smoke": "ui:imu_model"}
         assert message.source_id == "pilot-smoke", message.source_id
         assert payload.get("ok") is True and payload.get("request_id") in expected, payload
+        if payload["request_id"] == "operator-smoke":
+            view = OperatorViewSnapshot.from_payload(payload["result"])
+            assert type(view.service["arm_trajectory"]["arm_command"]["lease_reply"]) is bool
+            assert view.service["arm_trajectory"]["failure_origin"] == {
+                "request_id": "plan-before-snapshot", "failed_utc": "2026-12-22T09:34:26Z"}
         return expected[payload["request_id"]]
 
     result = SimulationResultPayload.from_payload(payload)

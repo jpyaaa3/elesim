@@ -3,4 +3,5 @@ ARG BASE_IMAGE=ros:humble-ros-base-jammy
 FROM ubuntu:22.04 AS quadrants_builder
 ARG COMPUTE_MODE=cuda
 COPY quadrants/build.sh quadrants/newton-args.patch quadrants/whole-kernel-cse.patch quadrants/scene-compile.patch /build-input/
-RUN mkdir /out && if [ "$COMPUTE_MODE" != cpu ]; then bash /build-input/build.sh; fi
+RUN --mount=type=cache,id=elesim-quadrants-sdk,target=/var/cache/elesim-sdk,sharing=locked \
+    mkdir /out && if [ "$COMPUTE_MODE" != cpu ]; then bash /build-input/build.sh; fi

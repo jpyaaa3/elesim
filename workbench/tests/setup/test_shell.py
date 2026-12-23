@@ -177,3 +177,13 @@ def test_bashrc_symlinked_parent_is_rejected(tmp_path: Path) -> None:
 def test_path_registration_rejects_line_injection(value: str) -> None:
     with pytest.raises(ValueError, match="line break"):
         managed_path_block(Path(value))
+
+
+def test_role_router_preserves_system_and_rejects_legacy_install(tmp_path):
+    write_executable(tmp_path / "elesim-instance", '#!/bin/bash\nprintf "%s\\n" "$@"\n')
+    args = [tmp_path / "elesim", "role", "alpha", "pilot", "logs"]
+    write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=True))
+    assert subprocess.check_output(args, text=True).splitlines() == ["alpha", "role", "pilot", "logs"]
+    assert subprocess.run([*args, "beta"]).returncode == 64
+    write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=False))
+    assert subprocess.run(args).returncode == 64

@@ -19,6 +19,17 @@ Run the following command.
 설치 후 아래 명령은 설치 경로의 `bin`에서 실행한다. 설치 루트에서는
 `./bin/elesim update`, `./bin/elesim connections`처럼 호출한다.
 
+설치가 멈추면 터미널의 `host`, `role`, `stage`와 `log` 또는 `Full log` 경로를 확인한다.
+DNS나 HTTP 502 오류는 네트워크 복구 후 다시 시도한다. Jetson의 Triton 오류는
+[설치 진단 안내](docs/setup.md#현장-제어-전-확인)에 따라 의존성을 확인한다.
+최초 설치 설정을 마치고 이미지 빌드에서 실패한 경우 설치 경로의 `bin`에서
+`./elesim-release`로 발행을 다시 시도할 수 있다.
+
+WSL에서 `Unable to connect to the Docker daemon pinned`가 뜨면 오류에 표시된
+컨텍스트로 `docker --context <context> info`를 실행한다. Docker Desktop을 쓰면
+`docker.exe desktop status`를 확인하고 중지된 경우 `docker.exe desktop start`로
+기동한 뒤 원래 명령을 재시도한다. 엔진 ID가 다르면 [설치 복구 안내](docs/setup.md)를 따른다.
+
 ### 🐳 Tailscale with Docker Desktop
 
 While using Docker Desktop, you need to generate a emulated Tailscale IP for DDS communication.
@@ -30,6 +41,10 @@ While using Docker Desktop, you need to generate a emulated Tailscale IP for DDS
 ### 🐘 Connection Manager
 
 Run `./elesim connections` to configure your system ID and launch EleSim for the first time or after changing your environment.
+
+기존 시스템을 열면 역할별 GPU와 Sim Viewer 선택을 불러온다. 시작 전에 대상
+시스템 ID와 각 호스트의 선택을 확인한다. 다른 호스트의 같은 GPU 번호는
+서로 다른 장치를 가리킨다.
 
 For future sessions, simply use `./elesim up <system-id>` to start it.
 
@@ -119,7 +134,53 @@ Robot 카메라는 좌우 함께 또는 한쪽을 크게 볼 수 있다. 창 가
 조절한다. Num Lock이 켜져 있으면 텐키도 쓸 수 있다. 한 번에 1.0씩 움직이며
 0.3초부터 0.05초 간격으로 반복한다. Lock 또는 오프셋 편집 중에는 조절할 수 없다.
 
-`Manual`의 팔 슬라이더와 `Home`은 Pilot이 실측 자세에서 목표까지 팔 자체,
+실물 Robot의 `Manual` 슬라이더는 현재 실측 자세와 속도에서 출발해 예측한 경로를 검사한다.
+진행이 막히면 검사에 통과한 범위까지 목표를 줄일 수 있다. `Home`과 `Extend Arm`은
+전체 경로가 통과해야 한다. 통과 시 최종 목표 하나를 보낸다. 10 ms 안에 판정하지
+못하면 새 목표를 보내지 않는다. 앞서 전송한 동작은 계속될 수 있다.
+
+실물 임의 조작의 최소 여유는 자기 충돌 2 mm, Go2와 바닥 15 mm다. 고정 추종
+오차를 더하지 않는다. [Go2 장착형 검사](docs/configuration.md#실물-팔-임의-조작)만 사용한다.
+`world.yaml`에 따로 넣은 장애물은 검사하지 않는다. 4-DOF Controls에 마지막 검사 결과가 표시된다. `Limited`는 목표 제한,
+`MARGIN`은 기본 여유 부족, `OVERLAP`은 모델 중첩, `UNRESOLVED`는 판정 실패를
+뜻한다. `TIMEOUT`은 검사 시간 초과, `INPUT`은 자세나 입력 조건 문제, `CHECKER`는
+검사기 준비 실패다. `Passed`는 경로 검사 통과만 의미한다. `Blocked`이면 새 목표를
+보내지 않았고 이전 동작은 계속될 수 있다. `DISPATCH`는 검사 통과 뒤 송신 처리 중
+오류가 발생한 경우다. 재시도 전에 Hardware에서 해당 요청 ID와 실측 상태를 확인한다.
+검사 결과만으로 실물의 접촉 여부나 명령 도달 여부를 알 수 없다.
+
+실물 조작이 멈추면 UI의 `Hardware`에서 `UI DDS` 등록, `Pilot discovery` 발견 여부,
+`Pilot reply` 응답 시각을 차례로 확인한다. Pilot을 발견해도 새 응답이 없으면
+양방향 통신이 확인되지 않은 상태다. 그다음 `Robot discovery`와 `Robot lease reply`를
+확인한다. `received`는 선택한 Robot에서 제어권 부여 응답을 받았다는 뜻이다.
+현재 소유자는 최신 관절 실측과 함께 `Lease owner`에서 확인한다. `Arm feedback`이
+`missing or stale`이면 이전 부여 응답만으로 구동 가능 여부를 판단할 수 없다.
+토크와 고장 상태도 함께 확인한다.
+`Last UI action`은 최근 조작의 대기·송신·Pilot 응답을 표시한다. 연속 주행 입력은 제외한다.
+이전 실패의 시각과 요청 ID는 `Last failed request`에 남는다. 버튼 요청이 UI 대기열이나
+DDS에서 거부되면 UI 로그의 `[ui-dds]`에서 같은 ID를 찾는다. 최근 송신과 ID가 다르면
+서로 다른 명령이다. `DDS rejected`이면 대상과 제어권을 다시 확인하고,
+Robot의 `rejected`이면 토크와 고장 상태를 확인한다.
+`Pilot reply timeout`이면 이전 요청이 실행됐을 수 있으므로 현재 상태를 확인한 뒤 다시 조작한다.
+`Last sent`는 Pilot이 보낸 마지막 목표다. Robot의 `accepted`는 명령 처리 응답이며,
+모터 적용과 목표 도달은 미확인이다. `Sent - measured`는 리니어 mm와 회전축 도 단위다.
+실측이 오래되면 `-`가 표시된다. 전류 제한은 Robot이 보고한 ID 1~4 순서다.
+cuRobo 패널에서 캐시 확인, 관절 계획 예열, 위치 IK 예열, 준비와 실패를 구분할 수 있다.
+`Worker stopped`는 준비를 마친 작업자가 종료됐다는 뜻이다. 다시 계획하기 전에
+Pilot과 GPU 상태를 확인한다. 실행 중에는 `execution elapsed`로 실행 시간을 확인한다.
+`saved path preflight failed`가 표시되면 저장 파일과 현재 모델·월드·모터 설정을
+대조한다. `Stop unconfirmed`가 뜨면 정지 여부와 Robot 고장을 확인한 뒤 조작한다.
+`Outcome unconfirmed`와 `UI callback queue full`이 함께 뜨면 UI가 요청 결과를
+표시하기 전에 대기열이 가득 찬 경우다. 요청은 자동으로 반복되지 않는다.
+최신 Pilot 상태와 Hardware의 요청 ID를 대조하고, 정지 확인이 필요하면 `Stop`을 다시 누른다.
+`Pilot failure`에는 실패를 기록한 Pilot의 UTC 시각과 원래 요청 ID가 표시된다.
+계획과 실행의 요청 ID는 다르다. 해당 ID로 Pilot 로그를 검색한다. 요청 ID가
+없는 경우에는 최근에 누른 버튼만으로 실패한 명령을 추정하지 않는다.
+`Details`를 닫아도 사전 검사 단계와 실패·취소 사유가 표시된다. 실행 중 실패하면
+중단된 단계와 경유점 번호를 확인하고, 자세·고장·장애물을 점검한 뒤 다시 계획한다.
+연결관리자의 실행 표시는 관리 경로에 한정된다. [제어 전 확인 순서](docs/setup.md#현장-제어-전-확인)를 따른다.
+
+Sim의 팔 슬라이더와 `Home`은 Pilot이 실측 자세에서 목표까지 팔 자체,
 Go2 몸통·머리, 평지 바닥과의 간격을 CPU로 확인한 뒤 움직인다. 큰 드래그는
 중간 자세까지 검사한다. 여러 축을 동시에 바꾸면 모터별 도착 시점 차이도 고려한다.
 슬라이더 경로가 막히면 명령을 차단한다. `Home` 직행만 막히면 짧은 다축 구간으로 나눠 검사하고, 필요하면
@@ -160,6 +221,21 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 ```
 
 <br>
+
+### 한 역할만 확인하거나 복구하기
+
+해당 컨테이너가 설치된 호스트에서 실행한다. 아래 세 명령은 상황에 맞게 하나를 고른다.
+
+| 상황 | 명령 |
+| --- | --- |
+| Pilot의 최근 로그 200줄 확인 | `./elesim role <system-id> pilot logs` |
+| 실행 중인 UI만 재시작 | `./elesim role <system-id> ui restart` |
+| 오류로 종료된 Sim을 같은 컨테이너에서 다시 기동 | `./elesim role <system-id> sim recover` |
+
+`pilot`, `sim`, `ui` 중 해당 설치에 등록한 역할만 선택한다. Pilot을 재시작하면
+제어권과 실행 중인 작업이 끊길 수 있다. 동작 중인 장비의 상태를 먼저 확인한다.
+현재 이미지와 설정을 유지하며 새 릴리스를 적용하려면 등록을 교체하고 기동한다.
+기존 등록에 역할 명령이 없으면 [이행 절차](docs/setup.md#단일-역할-로그와-복구)를 따른다.
 
 ### Respawn과 화면 정면
 

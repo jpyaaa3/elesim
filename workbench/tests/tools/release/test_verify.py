@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import os
+import site
+import subprocess
+import sys
 import zipfile
 import stat
 from pathlib import Path
@@ -11,11 +15,13 @@ from workbench.tools.release.verify import (
     REQUIRED_SETUP_PACKAGE_FILES,
     SETUP_PYTHON_MODULES,
     _probe_environment,
+    _python_dependency_paths,
     ReleaseVerificationError,
     assert_release_entries,
     assert_rosidl_source_manifest,
     assert_robot_systemd_units,
     assert_robot_wheel_runtime,
+    assert_pilot_wheel_runtime,
     assert_wheel_boundary,
     expected_release_entries,
     read_wheel_environment,
@@ -406,6 +412,15 @@ def test_wheel_environment_rejects_unsafe_or_incomplete_values(
         read_wheel_environment(env_file)
 
 
+def test_dependency_paths_allow_active_system_sites_without_user_or_checkout(tmp_path):
+    env = dict(os.environ, PYTHONNOUSERSITE="1")
+    env.pop("PYTHONPATH", None)
+    paths = _python_dependency_paths(sys.executable, cwd=tmp_path, env=env)
+    assert site.getusersitepackages() not in paths
+    assert str(Path(__file__).resolve().parents[4]) not in paths
+    assert set(site.getsitepackages()).intersection(sys.path) <= set(paths)
+
+
 def test_pilot_release_requires_the_generated_arm_model(tmp_path: Path) -> None:
     release = tmp_path / "pilot"
     (release / "config").mkdir(parents=True)
@@ -428,6 +443,15 @@ def test_pilot_release_requires_the_generated_arm_model(tmp_path: Path) -> None:
 
     with pytest.raises(ReleaseVerificationError, match="default.json"):
         verify_release_layout(release, "pilot")
+
+    (release / "data/models/arm/default.json").write_text("{}")
+    (release / "data/models/adapointr").mkdir()
+    verifier = Path(__file__).resolve().parents[4] / "workbench/tools/release/verify.py"
+    result = subprocess.run([sys.executable, str(verifier), str(tmp_path), "--role", "pilot"],
+                            cwd=tmp_path, env=dict(os.environ, PYTHONPATH=""),
+                            capture_output=True, text=True, timeout=20)
+    assert result.returncode and "missing release file" in result.stderr
+    assert "adapointr" in result.stderr and "ModuleNotFoundError" not in result.stderr
 
 
 def _robot_wheel(path: Path, *, bridge_entrypoint: bool = True, missing=None) -> Path:
@@ -489,3 +513,22 @@ def test_robot_systemd_manifest_is_exactly_two_units(tmp_path: Path) -> None:
     (systemd / "foreign.service").touch()
     with pytest.raises(ReleaseVerificationError, match="unexpected=foreign.service"):
         assert_robot_systemd_units(systemd)
+
+
+@pytest.mark.parametrize('broken', ['mounted_manual.py', 'manual_sweep.cpp', 'predicted_manual.py'])
+def test_pilot_runtime_rejects_missing_or_empty_manual_files(tmp_path, broken):
+    wheel = tmp_path / 'pilot.whl'
+    for mode in ('missing', 'empty', 'present'):
+        with zipfile.ZipFile(wheel, 'w') as archive:
+            archive.writestr('elesim_pilot/curobo_warmup.py', 'module')
+            for name in ('go2_world.py', 'manual_collision.py', 'manual_sweep.cpp',
+                         'mounted_manual.py', 'predicted_manual.py'):
+                if mode == 'missing' and name == broken:
+                    continue
+                archive.writestr('elesim_pilot/robot/arm/' + name,
+                                 '' if mode == 'empty' and name == broken else 'source')
+        if mode == 'present':
+            assert_pilot_wheel_runtime(wheel)
+        else:
+            with pytest.raises(ReleaseVerificationError, match=broken):
+                assert_pilot_wheel_runtime(wheel)

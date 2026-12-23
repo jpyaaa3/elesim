@@ -293,6 +293,15 @@ source checkout을 ownership deletion boundary로 삼지 않는다.
 설정이 바뀌었거나 컨테이너가 없으면 일치하는 설치 소유 이미지를 우선 재사용하고,
 빌드 지문이 맞는 이미지가 없을 때 빌드한다.
 
+개발 이미지에는 Hug 솔버용 Node.js와 Sim의 Genesis·Quadrants 패치를 포함한다.
+빌드 중 Sim의 `verify_engine.py`로 패치 적용과 CUDA 확장 일치를 검사한다.
+CUDA 빌드는 Sim과 같은 네이티브 확장 빌드 단계를 사용한다. CPU 모드에서는
+네이티브 확장을 컴파일하지 않는다. Docker Desktop이 WSL 드라이버를
+`libcuda.so.1`로만 제공하면 개발 셸이 설치 전용 상태 디렉터리에
+`wsl-driver/libcuda.so` 링크를 만들어 Quadrants가 찾도록 한다. 호스트 드라이버를
+수정하지 않는다. 기존 설치의 개발 이미지와 생성된 빌드 입력은 소스 편집만으로
+바뀌지 않으므로 개발 환경 재생성 시 현재 checkout의 입력을 확인한다.
+
 `runtime-parity`는 dev의 통합 editable 환경을 그대로 신뢰하지 않고, 네 역할의
 immutable release context를 다시 생성한 뒤 isolated wheel/import/config/model
 검증을 수행한다. 이 검사는 실제 다중 호스트 DDS/SROS2, GPU/display, WebRTC
@@ -369,6 +378,17 @@ Connections의 주기적 상태 조회 중에는 이미 검증한 같은 topolog
 GPU 선택을 유지한다. 조회 대기만으로 시작 버튼과 GPU 옵션을 잠그지 않으며, 실제
 접속/정책 확인 실패·설정 변경·작업 전환에서는 다시 잠근다. 최초 검증 전에는 시작할
 수 없다. GPU 목록이 같으면 선택 항목을 재생성하지 않아 열린 선택창도 유지한다.
+
+기존 등록을 열면 변경 가능한 Pilot·Sim·UI GPU 항목에 해당 인스턴스의
+역할별 선택을 복원한다. Sim Viewer는 GPU가 고정된 경우에도 등록값을 읽는다.
+같은 시스템과 설치를 조회하는 동안에는 편집 중인 선택을 유지한다. 시스템 ID,
+호스트 또는 설치가 바뀌면 새 대상의 등록값을 확인한다. 새 인스턴스의 기본값은
+등록이 없다는 소유권 검사 결과를 확인한 뒤 사용한다.
+
+연결관리자의 `실행 확인` 목록은 해당 호스트에서 실행을 확인한 역할만 표시한다.
+GPU·Viewer 조회가 실패하면 이미 확인된 역할은 계속 표시하고 기동을 차단한다.
+오류는 캐시하지 않으므로 다음 상태 조회에서 다시 확인한다. 오류가 반복되면
+해당 호스트의 설치 식별자와 시스템 등록값, GPU 장치 번호 또는 UUID를 대조한다.
 시작 작업이 실패해 종료되면 선택값을 복원하되 다시 편집할 수 있어 GPU/Viewer를
 수정하고 재시도할 수 있다. 실행 중·취소 진행 중·성공한 시작 작업의 선택은 잠근다.
 
@@ -464,6 +484,18 @@ BuildKit v0.22의 GC 목표는 설치당 32 GiB이며 4 GiB는 보존한다.
 실제 디스크 사용량은 이 수치를 넘을 수 있다. 기존 공유 빌더의 캐시는 그대로 남는다.
 첫 전용 빌드는 공용 빌더의 대형 의존성 레이어를 재사용할 수 없어 여유 공간이 필요하다.
 설치 제거 시에는 UUID·Docker context·Buildx 등록 지문을 검증한 전용 빌더만 함께 제거한다.
+
+개발 이미지의 Ubuntu 패키지는 HTTPS로 받고 APT가 일시적 오류를 최대 3회
+재시도한다. 설치 전용 빌더의 `elesim-dev-apt` 캐시에 다운로드를 보존한다.
+Sim과 개발 이미지가 공통으로 쓰는 Quadrants LLVM SDK는
+`elesim-quadrants-sdk` 캐시에 둔다. 중단된 파일은 다음 빌드에서 이어받고
+서버가 범위 요청을 거부하면 처음부터 받는다. 압축 해제 전에 원본 SHA-256을
+검증한다. 불일치로 빌드가 중단되면 다운로드 경로를 점검한 후 다시 실행한다.
+WSL의 Docker Desktop은 가상 디스크와 Windows 드라이브의 여유 공간이
+다를 수 있다. `Windows disk space unverified`가 표시되면 Docker Desktop의
+디스크 이미지 위치와 해당 드라이브 여유 공간을 직접 확인한다.
+`Docker Desktop data drive` 공간 부족 오류는 Windows 드라이브에 공간을
+확보한 뒤 다시 시도한다. 검사 시점과 한도는 [배포 안내](deployment.md)를 따른다.
 
 `elesim-update`는 명시된 상태 파일별로 다운로드 소스를 분리한다.
 컨테이너 릴리스가 성공하면 같은 다운로드 URL의 이전 리비전 중 설치기 소유가
@@ -665,6 +697,65 @@ system을 `elesim-instance <system> down` 후 `up`으로 수행하고, multi-hos
 재구성은 manager의 stop/start 또는
 security transaction으로 처리한다.
 
+### 단일 역할 로그와 복구
+
+컨테이너 설치 호스트의 bin에서 `./elesim role <system> <pilot|sim|ui> <logs|restart|recover>`를
+사용한다. 내부 명령은 `./elesim-instance <system> role <역할> <동작>`이다.
+등록된 역할 중 하나를 지정한다. 로그는 정지한 컨테이너도 최근 200줄까지 읽는다.
+`restart`는 running, `recover`는 exited이면서 종료 코드가 0이 아닌 컨테이너에만 적용된다.
+종료 코드만으로 종료 원인을 확정할 수 없으므로 먼저 로그를 확인한다. 복구 명령은
+기존 컨테이너를 사용한다. 상태 확인과 DDS 재발견, 실측 수신 확인은 별도로 수행한다.
+
+구 설치에서 업데이트만 하면 기존 등록과 실행 상태가 유지된다. 역할 명령용 스크립트나
+등록 식별 라벨이 없다면 정비 시간에 대상 시스템을 정지하고 명시적으로 등록 교체 후
+기동한다. UI·Viewer의 화면 접근 재설정이나 컨테이너 재생성도 기존 전체 기동 절차를 따른다.
+Native Robot, Coturn, 공유 Tailscale에는 이 명령이 적용되지 않는다.
+
+연결관리자의 적용 범위는 페이지를 열 때의 구성과 폼을 대조한다. SSH나 GPU·Viewer
+편집 여부는 이번 화면에서 조작한 항목을 안내한다. 저장과 기동 성공은 별도 단계다.
+
+| 변경 | 적용 범위 |
+| --- | --- |
+| 관리용 SSH만 변경 | 호스트 키와 설치 위치를 다시 확인한다. 애플리케이션 재시작은 필요 없다. |
+| GPU 또는 Viewer | 편집한 역할의 등록 정책을 확인하고 대상 인스턴스의 다음 기동에 반영한다. |
+| 이미지 또는 공통 데이터 | 해당 호스트의 컨테이너 역할은 한 릴리스에 고정한다. 발행 후 대상 등록을 명시적으로 교체한다. |
+| DDS 주소·인터페이스·도메인 또는 역할 배치 | 참여 호스트의 통신 설정을 함께 검증하고 해당 시스템을 준비·기동한다. |
+| 보안 정책·세대 | 전 호스트 트랜잭션, 실패 시 이전 세대 복원, 이전에 실행 중이던 역할만 재개한다. |
+
+### 현장 제어 전 확인
+
+1. 관리 호스트에서 SSH 목적지와 설치 경로를 역할별로 확인한다. 각 호스트의 DDS 광고 주소,
+   LAN 또는 Tailscale 인터페이스, 도메인, 보안 세대와 실제 구독 경로는 별도로 확인한다.
+2. Jetson 관리 계정의 Robot 사전 점검은 `sudo -n systemctl show elesim-robot.service --property=LoadState --value`로
+   loaded를 확인하고 `sudo -n -l`로 시작·중지·상태 조회 정책을 질의한다.
+   거부되면 Jetson 관리자가 `visudo`에서 해당 SSH 계정에 대해
+   `/usr/bin/systemctl`의 위 show 인수와 `start`, `stop`, `is-active`, `is-active --quiet`
+   각각에 정확히 `elesim-robot.service`를 붙인 명령만 비대화식으로 허용할지 검토한다.
+   조회만으로 실제 무인 실행 성공은 입증되지 않는다. 설치 프로그램이 권한을 변경하지 않는다.
+3. 관리 화면에서 호스트 프로세스 실행을 확인한다. UI의 Hardware에서 DDS 등록, Pilot 발견,
+   현재 부팅된 Pilot의 스냅샷 응답, Robot 발견, 제어권 소유자, 최신 관절 실측과 토크·고장을
+   순서대로 확인한다. 비구동 단계에서는 테스트 목적으로 목표를 보내지 않는다.
+4. UI 표시 설정은 UI에서 확인한다. 변경한 Pilot 월드 파일은 새 계획 요청에서 반영한다.
+   릴리스 발행만으로 실행 설정이 바뀌지 않는다. 설치 설정·이미지 변경은 해당 시스템의
+   명시적 등록·교체 후 적용하고 DDS 주소·도메인은 참여 호스트 모두에서 대조한다.
+   보안 세대 변경은 전체 트랜잭션과 롤백 절차를 유지한다.
+
+셸의 bootstrap 다운로드와 Python의 소스 아카이브 다운로드는 일시적 오류에 한해
+2·4·8초 대기 후 최대 네 번 시도한다. HTTP 403 등 재시도 대상이 아닌 오류는 즉시 종료한다.
+실패 시 설치 캐시의 `bootstrap-download.*.log` 또는 소스 URL별 캐시의
+`source-download-*.log`에 사용자 전용으로 원인과 복구 안내를 남긴다.
+이미지 빌드 실패 시 `Full log`와 마지막 줄의 호스트, 역할, 단계, BuildKit 단계 번호를
+확인한다. 역할을 식별할 수 없으면 `unconfirmed`로 표시한다. `automatic stage retry=off`는
+빌드 전체를 자동으로 재실행하지 않는다는 뜻이다. 하위 다운로드의 재시도는 별도로 동작한다.
+빌드 시작 전 `log=unavailable`이 뜨면 표시된 로그 디렉터리의 소유자·접근 권한과
+경로의 심볼릭 링크, 디스크 여유를 확인한다. `launch failed`가 뜨면 해당 호스트에서
+실행 파일과 PATH, 실행 권한 및 임시 저장 공간을 확인한 뒤 다시 시도한다.
+
+Pilot 모델 다운로드의 일시 오류는 2·4·8초 대기 후 최대 네 번 시도한다. 실패 시 터미널의
+`host`, `role`, `stage`, `log`를 확인한다. 진단 파일은 모델 캐시 부모에 사용자 전용으로 생성한다.
+재실행하면 SHA-256이 맞는 기존 파일만 재사용한다. Jetson 빌드의 `jetson-dependencies`
+오류는 Python 3.10과 ARM64 Triton 3.6.0 패키지 구성을 점검한다.
+
 ## 8. Tailscale sidecar와 네트워크 점검
 
 SSH 배너나 22번 포트 연결만 성공하고 키 교환이 멈추면, 같은 실행 위치에서
@@ -805,7 +896,8 @@ legacy generated path가 manifest 없이 남아 있으면 자동 adopt하지 않
 | `elesim connections`의 접속 URL/토큰이 좁은 터미널에서 잘림 | compact build progress의 한 줄 미리보기 | 최신 wrapper는 `[connection-manager]` 접속 줄 전체를 미리보기 축약 없이 출력하므로 터미널이 좁아도 줄바꿈해 확인할 수 있다. |
 | update 후 `image is referenced in multiple repositories` cleanup 오류 | 같은 install-owned image ID에 여러 readable/legacy tag가 남아 있음 | update/start 자체는 rollback하지 않는다. 최신 wrapper는 ownership 검증을 통과한 tag를 개별적으로 제거하며, `docker image rm -f`나 전역 prune은 사용하지 않는다. |
 | `elesim-uninstall`의 `No such image` 오류 | 다른 정리 작업이 해당 install-owned image를 먼저 제거했는지 | 최신 host uninstaller는 소유권 검증 후 발생한 정확한 Docker `No such image`만 이미 완료된 삭제로 처리하고 계속한다. 그 외 image 삭제 오류는 계속 실패한다. |
-| `The current Docker daemon differs from the one pinned` | `docker info --format '{{.ID}}'`와 설치 state의 `docker_engine_id` | Docker Desktop/Engine을 재생성하면 ID가 바뀐다. 기존 설치는 다른 daemon에 자동 재바인드하지 않고 fail-closed한다. 설치 소유권을 확인한 뒤 명시적인 재설치/복구 절차를 선택해야 한다. |
+| `Unable to connect to the Docker daemon pinned` | 오류의 컨텍스트로 `docker --context <context> info`를 실행해 소켓 권한과 엔진 응답 확인 | WSL에서 Docker Desktop을 사용하면 `docker.exe desktop status`와 해당 배포판의 WSL 통합을 확인한다. 중지된 경우 `docker.exe desktop start` 후 기존 명령을 재시도한다. 소켓 파일은 중지 후에도 남을 수 있다. |
+| `The current Docker daemon differs from the one pinned` | `docker --context <context> info --format '{{.ID}}'`와 설치 state의 `docker_engine_id` | Docker Desktop/Engine을 재생성하면 ID가 바뀐다. 기존 설치는 다른 daemon에 자동 재바인드하지 않고 fail-closed한다. 설치 소유권을 확인한 뒤 명시적인 재설치/복구 절차를 선택해야 한다. |
 
 curl bootstrap은 `workbench`의 과제별 연구/학습 코드를 source snapshot에서 제외한다.
 `elesim_sim.rl`의 공통 실행·기록·재생 API는 Sim payload에 포함한다.

@@ -2,8 +2,8 @@
 # Build only the extension. The Sim image supplies the matching upstream wheel.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y --no-install-recommends build-essential ca-certificates curl git ninja-build python3-dev python3-pip unzip zlib1g-dev libzstd-dev
+apt-get -o Acquire::Retries=3 update
+apt-get -o Acquire::Retries=3 install -y --no-install-recommends build-essential ca-certificates curl git ninja-build python3-dev python3-pip unzip zlib1g-dev libzstd-dev
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
@@ -14,10 +14,34 @@ git -C qd apply /build-input/newton-args.patch
 git -C qd apply /build-input/whole-kernel-cse.patch
 git -C qd apply /build-input/scene-compile.patch
 sdk=taichi-llvm-22.1.0-linux-x86_64
-curl -fsSL --retry 3 -o llvm.zip "https://github.com/Genesis-Embodied-AI/quadrants-sdk-builds/releases/download/llvm-22.1.0-202603120808/$sdk.zip"
-echo 'cf5281b874adb06c078990160c93ce125b6091f4deed4b76baa29d6a665bfad5  llvm.zip' | sha256sum -c -
-unzip -q llvm.zip
-rm llvm.zip
+digest=cf5281b874adb06c078990160c93ce125b6091f4deed4b76baa29d6a665bfad5
+archive=/var/cache/elesim-sdk/$digest.zip
+url="https://github.com/Genesis-Embodied-AI/quadrants-sdk-builds/releases/download/llvm-22.1.0-202603120808/$sdk.zip"
+verify_sdk() { printf '%s  %s\n' "$digest" "$1" | sha256sum -c -; }
+fetch_sdk() {
+    curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 90 \
+        "$@" -o "$archive.part" "$url"
+}
+if [[ ! -f $archive ]] || ! verify_sdk "$archive"; then
+    if [[ -s $archive.part ]]; then
+        echo "Resuming Quadrants SDK download"
+        if ! verify_sdk "$archive.part" 2>/dev/null; then
+            fetch_sdk -C - || {
+                rc=$?
+                if [[ $rc != 33 ]]; then exit "$rc"; fi
+                fetch_sdk
+            }
+        fi
+    else
+        fetch_sdk
+    fi
+    if ! verify_sdk "$archive.part"; then
+        rm -f "$archive.part"
+        exit 1
+    fi
+    mv "$archive.part" "$archive"
+fi
+unzip -q "$archive"
 export LLVM_DIR="$work/$sdk"
 chmod +x "$LLVM_DIR"/bin/*
 export PATH="$LLVM_DIR/bin:$PATH"

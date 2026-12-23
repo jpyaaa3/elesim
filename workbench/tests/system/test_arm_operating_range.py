@@ -83,3 +83,43 @@ def test_role_mounts_match_shipped_assembly():
         assert spawn().go2_mount_offset_m == expected, role
         config = yaml.safe_load((ROOT / f"payload/config/{role}/config.yaml").read_text())
         assert list(mounts(config)) == [expected] * count, role
+
+
+def test_robot_world_offset_applied_once_and_mirror_reset_is_display_only():
+    import time
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+    from elesim_robot.go2.odom_parser import world_to_elesim
+    from elesim_sim.control_state import MirrorOrigin
+    from elesim_pilot.config import load_app_config
+    from elesim_pilot.pick import ControlClient
+    from elesim_pilot.robot.arm.iklib.kinematics import base_world_transform_from_context
+    from elesim_pilot.runtime import build_control_runtime
+
+    config = str(ROOT / "payload/config/pilot/config.yaml")
+    client = ControlClient(cfg=load_app_config(config).mapping_config)
+    client.target_changed("robot")
+    client.peer_connected(True)
+    service = build_control_runtime(config, client).service
+    pos, rpy = world_to_elesim((.3, -.4, .32), (.08, -.12, .25), (1, 2, .03), 90)
+    mount = service._go2_arm_mount
+    expected = np.eye(4)
+    expected[:3, :3] = Rotation.from_euler("xyz", [.08, -.12, .25 + np.pi/2]).as_matrix()
+    expected[:3, 3] = [1.4, 2.3, .35]
+    plate = np.eye(4)
+    plate[:3, :3] = Rotation.from_quat(mount.mount_rot_body_quat_xyzw).as_matrix()
+    plate[:3, 3] = mount.mount_pos_body
+    mirror = MirrorOrigin(("robot", "boot"))
+    for reset in (False, True):
+        if reset:
+            mirror.deadline = 2.
+        shown, angles = mirror.transform(pos, rpy, 1.)
+        assert shown == pytest.approx((0., 0., .35) if reset else pos)
+        assert angles[2] == pytest.approx(0. if reset else rpy[2])
+        stamp = time.time()
+        client.accept_telemetry(dict(q=[-.1, 0., 0., 0.], claw_closed=False,
+                                     go2_base_pos=pos, go2_base_rpy=rpy, go2_base_timestamp_s=stamp,
+                                     go2_base_sim_time_s=stamp, go2_base_lin_vel_body=[0]*3,
+                                     go2_base_ang_vel=[0]*3))
+        ctx = service._ik_context_for_host(client.refresh_state())
+        np.testing.assert_allclose(base_world_transform_from_context(ctx), expected @ plate, atol=1e-9)

@@ -48,9 +48,12 @@ Sim에는 ZED Mini `zed-mini`와 D435 `d435` immutable model bundle을 모두 �
 일반 사용자는 release context를 수동으로 조합하기보다 설치기가 생성한
 prefix/build context를 사용한다. 수동 build는 진단·릴리스 개발용이다.
 
+릴리스 검증은 Pilot 휠의 예열 모듈과 장착형 검사 파일이 누락되거나 비어 있으면 실패한다.
+격리 설치 시험은 휠에서 예측 검사 모듈을 불러오고 설정에 지정된 모델의 Plate 상자와
+Housing·Claw 충돌구를 장착형 형상 로더로 검증한다.
 Pilot의 일반 이미지와 release 이미지는 모두 빌드 단계에서
 `robot/arm/manual_sweep.cpp`를 컴파일하고
-`/opt/elesim/native/libelesim_manual.so`의 `manual_sweep_v2` 심벌을 검증한다.
+`/opt/elesim/native/libelesim_manual.so`의 `manual_sweep_v4` 심벌을 검증한다.
 기존 이미지에 소스만 덮어쓰면 라이브러리가 누락될 수 있다. 이 경우 실물 팔
 슬라이더와 Home·Extend Arm은 명령을 거부한다.
 
@@ -140,6 +143,16 @@ GPU Pilot 릴리스를 발행할 때 대상 호스트의 선택된 GPU에서 네
 인스턴스는 읽기 전용 사본을 마운트하고 Pilot 작업자가 사용자 캐시에
 복사해 사용한다. 기존 사용자 캐시를 덮어쓰지 않는다. 예열 실패나 지문
 불일치 시 기동 중에 컴파일한다. 프로세스별 CUDA 그래프는 매번 생성한다.
+
+Pilot은 `/opt/elesim/pilot-curobo`의 읽기 전용 설치 캐시를 컨테이너 내부
+`~/.cache/elesim-curobo/<지문>`에 처음 한 번 복사한다. 설치 캐시와 기동 입력의 지문이
+다르고 CUDA·XDG 경로를 따로 지정하지 않은 경우에는 `runtime-<지문>` 아래에서 새로
+컴파일한다. 설치 캐시가 없으면 기존 환경을 유지한다. CUDA용 `cuda`와 Warp 등
+XDG 사용 라이브러리용 `xdg` 양쪽의 쓰기 검사가 성공한 뒤에만
+`CUDA_CACHE_PATH`와 `XDG_CACHE_HOME`을 바꾼다. 권한 오류는 작업자 로그와
+패널의 `cache unavailable`로 확인한다. 컨테이너 재생성 시 이 쓰기 사본의 보존은
+보장되지 않는다. 릴리스 간 재사용 대상은 설치 캐시다. Torch 버전과 CUDA 빌드는
+지문에 포함되며 Torch 전용 확장 및 Inductor 캐시 경로는 따로 마운트하지 않는다.
 
 Sim 릴리스를 발행할 때 대상 호스트에서 해당 Sim 이미지로 Genesis Numba
 시그니처 여덟 개를 미리 컴파일한다. 바닥 처리 세 개, 조명 방향과 강체 메시
@@ -464,8 +477,10 @@ launch performs X11/GL preflight before DDS startup, including actual vendor
 selection for NVIDIA. ACL cleanup removes only grants owned by that session.
 
 Status polling requests each host separately and presents completed hosts while
-others are pending. Recent preparation inventory is reused for 30 seconds;
-status commands have a 20-second SSH budget. A DDS readiness probe retries
+others are pending. Successful GPU inventory results can be reused for 30 seconds.
+A failed lookup blocks Start and is retried at the next poll. A fresh error
+supersedes cached choices while observed unit states remain visible.
+Status commands have a 20-second SSH budget. A DDS readiness probe retries
 transient transport failures up to three times within its five-minute budget.
 A negative report gets one fresh five-second check before rollback. A probe
 transport exception is reported separately from missing DDS heartbeats. A
@@ -546,6 +561,15 @@ pinned SSH channel은 allowlisted EleSim command만 실행한다. 실패 시 이
 재구성용 restart action은 없다. 명시적 재시작은 정확한 host prefix에서
 `elesim-instance <system> down` 후 `elesim-instance <system> up --no-build`로
 수행한다.
+
+명시적 단일 컨테이너 작업은 해당 호스트의 `elesim role`에서 수행한다.
+연결관리자의 보안 트랜잭션과 재구성 경로는 기존 절차를 유지한다. 인스턴스 작업 잠금과
+설치 고정 Docker 엔진 확인 후 한 번의 inspect에서 컨테이너 이름, 이미지 ID, Compose
+프로젝트·파일·서비스, 설치 UUID, 시스템, endpoint, 역할과 `io.elesim.instance_digest`를
+대조한다. 이 라벨은 등록 데이터의 SHA-256이다. 별도 트랜잭션으로 current 링크만
+바꾸는 보안 세대 번호는 계산에서 제외한다. 작업은 조회한 전체 컨테이너 ID로 실행한다.
+이미지 갱신, 의존 서비스 기동, 새 화면 권한 부여 또는 등록 변경을 수행하지 않는다.
+등록 시 생성된 wrapper가 없는 이전 설치의 이행은 [설치 문서](setup.md#단일-역할-로그와-복구)를 따른다.
 
 Readiness는 다음 상태를 합치지 않는다.
 
@@ -725,6 +749,14 @@ BuildKit 기록이 이미 GC됐으면 전체 빌드에서 해당 단계를 다�
 해당 GiB만큼만 가용 공간 감소를 허용한다. 변수를 해제하면 증가량 제한이 사라진다.
 이는 공유 디스크의 순가용량을 측정하므로 다른 작업이 공간을 소비해도
 중단될 수 있다. 이 검사는 캐시를 삭제하지 않는다.
+
+WSL에서 현재 Docker 엔진 ID가 Windows의 `desktop-linux` 엔진 ID와 같고
+데이터 VHDX를 확인할 수 있으면 Windows 드라이브의 여유 공간에도 8 GiB
+기준을 적용한다. 명시적 Compose `build`는 시작 전과 실행 중에 두 공간을
+확인한다. `up --build`와 `run --build`는 시작 전에만 검사한다.
+Windows 연동이 꺼졌거나 데이터 파일 위치를 알 수 없으면 경고를 출력하고
+기존 BuildKit 볼륨 검사를 유지한다. 다른 엔진에는 로컬 드라이브 기준을
+적용하지 않는다. 업데이트 증가량 제한은 BuildKit 볼륨에서만 계산한다.
 
 설치판 Pilot·Sim·UI에는 `RLIMIT_CORE`의 soft/hard 한도를 모두 0으로
 설정한다. Ubuntu apport의 원시 코어 파일 생성을 막는다. 재등록 후 생성한

@@ -66,3 +66,48 @@ def test_hardware_current_table_uses_motor_ids_and_keeps_gripper_load_separate(m
     view._draw_hardware_brief(panel)
     assert tables["hardware_current_table"][4] == "17mA"
     assert ("Gripper estimated load", "23%") in lines
+
+
+def test_diagnostic_units_and_missing_feedback(monkeypatch):
+    from elesim_ui.panels import live_visual_status as view
+    tables = {}
+    monkeypatch.setattr(view, "_draw_columns_table", lambda panel, key, labels, values, **kwargs: tables.update({key: values}))
+    monkeypatch.setattr(view, "_line", lambda *args: None)
+    monkeypatch.setattr(view, "imgui", NS(text_wrapped=lambda text: None))
+    arm = dict(fresh=True, measured=[0.]*4, sent=dict(q=[.001, 0., 0., 0.]))
+    view._draw_arm_command(None, arm)
+    assert tables["arm_Sent - measured"] == ("1.00","0.00","0.00","0.00")
+    view._draw_arm_command(None, dict(fresh=False))
+    assert tables["arm_Measured"] == ("-",)*4
+
+
+def test_hardware_status_stops_showing_cached_feedback_after_disconnect(monkeypatch):
+    from elesim_ui.panels import live_visual_status as view
+    tables, lines = {}, []
+    monkeypatch.setattr(view, "_draw_columns_table", lambda panel, key, labels, values, **kw:
+                        tables.update({key: (values, kw.get("colors"))}))
+    monkeypatch.setattr(view, "_draw_go2_torque_table", lambda *args: None)
+    monkeypatch.setattr(view, "_line", lambda *args, **kwargs: lines.append(args))
+    host = NS(connected=True, rx_age_s=0., motor_currents_ma={"1": 222}, claw_load_permille=222)
+    status = NS(dds_online=True, pilot_discovered=True, pilot_online=True, last_snapshot_age_s=.05)
+    arm = dict(target="robot", discovered=True, lease_reply=True, fresh=True, torque=False, owner="pilot-a",
+               measured=[0]*4, currents={"1":0,"2":3000,"3":3000},
+               limits={"1":2500,"2":4400,"3":2500,"4":2500})
+    session = NS(status=status, service_value=lambda *args: {"arm_command": arm})
+    panel = NS(_host_state=host, service=NS(session=session), state=NS(perception_running=False))
+    view._draw_hardware_brief(panel)
+    values, colors = tables["hardware_current_table"]
+    assert values[:4] == ("0mA","3000mA","3000mA","-")
+    assert colors[1] is None and colors[2] == view._CURRENT_RED_COLOR
+    assert ("Lease owner","pilot-a") in lines and ("Torque","off") in lines
+    assert ("Robot lease reply", "received") in lines
+    assert ("Pilot discovery", "found") in lines and ("Arm feedback", "fresh") in lines
+    for online, age in [(False, .05), (True, .36)]:
+        status.dds_online = status.pilot_online = online
+        status.last_snapshot_age_s = age
+        lines.clear()
+        view._draw_hardware_brief(panel)
+        assert ("Lease owner","unknown") in lines
+        assert tables["hardware_current_table"][0] == ("-",)*5
+        assert tables["hardware_host_table"][0][0] == "Offline"
+        assert not any(label == "Gripper estimated load" for label, *_ in lines)

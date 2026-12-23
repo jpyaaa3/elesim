@@ -21,6 +21,7 @@ import numpy as np
 import yaml
 
 from elesim_protocol import CAPABILITY_ARM_WITHOUT_CLAW, linear_effective_q_bounds
+from elesim_pilot.operator import current_request_id
 from elesim_pilot.trajectory_store import TrajectoryStore, validate_replay
 from elesim_pilot.robot.arm.iklib.kinematics import _ReachModel, base_world_transform_from_context
 
@@ -48,8 +49,20 @@ class StaleArmMeasurement(RuntimeError):
     """The selected endpoint is connected but its sample needs refreshing."""
 
 
+def _planning_world(path, digest):
+    # Parse the bytes checked against the request. A later reread could cache
+    # a different collision environment under the original plan's key.
+    data = Path(path).read_bytes()
+    if not digest or hashlib.sha256(data).hexdigest() != digest[-1]:
+        raise RuntimeError("cuRobo world changed before loading, replan with the current world")
+    world = yaml.safe_load(data)
+    if not isinstance(world, dict):
+        raise ValueError("cuRobo world must be a mapping; {} explicitly means empty")
+    return world
+
+
 def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_digest=None, see_channel=None,
-                           body_from_plate=None) -> None:
+                           body_from_plate=None, startup_channel=None) -> None:
     """Keep the CUDA context in an isolated, restartable process.
 
     cuRobo/Torch calls can block inside native CUDA code, where Python thread
@@ -63,24 +76,40 @@ def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_
     def send_stage(stage):
         connection.send({"type": "stage", "stage": stage})
 
-    def load():
-        world = yaml.safe_load(Path(world_path).read_text())
-        if not isinstance(world, dict):
-            raise ValueError("cuRobo world must be a mapping; {} explicitly means empty")
+    def load(digest):
+        world = _planning_world(world_path, digest)
         from elesim_pilot.robot.arm.curobo import CuRoboPlanner
         return CuRoboPlanner(model_dir, world=world, body_from_plate=body_from_plate), not bool(world)
 
     from elesim_pilot.curobo_warmup import restore
-    restore(Path(model_dir), Path(world_path))
-    if startup_digest is not None:
-        try:
-            planner, empty_world = load()
-            planner.warmup()
+    # Startup events use a separate, one-way pipe. They cannot be confused
+    # with replies to queued plan, SEE or Home requests.
+    cache = None
+
+    def startup(stage, reason=""):
+        if startup_channel is not None:
+            startup_channel.send((stage, time.monotonic(), cache, reason[:240]))
+
+    try:
+        startup("cache")
+        cache = restore(Path(model_dir), Path(world_path))
+        if startup_digest is not None:
+            startup("loading")
+            planner, empty_world = load(startup_digest)
+            if startup_channel is None:
+                planner.warmup()
+            else:
+                planner.warmup(progress=startup)
             planner_digest = startup_digest
+            startup("ready")
             print("[pilot] cuRobo planner ready", flush=True)
-        except Exception as exc:
-            print(f"[pilot] cuRobo startup failed: {exc}", flush=True)
-            return
+    except Exception as exc:
+        startup("failed", str(exc))
+        print(f"[pilot] cuRobo startup failed: {exc}", flush=True)
+        return
+    finally:
+        if startup_channel is not None:
+            startup_channel.close()
 
     while True:
         try:
@@ -103,7 +132,7 @@ def _curobo_worker_process(connection, model_dir: str, world_path: str, startup_
             digest = tuple(request["digest"])
             if planner is None or planner_digest != digest:
                 send_stage("Loading CUDA and collision model")
-                planner, empty_world = load()
+                planner, empty_world = load(digest)
                 planner_digest = digest
 
             if body_from_plate is not None:
@@ -271,7 +300,236 @@ def _plate_direction(base, direction):
     return base[:3, :3].T @ direction
 
 
-class ArmTrajectory:
+class _ResidentPlanner:
+    """Manage the cuRobo process, its channels and nonblocking planning requests."""
+
+    def resident_home_path(self, start, goal):
+        """Poll joint planning from the DDS tick without blocking on CUDA."""
+        process, channel = self._cuda_process, self._cuda_connection
+        if self.active or (self._worker and self._worker.is_alive()):
+            raise RuntimeError("cuRobo planner busy")
+        if process is None or not process.is_alive() or channel is None:
+            raise RuntimeError("resident cuRobo Home worker unavailable")
+        pending = False
+        try:
+            base = None
+            if self._body_from_plate() is not None:
+                base = base_world_transform_from_context(self._context(self._measured_state())).tolist()
+            digest = self._digest()
+            channel.send(dict(type="home", digest=digest, base=base,
+                              start=start.tolist(), goal=goal.tolist()))
+            pending = True
+            while process.is_alive():
+                if not channel.poll():
+                    yield None
+                    continue
+                reply = channel.recv()
+                if reply.get("type") == "stage":
+                    continue
+                pending = False
+                if reply.get("type") != "home":
+                    raise RuntimeError(reply.get("error", "invalid cuRobo Home response"))
+                points = np.asarray(reply["positions"], dtype=float)
+                if (points.ndim != 2 or points.shape[1] != 4 or not 2 <= len(points) <= 20000
+                        or not np.isfinite(points).all()
+                        or not np.allclose(points[0], start, atol=1e-4, rtol=0)
+                        or not np.allclose(points[-1], goal, atol=1e-3, rtol=0)):
+                    raise RuntimeError("invalid cuRobo Home path")
+                if self._digest() != digest:
+                    raise RuntimeError("cuRobo Home model or world changed during planning, request Home again")
+                return points
+            raise RuntimeError("cuRobo Home worker exited")
+        except (EOFError, OSError) as exc:
+            raise RuntimeError("cuRobo Home connection lost") from exc
+        finally:
+            if pending:
+                self._terminate_curobo_process(expected=process)
+
+    def see_segments(self, starts, goals, arm):
+        channel = self._see_channel
+        if not self.resident_available or channel is None or not self._see_lock.acquire(blocking=False):
+            return None
+        try:
+            request_id = uuid.uuid4().hex
+            channel.send(dict(id=request_id, arguments=dict(starts=starts, goals=goals, artifacts=arm.artifacts,
+                              uncertainty=arm.uncertainty, margin=arm.margin_m, cover_claw_travel=arm.cover_claw_travel)))
+            deadline = time.monotonic() + 10.
+            while channel.poll(max(0., deadline-time.monotonic())):
+                token, result = channel.recv()
+                if token == request_id:
+                    if isinstance(result, str):
+                        raise RuntimeError(result)
+                    certificates, edges, budget = result
+                    if len(certificates) != len(goals) or any(
+                        type(c.get('accepted')) is not bool or not np.isfinite(c['minimum_margin_m'])
+                        or c['accepted'] != (c['minimum_margin_m'] > 0)
+                        or not 1 <= c['checked_configurations'] <= 4096 for c in certificates
+                    ):
+                        raise RuntimeError("invalid SEE segment certificates")
+                    return certificates, edges, budget
+                if time.monotonic() >= deadline:
+                    break
+            raise RuntimeError("SEE collision worker timed out")
+        finally:
+            self._see_lock.release()
+
+    @property
+    def resident_available(self):
+        return self._cuda_process is not None and self._cuda_process.is_alive()
+
+    def _startup_snapshot(self):
+        # UI reads must not wait for process termination on the control thread.
+        if not self._cuda_process_lock.acquire(blocking=False):
+            return None
+        try:
+            if self._startup is None:
+                return None
+            record = self._startup
+            pipe = self._startup_channel
+            if pipe is not None:
+                try:
+                    while pipe.poll():
+                        stage, stamp, cache, reason = pipe.recv()
+                        record['phases_s'][stage] = max(0., stamp-record['start'])
+                        record.update(stage=stage, cache=cache, reason=reason)
+                except (EOFError, OSError):
+                    pipe.close()
+                    self._startup_channel = None
+            stage = record['stage']
+            if (stage not in ('failed', 'stopped') and self._startup_process is not None
+                    and not self._startup_process.is_alive()):
+                stage = 'stopped' if stage == 'ready' else 'failed'
+                record.update(stage=stage, reason='cuRobo worker exited')
+                record['phases_s'][stage] = time.monotonic()-record['start']
+            elapsed = (record['phases_s'][stage] if stage in ('ready', 'failed', 'stopped')
+                       else time.monotonic()-record['start'])
+            return dict(stage=stage, elapsed_s=elapsed, phases_s=dict(record['phases_s']),
+                        cache=record['cache'], reason=record['reason'])
+        finally:
+            self._cuda_process_lock.release()
+
+    def start_resident_planner(self):
+        try:
+            if self.world_path is None:
+                reason = "Configure curobo_world in Pilot"
+            elif os.environ.get("CUDA_VISIBLE_DEVICES") in ("", "-1"):
+                reason = "CUDA disabled by Pilot device selection"
+            elif importlib.util.find_spec("curobo") is None:
+                reason = "cuRobo missing from Pilot image"
+            else:
+                self._ensure_curobo_process(startup_digest=self._digest())
+                return
+        except (OSError, RuntimeError) as exc:
+            reason = str(exc)[:240]
+        with self._cuda_process_lock:
+            if self._startup_process is None:
+                self._startup = dict(stage="failed", start=time.monotonic(),
+                                     phases_s={"failed": 0.}, cache=None, reason=reason)
+        print(f"[pilot] cuRobo startup unavailable: {reason}", flush=True)
+
+    def _ensure_curobo_process(self, *, startup_digest=None):
+        with self._cuda_process_lock:
+            process, channel = self._cuda_process, self._cuda_connection
+            if self._cuda_terminating:
+                if process is not None and process.is_alive():
+                    raise RuntimeError(
+                        "CUDA worker has not exited after cancellation; restart Pilot before planning"
+                    )
+                self._close_curobo_process_locked()
+                process, channel = None, None
+            if process is not None and process.is_alive() and channel is not None:
+                return process, channel
+            self._close_curobo_process_locked()
+            parent, child = multiprocessing.get_context("spawn").Pipe(duplex=True)
+            see_parent, see_child = multiprocessing.get_context("spawn").Pipe(duplex=True)
+            startup_read = startup_write = None
+            if startup_digest is not None:
+                startup_read, startup_write = multiprocessing.get_context("spawn").Pipe(duplex=False)
+            started = time.monotonic()
+            process = multiprocessing.get_context("spawn").Process(
+                target=_curobo_worker_process,
+                args=(child, str(self.model_dir), str(self.world_path), startup_digest, see_child,
+                      self._body_from_plate(), startup_write),
+                name="elesim-curobo-cuda",
+                daemon=True,
+            )
+            try:
+                process.start()
+            except Exception:
+                parent.close()
+                child.close()
+                see_parent.close()
+                see_child.close()
+                if startup_read is not None:
+                    startup_read.close()
+                    startup_write.close()
+                raise
+            if startup_read is not None:
+                startup_write.close()
+                self._startup_channel = startup_read
+                self._startup = dict(stage="starting", start=started, phases_s={}, cache=None, reason="")
+            child.close()
+            see_child.close()
+            self._see_channel = see_parent
+            self._startup_process = process if startup_digest is not None else None
+            self._cuda_process, self._cuda_connection = process, parent
+            self._cuda_terminating = False
+            return process, parent
+
+    def _close_curobo_process_locked(self):
+        if self._startup_channel is not None:
+            self._startup_channel.close()
+            self._startup_channel = None
+        self._startup_process = None
+        self._startup = None
+        if self._see_channel is not None:
+            self._see_channel.close()
+            self._see_channel = None
+        channel, process = self._cuda_connection, self._cuda_process
+        self._cuda_connection = self._cuda_process = None
+        self._cuda_terminating = False
+        if channel is not None:
+            try:
+                channel.close()
+            except OSError:
+                pass
+        if process is not None:
+            try:
+                process.close()
+            except (OSError, ValueError):
+                pass
+
+    def _refresh_cuda_process_state(self):
+        with self._cuda_process_lock:
+            if (self._cuda_terminating and self._cuda_process is not None
+                    and not self._cuda_process.is_alive()):
+                self._close_curobo_process_locked()
+
+    def _terminate_curobo_process(self, *, expected=None):
+        with self._cuda_process_lock:
+            process = self._cuda_process
+            channel = self._cuda_connection
+            if process is None or (expected is not None and process is not expected):
+                return
+            if channel is not None:
+                try:
+                    channel.close()
+                except OSError:
+                    pass
+            if process.is_alive():
+                process.terminate()
+                process.join(timeout=0.5)
+                if process.is_alive():
+                    process.kill()
+                    process.join(timeout=0.5)
+            if process.is_alive():
+                self._cuda_connection = None
+                self._cuda_terminating = True
+            else:
+                self._close_curobo_process_locked()
+
+
+class ArmTrajectory(_ResidentPlanner):
     def __init__(self, connection, service, state, *, model_dir, world_path,
                  clock=time.monotonic, planner_factory=None, store_dir=None):
         self.store = TrajectoryStore(store_dir) if store_dir else None
@@ -290,6 +548,8 @@ class ArmTrajectory:
         self._see_channel = None
         self._see_lock = threading.Lock()
         self._startup_process = None
+        self._startup_channel = None
+        self._startup = None
         self._cuda_terminating = False
         self._cuda_process_lock = threading.Lock()
         self._generation = 0
@@ -297,6 +557,8 @@ class ArmTrajectory:
         self._lock = threading.Lock()
         self._cancel_requested = threading.Event()
         self._phase, self._reason = "idle", ""
+        self._request_id = ""
+        self._failure_origin = None
         self._plan_id, self._plan = "", None
         self._index = 0
         self._route = None
@@ -346,6 +608,7 @@ class ArmTrajectory:
         self._returning, self._index, self._tracking = False, 0, None
         self._started_at, self._finished_at, self._execution_started_at = self.clock(), None, None
         self._phase, self._reason, self._hug_diameter_mm = "planning", "", diameter
+        self._request_id = current_request_id.get()
         self._stage = "Checking Robot Hug clearance (no movement)"
 
         def worker():
@@ -455,6 +718,13 @@ class ArmTrajectory:
     def active(self):
         return self._phase in {"planning", "executing", "settling"}
 
+    def _record_failure(self, stage, reason):
+        self._phase, self._stage, self._reason = "failed", stage, str(reason)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        self._failure_origin = (dict(request_id=self._request_id, failed_utc=stamp)
+                                if self._request_id else None)
+        print(f"[curobo] {stamp} request={self._request_id!r} {stage}: {self._reason}", flush=True)
+
     def status(self):
         plan = self._plan
         blocked = ""
@@ -490,6 +760,9 @@ class ArmTrajectory:
         robot_selected = any(d.get('role') == 'robot' and d.get('endpoint_id') == self.connection.active_target
                              for d in self.connection.endpoints)
         return dict(available=self.world_path is not None, phase=self._phase,
+                    **({"failure_origin": dict(self._failure_origin)}
+                       if self._phase == "failed" and self._failure_origin else {}),
+                    planner_startup=self._startup_snapshot(),
                     can_hug=(sim_selected or (robot_selected and not blocked)) and not self.active and self._phase != 'ready',
                     robot_hug_target=robot_selected, hug_demo_available=True,
                     hug_demo=self._manual_hug_plan and self._robot_hug.demo,
@@ -639,13 +912,19 @@ class ArmTrajectory:
                 or bool(self.service.sim_reset_in_progress))
 
     def plan_arm_to_target(self):
+        return self._prepare_plan()
+
+    def _prepare_plan(self, load_saved=None):
+        stage = "saved path preflight" if load_saved is not None else "preflight"
         if not self.active:
-            self._started_at, self._finished_at, self._stage = self.clock(), None, "preflight"
+            self._request_id = current_request_id.get()
+            self._started_at, self._finished_at, self._stage = self.clock(), None, stage
         try:
-            return self._plan_arm_to_target()
+            saved = load_saved() if load_saved is not None else None
+            return self._plan_arm_to_target(saved)
         except Exception as exc:
             if not self.active:
-                self._phase, self._stage, self._reason = "failed", "preflight failed", str(exc)
+                self._record_failure(f"{stage} failed", exc)
                 self._plan, self._plan_id = None, ""
                 self._finished_at = self.clock()
             raise
@@ -668,8 +947,8 @@ class ArmTrajectory:
         if self.active or not self.store:
             raise RuntimeError("trajectory active or storage unavailable")
         self._phase, self._plan_id, self._plan = "idle", "", None
-        self._started_at, self._finished_at = self.clock(), None
-        return self._plan_arm_to_target(self.store.load(identifier))
+        self._plan_kind, self._hug_diameter_mm = "curobo", None
+        return self._prepare_plan(lambda: self.store.load(identifier))
 
     def _plan_arm_to_target(self, saved=None):
         if self.active or (self._worker is not None and self._worker.is_alive()) or self._busy():
@@ -729,9 +1008,7 @@ class ArmTrajectory:
                 if self._planner is None or self._planner_digest != digest:
                     self._progress("Loading CUDA and collision model (first run may take 2-3 minutes)", generation)
                     from elesim_pilot.robot.arm.curobo import CuRoboPlanner
-                    world = yaml.safe_load(self.world_path.read_text())
-                    if not isinstance(world, dict):
-                        raise ValueError("cuRobo world must be a mapping; {} explicitly means empty")
+                    world = _planning_world(self.world_path, digest)
                     self._empty_world = not bool(world)
                     factory = self.planner_factory or CuRoboPlanner
                     self._planner = factory(self.model_dir, world=world, body_from_plate=body_from_plate)
@@ -872,171 +1149,6 @@ class ArmTrajectory:
         self._worker.start()
         return self.status()
 
-    def resident_home_path(self, start, goal):
-        """Poll joint planning from the DDS tick without blocking on CUDA."""
-        process, channel = self._cuda_process, self._cuda_connection
-        if self.active or (self._worker and self._worker.is_alive()):
-            raise RuntimeError("cuRobo planner busy")
-        if process is None or not process.is_alive() or channel is None:
-            raise RuntimeError("resident cuRobo Home worker unavailable")
-        pending = False
-        try:
-            base = None
-            if self._body_from_plate() is not None:
-                base = base_world_transform_from_context(self._context(self._measured_state())).tolist()
-            channel.send(dict(type="home", digest=self._digest(), base=base,
-                              start=start.tolist(), goal=goal.tolist()))
-            pending = True
-            while process.is_alive():
-                if not channel.poll():
-                    yield None
-                    continue
-                reply = channel.recv()
-                if reply.get("type") == "stage":
-                    continue
-                pending = False
-                if reply.get("type") != "home":
-                    raise RuntimeError(reply.get("error", "invalid cuRobo Home response"))
-                points = np.asarray(reply["positions"], dtype=float)
-                if (points.ndim != 2 or points.shape[1] != 4 or not 2 <= len(points) <= 20000
-                        or not np.isfinite(points).all()
-                        or not np.allclose(points[0], start, atol=1e-4, rtol=0)
-                        or not np.allclose(points[-1], goal, atol=1e-3, rtol=0)):
-                    raise RuntimeError("invalid cuRobo Home path")
-                return points
-            raise RuntimeError("cuRobo Home worker exited")
-        except (EOFError, OSError) as exc:
-            raise RuntimeError("cuRobo Home connection lost") from exc
-        finally:
-            if pending:
-                self._terminate_curobo_process(expected=process)
-
-    def see_segments(self, starts, goals, arm):
-        channel = self._see_channel
-        if not self.resident_available or channel is None or not self._see_lock.acquire(blocking=False):
-            return None
-        try:
-            request_id = uuid.uuid4().hex
-            channel.send(dict(id=request_id, arguments=dict(starts=starts, goals=goals, artifacts=arm.artifacts,
-                              uncertainty=arm.uncertainty, margin=arm.margin_m, cover_claw_travel=arm.cover_claw_travel)))
-            deadline = time.monotonic() + 10.
-            while channel.poll(max(0., deadline-time.monotonic())):
-                token, result = channel.recv()
-                if token == request_id:
-                    if isinstance(result, str):
-                        raise RuntimeError(result)
-                    certificates, edges, budget = result
-                    if len(certificates) != len(goals) or any(
-                        type(c.get('accepted')) is not bool or not np.isfinite(c['minimum_margin_m'])
-                        or c['accepted'] != (c['minimum_margin_m'] > 0)
-                        or not 1 <= c['checked_configurations'] <= 4096 for c in certificates
-                    ):
-                        raise RuntimeError("invalid SEE segment certificates")
-                    return certificates, edges, budget
-                if time.monotonic() >= deadline:
-                    break
-            raise RuntimeError("SEE collision worker timed out")
-        finally:
-            self._see_lock.release()
-
-    @property
-    def resident_available(self):
-        return self._cuda_process is not None and self._cuda_process.is_alive()
-
-    def start_resident_planner(self):
-        if (self.world_path is None or os.environ.get("CUDA_VISIBLE_DEVICES") in ("", "-1")
-                or importlib.util.find_spec("curobo") is None):
-            return
-        try:
-            self._ensure_curobo_process(startup_digest=self._digest())
-        except (OSError, RuntimeError) as exc:
-            print(f"[pilot] cuRobo startup unavailable: {exc}", flush=True)
-
-    def _ensure_curobo_process(self, *, startup_digest=None):
-        with self._cuda_process_lock:
-            process, channel = self._cuda_process, self._cuda_connection
-            if self._cuda_terminating:
-                if process is not None and process.is_alive():
-                    raise RuntimeError(
-                        "CUDA worker has not exited after cancellation; restart Pilot before planning"
-                    )
-                self._close_curobo_process_locked()
-                process, channel = None, None
-            if process is not None and process.is_alive() and channel is not None:
-                return process, channel
-            self._close_curobo_process_locked()
-            parent, child = multiprocessing.get_context("spawn").Pipe(duplex=True)
-            see_parent, see_child = multiprocessing.get_context("spawn").Pipe(duplex=True)
-            process = multiprocessing.get_context("spawn").Process(
-                target=_curobo_worker_process,
-                args=(child, str(self.model_dir), str(self.world_path), startup_digest, see_child,
-                      self._body_from_plate()),
-                name="elesim-curobo-cuda",
-                daemon=True,
-            )
-            try:
-                process.start()
-            except Exception:
-                parent.close()
-                child.close()
-                see_parent.close()
-                see_child.close()
-                raise
-            child.close()
-            see_child.close()
-            self._see_channel = see_parent
-            self._startup_process = process if startup_digest is not None else None
-            self._cuda_process, self._cuda_connection = process, parent
-            self._cuda_terminating = False
-            return process, parent
-
-    def _close_curobo_process_locked(self):
-        if self._see_channel is not None:
-            self._see_channel.close()
-            self._see_channel = None
-        channel, process = self._cuda_connection, self._cuda_process
-        self._cuda_connection = self._cuda_process = None
-        self._cuda_terminating = False
-        if channel is not None:
-            try:
-                channel.close()
-            except OSError:
-                pass
-        if process is not None:
-            try:
-                process.close()
-            except (OSError, ValueError):
-                pass
-
-    def _refresh_cuda_process_state(self):
-        with self._cuda_process_lock:
-            if (self._cuda_terminating and self._cuda_process is not None
-                    and not self._cuda_process.is_alive()):
-                self._close_curobo_process_locked()
-
-    def _terminate_curobo_process(self, *, expected=None):
-        with self._cuda_process_lock:
-            process = self._cuda_process
-            channel = self._cuda_connection
-            if process is None or (expected is not None and process is not expected):
-                return
-            if channel is not None:
-                try:
-                    channel.close()
-                except OSError:
-                    pass
-            if process.is_alive():
-                process.terminate()
-                process.join(timeout=0.5)
-                if process.is_alive():
-                    process.kill()
-                    process.join(timeout=0.5)
-            if process.is_alive():
-                self._cuda_connection = None
-                self._cuda_terminating = True
-            else:
-                self._close_curobo_process_locked()
-
     def execute_arm_trajectory(self, plan_id, robot_hug_diameter=None):
         if self._phase != "ready" or not plan_id or plan_id != self._plan_id:
             raise RuntimeError("no matching unconsumed prepared trajectory")
@@ -1070,6 +1182,7 @@ class ArmTrajectory:
             raise RuntimeError("Target dir changed; replan")
         self.connection.clear_pending_motion()
         self._phase, self._index, self._last = "executing", 0, self._start.copy()
+        self._request_id = current_request_id.get()
         self._stage = "Streaming timed path"
         self._next_at = self.clock()
         self._execution_started_at = self._next_at
@@ -1088,6 +1201,13 @@ class ArmTrajectory:
         self._cancel_requested.set()
         self._terminate_curobo_process()
 
+    def _consume_cancel(self):
+        if not self._cancel_requested.is_set():
+            return False
+        self._cancel_requested.clear()
+        self._cancel("Pilot stopping")
+        return True
+
     def _cancel(self, reason, *, release=True):
         moving = self._phase in {"executing", "settling"}
         planning = self._phase == "planning"
@@ -1095,7 +1215,9 @@ class ArmTrajectory:
         self._phase, self._reason, self._plan_id = "cancelled", str(reason), ""
         self._direction_error_deg = None
         self._planned_xyz = None
-        self._stage, self._finished_at = "cancelled", self.clock()
+        self._stage = "cancelled"
+        if planning:
+            self._finished_at = self.clock()
         self.connection.clear_pending_motion()
         if planning and not self._manual_hug_plan:
             self._terminate_curobo_process()
@@ -1180,18 +1302,14 @@ class ArmTrajectory:
             self._next_at = now + .1
 
     def tick(self):
-        if self._cancel_requested.is_set():
-            self._cancel_requested.clear()
-            self._cancel("Pilot stopping")
+        if self._consume_cancel():
             return
         with self._lock:
             result, self._result = self._result, None
         if result is not None and result[0] == self._generation:
             self._finished_at = self.clock()
             if isinstance(result[1], str):
-                self._phase, self._reason = "failed", result[1]
-                self._stage = "failed"
-                print(f"[curobo-plan] failed: {self._reason}", flush=True)
+                self._record_failure(f"Planning failed during {self._stage or 'preflight'}", result[1])
             else:
                 if len(result[1]) in (3, 4):
                     self._returning = len(result[1]) == 4 and result[1][3]
@@ -1330,17 +1448,19 @@ class ArmTrajectory:
                 start = measured_planning_start(measured, hug.bounds)
                 if demo:
                     hug.guard.require_path(start, q, base, hug.body, previous=self._last)
-                self._measured_state()
-                if self._cancel_requested.is_set():
-                    raise RuntimeError("Robot Hug cancelled")
-                if self.clock() - self._next_at > _TRAJECTORY_MAX_TICK_STALL_S:
-                    raise RuntimeError("Robot Hug missed the control deadline")
+            # Context checks and policy evaluation can outlive the feedback
+            # or the remaining tick budget. Recheck before every streamed goal.
+            self._feedback(torque=True)
+            if self.clock() - self._next_at > _TRAJECTORY_MAX_TICK_STALL_S:
+                raise RuntimeError("Arm trajectory missed the control deadline")
+            if self._consume_cancel():
+                return
             self.connection.send_trajectory_q(q.tolist(), self._route)
             self._last = q.copy()
             self.state.set_q(*map(float, q))
             self._next_at += dt
         except Exception as exc:
             print(f"[curobo-execute] waypoint={self._index} failed: {exc}; tracking={self._tracking}", flush=True)
+            failed_stage = self._stage or self._phase
             self._cancel(str(exc))
-            self._phase = "failed"
-            self._stage = "failed"
+            self._record_failure(f"Execution failed during {failed_stage} (waypoint {self._index})", exc)

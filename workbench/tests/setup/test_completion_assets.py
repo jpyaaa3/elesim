@@ -65,3 +65,23 @@ def test_failed_download_is_bounded_and_clean(tmp_path, monkeypatch, code, attem
     assert opener.call_count == attempts
     assert not list((tmp_path/"cache").iterdir())
     assert not list((tmp_path/"out").iterdir())
+
+
+def test_reinstall_reuses_first_verified_asset_after_second_fails(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    assets = {name: ("https://example.test/"+name, hashlib.sha256(name.encode()).hexdigest())
+              for name in ("first","second")}
+    monkeypatch.setattr(a, "ASSETS", assets)
+    monkeypatch.setattr(a.time, "sleep", lambda _: None)
+    opener = Mock(side_effect=[io.BytesIO(b"first")] + [
+        a.HTTPError("https://example.test/second?token=secret", 502, "error", {}, io.BytesIO())
+        for _ in range(4)] + [io.BytesIO(b"second")])
+    logs = []
+    with pytest.raises(RuntimeError):
+        a.supply(tmp_path/"out", cache=tmp_path/"cache", opener=opener, log=logs.append)
+    assert "host=" in logs[-1] and "role=pilot stage=model-download" in logs[-1]
+    report = next(tmp_path.glob("elesim-model-failed-*.log"))
+    assert "attempt 4/4" in report.read_text() and "secret" not in report.read_text()
+    a.supply(tmp_path/"new", cache=tmp_path/"cache", opener=opener)
+    assert opener.call_count == 6 and opener.call_args.args[0].endswith("second")
+    assert (tmp_path/"new/first").read_bytes() == b"first"

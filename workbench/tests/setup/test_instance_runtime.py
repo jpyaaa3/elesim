@@ -754,6 +754,9 @@ def test_security_rotation_isolated_per_system(local_state, tmp_path: Path):
     alpha_next = replace(alpha, security_generation="g2")
     alpha_second = _instance_security_result(tmp_path, alpha_next, "g2", "rotated")
     runtime.rotate_security(alpha_next, alpha_second)
+    from elesim_setup.instance_compose import instance_digest
+    assert instance_digest(alpha) == instance_digest(alpha_next)
+    assert instance_digest(alpha) != instance_digest(replace(alpha, domain_id=32))
 
     assert json.loads((state.prefix_path / "instances/alpha/state.json").read_text())["security_generation"] == "g2"
     assert (state.prefix_path / "instances/alpha/security/current").readlink() == Path("generations/g2")
@@ -849,3 +852,139 @@ def test_failed_sros2_replace_restores_security_state_and_compose(
     assert not security.joinpath("generations/g2").exists()
     assert (state.prefix_path / "instances/alpha/state.json").read_bytes() == state_before
     assert (state.prefix_path / "containers/compose.instances.yaml").read_bytes() == compose_before
+
+
+def test_role_operations_use_exact_existing_registration(local_state, tmp_path, monkeypatch):
+    from elesim_setup import operation_lock
+    from elesim_setup.container_installer import _scoped_instance_dispatcher
+
+    monkeypatch.setenv("ELESIM_HOST_WSLG", "0")
+    state = _state(local_state, roles=("pilot", "sim", "ui"))
+    prefix = state.prefix_path
+    for role in state.roles:
+        shutil.copytree(state.source_path / "payload/config" / role, prefix / "apps" / role / "config")
+    generate_role_configs(state)
+    release = _release(state, tmp_path)
+    runtime = InstanceRuntime(state, INSTALL)
+    for system, domain in (("alpha", 11), ("beta", 12)):
+        runtime.register(_instance(system, release, domain), release)
+    services = yaml.safe_load(runtime.compose.read_text())["services"]
+    other = prefix / "instances/beta/state.json"
+    unchanged = other.read_bytes()
+    maintenance = prefix / "maintenance/elesim_setup"
+    maintenance.mkdir(parents=True)
+    shutil.copy(operation_lock.__file__, maintenance)
+    dispatcher = tmp_path / "elesim-instance"
+    dispatcher.write_text(_scoped_instance_dispatcher(prefix=prefix))
+    dispatcher.chmod(0o755)
+    gpu = tmp_path / "nvidia-smi"
+    gpu.write_text('#!/bin/bash\nexit "${PROBE:-0}"\n')
+    gpu.chmod(0o755)
+    docker = tmp_path / "docker"
+    docker.write_text("""#!/bin/bash
+set -eu
+[[ $DOCKER_CONTEXT == default ]]
+echo "$*" >> "$CALLS"
+case "$1 $2" in
+  "info --format") echo "$ENGINE" ;;
+  "container inspect") [[ "$5" == "$NAME" ]]; echo "$INFO" ;;
+  "container logs"|"container restart"|"container start") exit "$RESULT" ;;
+  *) exit 99 ;;
+esac
+""")
+    docker.chmod(0o755)
+    calls = tmp_path / "calls"
+    cid = "f"*64
+    def run(role, action, *, status="running", code=0, engine="engine", corrupt=None, result=0, probe=0):
+        key = service_key("alpha", "alpha-" + role)
+        service = services[key]
+        name = service["container_name"]
+        labels = service["labels"]
+        columns = [cid, status, str(code), "/" + name, service["image"], runtime.project,
+                   str(runtime.compose), key, INSTALL, "alpha", "alpha-" + role, role,
+                   labels["io.elesim.instance_digest"]]
+        if corrupt is not None:
+            columns[corrupt] = "foreign"
+        calls.write_text("")
+        proc = subprocess.run([dispatcher, "alpha", "role", role, action],
+                              env=dict(PATH=f"{tmp_path}:/usr/bin:/bin", NAME=name, INFO="|".join(columns),
+                                       CALLS=str(calls), ENGINE=engine, RESULT=str(result), PROBE=str(probe)),
+                              capture_output=True, text=True, timeout=5)
+        lines = calls.read_text().splitlines()
+        assert all("beta" not in line and "compose -p" not in line for line in lines)
+        assert other.read_bytes() == unchanged
+        return proc.returncode, [line for line in lines if not line.startswith(("info ", "container inspect "))]
+    for role in state.roles:
+        assert run(role, "logs") == (0, [f"container logs --tail 200 {cid}"])
+        assert run(role, "restart") == (0, [f"container restart {cid}"])
+        assert run(role, "recover", status="exited", code=1) == (0, [f"container start {cid}"])
+    for column in (0, *range(3,13)):
+        assert run("pilot", "restart", corrupt=column) == (73, [])
+    assert run("pilot", "restart", engine="another") == (78, [])
+    assert run("pilot", "restart", probe=1) == (1, [])
+    assert run("pilot", "logs", probe=1) == (0, [f"container logs --tail 200 {cid}"])
+    assert run("pilot", "restart", result=17) == (17, [f"container restart {cid}"])
+    assert run("pilot", "recover", status="exited") == (3, [])
+    assert run("pilot", "restart", status="paused") == (3, [])
+    assert run("pilot", "restart", status="exited") == (3, [])
+    assert run("pilot", "recover") == (3, [])
+    assert run("pilot", "up") == (64, [])
+    for args in (("robot","restart"), ("coturn","logs"), ("../beta","logs"),
+                 ("pilot","restart","beta"), ("--all","restart")):
+        assert subprocess.run([dispatcher,"alpha","role",*args], capture_output=True).returncode == 64
+
+
+def test_pilot_image_update_and_rollback_leave_other_instance_pinned(local_state, tmp_path, monkeypatch):
+    monkeypatch.setenv("ELESIM_HOST_WSLG", "0")
+    state = _state(local_state, roles=("pilot", "sim", "ui"))
+    prefix = state.prefix_path
+    for role in state.roles:
+        shutil.copytree(state.source_path / "payload/config" / role, prefix / "apps" / role / "config")
+    generate_role_configs(state)
+    first = _release(state, tmp_path)
+    runtime = InstanceRuntime(state, INSTALL)
+    alpha = _instance("alpha", first, 11)
+    beta = _instance("beta", first, 12)
+    runtime.register(alpha)
+    runtime.register(beta)
+
+    def registered_files(system):
+        root = prefix/"instances"/system
+        return {path.relative_to(root): path.read_bytes()
+                for path in [root/"state.json", *(root/"bin").iterdir()]}
+
+    def definitions():
+        return yaml.safe_load(runtime.compose.read_text())["services"]
+
+    initial = definitions()
+    original = registered_files("alpha")
+    other = registered_files("beta")
+    next_root = tmp_path/"next"
+    next_root.mkdir()
+    # Only Pilot changes in the published set. Sim and UI retain their images.
+    second = _release(state, next_root, tokens_text="dbc")
+    changed = replace(alpha, release_key=release_key(second))
+    assert definitions() == initial and registered_files("alpha") == original
+    assert registered_files("beta") == other
+
+    def inject(step):
+        if step == "after-compose":
+            raise RuntimeError("publication interrupted")
+
+    with pytest.raises(RuntimeError, match="publication interrupted"):
+        runtime.replace(changed, fail=inject)
+    assert definitions() == initial and registered_files("alpha") == original
+    assert registered_files("beta") == other
+
+    runtime.replace(changed)
+    updated = definitions()
+    assert {key for key in initial if initial[key]["image"] != updated[key]["image"]} == {
+        service_key("alpha", "alpha-pilot")}
+    for endpoint in beta.endpoints:
+        key = service_key("beta", endpoint.endpoint_id)
+        assert updated[key] == initial[key]
+    assert registered_files("beta") == other
+    assert second.image_ids["pilot"].encode() in registered_files("alpha")[Path("bin/role")]
+    runtime.replace(alpha)
+    assert registered_files("alpha") == original and definitions() == initial
+    assert registered_files("beta") == other

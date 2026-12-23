@@ -550,8 +550,54 @@ def _host_status(host) -> tuple[str, tuple[float, float, float] | None]:
     return "Online", (0.10, 0.55, 0.18)
 
 
+def _draw_arm_command(panel, arm):
+    sent = arm.get("sent", {})
+    measured = arm.get("measured") if arm.get("fresh") else None
+    if arm.get("target"):
+        _line("Robot discovery", f"{arm['target']} " + ("found" if arm["discovered"] else "not found"))
+    grant = {True: "received", False: "not confirmed"}.get(arm.get("lease_reply"), "unknown")
+    _line("Robot lease reply", grant)
+    _line("Lease owner", arm.get("owner") or "unknown")
+    _line("Torque", {True: "on", False: "off"}.get(arm.get("torque"), "unknown"))
+    _line("Arm feedback", "fresh" if measured is not None else "missing or stale")
+    if sent:
+        imgui.text_wrapped(f"Last Pilot send {sent.get('sent_at', '')} {sent.get('source')} [{sent.get('id')}] "
+                           f"Robot {sent.get('robot')} {sent.get('reason', '')}")
+        if sent.get("request_id"):
+            imgui.text_wrapped(f"UI request {sent['request_id']}")
+        if sent.get("robot") == "DDS rejected":
+            imgui.text_wrapped("Check the selected Robot and renew control before retrying.")
+        elif sent.get("robot") == "rejected":
+            imgui.text_wrapped("Check torque and Robot faults before retrying.")
+        imgui.text_wrapped("Motor application and arrival unconfirmed")
+    goal = sent.get("q")
+    errors = [x-y for x,y in zip(goal, measured)] if goal and measured else None
+    headers = ("Linear mm", "Roll deg", "Bend1 deg", "Bend2 deg")
+    for label, values in (("Last sent", goal), ("Measured", measured), ("Sent - measured", errors)):
+        _line("Arm", label)
+        cells = tuple(f"{(v*1000 if i == 0 else math.degrees(v)):.2f}"
+                      for i, v in enumerate(values)) if values else ("-",)*4
+        _draw_columns_table(panel, "arm_" + label, headers, cells, center=True)
+
+
 def _draw_hardware_brief(panel) -> None:
     host = panel._host_state
+    session = getattr(getattr(panel, "service", None), "session", None)
+    arm = {}
+    if session is not None and hasattr(session, "service_value"):
+        status = session.status
+        _line("UI DDS", "registered" if status.dds_online else "offline")
+        discovered = getattr(status, "pilot_discovered", None)
+        _line("Pilot discovery", {True: "found", False: "not found"}.get(discovered, "unknown"))
+        _line("Pilot reply", f"{status.last_snapshot_age_s:.2f} s ago" if status.pilot_online else "missing or stale")
+        if getattr(status, "last_action", ""):
+            imgui.text_wrapped("Last UI action | " + status.last_action)
+        if getattr(status, "last_failure", ""):
+            imgui.text_wrapped("Last failed request | " + status.last_failure)
+        arm = (session.service_value("arm_trajectory", {}) or {}).get("arm_command", {})
+        if not status.pilot_online or status.last_snapshot_age_s > .35:
+            host = None
+            arm = {"fresh": False}
     host_text, host_color = _host_status(host)
     device = getattr(host, "device", "") if host is not None else ""
     ports = tuple(getattr(host, "ports", ()) or ()) if host is not None else ()
@@ -580,6 +626,8 @@ def _draw_hardware_brief(panel) -> None:
         go2_torque_values,
     )
 
+    if arm:
+        _draw_arm_command(panel, arm)
     current_values = (
         _motor_current(host, "linear", "1"),
         _motor_current(host, "roll", "2"),
@@ -587,15 +635,27 @@ def _draw_hardware_brief(panel) -> None:
         _motor_current(host, "seg2", "s2", "4"),
         _motor_current(host, "claw", "gripper", "5"),
     )
+    if arm:
+        limits = arm.get("limits", {})
+        currents = arm.get("currents")
+        current_values = tuple(currents.get(str(i)) if isinstance(currents, dict)
+                               and type(currents.get(str(i))) is int else None for i in range(1, 6))
+        colors = tuple(_CURRENT_RED_COLOR if v is not None and str(i) in limits
+                       and abs(v) > limits[str(i)] else None
+                       for i, v in enumerate(current_values, 1))
+        _line("Current limits", "IDs 1-4 | " + " / ".join(
+            _fmt_ma(limits.get(str(i))) for i in range(1, 5)))
+    else:
+        colors = tuple(_current_color(panel, value) for value in current_values)
     _draw_columns_table(
         panel,
         "hardware_current_table",
         ("Linear", "Roll", "Seg1", "Seg2", "Gripper"),
         tuple(_fmt_ma(value) for value in current_values),
-        colors=tuple(_current_color(panel, value) for value in current_values),
+        colors=colors,
         center=True,
     )
-    claw_load = getattr(host, "claw_load_permille", None)
+    claw_load = getattr(host, "claw_load_permille", None) if not arm or arm.get("fresh") else None
     if claw_load is not None:
         _line("Gripper estimated load", _fmt_load(claw_load))
 

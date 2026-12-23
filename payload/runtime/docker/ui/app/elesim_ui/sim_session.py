@@ -59,7 +59,310 @@ class UiSimulationSnapshot:
     last_error: str
 
 
-class UiSimSession:
+class _SessionMedia:
+    """Negotiate WebRTC receivers and recover individual streams within a Sim session."""
+
+    def _negotiate_receivers(
+        self,
+        client: Any,
+        opened: SimulationSessionOpenedPayload,
+        *,
+        allow_partial: bool = False,
+    ) -> dict[str, Any]:
+        receivers: dict[str, Any] = {}
+        signals: list[WebRtcSignalPayload] = []
+        for stream in opened.streams:
+            receiver = None
+            try:
+                receiver = self._prepare_receiver(
+                    self.receiver_factory(),
+                    stream,
+                )
+                receivers[stream] = receiver
+                offer = receiver.create_offer(turn=opened.turn)
+                signals.append(
+                    WebRtcSignalPayload(
+                        session_id=opened.session_id,
+                        stream=stream,
+                        signal="offer",
+                        sdp=str(offer["sdp"]),
+                        type=str(offer["type"]),
+                    )
+                )
+            except Exception as exc:
+                if receiver is not None:
+                    self._close_receiver_set((receiver,))
+                receivers.pop(stream, None)
+                if not allow_partial:
+                    self._close_receiver_set(receivers.values())
+                    raise
+                self._set_error(
+                    f"{stream} WebRTC offer failed: "
+                    f"{str(exc).strip() or type(exc).__name__}"
+                )
+
+        for signal in signals:
+            try:
+                client.send(
+                    "webrtc_signal",
+                    target_id=opened.sim_id,
+                    payload=signal.to_payload(),
+                    lease_id=opened.session_id,
+                )
+            except Exception as exc:
+                receiver = receivers.pop(signal.stream, None)
+                if receiver is not None:
+                    self._close_receiver_set((receiver,))
+                if not allow_partial:
+                    self._close_receiver_set(receivers.values())
+                    raise
+                self._set_error(
+                    f"{signal.stream} WebRTC offer send failed: "
+                    f"{str(exc).strip() or type(exc).__name__}"
+                )
+        return receivers
+
+    def _prepare_receiver(self, receiver: Any, stream: str) -> Any:
+        """Attach stream identity and recovery callback without constraining embedders."""
+
+        name = str(stream)
+        if hasattr(receiver, "stream_name"):
+            try:
+                receiver.stream_name = name
+            except Exception:
+                pass
+        setter = getattr(receiver, "set_error_callback", None)
+        if callable(setter):
+            try:
+                setter(
+                    lambda detail, stream=name, receiver=receiver: self._handle_stream_error(
+                        stream,
+                        receiver,
+                        detail,
+                    )
+                )
+            except Exception:
+                pass
+        return receiver
+
+    def _handle_stream_error(self, stream: str, receiver: Any, detail: str) -> None:
+        """Retry one failed WebRTC track while preserving the DDS session."""
+
+        name = str(stream).strip()
+        with self._lock:
+            if (
+                not name
+                or not self._session_id
+                or self._receivers.get(name) is not receiver
+            ):
+                return
+            self._connected_streams.discard(name)
+            self._stream_answered_at.pop(name, None)
+            self._stream_connected_at.pop(name, None)
+            self._stream_offer_sent_at.pop(name, None)
+        self._schedule_stream_retry(name)
+        self._set_error(f"{name} WebRTC {detail}; retrying")
+
+    def _handle_webrtc_answer(self, message: Any) -> None:
+        signal = WebRtcSignalPayload.from_payload(message.payload or {})
+        with self._lock:
+            session_id = self._session_id
+            sim_id = self._active_sim_id
+            receiver = self._receivers.get(signal.stream)
+            awaiting_answer = signal.stream in self._stream_offer_sent_at
+        if (
+            signal.signal != "answer"
+            or signal.session_id != session_id
+            or message.lease_id != session_id
+            or message.source_id != sim_id
+            or receiver is None
+            or not awaiting_answer
+        ):
+            return
+        try:
+            receiver.accept_answer(signal.sdp, signal.type)
+        except Exception as exc:
+            reporter = getattr(receiver, "report_error", None)
+            if callable(reporter):
+                try:
+                    reporter("answer", exc)
+                except Exception:
+                    pass
+            self._set_error(
+                f"{signal.stream} WebRTC answer rejected: "
+                f"{str(exc).strip() or type(exc).__name__}"
+            )
+            self._handle_stream_error(signal.stream, receiver, f"answer rejected: {exc}")
+            return
+        with self._lock:
+            if (
+                self._receivers.get(signal.stream) is not receiver
+                or signal.stream not in self._stream_offer_sent_at
+            ):
+                return
+            self._stream_offer_sent_at.pop(signal.stream)
+            self._stream_answered_at[signal.stream] = self.clock()
+
+    def _schedule_stream_retry(
+        self, stream: str, *, attempted_at: Optional[float] = None
+    ) -> None:
+        name = str(stream).strip()
+        if not name:
+            return
+        with self._lock:
+            attempts = min(
+                int(self._stream_retry_count.get(name, 0))
+                + (attempted_at is not None),
+                _STREAM_RETRY_COUNT_CAP,
+            )
+            if attempted_at is not None:
+                self._stream_retry_count[name] = attempts
+            delay = min(
+                self.retry_s * (2.0 ** attempts),
+                _MAX_STREAM_RETRY_DELAY_S,
+            )
+            now = self.clock() if attempted_at is None else attempted_at
+            self._stream_retry_at[name] = now + delay
+
+    def _check_stream_liveness(self) -> None:
+        """Give the SDP answer, media transport and decoder independent deadlines."""
+
+        now = self.clock()
+        with self._lock:
+            receivers = tuple(self._receivers.items())
+        for stream, receiver in receivers:
+            failure = ""
+            with self._lock:
+                if self._receivers.get(stream) is not receiver or stream in self._stream_retry_at:
+                    continue
+                sent_at = self._stream_offer_sent_at.get(stream)
+                answered_at = self._stream_answered_at.get(stream)
+                if sent_at is not None:
+                    if now - sent_at < _STREAM_STARTUP_TIMEOUT_S:
+                        continue
+                    failure = "answer timed out"
+                elif answered_at is not None:
+                    state = getattr(receiver, "connection_state", "connected")
+                    if state == "connected":
+                        self._stream_answered_at.pop(stream)
+                        self._connected_streams.add(stream)
+                        self._stream_connected_at[stream] = now
+                    elif now - answered_at < _STREAM_TRANSPORT_TIMEOUT_S:
+                        continue
+                    else:
+                        failure = f"ICE/DTLS connection timed out ({now - answered_at:.1f}s, {state})"
+                if not failure and stream not in self._connected_streams:
+                    continue
+                connected_at = self._stream_connected_at.get(stream, now)
+            if not failure:
+                try:
+                    # Embedded receivers without a decoder clock report success on connection.
+                    decoder_clock = callable(getattr(receiver, "frame_age_s", None))
+                    age = decoded_frame_age(receiver) if decoder_clock else 0.0
+                except Exception as exc:
+                    self._handle_stream_error(stream, receiver, f"invalid decoder clock: {exc}")
+                    continue
+                if age is None:
+                    elapsed = now - connected_at
+                    if elapsed >= _STREAM_STARTUP_TIMEOUT_S:
+                        failure = f"first frame timed out ({elapsed:.1f}s without a decoded frame)"
+                elif age >= _STREAM_STALL_TIMEOUT_S:
+                    failure = f"stalled ({age:.1f}s without a decoded frame)"
+                else:
+                    with self._lock:
+                        if self._receivers.get(stream) is receiver and stream in self._connected_streams:
+                            self._stream_retry_count.pop(stream, None)
+                            if decoder_clock and self._last_error == f"{stream} WebRTC negotiation retry sent":
+                                self._last_error = ""
+            if failure:
+                self._handle_stream_error(stream, receiver, failure + receiver_stats_suffix(receiver))
+
+    def _retry_failed_streams(self, client: Any) -> None:
+        """Retry one failed WebRTC m-line without tearing down the session."""
+
+        now = self.clock()
+        with self._lock:
+            session_id = self._session_id
+            sim_id = self._active_sim_id
+            turn = self._turn
+            due = tuple(
+                stream
+                for stream, retry_at in self._stream_retry_at.items()
+                if float(retry_at) <= now and stream not in self._connected_streams
+            )
+        if not session_id or not sim_id or not due:
+            return
+        for stream in due:
+            with self._lock:
+                if (
+                    self._session_id != session_id
+                    or self._active_sim_id != sim_id
+                    or stream in self._connected_streams
+                ):
+                    continue
+            receiver = None
+            try:
+                receiver = self._prepare_receiver(self.receiver_factory(), stream)
+                offer = receiver.create_offer(turn=turn)
+                client.send(
+                    "webrtc_signal",
+                    target_id=sim_id,
+                    payload=WebRtcSignalPayload(
+                        session_id=session_id,
+                        stream=stream,
+                        signal="offer",
+                        sdp=str(offer["sdp"]),
+                        type=str(offer["type"]),
+                    ).to_payload(),
+                    lease_id=session_id,
+                )
+                with self._lock:
+                    if self._session_id != session_id:
+                        raise RuntimeError("simulation session changed during WebRTC retry")
+                    previous = self._receivers.get(stream)
+                    self._receivers[stream] = receiver
+                    self._connected_streams.discard(stream)
+                    self._stream_offer_sent_at[stream] = self.clock()
+                    self._stream_retry_at.pop(stream, None)
+                    self._stream_retry_count[stream] = min(
+                        self._stream_retry_count.get(stream, 0) + 1, _STREAM_RETRY_COUNT_CAP
+                    )
+                if previous is not None and previous is not receiver:
+                    try:
+                        previous.close()
+                    except Exception:
+                        pass
+                receiver = None
+                self._set_error(f"{stream} WebRTC negotiation retry sent")
+            except Exception as exc:
+                if receiver is not None:
+                    try:
+                        receiver.close()
+                    except Exception:
+                        pass
+                self._schedule_stream_retry(stream, attempted_at=self.clock())
+                self._set_error(
+                    f"{stream} WebRTC retry failed: "
+                    f"{str(exc).strip() or type(exc).__name__}"
+                )
+
+    def _close_receivers(self) -> None:
+        with self._lock:
+            receivers = tuple(self._receivers.values())
+            self._receivers.clear()
+            self._connected_streams.clear()
+        self._close_receiver_set(receivers)
+
+    @staticmethod
+    def _close_receiver_set(receivers: Any) -> None:
+        for receiver in receivers:
+            try:
+                receiver.close()
+            except Exception:
+                pass
+
+
+class UiSimSession(_SessionMedia):
     """Run one UI-to-sim operator session on its own protocol endpoint."""
 
     def __init__(
@@ -653,296 +956,12 @@ class UiSimSession:
         for stream in missing_streams:
             self._schedule_stream_retry(stream)
 
-    def _negotiate_receivers(
-        self,
-        client: Any,
-        opened: SimulationSessionOpenedPayload,
-        *,
-        allow_partial: bool = False,
-    ) -> dict[str, Any]:
-        receivers: dict[str, Any] = {}
-        signals: list[WebRtcSignalPayload] = []
-        for stream in opened.streams:
-            receiver = None
-            try:
-                receiver = self._prepare_receiver(
-                    self.receiver_factory(),
-                    stream,
-                )
-                receivers[stream] = receiver
-                offer = receiver.create_offer(turn=opened.turn)
-                signals.append(
-                    WebRtcSignalPayload(
-                        session_id=opened.session_id,
-                        stream=stream,
-                        signal="offer",
-                        sdp=str(offer["sdp"]),
-                        type=str(offer["type"]),
-                    )
-                )
-            except Exception as exc:
-                if receiver is not None:
-                    self._close_receiver_set((receiver,))
-                receivers.pop(stream, None)
-                if not allow_partial:
-                    self._close_receiver_set(receivers.values())
-                    raise
-                self._set_error(
-                    f"{stream} WebRTC offer failed: "
-                    f"{str(exc).strip() or type(exc).__name__}"
-                )
-
-        for signal in signals:
-            try:
-                client.send(
-                    "webrtc_signal",
-                    target_id=opened.sim_id,
-                    payload=signal.to_payload(),
-                    lease_id=opened.session_id,
-                )
-            except Exception as exc:
-                receiver = receivers.pop(signal.stream, None)
-                if receiver is not None:
-                    self._close_receiver_set((receiver,))
-                if not allow_partial:
-                    self._close_receiver_set(receivers.values())
-                    raise
-                self._set_error(
-                    f"{signal.stream} WebRTC offer send failed: "
-                    f"{str(exc).strip() or type(exc).__name__}"
-                )
-        return receivers
-
-    def _prepare_receiver(self, receiver: Any, stream: str) -> Any:
-        """Attach stream identity and recovery callback without constraining embedders."""
-
-        name = str(stream)
-        if hasattr(receiver, "stream_name"):
-            try:
-                receiver.stream_name = name
-            except Exception:
-                pass
-        setter = getattr(receiver, "set_error_callback", None)
-        if callable(setter):
-            try:
-                setter(
-                    lambda detail, stream=name, receiver=receiver: self._handle_stream_error(
-                        stream,
-                        receiver,
-                        detail,
-                    )
-                )
-            except Exception:
-                pass
-        return receiver
-
-    def _handle_stream_error(self, stream: str, receiver: Any, detail: str) -> None:
-        """Retry one failed WebRTC track while preserving the DDS session."""
-
-        name = str(stream).strip()
-        with self._lock:
-            if (
-                not name
-                or not self._session_id
-                or self._receivers.get(name) is not receiver
-            ):
-                return
-            self._connected_streams.discard(name)
-            self._stream_answered_at.pop(name, None)
-            self._stream_connected_at.pop(name, None)
-            self._stream_offer_sent_at.pop(name, None)
-        self._schedule_stream_retry(name)
-        self._set_error(f"{name} WebRTC {detail}; retrying")
-
     def _handle_revoked(self, message: Any) -> None:
         revoked = SimulationSessionRevokedPayload.from_payload(message.payload or {})
         with self._lock:
             if revoked.session_id not in {self._session_id, self._closing_session_id}:
                 return
         self._clear_session()
-
-    def _handle_webrtc_answer(self, message: Any) -> None:
-        signal = WebRtcSignalPayload.from_payload(message.payload or {})
-        with self._lock:
-            session_id = self._session_id
-            sim_id = self._active_sim_id
-            receiver = self._receivers.get(signal.stream)
-            awaiting_answer = signal.stream in self._stream_offer_sent_at
-        if (
-            signal.signal != "answer"
-            or signal.session_id != session_id
-            or message.lease_id != session_id
-            or message.source_id != sim_id
-            or receiver is None
-            or not awaiting_answer
-        ):
-            return
-        try:
-            receiver.accept_answer(signal.sdp, signal.type)
-        except Exception as exc:
-            reporter = getattr(receiver, "report_error", None)
-            if callable(reporter):
-                try:
-                    reporter("answer", exc)
-                except Exception:
-                    pass
-            self._set_error(
-                f"{signal.stream} WebRTC answer rejected: "
-                f"{str(exc).strip() or type(exc).__name__}"
-            )
-            self._handle_stream_error(signal.stream, receiver, f"answer rejected: {exc}")
-            return
-        with self._lock:
-            if (
-                self._receivers.get(signal.stream) is not receiver
-                or signal.stream not in self._stream_offer_sent_at
-            ):
-                return
-            self._stream_offer_sent_at.pop(signal.stream)
-            self._stream_answered_at[signal.stream] = self.clock()
-
-    def _schedule_stream_retry(
-        self, stream: str, *, attempted_at: Optional[float] = None
-    ) -> None:
-        name = str(stream).strip()
-        if not name:
-            return
-        with self._lock:
-            attempts = min(
-                int(self._stream_retry_count.get(name, 0))
-                + (attempted_at is not None),
-                _STREAM_RETRY_COUNT_CAP,
-            )
-            if attempted_at is not None:
-                self._stream_retry_count[name] = attempts
-            delay = min(
-                self.retry_s * (2.0 ** attempts),
-                _MAX_STREAM_RETRY_DELAY_S,
-            )
-            now = self.clock() if attempted_at is None else attempted_at
-            self._stream_retry_at[name] = now + delay
-
-    def _check_stream_liveness(self) -> None:
-        """Give the SDP answer, media transport and decoder independent deadlines."""
-
-        now = self.clock()
-        with self._lock:
-            receivers = tuple(self._receivers.items())
-        for stream, receiver in receivers:
-            failure = ""
-            with self._lock:
-                if self._receivers.get(stream) is not receiver or stream in self._stream_retry_at:
-                    continue
-                sent_at = self._stream_offer_sent_at.get(stream)
-                answered_at = self._stream_answered_at.get(stream)
-                if sent_at is not None:
-                    if now - sent_at < _STREAM_STARTUP_TIMEOUT_S:
-                        continue
-                    failure = "answer timed out"
-                elif answered_at is not None:
-                    state = getattr(receiver, "connection_state", "connected")
-                    if state == "connected":
-                        self._stream_answered_at.pop(stream)
-                        self._connected_streams.add(stream)
-                        self._stream_connected_at[stream] = now
-                    elif now - answered_at < _STREAM_TRANSPORT_TIMEOUT_S:
-                        continue
-                    else:
-                        failure = f"ICE/DTLS connection timed out ({now - answered_at:.1f}s, {state})"
-                if not failure and stream not in self._connected_streams:
-                    continue
-                connected_at = self._stream_connected_at.get(stream, now)
-            if not failure:
-                try:
-                    # Embedded receivers without a decoder clock report success on connection.
-                    decoder_clock = callable(getattr(receiver, "frame_age_s", None))
-                    age = decoded_frame_age(receiver) if decoder_clock else 0.0
-                except Exception as exc:
-                    self._handle_stream_error(stream, receiver, f"invalid decoder clock: {exc}")
-                    continue
-                if age is None:
-                    elapsed = now - connected_at
-                    if elapsed >= _STREAM_STARTUP_TIMEOUT_S:
-                        failure = f"first frame timed out ({elapsed:.1f}s without a decoded frame)"
-                elif age >= _STREAM_STALL_TIMEOUT_S:
-                    failure = f"stalled ({age:.1f}s without a decoded frame)"
-                else:
-                    with self._lock:
-                        if self._receivers.get(stream) is receiver and stream in self._connected_streams:
-                            self._stream_retry_count.pop(stream, None)
-                            if decoder_clock and self._last_error == f"{stream} WebRTC negotiation retry sent":
-                                self._last_error = ""
-            if failure:
-                self._handle_stream_error(stream, receiver, failure + receiver_stats_suffix(receiver))
-
-    def _retry_failed_streams(self, client: Any) -> None:
-        """Retry one failed WebRTC m-line without tearing down the session."""
-
-        now = self.clock()
-        with self._lock:
-            session_id = self._session_id
-            sim_id = self._active_sim_id
-            turn = self._turn
-            due = tuple(
-                stream
-                for stream, retry_at in self._stream_retry_at.items()
-                if float(retry_at) <= now and stream not in self._connected_streams
-            )
-        if not session_id or not sim_id or not due:
-            return
-        for stream in due:
-            with self._lock:
-                if (
-                    self._session_id != session_id
-                    or self._active_sim_id != sim_id
-                    or stream in self._connected_streams
-                ):
-                    continue
-            receiver = None
-            try:
-                receiver = self._prepare_receiver(self.receiver_factory(), stream)
-                offer = receiver.create_offer(turn=turn)
-                client.send(
-                    "webrtc_signal",
-                    target_id=sim_id,
-                    payload=WebRtcSignalPayload(
-                        session_id=session_id,
-                        stream=stream,
-                        signal="offer",
-                        sdp=str(offer["sdp"]),
-                        type=str(offer["type"]),
-                    ).to_payload(),
-                    lease_id=session_id,
-                )
-                with self._lock:
-                    if self._session_id != session_id:
-                        raise RuntimeError("simulation session changed during WebRTC retry")
-                    previous = self._receivers.get(stream)
-                    self._receivers[stream] = receiver
-                    self._connected_streams.discard(stream)
-                    self._stream_offer_sent_at[stream] = self.clock()
-                    self._stream_retry_at.pop(stream, None)
-                    self._stream_retry_count[stream] = min(
-                        self._stream_retry_count.get(stream, 0) + 1, _STREAM_RETRY_COUNT_CAP
-                    )
-                if previous is not None and previous is not receiver:
-                    try:
-                        previous.close()
-                    except Exception:
-                        pass
-                receiver = None
-                self._set_error(f"{stream} WebRTC negotiation retry sent")
-            except Exception as exc:
-                if receiver is not None:
-                    try:
-                        receiver.close()
-                    except Exception:
-                        pass
-                self._schedule_stream_retry(stream, attempted_at=self.clock())
-                self._set_error(
-                    f"{stream} WebRTC retry failed: "
-                    f"{str(exc).strip() or type(exc).__name__}"
-                )
 
     def _handle_status(self, message: Any) -> None:
         status = SimulationStatusPayload.from_payload(message.payload or {})
@@ -1060,21 +1079,6 @@ class UiSimSession:
         for message_id, entry in tuple(self._sent_messages.items()):
             if entry == wanted:
                 self._sent_messages.pop(message_id, None)
-
-    def _close_receivers(self) -> None:
-        with self._lock:
-            receivers = tuple(self._receivers.values())
-            self._receivers.clear()
-            self._connected_streams.clear()
-        self._close_receiver_set(receivers)
-
-    @staticmethod
-    def _close_receiver_set(receivers: Any) -> None:
-        for receiver in receivers:
-            try:
-                receiver.close()
-            except Exception:
-                pass
 
     def _set_error(self, message: str) -> None:
         value = str(message)

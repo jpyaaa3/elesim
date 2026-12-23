@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextvars import ContextVar
 from typing import Any
 
 from elesim_protocol import (
@@ -17,6 +18,7 @@ from elesim_protocol import (
 #: Operations the UI polls continuously.  Everything else is a person
 #: pressing something, which is worth a line in the log.
 _POLL_OPERATIONS = frozenset({"snapshot", "view_snapshot"})
+current_request_id = ContextVar("operator_request_id", default="")
 
 
 class OperatorDispatcher:
@@ -49,7 +51,11 @@ class OperatorDispatcher:
                 self._reject_during_sim_reset(name)
                 if name == "send_go2_velocity":
                     kwargs["teleop"] = True
-                result = getattr(self.service, name)(*args, **kwargs)
+                token = current_request_id.set(request_id)
+                try:
+                    result = getattr(self.service, name)(*args, **kwargs)
+                finally:
+                    current_request_id.reset(token)
             elif operation == "state_call" and name in STATE_CALLS:
                 self._reject_during_sim_reset(name)
                 result = getattr(self.state, name)(*args, **kwargs)
@@ -60,7 +66,7 @@ class OperatorDispatcher:
             else:
                 raise ValueError(f"operation is not allowlisted: {operation} {name}")
             if operation not in _POLL_OPERATIONS:
-                print(f"[operator] {operation} {name} ok", flush=True)
+                print(f"[operator] {operation} {name} ok request={request_id!r}", flush=True)
             return {"request_id": request_id, "ok": True, "result": encode_value(result)}
         except Exception as exc:
             # Returning the reason to the UI and printing nothing here left the
@@ -68,7 +74,7 @@ class OperatorDispatcher:
             # handler line followed, and there was no way to tell a dropped
             # request from a raising one.  Both look like "the button does
             # nothing".
-            print(f"[operator] {operation} {name} FAILED: {exc!r}", flush=True)
+            print(f"[operator] {operation} {name} FAILED: {exc!r} request={request_id!r}", flush=True)
             return {"request_id": request_id, "ok": False, "error": repr(exc)}
 
     def _reject_during_sim_reset(self, name: str) -> None:

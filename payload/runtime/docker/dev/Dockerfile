@@ -10,15 +10,19 @@ COPY --from=docker_cli /usr/local/libexec/docker/cli-plugins/docker-compose \
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONNOUSERSITE=1 \
     PATH=/opt/openrobots/bin:$PATH \
-    PKG_CONFIG_PATH=/opt/openrobots/lib/pkgconfig:$PKG_CONFIG_PATH \
-    LD_LIBRARY_PATH=/opt/acados/lib:/opt/openrobots/lib:$LD_LIBRARY_PATH \
+    PKG_CONFIG_PATH=/opt/openrobots/lib/pkgconfig \
+    LD_LIBRARY_PATH=/opt/acados/lib:/opt/openrobots/lib \
     ACADOS_SOURCE_DIR=/opt/acados \
-    PYTHONPATH=/opt/openrobots/lib/python3.10/site-packages:$PYTHONPATH \
-    CMAKE_PREFIX_PATH=/opt/openrobots:$CMAKE_PREFIX_PATH
+    PYTHONPATH=/opt/openrobots/lib/python3.10/site-packages \
+    CMAKE_PREFIX_PATH=/opt/openrobots
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN --mount=type=cache,id=elesim-dev-apt,target=/var/cache/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    printf '%s\n' 'Acquire::Retries "3";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' > /etc/apt/apt.conf.d/80elesim && \
+    sed -i -E 's@http://(archive|security)\.ubuntu\.com/@https://\1.ubuntu.com/@g' /etc/apt/sources.list && \
+    apt-get update && apt-get install -y --no-install-recommends \
     bash build-essential cmake curl gdb git iputils-ping lsb-release \
-    mesa-utils sudo udev usbutils util-linux vim \
+    mesa-utils nodejs patch sudo udev usbutils util-linux vim \
     python3-argcomplete python3-colcon-common-extensions python3-dev python3-pip \
     python3-rosdep python3-tk python3-vcstool python3-venv \
     ros-humble-rmw-cyclonedds-cpp ros-humble-rosidl-default-generators \
@@ -35,7 +39,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY robotpkg.asc /etc/apt/keyrings/robotpkg.asc
-RUN test "$(dpkg --print-architecture)" = amd64 && \
+RUN --mount=type=cache,id=elesim-dev-apt,target=/var/cache/apt,sharing=locked \
+    test "$(dpkg --print-architecture)" = amd64 && \
     echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/robotpkg.asc] http://robotpkg.openrobots.org/packages/debian/pub jammy robotpkg" \
       > /etc/apt/sources.list.d/robotpkg.list && \
     apt-get update && \
@@ -111,9 +116,20 @@ RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
 # aiortc needs a current cryptography release, while Humble's SROS2 CLI uses
 # Ubuntu's patched 3.4 ABI.  Keep both: normal applications resolve /usr/local;
 # the authority runner prepends /usr/lib/python3/dist-packages for ros2 CLI.
-RUN apt-get update && apt-get install -y --reinstall --no-install-recommends \
+RUN --mount=type=cache,id=elesim-dev-apt,target=/var/cache/apt,sharing=locked \
+    apt-get update && apt-get install -y --reinstall --no-install-recommends \
       python3-cffi python3-cryptography && \
     rm -rf /var/lib/apt/lists/*
+
+COPY --from=quadrants_builder /out/ /usr/local/lib/python3.10/dist-packages/quadrants/_lib/core/
+COPY engine/ /tmp/elesim/engine/
+RUN --mount=type=bind,from=quadrants_builder,source=/out,target=/tmp/qd-built \
+    set -eu; \
+    site=$(python3 -c 'from importlib.metadata import distribution; print(distribution("quadrants").locate_file(""))'); \
+    for name in stationary_joints rigid_substeps frozen_import; do \
+      patch --batch --forward --fuzz=0 -d "$site" -p0 < "/tmp/elesim/engine/$name.patch"; \
+    done; \
+    python3 /tmp/elesim/engine/verify_engine.py "$COMPUTE_MODE" /tmp/qd-built
 
 ARG USERNAME=dev
 ARG UID=1000

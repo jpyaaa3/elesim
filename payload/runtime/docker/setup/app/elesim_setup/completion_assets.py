@@ -68,7 +68,8 @@ def _download(name, url, expected, cached, opener, log):
             if isinstance(exc, HTTPError):
                 host = urlsplit(exc.geturl() or url).hostname
                 exc.close()
-            detail = f"{name} ({host}, attempt {attempt}/4): {exc}"
+            reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else str(exc)
+            detail = f"{name} ({host}, attempt {attempt}/4): {reason}"
             if not delay or not _transient(exc):
                 raise RuntimeError(f"Model download failed: {detail}") from exc
             message = f"[models] {detail}. Retrying in {delay}s"
@@ -89,7 +90,23 @@ def supply(destination, *, cache=None, opener=urlopen, log=None):
         cached=cache/(expected+'-'+name)
         if not cached.is_file() or digest(cached)!=expected:
             print(f"[models] downloading verified completion asset: {name}", flush=True)
-            _download(name, url, expected, cached, opener, log)
+            try:
+                _download(name, url, expected, cached, opener, log)
+            except (RuntimeError, ValueError, OSError) as exc:
+                detail = (f"host={socket.gethostname()} role=pilot stage=model-download "
+                          f"{exc} | retries stopped. Check DNS, endpoint, disk and pinned digest, "
+                          "then rerun installation to reuse verified assets.")
+                try:
+                    with tempfile.NamedTemporaryFile(mode="w", dir=cache.parent, prefix="elesim-model-failed-",
+                                                     suffix=".log", delete=False) as transcript:
+                        transcript.write(detail + "\n")
+                    detail += f" log={transcript.name}"
+                except OSError:
+                    detail += " log=unavailable (check model cache permissions)"
+                print(detail, flush=True)
+                if log is not None and log is not print:
+                    log(detail)
+                raise
         with tempfile.NamedTemporaryFile(dir=destination,delete=False) as f:temporary=Path(f.name)
         try:
             shutil.copyfile(cached,temporary)

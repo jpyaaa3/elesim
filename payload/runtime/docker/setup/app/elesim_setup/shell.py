@@ -203,7 +203,7 @@ def render_operator_wrapper(bin_dir: Path, *, scoped: bool, tailscale: bool = Fa
         "  printf '%s\\n' 'Usage:'\n"
         + ("  printf '%s\\n' '  elesim {up|down|logs|info|remove} <system> [options]'\n" if scoped else
            "  printf '%s\\n' '  elesim {up|down|logs|info} [options]'\n")
-        + ("  printf '%s\\n' '  elesim list [--json]'\n" if scoped else "")
+        + ("  printf '%s\\n' '  elesim list [--json]' '  elesim role <system> <pilot|sim|ui> <logs|restart|recover>'\n" if scoped else "")
         + "  printf '%s\\n' '  elesim connections [options]' '  elesim uninstall [options]' '  elesim update' '  elesim tailscale {login|status} [options]'\n"
         '}\n'
         'usage_error() { usage >&2; exit 64; }\n'
@@ -221,6 +221,11 @@ def render_operator_wrapper(bin_dir: Path, *, scoped: bool, tailscale: bool = Fa
         + ('    require_backend elesim-instance\n'
            '    exec "$bin_dir/elesim-instance" --list "$@" ;;\n' if scoped else
            "    printf '%s\\n' 'This installation has no scoped instances.' >&2; exit 64 ;;\n")
+        + ('  role)\n'
+           '    (( $# == 3 )) || usage_error\n'
+           '    [[ $1 =~ ^[a-z][a-z0-9_]{0,62}$ ]] || usage_error\n'
+           '    require_backend elesim-instance\n'
+           '    exec "$bin_dir/elesim-instance" "$1" role "$2" "$3" ;;\n' if scoped else "")
         + '  up|down|logs|info|remove)\n'
         '    [[ $action != info ]] || action=status\n'
         + lifecycle

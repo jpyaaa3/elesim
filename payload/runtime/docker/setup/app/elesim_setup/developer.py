@@ -75,8 +75,18 @@ def write_developer_context(*, source_root: Path, context: Path) -> None:
     """Copy prepacked developer image inputs into an owned build context."""
 
     source = source_root / "payload/runtime/docker/dev"
+    quadrants = source.parent / "sim/quadrants"
+    stage = quadrants / "Dockerfile.stage"
+    patches = tuple(quadrants / name for name in (
+        "build.sh", "newton-args.patch", "whole-kernel-cse.patch", "scene-compile.patch",
+    ))
+    genesis = source.parent / "sim/app/elesim_sim/simulation/genesis"
+    engine_inputs = tuple(genesis / name for name in (
+        "stationary_joints.patch", "rigid_substeps.patch", "frozen_import.patch", "verify_engine.py",
+    ))
     names = ("Dockerfile", "requirements.lock", "entrypoint.sh", "dev-env.sh")
     required = tuple(source / name for name in names) + (
+        stage, *patches, *engine_inputs,
         source_root / "payload/runtime/docker/shared/robotpkg.asc",
         source_root / "payload/runtime/docker/shared/install_go2_pympc.sh",
         source_root / "payload/runtime/docker/shared/generate_go2_pympc.py",
@@ -92,6 +102,14 @@ def write_developer_context(*, source_root: Path, context: Path) -> None:
     context.mkdir(mode=0o700, parents=True)
     for name in names:
         shutil.copy2(source / name, context / name)
+    # The graph tests exercise both the Python bindings and the Sim CUDA extension.
+    (context / "Dockerfile").write_bytes(stage.read_bytes() + b"\n" + (source / "Dockerfile").read_bytes())
+    (context / "quadrants").mkdir()
+    for path in patches:
+        shutil.copy2(path, context / "quadrants" / path.name)
+    (context / "engine").mkdir()
+    for path in engine_inputs:
+        shutil.copy2(path, context / "engine" / path.name)
     shutil.copy2(
         source_root / "payload/runtime/docker/shared/robotpkg.asc",
         context / "robotpkg.asc",

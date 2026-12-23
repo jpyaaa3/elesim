@@ -693,3 +693,63 @@ def test_checked_manual_arm_is_fenced_to_boot_and_lease_before_immediate_send():
     c.send_manual_arm(payload, route)
     assert endpoint.sent[-1][1]['payload'] == payload
     assert sink.commanded == [payload['q']]
+
+
+def test_arm_status_matches_last_send_boot_lease_and_fresh_feedback():
+    value, _, endpoint = connection()
+    value.endpoints = [{"endpoint_id":"robot-a", "role":"robot", "instance_id":"boot-a"}]
+    value._known_robots["robot-a"] = value.endpoints[0]
+    value.active_target, value.lease_id = "robot-a", "private"
+    route = dict(source_id="robot-a", source_boot_id="boot-a", lease_id="private")
+    value._handle_envelope(endpoint, envelope("telemetry", dict(
+        device="arm", q=[0]*4, measurement_monotonic_s=1., q_source="measured",
+        torque_enabled=False, lease_active=True), **route))
+    value._send_motion(endpoint, {"command":"target", "q":[0., 1., 2., 3.]})
+    report = value.arm_command_status()
+    assert report["owner"] == "pilot-a" and report["torque"] is False and "private" not in repr(report)
+    ack = envelope("ack", {"reply_to":report["sent"]["id"], "ok":True}, **route)
+    for wrong in [replace(ack, source_boot_id="old"), replace(ack,lease_id="old"),
+                  replace(ack,payload={"reply_to":"other","ok":True})]:
+        value._handle_envelope(endpoint, wrong)
+        assert value.arm_command_status()["sent"]["robot"] == "unconfirmed"
+    value._handle_envelope(endpoint, ack)
+    assert value.arm_command_status()["sent"]["robot"] == "accepted"
+    value.telemetry_received_at -= 1
+    assert "measured" not in value.arm_command_status()
+    value.lease_id = "new"
+    assert value.arm_command_status() == {"fresh":False, "target":"robot-a", "discovered":True,
+                                          "lease_reply": False}
+    value.endpoints = []
+    assert value.arm_command_status() == {"fresh":False, "target":"robot-a", "discovered":False}
+
+
+@pytest.mark.parametrize("wrong", [{"source_boot_id": "old"}, {"lease_id": "old"}])
+def test_robot_stale_frame_cannot_overwrite_current_pose_or_velocity(wrong):
+    value, sink, endpoint = connection()
+    value.endpoints = [dict(endpoint_id="robot-a", role="robot", instance_id="boot-a")]
+    value._known_robots["robot-a"] = value.endpoints[0]
+    value.active_target, value.lease_id = "robot-a", "private"
+    route = dict(source_id="robot-a", source_boot_id="boot-a", lease_id="private")
+    data = dict(device="arm", q=[0]*4, measurement_monotonic_s=1., q_source="measured")
+    value._handle_envelope(endpoint, envelope("telemetry", data, **route))
+    for stamp in (1., 1.1):
+        bad = dict(data, measurement_monotonic_s=stamp, q=[1]*4)
+        value._handle_envelope(endpoint, envelope("telemetry", bad, **{**route, **wrong}))
+    assert sink.telemetry == [data]
+    assert value.trajectory_telemetry == data
+    assert value.measured_arm_velocity is None
+    assert value.measured_arm_matches_route(value.motion_route())
+
+
+def test_new_robot_boot_never_inherits_previous_arm_velocity():
+    value, _, endpoint = connection()
+    value.active_target, value.lease_id = "robot-a", "private"
+    for boot, stamp, q in [("old", 10., [0]*4), ("new", 1., [1]*4)]:
+        value.endpoints = [dict(endpoint_id="robot-a", role="robot", instance_id=boot)]
+        value._known_robots["robot-a"] = value.endpoints[0]
+        data = dict(device="arm", q=q, measurement_monotonic_s=stamp, q_source="measured")
+        value._handle_envelope(endpoint, envelope("telemetry", data, source_id="robot-a",
+                                                 source_boot_id=boot, lease_id="private"))
+        assert value.measured_arm_matches_route(value.motion_route())
+        assert value.arm_command_status()["measured"] == q
+        assert value.measured_arm_velocity is None

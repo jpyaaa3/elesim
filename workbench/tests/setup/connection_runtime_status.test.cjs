@@ -191,6 +191,7 @@ function bootControlsHarness() {
     controls[id] = {checked: false, disabled: true, dataset: {status: 'completed'}};
   }
   const context = vm.createContext({
+    renderChangeScope() {},
     workflowSaved: true, workflowApplied: true, workflowStarted: false, pageReady: true,
     jobSubmissionPending: false, runtimeOptionsLocked: false, runtimeReady: false,
     runtimeRevision: 0, runtimePollInFlight: false, gpuInheritAvailable: true,
@@ -228,6 +229,47 @@ function readyBootHosts() {
       gpu_devices: [{index: '2', uuid: 'GPU-sim'}]},
   ];
 }
+
+test('Pilot and Sim restore scoped GPU selections without overwriting operator edits', () => {
+  const {context, controls} = bootControlsHarness();
+  loadFunction(context, 'runtimeLaunchOptions');
+  const hosts = readyBootHosts();
+  context.gpuPolicies.pilot = {mode: 'inherit'};
+  controls['pilot-gpu-inherit'].checked = true;
+  hosts[0].gpu_policy.pilot = {mode: 'inherit', selected_mode: 'cpu', selection_scope: 'alpha'};
+  hosts[1].gpu_policy.sim = {mode: 'inherit', selected_mode: 'specific', selected_device: '2', selection_scope: 'alpha'};
+  context.applyRuntimeGpuPolicies(hosts);
+  assert.equal(context.runtimeLaunchOptions().pilot_gpu_inherit, false);
+  assert.equal(context.runtimeLaunchOptions().sim_gpu_device, '2');
+  controls['pilot-gpu-inherit'].checked = true;
+  controls['pilot-gpu-device'].value = '0';
+  controls['sim-gpu-inherit'].checked = false;
+  context.applyRuntimeGpuPolicies(hosts);
+  assert.equal(context.runtimeLaunchOptions().pilot_gpu_device, '0');
+  assert.equal(context.runtimeLaunchOptions().sim_gpu_inherit, false);
+  assert.equal(context.runtimeLaunchOptions().sim_gpu_device, '');
+  hosts[1].gpu_policy.sim.selection_scope = 'beta';
+  hosts[1].gpu_policy.sim.selected_device = 'GPU-new';
+  context.applyRuntimeGpuPolicies(hosts);
+  assert.equal(context.runtimeLaunchOptions().sim_gpu_device, 'GPU-new');
+  assert.equal(context.runtimeLaunchOptions().pilot_gpu_device, '0');
+});
+
+test('Viewer follows the registered Sim even with a fixed GPU and preserves a draft', () => {
+  const {context, controls} = bootControlsHarness();
+  const hosts = readyBootHosts();
+  hosts[1].gpu_policy.sim = {mode: 'specific', device: '2', selection_scope: 'alpha', viewer: true};
+  context.applyRuntimeGpuPolicies(hosts);
+  assert.equal(controls['use-viewer'].checked, true);
+  controls['use-viewer'].checked = false;
+  context.applyRuntimeGpuPolicies(pendingBootHosts(hosts));
+  context.applyRuntimeGpuPolicies(hosts);
+  assert.equal(controls['use-viewer'].checked, false);
+  hosts[1].gpu_policy.sim.selection_scope = 'beta';
+  context.applyRuntimeGpuPolicies(hosts);
+  assert.equal(controls['use-viewer'].checked, true);
+  assert.equal(controls['sim-gpu-device'].disabled, true);
+});
 
 function pendingBootHosts(hosts) {
   return hosts.map(({host_id, roles}) => ({host_id, roles, state: 'checking',
@@ -351,4 +393,58 @@ test('job-log deltas survive rotation, skip idle DOM writes, and reset on a new 
   assert.deepEqual(writes, ['a\nb', 'b\nc', 'b\nc\nfailure', '']);
   assert.deepEqual(paths, ['/api/job', '/api/job?cursor=one.2', '/api/job?cursor=one.2',
     '/api/job?cursor=one.3', '/api/job?cursor=one.3']);
+});
+
+test('GPU lookup error keeps observed roles visible and blocks Start until a successful poll', () => {
+  const {context, controls} = bootControlsHarness();
+  const hosts = readyBootHosts();
+  context.renderRuntimeStatus({available: true, hosts});
+  assert.equal(controls['runtime-start'].disabled, false);
+  context.renderRuntimeStatus({available: true, hosts: [hosts[0], {...hosts[1],
+    roles: ['sim', 'robot'], state: 'degraded', running_roles: ['robot'],
+    gpu_policy_error: 'inventory timeout'}]});
+  assert.equal(controls['runtime-start'].disabled, true);
+  assert.match(controls['runtime-status'].textContent,
+    /server: degraded \[sim, robot\] runtime.runningRoles \[robot\].*inventory timeout.*runtime.inventoryRetry/);
+  context.renderRuntimeStatus({available: true, hosts});
+  assert.equal(controls['runtime-start'].disabled, false);
+  assert.doesNotMatch(controls['runtime-status'].textContent, /inventory timeout/);
+});
+
+test('process status explains limits of management probes', () => {
+  const {context, controls} = bootControlsHarness();
+  context.renderRuntimeStatus({available: true, hosts: readyBootHosts()});
+  assert.match(controls['runtime-status'].textContent, /runtime.scope/);
+});
+
+test('scope describes graph changes, shared release pins and security without exposing SSH fields', () => {
+  const context = vm.createContext({t: key => key});
+  for (const name of ['scopeSnapshot', 'scopeMessages']) loadFunction(context, name);
+  const form = {
+    system_id: 'demo', security_profile: 'sros2', dds_graph: {domain_id: 11},
+    hosts: [{id: 'edge', dds: {address: 'mock', interface: 'test0'},
+      ssh: {host: 'secret-address', identity_file: 'secret-path'},
+      units: [{id: 'runtime', install_mode: 'container', release_key: 'a',
+        assignments: [{role: 'ui', endpoint_id: 'ui-a'}, {role: 'pilot', endpoint_id: 'pilot-a'}]},
+        {id: 'native', install_mode: 'native', assignments: [{role: 'robot', endpoint_id: 'arm'}]}]}],
+  };
+  const before = context.scopeSnapshot(form);
+  const diff = (ssh = false, boot = []) => Array.from(context.scopeMessages(
+    before, context.scopeSnapshot(form), ssh, new Set(boot)));
+  assert.deepEqual(diff(), []);
+  assert.ok(!JSON.stringify([...before.hosts]).includes('secret'));
+  form.hosts[0].ssh.host = 'new-address';
+  assert.deepEqual(diff(true), ['scope.ssh']);
+  form.hosts[0].units[0].release_key = 'b';
+  assert.deepEqual(diff(), ['edge [pilot, ui] — scope.release']);
+  form.hosts[0].units[0].release_key = 'a';
+  form.hosts[0].dds.interface = 'other';
+  assert.deepEqual(diff(), ['scope.graph']);
+  form.hosts[0].dds.interface = 'test0';
+  form.security_profile = 'trusted-network';
+  assert.deepEqual(diff(false, ['sim']), ['scope.security', 'sim — scope.boot']);
+  form.hosts[0].units[1].assignments[0].endpoint_id = 'arm-b';
+  assert.deepEqual(diff(), ['scope.security', 'scope.graph']);
+  form.system_id = 'other';
+  assert.ok(diff().includes('scope.system'));
 });

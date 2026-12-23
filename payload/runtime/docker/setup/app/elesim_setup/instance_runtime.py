@@ -33,7 +33,7 @@ from .container_installer import (
     _resolve_viewer_user,
     _viewer_xhost_function,
 )
-from .instance_compose import aggregate_compose
+from .instance_compose import aggregate_compose, instance_digest
 from .instance_identity import (
     CONTAINER_NAMING_HASH,
     CONTAINER_NAMING_SYSTEM,
@@ -72,11 +72,13 @@ _THREAD_LOCKS: dict[str, threading.Lock] = {}
 _THREAD_LOCKS_GUARD = threading.Lock()
 
 
-def _gpu_start_guard(state, instance: InstanceState) -> str:
+def _gpu_start_guard(state, instance: InstanceState, *, selected_role: str | None = None) -> str:
     compute = instance.compute if instance.compute_is_explicit else state.compute
     roles = []
     for endpoint in instance.endpoints:
         role = endpoint.role
+        if selected_role is not None and role != selected_role:
+            continue
         if role not in {"ui", "pilot", "sim"}:
             continue
         policy = instance.role_compute.get(role, state.ui_compute if role == "ui" else compute)
@@ -808,7 +810,70 @@ class InstanceRuntime:
             + "done <<< \"$running_services\"\n"
         )
 
-    def _write_wrappers(self, target: Path, instance: InstanceState, services: tuple[str, ...]) -> None:
+    def _render_role_wrapper(
+        self, instance: InstanceState, release: ReleaseManifest, backend_guard: str,
+    ) -> str:
+        """Only operate on an existing container from this exact registration."""
+        if release_key(release) != instance.release_key or release.install_uuid != self.install_uuid:
+            raise ValueError("role wrapper requires the registered release")
+        cases = []
+        probes = []
+        for endpoint in instance.endpoints:
+            service = service_key(instance.system_id, endpoint.endpoint_id)
+            container = self._instance_container_name(instance, service)
+            expected = "|".join((
+                "/" + container, release.image_ids[endpoint.role], self.project, str(self.compose),
+                service, self.install_uuid, instance.system_id, endpoint.endpoint_id,
+                endpoint.role, instance_digest(instance),
+            ))
+            probe = _gpu_start_guard(self.state, instance, selected_role=endpoint.role)
+            if probe:
+                probes.append(f"  {endpoint.role})\n{probe}    ;;")
+            cases.append(f"  {endpoint.role}) container={shlex.quote(container)}; "
+                         f"expected={shlex.quote(expected)} ;;")
+        labels = (
+            "com.docker.compose.project", "com.docker.compose.project.config_files",
+            "com.docker.compose.service", "io.elesim.install_uuid", "io.elesim.system_id",
+            "io.elesim.endpoint_id", "io.elesim.role", "io.elesim.instance_digest",
+        )
+        # Inspect identity and state in one response. Use the returned full ID
+        # so a concurrent name replacement cannot redirect the operation.
+        fields = ["{{.Id}}", "{{.State.Status}}", "{{.State.ExitCode}}", "{{.Name}}", "{{.Image}}"]
+        fields.extend('{{index .Config.Labels "' + key + '"}}' for key in labels)
+        return (
+            "usage() { echo 'Usage: elesim-instance <system> role <pilot|sim|ui> <logs|restart|recover>' >&2; exit 64; }\n"
+            "(( $# == 2 )) || usage\n"
+            "case $2 in logs|restart|recover) ;; *) usage ;; esac\n"
+            "case $1 in\n" + "\n".join(cases) + "\n  *) usage ;;\nesac\n"
+            + backend_guard
+            + "metadata=$(docker container inspect --format "
+            + shlex.quote("|".join(fields)) + ' "$container") || exit 3\n'
+            + r'''[[ $metadata != *$'\n'* ]] || exit 73
+IFS='|' read -r id state code actual <<< "$metadata"
+if [[ ! $id =~ ^[0-9a-f]{64}$ || $actual != "$expected" ]]; then
+  echo 'Container owner, image or registration mismatch. Check the pinned instance.' >&2
+  exit 73
+fi
+if [[ $2 == logs ]]; then exec docker container logs --tail 200 "$id"; fi
+if [[ $2 == restart && $state == running ]]; then
+  operation=restart
+elif [[ $2 == recover && $state == exited && $code =~ ^[1-9][0-9]*$ ]]; then
+  operation=start
+else
+  echo "Refused $2 for $1 in state $state (exit $code). Check logs and instance status." >&2
+  exit 3
+fi
+case $1 in
+''' + "\n".join(probes) + '''
+esac
+exec docker container "$operation" "$id"
+'''
+        )
+
+    def _write_wrappers(
+        self, target: Path, instance: InstanceState, services: tuple[str, ...],
+        *, release: ReleaseManifest | None = None,
+    ) -> None:
         bin_dir = target / "bin"
         bin_dir.mkdir(parents=True, exist_ok=True)
         logs_root = self.prefix / "instances" / instance.system_id / "logs"
@@ -941,6 +1006,10 @@ class InstanceRuntime:
         down = self._with_operation_lock(down, operation_lock, maintenance_root)
         write_executable(bin_dir / "up", up)
         write_executable(bin_dir / "down", down)
+        if release is not None and backend_guard:
+            role_script = self._render_role_wrapper(instance, release, backend_guard)
+            write_executable(bin_dir / "role", self._with_operation_lock(
+                role_script, operation_lock, maintenance_root))
         write_executable(bin_dir / "logs", logs)
         write_executable(bin_dir / "status", self._render_status_wrapper(services, instance, guard=guard))
 
@@ -1016,7 +1085,7 @@ class InstanceRuntime:
             services = tuple(sorted(group))
             target = staged_instances / system
             self._write_json(target / "state.json", instance.to_dict())
-            self._write_wrappers(target, instance, services)
+            self._write_wrappers(target, instance, services, release=releases[system])
         compose = aggregate_compose(
             self.install_uuid,
             groups,

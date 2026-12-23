@@ -52,3 +52,53 @@ def test_ack_accepts_ok_and_error_requires_reply_id() -> None:
     assert validate_routed_payload("ack", {"ok": True, "reason": "ok"})["ok"] is True
     with pytest.raises(ProtocolError, match="error reply_to"):
         validate_routed_payload("error", {"reply_to": "", "reason": "bad"})
+
+
+def test_manual_clearance_is_optional_operator_snapshot_diagnostics():
+    assert 'manual_clearance' in DDS_CONTRACTS['operator_intent'].notes
+    assert 'arm_command' in DDS_CONTRACTS['operator_intent'].notes
+    for status in ({}, {'arm_command': {'fresh': False}}, {'manual_clearance': {'state': 'MARGIN', 'elapsed_ms': 1.0}},
+                   {'planner_startup': {'stage': 'joint_warmup', 'elapsed_s': 2.0}}):
+        result = {'arm_trajectory': status}
+        assert validate_routed_payload('operator_result', {
+            'request_id': 'manual', 'ok': True, 'result': result,
+        })['result'] == result
+
+
+def test_motor_limits_are_optional_and_complete():
+    valid = dict.fromkeys("1234", 2500)
+    validate_routed_payload("telemetry", {"motor_current_limits_ma": valid})
+    for bad in ({}, {**valid,"5":1000}, {**valid,"2":0}, {**valid,"1":True}):
+        with pytest.raises(ProtocolError):
+            validate_routed_payload("telemetry", {"motor_current_limits_ma": bad})
+
+
+def test_trajectory_failure_origin_only_on_failed_snapshot():
+    from elesim_protocol import OperatorViewSnapshot
+    assert 'arm_trajectory.failure_origin' in DDS_CONTRACTS['operator_intent'].notes
+    def parse(origin, phase='failed'):
+        trajectory = dict(phase=phase, failure_origin=origin)
+        view = OperatorViewSnapshot(state={}, service={'arm_trajectory': trajectory})
+        return OperatorViewSnapshot.from_payload(view.to_payload()).service['arm_trajectory']
+    valid = dict(request_id='plan-2', failed_utc='2026-12-22T09:34:26Z')
+    assert parse(valid)['failure_origin'] == valid
+    with pytest.raises(ProtocolError, match='failure_origin'):
+        parse(valid, 'ready')
+    for invalid in (None, {}, dict(valid, extra=True), dict(valid, request_id=True),
+                    dict(valid, request_id='a b'), dict(valid, request_id='a'*129),
+                    dict(valid, failed_utc='2026-02-31T09:34:26Z'), dict(valid, failed_utc=1)):
+        with pytest.raises(ProtocolError, match='failure_origin'):
+            parse(invalid)
+
+
+def test_grant_receipt_is_optional_boolean_not_a_lease_token():
+    from elesim_protocol import OperatorViewSnapshot
+    assert 'arm_command.lease_reply' in DDS_CONTRACTS['operator_intent'].notes
+    def view(command):
+        return OperatorViewSnapshot(state={}, service={
+            'arm_trajectory': {'arm_command': command}}).to_payload()
+    for command in ({}, {'lease_reply': True}, {'lease_reply': False}):
+        assert OperatorViewSnapshot.from_payload(view(command)).to_payload() == view(command)
+    for invalid in ('lease-id', 1, None, {}, []):
+        with pytest.raises(ProtocolError, match='lease_reply'):
+            OperatorViewSnapshot.from_payload(view({'lease_reply': invalid}))

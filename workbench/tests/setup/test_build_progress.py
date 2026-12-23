@@ -138,7 +138,25 @@ def test_shared_log_directory_refused(tmp_path):
     logs.chmod(0o755)
     result = invoke(tmp_path, "print('must not execute')")
     assert result.returncode == 74
+    assert b"log=unavailable" in result.stderr and b"private permissions" in result.stderr
+    assert b"host=" in result.stderr and b"stage=runtime-image-build" in result.stderr
     assert not list(logs.iterdir())
+
+
+def test_missing_build_executable_records_launch_failure_without_arguments(tmp_path):
+    logs = tmp_path / "logs"
+    result = subprocess.run(
+        [sys.executable, build_progress.__file__, "--log-dir", str(logs), "--",
+         str(tmp_path / "missing"), "build", "pilot", "--secret=private-value"],
+        capture_output=True, timeout=10,
+    )
+    assert result.returncode == 74
+    transcript, = logs.iterdir()
+    assert str(transcript).encode() in result.stderr
+    for output in (result.stderr, transcript.read_bytes()):
+        assert b"launch failed" in output and b"PATH" in output
+        assert b"host=" in output and b"role=pilot stage=runtime-image-build" in output
+        assert b"automatic stage retry=off" in output and b"private-value" not in output
 
 
 def test_wsl_windows_credential_helper_is_removed_for_build_child(tmp_path, monkeypatch):
@@ -322,3 +340,45 @@ def test_updated_compose_catches_old_update_build_without_intercepting_other_com
         assert result.returncode == 23
         assert result.stderr.count(b"Runtime image build") == 1
         assert len(list((prefix / "logs/build").glob("*.log"))) == 2
+
+
+def test_compact_failure_tracks_failed_parallel_role_after_tail_scrolls(tmp_path):
+    lines = [
+        "#11 [pilot stage 5/12] RUN check",
+        "#12 [sim stage 4/10] RUN download",
+        "#11 0.5 ModuleNotFoundError: No module named 'triton'",
+        "#12 0.8 Temporary failure in name resolution",
+        '#11 ERROR: process "dependency probe" did not complete successfully',
+        *["more output"] * 30,
+    ]
+    result = invoke(tmp_path, f"import sys; print({chr(10).join(lines)!r}); sys.exit(18)")
+    assert result.returncode == 18
+    footer = result.stderr.decode().splitlines()[-1]
+    assert f"host={build_progress.socket.gethostname()}" in footer
+    assert "role=pilot step=#11 stage=runtime-image-build" in footer
+    assert "Triton import failed" in footer and "DNS failure" not in footer
+    assert "stage retry=off" in footer and "Full log:" in result.stderr.decode()
+    assert len(result.stderr.splitlines()) <= 16
+
+
+@pytest.mark.parametrize("line,hint", [
+    ("Temporary failure in name resolution", "DNS failure"),
+    ("HTTP Error 502", "upstream service"),
+    ("No matching distribution found", "pinned packages"),
+    ("No space left on device", "Disk full"),
+    ("permission denied", "installation owner"),
+    ("unknown failure", "private log"),
+])
+def test_failure_advice_preserves_verbose_transcript(tmp_path, line, hint):
+    result = invoke(tmp_path, f"import sys; sys.stdout.write({line!r}); sys.exit(19)", "verbose")
+    assert result.returncode == 19 and result.stdout.decode() == line
+    assert hint in result.stderr.decode() and b"role=unconfirmed" in result.stderr
+
+
+def test_echoed_jetson_check_does_not_mislabel_network_failure():
+    context = build_progress._FailureContext(["docker", "compose", "build", "pilot"], "build")
+    context.observe("#20 [pilot 1/2] RUN install")
+    context.observe("#20 0.3 HTTP Error 502")
+    context.observe('#20 ERROR: process "echo role=pilot stage=jetson-dependencies" failed')
+    assert "HTTP 502" in context.summary(False)
+    assert "Interrupted" in context.summary(True)

@@ -3267,17 +3267,7 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                 (*_compose_command(unit), "config", "--quiet"), check=False
             ).exit_status == 0
         for unit in host.robot_units:
-            service = _robot_service(unit)
-            sudo_probe = session.run(
-                (
-                    "sudo", "-n", "systemctl", "show", service,
-                    "--property=LoadState", "--value",
-                ),
-                check=False,
-            )
-            systemd = systemd and sudo_probe.exit_status == 0 and (
-                sudo_probe.stdout.strip() == "loaded"
-            )
+            _check_robot_permissions(session, host.host_id, unit)
         return RemoteCapabilities(
             docker=docker,
             systemd=systemd,
@@ -4028,8 +4018,8 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
 
     def _gpu_policies(
         self, session: SshSession, host: ManagedHost
-    ) -> tuple[dict[str, dict[str, str]], list[str]]:
-        """Read the immutable GPU policy recorded by each runtime unit.
+    ) -> tuple[dict[str, dict[str, str | bool]], list[str]]:
+        """Read installation constraints and the instance's saved launch choices.
 
         ``elesim-net show`` is an existing read-only, ownership-checked host
         command.  Keeping the query at this boundary lets the manager inspect
@@ -4037,7 +4027,7 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
         inferring policy from DDS status.
         """
 
-        policies: dict[str, dict[str, str]] = {}
+        policies: dict[str, dict[str, str | bool]] = {}
         errors: list[str] = []
         for unit in host.units:
             roles = tuple(role for role in unit.roles if role in {"pilot", "sim", "ui"})
@@ -4072,34 +4062,54 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
             except (TypeError, ValueError, json.JSONDecodeError) as exc:
                 errors.append(f"{unit.unit_id}: invalid GPU policy: {exc}")
                 continue
-            policy = {"mode": mode, "device": device}
+            # One ownership check and one instance read per installation. Fixed
+            # Pilot/Sim installation policies remain authoritative.
+            editable = [role for role in roles if role == "ui" or mode == "inherit"]
+            state = {}
+            if self._scoped and (editable or "sim" in roles):
+                try:
+                    self._validate_scoped_target(session, unit, local=host.local)
+                    state = self._scoped_instance_state(session, unit)
+                except ScopedInstanceNotRegisteredError:
+                    # Only verified absence permits first-registration defaults.
+                    pass
+                except (RuntimeError, ValueError, OSError) as exc:
+                    raise RuntimeError(
+                        f"{host.host_id}/{unit.unit_id} system={self._topology.system_id} "
+                        f"{'/'.join(editable or ['sim']).upper()} GPU policy lookup failed: {exc}"
+                    ) from exc
+            by_role = state.get("role_compute", {})
+            if not isinstance(by_role, Mapping):
+                raise RuntimeError(f"{host.host_id}/{unit.unit_id}: invalid role_compute")
             for role in roles:
-                policies[role] = dict(policy) if role != "ui" else {"mode": "inherit", "device": ""}
-                if role == "ui":
-                    saved = raw.get("ui_compute") or {}
-                    if self._scoped:
-                        try:
-                            self._validate_scoped_target(session, unit, local=host.local)
-                            state = self._scoped_instance_state(session, unit)
-                            policies_by_role = state.get("role_compute", {})
-                            if not isinstance(policies_by_role, Mapping):
-                                raise ValueError("invalid role_compute")
-                            saved = policies_by_role.get("ui", saved)
-                            if not isinstance(saved, Mapping) or saved.get("gpu_mode", "cpu") not in (
-                                "inherit", "specific", "cpu"
-                            ):
-                                raise ValueError("invalid UI GPU policy")
-                        except ScopedInstanceNotRegisteredError:
-                            # Prepare precedes registration. Only the ownership-checked
-                            # absence of the entire instance permits install defaults.
-                            pass
-                        except (RuntimeError, ValueError, OSError) as exc:
-                            raise RuntimeError(
-                                f"{host.host_id}/{unit.unit_id} system={self._topology.system_id} "
-                                f"UI GPU policy lookup failed: {exc}"
-                            ) from exc
-                    policies[role]["selected_mode"] = saved.get("gpu_mode", "cpu")
-                    policies[role]["selected_device"] = saved.get("gpu_device", "")
+                policies[role] = ({"mode": "inherit", "device": ""} if role == "ui"
+                                  else {"mode": mode, "device": device})
+                if self._scoped and (role in editable or role == "sim"):
+                    policies[role]["selection_scope"] = json.dumps([
+                        self._topology.system_id, host.host_id, unit.unit_id, unit.install_uuid,
+                    ])
+                    if role == "sim":
+                        viewer = state.get("viewer", False)
+                        if type(viewer) is not bool:
+                            raise RuntimeError(f"{host.host_id}/{unit.unit_id}: invalid Sim Viewer policy")
+                        policies[role]["viewer"] = viewer
+                if role not in editable or (role != "ui" and not state):
+                    continue
+                default = (raw.get("ui_compute") or {}) if role == "ui" else state.get("compute", compute)
+                saved = by_role.get(role, default)
+                try:
+                    if not isinstance(saved, Mapping):
+                        raise ValueError("expected a compute policy")
+                    selected = saved.get("gpu_mode", "cpu" if role == "ui" else "inherit")
+                    selector = _normalize_gpu_selector(saved.get("gpu_device", ""), name="gpu_device")
+                    if selected not in ("inherit", "specific", "cpu") or (selected == "specific") != bool(selector):
+                        raise ValueError("invalid GPU mode or device")
+                except ValueError as exc:
+                    raise RuntimeError(
+                        f"{host.host_id}/{unit.unit_id} system={self._topology.system_id} "
+                        f"{role.upper()} GPU policy lookup failed: {exc}"
+                    ) from exc
+                policies[role].update(selected_mode=selected, selected_device=selector)
         return policies, errors
 
     def status_after_runtime_preflight(
@@ -4322,15 +4332,13 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
             value.get("registered", True) for value in unit_status.values()
         )
         if include_gpu_inventory:
-            policies, policy_errors = self._gpu_policies(session, host)
-            # Keep the inventory shape explicit, including CPU-only/empty
-            # results. This lets the manager use one status poll instead of
-            # opening another remote operation just to distinguish "no GPU"
-            # from "not queried".
-            snapshot["gpu_policy"] = policies
-            if policy_errors:
-                snapshot["gpu_policy_error"] = "; ".join(policy_errors)[:512]
-            snapshot["gpu_devices"] = self._gpu_devices(session, host)
+            # A failed compute lookup must not erase already observed unit
+            # states, especially a running native Robot on a mixed host.
+            try:
+                snapshot.update(self.runtime_inventory(session, host))
+            except (RuntimeError, ValueError, OSError) as exc:
+                snapshot.update(gpu_policy={}, gpu_devices=[], inventory_ready=False,
+                                gpu_policy_error=str(exc)[:512] or type(exc).__name__)
         return snapshot
 
     def runtime_inventory(self, session: SshSession, host: ManagedHost) -> Mapping[str, Any]:
@@ -5026,6 +5034,22 @@ def _compose_build_command(target: ManagedHost | DeploymentUnit) -> tuple[str, .
         "-f",
         str(compose),
     )
+
+
+def _check_robot_permissions(session: SshSession, host_id: str, unit: DeploymentUnit) -> None:
+    """Query exact sudo policy without starting or stopping a service."""
+    service = _robot_service(unit)
+    show = session.run(("sudo", "-n", "systemctl", "show", service,
+                        "--property=LoadState", "--value"), check=False)
+    if show.exit_status or show.stdout.strip() != "loaded":
+        raise RuntimeError(f"{host_id}/{unit.unit_id} Robot preflight failed. Check {service} "
+                           "installation and noninteractive systemctl show access")
+    for args in (("start",), ("stop",), ("is-active",), ("is-active", "--quiet")):
+        command = ("systemctl", *args, service)
+        result = session.run(("sudo", "-n", "-l", *command), check=False)
+        if result.exit_status:
+            raise RuntimeError(f"{host_id}/{unit.unit_id} Robot preflight cannot verify "
+                               f"{' '.join(command)}. Check sudo policy for the SSH account")
 
 
 def _robot_service(target: ManagedHost | DeploymentUnit) -> str:

@@ -1,3 +1,4 @@
+import hashlib
 import shutil
 from types import SimpleNamespace as NS
 
@@ -259,6 +260,47 @@ def test_execution_cancels_on_feedback_route_and_deadline_failure(rig, change, r
     assert rig.released == [("robot", "boot", "lease")]
 
 
+@pytest.mark.parametrize("trip,reason", [
+    ("cancel", "Pilot stopping"),
+    ("stall", "control deadline"),
+    ("torque", "Torque"),
+    ("fault", "overcurrent"),
+    ("stale", "fresh measured"),
+])
+@pytest.mark.parametrize("kind", ["curobo", "robot-hug"])
+def test_curobo_rechecks_breakers_after_context_before_send(rig, trip, reason, kind):
+    if kind == "robot-hug":
+        _start_hug_playback(rig)
+    else:
+        rig.r.execute_arm_trajectory("plan")
+        rig.r.tick()
+    assert len(rig.sent) == 1
+    rig.time[0] = rig.r._next_at
+    rig.c.telemetry_received_at = rig.time[0]
+    original = rig.r._context
+
+    def interrupted(host):
+        rig.r._context = original
+        if trip == "cancel":
+            rig.r.request_cancel()
+        elif trip == "stall":
+            rig.time[0] += .26
+        elif trip == "torque":
+            host.torque_enabled = False
+        elif trip == "fault":
+            host.safety_fault = "overcurrent"
+        else:
+            rig.c.telemetry_received_at -= .36
+        return original(host)
+
+    rig.r._context = interrupted
+    rig.r.tick()
+    assert len(rig.sent) == 1
+    assert rig.released == [("robot", "boot", "lease")]
+    assert rig.r._phase == ("cancelled" if trip == "cancel" else "failed")
+    assert reason in rig.r._reason
+
+
 def test_short_scheduler_delay_rebases_clock_without_skipping_waypoints(rig):
     rig.r.execute_arm_trajectory("plan")
     rig.time[0] += 0.15
@@ -440,7 +482,7 @@ def test_spawned_curobo_worker_reports_errors_and_accepts_shutdown(tmp_path):
     child.close()
     try:
         parent.send({
-            "type": "plan", "digest": ["fixture"],
+            "type": "plan", "digest": [hashlib.sha256(world.read_bytes()).hexdigest()],
             "expected_bounds": [[-0.2, 0.0], [-1.5, 1.5], [-0.6, 0.6], [-0.6, 0.6]],
             "start": [-0.1, 0.0, 0.0, 0.0],
             "target": [0.0, 0.0, 0.0], "base": np.eye(4).tolist(),
@@ -501,14 +543,15 @@ def test_cuda_worker_returns_object_center_goal_and_rejects_partial_approach(
             return {"position": [q[0], 0., 0.]}
 
     monkeypatch.setattr("elesim_pilot.robot.arm.curobo.CuRoboPlanner", Planner)
-    requests = iter([dict(type="plan", digest=["test"], expected_bounds=bounds,
+    digest = (hashlib.sha256(b"{}").hexdigest(),)
+    requests = iter([dict(type="plan", digest=digest, expected_bounds=bounds,
                           start=[0.]*4, target=target.tolist(), target_dir=[1., 0., 0.], base=base.tolist()),
                      dict(type="stop")])
     sent = []
     world = tmp_path / "world.yml"
     world.write_text("{}")
     _curobo_worker_process(NS(recv=lambda: next(requests), send=sent.append), str(tmp_path), str(world),
-                           ("test",) if prestarted else None)
+                           digest if prestarted else None)
     assert len(loads) == 1 and len(warmups) == int(prestarted)
     assert sum(m.get("stage") == "Loading CUDA and collision model" for m in sent) == int(not prestarted)
     result = sent[-1]
@@ -522,9 +565,12 @@ def test_cuda_worker_returns_object_center_goal_and_rejects_partial_approach(
 
 
 def test_cancel_releases_original_route(rig):
+    rig.r._started_at, rig.r._finished_at = 7., 9.
     rig.r.execute_arm_trajectory("plan")
     rig.r.tick()
-    rig.r.cancel_arm_trajectory()
+    rig.time[0] += .025
+    assert rig.r.status()["execution_elapsed_s"] == pytest.approx(.025)
+    assert rig.r.cancel_arm_trajectory()["elapsed_s"] == 2.
     rig.time[0] += .05
     rig.r.tick()
     assert len(rig.sent) == 1
@@ -764,10 +810,17 @@ def test_only_successful_path_is_stored_and_revalidated(rig):
     with pytest.raises(RuntimeError, match="mapping differs"):
         runner.load_arm_trajectory(item["id"])
     assert not runner.active and not runner._plan_id
+    report = runner.status()
+    assert report["phase"] == "failed" and report["stage"] == "saved path preflight failed"
+    assert "mapping differs" in report["reason"]
+    rig.time[0] += 1.
+    assert runner.status()["elapsed_s"] == report["elapsed_s"]
     path = runner.store.directory/(item["id"]+".json")
     path.write_text(path.read_text().replace("demo", "tampered"))
     with pytest.raises(ValueError, match="checksum"):
-        runner.store.load(item["id"])
+        runner.load_arm_trajectory(item["id"])
+    assert "checksum" in runner.status()["reason"]
+    assert not runner.status()["plan_id"]
 
 
 def test_residual_observer_is_read_only_and_boot_scoped(rig):
@@ -1470,3 +1523,160 @@ def test_hug_entry_rejection_never_issues_execute_id(rig):
     rig.r.tick()
     assert rig.r._phase == "failed" and rig.r._reason == "entry blocked"
     assert not rig.r._plan_id and not rig.sent
+
+
+@pytest.mark.parametrize('failure', [False, True])
+def test_startup_telemetry_is_independent_from_plan_channel(rig, monkeypatch, failure):
+    import multiprocessing
+    import time
+    from elesim_pilot.arm_trajectory import _curobo_worker_process
+
+    class Planner:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def warmup(self, *, progress):
+            progress('joint_warmup')
+            progress('position_ik_warmup')
+            if failure:
+                raise RuntimeError('position IK failed')
+
+    monkeypatch.setattr('elesim_pilot.robot.arm.curobo.CuRoboPlanner', Planner)
+    monkeypatch.setattr('elesim_pilot.curobo_warmup.restore', lambda *_: 'reused')
+    channel, sender = multiprocessing.Pipe(duplex=False)
+    r = rig.r
+    r._startup_channel = channel
+    r._startup = dict(stage='starting', start=time.monotonic(), phases_s={}, cache=None, reason='')
+    r._startup_process = NS(is_alive=lambda: True)
+    sent = []
+    _curobo_worker_process(NS(recv=lambda: {'type': 'stop'}, send=sent.append),
+                           str(rig.tmp), str(r.world_path), r._digest(), startup_channel=sender)
+    assert not sent
+    report = r.status()['planner_startup']
+    assert report['stage'] == ('failed' if failure else 'ready')
+    assert report['cache'] == 'reused'
+    assert list(report['phases_s']) == ['cache', 'loading', 'joint_warmup', 'position_ik_warmup', report['stage']]
+    assert report['elapsed_s'] == report['phases_s'][report['stage']]
+    assert r.status()['planner_startup'] == report
+    if failure:
+        assert report['reason'] == 'position IK failed'
+    r._startup_process = NS(is_alive=lambda: False)
+    exited = r.status()['planner_startup']
+    assert exited['stage'] == ('failed' if failure else 'stopped')
+    assert exited['reason'] == ('position IK failed' if failure else 'cuRobo worker exited')
+    assert r.status()['planner_startup'] == exited
+    r._close_curobo_process_locked()
+    assert channel.closed and r.status()['planner_startup'] is None
+
+
+def test_disabled_cuda_has_visible_startup_reason(rig, monkeypatch):
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "-1")
+    rig.r.start_resident_planner()
+    report = rig.r.status()["planner_startup"]
+    assert report["stage"] == "failed" and "CUDA disabled" in report["reason"]
+    assert not rig.sent
+
+
+def test_failure_reports_stage_and_does_not_send_a_goal(rig):
+    r = rig.r
+    r._phase = 'planning'
+    r._stage = 'Checking Robot Hug with cuRobo'
+    r._result = (r._generation, 'collision at sample 11')
+    r.tick()
+    report = r.status()
+    assert report['phase'] == 'failed' and report['reason'] == 'collision at sample 11'
+    assert report['stage'] == 'Planning failed during Checking Robot Hug with cuRobo'
+    assert not rig.sent
+
+
+def test_late_execution_failure_keeps_accepted_request_across_rejection(rig, capsys):
+    from elesim_pilot.operator import OperatorDispatcher, current_request_id
+    dispatcher = OperatorDispatcher(rig.s, rig.r)
+    execute = dict(operation="service_call", name="execute_arm_trajectory", args=["plan"])
+    assert dispatcher.handle(dict(execute, request_id="execute-one"))["ok"]
+    assert not dispatcher.handle(dict(execute, request_id="rejected-two"))["ok"]
+    assert not current_request_id.get()
+    rig.h.safety_fault = "overcurrent"
+    rig.r.tick()
+    report = rig.r.status()
+    origin = report["failure_origin"]
+    assert origin["request_id"] == "execute-one"
+    assert origin == rig.r.status()["failure_origin"]
+    assert f"{origin['failed_utc']} request='execute-one' Execution failed" in capsys.readouterr().out
+    assert rig.released and not rig.sent
+    assert "failure_origin" not in rig.r.cancel_arm_trajectory()
+
+
+def test_late_planner_failure_keeps_plan_request(rig, monkeypatch):
+    from elesim_pilot.operator import OperatorDispatcher
+    def start(saved):
+        rig.r._phase = "planning"
+        return {"phase": "planning"}
+    monkeypatch.setattr(rig.r, "_plan_arm_to_target", start)
+    reply = OperatorDispatcher(rig.s, rig.r).handle(dict(
+        operation="service_call", name="plan_arm_to_target", request_id="plan-one"))
+    assert reply["ok"]
+    rig.r._result = rig.r._generation, "collision at sample 11"
+    rig.r.tick()
+    assert rig.r.status()["failure_origin"]["request_id"] == "plan-one"
+    assert not rig.sent
+
+
+def test_execution_fault_keeps_interrupted_stage(rig):
+    rig.r.execute_arm_trajectory('plan')
+    rig.h.safety_fault = 'overcurrent'
+    rig.r.tick()
+    report = rig.r.status()
+    assert report['phase'] == 'failed' and 'overcurrent' in report['reason']
+    assert 'failure_origin' not in report
+    assert 'Streaming timed path' in report['stage'] and 'waypoint 0' in report['stage']
+    assert rig.released and not rig.sent
+
+
+def test_resident_home_rejects_world_change_while_request_pending(rig):
+    r = rig.r
+    r._phase = 'idle'
+    r._cuda_process = NS(is_alive=lambda: True)
+    sent = []
+    points = r._plan[0]
+    polls = iter([False, True])
+    r._cuda_connection = NS(send=sent.append, poll=lambda: next(polls),
+                            recv=lambda: dict(type='home', positions=points))
+    gen = r.resident_home_path(points[0], points[-1])
+    assert next(gen) is None
+    assert sent[0]['digest'] == r._digest()
+    r.world_path.write_text('cuboid: {}')
+    with pytest.raises(RuntimeError, match='world changed during planning'):
+        next(gen)
+    assert not rig.sent
+
+
+def test_worker_never_caches_changed_world_under_previous_digest(rig, monkeypatch):
+    from elesim_pilot.arm_trajectory import _curobo_worker_process
+
+    worlds, replies = [], []
+    class Planner:
+        def __init__(self, model, *, world, body_from_plate):
+            worlds.append(world)
+
+        def plan_joint(self, start, goal):
+            return NS(positions=[start, goal])
+
+    monkeypatch.setattr('elesim_pilot.robot.arm.curobo.CuRoboPlanner', Planner)
+    monkeypatch.setattr('elesim_pilot.curobo_warmup.restore', lambda *_: None)
+    r = rig.r
+    def sequence():
+        old = dict(type='home', start=[0.]*4, goal=[.1]*4, digest=r._digest())
+        r.world_path.write_text('cuboid: {}')
+        yield old
+        yield dict(old, digest=r._digest())
+        r.world_path.write_text('{}')
+        yield old
+        yield dict(type='stop')
+    requests = sequence()
+    _curobo_worker_process(NS(recv=lambda: next(requests), send=replies.append),
+                           str(rig.tmp), str(r.world_path))
+    results = [item for item in replies if item['type'] != 'stage']
+    assert 'world changed' in results[0]['error']
+    assert [item['type'] for item in results[1:]] == ['home', 'home']
+    assert worlds == [{'cuboid': {}}, {}]

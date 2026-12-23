@@ -750,3 +750,10 @@ def test_bad_go2_pose_is_diagnostic_only_until_recovery():
     bridge._pose_received_at -= 1.
     assert value.state()["go2_pose_source"] == "last_valid"
     assert "go2" not in value.state()
+
+
+def test_state_reports_configured_current_limits():
+    from dataclasses import replace
+    value, _ = runtime()
+    value.hardware_config = replace(value.hardware_config, roll_current_limit_ma=4400)
+    assert value.state()["motor_current_limits_ma"] == {"1":2500,"2":4400,"3":2500,"4":2500}

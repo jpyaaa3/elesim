@@ -1,4 +1,5 @@
 """Mounted cuRobo integration, with CPU geometry checks independent of CUDA."""
+import hashlib
 from pathlib import Path
 import shutil
 from types import SimpleNamespace as NS
@@ -130,9 +131,9 @@ def test_worker_updates_mounted_world_on_replay_and_home(monkeypatch, tmp_path):
     monkeypatch.setattr('elesim_pilot.curobo_warmup.restore', lambda *_: None)
     world = tmp_path/'world.yaml'
     world.write_text('{}')
-    requests = iter([dict(type='plan', digest=['a'], base=BASE, saved={}, start=EXTEND,
+    requests = iter([dict(type='plan', digest=[hashlib.sha256(world.read_bytes()).hexdigest()], base=BASE, saved={}, start=EXTEND,
                           expected_bounds=Planner.bounds, target=[0., 0., 0.]),
-                     dict(type='home', digest=['a'], base=MOUNT, start=EXTEND, goal=EXTEND),
+                     dict(type='home', digest=[hashlib.sha256(world.read_bytes()).hexdigest()], base=MOUNT, start=EXTEND, goal=EXTEND),
                      dict(type='stop')])
     sent = []
     _curobo_worker_process(NS(recv=lambda: next(requests), send=sent.append),
@@ -140,6 +141,52 @@ def test_worker_updates_mounted_world_on_replay_and_home(monkeypatch, tmp_path):
     assert [s['type'] for s in sent] == ['stage', 'stage', 'result', 'home']
     assert sent[2]['ok']
     assert seen == pytest.approx([.407, .087])
+
+
+def test_cuda_go2_surface_clearance_in_tilted_frames():
+    torch = pytest.importorskip('torch')
+    if not torch.cuda.is_available():
+        pytest.skip('CUDA is required for the mounted planner')
+    pytest.importorskip('curobo')
+    from curobo.geom.sdf.world import CollisionQueryBuffer, WorldCollisionConfig
+    from curobo.geom.sdf.world_mesh import WorldMeshCollision
+    from curobo.geom.types import WorldConfig
+    from curobo.types.base import TensorDeviceType
+
+    tensor = TensorDeviceType()
+    radius = .010
+    gaps = np.array([-.005, .005, .014, .016])
+
+    def compare(scene, frame, surface):
+        checker = WorldMeshCollision(WorldCollisionConfig(
+            tensor, WorldConfig.from_dict(scene), cache={'obb': 3}))
+        centers = surface + (gaps + radius)[:, None] * [0., 0., 1.]
+        plate = (centers - frame[:3, 3]) @ frame[:3, :3]
+        rows = np.column_stack((plate, np.full(len(gaps), radius)))
+
+        def query(padding, esdf=False):
+            spheres = tensor.to_device(rows).reshape(1, 1, -1, 4)
+            spheres[..., 3] += padding
+            buffer = CollisionQueryBuffer.initialize_from_shape(spheres.shape, tensor, checker.collision_types)
+            result = checker.get_sphere_distance(spheres, buffer, tensor.to_device([1.]),
+                                                 tensor.to_device([0.]), compute_esdf=esdf)
+            return result.flatten().cpu().numpy()
+
+        # cuRobo v0.7.8 ESDF gives signed center distance, positive inside.
+        np.testing.assert_allclose(-query(0., esdf=True) - radius, gaps, atol=1e-6, rtol=0.)
+        for margin in (0., .015):
+            np.testing.assert_array_equal(query(margin) > 0, gaps < margin)
+
+    for height, roll, pitch, shift in ((.32, 0., 0., 0.), (.22, .20, -.15, .02), (.39, -.18, .22, -.02)):
+        body = MOUNT.copy()
+        body[:3, :3] = Rotation.from_euler('xyz', [shift, -2*shift, shift]).as_matrix()
+        body[:3, 3] += [shift, -shift, shift]
+        base = np.eye(4)
+        base[:3, :3] = Rotation.from_euler('xyz', [roll, pitch, .4]).as_matrix()
+        base[:3, 3] = [1.2, -.6, height]
+        world = base @ body
+        compare(floor_world({}, world), world, np.array([*world[:2, 3], 0.]))
+        compare(body_world(body), body, np.array([0., 0., BODY_MAX[0, 2]]))
 
 
 def test_cuda_mounted_world_detects_body_and_refreshes_floor():
@@ -337,7 +384,7 @@ def test_hug_worker_checks_original_samples_without_planning(monkeypatch, tmp_pa
     world = tmp_path/'world.yaml'
     world.write_text('{}')
     measured = np.array(EXTEND) + [0., .04, 0., 0.]
-    request = dict(type='validate_hug', digest=['model'], base=BASE, start=measured, max_step=STEP,
+    request = dict(type='validate_hug', digest=[hashlib.sha256(world.read_bytes()).hexdigest()], base=BASE, start=measured, max_step=STEP,
                    expected_bounds=Planner.bounds, positions=path)
     requests = iter([request, request, dict(type='stop')])
     sent = []
@@ -403,3 +450,21 @@ def test_hug_collision_only_on_entry_rejects_unchanged_timed_path():
     with pytest.raises(CuRoboError, match="entry midpoint collision"):
         planner.validate_hug_path(path, start=start, max_step=STEP)
     np.testing.assert_array_equal(path, original)
+
+
+def test_cached_ik_reloads_same_path_when_world_changes(monkeypatch, tmp_path):
+    from elesim_pilot.robot.arm.iklib import solver
+
+    world = tmp_path/'world.yaml'
+    world.write_text('{}')
+    monkeypatch.setattr('elesim_pilot.robot.arm.curobo.CuRoboPlanner',
+                        lambda model, **kw: NS(**kw))
+    mount = tuple(MOUNT.flat)
+    original = solver._load_curobo(str(tmp_path), world, mount)
+    assert solver._load_curobo(str(tmp_path), world, mount) is original
+    world.write_text('cuboid: {desk: {dims: [1,1,1], pose: [0,0,0,1,0,0,0]}}')
+    current = solver._load_curobo(str(tmp_path), world, mount)
+    assert current is not original and 'desk' in current.world['cuboid']
+    world.unlink()
+    with pytest.raises(FileNotFoundError):
+        solver._load_curobo(str(tmp_path), world, mount)

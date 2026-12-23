@@ -314,6 +314,21 @@ def assert_wheel_boundary(wheel: Path, expected_package: str) -> None:
         )
 
 
+def assert_pilot_wheel_runtime(wheel: Path) -> None:
+    """Check the installed module inputs and the native builder's wheel source."""
+    required = {
+        "elesim_pilot/curobo_warmup.py",
+        "elesim_pilot/robot/arm/go2_world.py",
+        "elesim_pilot/robot/arm/manual_collision.py",
+        "elesim_pilot/robot/arm/manual_sweep.cpp",
+        "elesim_pilot/robot/arm/mounted_manual.py",
+        "elesim_pilot/robot/arm/predicted_manual.py",
+    }
+    missing = required - {item.filename for item in _wheel_members(wheel) if item.file_size}
+    if missing:
+        raise ReleaseVerificationError("Pilot wheel missing or empty runtime files: " + ", ".join(sorted(missing)))
+
+
 def assert_robot_wheel_runtime(wheel: Path) -> None:
     """Require the local Unitree bridge implementation and both executables."""
     try:
@@ -462,6 +477,8 @@ def _release_wheels(release: Path, role: str) -> tuple[Path, Path]:
     _require_path(app_wheel)
     assert_wheel_boundary(protocol_wheel, "elesim_protocol")
     assert_wheel_boundary(app_wheel, ROLE_SPECS[role].package)
+    if role == "pilot":
+        assert_pilot_wheel_runtime(app_wheel)
     if role == "robot":
         assert_robot_wheel_runtime(app_wheel)
     return protocol_wheel, app_wheel
@@ -692,7 +709,15 @@ if role == "pilot":
     from elesim_pilot.vision.perception.detector import load_detector_config
     from elesim_pilot.vision.perception.yolo_detector import resolve_model_path
     from elesim_pilot.robot.arm.iklib.solver import load_solver_context
+    from elesim_pilot.robot.arm.go2_world import apply_mounted_geometry
+    import json
+    import yaml
+    require_installed("elesim_pilot.robot.arm.predicted_manual")
     app_config = load_app_config(str(config))
+    model = (config.parent / app_config.ik_config.curobo_model).resolve()
+    kin = yaml.safe_load((model / "robot.yml").read_text())["robot_cfg"]["kinematics"]
+    metadata = json.loads((model / "metadata.json").read_text())
+    apply_mounted_geometry(kin, metadata["mounted_collision"])
     Pipeline.from_config(release / "config/reconstruction.example.yaml")
     Pipeline.from_config(release / "config/scan.example.yaml")
     load_runtime_role_config(str(release / "config/runtime.yaml"))
@@ -765,9 +790,11 @@ def _python_dependency_paths(
         (
             python,
             "-c",
-            "import json,sysconfig; "
-            "print(json.dumps([sysconfig.get_path('purelib'), "
-            "sysconfig.get_path('platlib')]))",
+            # Debian places OS packages outside the default purelib. Include
+            # active system sites only, never user sites or arbitrary .pth entries.
+            "import json,site,sys,sysconfig; "
+            "print(json.dumps([sysconfig.get_path('purelib'), sysconfig.get_path('platlib'), "
+            "*(p for p in site.getsitepackages() if p in sys.path)]))",
         ),
         cwd=cwd,
         env=dict(env),
@@ -900,4 +927,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # The verifier needs the trusted asset pins. The isolated wheel probe
+    # receives only its temporary install and the interpreter dependency paths.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
     raise SystemExit(main())

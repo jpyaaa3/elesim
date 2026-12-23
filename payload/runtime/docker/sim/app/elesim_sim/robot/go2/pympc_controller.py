@@ -725,229 +725,8 @@ def payload_aware_com_height(
     return nominal + float(current_com_z) - float(base_height)
 
 
-class PyMpcGenesisController:
-    def __init__(
-        self,
-        entity,
-        *,
-        dt: float,
-        config,
-        arm_entity=None,
-        arm_link_names: set[str] | None = None,
-        metrics=None,
-        command_source: str = "teleop",
-        go2_urdf_path: str | Path | None = None,
-        timing_sink=None,
-        solver_factory=None,
-    ) -> None:
-        try:
-            import pinocchio as pin
-        except ImportError as exc:
-            raise RuntimeError("Pinocchio is required by the PyMPC GO2 backend") from exc
-        if go2_urdf_path is None:
-            from elesim_sim.model_bundle import resolve_model_bundle
-
-            go2_urdf_path = resolve_model_bundle() / "assets/go2/go2.urdf"
-        urdf = Path(go2_urdf_path).expanduser().resolve()
-        if not urdf.is_file():
-            raise FileNotFoundError(f"GO2 PyMPC URDF not found: {urdf}")
-        self._pin = pin
-        self._model = pin.buildModelFromUrdf(str(urdf), pin.JointModelFreeFlyer())
-        if self._model.nq != 19 or self._model.nv != 18:
-            raise RuntimeError("GO2 PyMPC expects a floating base and twelve leg DOFs")
-        if tuple(self._model.names[2:]) != GO2_LEG_JOINTS:
-            raise RuntimeError("GO2 PyMPC Pinocchio joint order differs from Genesis")
-        self._frames = tuple(self._model.getFrameId(f"{leg.value}_foot") for leg in _LEGS)
-        if any(frame >= self._model.nframes for frame in self._frames):
-            raise RuntimeError("GO2 PyMPC URDF is missing a foot frame")
-        synchronize_model_inertias(self._model, entity)
-        self._data = self._model.createData()
-        self._foot_lower = self._model.lowerPositionLimit[7:19].reshape(4, 3).copy() + .04
-        self._foot_upper = self._model.upperPositionLimit[7:19].reshape(4, 3).copy() - .04
-        self._swing_velocity_limits = np.asarray(self._model.velocityLimit[6:18], dtype=float).copy()
-        if (not np.all(np.isfinite(self._swing_velocity_limits))
-                or np.any(self._swing_velocity_limits <= 0.)):
-            raise RuntimeError("GO2 swing joint velocity limits must be finite and positive")
-        self._nominal_foot_offsets_body = np.asarray(
-            [NOMINAL_FOOT_OFFSET_BODY[leg] for leg in _LEGS], dtype=float
-        )
-        # Slight hip abduction: widen each side by 1 cm without increasing
-        # forward stride or rotating the foot frame. Keep front/rear symmetry.
-        self._nominal_foot_offsets_body[:, 1] += (
-            np.sign(self._nominal_foot_offsets_body[:, 1]) * 0.01
-        )
-        self._entity = entity
-        self._kin = Go2KinematicsModel.from_entity(entity)
-        self._leg_dof_idxs = list(self._kin.all_leg_dof_idx)
-        self._bridge = GenesisPinBridge(entity, self._leg_dof_idxs)
-        self._state_reader = EntityControlStateReader.for_entity(entity)
-        self._payload = (
-            ArmPayloadCompensator(
-                arm_entity,
-                mass_override_kg=float(config.payload_mass_kg),
-                link_names=arm_link_names,
-            )
-            if arm_entity is not None and bool(config.payload_enable)
-            else None
-        )
-        self._dt = float(dt)
-        self._config = config
-        self._pose_transition = JointPoseTransition(float(config.pose_transition_s))
-        self._pose_transition.reset(self._kin.stand_q)
-        self._standing_q=self._kin.stand_q.copy()
-        self._stance_hold_enabled = False
-        self._stance_hold = None
-        self._stance_hold_sample = None
-        self._pose_stage = "stand"
-        self._metrics = metrics
-        self._contact_diagnostics = (
-            GenesisContactDiagnostics(entity, cadence_steps=max(1, round(0.1 / self._dt)))
-            if metrics is not None else None
-        )
-        self._command_source = str(command_source)
-        self._timing_sink = timing_sink
-        self._rate_info = ControlRateInfo.from_sim_dt(self._dt, float(config.ctrl_hz))
-        self._solver = PyMpcForceSolver(
-            horizon=12,
-            dt=0.02,
-            friction=float(config.optimization_friction),
-            max_normal_force_n=float(config.fz_max_n),
-            solver_factory=solver_factory,
-            backend=config.solver_backend,
-            gpu_samples=config.gpu_samples,
-            gpu_iterations=config.gpu_iterations,
-            gpu_seed=config.gpu_seed,
-        )
-        self._solve_stride = solver_update_stride(
-            self._dt, self._solver.dt, backend=self._solver.backend,
-        )
-        self._lookahead = (self._solver.backend == "jax_mppi" and self._solve_stride > 1
-                           and os.environ.get("ELESIM_MPPI_LOOKAHEAD") == "1")
-        self._prediction = None
-        self.lookahead_counts = dict(submitted=0, applied=0, discarded=0, synchronous=0)
-        self._tau_lim = self._read_torque_limits()
-        self._cmd = Go2Command()
-        self._command_shaper = Go2CommandShaper(
-            linear_accel_mps2=float(config.command_accel_mps2),
-            yaw_accel_radps2=float(config.command_yaw_accel_radps2),
-            stop_dwell_s=float(config.stop_dwell_s),
-        )
-        self._arm_q = (0.0, 0.0, 0.0, 0.0)
-        self._sim_time = 0.0
-        if self._contact_diagnostics is not None:
-            self._contact_diagnostics.reset()
-        self._active = False
-        self._ready_until = 0.0
-        self._walk_started_s: float | None = None
-        self._settling = False
-        self._braking_supported_since = None
-        self._final_transfer_until = None
-        self._brake_force_pending = False
-        self._stand_check_started = None
-        self._stand_quiet_since = None
-        self._stand_releveled = False
-        self._trim_needs_step = False
-        self._reverse_start = False
-        self._crawl_reference_xy = None
-        self._torque_mode_active = False
-        self._faulted = False
-        self._fault_reason = ''
-        self._entry_effort = None
-        self._step_i = 0
-        self._force_requested = np.zeros((4, 3))
-        self._forces = np.zeros((4, 3))
-        self._tau_filt = np.zeros(12)
-        self._tau_hold = np.zeros(12)
-        self._tau_limited = np.zeros(12)
-        self._tau_raw = np.zeros(12)
-        self._base_velocity_world = np.zeros(3)
-        self._swing_starts = np.zeros((4, 3))
-        self._touchdowns = np.zeros((4, 3))
-        self._touchdown_depths = np.zeros(4)
-        self._last_contacts = np.ones(4)
-        self._contact_gait = ContactGatedGait()
-        self._search_targets = np.zeros((4, 3))
-        self._search_min_z = np.zeros(4)
-        self._was_searching = np.zeros(4, dtype=bool)
-        self._set_stand_actuation()
-        self._entity.set_dofs_position(self._kin.stand_q, dofs_idx_local=self._leg_dof_idxs)
-        self._apply_physics_params()
-        if metrics is not None:
-            metrics.set_tau_limits(self._tau_lim)
-            metrics.set_control_rate_info(self._rate_info)
-        print(f"[go2_pympc] backend={self._solver.backend} "
-              f"solve_hz={self._rate_info.sim_hz/self._solve_stride:g} torque_hz="
-              f"{self._rate_info.sim_hz:.1f} (experimental)")
-
-    @property
-    def control_rate_info(self) -> ControlRateInfo:
-        return self._rate_info
-
-    @property
-    def tau_hold(self) -> np.ndarray:
-        return self._tau_hold.copy()
-
-    @property
-    def fault_reason(self) -> str:
-        return getattr(self, '_fault_reason', '')
-
-    @property
-    def locomotion_stage(self) -> str:
-        return self._pose_stage
-
-    @cached_property
-    def _leg_control_dofs(self) -> range | list[int]:
-        """Keep static contiguous writes on Genesis' slice path.
-
-        A list stages a GPU index array on every control call. A range selects
-        the same DOFs without that allocation. Retain arbitrary joint order
-        and the original list used by CPU kinematics and state indexing.
-        """
-        indices = self._leg_dof_idxs
-        if indices and indices[0] >= 0 and all(
-            index == indices[0] + offset for offset, index in enumerate(indices)
-        ):
-            return range(indices[0], indices[0] + len(indices))
-        return indices
-
-    @cached_property
-    def _as_force_tensor(self):
-        # Genesis' zero-copy setter can copy a CPU Tensor directly. NumPy
-        # instead takes its extended-broadcast fallback and stages a device
-        # value. Keep the original CPU float64 values and write every tick.
-        from torch import from_numpy
-
-        return from_numpy
-
-    def _read_torque_limits(self) -> np.ndarray:
-        lower, upper = self._entity.get_dofs_force_range(dofs_idx_local=self._leg_dof_idxs)
-        lo, hi = to_numpy_1d(lower), to_numpy_1d(upper)
-        if lo.shape != (12,) or hi.shape != (12,):
-            raise RuntimeError("Genesis GO2 torque limits must have twelve values")
-        limits = np.minimum(np.abs(lo), np.abs(hi)) * float(self._config.torque_safety_scale)
-        if not np.all(np.isfinite(limits)) or np.any(limits <= 0):
-            raise RuntimeError("Genesis GO2 torque limits are invalid")
-        return limits
-
-    def _apply_physics_params(self) -> None:
-        from elesim_sim.simulation.materials import apply_foot_friction
-        apply_foot_friction(self._entity,float(self._config.physical_friction))
-        for stem, value in (
-            ("armature", self._config.joint_armature),
-            ("damping", self._config.joint_damping),
-            ("frictionloss", self._config.joint_frictionloss),
-        ):
-            expected = np.full(12, float(value))
-            getattr(self._entity, f"set_dofs_{stem}")(
-                expected, dofs_idx_local=self._leg_dof_idxs
-            )
-            actual = to_numpy_1d(
-                getattr(self._entity, f"get_dofs_{stem}")(
-                    dofs_idx_local=self._leg_dof_idxs
-                )
-            )
-            if actual.shape != (12,) or not np.allclose(actual, expected, atol=1e-7):
-                raise RuntimeError(f"Genesis GO2 {stem} differs from configured value")
+class _StandTransitions:
+    """Manage measured Ready and Stand transitions and external gait handoffs."""
 
     def _set_stand_actuation(self) -> None:
         self._entity.set_dofs_damping(
@@ -1329,114 +1108,9 @@ class PyMpcGenesisController:
             return nominal
         return hold.update(q[:3], rotation, elapsed, self._foot_lower, self._foot_upper)
 
-    def _gait_time(self) -> float:
-        return self._contact_gait.time
 
-    def _walk_elapsed(self) -> float:
-        return (0.0 if self._walk_started_s is None
-                else max(0.0, self._sim_time - self._walk_started_s))
-
-    def _command_scale(self) -> float:
-        if self._walk_started_s is None:
-            return 0.0
-        if self._solver.backend == 'jax_mppi':
-            # The shaper starts at physical walking, so a second multiplier
-            # would bypass its acceleration bound while that multiplier rises.
-            # Once braking begins, solve for rest on the confirmed contacts
-            # while the existing swing finishes at its latched touchdown.
-            return 0.0 if self._settling else 1.0
-        ramp_s = max(1e-3, float(self._config.command_ramp_s))
-        return smoothstep_quintic((self._sim_time - self._walk_started_s) / ramp_s)
-
-    def _set_torque_actuation(self) -> None:
-        self._entity.set_dofs_kp(np.zeros(12), dofs_idx_local=self._leg_dof_idxs)
-        self._entity.set_dofs_kv(np.zeros(12), dofs_idx_local=self._leg_dof_idxs)
-        # Genesis FORCE mode bypasses actuator KV. Use the passive term so
-        # configured motor damping is evaluated at every physics substep.
-        self._entity.set_dofs_damping(
-            np.full(12, float(self._config.joint_damping) + float(self._config.leg_kv_damping)),
-            dofs_idx_local=self._leg_dof_idxs,
-        )
-        self._swing_damping_mask = np.zeros(4, dtype=bool)
-
-    def _set_swing_damping(self, free_swing: np.ndarray) -> None:
-        """Keep substep damping in stance/search; track swing velocity actively."""
-        free_swing = np.asarray(free_swing, dtype=bool)
-        if free_swing.shape != (4,):
-            raise ValueError("swing damping needs one mask value per leg")
-        if np.array_equal(free_swing, getattr(self, "_swing_damping_mask", None)):
-            return
-        damping = (float(self._config.joint_damping)
-                   + float(self._config.leg_kv_damping) * np.repeat(~free_swing, 3))
-        self._entity.set_dofs_damping(damping, dofs_idx_local=self._leg_dof_idxs)
-        self._swing_damping_mask = free_swing.copy()
-
-    def set_command(self, cmd: Go2Command) -> None:
-        self._command_shaper.set_target(cmd)
-
-    def set_arm_q(self, arm_q: tuple[float, float, float, float]) -> None:
-        self._arm_q = tuple(float(x) for x in arm_q)
-
-    def reset(self) -> None:
-        self._stand_recovery = False
-        reader = getattr(self, '_state_reader', None)
-        if reader is not None:
-            reader.clear_physics_contacts()
-        self._contact_gait = ContactGatedGait()
-        self._recovery_stable_since = None
-        self._walking_recovery = False
-        self._brake_step = None
-        self._brake_support_lost = False
-        self._was_searching.fill(False)
-        self._search_targets.fill(0.0)
-        self._search_min_z.fill(0.0)
-        self._touchdown_depths.fill(0.0)
-        self._cmd = Go2Command()
-        self._command_shaper.reset()
-        self._sim_time = 0.0
-        if self._contact_diagnostics is not None:
-            self._contact_diagnostics.reset()
-        self._active = False
-        self._ready_until = 0.0
-        self._walk_started_s = None
-        self._settling = False
-        self._braking_supported_since = None
-        self._final_transfer_until = None
-        self._brake_force_pending = False
-        self._stand_check_started = None
-        self._stand_quiet_since = None
-        self._stand_releveled = False
-        self._torque_mode_active = False
-        self._pose_stage = "stand"
-        self._stand_trim_anchor=None;self._trim_since=None;self._trim_needs_step=False
-        self._reverse_start = False
-        self._pose_transition.reset(self._kin.stand_q)
-        self._standing_q=self._kin.stand_q.copy()
-        self._stance_hold_enabled = False
-        self._stance_hold = None
-        self._stance_hold_sample = None
-        if hasattr(self,'_prepared_q'):del self._prepared_q
-        self._faulted = False
-        self._fault_reason = ''
-        self._entry_effort = None
-        self._step_i = 0
-        self._force_requested.fill(0.0)
-        self._forces.fill(0.0)
-        self._tau_filt.fill(0.0)
-        self._tau_hold.fill(0.0)
-        self._tau_limited.fill(0.0)
-        self._tau_raw.fill(0.0)
-        self._swing_starts.fill(0.0)
-        self._touchdowns.fill(0.0)
-        self._last_contacts.fill(1.0)
-        self._set_stand_actuation()
-        self._entity.set_dofs_position(self._kin.stand_q, dofs_idx_local=self._leg_dof_idxs)
-        self._entity.zero_all_dofs_velocity()
-        self._bridge.reset()
-        if self._payload is not None:
-            self._payload.reset()
-        self._prediction = None
-        self._solver.reset()
+class _WalkingState:
+    """Build the measured walking state and foot placement references for the solver."""
 
     def _loaded_footprint_scale(self, forward_command):
         if getattr(self, '_trim_needs_step', False):
@@ -1860,6 +1534,10 @@ class PyMpcGenesisController:
                 raise ValueError('GO2 contact snapshot belongs to another entity')
             forces = snapshot.contact_force
         return forces[self._foot_link_indices, 2].copy()
+
+
+class _LegTorques:
+    """Schedule contact force prediction and compute stance and swing torques."""
 
     def _force_solve_due(self, contacts) -> bool:
         return bool(np.any(contacts)) and (
@@ -2306,6 +1984,340 @@ class PyMpcGenesisController:
                 * (np.asarray(getattr(self,'_prepared_q',self._kin.ready_q), dtype=float) - q_leg)
             )
         return tau
+
+
+class PyMpcGenesisController(_StandTransitions, _WalkingState, _LegTorques):
+    def __init__(
+        self,
+        entity,
+        *,
+        dt: float,
+        config,
+        arm_entity=None,
+        arm_link_names: set[str] | None = None,
+        metrics=None,
+        command_source: str = "teleop",
+        go2_urdf_path: str | Path | None = None,
+        timing_sink=None,
+        solver_factory=None,
+    ) -> None:
+        try:
+            import pinocchio as pin
+        except ImportError as exc:
+            raise RuntimeError("Pinocchio is required by the PyMPC GO2 backend") from exc
+        if go2_urdf_path is None:
+            from elesim_sim.model_bundle import resolve_model_bundle
+
+            go2_urdf_path = resolve_model_bundle() / "assets/go2/go2.urdf"
+        urdf = Path(go2_urdf_path).expanduser().resolve()
+        if not urdf.is_file():
+            raise FileNotFoundError(f"GO2 PyMPC URDF not found: {urdf}")
+        self._pin = pin
+        self._model = pin.buildModelFromUrdf(str(urdf), pin.JointModelFreeFlyer())
+        if self._model.nq != 19 or self._model.nv != 18:
+            raise RuntimeError("GO2 PyMPC expects a floating base and twelve leg DOFs")
+        if tuple(self._model.names[2:]) != GO2_LEG_JOINTS:
+            raise RuntimeError("GO2 PyMPC Pinocchio joint order differs from Genesis")
+        self._frames = tuple(self._model.getFrameId(f"{leg.value}_foot") for leg in _LEGS)
+        if any(frame >= self._model.nframes for frame in self._frames):
+            raise RuntimeError("GO2 PyMPC URDF is missing a foot frame")
+        synchronize_model_inertias(self._model, entity)
+        self._data = self._model.createData()
+        self._foot_lower = self._model.lowerPositionLimit[7:19].reshape(4, 3).copy() + .04
+        self._foot_upper = self._model.upperPositionLimit[7:19].reshape(4, 3).copy() - .04
+        self._swing_velocity_limits = np.asarray(self._model.velocityLimit[6:18], dtype=float).copy()
+        if (not np.all(np.isfinite(self._swing_velocity_limits))
+                or np.any(self._swing_velocity_limits <= 0.)):
+            raise RuntimeError("GO2 swing joint velocity limits must be finite and positive")
+        self._nominal_foot_offsets_body = np.asarray(
+            [NOMINAL_FOOT_OFFSET_BODY[leg] for leg in _LEGS], dtype=float
+        )
+        # Slight hip abduction: widen each side by 1 cm without increasing
+        # forward stride or rotating the foot frame. Keep front/rear symmetry.
+        self._nominal_foot_offsets_body[:, 1] += (
+            np.sign(self._nominal_foot_offsets_body[:, 1]) * 0.01
+        )
+        self._entity = entity
+        self._kin = Go2KinematicsModel.from_entity(entity)
+        self._leg_dof_idxs = list(self._kin.all_leg_dof_idx)
+        self._bridge = GenesisPinBridge(entity, self._leg_dof_idxs)
+        self._state_reader = EntityControlStateReader.for_entity(entity)
+        self._payload = (
+            ArmPayloadCompensator(
+                arm_entity,
+                mass_override_kg=float(config.payload_mass_kg),
+                link_names=arm_link_names,
+            )
+            if arm_entity is not None and bool(config.payload_enable)
+            else None
+        )
+        self._dt = float(dt)
+        self._config = config
+        self._pose_transition = JointPoseTransition(float(config.pose_transition_s))
+        self._pose_transition.reset(self._kin.stand_q)
+        self._standing_q=self._kin.stand_q.copy()
+        self._stance_hold_enabled = False
+        self._stance_hold = None
+        self._stance_hold_sample = None
+        self._pose_stage = "stand"
+        self._metrics = metrics
+        self._contact_diagnostics = (
+            GenesisContactDiagnostics(entity, cadence_steps=max(1, round(0.1 / self._dt)))
+            if metrics is not None else None
+        )
+        self._command_source = str(command_source)
+        self._timing_sink = timing_sink
+        self._rate_info = ControlRateInfo.from_sim_dt(self._dt, float(config.ctrl_hz))
+        self._solver = PyMpcForceSolver(
+            horizon=12,
+            dt=0.02,
+            friction=float(config.optimization_friction),
+            max_normal_force_n=float(config.fz_max_n),
+            solver_factory=solver_factory,
+            backend=config.solver_backend,
+            gpu_samples=config.gpu_samples,
+            gpu_iterations=config.gpu_iterations,
+            gpu_seed=config.gpu_seed,
+        )
+        self._solve_stride = solver_update_stride(
+            self._dt, self._solver.dt, backend=self._solver.backend,
+        )
+        self._lookahead = (self._solver.backend == "jax_mppi" and self._solve_stride > 1
+                           and os.environ.get("ELESIM_MPPI_LOOKAHEAD") == "1")
+        self._prediction = None
+        self.lookahead_counts = dict(submitted=0, applied=0, discarded=0, synchronous=0)
+        self._tau_lim = self._read_torque_limits()
+        self._cmd = Go2Command()
+        self._command_shaper = Go2CommandShaper(
+            linear_accel_mps2=float(config.command_accel_mps2),
+            yaw_accel_radps2=float(config.command_yaw_accel_radps2),
+            stop_dwell_s=float(config.stop_dwell_s),
+        )
+        self._arm_q = (0.0, 0.0, 0.0, 0.0)
+        self._sim_time = 0.0
+        if self._contact_diagnostics is not None:
+            self._contact_diagnostics.reset()
+        self._active = False
+        self._ready_until = 0.0
+        self._walk_started_s: float | None = None
+        self._settling = False
+        self._braking_supported_since = None
+        self._final_transfer_until = None
+        self._brake_force_pending = False
+        self._stand_check_started = None
+        self._stand_quiet_since = None
+        self._stand_releveled = False
+        self._trim_needs_step = False
+        self._reverse_start = False
+        self._crawl_reference_xy = None
+        self._torque_mode_active = False
+        self._faulted = False
+        self._fault_reason = ''
+        self._entry_effort = None
+        self._step_i = 0
+        self._force_requested = np.zeros((4, 3))
+        self._forces = np.zeros((4, 3))
+        self._tau_filt = np.zeros(12)
+        self._tau_hold = np.zeros(12)
+        self._tau_limited = np.zeros(12)
+        self._tau_raw = np.zeros(12)
+        self._base_velocity_world = np.zeros(3)
+        self._swing_starts = np.zeros((4, 3))
+        self._touchdowns = np.zeros((4, 3))
+        self._touchdown_depths = np.zeros(4)
+        self._last_contacts = np.ones(4)
+        self._contact_gait = ContactGatedGait()
+        self._search_targets = np.zeros((4, 3))
+        self._search_min_z = np.zeros(4)
+        self._was_searching = np.zeros(4, dtype=bool)
+        self._set_stand_actuation()
+        self._entity.set_dofs_position(self._kin.stand_q, dofs_idx_local=self._leg_dof_idxs)
+        self._apply_physics_params()
+        if metrics is not None:
+            metrics.set_tau_limits(self._tau_lim)
+            metrics.set_control_rate_info(self._rate_info)
+        print(f"[go2_pympc] backend={self._solver.backend} "
+              f"solve_hz={self._rate_info.sim_hz/self._solve_stride:g} torque_hz="
+              f"{self._rate_info.sim_hz:.1f} (experimental)")
+
+    @property
+    def control_rate_info(self) -> ControlRateInfo:
+        return self._rate_info
+
+    @property
+    def tau_hold(self) -> np.ndarray:
+        return self._tau_hold.copy()
+
+    @property
+    def fault_reason(self) -> str:
+        return getattr(self, '_fault_reason', '')
+
+    @property
+    def locomotion_stage(self) -> str:
+        return self._pose_stage
+
+    @cached_property
+    def _leg_control_dofs(self) -> range | list[int]:
+        """Keep static contiguous writes on Genesis' slice path.
+
+        A list stages a GPU index array on every control call. A range selects
+        the same DOFs without that allocation. Retain arbitrary joint order
+        and the original list used by CPU kinematics and state indexing.
+        """
+        indices = self._leg_dof_idxs
+        if indices and indices[0] >= 0 and all(
+            index == indices[0] + offset for offset, index in enumerate(indices)
+        ):
+            return range(indices[0], indices[0] + len(indices))
+        return indices
+
+    @cached_property
+    def _as_force_tensor(self):
+        # Genesis' zero-copy setter can copy a CPU Tensor directly. NumPy
+        # instead takes its extended-broadcast fallback and stages a device
+        # value. Keep the original CPU float64 values and write every tick.
+        from torch import from_numpy
+
+        return from_numpy
+
+    def _read_torque_limits(self) -> np.ndarray:
+        lower, upper = self._entity.get_dofs_force_range(dofs_idx_local=self._leg_dof_idxs)
+        lo, hi = to_numpy_1d(lower), to_numpy_1d(upper)
+        if lo.shape != (12,) or hi.shape != (12,):
+            raise RuntimeError("Genesis GO2 torque limits must have twelve values")
+        limits = np.minimum(np.abs(lo), np.abs(hi)) * float(self._config.torque_safety_scale)
+        if not np.all(np.isfinite(limits)) or np.any(limits <= 0):
+            raise RuntimeError("Genesis GO2 torque limits are invalid")
+        return limits
+
+    def _apply_physics_params(self) -> None:
+        from elesim_sim.simulation.materials import apply_foot_friction
+        apply_foot_friction(self._entity,float(self._config.physical_friction))
+        for stem, value in (
+            ("armature", self._config.joint_armature),
+            ("damping", self._config.joint_damping),
+            ("frictionloss", self._config.joint_frictionloss),
+        ):
+            expected = np.full(12, float(value))
+            getattr(self._entity, f"set_dofs_{stem}")(
+                expected, dofs_idx_local=self._leg_dof_idxs
+            )
+            actual = to_numpy_1d(
+                getattr(self._entity, f"get_dofs_{stem}")(
+                    dofs_idx_local=self._leg_dof_idxs
+                )
+            )
+            if actual.shape != (12,) or not np.allclose(actual, expected, atol=1e-7):
+                raise RuntimeError(f"Genesis GO2 {stem} differs from configured value")
+
+    def _gait_time(self) -> float:
+        return self._contact_gait.time
+
+    def _walk_elapsed(self) -> float:
+        return (0.0 if self._walk_started_s is None
+                else max(0.0, self._sim_time - self._walk_started_s))
+
+    def _command_scale(self) -> float:
+        if self._walk_started_s is None:
+            return 0.0
+        if self._solver.backend == 'jax_mppi':
+            # The shaper starts at physical walking, so a second multiplier
+            # would bypass its acceleration bound while that multiplier rises.
+            # Once braking begins, solve for rest on the confirmed contacts
+            # while the existing swing finishes at its latched touchdown.
+            return 0.0 if self._settling else 1.0
+        ramp_s = max(1e-3, float(self._config.command_ramp_s))
+        return smoothstep_quintic((self._sim_time - self._walk_started_s) / ramp_s)
+
+    def _set_torque_actuation(self) -> None:
+        self._entity.set_dofs_kp(np.zeros(12), dofs_idx_local=self._leg_dof_idxs)
+        self._entity.set_dofs_kv(np.zeros(12), dofs_idx_local=self._leg_dof_idxs)
+        # Genesis FORCE mode bypasses actuator KV. Use the passive term so
+        # configured motor damping is evaluated at every physics substep.
+        self._entity.set_dofs_damping(
+            np.full(12, float(self._config.joint_damping) + float(self._config.leg_kv_damping)),
+            dofs_idx_local=self._leg_dof_idxs,
+        )
+        self._swing_damping_mask = np.zeros(4, dtype=bool)
+
+    def _set_swing_damping(self, free_swing: np.ndarray) -> None:
+        """Keep substep damping in stance/search; track swing velocity actively."""
+        free_swing = np.asarray(free_swing, dtype=bool)
+        if free_swing.shape != (4,):
+            raise ValueError("swing damping needs one mask value per leg")
+        if np.array_equal(free_swing, getattr(self, "_swing_damping_mask", None)):
+            return
+        damping = (float(self._config.joint_damping)
+                   + float(self._config.leg_kv_damping) * np.repeat(~free_swing, 3))
+        self._entity.set_dofs_damping(damping, dofs_idx_local=self._leg_dof_idxs)
+        self._swing_damping_mask = free_swing.copy()
+
+    def set_command(self, cmd: Go2Command) -> None:
+        self._command_shaper.set_target(cmd)
+
+    def set_arm_q(self, arm_q: tuple[float, float, float, float]) -> None:
+        self._arm_q = tuple(float(x) for x in arm_q)
+
+    def reset(self) -> None:
+        self._stand_recovery = False
+        reader = getattr(self, '_state_reader', None)
+        if reader is not None:
+            reader.clear_physics_contacts()
+        self._contact_gait = ContactGatedGait()
+        self._recovery_stable_since = None
+        self._walking_recovery = False
+        self._brake_step = None
+        self._brake_support_lost = False
+        self._was_searching.fill(False)
+        self._search_targets.fill(0.0)
+        self._search_min_z.fill(0.0)
+        self._touchdown_depths.fill(0.0)
+        self._cmd = Go2Command()
+        self._command_shaper.reset()
+        self._sim_time = 0.0
+        if self._contact_diagnostics is not None:
+            self._contact_diagnostics.reset()
+        self._active = False
+        self._ready_until = 0.0
+        self._walk_started_s = None
+        self._settling = False
+        self._braking_supported_since = None
+        self._final_transfer_until = None
+        self._brake_force_pending = False
+        self._stand_check_started = None
+        self._stand_quiet_since = None
+        self._stand_releveled = False
+        self._torque_mode_active = False
+        self._pose_stage = "stand"
+        self._stand_trim_anchor=None;self._trim_since=None;self._trim_needs_step=False
+        self._reverse_start = False
+        self._pose_transition.reset(self._kin.stand_q)
+        self._standing_q=self._kin.stand_q.copy()
+        self._stance_hold_enabled = False
+        self._stance_hold = None
+        self._stance_hold_sample = None
+        if hasattr(self,'_prepared_q'):del self._prepared_q
+        self._faulted = False
+        self._fault_reason = ''
+        self._entry_effort = None
+        self._step_i = 0
+        self._force_requested.fill(0.0)
+        self._forces.fill(0.0)
+        self._tau_filt.fill(0.0)
+        self._tau_hold.fill(0.0)
+        self._tau_limited.fill(0.0)
+        self._tau_raw.fill(0.0)
+        self._swing_starts.fill(0.0)
+        self._touchdowns.fill(0.0)
+        self._last_contacts.fill(1.0)
+        self._set_stand_actuation()
+        self._entity.set_dofs_position(self._kin.stand_q, dofs_idx_local=self._leg_dof_idxs)
+        self._entity.zero_all_dofs_velocity()
+        self._bridge.reset()
+        if self._payload is not None:
+            self._payload.reset()
+        self._prediction = None
+        self._solver.reset()
 
     def _record_contact_metrics(self, sample: PyMpcInput | _TorqueTick) -> None:
         if self._metrics is None or self._contact_diagnostics is None:

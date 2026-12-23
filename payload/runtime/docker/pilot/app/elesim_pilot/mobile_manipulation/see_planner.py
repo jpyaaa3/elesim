@@ -82,59 +82,8 @@ class ViewMotion:
     reach_m: float = 0.
 
 
-class MobileSeePlanner(SeeViewPlanner):
-    """A single next-view objective for both stationary and moving-base views.
-
-    The local base box bounds each planning step, not the object's presumed
-    location. Only measured surfaces produce SEE proposals or free floor cells.
-    """
-
-    def __init__(self, model, ports, mobility, **options):
-        options['collision_checker'] = ports.collision
-        self.general_object = getattr(ports,'reconstruction_only',False)
-        return_q = ports.reconstruction_start_q if self.general_object else ports.model.meta['home']
-        if not self.general_object:
-            # Keep the entire allowed roll tracking interval above the negative stop.
-            # Reserve travel only at the calibrated negative stop, for IK goals.
-            bounds = options.get('operating_bounds')
-            bounds = np.column_stack((model.lower, model.upper)) if bounds is None else np.array(bounds, dtype=float)
-            if bounds[1, 0] < bounds[1, 1]:
-                bounds[1, 0] = max(bounds[1, 0], model.lower[1] + JointApproach.tolerance[1])
-            options['operating_bounds'] = bounds
-        super().__init__(model, fallback=False, return_q=return_q,
-                         partial_views=self.general_object, **options)
-        # SEE may aim at any measured target frontier when the grasp ROI
-        # still fits in the resulting image.
-        self.limit_frontiers_to_roi = not ports.grid.assume_flat_floor
-        height = ports.s.parked_body_height_m if not self.general_object and ports.grid.assume_flat_floor else None
-        self.walk_stance = None if height is None else (height, np.zeros(2))
-        self.transport_postures = []
-        self.ports, self.mobility = ports, mobility
-        self.local_poses = np.linalg.inv(self.collision_checker.base)[None] @ self.poses
-
-    def remember_walk_stance(self, state):
-        if self.walk_stance is not None:
-            self.walk_stance = (float(state['base']['pos'][2]), np.array(state['base']['rpy'][:2], copy=True))
-
-    def _parked_snapshot(self, pose, state, forecast):
-        height, tilt = self.walk_stance if forecast else (state['base']['pos'][2], state['base']['rpy'][:2])
-        return dict(state, pose=pose, base=dict(state['base'], pos=np.r_[pose[:2], height],
-                                                rpy=np.r_[tilt, pose[2]]))
-
-    def update_base(self, snapshot):
-        p = self.ports
-        base = p.service._go2_arm_mount.arm_base_world_transform(
-            snapshot['base']['pos'], snapshot['base']['rpy'])
-        self.model.context['base_world_T'] = base.copy()
-        self.collision_checker.base = base.copy()
-        self.poses = base[None] @ self.local_poses
-        return base
-
-    def camera_at(self, pose, q, snapshot):
-        p = self.ports
-        base = body_frame(pose, snapshot['base']['pos'][2], snapshot['base']['rpy'][:2]) @ p.arm_in_body
-        local = np.linalg.inv(self.collision_checker.base) @ self.model.camera_pose(q)
-        return base @ local
+class _ViewMotionChecks:
+    """Estimate travel time and certify arm and chassis motion for one candidate view."""
 
     def _ideal_timing(self):
         cache = SearchCollisionCache.current(self)
@@ -342,6 +291,61 @@ class MobileSeePlanner(SeeViewPlanner):
         goal = BaseGoal(base_pose, path, q, dict(kind='observation'))
         return ViewMotion(goal, start_q.copy(), footprint, certificate,
                           self.collision_checker.base.copy(), max(base_time, arm_time),reach)
+
+
+class MobileSeePlanner(_ViewMotionChecks, SeeViewPlanner):
+    """A single next-view objective for both stationary and moving-base views.
+
+    The local base box bounds each planning step, not the object's presumed
+    location. Only measured surfaces produce SEE proposals or free floor cells.
+    """
+
+    def __init__(self, model, ports, mobility, **options):
+        options['collision_checker'] = ports.collision
+        self.general_object = getattr(ports,'reconstruction_only',False)
+        return_q = ports.reconstruction_start_q if self.general_object else ports.model.meta['home']
+        if not self.general_object:
+            # Keep the entire allowed roll tracking interval above the negative stop.
+            # Reserve travel only at the calibrated negative stop, for IK goals.
+            bounds = options.get('operating_bounds')
+            bounds = np.column_stack((model.lower, model.upper)) if bounds is None else np.array(bounds, dtype=float)
+            if bounds[1, 0] < bounds[1, 1]:
+                bounds[1, 0] = max(bounds[1, 0], model.lower[1] + JointApproach.tolerance[1])
+            options['operating_bounds'] = bounds
+        super().__init__(model, fallback=False, return_q=return_q,
+                         partial_views=self.general_object, **options)
+        # SEE may aim at any measured target frontier when the grasp ROI
+        # still fits in the resulting image.
+        self.limit_frontiers_to_roi = not ports.grid.assume_flat_floor
+        height = ports.s.parked_body_height_m if not self.general_object and ports.grid.assume_flat_floor else None
+        self.walk_stance = None if height is None else (height, np.zeros(2))
+        self.transport_postures = []
+        self.ports, self.mobility = ports, mobility
+        self.local_poses = np.linalg.inv(self.collision_checker.base)[None] @ self.poses
+
+    def remember_walk_stance(self, state):
+        if self.walk_stance is not None:
+            self.walk_stance = (float(state['base']['pos'][2]), np.array(state['base']['rpy'][:2], copy=True))
+
+    def _parked_snapshot(self, pose, state, forecast):
+        height, tilt = self.walk_stance if forecast else (state['base']['pos'][2], state['base']['rpy'][:2])
+        return dict(state, pose=pose, base=dict(state['base'], pos=np.r_[pose[:2], height],
+                                                rpy=np.r_[tilt, pose[2]]))
+
+    def update_base(self, snapshot):
+        p = self.ports
+        base = p.service._go2_arm_mount.arm_base_world_transform(
+            snapshot['base']['pos'], snapshot['base']['rpy'])
+        self.model.context['base_world_T'] = base.copy()
+        self.collision_checker.base = base.copy()
+        self.poses = base[None] @ self.local_poses
+        return base
+
+    def camera_at(self, pose, q, snapshot):
+        p = self.ports
+        base = body_frame(pose, snapshot['base']['pos'][2], snapshot['base']['rpy'][:2]) @ p.arm_in_body
+        local = np.linalg.inv(self.collision_checker.base) @ self.model.camera_pose(q)
+        return base @ local
 
     def choose(self, observed_base, current_q, accepted_poses, attempted_q, *, cancelled=lambda: False):
         proposals = self.frontiers(observed_base, cancelled=cancelled)

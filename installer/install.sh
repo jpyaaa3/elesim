@@ -150,11 +150,21 @@ for attempt in 1 2 3 4; do
   else
     result=$?
   fi
+  retry=1
   case "$result:$status" in
     5:*|6:*|7:*|18:*|28:*|52:*|55:*|56:*|22:408|22:429|22:500|22:502|22:503|22:504) ;;
-    *) exit "$result" ;;
+    *) retry=0 ;;
   esac
-  if (( attempt == 4 )); then exit "$result"; fi
+  if (( ! retry || attempt == 4 )); then
+    detail="[bootstrap] host=$(hostname) role=setup stage=bootstrap-download curl_exit=$result HTTP=$status attempt=$attempt/4 retries stopped"
+    detail+=". Check the source URL, DNS and HTTPS access before rerunning installation."
+    if failure_log="$(mktemp "$cache_dir/bootstrap-download.XXXXXX.log")" && printf '%s\n' "$detail" > "$failure_log"; then
+      echo "$detail log=$failure_log" >&2
+    else
+      echo "$detail log unavailable. Check setup cache permissions." >&2
+    fi
+    exit "$result"
+  fi
   delay=$((2 ** attempt))
   echo "[bootstrap] curl $result HTTP $status (attempt $attempt/4). Retrying in ${delay}s" >&2
   sleep "$delay"

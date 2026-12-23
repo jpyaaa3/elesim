@@ -461,6 +461,70 @@ def test_gpu_inventory_is_available_before_instance_registration(tmp_path, monke
     assert any(host["gpu_policy"] for host in result["hosts"])
 
 
+@pytest.mark.parametrize("failure", ["combined", "separate", "transport"])
+def test_runtime_status_retries_failed_inventory_without_losing_role_status(tmp_path, monkeypatch, failure):
+    topology = _registration_topology(tmp_path, "trusted-network")
+    runner = ConnectionDeploymentRunner(tmp_path / "authority")
+    calls = []
+
+    class Probe(_BootOperations):
+        def status_without_inventory(self, host):
+            return {"state": "running", "running_roles": list(host.roles)}
+
+        def status(self, host):
+            result = self.status_without_inventory(host)
+            if failure == "combined":
+                result.update(self.runtime_inventory(host))
+            return result
+
+        def runtime_inventory(self, host):
+            calls.append(host.host_id)
+            if len(calls) == 1:
+                if failure == "transport":
+                    raise OSError("inventory timeout")
+                return dict(gpu_policy={}, gpu_devices=[], gpu_policy_error="inventory timeout")
+            return dict(super().runtime_inventory(host), gpu_devices=[])
+
+    monkeypatch.setattr(runner, "_operations", lambda graph: {
+        host.host_id: Probe([]) for host in graph.hosts
+    })
+    def poll():
+        return runner.runtime_status_host(topology, "remote")["hosts"][0]
+
+    failed = poll()
+    assert failed["reachable"] and failed["state"] == "running" and failed["running_roles"]
+    assert not failed["inventory_ready"] and failed["gpu_policy_error"] == "inventory timeout"
+    assert poll()["inventory_ready"]
+    assert poll()["inventory_ready"]
+    assert calls == ["remote", "remote"]
+
+
+def test_fresh_status_overrides_recent_gpu_selection(tmp_path, monkeypatch):
+    topology = _registration_topology(tmp_path, "trusted-network")
+    runner = ConnectionDeploymentRunner(tmp_path / "authority")
+    replies = iter([{"gpu_policy": {"sim": {"mode": "cpu"}}, "gpu_devices": []},
+                    {"gpu_policy_error": "registration unavailable"},
+                    {"gpu_policy": {"sim": {"mode": "inherit"}}, "gpu_devices": []}])
+
+    class Legacy(_BootOperations):
+        def status(self, host):
+            return dict(state="stopped", **next(replies))
+
+        def runtime_inventory(self, host):
+            pytest.fail("do not mask a fresh policy failure")
+
+    monkeypatch.setattr(runner, "_operations", lambda graph: {
+        host.host_id: Legacy([]) for host in graph.hosts
+    })
+    def poll():
+        return runner.runtime_status_host(topology, "remote")["hosts"][0]
+
+    assert poll()["inventory_ready"]
+    failed = poll()
+    assert not failed["inventory_ready"] and "gpu_policy" not in failed
+    assert poll()["gpu_policy"]["sim"]["mode"] == "inherit"
+
+
 def test_runtime_status_preserves_partial_registration(tmp_path, monkeypatch):
     topology = _registration_topology(tmp_path, "trusted-network")
     runner = ConnectionDeploymentRunner(tmp_path / "authority")

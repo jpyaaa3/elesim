@@ -1629,6 +1629,9 @@ exit 22
     assert completed.returncode == 22, completed.stdout
     assert "curl 6 HTTP 000" in completed.stdout
     assert completed.stdout.count("curl 22 HTTP 502") == 2
+    log, = cache.glob("bootstrap-download.*.log")
+    assert str(log) in completed.stdout and log.stat().st_mode & 0o777 == 0o600
+    assert "role=setup stage=bootstrap-download curl_exit=22 HTTP=502 attempt=4/4" in log.read_text()
     assert [line for line in completed.stdout.splitlines() if line.startswith("delay=")] == [
         "delay=2", "delay=4", "delay=8",
     ]
@@ -2129,3 +2132,28 @@ def test_scoped_updates_retire_only_the_previous_private_download(tmp_path, monk
     assert second != first and first.exists() and second.exists()
     assert source_retention.collect(state) == [first.parent]
     assert second.exists() and not first.exists()
+
+
+def test_short_archive_without_read_exception_retries_before_extract(tmp_path, monkeypatch):
+    partial = _Response(b'partial')
+    partial.length = 128
+    opener = _URLSequence(partial, _Response(_archive_payload(tmp_path)))
+    monkeypatch.setattr(urllib.request, 'urlopen', opener)
+    delays = []
+    monkeypatch.setattr(bootstrap_module.time, 'sleep', delays.append)
+    root = download_source('https://archives.example/source', tmp_path)
+    assert root.is_dir() and delays == [2] and partial.closed
+
+
+def test_source_failure_leaves_private_diagnostic_outside_temporary_archive(tmp_path, monkeypatch):
+    url = 'https://archives.example/source?token=private'
+    opener = _URLSequence(urllib.error.HTTPError(url, 403, 'Forbidden', {}, io.BytesIO()))
+    monkeypatch.setattr(urllib.request, 'urlopen', opener)
+    with pytest.raises(BootstrapError, match='source-download') as error:
+        download_source(url, tmp_path)
+    assert len(opener.requests) == 1
+    log, = tmp_path.rglob('source-download-*.log')
+    assert str(log) in str(error.value) and log.stat().st_mode & 0o777 == 0o600
+    detail = log.read_text()
+    assert 'role=setup' in detail and 'attempt=1/4' in detail and 'HTTP 403' in detail
+    assert 'private' not in detail and 'token=' not in detail

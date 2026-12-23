@@ -16,6 +16,7 @@ from elesim_setup.container_installer import (
     ContainerInstaller,
     TAILSCALE_CONTAINER_NAME,
     TAILSCALE_IMAGE,
+    _docker_backend_guard,
     _entrypoint,
     _viewer_cleanup_wrapper,
     _tailscale_wrapper,
@@ -4082,6 +4083,8 @@ def test_pilot_context_contains_official_see_core_and_native_build(local_state):
     assert (native/'upstream/see_core/src/see_core.cpp').is_file()
     assert (context/'app/elesim_pilot/robot/arm/manual_sweep.cpp').is_file()
     assert 'libelesim_manual.so' in (context/'Dockerfile').read_text()
+    assert 'lib.manual_sweep_v4' in (context/'Dockerfile').read_text()
+    assert (context/'app/elesim_pilot/robot/arm/mounted_manual.py').is_file()
     assert (context/'see-native/bridge.cpp').read_bytes() == (native/'bridge.cpp').read_bytes()
     assert not (context/'see-native/elesim_pilot').exists()
     assert (native/'prepare.py').is_file()
@@ -4163,3 +4166,25 @@ def test_operator_shortcut_at_install_root_never_adopts_existing_path(local_stat
             assert (state.prefix_path / "data/models/planning/zed-mini" / name).is_file()
         manifest = json.loads((state.prefix_path / "install-ownership.json").read_text())
         assert (str(shortcut) in {i["path"] for i in manifest["owned_paths"]}) == (not existing)
+
+
+@pytest.mark.parametrize("engine,code", [("", 78), ("other", 78), ("original", 0)])
+def test_docker_guard_recovery_hint_only_for_unreachable_desktop(engine, code):
+    guard = _docker_backend_guard(ContainerNetworkSettings(
+        docker_context="default", docker_engine_id="original",
+    ))
+    script = """
+set -eu
+WSL_DISTRO_NAME=Ubuntu
+docker.exe() { echo unexpected-desktop-action >&2; }
+docker() { echo "$1" >&2; echo "$ENGINE"; }
+sleep() { :; }
+""" + guard + "echo attached"
+    proc = subprocess.run(["bash", "-c", script], env={**os.environ, "ENGINE": engine},
+                          capture_output=True, text=True)
+    assert proc.returncode == code
+    assert ("attached" in proc.stdout) == (code == 0)
+    assert ("docker --context default info" in proc.stderr) == (not engine)
+    assert ("docker.exe desktop start" in proc.stderr) == (not engine)
+    assert ("automatic rebind is disabled" in proc.stderr) == (engine == "other")
+    assert "unexpected-desktop-action" not in proc.stderr

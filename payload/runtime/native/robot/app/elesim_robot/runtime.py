@@ -597,7 +597,13 @@ class RobotRuntime:
         now = self.clock()
         if self.hw is not None and self._arm_snapshot is None:
             self._monitor_hardware(now, force=True)
+        default_limit = int(getattr(self.hardware_config, "current_limit_ma", 2500))
+        roll_limit = getattr(self.hardware_config, "roll_current_limit_ma", None)
         result: dict[str, object] = {
+            "motor_current_limits_ma": {
+                str(i): int(roll_limit) if i == 2 and roll_limit is not None else default_limit
+                for i in range(1, 5)
+            },
             "device": self.device,
             "torque_enabled": self.torque_enabled,
             "safety_fault": self.safety_fault,

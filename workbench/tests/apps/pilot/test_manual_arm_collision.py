@@ -53,9 +53,17 @@ def rig(checker):
                                 go2_base_sim_time_s=stamp if sim_time is None else sim_time,
                                 go2_base_rpy=[0, pitch, 0], go2_base_pos=[0, 0, z],
                                 go2_base_lin_vel_body=[0]*3, go2_base_ang_vel=[0]*3))
+        connection._arm_frame_route = connection.motion_route()
+        connection._measured_arm_q = tuple(q)
         connection.trajectory_telemetry['measurement_time_s'] = stamp
         connection.telemetry_received_at = time.monotonic()
         service.state.set_q(*q)
+
+    def select_robot():
+        descriptor = connection.endpoints[0]
+        descriptor['role'] = 'robot'
+        connection._known_robots[descriptor['endpoint_id']] = descriptor
+        connection.trajectory_telemetry.update(q_source='measured', go2_pose_source='measured')
 
     def call(name, *args):
         return operator.handle(dict(request_id='manual', operation='service_call', name=name, args=args))
@@ -64,7 +72,7 @@ def rig(checker):
         actual = client.q_to_control_u(linear_m=-.1, roll_rad=goal, theta1_rad=0., theta2_rad=0.)
         return call('apply_partial_control_u', {'roll': service._actual_to_display_u(actual).u_roll})
 
-    return NS(facade=facade, measure=measure, call=call, roll=roll, messages=messages, service=service,
+    return NS(facade=facade, select_robot=select_robot, measure=measure, call=call, roll=roll, messages=messages, service=service,
               connection=connection, client=client)
 
 
@@ -102,7 +110,7 @@ def test_robot_operator_presets_and_slider_use_manual_arm_only(rig, checker, man
 
     rig.facade._predicted_manual = PredictedManualCollision(
         checker, ServoProfile(rig.service.control_mapping()), manual_library)
-    rig.connection.endpoints[0]['role'] = 'robot'
+    rig.select_robot()
     rig.measure([-.12, -1., -.4, .2])
     assert rig.roll(1.)['ok']
     rig.measure([-.01, 0., 0., 0.])
@@ -116,25 +124,31 @@ def test_robot_operator_presets_and_slider_use_manual_arm_only(rig, checker, man
 
 
 @pytest.mark.parametrize('action', ['home_controls', 'extend_arm_controls'])
-def test_robot_preset_rejects_collision_without_detour(rig, checker, manual_library, action):
+@pytest.mark.parametrize('bend,allowed', [(.357, True), (.405, False)])
+def test_robot_preset_uses_only_basic_margin_without_detour(rig, checker, manual_library, action, bend, allowed):
     from elesim_pilot.robot.arm.predicted_manual import PredictedManualCollision, ServoProfile
 
-    rig.connection.endpoints[0]['role'] = 'robot'
+    rig.select_robot()
     rig.facade._predicted_manual = PredictedManualCollision(
         checker, ServoProfile(rig.service.control_mapping()), manual_library)
-    rig.measure([-.039, 0., .357, -.545])
+    rig.measure([-.039, 0., bend, -.545])
     result = rig.call(action)
-    assert not result['ok'] and 'blocked' in result['error']
-    assert not rig.messages and rig.facade._home_return is None
+    assert rig.facade._home_return is None
+    if allowed:
+        assert result['ok'] and len(rig.messages) == 1
+    else:
+        assert not result['ok'] and 'blocked' in result['error']
+        assert not rig.messages
 
 
 def test_home_commands_zero_roll_and_blocks_on_body_collision(rig):
+    rig.service.set_display_offset('roll', -9.)  # Explicit nonzero calibration for this regression.
     rig.measure([-.039, 0., .357, -.545])
     response = rig.call('home_controls')
     assert not response['ok'] and 'Go2 body' in response['error']
     assert not rig.messages
     goal = q_values(rig.service._control_goal(u_linear=240, u_roll=180, u_s1=10, u_s2=10))
-    assert goal[1] != 0.  # This installation has a calibrated roll slider.
+    assert goal[1] != 0.
     goal[1] = 0.
     rig.measure((goal + [.015, .05, .04, -.08]).tolist())
     response = rig.call('home_controls')
@@ -231,10 +245,10 @@ def test_joint_interval_encloses_independently_moving_spheres(checker):
 def test_robot_drag_checks_only_measured_to_new_goal(rig, checker, manual_library):
     from elesim_pilot.robot.arm.predicted_manual import PredictedManualCollision, ServoProfile
 
-    rig.connection.endpoints[0]['role'] = 'robot'
+    rig.select_robot()
     rig.facade._predicted_manual = PredictedManualCollision(
         checker, ServoProfile(rig.service.control_mapping()), manual_library)
-    start = [-.001, -1.49, .18, .056]
+    start = [-.001, -1.49, .24, .1]
     rig.measure(start)
     rig.client.remember_trajectory_q([start[0], 1.49, *start[2:]])
     assert rig.roll(start[1])['ok']
@@ -842,3 +856,131 @@ def test_prepared_home_rechecks_frame_before_dispatch(rig, tmp_path):
     next(job)
     assert not sent
     job.close()
+
+
+def test_mounted_feedback_and_report_are_scoped_to_robot_route(rig, checker, manual_library, monkeypatch):
+    from elesim_pilot.robot.arm.predicted_manual import PredictedManualCollision, ServoProfile
+
+    rig.facade._predicted_manual = PredictedManualCollision(
+        checker, ServoProfile(rig.service.control_mapping()), manual_library)
+    rig.select_robot()
+    raw = rig.connection.trajectory_telemetry
+    raw.update(q_source='measured', go2_pose_source='measured')
+    rig.measure([-.039, 0., .37, -.545])
+    assert rig.roll(.001)['ok']
+    assert len(rig.messages) == 1
+    report = rig.facade.arm_trajectory['manual_clearance']
+    assert report['state'] == 'CLEAR' and report['elapsed_ms'] > 0
+    rig.measure([0., .0037602, -.26108487, -.59783026], z=.32)
+    assert not rig.call('home_controls')['ok']
+    assert rig.facade.arm_trajectory['manual_clearance']['pair'] == 'housing / gripper_claw_right'
+    assert rig.facade.arm_trajectory['manual_clearance']['state'] == 'MARGIN'
+    rig.measure([-.01, 0., 0., 0.])
+    for source in ('last_valid', 'configured_default', 'unavailable', None):
+        raw.update(go2_pose_source=source)
+        assert not rig.call('home_controls')['ok']
+        assert rig.facade.arm_trajectory['manual_clearance']['cause'] == 'INPUT'
+        assert rig.facade.arm_trajectory['manual_clearance']['action'] == 'button'
+    raw.update(go2_pose_source='measured')
+    rig.connection.telemetry_received_at -= 1
+    assert not rig.call('home_controls')['ok']
+    rig.measure([-.01, 0., 0., 0.])
+    monkeypatch.setattr('elesim_pilot.main.BUDGET_S', 0.)
+    assert not rig.call('home_controls')['ok']
+    assert rig.facade.arm_trajectory['manual_clearance']['cause'] == 'TIMEOUT'
+    assert len(rig.messages) == 1
+    rig.connection.lease_id = 'other'
+    assert 'manual_clearance' not in rig.facade.arm_trajectory
+
+
+def test_manual_library_failure_never_falls_back_to_sim(rig, tmp_path):
+    rig.select_robot()
+    rig.facade._configure_manual_checker(tmp_path/'missing.so')
+    rig.measure([-.01, 0., 0., 0.])
+    assert not rig.call('home_controls')['ok']
+    assert not rig.messages
+    report = rig.facade.arm_trajectory['manual_clearance']
+    assert report['state'] == 'UNRESOLVED' and 'missing.so' in report['reason']
+
+
+@pytest.mark.parametrize('action', ['home_controls', 'extend_arm_controls', 'slider'])
+@pytest.mark.parametrize('loss', ['missing', 'ambiguous', 'sim', 'boot', 'lease', 'selection', 'mount'])
+def test_robot_route_loss_never_uses_sim_or_cached_measurement(rig, manual_library, action, loss):
+    rig.select_robot()
+    rig.facade._configure_manual_checker(manual_library)
+    rig.measure([-.01, 0., 0., 0.])
+    c = rig.connection
+    if loss == 'missing':
+        c.endpoints.clear()
+    elif loss == 'ambiguous':
+        c.endpoints.append(dict(c.endpoints[0]))
+    elif loss == 'sim':
+        c.endpoints[0] = dict(c.endpoints[0], role='sim')
+    elif loss == 'boot':
+        c.endpoints[0]['instance_id'] = 'new'
+    elif loss == 'lease':
+        c.lease_id = 'new'
+    elif loss == 'selection':
+        c.desired_target = 'other'
+    else:
+        rig.service._go2_arm_mount = None
+    response = rig.roll(.01) if action == 'slider' else rig.call(action)
+    assert not response['ok'] and ('mount' if loss == 'mount' else 'route') in response['error']
+    assert not rig.messages and rig.facade._home_return is None
+    assert rig.client.last_commanded_q is None
+
+
+@pytest.mark.parametrize('failure', ['abi', 'geometry'])
+def test_robot_checker_incompatible_inputs_block_send(rig, monkeypatch, tmp_path, manual_library, failure):
+    rig.select_robot()
+    rig.measure([-.01, 0., 0., 0.])
+    if failure == 'abi':
+        monkeypatch.setattr('elesim_pilot.robot.arm.predicted_manual.ct.CDLL', lambda path: NS())
+        expected = 'manual_sweep_v4'
+    else:
+        (tmp_path/'robot.yml').write_bytes((MODEL/'robot.yml').read_bytes())
+        (tmp_path/'metadata.json').write_text('{}')
+        monkeypatch.setattr(rig.facade._manual_collision.geometry.arm, 'model_dir', tmp_path)
+        expected = 'no mounted geometry'
+    rig.facade._configure_manual_checker(manual_library)
+    assert not rig.call('extend_arm_controls')['ok']
+    report = rig.facade.arm_trajectory['manual_clearance']
+    assert report['cause'] == 'CHECKER' and expected in report['reason']
+    assert not rig.messages
+
+
+@pytest.mark.parametrize('action', ['home_controls', 'extend_arm_controls', 'slider'])
+def test_manual_budget_includes_admission_before_dds_send(rig, manual_library, action, monkeypatch):
+    rig.select_robot()
+    rig.facade._configure_manual_checker(manual_library)
+    now = [time.monotonic()]
+    monkeypatch.setattr(time, 'monotonic', lambda: now[0])
+    rig.measure([-.01, 0., 0., 0.])
+    def delayed_guard(payload):
+        now[0] += .011
+        return True
+    rig.connection.motion_guard = delayed_guard
+    result = rig.roll(.01) if action == 'slider' else rig.call(action)
+    assert not result['ok'] and 'expired before DDS send' in result['error']
+    report = rig.facade.arm_trajectory['manual_clearance']
+    assert report['state'] == 'UNRESOLVED' and report['cause'] == 'TIMEOUT'
+    assert report['elapsed_ms'] >= 10
+    assert not rig.messages and rig.client.last_commanded_q is None
+
+
+def test_manual_dispatch_error_preserves_previous_send_and_clearance(rig, manual_library):
+    rig.select_robot()
+    rig.facade._configure_manual_checker(manual_library)
+    rig.measure([-.01, 0., 0., 0.])
+    assert rig.roll(.01)['ok']
+    prior = rig.connection.arm_command_status()['sent']
+    def unavailable(*args, **kwargs):
+        raise RuntimeError('DDS write failed')
+    rig.connection._active_endpoint.send = unavailable
+    result = rig.call('home_controls')
+    assert not result['ok'] and 'DDS write failed' in result['error']
+    report = rig.facade.arm_trajectory['manual_clearance']
+    assert report['state'] == 'CLEAR' and report['cause'] == 'DISPATCH'
+    assert report['reason'] == 'DDS write failed'
+    assert rig.connection.arm_command_status()['sent'] == prior
+    assert len(rig.messages) == 1

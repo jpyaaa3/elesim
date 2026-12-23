@@ -297,6 +297,7 @@ function applyLanguage(next) {
     button.classList.toggle("active", button.dataset.language === language);
   });
   slots.forEach(updateSshMode);
+  renderChangeScope();
   renderRoleBlocks();
   updateRoleChoices();
   updateInstallationLookupButtons();
@@ -1142,7 +1143,7 @@ function updateGpuDeviceOptions(role) {
     const fixed = String(policy.device || "");
     if (fixed && !seen.has(fixed)) values.push({value: fixed, label: fixed, title: fixed});
   }
-  if (role === "ui" && policy?.selected_mode === "specific") {
+  if (policy?.mode === "inherit" && policy.selected_mode === "specific") {
     const selected = String(policy.selected_device || "");
     if (selected && !values.some(entry => entry.value === selected)) {
       values.push({value: selected, label: selected, title: selected});
@@ -1255,6 +1256,8 @@ function applyRuntimeGpuPolicies(hosts) {
         device: policy.mode === "specific" ? String(policy.device || "") : "",
         selected_mode: policy.selected_mode,
         selected_device: policy.selected_device,
+        selection_scope: policy.selection_scope,
+        viewer: policy.viewer,
       };
     });
     ["pilot", "sim", "ui"].forEach((role) => {
@@ -1264,18 +1267,25 @@ function applyRuntimeGpuPolicies(hosts) {
   });
   ["pilot", "sim", "ui"].forEach((role) => {
     const previous = gpuPolicies[role];
-    const firstSelection = next[role].mode === "inherit" && previous?.mode !== "inherit";
+    if (role === "sim" && typeof next.sim.viewer === "boolean"
+        && (previous?.selection_scope !== next.sim.selection_scope || previous?.viewer == null)) {
+      const viewer = byId("use-viewer");
+      if (viewer) viewer.checked = next.sim.viewer;
+    }
+    // Local installation capabilities may arrive before the registered
+    // instance. Never carry a draft from one system or host to another.
+    const firstSelection = next[role].mode === "inherit" && (
+      previous?.mode !== "inherit" || previous.selection_scope !== next[role].selection_scope
+      || (previous.selected_mode == null && next[role].selected_mode != null));
     gpuPolicies[role] = next[role];
     gpuDevices[role] = nextDevices[role];
     if (firstSelection) {
       updateGpuDeviceOptions(role);
       const inherit = byId(`${role}-gpu-inherit`);
-      if (inherit) inherit.checked = role === "ui"
-        ? next[role].selected_mode != null && next[role].selected_mode !== "cpu" : true;
-      if (role === "ui") {
-        const device = byId(`${role}-gpu-device`);
-        if (device) device.value = next[role].selected_device || "";
-      }
+      const selected = next[role].selected_mode;
+      if (inherit) inherit.checked = selected == null ? role !== "ui" : selected !== "cpu";
+      const device = byId(`${role}-gpu-device`);
+      if (device) device.value = selected === "specific" ? next[role].selected_device : "";
     }
   });
   updateRuntimeOptions();
@@ -1458,7 +1468,71 @@ async function runApplyJob() {
   await startJob("prepare");
 }
 
-function markWorkflowDirty() {
+// Compare to the form as opened. Saving a draft never proves that a host is running it.
+let initialScope = null;
+const changedBootRoles = new Set();
+let sshEdited = false;
+
+function scopeSnapshot(topology) {
+  const hosts = new Map();
+  for (const host of topology.hosts) {
+    const assignments = host.units.flatMap(unit => unit.assignments.map(item =>
+      [item.role, item.endpoint_id, unit.id])).sort();
+    const installs = host.units.map(unit =>
+      [unit.id, unit.install_root, unit.bin_dir, unit.install_uuid, unit.project]).sort();
+    const releases = host.units.filter(unit => unit.install_mode === "container")
+      .map(unit => unit.release_key || "");
+    hosts.set(host.id, {
+      graph: JSON.stringify([host.local, host.jetson, host.dds, assignments]),
+      install: JSON.stringify(installs),
+      release: JSON.stringify(releases),
+      roles: assignments.filter(item => item[0] !== "robot").map(item => item[0]),
+    });
+  }
+  return {system: topology.system_id, security: topology.security_profile,
+    dds: JSON.stringify(topology.dds_graph), hosts};
+}
+
+function scopeMessages(before, after, management, bootRoles) {
+  const lines = [];
+  if (management) lines.push(t("scope.ssh"));
+  if (!before) lines.push(t("scope.initial"));
+  else {
+    if (before.system !== after.system) lines.push(t("scope.system"));
+    if (before.security !== after.security) lines.push(t("scope.security"));
+    let graphChanged = before.dds !== after.dds || before.hosts.size !== after.hosts.size;
+    for (const [id, host] of after.hosts) {
+      const previous = before.hosts.get(id);
+      if (!previous || previous.graph !== host.graph) graphChanged = true;
+      if (!previous) continue;
+      if (previous.install !== host.install) lines.push(id + " — " + t("scope.install"));
+      if (host.roles.length && previous.release !== host.release) {
+        lines.push(id + " [" + host.roles.join(", ") + "] — " + t("scope.release"));
+      }
+    }
+    if (graphChanged) lines.push(t("scope.graph"));
+  }
+  if (bootRoles.size) lines.push([...bootRoles].join(", ") + " — " + t("scope.boot"));
+  return lines;
+}
+
+function renderChangeScope(event) {
+  const output = byId("change-scope");
+  if (!output || !pageReady) return;
+  if (event?.target?.dataset?.field?.startsWith("ssh-")) sshEdited = true;
+  let current;
+  try {
+    current = scopeSnapshot(topologyFromForm());
+  } catch {
+    output.textContent = (sshEdited ? t("scope.ssh") + "\n" : "") + t("scope.incomplete");
+    return;
+  }
+  const lines = scopeMessages(initialScope, current, sshEdited, changedBootRoles);
+  output.textContent = lines.join("\n") || t("scope.unchanged");
+}
+
+function markWorkflowDirty(event) {
+  renderChangeScope(event);
   runtimeReady = false;
   runtimeRevision += 1;
   workflowStarted = false;
@@ -1485,7 +1559,7 @@ function renderRuntimeStatus(result) {
   // edits and job transitions clear runtimeReady before polling again.
   runtimeReady = workflowApplied && hosts.length > 0 && hosts.every((host) =>
     host.state === "checking" ? previouslyReady
-      : host.reachable && (host.inventory_ready ?? host.reachable) && (host.roles || []).every((role) =>
+      : host.reachable && !host.gpu_policy_error && (host.inventory_ready ?? host.reachable) && (host.roles || []).every((role) =>
         !["pilot", "sim", "ui"].includes(role)
         || ["inherit", "specific", "cpu"].includes(host.gpu_policy?.[role]?.mode)));
   applyRuntimeGpuPolicies(hosts);
@@ -1504,13 +1578,16 @@ function renderRuntimeStatus(result) {
       }).join(", ")
       : "";
     const policyDetail = policies ? `; ${policies}` : "";
-    const policyError = host.gpu_policy_error ? `; gpu-policy=${host.gpu_policy_error}` : "";
+    const policyError = host.gpu_policy_error
+      ? `; gpu-policy=${host.gpu_policy_error} — ${t("runtime.inventoryRetry")}` : "";
     const detail = host.detail
       ? ` - ${host.detail}${policyDetail}${policyError}`
       : (policyDetail || policyError) ? ` -${policyDetail}${policyError}` : "";
-    return `${host.host_id}: ${state} [${roles}]${detail}`;
+    const running = host.reachable && host.running_roles?.length
+      ? ` ${t("runtime.runningRoles")} [${host.running_roles.join(", ")}]` : "";
+    return `${host.host_id}: ${state} [${roles}]${running}${detail}`;
   });
-  byId("runtime-status").textContent = rows.join("\n") || "-";
+  byId("runtime-status").textContent = rows.length ? [...rows, t("runtime.scope")].join("\n") : "-";
   updateWorkflow();
 }
 
@@ -1610,6 +1687,7 @@ async function pollJob() {
       const context = await api("/api/context");
       applyRuntimeCapabilities(context);
       if (context.topology) applyTopology(context.topology);
+      renderChangeScope();
       // A sidecar-discovered address is factual input, not an implicit save.
       // Keep the form populated but require the operator to validate/save it
       // before another security or runtime action can be enabled.
@@ -1885,8 +1963,17 @@ function bindEvents() {
     control.addEventListener("change", markWorkflowDirty);
   });
   ["pilot", "sim", "ui"].forEach((role) => {
-    byId(`${role}-gpu-inherit`)?.addEventListener("change", updateRuntimeOptions);
-    byId(`${role}-gpu-device`)?.addEventListener("change", updateRuntimeOptions);
+    for (const option of ["inherit", "device"]) {
+      byId(`${role}-gpu-${option}`)?.addEventListener("change", () => {
+        updateRuntimeOptions();
+        changedBootRoles.add(role);
+        renderChangeScope();
+      });
+    }
+  });
+  byId("use-viewer").addEventListener("change", () => {
+    changedBootRoles.add("sim");
+    renderChangeScope();
   });
   byId("add-host").addEventListener("click", () => {
     const robotChoice = document.querySelector('input[name="new-host-kind"][value="robot"]');
@@ -1982,7 +2069,16 @@ async function initialize() {
     renderRoleBlocks();
     updateRoleChoices();
     updateHostLimit();
+    if (context.topology) {
+      try {
+        initialScope = scopeSnapshot(topologyFromForm());
+      } catch {
+        // An incomplete migrated form still needs the regular Save validation.
+        initialScope = null;
+      }
+    }
     pageReady = true;
+    renderChangeScope();
     updateWorkflow();
     await pollJob();
     await pollRuntimeStatus();

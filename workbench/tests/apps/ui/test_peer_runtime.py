@@ -331,3 +331,38 @@ def test_owned_peer_is_recreated_after_initial_or_heartbeat_failure() -> None:
         assert hub.registered is True
     finally:
         hub.close()
+
+
+def test_shared_operator_discovery_does_not_confirm_reply_or_reuse_old_boot():
+    from dataclasses import replace
+    from elesim_protocol import OPERATOR_VIEW_SCHEMA_VERSION
+    from elesim_ui.operator_session import OperatorSession
+    from workbench.tests.apps.ui.test_operator_session import result
+
+    client = Client()
+    peers = []
+    client.node = SimpleNamespace(discover=lambda *, role: tuple(peers) if role == "pilot" else ())
+    hub = UiPeerHub(endpoint_id="ui-a", client=client, autostart=False)
+    channel = hub.channel("operator")
+    session = OperatorSession(ui_id="ui-a", pilot_id="pilot-a", peer=channel, autostart=False)
+    try:
+        session.run_cycle(channel)
+        assert session.status.dds_online and not session.status.pilot_discovered
+        assert not client.sent
+        peers.append(SimpleNamespace(identity=SimpleNamespace(endpoint_id="pilot-a", boot_id="one"),
+                                     descriptor=EndpointDescriptor("pilot-a", "pilot")))
+        session.run_cycle(channel)
+        assert session.status.pilot_discovered and not session.status.pilot_online
+        request = client.sent[-1].payload
+        assert request["operation"] == "view_snapshot"
+        view = dict(schema_version=OPERATOR_VIEW_SCHEMA_VERSION, state={}, service={})
+        reply = result(request["request_id"], view)
+        hub._dispatch(replace(reply, source_boot_id="one"))
+        session.run_cycle(channel)
+        assert session.status.pilot_online
+        peers[0].identity.boot_id = "two"
+        session.run_cycle(channel)
+        assert not session.status.pilot_online and session.status.pilot_discovered
+        assert all(m.payload["operation"] == "view_snapshot" for m in client.sent)
+    finally:
+        hub.close()

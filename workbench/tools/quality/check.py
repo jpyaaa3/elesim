@@ -91,7 +91,7 @@ CHECKS: tuple[Check, ...] = (
     Check(
         "topology",
         ("workbench/tests/system/smoke_topology.py",),
-        (PROTOCOL_SRC,),
+        (PROTOCOL_SRC, "payload/runtime/native/robot/app", "payload/runtime/docker/sim/app"),
         module="script",
         description="Router-free four-process DDS topology smoke test",
     ),
@@ -108,6 +108,13 @@ CHECKS: tuple[Check, ...] = (
         (PROTOCOL_SRC, "payload/runtime/docker/sim/app"),
         module="script",
         description="Capability-gated scene load/clear over a real DDS UI session",
+    ),
+    Check(
+        "arm-command-diagnostics",
+        ("workbench/tests/system/test_arm_command_diagnostics.py",),
+        (PROTOCOL_SRC, "payload/runtime/docker/pilot/app", "payload/runtime/docker/ui/app",
+         "payload/runtime/native/robot/app"),
+        description="UI request, Pilot send, Robot response and authority rejection on an in-memory carrier",
     ),
     Check(
         "arm-operating-range",

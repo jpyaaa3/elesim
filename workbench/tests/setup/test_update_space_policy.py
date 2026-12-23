@@ -1,9 +1,12 @@
 from types import SimpleNamespace
 
+import pytest
+
 from elesim_setup import build_cache
 
 
 def test_update_growth_is_unlimited_unless_configured(tmp_path, monkeypatch):
+    monkeypatch.delenv("WSL_DISTRO_NAME", raising=False)
     release = tmp_path / "releases" / "old"
     release.mkdir(parents=True)
     (release / "manifest.json").touch()
@@ -16,6 +19,63 @@ def test_update_growth_is_unlimited_unless_configured(tmp_path, monkeypatch):
     assert build_cache.build_space_floor(directory, "owner")[1] == 8*gib
     monkeypatch.setenv("ELESIM_UPDATE_BUILD_BUDGET_GIB", "12")
     assert build_cache.build_space_floor(directory, "owner")[1] == 38*gib
+
+
+def test_desktop_volume_requires_matching_engine_and_existing_disk(tmp_path, monkeypatch, capsys):
+    disk = tmp_path / "Local App Data" / "docker_data.vhdx"
+    disk.parent.mkdir()
+    disk.touch()
+    replies = {"docker": "Docker Desktop|local", "docker.exe": "other",
+               "powershell.exe": "D:\\Local App Data\\docker_data.vhdx", "wslpath": str(disk)}
+    calls = []
+
+    def query(args, **kwargs):
+        calls.append(args[0])
+        return replies[args[0]] + "\r\n"
+
+    monkeypatch.setattr(build_cache.subprocess, "check_output", query)
+    monkeypatch.delenv("WSL_DISTRO_NAME", raising=False)
+    assert build_cache._desktop_disk() is None and not calls
+    monkeypatch.setenv("WSL_DISTRO_NAME", "Ubuntu")
+    assert build_cache._desktop_disk() is None
+    assert calls == ["docker", "docker.exe"]
+    replies["docker.exe"] = "local"
+    assert build_cache._desktop_disk() == disk
+    disk.unlink()
+    assert build_cache._desktop_disk() is None
+    assert "Windows disk space unverified" in capsys.readouterr().err
+
+
+def test_low_host_space_rejects_before_builder_start(tmp_path, monkeypatch):
+    monkeypatch.setattr(build_cache, "verify", lambda *_: "builder")
+    monkeypatch.setattr(build_cache, "_desktop_disk", lambda: tmp_path / "disk.vhdx")
+    monkeypatch.setattr(build_cache.shutil, "disk_usage", lambda _: SimpleNamespace(free=8*1024**3))
+    monkeypatch.setattr(build_cache.subprocess, "run", lambda *a, **k: pytest.fail("unexpected start"))
+    with pytest.raises(RuntimeError, match="Windows drive"):
+        build_cache.build_space_floor(tmp_path, "owner")
+
+
+def test_host_space_drop_interrupts_only_current_build(tmp_path, monkeypatch):
+    disk = tmp_path / "docker_data.vhdx"
+    monkeypatch.setattr(build_cache, "build_space_floor", lambda *_: ("worker", 8*1024**2, disk))
+    monkeypatch.setattr(build_cache, "_worker_free_kib", lambda _: 870*1024**2)
+    monkeypatch.setattr(build_cache.shutil, "disk_usage", lambda _: SimpleNamespace(free=7*1024**3))
+    signals = []
+
+    def wait(timeout):
+        if not signals:
+            raise build_cache.subprocess.TimeoutExpired("build", timeout)
+        return 130
+
+    def start(command, start_new_session):
+        assert start_new_session
+        return SimpleNamespace(pid=1234, wait=wait, poll=lambda: None)
+
+    monkeypatch.setattr(build_cache.subprocess, "Popen", start)
+    monkeypatch.setattr(build_cache.os, "killpg", lambda pid, sig: signals.append((pid, sig)))
+    with pytest.raises(RuntimeError, match="8 GiB reserve"):
+        build_cache.guarded_build(tmp_path, "owner", ["build"])
+    assert signals == [(1234, build_cache.signal.SIGINT)]
 
 
 def test_gpu_probe_detects_nvml_mismatch_and_skips_cpu(tmp_path):

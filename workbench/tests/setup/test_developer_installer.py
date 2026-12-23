@@ -68,6 +68,16 @@ def test_developer_attachment_joins_the_canonical_runtime_project(local_state) -
     development_context = state.prefix_path / "containers/build/development"
     assert (development_context / "runtime-contract/sim/requirements.lock").is_file()
     assert (development_context / "runtime-contract/shared/Dockerfile.app").is_file()
+    sim = ROOT / "payload/runtime/docker/sim"
+    recipe = (development_context / "Dockerfile").read_bytes()
+    assert recipe.startswith((sim / "quadrants/Dockerfile.stage").read_bytes())
+    assert b"COPY --from=quadrants_builder /out/" in recipe
+    for name in ("build.sh", "newton-args.patch", "whole-kernel-cse.patch", "scene-compile.patch"):
+        assert (development_context / "quadrants" / name).read_bytes() == (sim / "quadrants" / name).read_bytes()
+    assert b'python3 /tmp/elesim/engine/verify_engine.py "$COMPUTE_MODE" /tmp/qd-built' in recipe
+    for name in ("stationary_joints.patch", "rigid_substeps.patch", "frozen_import.patch", "verify_engine.py"):
+        original = sim / "app/elesim_sim/simulation/genesis" / name
+        assert (development_context / "engine" / name).read_bytes() == original.read_bytes()
 
     # A development shell is tooling, not a runtime role or DDS identity.
     assert "ROS_DOMAIN_ID" not in dev["environment"]

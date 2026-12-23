@@ -7,12 +7,14 @@ import time
 
 import numpy as np
 
-from .manual_collision import (
-    ArmClearanceViolation, _BODY_MAX, _BODY_MIN, _HOUSING_HIGH, _HOUSING_LOW,
-)
+from .go2_world import BODY_NAMES, collision_frame
+from .mounted_manual import mounted_model
+from .manual_collision import ArmClearanceViolation
 
 LIBRARY = Path('/opt/elesim/native/libelesim_manual.so')
 BUDGET_S = .010
+# Bisection resolution in m/rad. Never inflate geometry by this amount.
+SLIDER_RESOLUTION = np.array([.00025, .00375, .00375, .00375])
 
 
 class ManualBudgetExceeded(ValueError):
@@ -75,18 +77,9 @@ class ServoProfile:
         return times, points
 
 
-def _frame(matrix):
-    frame = np.ascontiguousarray(matrix, dtype=np.float64)
-    if frame.shape != (4, 4) or not np.isfinite(frame).all():
-        raise ValueError('invalid manual arm frame')
-    rotation = frame[:3, :3]
-    if np.max(abs(rotation.T @ rotation - np.eye(3))) > 1e-8:
-        raise ValueError('invalid manual arm rotation')
-    return frame
-
-
 class PredictedManualCollision:
     def __init__(self, guard, profile, library=LIBRARY):
+        self.diagnostic = None
         self.profile = profile
         g = guard.geometry
         arm = self.arm = g.arm
@@ -95,7 +88,7 @@ class PredictedManualCollision:
             raise ValueError('unsupported manual arm geometry')
         # Pack constant data once. The C++ reader uses the same link order as the URDF.
         joints = {j['child']: j for j in arm.joints}
-        links, spheres = [], []
+        links = []
         for i, name in enumerate(arm.names):
             parent, axis, multiplier, offset = -1, -1, 0., 0.
             direction, origin = np.zeros(3), np.eye(4)
@@ -112,24 +105,20 @@ class PredictedManualCollision:
                     if (axis not in range(4) or j['kind'] != expected
                             or abs(np.linalg.norm(direction)-1) > 1e-10):
                         raise ValueError('invalid manual arm joint')
-            first = len(spheres)
-            spheres.extend((*p, r) for p, r in zip(arm.local[name], arm.radii[name]))
-            links.append([*origin[:3].flat, parent, axis, multiplier, offset, *direction,
-                          first, len(spheres)-first, g._tracking_margin[first], *g._lipschitz[first]])
+            # Fill the remaining sphere range and movement bounds from the mounted model.
+            links.append([*origin[:3].flat, parent, axis, multiplier, offset, *direction] + [0.]*7)
         self.links = np.array(links, dtype=np.float64)
-        self.spheres = np.array(spheres, dtype=np.float64)
-        self.pairs = np.column_stack((arm._pair_a, arm._pair_b, arm.required_gap, arm.pair_lipschitz))
-        self.boxes = np.vstack((np.column_stack((_BODY_MIN, _BODY_MAX)),
-                                np.r_[_HOUSING_LOW, _HOUSING_HIGH]))
-        if (self.links.shape[1] != 26 or self.pairs.shape[1] != 7 or self.boxes.shape != (4, 6)
-                or self.spheres.shape != (arm.sphere_count, 4)
+        self.spheres, self.pairs, self.boxes = mounted_model(arm, self.links)
+        if (self.links.shape[1] != 26 or self.pairs.shape[1] != 7 or self.boxes.shape != (5, 6)
+                or self.spheres.shape != (int(self.links[:, 20].sum()), 4)
                 or not all(x.flags.c_contiguous and np.isfinite(x).all()
                            for x in (self.links, self.spheres, self.pairs, self.boxes))):
             raise ValueError('invalid manual collision model')
-        self._kernel = ct.CDLL(str(library)).manual_sweep_v2
+        native = ct.CDLL(str(library))
+        self._kernel = native.manual_sweep_v4
         ptr = ct.c_void_p
         self._kernel.argtypes = [ptr, ct.c_int, ptr, ptr, ct.c_int, ptr, ptr, ptr, ct.c_double,
-                                 ptr, ct.c_int, ct.c_double, ptr]
+                                 ptr, ct.c_int, ct.c_double, ptr, ct.c_double]
         self._kernel.restype = ct.c_int
 
     def slider_target(self, start, goal, world, body, edited, *, velocity=None, deadline=None):
@@ -140,6 +129,9 @@ class PredictedManualCollision:
             self.require_path(start, goal, world, body, velocity=velocity, deadline=deadline)
             return goal
         except ArmClearanceViolation as blocked:
+            rejection = self.diagnostic
+            if np.array_equal(start, blocked.q):
+                raise
             low, high = np.where(edited, start, goal), goal
             # Only a single moving joint can reuse a certified spatial interval.
             # After braking, every target beyond the stopping point traverses
@@ -150,9 +142,10 @@ class PredictedManualCollision:
             if single and np.all((blocked.q-low)*(blocked.q-high) <= 0):
                 high = blocked.q
             best = None
+            accepted = None
             longest = 0.
             for _ in range(10):
-                if np.all(abs(high-low) <= .25*self.arm.uncertainty):
+                if np.all(abs(high-low) <= SLIDER_RESOLUTION):
                     break
                 before = time.monotonic()
                 if best is not None and deadline-before < 1.5*longest:
@@ -165,17 +158,23 @@ class PredictedManualCollision:
                 except ArmClearanceViolation:
                     high = mid
                 else:
+                    accepted = self.diagnostic
                     best = low = mid
                 longest = max(longest, time.monotonic()-before)
             if best is None:
+                self.diagnostic = rejection
                 raise
+            self.diagnostic = dict(accepted, clipped=True, limit=rejection)
             return best
 
     def require_path(self, start, goal, world, body=None, *, velocity=None, deadline=None):
         deadline = time.monotonic()+BUDGET_S if deadline is None else deadline
+        self.diagnostic = None
+        if body is None:
+            raise ValueError('mounted manual check requires Go2 pose')
         start, goal = self.arm._q(start), self.arm._q(goal)
-        world = _frame(world)
-        body = None if body is None else _frame(body)
+        world = collision_frame(world)
+        body = collision_frame(body)
         _, points = self.profile.checkpoints(start, goal, velocity)
         points = np.ascontiguousarray(points, dtype=np.float64)
         if (points.ndim != 2 or points.shape[1] != 4 or len(points) > 33
@@ -184,22 +183,25 @@ class PredictedManualCollision:
         # Reversal extrema are explicit knots, so bounds include braking overshoot.
         if (np.any(points < self.arm.bounds[:, 0]-1e-9) or np.any(points > self.arm.bounds[:, 1]+1e-9)):
             raise ValueError('manual braking path exceeds joint limits')
-        report = np.zeros(7)
+        report = np.zeros(9)
         remaining = deadline-time.monotonic()
         if remaining <= 0:
             raise ManualBudgetExceeded('manual arm check timed out')
         result = self._kernel(self.links.ctypes.data, len(self.links), self.spheres.ctypes.data,
                               self.pairs.ctypes.data, len(self.pairs), self.boxes.ctypes.data,
-                              world.ctypes.data, None if body is None else body.ctypes.data,
+                              world.ctypes.data, body.ctypes.data,
                               self.margin, points.ctypes.data, len(points),
-                              remaining, report.ctypes.data)
+                              remaining, report.ctypes.data, self.arm.margin_m)
         if result == 4 or time.monotonic() >= deadline:
             raise ManualBudgetExceeded('manual arm clearance not certified within budget')
+        self.diagnostic = dict(state='CLEAR', checks=int(report[0]))
         if result:
-            name = self.arm.names[int(report[1])]
-            if result == 3:
-                reason = f'self-collision margin between {name} and {self.arm.names[int(report[2])]}'
-            else:
-                reason = f'{name} near ' + ('floor' if result == 1 else 'Go2 body')
-            raise ArmClearanceViolation('manual arm path blocked: '+reason, report[3:])
+            a, b = map(int, report[1:3])
+            other = self.arm.names[b] if b >= 0 else ('floor', *BODY_NAMES, 'plate_0', 'plate_1')[-b-1]
+            gap, required = report[7:9]*1000
+            state = 'OVERLAP' if gap <= 0 else 'MARGIN'
+            pair = f'{self.arm.names[a]} / {other}'
+            self.diagnostic.update(state=state, pair=pair, gap_mm=float(gap),
+                                   reserve_mm=float(gap-required), margin_mm=float(required))
+            raise ArmClearanceViolation(f'manual arm path blocked: {state} {pair}', report[3:7])
         return int(report[0])

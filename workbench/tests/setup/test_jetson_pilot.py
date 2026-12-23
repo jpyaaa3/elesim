@@ -147,3 +147,16 @@ def test_jetson_repository_failure_stops_before_apt(tmp_path, failure, expected)
     )
     assert result.returncode == expected, result.stdout + result.stderr
     assert not marker.exists()
+
+
+def test_jetson_missing_triton_fails_build_probe(local_state, jetson_host):
+    state = local_state(roles=("pilot",))
+    installer = ContainerInstaller(state)
+    installer._write_role_context("pilot")
+    recipe = (state.prefix_path / "containers/build/pilot/Dockerfile").read_text()
+    probe = next(line.strip().rstrip("\\") for line in recipe.splitlines()
+                 if "stage=jetson-dependencies" in line)
+    result = subprocess.run(["sh", "-c", probe.replace("python -c", "python3 -I -S -c")],
+                            capture_output=True, text=True)
+    assert result.returncode == 1
+    assert "No module named 'triton'" in result.stderr and "ARM64 Triton" in result.stderr

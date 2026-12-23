@@ -591,11 +591,11 @@ class ConnectionDeploymentRunner:
                     operation = operations[host.host_id]
                     operation.runtime_network_check(host)
                     inventory = operation.runtime_inventory(host)
+                    if inventory.get("gpu_policy_error"):
+                        raise RuntimeError(f"{host.host_id}: {inventory['gpu_policy_error']}")
                     self._runtime_inventory_cache[(json.dumps(topology.to_dict(), sort_keys=True), host.host_id)] = (
                         time.monotonic(), dict(inventory),
                     )
-                    if inventory.get("gpu_policy_error"):
-                        raise RuntimeError(f"{host.host_id}: {inventory['gpu_policy_error']}")
                     log(f"validated: {host.host_id}")
 
                 _run_host_phase(
@@ -3087,38 +3087,48 @@ class ConnectionDeploymentRunner:
             except Exception as exc:
                 status_error = exc
 
+            if status_error is not None or (value is not None and (
+                "gpu_policy" in value or "gpu_policy_error" in value or "inventory_ready" in value
+            )):
+                # A fresh observation wins even if an older helper cannot
+                # omit inventory from its status response.
+                inventory = {}
+                using_cached_inventory = False
+
             # The concrete lifecycle now includes GPU policy/devices in its
             # status response. Older installs and structural test operations
             # may not, so retain a compatibility fallback only for those.
             inventory_probe = getattr(operation, "runtime_inventory", None)
             needs_inventory = (
                 value is None
-                or "gpu_policy" not in value
-                or "gpu_devices" not in value
+                or (not value.get("gpu_policy_error") and value.get("inventory_ready") is not False
+                    and ("gpu_policy" not in value or "gpu_devices" not in value))
             )
-            if needs_inventory and not inventory and callable(inventory_probe):
+            if (needs_inventory and not inventory and callable(inventory_probe)
+                    and (status_error is None or isinstance(status_error, ScopedInstanceNotRegisteredError))):
                 try:
                     inventory = dict(inventory_probe(host))
-                    inventory["inventory_ready"] = not bool(
-                        inventory.get("gpu_policy_error")
-                    )
-                    self._runtime_inventory_cache[cache_key] = (time.monotonic(), dict(inventory))
                 except Exception as exc:
-                    status_error = exc
+                    inventory = {"inventory_ready": False, "gpu_policy_error": str(exc)[:512] or type(exc).__name__}
 
             if value is None:
                 value = {}
             if inventory:
                 value.update(inventory)
-            if not using_cached_inventory and "gpu_policy" in value and "gpu_devices" in value:
+            if value.get("gpu_policy_error") or (
+                status_error is not None and not isinstance(status_error, ScopedInstanceNotRegisteredError)
+            ):
+                value["inventory_ready"] = False
+            elif "inventory_ready" not in value and "gpu_policy" in value:
+                value["inventory_ready"] = True
+            # Keep a transient failed lookup out of the 30-second success cache.
+            if status_error is not None or not value.get("inventory_ready"):
+                self._runtime_inventory_cache.pop(cache_key, None)
+            elif not using_cached_inventory and "gpu_policy" in value and "gpu_devices" in value:
                 self._runtime_inventory_cache[cache_key] = (time.monotonic(), {
-                    key: value[key] for key in ("gpu_policy", "gpu_devices", "gpu_policy_error", "inventory_ready")
+                    key: value[key] for key in ("gpu_policy", "gpu_devices", "inventory_ready")
                     if key in value
                 })
-            if "inventory_ready" not in value and (
-                "gpu_policy" in value or "gpu_devices" in value
-            ):
-                value["inventory_ready"] = not bool(value.get("gpu_policy_error"))
 
             # Runtime status is keyed by the stable host ID; discard labels
             # returned by an older remote helper.

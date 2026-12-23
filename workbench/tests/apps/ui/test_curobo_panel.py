@@ -76,6 +76,29 @@ def test_request_error_is_kept_after_callback_and_other_snapshots(monkeypatch):
         messages.clear()
         ik._draw_curobo(panel)
         assert "Request failed: Robot not connected" in messages, (phase, messages)
+        assert any("[ID unavailable]" in line for line in messages)
+
+
+def test_stop_failure_keeps_own_request_across_disconnect(monkeypatch):
+    messages = capture_status(monkeypatch)
+    callbacks = []
+    def submit(**kwargs):
+        callbacks.append(kwargs)
+        return f"req-{len(callbacks)}"
+    live = NS(pilot_online=True, last_snapshot_age_s=0., last_failure="other request")
+    session = NS(status=live, service_value=lambda *_: {"phase": "executing"})
+    panel = NS(service=NS(session=session, plan_arm_to_target=submit, cancel_arm_trajectory=submit))
+    ik._path_request(panel, "plan_arm_to_target")
+    ik._path_request(panel, "cancel_arm_trajectory")
+    callbacks[1]["on_error"]("timeout")
+    callbacks[0]["on_error"]("late failure")
+    stamp = panel._curobo_action["failed_at"]
+    for live.pilot_online in (False, True):
+        messages.clear()
+        ik._draw_curobo(panel)
+        assert f"{stamp} cancel_arm_trajectory [req-2]" in messages
+        assert "Request failed: timeout" in messages
+        assert any("Stop unconfirmed" in line for line in messages)
 
 
 @pytest.mark.parametrize("current_xyz", [
@@ -195,7 +218,9 @@ def test_manual_panel_targets_and_hug_with_details_collapsed(monkeypatch, status
     assert inputs == ["Target xyz", "Target dir"]
     assert buttons == ["Plan", "Execute", "Stop", "Hug"]
     assert not hasattr(panel, "_curobo_action")
-    assert messages == ["Target diameter", "cuRobo | idle | " + ("Blocked" if status else "Unavailable")]
+    assert messages[:2] == ["Target diameter", "cuRobo | idle | " + ("Blocked" if status else "Unavailable")]
+    if status:
+        assert "Planning unavailable: lease required" in messages
 
 
 def test_stop_can_interrupt_pending_plan_once(monkeypatch):
@@ -212,6 +237,36 @@ def test_stop_can_interrupt_pending_plan_once(monkeypatch):
     assert len(requests) == 2
     assert panel._curobo_action["name"] == "cancel_arm_trajectory"
     assert panel._curobo_action["pending"]
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_stop_callback_eviction_allows_explicit_retry_without_replay(monkeypatch, accepted):
+    from elesim_ui.operator import RemoteControlService
+    from elesim_ui.operator_session import OperatorSession
+
+    messages = capture_status(monkeypatch)
+    session = OperatorSession(ui_id="ui", pilot_id="pilot", max_pending=16, autostart=False)
+    panel = NS(service=RemoteControlService(session, NS()))
+    ik._path_request(panel, "cancel_arm_trajectory")
+    action = panel._curobo_action
+    request_id = action["request_id"]
+    assert session._requests[request_id].kwargs == {}
+    session._complete(request_id, ok=accepted, error="test failure", now=session.clock())
+    for i in range(session.max_pending):
+        session._enqueue_callback(lambda _: None, i)
+    assert len(session._callbacks) == session.max_pending
+    assert action["pending"]
+    panel.service.poll()
+    ik._draw_curobo(panel)
+    assert not action["pending"] and session.pending_count == 0
+    assert any(request_id in line for line in messages)
+    assert any("Outcome unconfirmed: UI callback queue full" in line for line in messages)
+    assert any("Stop unconfirmed" in line for line in messages)
+    ik.imgui.button = lambda label, width: label == "Stop"
+    ik._draw_curobo(panel)
+    ik._draw_curobo(panel)
+    assert panel._curobo_action["request_id"] != request_id
+    assert session.pending_count == 1
 
 
 def test_target_direction_edit_updates_marker_without_planning(monkeypatch):
@@ -295,3 +350,82 @@ def test_demo_toggle_plan_and_execute_are_separate(monkeypatch, robot):
     ik.imgui.button = lambda label, width: label == "Execute Policy"
     ik._draw_curobo(panel)
     assert calls[-1] == ("demo", 100)
+
+
+def test_failure_origin_is_from_pilot_not_latest_ui_action(monkeypatch):
+    messages = capture_status(monkeypatch)
+    ik.imgui.tree_node = lambda _: False
+    status = dict(phase="failed", reason="overcurrent",
+                  failure_origin=dict(request_id="execute-one", failed_utc="2026-12-22T09:34:26Z"))
+    panel = NS(service=NS(session=NS(service_value=lambda *_: status)),
+               _curobo_action=dict(name="plan_arm_to_target", request_id="other"))
+    ik._draw_curobo(panel)
+    assert "Pilot failure 2026-12-22T09:34:26Z [execute-one]" in messages
+    assert "overcurrent" in messages
+    assert not any("other" in line for line in messages)
+
+
+def test_position_ik_warmup_is_visible_with_details_closed(monkeypatch):
+    messages = capture_status(monkeypatch)
+    ik.imgui.tree_node = lambda _: False
+    report = dict(stage='position_ik_warmup', elapsed_s=4.5, cache='restored')
+    status = dict(available=True, phase='idle', planner_startup=report)
+    panel = NS(service=NS(session=NS(service_value=lambda *_: status)))
+    ik._draw_curobo(panel)
+    assert any('Warming position IK' in m and '4.5 s' in m and 'restored' in m for m in messages)
+    report.update(stage='failed', reason='CUDA unavailable')
+    ik._draw_curobo(panel)
+    assert 'CUDA unavailable' in messages
+
+
+@pytest.mark.parametrize("phase", ["executing", "settling"])
+def test_worker_exit_does_not_hide_active_execution_or_show_planning_time(monkeypatch, phase):
+    messages = capture_status(monkeypatch)
+    ik.imgui.tree_node = lambda _: False
+    startup = dict(stage="stopped", elapsed_s=25., reason="cuRobo worker exited")
+    status = dict(phase=phase, stage="Waiting for feedback", elapsed_s=8., execution_elapsed_s=1.5,
+                  planner_startup=startup)
+    panel = NS(service=NS(session=NS(service_value=lambda *_: status)))
+    ik._draw_curobo(panel)
+    assert any("Worker stopped" in line for line in messages)
+    assert any("Check Pilot and GPU status" in line for line in messages)
+    assert any("Waiting for feedback" in line and "execution elapsed: 1.5 s" in line for line in messages)
+    assert not any("planning elapsed" in line or "Startup failed" in line for line in messages)
+
+
+@pytest.mark.parametrize("phase,stage,reason", [
+    ("planning", "Checking Robot Hug with cuRobo", ""),
+    ("failed", "Planning failed during collision checks", "Claw intersects floor"),
+    ("failed", "saved path preflight failed", "saved trajectory checksum mismatch"),
+    ("failed", "Execution failed during Streaming timed path (waypoint 3)", "stale feedback"),
+    ("cancelled", "cancelled", "operator cancelled"),
+    ("completed", "Sim hug trajectory completed", ""),
+])
+def test_curobo_stage_visible_when_collapsed(monkeypatch, phase, stage, reason):
+    messages = capture_status(monkeypatch)
+    ik.imgui.tree_node = lambda _: False
+    status = dict(phase=phase, available=True, stage=stage, reason=reason)
+    panel = NS(service=NS(session=NS(service_value=lambda *_: status)))
+    ik._draw_curobo(panel)
+    assert any(stage in message for message in messages)
+    if reason:
+        assert reason in messages
+    if stage == "saved path preflight failed":
+        assert any("model, world and motor mapping" in message for message in messages)
+    assert any('Replan' in message for message in messages) == (phase == 'failed')
+
+
+@pytest.mark.parametrize("online,age", [(False, .01), (True, .351)])
+@pytest.mark.parametrize("clicked", ["Plan", "Execute", "Stop"])
+def test_stale_planner_snapshot_hides_readiness_but_preserves_stop(monkeypatch, online, age, clicked):
+    messages = capture_status(monkeypatch)
+    ik.imgui.button = lambda name, width: name == clicked
+    calls = []
+    status = dict(available=True, phase="ready", plan_id="old",
+                  planner_startup=dict(stage="ready", elapsed_s=2.))
+    session = NS(status=NS(pilot_online=online, last_snapshot_age_s=age), service_value=lambda *_: status)
+    service = NS(session=session, cancel_arm_trajectory=lambda **kwargs: calls.append("Stop"))
+    ik._draw_curobo(NS(service=service))
+    assert calls == (["Stop"] if clicked == "Stop" else [])
+    assert any("Motion is unconfirmed" in msg for msg in messages)
+    assert not any("ready" in msg for msg in messages)

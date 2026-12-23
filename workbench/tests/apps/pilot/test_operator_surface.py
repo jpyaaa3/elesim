@@ -13,7 +13,6 @@ something the dispatcher can actually call.
 
 from __future__ import annotations
 
-import importlib.util
 import inspect
 import threading
 
@@ -170,8 +169,6 @@ def test_respawn_cleanup_keeps_motion_fenced_until_workers_exit():
 
 def test_every_service_call_the_pilot_advertises_exists():
     """A name in the allowlist the pilot cannot resolve fails only when pressed."""
-    if importlib.util.find_spec("shapely") is None:
-        pytest.skip("Pilot facade requires Shapely 2 for hug geometry")
     from elesim_pilot.main import _ControlFacade
 
     facade = object.__new__(_ControlFacade)
@@ -204,7 +201,6 @@ def test_allowlists_do_not_overlap():
 
 
 def test_legacy_ik_intent_only_prepares_a_curobo_plan():
-    pytest.importorskip("shapely")
     from unittest.mock import Mock
     from elesim_pilot.main import _ControlFacade
 

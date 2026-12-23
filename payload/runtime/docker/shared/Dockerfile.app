@@ -170,6 +170,7 @@ RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked \
 # BuildKit has no GPU. Check the CUDA user-space linkage and CPU extension now;
 # an actual Orin CUDA/NMS/YOLO probe remains a separate runtime verification.
 RUN if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]; then \
+      python -c 'import triton, triton.language; assert triton.__version__ == "3.6.0"' || { echo "role=pilot stage=jetson-dependencies - check pinned ARM64 Triton 3.6.0 and Python 3.10 before rebuilding" >&2; exit 1; }; \
       python -m pip check && \
       python -c 'import numpy as np, torch, torchvision; assert torch.__version__ == "2.11.0"; assert torch.version.cuda == "12.6"; assert torchvision.__version__ == "0.26.0"; assert torch.ops.torchvision._cuda_version() == 12060; torch.from_numpy(np.zeros(1, dtype=np.float32)); assert torchvision.ops.nms(torch.tensor([[0., 0., 1., 1.]]), torch.tensor([1.]), 0.5).tolist() == [0]; assert torchvision.io.encode_jpeg(torch.zeros((3, 8, 8), dtype=torch.uint8)).numel() > 0'; \
     fi
@@ -227,7 +228,7 @@ RUN if [ "$ROLE" = sim ]; then \
 
 COPY --from=see_builder /opt/elesim/native/ /opt/elesim/native/
 RUN if [ "$ROLE" = pilot ]; then \
-      python -c 'import ctypes; ctypes.CDLL("/opt/elesim/native/libelesim_see.so"); ctypes.CDLL("/opt/elesim/native/libelesim_manual.so").manual_sweep_v2'; \
+      python -c 'import ctypes; ctypes.CDLL("/opt/elesim/native/libelesim_see.so"); lib=ctypes.CDLL("/opt/elesim/native/libelesim_manual.so"); lib.manual_sweep_v4'; \
     fi
 
 COPY entrypoint /usr/local/bin/elesim-entrypoint

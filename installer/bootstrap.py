@@ -832,7 +832,19 @@ def _download_archive(
                     isinstance(reason, socket.gaierror) and reason.errno == socket.EAI_AGAIN
                 )
             if not retry or attempt == 4:
-                raise
+                # The archive is staged in a temporary subdirectory of the URL cache.
+                detail = (f"host={socket.gethostname()} role=setup stage=source-download "
+                          f"attempt={attempt}/4 retries stopped. {exc}. "
+                          "Check source access, DNS and local storage before rerunning installation.")
+                try:
+                    with tempfile.NamedTemporaryFile(mode="w", dir=archive.parent.parent,
+                                                     prefix="source-download-", suffix=".log",
+                                                     delete=False) as log:
+                        log.write(detail + "\n")
+                    detail += f" log={log.name}"
+                except OSError:
+                    detail += " log unavailable. Check setup cache permissions."
+                raise BootstrapError(detail) from exc
             delay = 2 ** attempt
             print(f"[bootstrap] {exc} (attempt {attempt}/4). Retrying in {delay}s",
                   file=sys.stderr, flush=True)
@@ -900,6 +912,10 @@ def _download_archive_once(
                         break
                     digest.update(chunk)
                     handle.write(chunk)
+            # read(size) can return EOF without raising IncompleteRead.
+            remaining = getattr(response, "length", None)
+            if remaining:
+                raise http.client.IncompleteRead(b"", remaining)
             return status, response_etag, response_last_modified, digest.hexdigest()
     except BootstrapError:
         raise

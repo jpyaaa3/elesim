@@ -296,7 +296,23 @@ def test_completed_callback_queue_is_bounded() -> None:
     assert value._callbacks[-1][1] == value.max_pending + 3
 
 
-def test_peer_error_retires_the_exact_request_immediately() -> None:
+def test_local_queue_rejections_log_each_action_with_its_display_timestamp(capsys):
+    value = session(Clock())
+    for _ in range(value.max_pending):
+        value.submit("service_call", "home_controls")
+    errors = []
+    for _ in range(2):
+        request = value.submit("service_call", "cancel_arm_trajectory", on_error=errors.append)
+        failure = value.status.last_failure
+        assert f"cancel_arm_trajectory [{request}] UI queue full" in failure
+        assert "check DDS connectivity" in failure
+        assert capsys.readouterr().out == f"[ui-dds] {failure}\n"
+        assert request not in value._requests
+    value.dispatch_callbacks()
+    assert errors == [f"operator request queue is full ({value.max_pending})"] * 2
+
+
+def test_peer_error_retires_the_exact_request_immediately(capsys) -> None:
     clock = Clock()
     value = session(clock)
     endpoint = Endpoint()
@@ -321,6 +337,8 @@ def test_peer_error_retires_the_exact_request_immediately() -> None:
     value.run_cycle(endpoint, now=clock.now)
 
     assert "pilot is unavailable" in value.status.last_error
+    assert f"torque_on [{failed}] DDS rejected UI request" in value.status.last_failure
+    assert value.status.last_failure in capsys.readouterr().out
     assert failed not in value._requests and other in value._requests
     endpoint.inbox.extend([result(failed), result(other, True)])
     value.run_cycle(endpoint, now=clock.now)
@@ -346,3 +364,132 @@ def test_transport_reset_marks_operator_dds_offline() -> None:
 
     assert value.status.dds_online is False
     assert "operator transport failed" in value.status.last_error
+
+
+def test_timeout_keeps_request_identity_through_view_refresh():
+    clock = Clock()
+    value = session(clock)
+    endpoint = Endpoint()
+    request_id = value.submit("service_call", "stop_pick_e2e")
+    value.run_cycle(endpoint, now=0.)
+    clock.now = 2.
+    value.run_cycle(endpoint, now=2.)
+    assert request_id in value.status.last_failure
+    assert "before retrying" in value.status.last_failure
+    view = value.request_snapshot()
+    value.run_cycle(endpoint, now=2.)
+    endpoint.inbox.append(result(view, {"schema_version": OPERATOR_VIEW_SCHEMA_VERSION,
+                                        "state": {}, "service": {}}))
+    value.run_cycle(endpoint, now=2.)
+    assert not value.status.last_error and request_id in value.status.last_failure
+
+
+def test_repeated_transport_failure_expires_intents_and_clears_online_status():
+    clock = Clock()
+    value = session(clock)
+    healthy = Endpoint()
+    snapshot = value.request_snapshot()
+    value.run_cycle(healthy)
+    healthy.inbox.append(result(snapshot, {"schema_version": OPERATOR_VIEW_SCHEMA_VERSION,
+                                           "state": {}, "service": {}}))
+    value.run_cycle(healthy)
+    assert value.status.pilot_online
+    errors = []
+    request = value.submit("service_call", "stop_pick_e2e", on_error=errors.append)
+    for clock.now in (.1, .5, 1.1, 1.5):
+        with pytest.raises(DdsTransportError):
+            value.run_cycle(FailingHeartbeatEndpoint())
+        assert not value.status.pilot_online
+    value.dispatch_callbacks()
+    assert len(errors) == 1 and request in errors[0]
+    assert "UI send unconfirmed" in value.status.last_failure
+    value.run_cycle(healthy)
+    assert all(entry[1]["payload"]["request_id"] != request for entry in healthy.sent)
+
+
+def test_initial_transport_failure_keeps_expiring_requests(monkeypatch):
+    clock = Clock()
+    value = session(clock)
+    def fail(*args, **kwargs):
+        clock.now += 1
+        raise DdsTransportError("offline")
+    value.peer_factory = fail
+    monkeypatch.setattr(value._stop, "wait", lambda _: value._stop.set() if clock.now >= 2 else None)
+    request = value.submit("service_call", "stop_pick_e2e")
+    value._run()
+    assert not value.pending_count and request in value.status.last_failure
+    assert not value.status.dds_online
+
+
+def test_operator_action_keeps_newer_request_visible_when_earlier_reply_arrives():
+    clock, endpoint = Clock(), Endpoint()
+    value = session(clock)
+    first = value.submit("service_call", "home_controls")
+    assert first in value.status.last_action and "queued" in value.status.last_action
+    value.run_cycle(endpoint)
+    current = value.submit("service_call", "extend_arm_controls")
+    value.run_cycle(endpoint)
+    endpoint.inbox.append(result(first, ok=False))
+    value.run_cycle(endpoint)
+    assert current in value.status.last_action and "awaiting reply" in value.status.last_action
+    assert first in value.status.last_failure and "Pilot rejected" in value.status.last_failure
+    endpoint.inbox.append(result(current))
+    value.run_cycle(endpoint)
+    assert "Pilot accepted" in value.status.last_action and current in value.status.last_action
+    value.submit("service_call", "send_go2_velocity")
+    assert current in value.status.last_action
+
+
+def test_discovery_needs_a_sent_snapshot_and_current_pilot_boot():
+    from dataclasses import replace
+    from types import SimpleNamespace as NS
+    endpoint = Endpoint()
+    peer = NS(identity=NS(endpoint_id='pilot-a', boot_id='first'), descriptor=NS(role='pilot'))
+    endpoint.node = NS(discover=lambda role: [peer])
+    value = session(Clock())
+    request = value.request_snapshot()
+    view = dict(schema_version=OPERATOR_VIEW_SCHEMA_VERSION, state={}, service={})
+    first = replace(result(request, view), source_boot_id='first')
+    endpoint.inbox.append(first)  # The matching request has not left the UI yet.
+    value.run_cycle(endpoint)
+    assert value.status.dds_online and value.status.pilot_discovered
+    assert not value.status.pilot_online
+    endpoint.inbox.append(first)
+    value.run_cycle(endpoint)
+    assert value.status.pilot_online
+    pending = value.request_snapshot()
+    value.run_cycle(endpoint)
+    peer.identity.boot_id = 'second'
+    endpoint.inbox.append(replace(result(pending, view), source_boot_id='first'))
+    value.run_cycle(endpoint)
+    assert value.status.pilot_discovered and not value.status.pilot_online
+    new = endpoint.sent[-1][1]['payload']['request_id']
+    assert new != pending
+    for wrong in (dict(source_id='other', source_boot_id='second'), dict(source_boot_id='first')):
+        endpoint.inbox.append(replace(result(new, view), **wrong))
+        value.run_cycle(endpoint)
+        assert not value.status.pilot_online
+    endpoint.inbox.append(replace(result(new, view), source_boot_id='second'))
+    value.run_cycle(endpoint)
+    assert value.status.pilot_online
+    endpoint.node.discover = lambda role: []
+    value.run_cycle(endpoint)
+    assert value.status.dds_online and value.status.pilot_discovered is False
+    assert not value.status.pilot_online
+
+
+def test_transport_recovery_cannot_restore_online_from_previously_fresh_reply():
+    clock, endpoint = Clock(), Endpoint()
+    value = session(clock)
+    request = value.request_snapshot()
+    value.run_cycle(endpoint)
+    view = dict(schema_version=OPERATOR_VIEW_SCHEMA_VERSION, state={}, service={})
+    endpoint.inbox.append(result(request, view))
+    value.run_cycle(endpoint)
+    assert value.status.pilot_online
+    with pytest.raises(DdsTransportError):
+        value.run_cycle(FailingHeartbeatEndpoint())
+    value.run_cycle(endpoint)
+    assert value.status.dds_online and not value.status.pilot_online
+    assert value.status.last_snapshot_age_s == float('inf')
+    assert endpoint.sent[-1][1]['payload']['operation'] == 'view_snapshot'

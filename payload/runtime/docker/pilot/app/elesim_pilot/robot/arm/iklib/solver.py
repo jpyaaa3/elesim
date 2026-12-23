@@ -92,13 +92,18 @@ def load_solver_context(
     )
 
 
-@lru_cache(maxsize=2)
 def _load_curobo(model_path: str, world_path: str, mount=None):
     from pathlib import Path
+    # A replacement file at the same path must invalidate the IK collision world.
+    return _planner_for_world(model_path, Path(world_path).read_bytes(), mount)
+
+
+@lru_cache(maxsize=2)
+def _planner_for_world(model_path: str, world_bytes: bytes, mount):
     import yaml
     from ..curobo import CuRoboPlanner
     body = None if mount is None else np.asarray(mount).reshape(4, 4)
-    return CuRoboPlanner(model_path, world=yaml.safe_load(Path(world_path).read_text()), body_from_plate=body)
+    return CuRoboPlanner(model_path, world=yaml.safe_load(world_bytes), body_from_plate=body)
 
 
 @contextmanager

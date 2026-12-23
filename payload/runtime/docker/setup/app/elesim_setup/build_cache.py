@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -93,8 +94,64 @@ def _worker_free_kib(worker: str) -> int:
     return int(row[3])
 
 
-def build_space_floor(directory: Path, owner: str) -> tuple[str, int]:
+_RESERVE_KIB = 8 * 1024**2
+
+
+def _desktop_disk() -> Path | None:
+    """Only inspect a Windows disk for the same local Docker Desktop engine."""
+    if not os.environ.get("WSL_DISTRO_NAME"):
+        return None
+
+    def query(*args: str) -> str:
+        return subprocess.check_output(args, text=True, encoding="utf-8", timeout=5,
+                                       stderr=subprocess.DEVNULL).strip()
+
+    try:
+        system, _, engine = query("docker", "info", "--format", "{{.OperatingSystem}}|{{.ID}}").partition("|")
+        if system != "Docker Desktop" or not engine:
+            return None
+        if query("docker.exe", "--context", "desktop-linux", "info", "--format", "{{.ID}}") != engine:
+            return None
+        # Don't guess a drive if the data disk moved or Windows interop is disabled.
+        location = query("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$root = Join-Path $env:LOCALAPPDATA 'Docker\wsl'
+$settings = Join-Path $env:APPDATA 'Docker\settings-store.json'
+if (Test-Path -LiteralPath $settings) {
+    $cfg = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Json
+    if ($cfg.dataFolder) { $root = $cfg.dataFolder }
+    if ($cfg.diskImageLocation) { $root = $cfg.diskImageLocation }
+}
+foreach ($name in 'disk\docker_data.vhdx','docker_data.vhdx','data\ext4.vhdx') {
+    $file = Join-Path $root $name
+    if (Test-Path -LiteralPath $file -PathType Leaf) { Write-Output $file; break }
+}
+""")
+        if location:
+            disk = Path(query("wslpath", "-u", location))
+            if disk.is_absolute() and disk.is_file():
+                return disk
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        pass
+    print("EleSim builder: Windows disk space unverified. Check the Docker Desktop data drive.",
+          file=sys.stderr)
+    return None
+
+
+def _check_desktop_space(disk: Path | None) -> None:
+    if disk is None:
+        return
+    free = shutil.disk_usage(disk.parent).free // 1024
+    if free <= _RESERVE_KIB:
+        raise RuntimeError(f"Docker Desktop data drive has {free} KiB free (8 GiB reserve). "
+                           "Free space on the Windows drive holding the Docker disk image and retry.")
+
+
+def build_space_floor(directory: Path, owner: str) -> tuple[str, int, Path | None]:
     name = verify(directory, owner, os.environ.get("DOCKER_CONTEXT") or "default")
+    disk = _desktop_disk()
+    _check_desktop_space(disk)
     worker = "buildx_buildkit_" + name + "0"
     status = subprocess.run(["docker", "container", "inspect", "--format",
                              "{{.State.Running}}", worker], capture_output=True,
@@ -104,7 +161,7 @@ def build_space_floor(directory: Path, owner: str) -> tuple[str, int]:
                        check=True, stdout=subprocess.DEVNULL, timeout=120)
     initial = _worker_free_kib(worker)
     # Device headroom is independent of the optional per-update growth limit.
-    minimum = 8 * 1024**2
+    minimum = _RESERVE_KIB
     releases = directory.parent.parent / "releases"
     configured = os.environ.get("ELESIM_UPDATE_BUILD_BUDGET_GIB", "").strip()
     if configured and any(releases.glob("*/manifest.json")):
@@ -114,11 +171,11 @@ def build_space_floor(directory: Path, owner: str) -> tuple[str, int]:
         minimum = max(minimum, initial - budget * 1024**2)
     if initial <= minimum:
         raise RuntimeError(f"Insufficient Docker space for build: {initial} KiB free, reserve {minimum} KiB")
-    return worker, minimum
+    return worker, minimum, disk
 
 
 def guarded_build(directory: Path, owner: str, command: list[str]) -> int:
-    worker, minimum = build_space_floor(directory, owner)
+    worker, minimum, disk = build_space_floor(directory, owner)
     child = subprocess.Popen(command, start_new_session=True)
 
     def interrupt(signum, _frame):
@@ -130,10 +187,11 @@ def guarded_build(directory: Path, owner: str, command: list[str]) -> int:
             try:
                 return child.wait(timeout=2)
             except subprocess.TimeoutExpired:
+                _check_desktop_space(disk)
                 available = _worker_free_kib(worker)
                 if available <= minimum:
                     reason = "8 GiB free-space reserve; free disk space"
-                    if minimum > 8 * 1024**2:
+                    if minimum > _RESERVE_KIB:
                         reason = (f"ELESIM_UPDATE_BUILD_BUDGET_GIB={os.environ['ELESIM_UPDATE_BUILD_BUDGET_GIB']}; "
                                   "unset to remove the growth limit")
                     raise RuntimeError(f"Docker build space limit: {available} KiB free, floor {minimum} KiB ({reason})")

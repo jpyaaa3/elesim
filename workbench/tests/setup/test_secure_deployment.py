@@ -242,6 +242,46 @@ def test_scoped_launch_accepts_gui_options_matching_saved_policy(monkeypatch, ho
     assert commands[1][-2:] == ("lab", "cleanup-images")
 
 
+def test_scoped_gpu_form_reads_one_registration_for_both_roles(monkeypatch):
+    topology = _scoped_remote_topology()
+    lifecycle = InstalledElesimLifecycle(topology, scoped=True)
+    host = topology.host("server")
+    unit = replace(host.units[0], assignments=(RoleAssignment("pilot", "pilot-main"),
+                                               RoleAssignment("sim", "sim-main")))
+    host = replace(host, units=(unit,))
+    checks = []
+    monkeypatch.setattr(lifecycle, "_validate_scoped_target",
+                        lambda session, unit, local: checks.append((unit.unit_id, local)))
+    state = dict(system_id="lab", viewer=True, compute={"gpu_mode": "cpu"},
+                 role_compute={"sim": {"gpu_mode": "specific", "gpu_device": "2"}})
+    installed = {"gpu_mode": "inherit"}
+    reads = []
+    def run(argv, *, check=True):
+        if argv[1] == "show":
+            return RemoteCommandResult(0, json.dumps({"compute": installed}))
+        assert argv[0] == "cat" and argv[1].endswith("/instances/lab/state.json")
+        reads.append(argv)
+        return RemoteCommandResult(0, json.dumps(state))
+    session = SimpleNamespace(run=run)
+    policy, errors = lifecycle._gpu_policies(session, host)
+    assert not errors and checks == [("runtime", False)] and len(reads) == 1
+    assert policy["pilot"]["selected_mode"] == "cpu"
+    assert policy["sim"]["viewer"] is True
+    assert json.loads(policy["sim"]["selection_scope"]) == ["lab", "server", "runtime", SCOPED_INSTALL]
+    assert policy["sim"]["selected_mode"] == "specific" and policy["sim"]["selected_device"] == "2"
+    state["role_compute"]["sim"]["gpu_device"] = ""
+    with pytest.raises(RuntimeError, match="SIM GPU policy"):
+        lifecycle._gpu_policies(session, host)
+    state["viewer"] = "false"
+    with pytest.raises(RuntimeError, match="invalid Sim Viewer"):
+        lifecycle._gpu_policies(session, host)
+    state["viewer"] = True
+    installed.update(gpu_mode="specific", gpu_device="0")
+    fixed, errors = lifecycle._gpu_policies(session, host)
+    assert not errors and fixed["sim"]["viewer"] is True
+    assert fixed["sim"]["device"] == "0" and "selected_device" not in fixed["sim"]
+
+
 def test_scoped_launch_rejects_changed_gpu_before_start(monkeypatch):
     topology = _scoped_remote_topology()
     lifecycle = InstalledElesimLifecycle(topology, scoped=True)
@@ -501,6 +541,16 @@ def test_scoped_status_preserves_running_native_unit_when_runtime_unregistered(m
     assert status["registered"] is False
     assert status["units"]["runtime"]["state"] == "unregistered"
     assert status["units"]["robot-native"]["state"] == "running"
+    def unavailable(*args):
+        raise RuntimeError("Pilot GPU policy lookup failed")
+    monkeypatch.setattr(lifecycle, "_gpu_policies", unavailable)
+    status = lifecycle.status(Session(), host)
+    assert status["state"] == "degraded" and status["running_roles"] == ["robot"]
+    assert status["units"]["runtime"]["state"] == "unregistered"
+    assert status["inventory_ready"] is False
+    assert status["gpu_policy_error"] == "Pilot GPU policy lookup failed"
+    with pytest.raises(RuntimeError, match="Pilot GPU policy lookup failed"):
+        lifecycle.runtime_inventory(Session(), host)
 
 
 def test_status_after_runtime_preflight_reuses_scoped_target_validation(
@@ -3600,3 +3650,24 @@ def test_prepare_ui_policy_before_registration(status, body):
             with pytest.raises(RuntimeError, match="laptop/.*system=lab.*UI GPU"):
                 lifecycle._gpu_policies(Session(), topology.host("laptop"))
     assert len(reads) == (2 if status == 0 else 0)
+
+
+@pytest.mark.parametrize("denied", ["start", "stop", "is-active", None])
+def test_robot_policy_queries_never_actuate(denied):
+    calls = []
+    def run(argv, *, check):
+        calls.append(argv)
+        assert not check
+        if argv[:4] == ("sudo", "-n", "systemctl", "show"):
+            return secure_deployment.RemoteCommandResult(0, "loaded")
+        assert argv[:4] == ("sudo", "-n", "-l", "systemctl")
+        assert argv[-1] == "elesim-robot.service"
+        return secure_deployment.RemoteCommandResult(int(argv[4] == denied))
+    unit = SimpleNamespace(roles=("robot",), unit_id="arm")
+    session = SimpleNamespace(run=run)
+    if denied:
+        with pytest.raises(RuntimeError, match=f"edge/arm.*systemctl {denied}"):
+            secure_deployment._check_robot_permissions(session, "edge", unit)
+    else:
+        secure_deployment._check_robot_permissions(session, "edge", unit)
+        assert len(calls) == 5

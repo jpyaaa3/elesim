@@ -13,7 +13,7 @@ from scipy.spatial.distance import cdist
 import yaml
 
 from elesim_pilot.robot.arm.iklib.kinematics import _forward_grasp_world, _forward_link_tf
-from elesim_model_builder.curobo import _min_projection, narrow_curobo_model
+from elesim_model_builder.curobo import _min_projection, _velocity_limits, narrow_curobo_model
 
 ROOT = Path(__file__).resolve().parents[3]
 MODEL = ROOT / "payload/data/models/planning/zed-mini"
@@ -41,6 +41,20 @@ def range_update(tmp_path):
     return dict(assembly=assembly, arm_model=arm_model, output=output,
                 previous_assembly=previous_assembly, previous_arm_model=previous_arm,
                 robot_config=robot_config)
+
+
+@pytest.mark.parametrize("limit", [.72, 1.046, 1.2])
+def test_automatic_bend_rate_respects_lower_robot_cap(range_update, limit):
+    path = range_update["robot_config"]
+    raw = yaml.safe_load(path.read_text())
+    raw["arm"]["max_bend_rad_s"] = limit
+    path.write_text(yaml.safe_dump(raw))
+    robot, planning = _velocity_limits(path)
+    assert robot[2:] == [limit]*2
+    assert planning[2:] == [min(limit, 1.)]*2
+    if limit != 1.046:
+        with pytest.raises(ValueError, match="planning velocities changed"):
+            narrow_curobo_model(**range_update)
 
 
 def test_linear_narrowing_reuses_only_verified_geometry(range_update):
@@ -154,6 +168,16 @@ def test_artifact_is_portable_and_sources_are_current():
     independent = [joint.get("name") for joint in root.findall("joint")
                    if joint.get("type") != "fixed" and joint.find("mimic") is None]
     assert independent == metadata["joint_names"]
+    robot, planning = _velocity_limits(ROOT / "payload/config/robot/default.yaml")
+    assert metadata["robot_max_velocity"] == robot
+    assert metadata["max_velocity"] == planning
+    joint_limits = dict(zip(independent, planning, strict=True))
+    for joint in root.findall("joint"):
+        if joint.get("type") == "fixed":
+            continue
+        mimic = joint.find("mimic")
+        axis = joint.get("name") if mimic is None else mimic.get("joint")
+        assert float(joint.find("limit").get("velocity")) == pytest.approx(joint_limits[axis])
     assert len(root.findall(".//mimic")) == 8
     assert metadata["q_bounds"][0] == pytest.approx([-260/2000, 0.0])
     config = yaml.safe_load((MODEL / "robot.yml").read_text())["robot_cfg"]["kinematics"]

@@ -118,6 +118,10 @@ class PilotConnection:
         self.on_closing: Optional[Callable[[], None]] = None
         self.motion_guard: Optional[Callable[[dict[str, Any]], bool]] = None
         self.telemetry_received_at: Optional[float] = None
+        self._lease_reply_route = None
+        self._last_arm_send = None
+        self._arm_frame_route = None
+        self._operator_request_id = ""
         self.trajectory_telemetry: dict[str, Any] = {}
         self._imu_reader_received_at: float | None = None
         self._measurement_stamp: Optional[float] = None
@@ -240,6 +244,57 @@ class PilotConnection:
         descriptor = next((d for d in self.endpoints if d.get("endpoint_id") == self.active_target), {})
         return self.active_target, str(descriptor.get("instance_id", "")), self.lease_id
 
+    def manual_target_role(self, route):
+        peers = [d for d in self.endpoints if d.get("endpoint_id") == route[0]]
+        if (not all(route) or route != self.motion_route() or route[0] != self.desired_target
+                or len(peers) != 1 or peers[0].get("instance_id") != route[1]):
+            raise RuntimeError("manual control route unavailable, reconnect and select the target")
+        role = peers[0].get("role")
+        if role == "robot" or (role == "sim" and not self._known_robots):
+            return role
+        raise RuntimeError("manual control route changed, select a discovered Robot")
+
+    def measured_arm_matches_route(self, route):
+        return all(route) and self._arm_frame_route == route and self._measured_arm_q is not None
+
+    def _remember_send(self, sent, q, source):
+        route = self.motion_route()
+        if len(q) == 4 and all(route):
+            self._last_arm_send = (route, {
+                "id": getattr(sent, "message_id", ""), "q": list(q), "source": source,
+                "request_id": self._operator_request_id, "robot": "unconfirmed",
+                "sent_at": time.strftime("%Y-%m-%d %H:%M:%S%z"),
+            })
+
+    def arm_command_status(self):
+        """Diagnostic snapshot only. No authority tokens or inferred motor outcomes."""
+        route = self.motion_route()
+        target = self.desired_target or route[0]
+        robot = next((d for d in self.endpoints if d.get("endpoint_id") == target
+                      and d.get("role") == "robot"), None)
+        if not robot and target not in self._known_robots:
+            return {}
+        status = {"target": target, "discovered": robot is not None, "fresh": False}
+        if not robot or route[0] != target or not all(route):
+            return status
+        status["lease_reply"] = self._lease_reply_route == route
+        data = self.trajectory_telemetry
+        fresh = (self.measured_arm_matches_route(route)
+                 and self.telemetry_received_at is not None
+                 and 0 <= time.monotonic() - self.telemetry_received_at <= .35
+                 and not data.get("read_error")
+                 and not data.get("hardware_read_failures"))
+        status["fresh"] = fresh
+        if fresh:
+            status.update(measured=list(self._measured_arm_q),
+                          owner=self.pilot_id if data.get("lease_active") is True else None,
+                          torque=data.get("torque_enabled"),
+                          limits=data.get("motor_current_limits_ma", {}),
+                          currents=data.get("motor_currents_ma", {}))
+        if self._last_arm_send and self._last_arm_send[0] == route:
+            status["sent"] = dict(self._last_arm_send[1])
+        return status
+
     def clear_pending_motion(self) -> None:
         with self._outbox_lock:
             retained = []
@@ -254,7 +309,7 @@ class PilotConnection:
                 self._outbox.put(item)
             self._pending_target = None
 
-    def send_manual_arm(self, payload, route):
+    def send_manual_arm(self, payload, route, *, deadline=None):
         """Publish on the DDS thread while the measured-path certificate is current."""
         if (threading.get_ident() != self._connection_thread_ident or self._active_endpoint is None
                 or not all(route) or route != self.motion_route()):
@@ -264,7 +319,7 @@ class PilotConnection:
             # before admitting a move from measured feedback.
             if not self._outbox.empty() or self._pending_target is not None:
                 raise RuntimeError("manual arm command deferred: earlier motion is pending")
-        if not self._send_motion(self._active_endpoint, payload):
+        if not self._send_motion(self._active_endpoint, payload, manual_deadline=deadline):
             raise RuntimeError("manual arm motion rejected by the active control owner")
         self._last_target_sent_at = time.monotonic()
         if 'q' in payload:
@@ -281,8 +336,9 @@ class PilotConnection:
             raise RuntimeError("trajectory route fence changed")
         if source not in {"curobo", "object_scan", "reconstructed_hug"}:
             raise ValueError("invalid trajectory source")
-        self._active_endpoint.send("motion_command", target_id=route[0], lease_id=route[2],
+        sent = self._active_endpoint.send("motion_command", target_id=route[0], lease_id=route[2],
                                    payload={"command": "target", "source": source, "q": q})
+        self._remember_send(sent, q, source)
         self.state_sink.remember_trajectory_q(q)
 
     def release_trajectory_route(self, route: tuple[str, str, str]) -> None:
@@ -479,10 +535,12 @@ class PilotConnection:
             self.telemetry_received_at = None
             self._measurement_stamp = None
             self._measured_arm_q = self.measured_arm_velocity = None
+            self._last_arm_send = self._arm_frame_route = None
             self.trajectory_telemetry = {}
             self._imu_reader_received_at = None
             self.active_target = str(payload.get("target_id", ""))
             self.lease_id = str(payload.get("lease_id", ""))
+            self._lease_reply_route = (message.source_id, message.source_boot_id, message.lease_id)
             with self._imu_model_lock:
                 if self._imu_model_route != (self.active_target, self.lease_id):
                     self._imu_model_request = None
@@ -496,7 +554,7 @@ class PilotConnection:
                 state="selected",
                 source=self.pilot_id,
                 target=self.active_target,
-                lease=self.lease_id,
+                lease_active=bool(self.lease_id),
             )
             self.state_sink.target_changed(self.active_target)
             self._notify_target_changed(self.active_target)
@@ -534,9 +592,11 @@ class PilotConnection:
                 target=self.active_target or "none",
             )
             self.active_target = ""
+            self._lease_reply_route = None
             self.telemetry_received_at = None
             self._measurement_stamp = None
             self._measured_arm_q = self.measured_arm_velocity = None
+            self._last_arm_send = self._arm_frame_route = None
             self.trajectory_telemetry = {}
             self._imu_reader_received_at = None
             self.lease_id = ""
@@ -553,6 +613,11 @@ class PilotConnection:
             return
         if message_type == "telemetry":
             if not self.active_target or message.source_id == self.active_target:
+                frame_route = (message.source_id, getattr(message, "source_boot_id", ""), message.lease_id)
+                # Even a duplicate stamp can overwrite the pose used by the checker.
+                if (message.source_id == self.active_target and message.source_id in self._known_robots
+                        and frame_route != self.motion_route()):
+                    return
                 self.state_sink.accept_telemetry(payload)
                 observer = getattr(self, "telemetry_observer", None)
                 if observer is not None:
@@ -577,6 +642,9 @@ class PilotConnection:
                              isinstance(q, (list, tuple)) and len(q) == 4 and
                              all(isinstance(v, (int, float)) and math.isfinite(v) for v in q) and
                              isinstance(stamp, (int, float)) and math.isfinite(stamp))
+                    if valid and self._arm_frame_route != frame_route:
+                        # A new Robot process has its own monotonic clock and velocity history.
+                        self._measurement_stamp = self._measured_arm_q = None
                     if valid and (self._measurement_stamp is None or stamp > self._measurement_stamp):
                         # Hardware timestamps exclude transport jitter and duplicate snapshots.
                         last = self._measured_arm_q
@@ -588,6 +656,7 @@ class PilotConnection:
                         self._measured_arm_q = tuple(q) if payload.get('q_source') == 'measured' else None
                         self._measurement_stamp = stamp
                         self.telemetry_received_at = time.monotonic()
+                        self._arm_frame_route = frame_route
                     elif not valid and ('q' in payload or 'device' in payload):
                         self._measured_arm_q = self.measured_arm_velocity = None
                         self.telemetry_received_at = None
@@ -617,6 +686,21 @@ class PilotConnection:
             if self.simulation_status_handler is not None:
                 self.simulation_status_handler(status)
             return
+        if message_type in {"ack", "error"} and self._last_arm_send:
+            route, latest = self._last_arm_send
+            # DDS admission errors carry reply_to but no lease. Match the
+            # exact sending boot and still-current route without treating
+            # a transport rejection as an application acknowledgment.
+            if (latest["id"] and latest["id"] == payload.get("reply_to")
+                    and latest["robot"] == "unconfirmed"
+                    and route == self.motion_route()
+                    and route[:2] == (message.source_id, message.source_boot_id)):
+                reason = str(payload.get("reason", ""))[:256]
+                if message_type == "error" and not message.lease_id:
+                    latest.update(robot="DDS rejected", reason=reason)
+                elif (message_type == "ack" and message.lease_id == route[2]
+                      and isinstance(payload.get("ok"), bool)):
+                    latest.update(robot="accepted" if payload["ok"] else "rejected", reason=reason)
         if message_type == "ack":
             self.state_sink.accept_ack(payload)
             with self._imu_model_lock:
@@ -642,11 +726,14 @@ class PilotConnection:
                 }
             else:
                 try:
+                    self._operator_request_id = request_id
                     result = self.operator_handler(payload)
                 except Exception as exc:
                     reason = f"operator handler failed: {exc}"
                     self.state_sink.accept_error(reason)
                     result = {"request_id": request_id, "ok": False, "error": reason}
+                finally:
+                    self._operator_request_id = ""
             self._send_operator_result(endpoint, message, request_id=request_id, result=result)
 
     def _send_operator_result(
@@ -819,6 +906,7 @@ class PilotConnection:
         payload: dict[str, Any],
         *,
         allow_without_lease: bool = False,
+        manual_deadline: float | None = None,
     ) -> bool:
         if payload.get("command") not in {"estop", "torque_off"} and (self.active_target != self.desired_target or self.active_target not in {
             str(d['endpoint_id']) for d in self.motion_targets
@@ -901,12 +989,17 @@ class PilotConnection:
             },
             kind="producer",
         ):
-            endpoint.send(
+            if manual_deadline is not None and time.monotonic() >= manual_deadline:
+                from .robot.arm.predicted_manual import ManualBudgetExceeded
+                raise ManualBudgetExceeded("manual arm check expired before DDS send")
+            sent = endpoint.send(
                 "motion_command",
                 target_id=self.active_target,
                 payload=payload,
                 lease_id=self.lease_id,
             )
+        if payload.get("q") is not None:
+            self._remember_send(sent, payload["q"], payload.get("source", "target"))
         return True
 
     def _diagnostic(

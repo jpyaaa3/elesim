@@ -11,7 +11,6 @@ from typing import Any, Callable, Optional
 
 from elesim_protocol import (
     CAPABILITY_SIM_MOCK_HUG,
-    DdsTransportError,
     DdsRuntimeSettings,
     EndpointDescriptor,
     OPERATOR_OPERATIONS,
@@ -49,6 +48,9 @@ class OperatorStatus:
     pending_count: int
     last_error: str
     last_snapshot_age_s: float
+    last_failure: str = ""
+    last_action: str = ""
+    pilot_discovered: Optional[bool] = None
 
 
 @dataclass
@@ -62,8 +64,10 @@ class _Request:
     timeout_s: float
     on_result: Optional[ResultCallback] = None
     on_error: Optional[ErrorCallback] = None
+    callback_dropped: Optional[threading.Event] = None
     sent_at: Optional[float] = None
     message_id: str = ""
+    pilot_boot: Optional[str] = None
 
 
 class OperatorSession:
@@ -101,14 +105,18 @@ class OperatorSession:
         self._requests: dict[str, _Request] = {}
         self._outbox: OrderedDict[str, None] = OrderedDict()
         self._message_to_request: dict[str, str] = {}
-        self._callbacks: deque[tuple[Callable[[Any], None], Any]] = deque()
+        self._callbacks: deque[tuple[Callable[[Any], None], Any, Optional[threading.Event]]] = deque()
         self._state: dict[str, Any] = {}
         self._service: dict[str, Any] = {}
         self._snapshot_request_id = ""
         self._last_snapshot_requested_at: Optional[float] = None
         self._last_snapshot_at: Optional[float] = None
+        self._pilot_boot: Optional[str] = None
         self._dds_online = False
         self._last_error = ""
+        self._last_failure = ""
+        self._action_id = ""
+        self._last_action = ""
         self._last_error_log = ""
         self._last_error_log_at = 0.0
         if autostart:
@@ -150,7 +158,7 @@ class OperatorSession:
             with self._lock:
                 if not self._callbacks:
                     return
-                callback, value = self._callbacks.popleft()
+                callback, value, _ = self._callbacks.popleft()
             callback(value)
 
     @property
@@ -169,11 +177,38 @@ class OperatorSession:
             )
             return OperatorStatus(
                 dds_online=self._dds_online,
-                pilot_online=age <= self.pilot_stale_s,
+                pilot_online=self._dds_online and age <= self.pilot_stale_s,
+                pilot_discovered=None if self._pilot_boot is None else bool(self._pilot_boot),
                 pending_count=len(self._requests),
                 last_error=self._last_error,
+                last_failure=self._last_failure,
+                last_action=self._last_action,
                 last_snapshot_age_s=age,
             )
+
+    def _note_action(self, request: _Request, stage: str, error: str = "") -> str:
+        """Called under the session lock. Late replies cannot replace newer actions."""
+        if request.operation in {"view_snapshot", "snapshot"}:
+            return ""
+        text = (f"{time.strftime('%Y-%m-%d %H:%M:%S%z')} {request.name} "
+                f"[{request.request_id}] {stage}")
+        if error:
+            self._last_failure = text + " | " + error[:512]
+        if request.request_id == self._action_id:
+            self._last_action = text
+        return text
+
+    def _request_error(self, request: _Request, stage: str, message: str) -> None:
+        with self._lock:
+            context = self._note_action(request, stage, message)
+        # No Pilot log exists for a local rejection. Keep button actions
+        # searchable while retaining throttling for periodic traffic.
+        if request.operation == "service_call" and request.name not in _COALESCED_SERVICE_CALLS:
+            self._record_error(message, context=context)
+        else:
+            self._record_error(message)
+        if request.on_error is not None:
+            self._enqueue_callback(request.on_error, message, request.callback_dropped)
 
     def submit(
         self,
@@ -182,6 +217,7 @@ class OperatorSession:
         *args: Any,
         on_result: Optional[ResultCallback] = None,
         on_error: Optional[ErrorCallback] = None,
+        callback_dropped: Optional[threading.Event] = None,
         request_timeout_s: Optional[float] = None,
         **kwargs: Any,
     ) -> str:
@@ -202,6 +238,7 @@ class OperatorSession:
             ),
             on_result=on_result,
             on_error=on_error,
+            callback_dropped=callback_dropped,
         )
         with self._lock:
             is_reset = operation == "service_call" and request.name == _RESET_SERVICE_CALL
@@ -220,18 +257,19 @@ class OperatorSession:
                     prior = self._requests.pop(prior_id, None)
                     self._outbox.pop(prior_id, None)
                     if prior is not None and prior.on_error is not None:
-                        self._enqueue_callback(prior.on_error, "preempted by simulation respawn")
+                        self._enqueue_callback(prior.on_error, "preempted by simulation respawn", prior.callback_dropped)
             key = self._coalesce_key(request)
             if key is not None:
                 for prior_id, prior in tuple(self._requests.items()):
                     if prior.sent_at is None and self._coalesce_key(prior) == key:
                         self._requests.pop(prior_id, None)
                         self._outbox.pop(prior_id, None)
+            if operation == "service_call" and request.name != "send_go2_velocity":
+                self._action_id = request.request_id
+                self._note_action(request, "queued in UI")
             if len(self._requests) >= self.max_pending:
                 message = f"operator request queue is full ({self.max_pending})"
-                self._record_error(message)
-                if on_error is not None:
-                    self._enqueue_callback(on_error, message)
+                self._request_error(request, "UI queue full - check DDS connectivity", message)
                 return request.request_id
             self._requests[request.request_id] = request
             self._outbox[request.request_id] = None
@@ -261,46 +299,74 @@ class OperatorSession:
             self._last_snapshot_requested_at = self.clock()
         return request_id
 
+    def _observe_pilot(self, registered: bool, boot: Optional[str]) -> None:
+        """Retire read-only evidence on a transport break or Pilot boot change."""
+        with self._lock:
+            if (self._dds_online and not registered) or boot != self._pilot_boot:
+                self._last_snapshot_at = None
+                snapshot = self._requests.get(self._snapshot_request_id)
+                if snapshot is None or snapshot.sent_at is not None:
+                    self._last_snapshot_requested_at = None
+                if snapshot is not None and snapshot.sent_at is not None:
+                    self._requests.pop(snapshot.request_id)
+                    self._message_to_request.pop(snapshot.message_id, None)
+                    self._snapshot_request_id = ""
+            self._dds_online = registered
+            self._pilot_boot = boot
+
     def run_cycle(self, endpoint: Any, *, now: Optional[float] = None) -> None:
         current = self.clock() if now is None else float(now)
         try:
             endpoint.heartbeat()
-        except DdsTransportError as exc:
-            # A failed heartbeat must not leave the UI presenting the last
-            # successful DDS state as online while requests wait indefinitely.
-            self._dds_online = False
+            # Receiving advances the bounded DDS discovery directory.
+            messages = tuple(endpoint.receive(timeout_ms=10))
+            # The desktop shares a UiPeerChannel. Dedicated sessions use PeerClient.
+            discover = getattr(endpoint, "discover", None) or getattr(
+                getattr(endpoint, "node", None), "discover", None)
+            boot = None
+            if discover is not None:
+                matches = [peer.identity.boot_id for peer in discover(role="pilot")
+                           if peer.identity.endpoint_id == self.pilot_id and peer.descriptor.role == "pilot"]
+                boot = matches[0] if len(matches) == 1 else ""
+            self._observe_pilot(bool(endpoint.registered), boot)
+            for message in messages:
+                self._handle_message(message, now=current)
+            self._expire_requests(now=current)
+            self._schedule_snapshot(now=current)
+            if self._dds_online and boot != "":
+                self._flush_outbox(endpoint, now=current)
+        except Exception as exc:
+            # Transport failure must not suspend intent deadlines or permit
+            # a stale outbox to replay commands when discovery recovers.
+            self._observe_pilot(False, None)
+            self._expire_requests(now=current)
             self._record_error(f"operator transport failed: {exc}")
             raise
-        self._dds_online = bool(endpoint.registered)
-        # Keep operator intents responsive independently of the 10 Hz view
-        # snapshot cadence.  Slider values are latest-only, so the shorter
-        # wait reduces input latency without creating a growing queue.
-        for message in endpoint.receive(timeout_ms=10):
-            self._handle_message(message, now=current)
-        self._expire_requests(now=current)
-        self._schedule_snapshot(now=current)
-        if endpoint.registered:
-            self._flush_outbox(endpoint, now=current)
 
     def _run(self) -> None:
         endpoint = self.peer
         owns_endpoint = endpoint is None
         try:
-            if endpoint is None:
-                endpoint = self.peer_factory(
-                    EndpointDescriptor(self.ui_id, "ui", (CAPABILITY_SIM_MOCK_HUG,)),
-                    settings=self.settings,
-                    trace_context_provider=current_trace_context,
-                )
             while not self._stop.is_set():
+                if endpoint is None:
+                    try:
+                        endpoint = self.peer_factory(
+                            EndpointDescriptor(self.ui_id, "ui", (CAPABILITY_SIM_MOCK_HUG,)),
+                            settings=self.settings,
+                            trace_context_provider=current_trace_context,
+                        )
+                    except Exception as exc:
+                        self._dds_online = False
+                        self._expire_requests(now=self.clock())
+                        self._record_error(f"operator transport unavailable: {exc}")
+                        self._stop.wait(1.0)
+                        continue
                 try:
                     self.run_cycle(endpoint)
-                except Exception as exc:
-                    self._record_error(f"operator transport failed: {exc}")
+                except Exception:
                     self._stop.wait(0.10)
-        except Exception as exc:
-            self._record_error(f"operator transport unavailable: {exc}")
         finally:
+            self._dds_online = False
             if endpoint is not None and owns_endpoint:
                 endpoint.close()
 
@@ -366,18 +432,29 @@ class OperatorSession:
             with self._lock:
                 live = self._requests.get(request_id)
                 if live is not None:
+                    self._note_action(live, "sent to Pilot, awaiting reply")
                     live.sent_at = now
+                    live.pilot_boot = self._pilot_boot
                     live.message_id = str(envelope.message_id)
                     self._message_to_request[live.message_id] = request_id
 
     def _handle_message(self, message: Any, *, now: float) -> None:
         payload = dict(message.payload or {})
         if message.message_type == "operator_result":
+            if (not self._dds_online or message.source_id != self.pilot_id
+                    or (self._pilot_boot is not None and
+                        (not self._pilot_boot or message.source_boot_id != self._pilot_boot))):
+                return
             request_id = str(payload.get("request_id", ""))
+            with self._lock:
+                request = self._requests.get(request_id)
+                if request is None or request.sent_at is None or request.pilot_boot != self._pilot_boot:
+                    return
             try:
                 result = decode_value(payload.get("result"))
             except (TypeError, ValueError) as exc:
-                self._complete(request_id, ok=False, error=f"operator response invalid: {exc}", now=now)
+                self._complete(request_id, ok=False, error=f"operator response invalid: {exc}",
+                               stage="Invalid response - check UI and Pilot versions", now=now)
                 return
             self._complete(
                 request_id,
@@ -394,6 +471,7 @@ class OperatorSession:
                 self._complete(
                     request_id,
                     ok=False,
+                    stage="DDS rejected UI request - check endpoint and permissions",
                     error=str(payload.get("reason", "DDS peer rejected operator request")),
                     now=now,
                 )
@@ -405,6 +483,7 @@ class OperatorSession:
         ok: bool,
         result: Any = None,
         error: str = "",
+        stage: str = "",
         now: float,
     ) -> None:
         with self._lock:
@@ -418,9 +497,11 @@ class OperatorSession:
                 self._snapshot_request_id = ""
         if not ok:
             message = error or "operator request failed"
-            self._record_error(message)
-            if request.on_error is not None:
-                self._enqueue_callback(request.on_error, message)
+            if request.sent_at is None:
+                stage = "UI send unconfirmed - check DDS and request parameters"
+            elif not stage:
+                stage = "Pilot rejected request - check target, lease and fault details"
+            self._request_error(request, stage, message)
             return
         try:
             if request.operation == "view_snapshot":
@@ -436,13 +517,13 @@ class OperatorSession:
             else:
                 with self._lock:
                     self._last_snapshot_requested_at = None
+            with self._lock:
+                self._note_action(request, "Pilot accepted request")
             if request.on_result is not None:
-                self._enqueue_callback(request.on_result, result)
+                self._enqueue_callback(request.on_result, result, request.callback_dropped)
         except Exception as exc:
             message = f"operator response invalid: {exc}"
-            self._record_error(message)
-            if request.on_error is not None:
-                self._enqueue_callback(request.on_error, message)
+            self._request_error(request, "Invalid response - check UI and Pilot versions", message)
 
     def _expire_requests(self, *, now: float) -> None:
         with self._lock:
@@ -455,33 +536,39 @@ class OperatorSession:
             self._complete(
                 request_id,
                 ok=False,
+                stage="Pilot reply timeout - check target state before retrying",
                 error=f"operator request timed out: {request_id}",
                 now=now,
             )
 
-    def _record_error(self, message: str) -> None:
+    def _record_error(self, message: str, *, context: str = "") -> None:
         value = str(message)
+        detail = f"{context} | {value}" if context else value
         now = self.clock()
         with self._lock:
             self._last_error = value
             should_log = (
-                value != self._last_error_log
+                detail != self._last_error_log
                 or now - self._last_error_log_at >= 5.0
             )
             if should_log:
-                self._last_error_log = value
+                self._last_error_log = detail
                 self._last_error_log_at = now
         if should_log:
-            print(f"[ui-dds] {value}", flush=True)
+            print(f"[ui-dds] {detail}", flush=True)
 
     def _enqueue_callback(
         self,
         callback: Callable[[Any], None],
         value: Any,
+        dropped: Optional[threading.Event] = None,
     ) -> None:
         """Bound callbacks so a slow UI callback cannot create a backlog."""
 
         with self._lock:
             if len(self._callbacks) >= self.max_pending:
-                self._callbacks.popleft()
-            self._callbacks.append((callback, value))
+                _, _, evicted = self._callbacks.popleft()
+                if evicted is not None:
+                    # Wake the panel without invoking UI code on the DDS thread.
+                    evicted.set()
+            self._callbacks.append((callback, value, dropped))

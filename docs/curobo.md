@@ -129,6 +129,16 @@ python workbench/tests/system/smoke_curobo_startup.py \
   --world payload/config/pilot/world.yaml
 ```
 
+The startup probe emits stage entry times from worker spawn and durations of the preceding
+stage. Each request reports its own latency in `seconds` and the cumulative time in
+`since_spawn_s`. Keep the installation preparation log and full Pilot boot time separately.
+The installation validates owner, permissions, identity and content under
+`<prefix>/cache/pilot-curobo`. The worker reads the seed at `/opt/elesim/pilot-curobo`
+and uses a writable copy in `~/.cache/elesim-curobo/<key>` for CUDA and XDG caches.
+The key covers device and driver, Torch, CUDA, Warp, cuRobo, model, world and kernel inputs.
+A missing, incompatible or inaccessible seed allows ordinary initialization and is reported
+separately from worker readiness.
+
 The installed `elesim-plan` command (or
 `python -m elesim_pilot.robot.arm.curobo`) accepts an explicit world YAML:
 
@@ -269,8 +279,12 @@ and prepared start. Plans expire after 120 s and are consumed once. Moving
 the start beyond 1 mm / 0.015 rad or changing Target XYZ requires replanning.
 At most 4000 samples / 120 s are accepted. The existing adapter validates joint
 limits, sampled collisions and velocity caps. Robot's local slew/limits/deadman
-continue to apply. Planning velocity uses 100% of Robot's configured arm speed
-cap, and the execution path is re-sampled at intervals no longer than 25 ms
+continue to apply. The model records Robot's configured limits in
+`robot_max_velocity` and effective planning limits in `max_velocity`.
+Linear and Roll use the Robot limits. Both Bend axes retain the shipped
+automatic limit of 1.0 rad/s or the Robot limit if lower. These are command
+limits. Motor profiles and gearing also constrain physical motion.
+The execution path is re-sampled at intervals no longer than 25 ms
 with collision and joint-limit validation repeated on every inserted sample.
 During execution the waypoint clock waits when measured error reaches 90% of
 8 mm / 0.12 rad; exceeding those limits, non-advancing hardware

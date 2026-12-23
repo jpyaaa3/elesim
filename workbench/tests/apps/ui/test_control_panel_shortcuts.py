@@ -225,3 +225,57 @@ def test_robot_respawn_only_requests_display_origin(keyboard):
     assert sent == [("reset_mirror_origin", {
         "robot_id": "robot-go2", "robot_boot_id": "boot-a", "ttl_s": 2.0})] * 2
     assert not keyboard.resets and panel._go2_was_active and not panel._go2_respawn_blocked
+
+
+@pytest.mark.parametrize('state,label', [('CLEAR', 'Passed'), ('OVERLAP', 'Blocked'),
+                                         ('MARGIN', 'Blocked'), ('UNRESOLVED', 'Blocked')])
+def test_manual_clearance_diagnostic(monkeypatch, state, label):
+    lines = []
+    monkeypatch.setattr(control_4dof.imgui, 'text_colored', lambda text, *args: lines.append(text))
+    monkeypatch.setattr(control_4dof.imgui, 'text_wrapped', lines.append)
+    report = dict(state=state, elapsed_ms=1.24)
+    if state == 'UNRESOLVED':
+        report.update(reason='timeout')
+    else:
+        report.update(pair='claw / floor', gap_mm=5, margin_mm=15)
+    session = SimpleNamespace(service_value=lambda *args: dict(manual_clearance=report))
+    panel = SimpleNamespace(service=SimpleNamespace(session=session))
+    control_4dof._draw_manual_clearance(panel)
+    assert label in lines[0] and state in lines[0]
+    assert ('timeout' if state == 'UNRESOLVED' else 'claw / floor') in lines[1]
+
+
+def test_manual_obstacle_scope_visible_before_first_robot_motion(monkeypatch):
+    lines = []
+    monkeypatch.setattr(control_4dof.imgui, 'text_wrapped', lines.append)
+    session = SimpleNamespace(service_value=lambda *args: {'robot_hug_target': True})
+    control_4dof._draw_manual_clearance(SimpleNamespace(service=SimpleNamespace(session=session)))
+    assert 'world.yaml' in lines[0] and 'excluded' in lines[0]
+
+
+@pytest.mark.parametrize('report,expected', [
+    (dict(state='CLEAR', clipped=True, limit=dict(pair='claw / plate', gap_mm=1., margin_mm=2.)),
+     ['Limited', 'claw / plate', 'Path check only']),
+    (dict(state='CLEAR', cause='DISPATCH', reason='DDS write failed'),
+     ['Dispatch failed', 'DDS write failed', 'Motion may continue']),
+    (dict(state='UNRESOLVED', cause='TIMEOUT'), ['No new goal sent', 'Pilot load']),
+    (dict(state='UNRESOLVED', cause='INPUT'), ['No new goal sent', 'feedback']),
+    (dict(state='UNRESOLVED', cause='CHECKER'), ['No new goal sent', 'native checker']),
+    (dict(state='MARGIN'), ['No new goal sent', 'previous move may continue', 'different path']),
+])
+def test_manual_result_does_not_imply_motion_stopped(monkeypatch, report, expected):
+    lines = []
+    monkeypatch.setattr(control_4dof.imgui, 'text_colored', lambda text, *args: lines.append(text))
+    monkeypatch.setattr(control_4dof.imgui, 'text_wrapped', lines.append)
+    live = SimpleNamespace(pilot_online=True, last_snapshot_age_s=.05)
+    session = SimpleNamespace(status=live, service_value=lambda *args: dict(
+        manual_clearance=dict(report, elapsed_ms=1., action='slider')))
+    panel = SimpleNamespace(service=SimpleNamespace(session=session))
+    control_4dof._draw_manual_clearance(panel)
+    assert all(part in ' '.join(lines) for part in expected)
+    if report['state'] == 'CLEAR':
+        assert 'No new goal sent' not in ' '.join(lines)
+    lines.clear()
+    live.last_snapshot_age_s = .36
+    control_4dof._draw_manual_clearance(panel)
+    assert len(lines) == 1 and 'fresh Pilot snapshot' in lines[0]

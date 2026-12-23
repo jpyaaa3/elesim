@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import threading
 import time
 
 import imgui
@@ -104,17 +105,42 @@ def draw_ik_panel(panel) -> None:
         _draw_curobo(panel)
 
 
+def _request_failure(action, reason):
+    action["failed_at"] = time.strftime("%Y-%m-%d %H:%M:%S%z")
+    action["pending"] = False
+    fallback = type(reason).__name__ if isinstance(reason, Exception) else "No failure detail supplied"
+    action["error"] = str(reason).strip() or fallback
+
+
 def _path_request(panel, name, *args):
-    action = {"name": name, "pending": True, "error": "", "started": time.monotonic()}
+    dropped = threading.Event()
+    action = {"name": name, "pending": True, "error": "", "started": time.monotonic(),
+              "callback_dropped": dropped}
     panel._curobo_action = action
     def done(_result):
         action["pending"] = False
     def failed(reason):
-        action["pending"], action["error"] = False, str(reason)
+        _request_failure(action, reason)
     try:
-        getattr(panel.service, name)(*args, on_result=done, on_error=failed)
+        request_id = getattr(panel.service, name)(*args, on_result=done, on_error=failed,
+                                                  callback_dropped=dropped)
+        if isinstance(request_id, str) and request_id:
+            action["request_id"] = request_id
     except Exception as exc:
         failed(exc)
+
+
+def _draw_request_error(action):
+    if not action.get("error"):
+        return
+    name = action["name"]
+    imgui.text_wrapped(f"{action['failed_at']} {name} [{action.get('request_id', 'ID unavailable')}]")
+    label = "Outcome unconfirmed" if action.get("unconfirmed") else "Request failed"
+    imgui.text_wrapped(f"{label}: " + action["error"])
+    if name == "cancel_arm_trajectory":
+        imgui.text_wrapped("Stop unconfirmed. Check motion and Robot faults before issuing another command.")
+    else:
+        imgui.text_wrapped("Check Pilot connectivity and Robot state in Hardware before retrying.")
 
 
 def _action_button(label, enabled, width):
@@ -157,17 +183,23 @@ def _draw_hug_row(panel, button_width, enabled, *, robot=False):
 
 
 def _draw_curobo(panel):
+    live = getattr(panel.service.session, "status", None)
+    stale = live is not None and (not live.pilot_online or live.last_snapshot_age_s > .35)
     status = panel.service.session.service_value("arm_trajectory", {}) or {}
     phase = str(status.get("phase", "idle"))
     available = bool(status.get("available"))
     active = phase in {"planning", "executing", "settling"}
     action = getattr(panel, "_curobo_action", {})
+    dropped = action.get("callback_dropped")
+    if action.get("pending") and dropped is not None and dropped.is_set():
+        action["unconfirmed"] = True
+        _request_failure(action, "UI callback queue full. Check the latest Pilot status.")
     pending = bool(action.get("pending"))
     stopping = pending and action["name"] == "cancel_arm_trajectory"
     can_plan = available and not active and not pending and status.get("can_plan", True)
     can_execute = phase == "ready" and bool(status.get("plan_id")) and not pending
     robot_plan = bool(status.get("robot_hug_plan")) and phase == "ready"
-    if not status.get("hug_demo_available"):
+    if not stale and not status.get("hug_demo_available"):
         panel._hug_demo = False
     demo = getattr(panel, "_hug_demo", False)
     demo_plan = bool(status.get("hug_demo")) and phase == "ready"
@@ -185,19 +217,28 @@ def _draw_curobo(panel):
     pending_motion = pending and action["name"] in {
         "plan_arm_to_target", "execute_arm_trajectory", "load_arm_trajectory", "start_manual_hug",
     }
-    can_stop = not stopping and (active or phase == "ready" or pending_motion)
+    retry_stop = stale and action.get("name") == "cancel_arm_trajectory" and bool(action.get("error"))
+    can_stop = not stopping and (active or phase == "ready" or pending_motion or retry_stop)
 
     width = max(1.0, (imgui.get_content_region_available_width() - 2 * _style_spacing_x(panel)) / 3)
-    if _action_button("Plan", can_plan and not demo, width):
+    if _action_button("Plan", not stale and can_plan and not demo, width):
         _path_request(panel, "plan_arm_to_target")
     imgui.same_line()
     execute_label = "Execute Policy" if demo_plan else ("Execute Hug" if robot_plan else "Execute")
-    if _action_button(execute_label, can_execute, width):
+    if _action_button(execute_label, not stale and can_execute, width):
         extra = (status["hug_diameter_mm"],) if robot_plan or demo_plan else ()
         _path_request(panel, "execute_arm_trajectory", str(status["plan_id"]), *extra)
     imgui.same_line()
     if _action_button("Stop", can_stop, width):
         _path_request(panel, "cancel_arm_trajectory")
+
+    if stale:
+        imgui.text_wrapped("Pilot status unavailable. Motion is unconfirmed. Check the connection and wait for fresh data.")
+        action = getattr(panel, "_curobo_action", {})
+        if action.get("pending"):
+            imgui.text_wrapped("Waiting for Pilot acknowledgement.")
+        _draw_request_error(action)
+        return
 
     _draw_hug_row(panel, width, status.get("can_hug", False) and not active and not pending and phase != "ready",
                   robot=bool(status.get("robot_hug_target")))
@@ -229,12 +270,53 @@ def _draw_curobo(panel):
     if action.get("pending"):
         summary.append("Stopping" if action["name"] == "cancel_arm_trajectory" else "Pending")
     elif action.get("error"):
-        summary.append("Request failed")
+        summary.append("Outcome unconfirmed" if action.get("unconfirmed") else "Request failed")
     label = f"Hug {hug:g} mm" if hug is not None else "cuRobo"
     if action.get("name") == "start_manual_hug" and (action.get("error") or action.get("pending")):
         label = "Hug"
-        summary = ["Failed" if action.get("error") else "Starting"]
+        summary = ["Outcome unconfirmed" if action.get("unconfirmed") else
+                   "Failed" if action.get("error") else "Starting"]
     imgui.text(label + " | " + " | ".join(summary))
+    startup = status.get("planner_startup")
+    if startup:
+        stage = {"starting": "Starting worker", "cache": "Checking cache", "loading": "Loading model",
+                 "joint_warmup": "Warming joint planner", "position_ik_warmup": "Warming position IK",
+                 "ready": "Planner ready", "failed": "Startup failed", "stopped": "Worker stopped"}
+        line = f"cuRobo  {stage.get(startup['stage'], startup['stage'])}  {startup['elapsed_s']:.1f} s"
+        if startup.get("cache"):
+            line += "  cache " + startup["cache"].replace("_", " ")
+        imgui.text_wrapped(line)
+        if startup.get("reason"):
+            imgui.text_wrapped(startup["reason"])
+
+        if startup['stage'] == 'failed':
+            imgui.text_wrapped("Check Pilot GPU access, model files and cache permissions before planning.")
+        elif startup['stage'] == 'stopped':
+            imgui.text_wrapped("Planner worker exited after startup. Check Pilot and GPU status before replanning.")
+
+    if action.get("pending"):
+        imgui.text_wrapped(f"Waiting for Pilot acknowledgement ({time.monotonic()-action['started']:.1f} s)")
+    _draw_request_error(action)
+    if status.get("blocked_reason") and not hug and not active:
+        imgui.text_wrapped("Planning unavailable: " + str(status["blocked_reason"]))
+    if status.get("stage") and phase != "idle":
+        line = f"Stage: {status['stage']}"
+        if phase in {"executing", "settling"}:
+            if "execution_elapsed_s" in status:
+                line += f" | execution elapsed: {status['execution_elapsed_s']:.1f} s"
+        elif "elapsed_s" in status:
+            line += f" | planning elapsed: {status['elapsed_s']:.1f} s"
+        imgui.text_wrapped(line)
+    if status.get("reason"):
+        imgui.text_wrapped(str(status["reason"]))
+    if phase == "failed":
+        origin = status.get("failure_origin")
+        if origin:
+            imgui.text_wrapped(f"Pilot failure {origin['failed_utc']} [{origin['request_id']}]")
+        if status.get("stage") == "saved path preflight failed":
+            imgui.text_wrapped("Check the saved path, model, world and motor mapping. Replan from the current posture.")
+        else:
+            imgui.text_wrapped("Check measured posture, faults and obstacles. Replan before executing.")
 
     if imgui.tree_node("Details##ik"):
         try:
@@ -300,11 +382,6 @@ def _draw_details(panel, status, phase, busy):
             imgui.text_disabled(f"Arm residual (diagnostic) {delta*1000:.2f} mm")
         else:
             imgui.text_wrapped("Arm residual unavailable - " + str(residual.get("reason", "")))
-    action = getattr(panel, "_curobo_action", {})
-    if action.get("pending"):
-        imgui.text_wrapped(f"Request sent; waiting for Pilot acknowledgement ({time.monotonic()-action['started']:.1f} s)")
-    if action.get("error"):
-        imgui.text_wrapped("Request failed: " + str(action["error"]))
     tracking = status.get("tracking")
     if tracking and tracking.get("error"):
         error = tracking["error"]
@@ -315,9 +392,6 @@ def _draw_details(panel, status, phase, busy):
         imgui.text_wrapped(f"Goal residual: Linear {error[0]*1000:.2f} mm | "
                           f"Roll {error[1]:.4f}, Bend1 {error[2]:.4f}, Bend2 {error[3]:.4f} rad "
                           "(limit 8 mm / 0.12 rad)")
-    if status.get("blocked_reason") and not status.get("hug_diameter_mm"):
-        imgui.text_wrapped("Planning unavailable: " + str(status["blocked_reason"]))
-    imgui.text_wrapped(f"Stage: {status.get('stage', phase)} | planning elapsed: {status.get('elapsed_s', 0):.1f} s")
     for key, label in (("current_xyz", "Current XYZ"), ("target_xyz", "Object center XYZ"),
                        ("planned_xyz", "Planned claw-center XYZ")):
         xyz = _valid_xyz(status.get(key))
@@ -329,5 +403,3 @@ def _draw_details(panel, status, phase, busy):
         imgui.text_wrapped("Waiting for Pilot trajectory status.")
     elif not status.get("available") and not status.get("can_hug") and not status.get("hug_diameter_mm"):
         imgui.text_wrapped("Configure curobo_world on the Jetson Pilot to enable planning.")
-    if status.get("reason"):
-        imgui.text_wrapped(str(status["reason"]))

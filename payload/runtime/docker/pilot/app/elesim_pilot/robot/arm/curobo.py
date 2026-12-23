@@ -235,12 +235,14 @@ class CuRoboPlanner:
             self.motion.update_world(config)
             self.world, self._world_config = world, config
 
-    def warmup(self) -> None:
+    def warmup(self, *, progress=None) -> None:
         """Exercise only the joint planner and the position IK used by Pilot."""
         import torch
         from curobo.types.state import JointState
         from curobo.wrap.reacher.motion_gen import MotionGenPlanConfig
 
+        if progress:
+            progress("joint_warmup")
         start = JointState.from_position(
             self.motion.rollout_fn.dynamics_model.retract_config.view(1, -1).clone(),
             joint_names=self.motion.kinematics.joint_names,
@@ -256,6 +258,8 @@ class CuRoboPlanner:
             self.motion.rollout_fn.robot_self_collision_constraint.enable_cost()
         torch.cuda.synchronize()
         print("[pilot] cuRobo joint planner warm", flush=True)
+        if progress:
+            progress("position_ik_warmup")
         seed = start.position[0].detach().cpu().numpy()[np.argsort(self._order)]
         target = self.forward(seed)["position"]
         self._position_candidates(target, seed=seed, tolerance_m=.001,

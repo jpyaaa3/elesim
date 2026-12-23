@@ -6,6 +6,32 @@
 registry다. 새 메시지·field·QoS는 구현보다 먼저 protocol/schema 결정을
 기록하고 registry, validator, contract test, process smoke를 함께 바꾼다.
 
+### 현장 진단 필드
+
+Protocol 6, view schema 1의 선택 필드 `arm_trajectory.failure_origin`은
+실패한 작업을 시작한 operator 요청을 가리킨다. `phase=failed`에서만 제공하며
+`request_id`는 공백 없는 1~128자 문자열, `failed_utc`는 Pilot이 실패를 기록한
+UTC 시각(`YYYY-MM-DDTHH:MM:SSZ`)이다. 계획 요청과 실행 요청은 서로 다른 ID를
+갖는다. ID가 없으면 필드를 생략한다. 제어권, 로봇 ACK, IDL과 QoS는 유지한다.
+
+Protocol 6의 개방형 telemetry와 operator 결과에 선택 필드를 추가한다. 기존 메시지,
+typed IDL, QoS, 제어권과 명령 검증은 유지한다. Robot의 `motor_current_limits_ma`가
+있으면 문자열 키 1~4를 모두 포함하고 값은 1 이상 2³¹−1 이하 정수 mA다.
+없으면 제한값은 미확인이다. `arm_trajectory`의 `planner_startup`은 작업자 단계,
+누적 초, 캐시 상태와 오류를 담는다. `arm_command`에는 현재 경로의 마지막 송신과
+ACK 상태, 신선한 실측 및 제한값이 들어간다. Protocol 6, view schema 1의 선택적
+`arm_command.lease_reply`는 boolean이다. 현재 Robot의 endpoint·boot·lease와 일치하는
+`target_selected` 수신 여부를 나타낸다. 미지원 버전의 누락은 미확인이다. 부여 응답은
+현재 제어권이나 실측의 최신성을 보장하지 않는다. IDL과 QoS는 유지한다. `manual_clearance`는 마지막 검사만
+설명한다. 기존 진단 문자열 `cause`의 `DISPATCH`는 경로 검사 통과 후 송신 처리
+오류다. 실제 송신·수신은 `arm_command`의 별도 증거를 확인한다.
+UI 요청 ID는 동기 송신에서만 연결한다. ACK는 reply_to, 송신 대상,
+부팅 ID, lease가 모두 일치해야 해당 송신에 연결한다. DDS의 거부 응답 `error`에는
+lease가 없다. 이 경우 마지막 송신 당시 경로와 현재 경로가 같고 reply_to, 송신 대상,
+부팅 ID가 모두 일치해야 `DDS rejected`로 표시한다. 해당 응답으로 Robot 애플리케이션
+수신을 추론하지 않는다. lease 토큰은 표시하지 않는다.
+이 값들은 제어권이나 모터 적용·도달 증거로 쓰지 않는다.
+
 재구성 모델 framework의 scene artifact schema 1은 로컬 파일 계약이다.
 `scene_artifact.py`가 JSON/OBJ를 검증하며 scene bundle은 별도로 staging한다.
 DDS wire major 6, registry, QoS와 motion authority에는 변경이 없다.
@@ -705,4 +731,10 @@ Pilot의 v6 선택적 서비스 호출 `save_arm_trajectory(name, completion_id)
 `load_arm_trajectory(id)`는 로컬 파일 식별자만 다룬다. 읽기 결과는 준비된
 복귀 또는 재생 계획이다. 두 경우 모두 별도 `execute_arm_trajectory(plan_id)`가
 필요하다. `arm_trajectory`의 저장 목록, 자세 출처와 `arm_residual`은 표시용이다.
+v6 `operator_result.result`의 기존 가변 서비스 스냅샷에 선택적 표시 정보
+`arm_trajectory.manual_clearance`를 추가한다. 명령 스키마와 QoS는 유지한다.
+현재 Robot 경로와 임대가 일치할 때만 마지막 검사 상태와 소요 시간(ms)을 표시한다.
+차단 지점에는 쌍, 표면 간격, 기본 여유와 기준 대비 잔여 거리(mm)를
+포함한다. 목표를 줄였으면 `clipped`와 원래 경로의 차단 사유 `limit`을 포함한다.
+실측 접촉이나 Robot 수신 확인을 뜻하지 않는다.
 저장된 명령 배열, 권한 토큰, 파일 경로는 UI가 전달하지 않는다.

@@ -297,6 +297,50 @@ def _draw_respawn_row(panel) -> None:
         panel.respawn_simulation()
 
 
+def _draw_manual_clearance(panel):
+    session = panel.service.session
+    live = getattr(session, "status", None)
+    if live is not None and (not live.pilot_online or live.last_snapshot_age_s > .35):
+        imgui.text_wrapped("Manual check unavailable. Wait for a fresh Pilot snapshot.")
+        return
+    status = session.service_value("arm_trajectory", {}) or {}
+    if status.get('robot_hug_target'):
+        imgui.text_wrapped('Manual arm checks cover the arm, Go2 and floor. '
+                           'Extra world.yaml obstacles are excluded.')
+    report = status.get('manual_clearance')
+    if not report:
+        return
+    state = report['state']
+    clipped = report.get('clipped')
+    blocked = state != 'CLEAR'
+    dispatch_error = report.get('cause') == 'DISPATCH'
+    color = (1., .35, .3) if blocked or dispatch_error else ((1., .72, .15) if clipped else (.4, .8, .55))
+    label = 'Blocked' if blocked else ('Limited' if clipped else 'Passed')
+    action = report.get("action", "manual")
+    cause = report.get("cause", "")
+    imgui.text_colored(f"Last {action} check  {label}  {state} {cause}  {report['elapsed_ms']:.2f} ms", *color)
+    for item in (report, report.get('limit')):
+        if item and 'pair' in item:
+            prefix = 'Limit  ' if item is not report else ''
+            imgui.text_wrapped(f"{prefix}{item['pair']}  gap {item['gap_mm']:.2f} mm  "
+                               f"required {item['margin_mm']:.2f} mm")
+    if 'reason' in report:
+        imgui.text_wrapped(report['reason'])
+    if dispatch_error:
+        imgui.text_wrapped("Dispatch failed. Check Hardware for the request ID and Robot state before retrying. "
+                           "Motion may continue.")
+    elif blocked:
+        imgui.text_wrapped("No new goal sent. A previous move may continue.")
+        advice = {
+            'TIMEOUT': 'Check Pilot load and current posture before retrying.',
+            'INPUT': 'Check measured arm and Go2 feedback, mount and faults in Hardware.',
+            'CHECKER': 'Check the Pilot model bundle and native checker version.',
+        }
+        imgui.text_wrapped(advice.get(cause, 'Check the link pair and choose a different path.'))
+    else:
+        imgui.text_wrapped("Path check only. See Hardware for Pilot send and Robot reply.")
+
+
 def draw_control_4dof_panel(panel) -> None:
     if not panel._ctrl_header_init_open:
         cond = getattr(imgui, "ONCE", getattr(imgui, "FIRST_USE_EVER", 1))
@@ -308,6 +352,8 @@ def draw_control_4dof_panel(panel) -> None:
         _draw_gripper_row(panel)
         _draw_preset_row(panel)
         _draw_respawn_row(panel)
+        if getattr(panel.service, 'session', None) and panel.service.session.status.pilot_online:
+            _draw_manual_clearance(panel)
 
 
 def update_arm_input(panel, *, visible=False) -> None:

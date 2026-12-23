@@ -10,6 +10,7 @@ from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 # Pilot fits tall, narrow Jacobians while the control thread services DDS.
 # Avoid a host-wide BLAS team per small solve. Respect operator overrides.
@@ -33,20 +34,23 @@ from elesim_pilot.robot.arm import return_path
 from elesim_pilot.robot.arm.predicted_manual import (
     BUDGET_S, LIBRARY as MANUAL_LIBRARY, ManualBudgetExceeded, PredictedManualCollision, ServoProfile,
 )
-from elesim_pilot.robot.arm.manual_collision import HomePreflightCollision, ManualArmCollision
+from elesim_pilot.robot.arm.manual_collision import ArmClearanceViolation, HomePreflightCollision, ManualArmCollision
 from elesim_pilot.robot.arm.iklib.kinematics import base_world_transform_from_context
 from elesim_pilot.imu_models import ImuModelCatalog
 from elesim_pilot.operator import OperatorDispatcher
 from elesim_pilot.runtime import build_control_runtime
 from elesim_pilot.config import load_app_config, load_runtime_role_config
 from elesim_pilot.pick import ControlClient
-from elesim_pilot.pick.mock_hug import MockHugCoordinator
 from elesim_protocol.tracing import configure_tracing, shutdown_tracing, span
 from elesim_pilot.simulation_sync import SimulationWorkflowSync
 from elesim_pilot.shutdown import graceful_sigterm
 from elesim_pilot.vision.rgbd import DdsRgbdRelay
 from elesim_pilot.reconstruction.live_scan import LiveScan
 from elesim_pilot.reconstruction.artifacts import default_scene_output_root
+
+
+if TYPE_CHECKING:
+    from elesim_pilot.pick.mock_hug import MockHugCoordinator
 
 
 def _default_config_root() -> Path:
@@ -107,6 +111,8 @@ class _ControlFacade:
         self._home_return = None
         self._home_payload = None
         self._predicted_manual = None
+        self._manual_failure = "Robot manual collision checker unavailable"
+        self._manual_report = None
 
     @property
     def mobile_manipulation(self):
@@ -179,6 +185,11 @@ class _ControlFacade:
         if "go2_pose_source" in telemetry:
             status["go2_pose_source"] = telemetry["go2_pose_source"]
             status["go2_pose_reason"] = telemetry.get("go2_pose_reason", "")
+        if hasattr(self._connection, "arm_command_status"):
+            status["arm_command"] = self._connection.arm_command_status()
+        report = self._manual_report
+        if report and report[0] == self._connection.motion_route():
+            status['manual_clearance'] = report[1]
         monitor = getattr(self._connection, "residual_monitor", None)
         if monitor is not None:
             status["arm_residual"] = monitor.snapshot()
@@ -209,18 +220,67 @@ class _ControlFacade:
             self._send_robot_manual(route, preset=goal)
             service.state.clear_ik_status()
 
+    def _configure_manual_checker(self, library):
+        self._predicted_manual = None
+        try:
+            self._predicted_manual = PredictedManualCollision(
+                self._manual_collision, ServoProfile(self._service.control_mapping()), library)
+        except (AttributeError, OSError, KeyError, TypeError, ValueError) as exc:
+            # A missing Robot model or native ABI must not disable Sim.
+            self._manual_failure = f'Robot manual collision checker unavailable ({str(exc)[:160]})'
+            print(f'[pilot] {self._manual_failure}', flush=True)
+
     def _send_robot_manual(self, route, *, preset=None, partial_u=None):
         guard = self._predicted_manual
+        started = time.monotonic()
+        action = "button" if preset is not None else "slider"
         if guard is None:
-            raise RuntimeError('Robot manual collision checker unavailable')
+            self._manual_report = route, dict(state='UNRESOLVED', action=action, cause='CHECKER',
+                                              reason=self._manual_failure, elapsed_ms=0.)
+            raise RuntimeError(self._manual_failure)
+        guard.diagnostic = None
+        try:
+            if not self._connection.measured_arm_matches_route(route):
+                raise StaleArmMeasurement('wait for measured arm feedback on the current Robot control route')
+            if self._service._go2_arm_mount is None:
+                raise StaleArmMeasurement('manual arm check needs the Go2 arm mount')
+            target = self._checked_manual_target(guard, preset, partial_u, started+BUDGET_S)
+        except Exception as exc:
+            detail = guard.diagnostic if isinstance(exc, ArmClearanceViolation) else None
+            if not detail:
+                cause = 'TIMEOUT' if isinstance(exc, ManualBudgetExceeded) else 'INPUT'
+                detail = dict(state='UNRESOLVED', cause=cause, reason=str(exc)[:160])
+            self._manual_report = route, dict(detail, action=action,
+                                              elapsed_ms=(time.monotonic()-started)*1000)
+            raise
+        result = dict(guard.diagnostic, action=action, elapsed_ms=(time.monotonic()-started)*1000)
+        try:
+            self._publish_manual(target, route, False, deadline=started+BUDGET_S)
+        except ManualBudgetExceeded as exc:
+            self._manual_report = route, dict(state='UNRESOLVED', action=action, cause='TIMEOUT',
+                                              reason=str(exc), elapsed_ms=(time.monotonic()-started)*1000)
+            raise
+        except Exception as exc:
+            # A transport error can occur after dispatch. Do not infer that the goal was dropped.
+            self._manual_report = route, dict(result, cause='DISPATCH', reason=str(exc)[:160])
+            raise
+        self._manual_report = route, result
+
+    def _checked_manual_target(self, guard, preset, partial_u, deadline):
         service = self._service
+        raw = self._connection.trajectory_telemetry
+        if (raw.get('q_source') != 'measured' or raw.get('go2_pose_source') != 'measured'
+                or raw.get('go2_fallback') or raw.get('hardware_read_failures') or raw.get('read_error')):
+            raise StaleArmMeasurement('manual arm check needs measured arm and Go2 pose')
         host, start, world, body = self._manual_feedback()
+        for value in (host.go2_vel, host.go2_base_lin_vel_body, host.go2_base_ang_vel):
+            if np.shape(value) != (3,) or not np.isfinite(value).all():
+                raise StaleArmMeasurement('invalid Go2 velocity feedback')
         # Preserve untouched axes during a drag. Only the measured pose and
         # the resulting target define the predicted path.
         goal = preset() if preset else service.partial_control_goal(
             partial_u, reference_q=service.client.last_commanded_q or host.q)
         target = q_values(goal)
-        deadline = time.monotonic() + BUDGET_S
         velocity = self._connection.measured_arm_velocity
         if preset is not None:
             guard.require_path(start, target, world, body, velocity=velocity, deadline=deadline)
@@ -231,14 +291,10 @@ class _ControlFacade:
                                          velocity=velocity, deadline=deadline)
         if time.monotonic() >= deadline:
             raise ManualBudgetExceeded('manual arm check timed out')
-        self._publish_manual(target, route, False)
+        return target
 
     def _robot_route(self, route):
-        return any(
-            peer.get("role") == "robot" and peer.get("endpoint_id") == route[0]
-            and peer.get("instance_id") == route[1]
-            for peer in self._connection.endpoints
-        )
+        return self._connection.manual_target_role(route) == "robot"
 
     def send_claw_command(self, *, closed: bool) -> None:
         route = self._connection.motion_route()
@@ -384,7 +440,7 @@ class _ControlFacade:
         start = measured_planning_start(q_values(host.q), self._manual_collision.bounds)
         return host, start, world_from_arm, body_from_arm
 
-    def _publish_manual(self, target, route, home):
+    def _publish_manual(self, target, route, home, *, deadline=None):
         measured = self._arm_trajectory._measured_state()
         state = self._service.state
         # Automated aim/grasp routines also use "slider". Only operator
@@ -398,7 +454,7 @@ class _ControlFacade:
                            target_dir=[state.target_vx, state.target_vy, state.target_vz])
         self._home_payload = payload
         try:
-            self._connection.send_manual_arm(payload, route)
+            self._connection.send_manual_arm(payload, route, deadline=deadline)
         finally:
             self._home_payload = None
         state.set_q(*target)
@@ -703,6 +759,7 @@ class _ControlFacade:
         self._close_rgbd_relays()
 
     def target_lost(self) -> None:
+        self._manual_report = None
         self._close_rgbd_relays()
 
     def _close_rgbd_relays(self) -> None:
@@ -731,6 +788,8 @@ class _ControlFacade:
 
 
 def _run() -> None:
+    from elesim_pilot.pick.mock_hug import MockHugCoordinator
+
     parser = argparse.ArgumentParser(description="EleSim control computation agent")
     parser.add_argument("--config", default=str(_CONFIG_ROOT / "config.yaml"))
     parser.add_argument("--mode", default=None, help="select a profile from the application YAML")
@@ -788,9 +847,7 @@ def _run() -> None:
         model_dir=directory / bundle.ik_config.curobo_model,
         world_path=(directory / bundle.ik_config.curobo_world) if bundle.ik_config.curobo_world else None)
     facade._manual_collision = ManualArmCollision(trajectory.model_dir)
-    if MANUAL_LIBRARY.is_file():
-        facade._predicted_manual = PredictedManualCollision(
-            facade._manual_collision, ServoProfile(runtime.service.control_mapping()))
+    facade._configure_manual_checker(MANUAL_LIBRARY)
     facade._arm_trajectory = trajectory
     mock_hug = MockHugCoordinator(
         link,
