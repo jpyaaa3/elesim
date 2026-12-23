@@ -128,6 +128,7 @@ def write_developer_context(*, source_root: Path, context: Path) -> None:
 def developer_service(
     *,
     state: InstallState,
+    wslg: bool,
     context: Path,
     data_root: Path,
     install_uuid: str,
@@ -227,7 +228,7 @@ def developer_service(
         environment["NVIDIA_DRIVER_CAPABILITIES"] = "compute,utility,graphics,video"
         environment["CUDA_VISIBLE_DEVICES"] = None
         service["gpus"] = "all"
-    if state.developer_attachment.wslg:
+    if wslg:
         service["volumes"].append("/mnt/wslg:/mnt/wslg:rw")  # type: ignore[union-attr]
         environment["WAYLAND_DISPLAY"] = "${WAYLAND_DISPLAY:-wayland-0}"
         environment["XDG_RUNTIME_DIR"] = "${XDG_RUNTIME_DIR:-/mnt/wslg/runtime-dir}"

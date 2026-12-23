@@ -1384,7 +1384,9 @@ class ContainerInstaller:
         if self.state.turn.managed:
             services["coturn"] = self._coturn_service()
         if self.state.developer_attachment.enabled:
+            dev_wslg = self.state.developer_attachment.wslg and detect_install_wslg()
             dev = developer_service(
+                wslg=dev_wslg,
                 state=self.state,
                 context=self._build_root / "development",
                 data_root=self._runtime_cache_root / "developer",
@@ -1394,7 +1396,7 @@ class ContainerInstaller:
                 container_name=self._infra_container_name("dev"),
                 project=(self._compose_project if self._scoped_namespace else None),
             )
-            if self.state.developer_attachment.wslg and self.state.compute.gpu_mode != "cpu":
+            if dev_wslg and self.state.compute.gpu_mode != "cpu":
                 self._apply_wslg_graphics(dev, self.state.compute, optional=True)
             services["dev"] = dev
         services["tools"] = self._tools_service()

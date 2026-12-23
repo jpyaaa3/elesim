@@ -297,10 +297,12 @@ else:
     assert actions == expected
 
 
-def test_development_wslg_exposes_d3d12_and_video(local_state, monkeypatch):
+@pytest.mark.parametrize("available", [True, False])
+def test_development_wslg_requires_host_support(local_state, monkeypatch, available):
     from elesim_setup import container_installer
     from elesim_setup.capabilities import GpuDevice
 
+    monkeypatch.setenv("ELESIM_HOST_WSLG", "1" if available else "0")
     monkeypatch.setattr(container_installer, "detect_install_gpu_devices", lambda: (
         GpuDevice("0", "NVIDIA RTX 3050 Laptop GPU", "GPU-display"),
     ))
@@ -313,6 +315,12 @@ def test_development_wslg_exposes_d3d12_and_video(local_state, monkeypatch):
     service = yaml.safe_load(
         (state.prefix_path / "containers/compose.yaml").read_text(encoding="utf-8")
     )["services"]["dev"]
+    if not available:
+        assert "GALLIUM_DRIVER" not in service["environment"]
+        assert "/dev/dxg:/dev/dxg" not in service.get("devices", [])
+        assert "/usr/lib/wsl:/usr/lib/wsl:ro" not in service["volumes"]
+        assert "/mnt/wslg:/mnt/wslg:rw" not in service["volumes"]
+        return
     assert service["environment"]["GALLIUM_DRIVER"] == "d3d12"
     assert "video" in service["environment"]["NVIDIA_DRIVER_CAPABILITIES"]
     assert "/usr/lib/wsl:/usr/lib/wsl:ro" in service["volumes"]

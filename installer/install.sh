@@ -206,7 +206,8 @@ if [[ -n "${WSL_DISTRO_NAME:-}" ]] || \
   host_wsl=1
 fi
 host_wslg=0
-if [[ -d /mnt/wslg ]]; then
+# Docker bind mounts can leave an empty /mnt/wslg on native Linux.
+if [[ "$host_wsl" == 1 && -d /mnt/wslg ]]; then
   host_wslg=1
 fi
 host_display=0

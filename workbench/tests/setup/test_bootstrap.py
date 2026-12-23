@@ -2157,3 +2157,17 @@ def test_source_failure_leaves_private_diagnostic_outside_temporary_archive(tmp_
     detail = log.read_text()
     assert 'role=setup' in detail and 'attempt=1/4' in detail and 'HTTP 403' in detail
     assert 'private' not in detail and 'token=' not in detail
+
+
+@pytest.mark.parametrize(("wsl", "mounted", "expected"), [(0, True, "0"), (1, False, "0"), (1, True, "1")])
+def test_wslg_mount_requires_wsl(tmp_path, wsl, mounted, expected):
+    script = (Path(__file__).resolve().parents[3] / "installer/install.sh").read_text()
+    probe = script[script.index("host_wslg=0"):script.index("host_display=0")]
+    mount = tmp_path / "wslg"
+    if mounted:
+        mount.mkdir()
+    command = probe.replace("/mnt/wslg", '"$1"') + 'echo "$host_wslg"'
+    result = subprocess.check_output(
+        ["bash", "-ec", command, "_", str(mount)], env={**os.environ, "host_wsl": str(wsl)}, text=True,
+    )
+    assert result.strip() == expected
