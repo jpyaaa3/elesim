@@ -85,8 +85,12 @@ def write_developer_context(*, source_root: Path, context: Path) -> None:
         "stationary_joints.patch", "rigid_substeps.patch", "frozen_import.patch", "verify_engine.py",
     ))
     names = ("Dockerfile", "requirements.lock", "entrypoint.sh", "dev-env.sh")
-    required = tuple(source / name for name in names) + (
-        stage, *patches, *engine_inputs,
+    # An attached checkout can predate the shared Sim engine build stage.
+    recipe = source / "Dockerfile"
+    content = recipe.read_bytes() if recipe.is_file() else b""
+    needs_engine = b"quadrants_builder" in content or b"/tmp/elesim/engine" in content
+    extra = (stage, *patches, *engine_inputs) if needs_engine else ()
+    required = tuple(source / name for name in names) + extra + (
         source_root / "payload/runtime/docker/shared/robotpkg.asc",
         source_root / "payload/runtime/docker/shared/install_go2_pympc.sh",
         source_root / "payload/runtime/docker/shared/generate_go2_pympc.py",
@@ -102,14 +106,12 @@ def write_developer_context(*, source_root: Path, context: Path) -> None:
     context.mkdir(mode=0o700, parents=True)
     for name in names:
         shutil.copy2(source / name, context / name)
-    # The graph tests exercise both the Python bindings and the Sim CUDA extension.
-    (context / "Dockerfile").write_bytes(stage.read_bytes() + b"\n" + (source / "Dockerfile").read_bytes())
-    (context / "quadrants").mkdir()
-    for path in patches:
-        shutil.copy2(path, context / "quadrants" / path.name)
-    (context / "engine").mkdir()
-    for path in engine_inputs:
-        shutil.copy2(path, context / "engine" / path.name)
+    if needs_engine:
+        (context / "Dockerfile").write_bytes(stage.read_bytes() + b"\n" + content)
+        for directory, inputs in (("quadrants", patches), ("engine", engine_inputs)):
+            (context / directory).mkdir()
+            for path in inputs:
+                shutil.copy2(path, context / directory / path.name)
     shutil.copy2(
         source_root / "payload/runtime/docker/shared/robotpkg.asc",
         context / "robotpkg.asc",

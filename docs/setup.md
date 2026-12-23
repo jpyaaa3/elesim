@@ -293,7 +293,9 @@ source checkout을 ownership deletion boundary로 삼지 않는다.
 설정이 바뀌었거나 컨테이너가 없으면 일치하는 설치 소유 이미지를 우선 재사용하고,
 빌드 지문이 맞는 이미지가 없을 때 빌드한다.
 
-개발 이미지에는 Hug 솔버용 Node.js와 Sim의 Genesis·Quadrants 패치를 포함한다.
+이전 개발 체크아웃을 연결한 설치에서는 해당 Dockerfile이 참조하는 경우에만
+Sim 엔진 빌드 입력을 요구한다. 런타임 업데이트는 연결된 체크아웃을 변경하지 않는다.
+현재 개발 이미지에는 Hug 솔버용 Node.js와 Sim의 Genesis·Quadrants 패치를 포함한다.
 빌드 중 Sim의 `verify_engine.py`로 패치 적용과 CUDA 확장 일치를 검사한다.
 CUDA 빌드는 Sim과 같은 네이티브 확장 빌드 단계를 사용한다. CPU 모드에서는
 네이티브 확장을 컴파일하지 않는다. Docker Desktop이 WSL 드라이버를

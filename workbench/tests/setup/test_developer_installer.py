@@ -16,6 +16,7 @@ from elesim_setup.developer import (
     developer_wrapper,
     resolve_developer_username,
     validate_developer_workspace,
+    write_developer_context,
 )
 from elesim_setup.instance_identity import installation_container_name, project_name
 from elesim_setup.ownership import OwnershipManifest
@@ -28,6 +29,33 @@ def _attachment(workspace: Path, *, wslg: bool = False) -> DeveloperAttachmentSe
         workspace=str(workspace),
         wslg=wslg,
     )
+
+
+def test_developer_context_respects_attached_engine_recipe(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    docker = workspace / "payload/runtime/docker"
+    dev = docker / "dev"
+    dev.mkdir(parents=True)
+    original = ROOT / "payload/runtime/docker"
+    for role in ("shared", "pilot", "ui"):
+        (docker / role).symlink_to(original / role)
+    (docker.parent / "native").symlink_to(original.parent / "native")
+    (docker / "sim").mkdir()
+    for name in ("requirements.lock", "entrypoint", "Dockerfile.release"):
+        (docker / "sim" / name).symlink_to(original / "sim" / name)
+    for name in ("requirements.lock", "entrypoint.sh", "dev-env.sh"):
+        (dev / name).symlink_to(original / "dev" / name)
+    recipe = dev / "Dockerfile"
+    recipe.write_text("FROM base\nCOPY runtime-contract/ /contract/\n")
+    output = tmp_path / "older"
+    write_developer_context(source_root=workspace, context=output)
+    assert (output / "Dockerfile").read_bytes() == recipe.read_bytes()
+    assert not (output / "engine").exists()
+    assert not (output / "quadrants").exists()
+    recipe.write_bytes((ROOT / "payload/runtime/docker/dev/Dockerfile").read_bytes())
+    with pytest.raises(FileNotFoundError, match="Dockerfile.stage"):
+        write_developer_context(source_root=workspace, context=output)
+    assert (output / "Dockerfile").read_text().startswith("FROM base")
 
 
 def test_developer_attachment_joins_the_canonical_runtime_project(local_state) -> None:
