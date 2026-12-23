@@ -96,6 +96,21 @@ class AnalyzeWalkingMetricsTests(unittest.TestCase):
         self.assertTrue(ev["pitch_trim_pass_30pct"])
         self.assertTrue(ev["overall_pass"])
 
+    def test_new_fall_is_a_regression_even_with_lower_pitch(self):
+        before = {"pitch_rms_deg": 10., "fall_detected": False}
+        after = {"pitch_rms_deg": 6., "fall_detected": True}
+        result = evaluate_pitch_trim(before, after)
+        self.assertFalse(result["overall_pass"], result)
+        self.assertFalse(result["no_fall_regression"], result)
+
+    def test_existing_fall_is_not_new_but_still_fails_until_recovery(self):
+        before = {"pitch_rms_deg": 10., "fall_detected": True}
+        for fell in (True, False):
+            with self.subTest(fell=fell):
+                result = evaluate_pitch_trim(before, {"pitch_rms_deg": 6., "fall_detected": fell})
+                self.assertTrue(result["no_fall_regression"])
+                self.assertEqual(result["overall_pass"], not fell)
+
     def test_effective_visibility_rejects_frozen_tracker(self) -> None:
         rows = []
         for i in range(10):

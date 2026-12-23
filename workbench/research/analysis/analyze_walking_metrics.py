@@ -363,7 +363,7 @@ def evaluate_pitch_trim(before: dict[str, Any], after: dict[str, Any]) -> dict[s
     return {
         "pitch_rms_reduction_frac": float(reduction),
         "pitch_trim_pass_30pct": bool(reduction >= 0.30),
-        "no_fall_regression": not bool(after.get("fall_detected")) or not bool(before.get("fall_detected")),
+        "no_fall_regression": not bool(after.get("fall_detected")) or bool(before.get("fall_detected")),
         "uv_rms_within_20pct": bool(u_reg and v_reg),
         "visibility_ok": bool(vis_ok),
         "lost_events_ok": bool(lost_ok),
