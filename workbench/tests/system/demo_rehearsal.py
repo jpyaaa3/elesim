@@ -17,12 +17,15 @@ class TrialUI(Services):
             env = service["environment"]
             if env["ELESIM_DEMO_TRIAL"] != "1" and env["ELESIM_DEMO_SIM_ONLY"] != "1":
                 raise RuntimeError("Trial only")
-            window = "--window" in sys.argv
-            if window and sys.argv[1:] != ["--sim-only", "--window"]:
-                raise ValueError("The window test takes only --sim-only --window")
+            pointer = "--pointer" in sys.argv
+            window = pointer or "--window" in sys.argv
+            if window and sys.argv[1:] != ["--sim-only", "--pointer" if pointer else "--window"]:
+                raise ValueError("Window tests require --sim-only and exactly one of --pointer or --window")
             if not window:
                 service["volumes"] = [m for m in service["volumes"] if m["target"] == "/demo"]
             script = "demo_screen.py" if window else "demo_probe.py"
+            if pointer:
+                script = "demo_pointer.py"
             service["volumes"].append(bind(Path(__file__).resolve().with_name(script),
                                            "/trial.py"))
             service["entrypoint"] = ["/bin/bash", "-ec", "source /opt/ros/humble/setup.bash && "

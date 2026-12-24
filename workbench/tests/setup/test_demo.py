@@ -96,6 +96,10 @@ def test_site_keeps_endpoints_fixed_and_split_ips_valid(tmp_path, site):
             assert cfg["arm"]["baudrate"] == 57600
             assert cfg["go2"]["network_interface"] != "eth2"
             assert cfg["go2"]["ros_domain_id"] != 42
+            assert cfg["go2"]["stand_on_start"] == "none"
+            assert cfg["go2"]["gait_on_start"] == "none"
+            assert cfg["go2"]["shutdown_mode"] == "stop"
+            assert cfg["go2"]["stop_on_zero_vel"] is True
             assert cfg["camera"]["enabled"]
         else:
             assert cfg["presentation"]["show_zed_preview"]

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from elesim_protocol import ControlU, DEFAULT_START_CONTROL_U, control_u_to_sim_q
 from elesim_sim.config import JointLimit, SimParam
 from elesim_sim.config import SimConfig
 from elesim_sim.runtime import GenesisApp, Go2Locomotion, JointLayout, SimMover, SimRuntime, SimScene
@@ -378,7 +379,12 @@ def test_camera_pose_readback_does_not_bypass_feedback_cadence() -> None:
     assert app.sim_scene.calls == 1
 
 
-def test_received_respawn_forces_fresh_camera_snapshots_and_feedback() -> None:
+@pytest.mark.parametrize(
+    "start_control",
+    [DEFAULT_START_CONTROL_U, ControlU(240., 180., 10., 10.)],
+    ids=["default", "demo-home"],
+)
+def test_received_respawn_forces_fresh_camera_snapshots_and_feedback(start_control) -> None:
     events: list[tuple[str, object]] = []
 
     class StateSource:
@@ -392,6 +398,8 @@ def test_received_respawn_forces_fresh_camera_snapshots_and_feedback() -> None:
             events.append(("seed_q", q))
 
     class Scene:
+        spawn_control = start_control
+
         def reset_environment(self, *, mapping_cfg: object) -> None:
             events.append(("reset_scene", mapping_cfg))
 
@@ -415,6 +423,9 @@ def test_received_respawn_forces_fresh_camera_snapshots_and_feedback() -> None:
     runtime._poll_host_and_update_model()
 
     assert runtime.operator.epoch == 1
+    assert [q for name, q in events if name == "seed_q"] == [
+        control_u_to_sim_q(start_control, app._proto_cfg)
+    ]
     assert runtime._next_feedback_sim_t == 0.0
     assert runtime._feedback_due(0.0) is True
     hand_eye = next(value for name, value in events if name == "hand_eye")

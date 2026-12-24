@@ -228,6 +228,7 @@ def test_async_runtime_overlaps_controller_and_passes_gate_after_both_frames(mon
             captured["order"].append("publishers_closed")
 
     app = SimpleNamespace(
+        state_source=None,
         cfg=SimpleNamespace(
             camera_execution="async_process", use_gpu=gpu, scene_manifest=manifest,
             use_go2=False,
@@ -368,6 +369,7 @@ def test_parallel_optimizer_handoff_respects_startup_barrier(monkeypatch, fails)
     monkeypatch.setattr(runtime.RuntimePrep, "camera_render_spec", lambda *_: object())
     monkeypatch.setattr(runtime.AssetProcessor, "prepare_assets", lambda *_: "robot.urdf")
     app = SimpleNamespace(
+        state_source=None,
         cfg=SimpleNamespace(
             camera_execution="async_process", use_gpu=True, use_go2=True,
             sim_camera_enable=False, sim_observer_camera_enable=True,

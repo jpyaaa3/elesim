@@ -4,6 +4,11 @@
 설치는 새 검증본을 만드는 날에만 필요하다. 작업 트리는 `demo` 브랜치에 둔다.
 실제 장치 값과 주소, 운영자 지문 보관 파일은 이 저장소에 두지 않는다.
 
+일반 설치 안내의 `curl`은 기본적으로 main 설치기를 사용한다. 이 시연본에는
+아래 패키지의 `./demo install` 또는 보관 폴더의 `./bundle/demo`를 사용한다.
+같은 버전을 대체 노트북에 설치할 때는 [로컬 복구](../README.md#6-보관과-복구)로
+이미지를 가져온다. Desktop의 Tailscale 연결에는 해당 장비의 기존 사이드카가 필요하다.
+
 ## 무엇이 고정되는가
 
 - UI는 기존 EleSim 작업 공간과 카메라 수신부, 4축 및 Go2 패드를 쓴다.
@@ -21,6 +26,8 @@
 - 네이티브 Robot은 팔과 그리퍼, 로컬 제한, ZED, 제어권과 deadman을 담당한다.
   Unitree 전용 DDS는 Jetson 브리지에만 연결한다. Sport Mode의 명령은
   Robot이 기존 전용 IPC로 전달한다. UI에는 Unitree SDK와 전용망이 필요 없다.
+  기동 시 `stand_on_start`와 `gait_on_start`는 모두 `none`이다.
+  종료 시에는 `shutdown_mode: stop`으로 StopMove를 요청한다.
   로컬 `check robot` 성공은 장치의 동작 확인을 대신하지 않는다.
 
 ## 검증과 패키징
