@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -13,6 +15,63 @@ from elesim_setup.capabilities import require_free_space
 from elesim_setup.state import ComputeSettings, DdsSettings, InstallState, RobotHostSettings
 from elesim_setup.container_installer import ContainerInstaller
 from conftest import copy_role_configs
+from installer import bootstrap
+
+
+def test_native_refresh_keeps_field_limits_and_only_fills_missing_speeds(local_state, tmp_path, monkeypatch):
+    state = local_state(roles=("robot",), dds=DdsSettings(interface="tailscale0"))
+    host = RobotHostSettings("operator", "elesim-unitree", Path("/srv/unitree"), "eno1", 0)
+    source = state.source_path / "payload/config/robot"
+    path = configuration.generated_config_path(state, "robot")
+
+    def refresh():
+        configuration.copy_app_config_tree(source, path.parent, "robot")
+        configuration.generate_role_configs(state, robot_host=host)
+        return yaml.safe_load(path.read_text())
+
+    fresh = refresh()
+    assert configuration.robot_arm_review(path) == ()
+    arm = fresh["arm"]
+    velocities = ("profile_vel_linear", "profile_vel_roll", "profile_vel_seg1", "profile_vel_seg2")
+    assert [arm[key] for key in velocities] == [218, 218, 122, 218]
+    assert arm["current_limit_ma"] == 2500 and arm.get("roll_current_limit_ma") is None
+    assert fresh["mapping"]["linear_q_min_m"] == -0.13
+
+    # The field installation inherited the first two velocities from its old
+    # Python package. Only the Bend velocities were explicit in installed.yaml.
+    del arm["profile_vel_linear"], arm["profile_vel_roll"]
+    arm.update(baudrate=57600, roll_current_limit_ma=4400, profile_vel_seg1=60,
+               profile_vel_seg2=60, linear_u_max_deg=259.0, linear_u_limit_deg=199.0,
+               max_bend_rad_s=1.0)
+    fresh["mapping"].update(linear_u_max=259.0, linear_u_limit=199.0, linear_q_min_m=-0.23)
+    path.write_text(yaml.safe_dump(fresh))
+    updated = refresh()
+    assert [updated["arm"][key] for key in velocities] == [218, 218, 60, 60]
+    assert updated["arm"] == {**arm, "profile_vel_linear": 218, "profile_vel_roll": 218}
+    assert updated["mapping"] == fresh["mapping"]
+    assert refresh() == updated
+    review = configuration.robot_arm_review(path)
+    details, _, groups, action = review
+    assert "mapping.linear_q_min_m" in details and "arm.profile_vel_seg1" in details
+    assert "arm.roll_current_limit_ma" in details and "4400" not in details
+    assert "arm.profile_vel_linear" not in details
+    assert groups == "Review mapping, limits, speed, current, baud"
+    assert "installed.yaml" in action
+    assert yaml.safe_load(path.read_text()) == updated
+
+    monkeypatch.setenv("ELESIM_BUILD_PROGRESS", "compact")
+    monkeypatch.setenv("COLUMNS", "80")
+    command = bootstrap._progress_command(
+        state.source_path, tmp_path, "Generate installation artifacts",
+        (sys.executable, "-c", "import sys; print(sys.stdin.read())"),
+        hide_setup_output=True,
+    )
+    result = subprocess.run(command, input="previous output\n" + "\n".join(review),
+                            capture_output=True, text=True, check=True, timeout=10)
+    assert groups in result.stderr and action in result.stderr
+    assert details not in result.stderr
+    log, = (tmp_path / "logs/setup").glob("*.log")
+    assert details in log.read_text()
 
 
 def test_native_reconfigure_migrates_host_facts_and_preserves_motor_calibration(local_state):

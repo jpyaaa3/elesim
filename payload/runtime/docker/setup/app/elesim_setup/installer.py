@@ -8,6 +8,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Iterable, Mapping, Sequence
@@ -21,6 +22,7 @@ from .configuration import (
     copy_app_config_tree,
     dds_enclave,
     generate_role_configs,
+    robot_arm_review,
     app_keystore_path,
     app_directory,
 )
@@ -214,10 +216,11 @@ class Installer:
         self._install_tools()
         for role in self.state.roles:
             self._install_role(role)
-        generate_role_configs(
+        configs = generate_role_configs(
             self.state,
             robot_host=self.robot_host.config_settings, robot_profile=self.profile,
         )
+        review = robot_arm_review(configs["robot"]) if "robot" in configs else ()
         self._write_wrappers()
         robot_services = self._write_robot_service_units()
         state_path = self.state.save(self.state_path)
@@ -240,6 +243,8 @@ class Installer:
         self.log(f"[complete] Uninstall ownership: {manifest.path}")
         self.log(f"[next] Check connectivity: {self.state.bin_path / 'elesim-net'} doctor")
         self._log_robot_service_registration(robot_services)
+        for message in review:
+            self.log(message)
 
     def _claimed_paths(self) -> tuple[Path, ...]:
         claims = [
@@ -446,20 +451,8 @@ class Installer:
             "wheel",
         )
         self._pip(python, "install", "-r", str(root / "payload/runtime/docker/setup/app/requirements.lock"))
-        self._pip(
-            python,
-            "install",
-            "--force-reinstall",
-            "--no-deps",
-            str(root / "payload/runtime/common/protocol"),
-        )
-        self._pip(
-            python,
-            "install",
-            "--force-reinstall",
-            "--no-deps",
-            str(root / "payload/runtime/docker/setup/app"),
-        )
+        self._install_project(python, root / "payload/runtime/common/protocol")
+        self._install_project(python, root / "payload/runtime/docker/setup/app")
         self._pip(python, "check")
 
     def _install_role(self, role: str) -> None:
@@ -528,20 +521,8 @@ class Installer:
         self._pip(python, "install", "-r", str(runtime / "requirements.lock"))
         if role == "sim" and self.state.install_go2_mpc:
             self._pip(python, "install", GO2_MPC_PACKAGE)
-        self._pip(
-            python,
-            "install",
-            "--force-reinstall",
-            "--no-deps",
-            str(root / "payload/runtime/common/protocol"),
-        )
-        self._pip(
-            python,
-            "install",
-            "--force-reinstall",
-            "--no-deps",
-            str(source),
-        )
+        self._install_project(python, root / "payload/runtime/common/protocol")
+        self._install_project(python, source)
         if role == "robot":
             self.log("[robot] Build C++ arm controller for this Jetson")
             self._run(
@@ -609,6 +590,14 @@ class Installer:
             self._run(tuple(arguments))
         _ensure_python_pip(python)
         return python
+
+    def _install_project(self, python: Path, source: Path) -> None:
+        # In-place pip builds leave build/ and *.egg-info in the validated
+        # download, causing the next update of the same revision to fail.
+        with tempfile.TemporaryDirectory(prefix="elesim-package-") as directory:
+            project = Path(directory) / source.name
+            shutil.copytree(source, project)
+            self._pip(python, "install", "--force-reinstall", "--no-deps", str(project))
 
     def _pip(self, python: Path, *arguments: str) -> None:
         self._run(

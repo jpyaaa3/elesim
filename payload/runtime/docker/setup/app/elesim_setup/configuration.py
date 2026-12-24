@@ -737,6 +737,41 @@ def installed_robot_host_settings(state: InstallState) -> RobotHostSettings | No
     ).validate()
 
 
+def robot_arm_review(installed: Path) -> tuple[str, ...]:
+    """Report calibration differences without printing operator-supplied values."""
+    defaults = _read_yaml(installed.with_name("default.yaml"))
+    actual = _read_yaml(installed)
+    groups = {
+        "mapping": ("mapping", (*defaults["mapping"], "linear_u_min", "roll_u_min",
+                                "roll_u_max", "seg_u_min", "seg_u_max")),
+        "limits": ("arm", ("linear_u_max_deg", "linear_u_limit_deg")),
+        "speed": ("arm", ("profile_vel_linear", "profile_vel_roll", "profile_vel_seg1",
+                          "profile_vel_seg2", "max_linear_m_s", "max_roll_rad_s", "max_bend_rad_s")),
+        "acceleration": ("arm", ("profile_acc_linear", "profile_acc_roll",
+                                 "profile_acc_seg1", "profile_acc_seg2")),
+        "direction": ("arm", ("command_direction", "motor_direction")),
+        "current": ("arm", ("current_limit_ma", "roll_current_limit_ma")),
+        "baud": ("arm", ("baudrate",)),
+    }
+    changed = []
+    fields = []
+    for group, (section, keys) in groups.items():
+        differences = [f"{section}.{key}" for key in keys
+                       if actual[section].get(key) != defaults[section].get(key)]
+        if differences:
+            changed.append(group)
+            fields.extend(differences)
+    if not changed:
+        return ()
+    # Bootstrap hides bracketed detail and previews the last three lines on success.
+    return (
+        "[Robot arm] Fields differing from default.yaml: " + ", ".join(fields),
+        "Robot arm differs from default.yaml",
+        "Review " + ", ".join(changed),
+        "Check apps/robot/config/installed.yaml before moving the arm.",
+    )
+
+
 def _robot_config(
     state: InstallState,
     source: Path,
@@ -884,6 +919,7 @@ __all__ = [
     "dds_enclave",
     "dds_node_key",
     "generate_role_configs",
+    "robot_arm_review",
     "generate_instance_configs",
     "generated_app_config_path",
     "generated_config_path",

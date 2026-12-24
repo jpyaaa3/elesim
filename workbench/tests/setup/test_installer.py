@@ -57,14 +57,27 @@ def test_native_venvs_pin_setuptools_for_ros_colcon(local_state, monkeypatch, ta
     state = local_state(roles=("robot",), dds=DdsSettings(interface="tailscale0"))
     installer = Installer(state, dry_run=True)
     calls = []
+    builds = []
+
+    def record_pip(*args):
+        calls.append(args)
+        if "--force-reinstall" in args:
+            project = Path(args[-1])
+            assert not project.resolve().is_relative_to(state.source_path.resolve())
+            assert (project / "pyproject.toml").is_file()
+            (project / "build").mkdir(exist_ok=True)
+            builds.append(project)
+
     monkeypatch.setattr(installer, "_ensure_venv", lambda path, **kwargs: path / "bin/python")
-    monkeypatch.setattr(installer, "_pip", lambda *args: calls.append(args))
+    monkeypatch.setattr(installer, "_pip", record_pip)
     monkeypatch.setattr(installer, "_run", lambda *args: None)
     if target == "tools":
         installer._install_tools()
     else:
         installer._install_role("robot")
 
+    assert [p.name for p in builds] == ["protocol", "app"]
+    assert all(not p.exists() for p in builds)
     python = state.prefix_path / target / "venv/bin/python"
     pins = {"setuptools>=68,<80", "packaging>=24.2,<26"}
     assert any(
@@ -257,8 +270,10 @@ def test_native_install_records_host_uninstaller_and_exact_systemd_hashes(
     monkeypatch.setenv("ELESIM_HOST_USER", "robot-owner")
     monkeypatch.setenv("ELESIM_OPERATOR_HOME", str(robot_home))
     monkeypatch.setenv("ELESIM_UNITREE_ROS2_WS", str(unitree_workspace))
+    monkeypatch.setenv("ELESIM_ROBOT_BAUDRATE", "57600")
     state = local_state(roles=("robot",), dds=DdsSettings(interface="tailscale0"))
-    installer = Installer(state, log=lambda _line: None)
+    messages = []
+    installer = Installer(state, log=messages.append)
     monkeypatch.setattr(
         installer,
         "_install_ros_interfaces",
@@ -272,15 +287,15 @@ def test_native_install_records_host_uninstaller_and_exact_systemd_hashes(
     monkeypatch.setattr(
         installer,
         "_install_role",
-        lambda role: (state.prefix_path / "apps" / role).mkdir(parents=True),
-    )
-    monkeypatch.setattr(
-        installer_module,
-        "generate_role_configs",
-        lambda *_args, **_kwargs: {},
+        lambda role: installer_module.copy_app_config_tree(
+            state.source_path / "payload/config" / role,
+            app_directory(state, role) / "config",
+            role,
+        ),
     )
 
     installer.run()
+    assert "Review baud" in messages[-3:]
 
     manifest_path = state.prefix_path / "install-ownership.json"
     manifest = OwnershipManifest.load(manifest_path)

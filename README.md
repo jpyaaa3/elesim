@@ -67,6 +67,9 @@ For future sessions, simply use `./elesim up <system-id>` to start it.
 | Robot | On-board Software for Jetson |
 
 Jetson의 그리퍼 없는 팔과 카메라 없는 GO2 구성은 [Robot 설치 프로필](docs/setup.md#jetson-robot-설치-프로필)에서 선택한다.
+기존 Robot을 업데이트하면 현장에서 지정한 모터 설정이 유지된다. 구동 전에
+[설치값과 기본값 비교](docs/setup.md#robot-업데이트-후-팔-설정-확인)로 리니어 환산,
+모터별 속도와 전류 제한을 확인한다. Pilot의 예측 조건과 다르면 실물 조작을 보류한다.
 Robot 호스트의 설치 `bin`에서 `./elesim-robot --check-hardware`로 장치와 링크를 확인할 수 있다.
 
 `Manual` 탭의 `Grasp & Hug`에서 물체 중심의 월드 좌표를 미터 단위로 입력한다.

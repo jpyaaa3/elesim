@@ -915,6 +915,7 @@ legacy generated path가 manifest 없이 남아 있으면 자동 adopt하지 않
 
 | 증상 | 먼저 확인할 것 | 의미/조치 |
 | --- | --- | --- |
+| Jetson에서 같은 버전으로 다시 업데이트하면 `Existing private update source is invalid` | 이전 설치 로그와 해당 소스 캐시의 `build/`, `*.egg-info` 확인 | 검증에 실패한 캐시는 보존한다. 설치 전용의 새 빈 캐시 경로를 `ELESIM_CACHE_DIR`에 지정해 신뢰하는 원본에서 다시 업데이트한다. 수정된 native 설치기는 임시 복사본에서 패키지를 빌드한다. |
 | `DDS readiness` 실패 | `elesim-instance <system> status`, `elesim-net namespace-check`, role log | manager는 최대 5분 동안 exact descriptor/boot heartbeat만 기다린다. interface/address/route와 실제 peer heartbeat를 분리해서 확인한다. Sim scene/media session은 별도이며 UI가 재시도한다. SSH/HTTP 성공만으로 해결되지 않는다. |
 | `__enter__` 또는 `rclpy` 예외 | `elesim-update` 후 새 immutable release인지, container Python/RMW 버전 | host Python을 고치지 말고 release를 갱신한 뒤 해당 system을 명시적으로 replace하고 `elesim-instance <system> up`한다. |
 | Sim endpoint 미발견 | Sim scene/media startup, Pilot/UI descriptor/heartbeat, security bundle | Sim container가 running이어도 session grant 전일 수 있다. 등록된 graph role ID(예: `sim-1`)와 scene handshake, exact boot를 확인한다. |
@@ -1006,9 +1007,49 @@ GO2 사용 시 `ELESIM_UNITREE_INTERFACE`, `ELESIM_UNITREE_DOMAIN_ID`,
 Robot 호스트의 설치 bin에서 `./elesim-robot --check-hardware`를 실행하면
 모터와 DDS를 열지 않고 직렬 장치 권한, 라이브러리, 활성화된 카메라 SDK와
 Unitree 링크·overlay를 점검한다. 문제가 있으면 종료 코드는 1이다.
+관리형 SROS2 배포가 대기 중이면 실행 래퍼가 점검 전에 종료 코드 78을 반환한다.
+이때는 아래 YAML 비교만 진행하고 전체 호스트 보안 배포 후 장치 점검을 다시 한다.
 이 검사는 모터 응답, 카메라 프레임이나 DDS 수신을 증명하지 않는다.
 
 팔을 독립 고정대에 장착했다면 Pilot의 해당 배포 설정에서도
 `simulation.runtime.use_go2: false`와 실제 고정대 위치를 확인한다.
 Robot의 프로필은 다른 호스트의 Pilot 좌표계를 자동 변경하지 않는다.
 GO2에 장착된 팔은 자세 수신이 끊겨도 고정대 좌표로 전환하지 않는다.
+
+### Robot 업데이트 후 팔 설정 확인
+
+설치나 업데이트가 끝날 때 `Robot arm differs from default.yaml`이 보이면
+`Review` 줄에 나온 항목을 확인한다. 전체 설치 로그의 `[Robot arm]` 줄에는
+달라진 필드명이 기록된다. 장비에 맞춰 통신 속도만 지정한 경우에도 표시된다.
+이 안내는 설치를 중단하거나 기존 보정값을 바꾸지 않는다.
+
+Jetson의 native Robot 설치 `bin`에서 실행한다. 이 명령은 YAML만 읽는다.
+
+```bash
+../apps/robot/venv/bin/python -B - <<'PY'
+from pathlib import Path
+import yaml
+
+config = Path("../apps/robot/config")
+for filename in ("default.yaml", "installed.yaml"):
+    raw = yaml.safe_load((config / filename).read_text())
+    arm, mapping = raw["arm"], raw["mapping"]
+    degrees = mapping["linear_u_max"] - mapping.get("linear_u_min", 0)
+    mm = 1000 * (mapping["linear_q_max_m"] - mapping["linear_q_min_m"])
+    print(filename, "deg/mm", round(degrees / mm, 4), "limit (deg)", mapping["linear_u_limit"])
+    for key in ("profile_vel", "profile_acc"):
+        print(key, [arm.get(f"{key}_{axis}", "unset") for axis in ("linear", "roll", "seg1", "seg2")])
+    print("baud", arm["baudrate"], "mA", arm["current_limit_ma"],
+          "Roll override (mA)", arm.get("roll_current_limit_ma"))
+PY
+```
+
+설치기가 `installed.yaml`의 `arm`, `mapping`, `safety`를 새 기본값 위에 덮어쓴다.
+구버전에서 생략한 항목은 새 기본값을 받을 수 있다. `unset`은 YAML에 값이 없어
+설치 패키지의 기본값을 확인해야 한다는 뜻이다. `None`은 Roll 개별 제한이 없다는 뜻이다.
+
+실물 수동 검사기의 속도 기준은 Linear·Roll·Bend1·Bend2 순으로 218/218/122/218,
+가속도는 10/10/6/6이다. 리니어는 2°/mm이며 기계적 운용 한도는 별도로 확인한다.
+속도나 환산이 다르면 예측 경로와 실제 이동이 달라질 수 있다. 구동 전에 장비 프로필과
+Pilot 설정을 대조한다. 현장 전류 완화값은 새 설치의 공통 기준으로 복사하지 않는다.
+이 출력으로 모터 레지스터의 PID, 실제 통신 속도나 물리적 가동 범위를 판정할 수 없다.
