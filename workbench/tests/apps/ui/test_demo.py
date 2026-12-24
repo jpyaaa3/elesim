@@ -30,6 +30,22 @@ def test_operator_commands_do_not_survive_disconnect_or_stop():
         session.command("home")
 
 
+def test_safety_stop_preempts_live_controls_and_discards_draft():
+    session = ui()
+    fault = "motor current limit exceeded: ID 2 measured 2859 mA (limit 2500 mA)"
+    session._service.update(current_host_state=SimpleNamespace(torque_enabled=True, safety_fault=fault),
+                            arm_trajectory=dict(phase="idle", demo_generation="a"*32, sport_available=True))
+    panel = DemoPanel(session, None)
+    panel.drafts["linear"] = 12.
+    panel._sync_scene()
+    assert panel.fault == fault and not panel.live and not panel.ready
+    assert not panel.manual and not panel.moving and not panel._go2_sport_enabled
+    assert not panel.drafts
+    session._observe_pilot(False, "")
+    panel._sync_scene()
+    assert not panel.fault and not panel.live
+
+
 def test_drag_cannot_finish_on_another_authority():
     session = ui()
     session._service["arm_trajectory"] = dict(demo_generation="b"*32)
@@ -171,7 +187,7 @@ def test_headless_imgui_draws_operator_states():
         assert not hasattr(panel, "servoing")
         for size in ((1280, 800), (680, 500)):
             io.display_size = size
-            for phase in ("idle", "ready", "executing", "failed", "offline"):
+            for phase in ("idle", "ready", "executing", "failed", "safety-stop", "offline"):
                 session._service = {} if phase == "offline" else dict(
                     active_endpoint="robot", demo_ticket="f"*32,
                     current_host_state=SimpleNamespace(claw_closed=False, torque_enabled=True),
@@ -179,6 +195,11 @@ def test_headless_imgui_draws_operator_states():
                     current_control_u=ControlU(240., 180., 10., 10.),
                     arm_trajectory=dict(phase=phase, plan_id="b"*32, waypoint=23, waypoints=2001,
                                         demo_generation="a"*32))
+                if phase == "safety-stop":
+                    session._service["current_host_state"].safety_fault = (
+                        "motor current limit exceeded: ID 2 measured 2859 mA (limit 2500 mA)")
+                    session._service["demo_ticket"] = ""
+                    del session._service["arm_trajectory"]["demo_generation"]
                 for tab in panel._workspace_tabs:
                     panel._workspace_tab_request = tab
                     imgui.new_frame()

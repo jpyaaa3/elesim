@@ -51,7 +51,7 @@ def make_control(library, *, trajectory_cls=DemoTrajectory, clock=time.monotonic
     return demo
 
 
-def sample(demo, *, q=HOME, stamp=1.02, lease="lease", **changes):
+def sample(demo, *, q=HOME, stamp=1.02, lease="lease", boot="boot", **changes):
     from dataclasses import replace
     c = demo._connection
     raw = dict(q=list(q), device="fake", q_source="measured", torque_enabled=True,
@@ -64,7 +64,7 @@ def sample(demo, *, q=HOME, stamp=1.02, lease="lease", **changes):
                motor_current_limits_ma={str(i): 2500 for i in range(1, 5)})
     raw.update(changes)
     message = make_envelope("telemetry", "robot", target_id="pilot", seq=1, payload=raw)
-    c._handle_envelope(c._active_endpoint, replace(message, source_boot_id="boot", lease_id=lease))
+    c._handle_envelope(c._active_endpoint, replace(message, source_boot_id=boot, lease_id=lease))
 
 
 def view(control):
@@ -154,6 +154,43 @@ def test_replayed_measurement_cannot_authorize_a_new_lease(demo):
     assert view(demo)["arm_trajectory"]["demo_generation"] != old
     sample(demo, lease="lease-b", stamp=1.015, q=[0., 0., 0., 0.])
     assert not view(demo)["demo_ticket"]
+
+
+def test_latched_fault_visible_even_when_sampling_stops_and_lease_changes(demo):
+    c = demo._connection
+    ticket = view(demo)["demo_ticket"]
+    fault = "motor current limit exceeded: ID 2 measured 2859 mA (limit 2500 mA)"
+    sample(demo, stamp=1.01, boot="other", safety_fault="wrong boot")
+    sample(demo, stamp=1.01, lease="other", safety_fault="wrong lease")
+    assert view(demo)["demo_ticket"]
+    c.lease_id = "next"
+    sample(demo, stamp=1.01, lease="next", safety_fault=fault, torque_enabled=False)
+    stopped = view(demo)
+    assert stopped["arm_trajectory"]["blocked"] == fault
+    assert stopped["current_host_state"].safety_fault == fault
+    assert not stopped["demo_ticket"] and not stopped["arm_trajectory"]["arm_command"]["fresh"]
+    assert not c.feedback_matches(c.motion_route())
+    assert not send(demo, "home", ticket=ticket)["ok"]
+    assert not c._active_endpoint.sent
+    sample(demo, stamp=1.01, lease="next", safety_fault="")
+    assert view(demo)["arm_trajectory"]["blocked"] == fault
+    c.lease_id = "third"
+    assert view(demo)["arm_trajectory"]["blocked"] == fault
+    c.endpoints[0]["instance_id"] = "reboot"
+    sample(demo, lease="third", boot="reboot", stamp=.1, safety_fault="", torque_enabled=False)
+    sample(demo, lease="third", boot="reboot", stamp=.2, safety_fault="", torque_enabled=False)
+    restored = view(demo)
+    assert restored["demo_ticket"] and not restored["current_host_state"].safety_fault
+
+
+def test_overcurrent_reason_takes_priority_over_generic_current_rejection(demo):
+    fault = "motor current limit exceeded: ID 2 measured 2859 mA (limit 2500 mA)"
+    sample(demo, safety_fault=fault, torque_enabled=False,
+           motor_currents_ma={"1": 0, "2": 2859, "3": 0, "4": 0})
+    stopped = view(demo)
+    assert stopped["arm_trajectory"]["blocked"] == fault
+    assert not stopped["demo_ticket"]
+    assert send(demo, "torque_off")["ok"]
 
 
 def test_single_axis_measured_roundtrip(demo):

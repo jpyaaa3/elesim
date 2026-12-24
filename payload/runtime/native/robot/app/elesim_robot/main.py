@@ -145,6 +145,8 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--check-hardware", action="store_true", help="inspect without opening devices or DDS")
     parser.add_argument("--demo", action="store_true", help="fixed measured-arm exhibition profile")
+    parser.add_argument("--measure-home-once", action="store_true",
+                        help="local first manual Home only, one immediate Roll current confirmation")
     parser.add_argument("--id", default="")
     parser.add_argument("--device", default="")
     parser.add_argument("--rgbd-topic", default="")
@@ -156,6 +158,10 @@ def _run() -> None:
     args = _parser().parse_args()
     config = load_config(args.config)
     demo = DemoAdmission() if getattr(args, "demo", False) else None
+    measure_home = getattr(args, "measure_home_once", False)
+    if measure_home and (not demo or config.arm.current_limit_ma != 2500
+                         or config.arm.roll_current_limit_ma is not None):
+        raise ValueError("Home measurement needs the default demo current limits")
     if demo:
         if args.id or args.device or args.rgbd_topic or args.camera is not None:
             raise ValueError("Configure Demo hardware in the installation profile")
@@ -261,6 +267,10 @@ def _run() -> None:
         )
 
         runtime.open()
+        if measure_home:
+            runtime.hw.measure_home_once()
+            print("[robot] first manual Home only: ID 2 2500 mA, single immediate recheck "
+                  "below 4400 mA for 1 s after target. No torque-on requested.", flush=True)
         if camera is not None:
             camera.start()
         last_state = 0.0

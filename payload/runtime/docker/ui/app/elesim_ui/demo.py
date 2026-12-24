@@ -102,7 +102,8 @@ class DemoPanel(ControlPanel):
         self.path = self.data.get("arm_trajectory", {})
         self.phase = self.path.get("phase", "offline")
         generation = self.path.get("demo_generation", "")
-        self.live = bool(self.link.pilot_online and generation and self._host_state is not None)
+        self.fault = (getattr(self._host_state, "safety_fault", "") if self.link.pilot_online else "")
+        self.live = bool(self.link.pilot_online and not self.fault and generation and self._host_state is not None)
         self.ready = bool(self.live and self.data.get("demo_ticket"))
         free = self.phase not in ("planning", "ready", "executing", "settling")
         self.manual = bool(self.ready and free and not self.path.get("sport_moving") and not self._go2_was_active)
@@ -152,7 +153,10 @@ class DemoPanel(ControlPanel):
         if self.trial or self.sim_only:
             imgui.text_colored("SIM ONLY" if self.sim_only else "MOCK", *AMBER)
             imgui.same_line()
-        imgui.text_colored("ONLINE" if self.live else "OFFLINE", *(GREEN if self.live else AMBER))
+        if self.fault:
+            imgui.text_colored("SAFETY STOP", *RED)
+        else:
+            imgui.text_colored("ONLINE" if self.live else "OFFLINE", *(GREEN if self.live else AMBER))
         imgui.same_line()
         torque = "ON" if self.live and self._host_state.torque_enabled else ("OFF" if self.live else "--")
         imgui.text("Arm Torque " + torque)
@@ -177,8 +181,12 @@ class DemoPanel(ControlPanel):
             self._workspace_tab_request = self._workspace_tab
         if not self.link.pilot_online:
             imgui.text_colored("Pilot offline - commands unavailable. Use the local stop.", *RED)
-        elif self.path.get("blocked"):
-            imgui.text_colored(self.path["blocked"], *AMBER)
+        elif self.fault or self.path.get("blocked"):
+            imgui.push_style_color(imgui.COLOR_TEXT, *(RED if self.fault else AMBER), 1.)
+            imgui.text_wrapped(self.fault or self.path["blocked"])
+            if self.fault:
+                imgui.text_wrapped("Arm torque OFF requested. Verify at the robot.")
+            imgui.pop_style_color()
         if self.error or self.link.last_error:
             imgui.text_wrapped(self.error or self.link.last_error)
         imgui.separator()

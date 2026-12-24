@@ -32,6 +32,10 @@ extern "C" void probe_profiles(int32_t* profiles, double* rates) {
   elesim_arm::constrain_arm_profiles(profiles, rates);
 }
 extern "C" int fake_bad_enable() { return dynamixel::enabled_before_hold; }
+extern "C" void fake_roll_pulse(int value, int fail) {
+  dynamixel::roll_pulse = value;
+  dynamixel::fail_after_pulse = fail;
+}
 extern "C" void fake_set_load_raw(int id, unsigned value) {
   dynamixel::registers[id][126] = value;
 }
@@ -49,6 +53,8 @@ extern "C" int fake_reboot_count(int id) { return dynamixel::reboot_count[id]; }
 extern "C" int fake_arm_writes() { return dynamixel::arm_writes.load(); }
 extern "C" void fake_time_profile() { dynamixel::registers[3][10] = 4; }
 extern "C" void fake_reset() {
+  dynamixel::roll_pulse = -1;
+  dynamixel::fail_after_pulse = false;
   dynamixel::arm_writes = 0;
   dynamixel::enabled_before_hold = 0;
   for (int id=1; id<=5; ++id) {
@@ -151,6 +157,134 @@ def test_roll_current_override_preserves_per_motor_torque_cut(controller_library
         assert f"motor current limit exceeded: ID {fault_id} " in snapshot.fault
         assert not snapshot.torque_enabled
         assert all(lib.fake_read(motor_id, 64) == 0 for motor_id in range(1, 6))
+    finally:
+        arm.close()
+
+
+def test_current_trace_keeps_cutoff_sample_and_resets_across_torque_cycles(controller_library, capfd):
+    arm, lib = make_arm(controller_library, safety=replace(SafetyConfig(), monitor_period_s=.01))
+
+    def wait_for_roll(ma):
+        deadline = time.monotonic() + 2.
+        while time.monotonic() < deadline:
+            snapshot = arm.snapshot()
+            if snapshot.currents_ma.get(2) == ma:
+                return snapshot
+            time.sleep(.005)
+        pytest.fail(f"no sample for Roll current {ma} mA")
+
+    try:
+        lib.fake_set_load_raw(5, 990)
+        arm.torque_on_all()
+        lib.fake_set_load_raw(2, (-800) & 0xffff)
+        assert wait_for_roll(-2152).torque_enabled
+        lib.fake_set_load_raw(2, 100)
+        wait_for_roll(269)
+        assert "current trace" not in capfd.readouterr().err
+        arm.torque_off_all()
+        arm.torque_off_all()
+        report = capfd.readouterr().err
+        assert report.count("current trace samples=") == 1
+        assert "max_abs_ma=1:0,2:2152,3:0,4:0 " in report
+        assert ",0,-2152,0,0,2048" in report and ",0,269,0,0,2048" in report
+
+        arm.torque_on_all()
+        lib.fake_set_position(2, 1777)
+        lib.fake_set_load_raw(2, 1063)
+        snapshot = wait_for_roll(2859)
+        assert snapshot.fault == "motor current limit exceeded: ID 2 measured 2859 mA (limit 2500 mA)"
+        assert not snapshot.torque_enabled
+        assert all(lib.fake_read(motor, 64) == 0 for motor in range(1, 6))
+        report = capfd.readouterr().err
+        assert report.count("current trace samples=") == 1
+        assert "max_abs_ma=1:0,2:2859,3:0,4:0 " in report
+        assert "-2152" not in report and report.rstrip().endswith(",0,2859,0,0,1777")
+    finally:
+        arm.close()
+
+
+def home_q():
+    from elesim_protocol import ControlU, control_u_to_sim_q
+    q = control_u_to_sim_q(ControlU(240., 180., 10., 10.), SimMappingConfig(command_direction=(1, 1, 1, -1)))
+    return q.linear_m, q.roll_rad, q.theta1_rad, q.theta2_rad
+
+
+def await_fault(arm, lib):
+    deadline = time.monotonic() + 2.
+    while time.monotonic() < deadline:
+        snapshot = arm.snapshot()
+        if snapshot.fault:
+            assert not snapshot.torque_enabled
+            assert all(lib.fake_read(motor, 64) == 0 for motor in range(1, 6))
+            return snapshot.fault
+        time.sleep(.005)
+    pytest.fail("expected a latched motor fault")
+
+
+@pytest.mark.parametrize("mode", [
+    "default", "first", "consecutive", "transient", "negative", "cap", "other", "read-failure",
+    "second-home", "other-target", "automated", "stop", "torque-cycle", "expired"
+])
+def test_operator_home_probe_is_local_transient_and_single_use(controller_library, capfd, mode):
+    arm, lib = make_arm(controller_library, safety=replace(SafetyConfig(), monitor_period_s=.01))
+    try:
+        if mode != "default":
+            arm.measure_home_once()
+            with pytest.raises(RuntimeError):
+                arm.measure_home_once()
+        arm.torque_on_all()
+        with pytest.raises(RuntimeError):
+            arm.measure_home_once()
+        if mode == "other-target":
+            arm.manual_q((-.10, *home_q()[1:]))
+        if mode == "automated":
+            arm.command_q(home_q())
+        elif mode != "first":
+            arm.manual_q(home_q())
+        if mode == "second-home":
+            arm.manual_q(home_q())
+        if mode == "stop":
+            arm.safe_hold_arm()
+        if mode == "torque-cycle":
+            arm.torque_off_all()
+            arm.torque_on_all()
+            arm.manual_q(home_q())
+        if mode == "expired":
+            time.sleep(1.05)
+        if mode in ("transient", "negative"):
+            lib.fake_roll_pulse((1500 if mode == "transient" else -1500) & 0xffff, 0)
+            time.sleep(.10)
+            assert arm.snapshot().torque_enabled and not arm.snapshot().fault
+            lib.fake_roll_pulse(1063, 0)
+        elif mode == "read-failure":
+            lib.fake_roll_pulse(1063, 1)
+        elif mode == "other":
+            lib.fake_set_load_raw(4, 1063)
+        elif mode == "cap":
+            lib.fake_roll_pulse(1636, 0)
+        elif mode == "consecutive":
+            lib.fake_set_load_raw(2, (-1063) & 0xffff)
+        else:
+            lib.fake_roll_pulse(1063, 0)
+        reason = await_fault(arm, lib)
+        trace = capfd.readouterr().err
+        if mode == "consecutive":
+            assert "ID 2 measured -2859 then -2859 mA" in reason
+            assert "roll_recheck_ma=-2859" in trace
+        elif mode in ("transient", "negative"):
+            assert "ID 2 measured 2859 mA" in reason
+            assert "since_home_roll_max_abs_ma=4035" in trace
+            assert trace.count("roll_recheck_ma=0") == 1
+        elif mode == "read-failure":
+            assert "confirmation failed" in reason
+        else:
+            assert "roll_recheck_ma=" not in trace
+            if mode == "other":
+                assert "ID 4 measured 2859 mA" in reason
+            elif mode == "cap":
+                assert "ID 2 measured 4401 mA" in reason
+            else:
+                assert "ID 2 measured 2859 mA" in reason
     finally:
         arm.close()
 

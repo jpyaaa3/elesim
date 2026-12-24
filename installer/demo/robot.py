@@ -64,7 +64,7 @@ class Robot:
                           "--config", config), cwd=self.dest)
         return config
 
-    def start_command(self, unit, config):
+    def start_command(self, unit, config, *, measure_home_once=False):
         bridge = unit == self.bridge
         user = "elesim-unitree" if bridge else pwd.getpwuid(os.getuid()).pw_name
         args = ["sudo", "systemd-run", "--collect", "--unit", unit, "--description", self.inst.owner,
@@ -83,16 +83,18 @@ class Robot:
             args.extend([f"--property=BindsTo={self.bridge}", f"--property=After={self.bridge}",
                          "--property=SupplementaryGroups=elesim-unitree", "--service-type=exec"])
             module = ["elesim_robot.main", "--demo"]
+            if measure_home_once:
+                module.append("--measure-home-once")
         return args + invocation(self.dest, "-m", *module, "--config", config)
 
-    def up(self, site):
+    def up(self, site, *, measure_home_once=False):
         if (self.running() or self._active("elesim-robot.service")
                 or self._active("elesim-unitree-bridge.service")):
             raise ValueError("A Robot or Unitree service is already active")
         config = self.check(site)
         try:
             for unit in (self.bridge, self.unit):
-                invoke(self.start_command(unit, config))
+                invoke(self.start_command(unit, config, measure_home_once=measure_home_once))
                 if not self._active(unit):
                     raise RuntimeError(f"{unit} failed to start")
         except BaseException:

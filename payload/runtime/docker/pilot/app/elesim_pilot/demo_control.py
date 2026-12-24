@@ -43,6 +43,14 @@ class DemoConnection(PilotConnection):
         self.operator_boot = ""
         self._sample_boot = ""
         self._sample_high_water = -1.
+        self._robot_fault = ""
+
+    def robot_fault(self, route):
+        # The demo has no fault-clear command. A lease change on the same
+        # Robot boot must not turn a latched stop into a generic timeout.
+        if not self.sim_only and route[:2] == (self.motion_id, self._sample_boot):
+            return self._robot_fault
+        return ""
 
     @property
     def motion_targets(self):
@@ -66,6 +74,8 @@ class DemoConnection(PilotConnection):
     def _motion_payload(self, payload):
         if payload.get("command") in {"estop", "torque_off"}:
             return payload
+        if fault := self.robot_fault(self.motion_route()):
+            raise RuntimeError(fault)
         if (len(self.motion_targets) != 1 or self._measurement_stamp is None
                 or self.trajectory_telemetry.get("measurement_monotonic_s") != self._measurement_stamp
                 or not self.feedback_matches(self.motion_route())):
@@ -100,7 +110,14 @@ class DemoConnection(PilotConnection):
                 return
             if message.source_boot_id != self._sample_boot:
                 self._sample_boot, self._sample_high_water = message.source_boot_id, -1.
+                self._robot_fault = ""
             raw = message.payload or {}
+            # A hardware trip stops sampling. Its reason can arrive with a
+            # repeated stamp, even on a new lease. Never admit that pose as
+            # fresh feedback in order to display the stop.
+            fault = raw.get("safety_fault")
+            if not self.sim_only and isinstance(fault, str) and fault and len(self.motion_targets) == 1:
+                self._robot_fault = fault[:512]
             if self.sim_only and raw.get("q_source") != "simulated":
                 self.telemetry_received_at = None
                 return
@@ -236,6 +253,8 @@ class DemoControl(_ControlFacade):
 
     def _measured(self, route):
         c = self._connection
+        if fault := c.robot_fault(route):
+            raise RuntimeError(fault)
         if (route == self._stopped_route or len(c.motion_targets) != 1
                 or c.manual_target_role(route) != ("sim" if c.sim_only else "robot")
                 or not c.feedback_matches(route)):
@@ -293,6 +312,9 @@ class DemoControl(_ControlFacade):
         except (ValueError, RuntimeError) as exc:
             status = self.arm_trajectory
             status["blocked"] = str(exc)
+            if fault := c.robot_fault(route):
+                host = replace(host, safety_fault=fault)
+                status["arm_command"] = {"fresh": False}
             self._view_route = None
             self._views.clear()
         else:

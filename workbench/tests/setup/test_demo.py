@@ -333,6 +333,23 @@ def test_restored_image_requires_immutable_id_and_known_origin(tmp_path):
             engine.verified_image("ui",key,{**pin,**change})
 
 
+def test_local_home_measurement_only_reaches_robot_and_never_persists(tmp_path, site):
+    from installer.demo.robot import Robot
+    flag = "--measure-home-once"
+    inst, state = _installed(tmp_path)
+    robot = Robot(inst, state)
+    assert flag not in robot.start_command(robot.unit, "config")
+    assert flag not in robot.start_command(robot.bridge, "config", measure_home_once=True)
+    assert flag in robot.start_command(robot.unit, "config", measure_home_once=True)
+    assert flag not in robot.start_command(robot.unit, "config")
+    assert not parser().parse_args(["up", "robot"]).measure_home_once
+    with pytest.raises(SystemExit):
+        parser().parse_args(["up", "robot", flag, "--trial"])
+    args = parser().parse_args(["up", "ui", flag])
+    with pytest.raises(ValueError, match="Robot alone"):
+        operate(inst, dict(state, roles=["ui"]), args, site)
+
+
 def test_trial_cannot_start_native_robot(tmp_path, site):
     inst, state = _installed(tmp_path)
     args = parser().parse_args(["up","robot","--trial"])
