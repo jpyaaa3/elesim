@@ -92,6 +92,10 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         "operator_intent", ("ui",), ("pilot",),
         authority="pilot workflow",
         notes=("view_snapshot reads; allowlisted service_call/state_call/state_set writes; "
+               "Demo Pilot only: demo_control(action, **fields), ticket-bound to view_snapshot "
+               "service.demo_ticket except stop/estop/torque_off/sport_stop; execute also confirms plan_id. "
+               "sport_move(velocity) and sport_pose(pose) require a demo Sport Robot outside a cycle. "
+               "view_snapshot(displayed_ticket=...) acknowledges the last displayed Demo view. "
                "additive v6 arm trajectory prepare/execute/cancel and Pilot floor reference confirm/reset/export; "
                "floor status is an optional service snapshot value; no Robot motion is issued by calibration; "
                "additive Sim-only start_object_scan/cancel_object_scan with optional object_scan status; "
@@ -153,9 +157,14 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         notes=(
             "estop, torque_on, torque_off, ports and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; other commands use best-effort-motion-depth-1; "
             "validated MotionCommandRequest; estop remains local-safe; "
+            "arm.demo-measured.v1 echoes demo_sample_s on Demo torque-on, standalone arm or claw targets; "
+            "motion.demo-sport.v1 adds standalone demo_sport targets with the same echo. "
+            "Zero go2_vel and go2_sport_pose use reliable control. Moving velocities remain latest-only. "
             "simulation.home_gait.diagonal.v1 permits four signed diagonal primitives; simulation.home_gait.local_brake.v1 permits a fixed world XY brake circle for one translation; optional home_gait_segment identifies one authorized direction; optional home_gait requires simulation.home_gait.v1 on a mobile Sim base and arm hold; "
             "optional linear_velocity_m_s on an arm-only q target requires Sim capability "
             "arm.linear-velocity.v1 and is bounded to +/-0.005 m/s; "
+            "start_d100 with sample_s and path_sha256 requires simulation.demo_d100.v2 "
+            "for the preinstalled outbound and reverse. sim_reset with torque off resets this scene. "
             "start_hug requires simulation.timed_hug.v1; start_home requires simulation.timed_home.v1; additive timed_arm on target commands is Sim-only behind simulation.timed_arm.v1; "
             "<=2401 q4 samples, <=24s, start/keepalive/cancel fenced by id and existing lease; "
             "optional mock_hug final-target identity is stale-fenced by Sim; "
@@ -235,7 +244,8 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
     "simulation_status": _contract(
         "simulation_status", ("sim",), ("ui", "pilot"),
         qos="reliable-control", authority="sim UI-session lease",
-        notes="validated SimulationStatusPayload with optional bounded mock planning projection",
+        notes=("validated SimulationStatusPayload with optional bounded mock planning projection; "
+               "demo-only graph may report demo_mirror: independent, measured, held"),
     ),
     "webrtc_signal": _contract(
         "webrtc_signal", ("ui", "sim"), ("sim", "ui"),

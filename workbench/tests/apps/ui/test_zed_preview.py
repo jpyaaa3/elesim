@@ -31,6 +31,38 @@ class FakeSubscriber:
         self.closed = True
 
 
+def test_demo_preview_rejects_replay_and_retires_previous_robot_boot():
+    subscriber = FakeSubscriber()
+    packets = iter(SimpleNamespace(source_id="robot-go2", source_boot_id=boot, seq=seq)
+                   for boot, seq in [("old", 7), ("current", 2), ("current", 2), ("current", 1)])
+
+    def receive(**kwargs):
+        frame = next(packets, None)
+        if not frame:
+            subscriber.next_receive.set()
+            time.sleep(.01)
+        return frame
+
+    subscriber.recv_latest = receive
+    boot = "current"
+    now = 0.
+    preview = ZedCameraPreview("/trial", endpoint_id="ui-test", settings=SimpleNamespace(),
+                               subscriber_factory=lambda *_a, **_k: subscriber,
+                               source_identity=lambda: ("robot-go2", boot), decoder=lambda f: f.seq,
+                               max_age_s=.5, clock=lambda: now)
+    preview.start()
+    try:
+        assert subscriber.next_receive.wait(1.)
+        assert preview.frame_version == 1 and preview.frame == 2
+        assert preview.status == "LIVE"
+        boot = "restarted"
+        assert preview.status == "STALE"
+        boot, now = "current", .51
+        assert preview.status == "STALE"
+    finally:
+        preview.close()
+
+
 def test_zed_preview_receives_latest_frame_off_ui_thread() -> None:
     subscriber = FakeSubscriber()
     decoders = []

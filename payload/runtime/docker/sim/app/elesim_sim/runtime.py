@@ -1673,6 +1673,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
     _camera_failures: set[str] = field(default_factory=set)
     _force_instant_arm_frames: int = 0
     _spawn_hold_q: Optional[proto.SimQ] = None
+    spawn_control: proto.ControlU = field(default_factory=lambda: proto.DEFAULT_START_CONTROL_U)
     _arm_mirror_active: bool = False
     camera_joint_names: tuple[str, ...] = ()
     camera_hand_eye_joint_names: tuple[str, ...] = ()
@@ -1893,7 +1894,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         *,
         hold_instant_frames: int = 0,
     ) -> proto.SimQ:
-        start_q = proto.default_start_sim_q(mapping_cfg)
+        start_q = proto.control_u_to_sim_q(self.spawn_control, mapping_cfg)
         if self.mover is not None:
             self.mover.set_4dof_instant(
                 float(start_q.linear_m),
@@ -2121,10 +2122,10 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         print(
             "[sim] environment reset | u=(%.1f, %.1f, %.1f, %.1f) q=(%.4f, %.4f, %.4f, %.4f)"
             % (
-                proto.DEFAULT_START_CONTROL_U.u_linear,
-                proto.DEFAULT_START_CONTROL_U.u_roll,
-                proto.DEFAULT_START_CONTROL_U.u_s1,
-                proto.DEFAULT_START_CONTROL_U.u_s2,
+                self.spawn_control.u_linear,
+                self.spawn_control.u_roll,
+                self.spawn_control.u_s1,
+                self.spawn_control.u_s2,
                 start_q.linear_m,
                 start_q.roll_rad,
                 start_q.theta1_rad,
@@ -3608,7 +3609,7 @@ class RuntimePrep:
 
             validate_initial_stand_pose(ent)
             go2_entity = ent
-            print(f"[runtime] GO2+arm spawned at {go2_pos} fixed=false from {urdf_path}")
+            print(f"[runtime] GO2+arm spawned at {go2_pos} fixed={str(diagnostic_base_fixed).lower()} from {urdf_path}")
         else:
             go2_entity = None
             ent = a.sim_scene.scene.add_entity(
@@ -3716,8 +3717,10 @@ class RuntimePrep:
             after_scene_build()
 
         if use_go2 and go2_entity is not None:
-            _set_go2_initial_leg_pose(go2_entity)
+            leg_indices = _set_go2_initial_leg_pose(go2_entity)
             a.sim_scene.go2_entity = go2_entity
+            if getattr(a.state_source, "sim_only", False):
+                a.state_source.set_scene(a.sim_scene, leg_indices)
         if use_go2 and go2_entity is not None and not diagnostic_base_fixed:
             go2_mirror = bool(a.go2_locomotion_config.mirror_from_host)
             from elesim_sim.observability.walking_metrics import WalkingMetricsLogger
@@ -3781,10 +3784,10 @@ class RuntimePrep:
         print(
             "[runtime] arm spawn pose | u=(%.1f, %.1f, %.1f, %.1f) q=(%.4f, %.4f, %.4f, %.4f)"
             % (
-                proto.DEFAULT_START_CONTROL_U.u_linear,
-                proto.DEFAULT_START_CONTROL_U.u_roll,
-                proto.DEFAULT_START_CONTROL_U.u_s1,
-                proto.DEFAULT_START_CONTROL_U.u_s2,
+                a.sim_scene.spawn_control.u_linear,
+                a.sim_scene.spawn_control.u_roll,
+                a.sim_scene.spawn_control.u_s1,
+                a.sim_scene.spawn_control.u_s2,
                 start_q.linear_m,
                 start_q.roll_rad,
                 start_q.theta1_rad,
@@ -3987,12 +3990,17 @@ class SimRuntime:
 
     def _reset_environment(self) -> None:
         a = self.app
-        start_q = proto.default_start_sim_q(a._proto_cfg)
+        start_q = proto.control_u_to_sim_q(a.sim_scene.spawn_control, a._proto_cfg)
         if a.state_source is not None:
             a.state_source.seed_estimate_q(start_q)
         a.sim_scene.reset_environment(mapping_cfg=a._proto_cfg)
         a.sim_scene.hide_mock_objects()
         a.mock_object_state.reset()
+        if getattr(a.state_source, "sim_only", False):
+            legs = _set_go2_initial_leg_pose(a.sim_scene.go2_entity)
+            a.state_source.set_scene(a.sim_scene, legs)
+            if a.sim_scene.observer_view is not None:
+                a.sim_scene.observer_view.apply_operator_command("reset_view", {})
         self._force_hand_eye_capture = True
         self._next_feedback_sim_t = 0.0
         self._sim_tip_cache = None
@@ -4285,7 +4293,7 @@ class SimRuntime:
                 a.sim_scene.reset_sim_target(
                     np.asarray(a.spawn.sim_target_xyz, dtype=float)
                 )
-                start_q = proto.default_start_sim_q(a._proto_cfg)
+                start_q = proto.control_u_to_sim_q(a.sim_scene.spawn_control, a._proto_cfg)
                 a.sim_scene.maybe_publish_camera(
                     arm_q=(
                         float(start_q.linear_m),
@@ -4608,6 +4616,9 @@ class SimRuntime:
                                 go2_controller_fault=getattr(a.sim_scene.go2, 'fault_reason', ''),
                                 go2_locomotion_stage=getattr(a.sim_scene.go2, 'locomotion_stage', 'unknown'),
                             )
+                            if getattr(a.state_source, "sim_only", False):
+                                leg_q = a.sim_scene.go2_entity.get_dofs_position(dofs_idx_local=a.state_source.legs)
+                                frame_feedback.publish({"go2_leg_q": _to_numpy_1d(leg_q).tolist()})
                             refresh = getattr(a.sim_scene.go2, "refresh_camera_feedback", None)
                             if camera_base_pose is not None:
                                 if callable(refresh):
@@ -4857,7 +4868,9 @@ class GenesisApp:
                 print("[sim-camera] render workers started after physics build", flush=True)
 
             init_options = {}
-            if early_import and self.cfg.use_go2:
+            if getattr(self.state_source, "sim_only", False):
+                init_options["diagnostic_base_fixed"] = True
+            elif early_import and self.cfg.use_go2:
                 cfg = self.go2_locomotion_config
                 if (not cfg.mirror_from_host and cfg.mode == "pympc"
                         and cfg.mpc_solver_backend == "jax_mppi"):

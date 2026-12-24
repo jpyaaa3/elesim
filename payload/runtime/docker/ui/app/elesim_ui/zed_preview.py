@@ -52,6 +52,8 @@ class ZedCameraPreview:
         decoder: Callable[[Any], Any] = _decode_color,
         clock: Callable[[], float] = time.monotonic,
         source_available: Callable[[], bool] | None = None,
+        source_identity: Callable[[], tuple[str, str] | None] | None = None,
+        max_age_s: float = 2.,
     ) -> None:
         self.topic = str(topic).strip()
         if not self.topic.startswith("/"):
@@ -63,6 +65,10 @@ class ZedCameraPreview:
         self._decoder = decoder
         self._clock = clock
         self._source_available = source_available
+        self._source_identity = source_identity
+        self._identity = None
+        self._sequence = -1
+        self._max_age_s = max_age_s
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -111,11 +117,14 @@ class ZedCameraPreview:
     def status(self) -> str:
         with self._lock:
             frame_at = self._last_frame_at
+            identity = self._identity
             has_frame = self._frame is not None
             error = self._last_error
         if not has_frame:
             return "ERROR" if error else "WAIT"
-        return "LIVE" if self._clock() - frame_at <= 2.0 else "STALE"
+        if self._source_identity is not None and self._source_identity() != identity:
+            return "STALE"
+        return "LIVE" if self._clock() - frame_at <= self._max_age_s else "STALE"
 
     @property
     def last_error(self) -> str:
@@ -152,12 +161,19 @@ class ZedCameraPreview:
                 continue
             if encoded is None:
                 continue
+            if self._source_identity is not None:
+                identity = (encoded.source_id, encoded.source_boot_id)
+                if (identity != self._source_identity() or not all(identity)
+                        or (self._identity == identity and encoded.seq <= self._sequence)):
+                    continue
             try:
                 color = self._decoder(encoded)
             except Exception as exc:
                 self._set_error(exc)
                 continue
             with self._lock:
+                if self._source_identity is not None:
+                    self._identity, self._sequence = identity, encoded.seq
                 self._frame = color
                 self._source_id = str(getattr(encoded, "source_id", "")).strip()
                 self._version += 1

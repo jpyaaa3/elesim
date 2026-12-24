@@ -225,6 +225,7 @@ def _shape_button(
     enabled: bool = True,
     selected: bool = False,
 ) -> tuple[bool, bool]:
+    enabled = enabled and getattr(panel, "_go2_sport_enabled", True)
     if not callable(getattr(imgui, "invisible_button", None)) or not callable(getattr(imgui, "get_window_draw_list", None)):
         clicked = bool(imgui.button(text or kind, float(size), float(size)))
         return enabled and clicked, enabled and (bool(imgui.is_item_active()) or force_active)
@@ -418,11 +419,14 @@ def _draw_pad_buttons(panel, width, held, key_ctrl, supports_sit, last_pose):
     imgui.same_line()
     direction(glfw.KEY_E, "turn_right", "go2_turn_right_shape")
 
-    # A mouse can only hold one button. Arm Ctrl until the next movement ends.
-    latched = getattr(panel, "_go2_ctrl_latched", False)
-    ctrl_clicked, _ = _shape_button(panel, "ctrl", "go2_ctrl_shape", cell, force_active=key_ctrl or latched)
-    if ctrl_clicked and not key_ctrl:
-        panel._go2_ctrl_latched = not latched
+    if getattr(panel, "_go2_sport_only", False):
+        imgui.dummy(cell, cell)
+    else:
+        # A mouse can only hold one button. Arm Ctrl until the next movement ends.
+        latched = getattr(panel, "_go2_ctrl_latched", False)
+        ctrl_clicked, _ = _shape_button(panel, "ctrl", "go2_ctrl_shape", cell, force_active=key_ctrl or latched)
+        if ctrl_clicked and not key_ctrl:
+            panel._go2_ctrl_latched = not latched
     imgui.same_line()
     imgui.dummy(cell, cell)
     imgui.same_line()
@@ -465,6 +469,14 @@ def update_go2_input(panel, width: float | None = None) -> bool:
     # Consume edges even when blocked so a held key cannot trigger a delayed pose.
     prev_c, prev_z = getattr(panel, "_go2_pose_keys", (False, False))
     panel._go2_pose_keys = (key_c, key_z)
+    if getattr(panel, "_go2_sport_only", False):
+        # Never translate a shortcut or the release of its modifier into a walk.
+        panel._go2_ctrl_latched = False
+        if not panel._go2_sport_enabled or key_ctrl:
+            if panel._go2_was_active:
+                _stop_go2(panel)
+            panel._go2_respawn_blocked = True
+            return False
     toggle = click_c or (key_c and not prev_c and not key_ctrl)
     sit = supports_sit and (click_z or (key_z and not prev_z and not key_ctrl))
     blocked = getattr(panel, "_go2_respawn_blocked", False)
@@ -522,20 +534,24 @@ def _target_supports(panel, capability: str) -> bool:
 
 
 def _send_posture(panel, pose: str) -> None:
+    if getattr(panel, "_go2_sport_only", False) and not panel._go2_sport_enabled:
+        return
+    if panel.service.send_go2_sport_pose(pose=pose) is False:
+        return
     panel._go2_was_active = False
     panel._go2_stop_sent = True
     panel._go2_ctrl_active = False
     panel._go2_ctrl_latched = False
-    panel.service.send_go2_sport_pose(pose=pose)
     panel._go2_last_pose = (panel.service.active_endpoint, pose)
 
 
 def _draw_posture(panel, width: float) -> None:
     supports_sit = _target_supports(panel, CAPABILITY_GO2_SIT)
+    unlocked = getattr(panel, "_go2_sport_enabled", True)
     buttons = (
-        ("Stand", "stand_up", True),
-        ("Lie", "stand_down", True),
-        ("Sit", "sit_down", supports_sit),
+        ("Stand", "stand_up", unlocked),
+        ("Lie", "stand_down", unlocked),
+        ("Sit", "sit_down", unlocked and supports_sit),
     )
     available = width - (len(buttons) - 1) * _style_spacing_x()
     button_width = min(160.0, available / len(buttons) / ui_scale(panel))

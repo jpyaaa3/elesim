@@ -1218,6 +1218,11 @@ def _authority_fence(
 
 def _manual_arm_request(body: Mapping[str, object]) -> bool:
     # Only standalone operator goals. Never queue a streamed trajectory or base velocity.
+    if "demo_sample_s" in body:
+        from .demo import demo_motion_body
+        body = demo_motion_body(body)
+        if body.get("source") == "demo_sport":
+            return "go2_sport_pose" in body or not any(body["go2_vel"])
     if body.get("source") == "manual_arm":
         return body.keys() == {"command", "source", "q"}
     if body.get("source") == "slider":
@@ -1850,6 +1855,12 @@ class PeerClient:
             raise AuthorityError("this peer does not accept motion commands")
         parsed = MotionCommandRequest.from_payload(request.payload or {})
         command = parsed.command
+        if "demo_sample_s" in parsed.raw:
+            from .demo import MEASURED_ARM, SPORT_CAPABILITY
+            if self.descriptor.role != "robot" or MEASURED_ARM not in self.descriptor.capabilities:
+                raise AuthorityError("Demo commands require a measured-motion Robot")
+            if parsed.raw.get("source") == "demo_sport" and SPORT_CAPABILITY not in self.descriptor.capabilities:
+                raise AuthorityError("Demo Sport Mode requires a capable Robot")
         if (request.payload or {}).get("source") == "manual_arm" and self.descriptor.role != "robot":
             raise AuthorityError("manual_arm requires a Robot motion target")
         if parsed.linear_velocity_m_s is not None:
@@ -1857,6 +1868,9 @@ class PeerClient:
                 raise AuthorityError("linear_velocity_m_s requires a capable Sim motion target")
         if 'timed_arm' in (request.payload or {}):
             from .timed_arm import CAPABILITY, HOME_CAPABILITY, HUG_CAPABILITY
+            from .demo import SIM_CAPABILITY
+            if request.payload["timed_arm"]["operation"] == "start_d100" and SIM_CAPABILITY not in self.descriptor.capabilities:
+                raise AuthorityError("D100 requires an isolated demo Sim")
             if request.payload["timed_arm"]["operation"] == "start_hug" and HUG_CAPABILITY not in self.descriptor.capabilities:
                 raise AuthorityError("timed hug requires a capable Sim")
             if request.payload["timed_arm"]["operation"] == "start_home" and HOME_CAPABILITY not in self.descriptor.capabilities:

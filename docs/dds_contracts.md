@@ -6,6 +6,88 @@
 registry다. 새 메시지·field·QoS는 구현보다 먼저 protocol/schema 결정을
 기록하고 registry, validator, contract test, process smoke를 함께 바꾼다.
 
+### Demo 실측 왕복 지연 제한
+
+Protocol 6의 기존 motion_command에 전용 Robot capability
+`arm.demo-measured.v1`로 구분하는 선택 필드 `demo_sample_s`를 추가한다.
+고정 Demo Pilot은 이 capability를 광고하는 지정 Robot만 선택한다.
+토크 인가, 독립 q 목표(manual_arm 또는 curobo), 단독 그리퍼와 Sport 목표에
+Robot이 보낸 measurement_monotonic_s를 그대로 반송한다. Robot은 현재
+lease에서 발행한 최근 실측 중 하나인지 확인하고 자체 단조 시계로 350 ms가
+넘은 명령을 거절한다. 기기간 시각 동기화가 필요 없다. 정지·토크 해제는
+이 필드 없이 처리한다. 기존 boot·lease·sequence 검증과 제어·스트림 QoS를
+유지한다. 일반 Pilot과 Robot은 이 확장을 사용하지 않는다.
+
+### Demo 전용 operator 프로필
+
+Protocol 6, view schema 1을 유지한다. 기존 `operator_intent`의 선택적
+`service_call` 이름 `demo_control`은 Demo Pilot만 처리한다. 인수는 kwargs만
+허용하며 `action`은 slider, open, close, home, torque_on, torque_off, stop,
+estop, prepare, execute, reset_sim, sport_move, sport_pose, sport_stop 중 하나다.
+slider는 axis(linear/roll/s1/s2)와 유한한
+모터 표시값 value를, execute는 일회용 plan_id를 요구한다. stop, estop,
+torque_off, sport_stop 외에는 같은 UI boot와 대상 경로에 발급한 0.5초 이내의 ticket이
+필수다. ticket과 plan_id는 소문자 16진수 32자다. 선택적 view 서비스 필드
+`demo_ticket`은 사용 가능한 ticket 또는 빈 문자열이다. ticket은 지연되거나
+재접속 전 발급된 의도를 거부하는 용도이며 Robot의 제어권을 대신하지 않는다.
+기존 서비스와의 자동 대체는 없다. IDL, lease, discovery, 전송 QoS는 유지한다.
+
+Demo UI는 화면에 표시한 ticket을 다음 읽기의 선택적
+`view_snapshot(kwargs.displayed_ticket)`에 넣는다. 이 확인은 조작에 쓸
+ticket을 소모하지 않는다. Pilot은 조작 후 동일한 boot·제어 경로에서 확인한
+가장 최근 화면의 **발급 시각**을 추적한다. 0.5초 넘게 화면을 확인하지
+못하면 이전 경로를 중단한다. 같은 값의 반복, 편도 수신 또는 지연된 응답은
+시간을 연장하지 않는다. 조회는 최대 4개만 동시 전송하며 350 ms 경과 및
+새 응답 도착 시 오래된 조회를 폐기한다. 조작은 자동 재시도하지 않는다.
+`arm_trajectory.demo_generation`은 화면 입력 중 실측이나 제어권이
+끊겼는지 판별하는 값이다. trial의 Pilot은 `demo.fixture.v1`을 함께
+광고하는 모의 발행자만 선택하고 실물용 Pilot은 이 발행자를 거절한다.
+
+Demo Sim은 전용 graph에서만 simulation_status schema 1에 `demo_mirror`를 보낸다.
+기존 수신기는 미등록 키를 거부하므로 네 역할을 같은 데모 릴리스로 배치한다.
+일반 기동은 필드를 생략한다. 값은 `independent`(실측 전 가상 장면),
+`measured`(실측 팔·몸통·다리 입력), `held`(마지막 자세 유지) 중 하나다.
+상태 갱신과 영상 프레임의 최신성은 UI에서 별도로 확인한다. 이 표시는 제어권이 없다.
+
+### Demo Go2 Sport와 독립 Sim
+
+고정 Pilot에서 `motion.demo-sport.v1`과 `motion.go2`를 광고하는 Robot에만
+Sport를 허용한다. `sport_move(velocity)`는 전후·좌우·회전 순의 유한한
+세 값이다. 축별 절댓값 상한은 0.8 m/s, 0.35 m/s, 0.8 rad/s다.
+`sport_stop`은 별도 ticket 없이 0 속도를 요청한다. `sport_pose(pose)`는
+`stand_up`, `stand_down`, `sit_down`만 허용한다. 마지막은
+`motion.go2.sit.v1`이 필요하다. 이동 또는 자세 한 가지만
+`source=demo_sport`의 단독 target에 `go2_vel` 또는 `go2_sport_pose`로 보낸다.
+Robot으로 가는 이 목표들은 정지용 0 속도도 실측 stamp를 확인한다.
+전송할 수 없으면 Pilot이 제어권을 반환한다. 방향 이동은 latest-only,
+자세와 0 속도는 reliable control이다. 양쪽 모두 기존 motion fence를 통과한다.
+이동 입력이 350 ms 끊기면 Pilot이 lease를 반환한다. Robot의 로컬 deadman도
+그대로 동작한다. 팔 토크와 별개이며 정지 중인 시연에만 허용한다.
+화면의 `sport_available`, `sport_moving`은 Pilot의 진단값이다.
+
+Sim 전용 `elesim_demo_sim` 그래프에서는 `simulation.demo_d100.v2`와
+`simulation.timed_arm.v1`을 광고하는 단일 sim-default만 선택한다.
+이 Sim은 Robot 미러를 구독하지 않는다. 측정값의 출처는 `simulated`다.
+토크가 꺼진 상태의 `reset_sim`은 Pilot을 통해 motion lease가 필요한
+`sim_reset`으로 전달한다. `demo_reset_id` 증가와 새 관측을 확인하기 전까지
+다음 명령을 막는다. UI simulation session은 관찰 카메라만 조작한다.
+
+`timed_arm.start_d100`의 필드는 id, operation, sample_s, path_sha256 네 개다.
+보호 시간은 Sim이 발행한 sample_s를 기준으로 350 ms다. Pilot은 왕복 검사 후
+전진 2,001행의 SHA256을 보낸다. Sim은 설치된 4축 little-endian binary32
+관절열과 역순의 지문을 확인한다. 임의 q, 별도 주기, 다른 경로는 거절한다.
+기존 `start_hug`의 관절·속도·이동량·충돌 검사 후 10 ms 간격으로 전진과
+중복 정지 구간을 뺀 복귀 1,469행을 실행한다. 전용 v2와 구형 v1은 호환되지 않는다.
+기존 id/keepalive/cancel과 0.5초 heartbeat 제한을 유지한다.
+
+관측 `manipulation_evaluation`의 success는 현재 파지 조건이다.
+과거 유지 충족은 held, 최초 충족 시의 접촉률·미끄러짐은 held_fraction,
+held_slip_m, 최대 유지는 best_hold_s다. 해제는 바닥 위 직립·팔 접촉 해소를
+별도 확인한 released다. Pilot은 같은 id의 유지와 해제, 고장 없음과
+Home 실측 3회를 확인한다. UI의 `arm_trajectory.sim_evidence`에 관측을
+표시하고 `reset_required`로 재설치가 필요한 장면을 구별한다.
+실물에는 이 판정을 적용하지 않는다.
+
 ### 현장 진단 필드
 
 Protocol 6, view schema 1의 선택 필드 `arm_trajectory.failure_origin`은

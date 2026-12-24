@@ -1,5 +1,8 @@
 # 구성 참조
 
+> 시연본에서는 [site.yaml](demo-deployment.md) 한 파일을 편집한다.
+> 아래의 역할별 설정은 시연본이 자체 설치 경로에 생성한다.
+
 설치된 구성은 source default와 분리된 prefix 아래 생성된다. 이 문서는 필드의
 의미와 ownership을 설명하며, 실제 값은 `install-state.json`, 생성 YAML,
 `elesim-status`를 확인한다.

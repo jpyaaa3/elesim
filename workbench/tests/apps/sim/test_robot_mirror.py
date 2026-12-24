@@ -8,15 +8,42 @@ from elesim_sim.control_state import SimulationStateSource
 from elesim_sim.endpoint import SimEndpoint
 
 
-def setup_mirror():
+def setup_mirror(*, demo=False):
     state = SimulationStateSource(SimMappingConfig())
-    endpoint = SimEndpoint(endpoint_id="sim-a", state=state, streams={}, mirror_robot_id="robot-a")
+    endpoint = SimEndpoint(endpoint_id="sim-a", state=state, streams={}, mirror_robot_id="robot-a",
+                           demo=demo)
     peer = SimpleNamespace(descriptor=EndpointDescriptor("robot-a", "robot"),
                            identity=PeerIdentity("robot-a", "boot-a"))
     client = SimpleNamespace(node=SimpleNamespace(resolve=lambda _id: peer))
     message = Envelope("telemetry", "robot-a", "sim-a", seq=10, source_boot_id="boot-a",
                        payload={"q": [-0.1, 0.2, 0.3, -0.3], "q_source": "measured"})
     return endpoint, state, peer, client, message
+
+
+def test_demo_only_marks_advancing_complete_measurements_live(monkeypatch):
+    now = [1.]
+    monkeypatch.setattr("elesim_sim.endpoint.time.monotonic", lambda: now[0])
+    endpoint, state, peer, client, msg = setup_mirror(demo=True)
+    assert endpoint._mirror_status(False) == "independent"
+    data = dict(msg.payload, measurement_monotonic_s=5., measurement_time_s=23., hardware_read_failures=0,
+                go2_pose_source="measured",
+                go2=dict(timestamp=23., position=[0., 0., .32], rpy=[0.]*3, leg_q=[.1]*12))
+    endpoint.handle_envelope(client, replace(msg, payload=dict(data, measurement_time_s=22.6)))
+    assert not state.robot_mirror_active
+    endpoint.handle_envelope(client, replace(msg, payload=dict(data, go2={})))
+    assert not state.robot_mirror_active
+    endpoint.handle_envelope(client, replace(msg, payload=data))
+    assert endpoint._mirror_status(False) == "measured"
+    assert endpoint._mirror_status(True) == "held"
+    now[0] += .36
+    endpoint.handle_envelope(client, replace(msg, payload=data, seq=11))
+    assert endpoint._mirror_status(False) == "held"
+    assert state.estimate_q().roll_rad == .2
+    peer.identity = PeerIdentity("robot-a", "restart")
+    endpoint.handle_envelope(client, replace(msg, source_boot_id="restart", seq=1,
+                                             payload=dict(data, measurement_monotonic_s=1.)))
+    assert endpoint._mirror_status(False) == "measured"
+    assert not endpoint.active_lease
 
 
 def test_measured_pose_needs_no_motion_lease_and_never_sends_commands():

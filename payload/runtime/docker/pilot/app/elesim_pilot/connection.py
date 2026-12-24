@@ -309,6 +309,9 @@ class PilotConnection:
                 self._outbox.put(item)
             self._pending_target = None
 
+    def _motion_payload(self, payload):
+        return payload
+
     def send_manual_arm(self, payload, route, *, deadline=None):
         """Publish on the DDS thread while the measured-path certificate is current."""
         if (threading.get_ident() != self._connection_thread_ident or self._active_endpoint is None
@@ -337,7 +340,7 @@ class PilotConnection:
         if source not in {"curobo", "object_scan", "reconstructed_hug"}:
             raise ValueError("invalid trajectory source")
         sent = self._active_endpoint.send("motion_command", target_id=route[0], lease_id=route[2],
-                                   payload={"command": "target", "source": source, "q": q})
+                                   payload=self._motion_payload({"command": "target", "source": source, "q": q}))
         self._remember_send(sent, q, source)
         self.state_sink.remember_trajectory_q(q)
 
@@ -995,7 +998,7 @@ class PilotConnection:
             sent = endpoint.send(
                 "motion_command",
                 target_id=self.active_target,
-                payload=payload,
+                payload=self._motion_payload(payload),
                 lease_id=self.lease_id,
             )
         if payload.get("q") is not None:

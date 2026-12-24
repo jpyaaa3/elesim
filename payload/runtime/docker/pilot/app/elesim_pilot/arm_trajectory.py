@@ -577,23 +577,29 @@ class ArmTrajectory(_ResidentPlanner):
 
     @property
     def _manual_hug_plan(self):
-        return self._plan_kind in ("robot-hug", "wrap-demo-sim")
+        return self._plan_kind in ("robot-hug", "wrap-demo-sim", "demo-d100-sim")
 
-    def plan_robot_hug(self, root, target, diameter, *, demo=False, validate_scene=None):
+    def _manual_hug_kind(self, simulation):
+        return "wrap-demo-sim" if simulation else "robot-hug"
+
+    def _make_robot_hug(self, *args, **kwargs):
         from .robot_hug import RobotHug
 
+        return RobotHug(self, *args, **kwargs)
+
+    def plan_robot_hug(self, root, target, diameter, *, demo=False, validate_scene=None):
         if (self.active or self._phase == "ready" or self._busy()
                 or (self._worker and self._worker.is_alive()) or self.state.controls_locked):
             raise RuntimeError("Stop other workflows and unlock manual controls before Robot Hug")
         if self.world_path is None:
             raise RuntimeError("Robot Hug requires a configured world")
         simulation = validate_scene is not None
-        kind = "wrap-demo-sim" if simulation else "robot-hug"
+        kind = self._manual_hug_kind(simulation)
         if simulation and not demo:
             raise ValueError("Sim wrap requires the fixed demo preset")
         route = self.route(plan_kind=kind)
         host = self._feedback(plan_kind=kind)
-        hug = RobotHug(self, root, host, target, diameter, demo=demo, simulation=simulation)
+        hug = self._make_robot_hug(root, host, target, diameter, demo=demo, simulation=simulation)
         start = q_values(host.q)
         digest = self._digest()
         self.connection.clear_pending_motion()
@@ -816,7 +822,7 @@ class ArmTrajectory(_ResidentPlanner):
         if not c.active_target:
             raise RuntimeError("Robot is not connected. Start Robot and select its endpoint.")
         d = next((v for v in c.endpoints if v.get("endpoint_id") == c.active_target), {})
-        expected_role = 'sim' if (plan_kind or self._plan_kind) in ('reconstructed-hug', 'wrap-demo-sim') else 'robot'
+        expected_role = 'sim' if (plan_kind or self._plan_kind) in ('reconstructed-hug', 'wrap-demo-sim', 'demo-d100-sim') else 'robot'
         if d.get("role") != expected_role or not d.get("instance_id") or not c.lease_id:
             raise RuntimeError(f"trajectory requires an exact live {expected_role.title()} boot and motion lease")
         return c.active_target, d["instance_id"], c.lease_id
@@ -842,9 +848,10 @@ class ArmTrajectory(_ResidentPlanner):
             require_measurements(s, raw)
             if self.state.controls_locked or self.service.sim_reset_in_progress:
                 raise RuntimeError("Manual arm controls locked")
-        if kind in ('reconstructed-hug', 'wrap-demo-sim') and raw.get('q_source') != 'simulated':
+        sim_hug = kind in ('reconstructed-hug', 'wrap-demo-sim', 'demo-d100-sim')
+        if sim_hug and raw.get('q_source') != 'simulated':
             raise RuntimeError('Hug requires simulated joint feedback')
-        if kind not in ('reconstructed-hug', 'wrap-demo-sim') and raw.get("imu_model") != {"id": "identity", "version": 1}:
+        if not sim_hug and raw.get("imu_model") != {"id": "identity", "version": 1}:
             raise RuntimeError("trajectory requires Robot identity/v1 correction model")
         if raw.get("hardware_read_failures", 0) or raw.get("read_error"):
             raise RuntimeError("Robot hardware read failure")
@@ -1301,6 +1308,9 @@ class ArmTrajectory(_ResidentPlanner):
             send("keepalive")
             self._next_at = now + .1
 
+    def _goal_limits(self, tracking_limits):
+        return tracking_limits
+
     def tick(self):
         if self._consume_cancel():
             return
@@ -1340,7 +1350,7 @@ class ArmTrajectory(_ResidentPlanner):
             else:
                 require_stable_arm_base(self._base, base)
             measured = q_values(host.q)
-            if self._plan_kind == "reconstructed-hug":
+            if self._plan_kind in {"reconstructed-hug", "demo-d100-sim"}:
                 self._tick_reconstructed_hug(now, measured)
                 return
             error = np.abs(measured-self._last)
@@ -1386,7 +1396,7 @@ class ArmTrajectory(_ResidentPlanner):
                 raise RuntimeError("execution exceeded bounded feedback-following timeout")
             advance = True
             if self._phase == "settling":
-                if np.all(self._tracking["goal_error"] <= limits):
+                if np.all(self._tracking["goal_error"] <= self._goal_limits(limits)):
                     stamp = self.connection.telemetry_received_at
                     if stamp != self._last_settle_feedback:
                         self._last_settle_feedback = stamp

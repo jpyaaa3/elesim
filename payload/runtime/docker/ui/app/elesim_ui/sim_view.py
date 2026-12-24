@@ -181,8 +181,10 @@ class SimView:
         *,
         zed_preview: Any = None,
         zed_right_preview: Any = None,
+        fixed_layout: bool = False,
     ) -> None:
         self.session = session
+        self.fixed_layout = fixed_layout
         self.zed_preview = zed_preview
         self.zed_right_preview = zed_right_preview
         self.state = SimViewState()
@@ -243,12 +245,13 @@ class SimView:
         left_status = str(getattr(self.zed_preview, "status", "WAIT"))
         right_status = str(getattr(self.zed_right_preview, "status", "WAIT"))
         imgui.text(f"ZED MINI STEREO    LEFT {left_status}    RIGHT {right_status}")
-        layouts = ('stereo', 'left', 'right')
-        imgui.push_item_width(min(220., float(imgui.get_content_region_available_width())*.65))
-        _, selected = imgui.combo('Layout##zed-camera-layout', layouts.index(self.state.zed_layout),
-                                  ['Stereo', 'Left', 'Right'])
-        self.state.zed_layout = layouts[selected]
-        imgui.pop_item_width()
+        if not self.fixed_layout:
+            layouts = ('stereo', 'left', 'right')
+            imgui.push_item_width(min(220., float(imgui.get_content_region_available_width())*.65))
+            _, selected = imgui.combo('Layout##zed-camera-layout', layouts.index(self.state.zed_layout),
+                                      ['Stereo', 'Left', 'Right'])
+            self.state.zed_layout = layouts[selected]
+            imgui.pop_item_width()
 
         available = max(1.0, float(imgui.get_content_region_available_width()))
         available_height = self._available_content_height(fallback=available * 0.75)

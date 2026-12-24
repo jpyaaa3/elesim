@@ -1,5 +1,8 @@
 # 설치와 로컬 운영
 
+> 전시용 설치와 복구는 [고정 시연본 설치](demo-deployment.md)를 따른다.
+> 아래 설치 도구와 시연본은 서로 다른 소유 기록을 사용한다.
+
 이 문서는 설치 prefix 하나의 생성·업데이트·실행·제거를 설명한다. 다중
 호스트 토폴로지, managed SROS2 generation과 릴리스 산출물은
 [`deployment.md`](deployment.md)를 정본으로 삼는다.

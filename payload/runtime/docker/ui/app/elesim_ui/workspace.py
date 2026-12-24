@@ -94,7 +94,8 @@ def _draw_controls(panel, width: float, height: float):
         requested = panel._workspace_tab_request
         if imgui.begin_tab_bar('workspace-tabs'):
             try:
-                for name, drawers in _TABS.items():
+                tabs = getattr(panel, "_workspace_tabs", None) or _TABS
+                for name, drawers in tabs.items():
                     flags = imgui.TAB_ITEM_SET_SELECTED if name == requested else 0
                     if imgui.begin_tab_item(name, flags=flags).selected:
                         try:

@@ -20,7 +20,6 @@ from elesim_ui.sim_view import SimView, camera_icon_button
 from elesim_ui.theme import BUTTON_GRAY, CONTENT_FONT_CANDIDATES, FONT_SPEC, TITLE_FONT, add_font_with_korean_ranges
 from elesim_ui import file_dialog
 from elesim_ui.workspace import draw_workspace
-from elesim_ui.visual_servoing import ServoingController
 
 
 _INITIAL_WINDOW_W = 1440
@@ -61,6 +60,7 @@ class ControlPanel:
         zed_preview: Optional[object] = None,
         zed_right_preview: Optional[object] = None,
         endpoint_select: Optional[Callable[[str, str], None]] = None,
+        workspace_tabs=None,
     ):
         self.state = state
         self.service = service
@@ -91,7 +91,10 @@ class ControlPanel:
         self._go2_header_init_open = False
         self._status_header_init_open = False
         self._imu_model_header_init_open = False
-        self.servoing = ServoingController(self)
+        self._workspace_tabs = workspace_tabs
+        if workspace_tabs is None:
+            from elesim_ui.visual_servoing import ServoingController
+            self.servoing = ServoingController(self)
         self._port_input = ""
         self._motor_reboot_confirmed = False
         self._host_state: Optional[HostState] = None
@@ -145,8 +148,8 @@ class ControlPanel:
         self._camera_imgui_impl = None
         self._workspace_controls_visible = True
         self._workspace_controls_width = 440.0
-        self._workspace_tab = 'Visual Servoing'
-        self._workspace_tab_request = 'Visual Servoing'
+        self._workspace_tab = next(iter(workspace_tabs)) if workspace_tabs else 'Visual Servoing'
+        self._workspace_tab_request = self._workspace_tab
         self._workspace_error = ''
         self._last_input_at = time.monotonic()
         self._ui_resolution_requested_scale = 1.0
@@ -836,7 +839,7 @@ class ControlPanel:
         finally:
             imgui.pop_item_width()
 
-    def _draw_controls_window(self) -> None:
+    def _sync_scene(self) -> None:
         if self._sim_view is not None and self._sim_view.session is not None:
             self._sim_view.session.sync_arm_ghost(
                 (self.service.session.service_value("arm_trajectory", {}) or {})
@@ -844,6 +847,12 @@ class ControlPanel:
             self._sim_view.session.sync_ik_target(
                 (self.state.target_x, self.state.target_y, self.state.target_z),
                 (self.state.target_vx, self.state.target_vy, self.state.target_vz))
+
+    def _draw_workspace(self) -> None:
+        draw_workspace(self)
+
+    def _draw_controls_window(self) -> None:
+        self._sync_scene()
         cond = getattr(imgui, "ALWAYS", 0)
         io = imgui.get_io()
         imgui.set_next_window_position(0.0, 0.0, cond)
@@ -851,7 +860,7 @@ class ControlPanel:
         window_flags = getattr(imgui, "WINDOW_NO_TITLE_BAR", 0)
         imgui.begin("EleSim###arm_control_window", True, flags=window_flags)
         try:
-            draw_workspace(self)
+            self._draw_workspace()
         finally:
             imgui.end()
 

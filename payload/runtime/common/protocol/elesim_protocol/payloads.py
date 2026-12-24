@@ -13,6 +13,7 @@ from numbers import Real
 from typing import Any, Mapping, Optional
 
 from .contracts import contract_for
+from .demo import DEMO_CONTROL, DemoCommand, check_id, demo_motion_body
 from .imu_model import ImuModelDefinition
 from .messages import ENDPOINT_ROLES, EndpointDescriptor, ProtocolError
 from .operator import OPERATOR_OPERATIONS, OPERATOR_VIEW_SCHEMA_VERSION
@@ -229,6 +230,15 @@ class OperatorIntentRequest:
             raise ProtocolError("operator args must be a list")
         if not isinstance(kwargs, Mapping):
             raise ProtocolError("operator kwargs must be an object")
+        if operation == "view_snapshot" and "displayed_ticket" in kwargs:
+            from .demo import check_id
+            if name or args or set(kwargs) != {"displayed_ticket"}:
+                raise ProtocolError("unexpected demo snapshot arguments")
+            check_id(kwargs["displayed_ticket"], "displayed_ticket")
+        if name == DEMO_CONTROL:
+            if operation != "service_call" or args:
+                raise ProtocolError("demo_control requires service_call and keyword arguments")
+            DemoCommand.from_kwargs(kwargs)
         return cls(
             request_id=request_id,
             operation=operation,
@@ -266,6 +276,8 @@ class OperatorViewSnapshot:
             raise ProtocolError("operator view snapshot state must be an object")
         if not isinstance(service, Mapping):
             raise ProtocolError("operator view snapshot service must be an object")
+        if "demo_ticket" in service and service["demo_ticket"] != "":
+            check_id(service["demo_ticket"], "ticket")
         trajectory = service.get("arm_trajectory")
         if isinstance(trajectory, Mapping):
             if "failure_origin" in trajectory:
@@ -375,8 +387,9 @@ class MotionCommandRequest:
             raise ProtocolError("motion command must contain 1..128 non-whitespace characters")
         if "u" in raw:
             raise ProtocolError("legacy u motor targets are not supported by protocol v6")
-        if raw.get("source") == "manual_arm" and (
-            command != "target" or raw.keys() != {"command", "source", "q"}
+        body = demo_motion_body(raw) if "demo_sample_s" in raw or raw.get("source") == "demo_sport" else raw
+        if body.get("source") == "manual_arm" and (
+            command != "target" or body.keys() != {"command", "source", "q"}
         ):
             raise ProtocolError("manual_arm requires a standalone q target")
         if command == "set_imu_model":
@@ -1027,6 +1040,7 @@ class SimulationStatusPayload:
     sim_time_s: float
     schema_version: int = SIMULATION_SCHEMA_VERSION
     mock_object: Optional[MockObjectStatePayload] = None
+    demo_mirror: str = ""
 
     @classmethod
     def from_payload(cls, payload: object) -> "SimulationStatusPayload":
@@ -1035,11 +1049,13 @@ class SimulationStatusPayload:
             raw,
             {
                 "schema_version", "epoch", "paused", "speed", "debug_visible", "sim_time_s",
-                "mock_object",
+                "mock_object", "demo_mirror",
             },
             context="simulation_status",
         )
         _schema(raw, context="simulation status")
+        if "demo_mirror" in raw and raw["demo_mirror"] not in ("independent", "measured", "held"):
+            raise ProtocolError("invalid Demo mirror state")
         epoch = _integer(raw.get("epoch"), name="simulation epoch", minimum=0, maximum=2**31 - 1)
         speed = _finite(raw.get("speed"), name="simulation speed")
         sim_time_s = _finite(raw.get("sim_time_s"), name="simulation time")
@@ -1053,6 +1069,7 @@ class SimulationStatusPayload:
             speed=speed,
             debug_visible=_boolean(raw.get("debug_visible"), name="debug visible"),
             sim_time_s=sim_time_s,
+            demo_mirror=raw.get("demo_mirror", ""),
             mock_object=(
                 None
                 if raw.get("mock_object") is None
@@ -1071,6 +1088,8 @@ class SimulationStatusPayload:
         }
         if self.mock_object is not None:
             payload["mock_object"] = self.mock_object.to_payload()
+        if self.demo_mirror:
+            payload["demo_mirror"] = self.demo_mirror
         return payload
 
 

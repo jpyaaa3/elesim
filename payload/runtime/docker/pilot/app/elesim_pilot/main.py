@@ -38,19 +38,17 @@ from elesim_pilot.robot.arm.manual_collision import ArmClearanceViolation, HomeP
 from elesim_pilot.robot.arm.iklib.kinematics import base_world_transform_from_context
 from elesim_pilot.imu_models import ImuModelCatalog
 from elesim_pilot.operator import OperatorDispatcher
-from elesim_pilot.runtime import build_control_runtime
 from elesim_pilot.config import load_app_config, load_runtime_role_config
 from elesim_pilot.pick import ControlClient
 from elesim_protocol.tracing import configure_tracing, shutdown_tracing, span
 from elesim_pilot.simulation_sync import SimulationWorkflowSync
 from elesim_pilot.shutdown import graceful_sigterm
 from elesim_pilot.vision.rgbd import DdsRgbdRelay
-from elesim_pilot.reconstruction.live_scan import LiveScan
-from elesim_pilot.reconstruction.artifacts import default_scene_output_root
 
 
 if TYPE_CHECKING:
     from elesim_pilot.pick.mock_hug import MockHugCoordinator
+    from elesim_pilot.reconstruction.live_scan import LiveScan
 
 
 def _default_config_root() -> Path:
@@ -269,11 +267,14 @@ class _ControlFacade:
         self._manual_report = route, result
 
     def _checked_manual_target(self, guard, preset, partial_u, deadline):
-        service = self._service
         raw = self._connection.trajectory_telemetry
         if (raw.get('q_source') != 'measured' or raw.get('go2_pose_source') != 'measured'
                 or raw.get('go2_fallback') or raw.get('hardware_read_failures') or raw.get('read_error')):
             raise StaleArmMeasurement('manual arm check needs measured arm and Go2 pose')
+        return self._project_manual_target(guard, preset, partial_u, deadline)
+
+    def _project_manual_target(self, guard, preset, partial_u, deadline):
+        service = self._service
         host, start, world, body = self._manual_feedback()
         for value in (host.go2_vel, host.go2_base_lin_vel_body, host.go2_base_ang_vel):
             if np.shape(value) != (3,) or not np.isfinite(value).all():
@@ -739,6 +740,8 @@ class _ControlFacade:
                     f"[pilot_agent] RGB-D right relay source={right_source_topic} "
                     f"broker={right_broker_topic} format={right_format}"
                 )
+        if not hasattr(self._service, "update_perception_config"):
+            return
         current = self._service._perception_cfg
         updated = replace(
             current,
@@ -791,6 +794,9 @@ class _ControlFacade:
 
 def _run() -> None:
     from elesim_pilot.pick.mock_hug import MockHugCoordinator
+    from elesim_pilot.runtime import build_control_runtime
+    from elesim_pilot.reconstruction.live_scan import LiveScan
+    from elesim_pilot.reconstruction.artifacts import default_scene_output_root
 
     parser = argparse.ArgumentParser(description="EleSim control computation agent")
     parser.add_argument("--config", default=str(_CONFIG_ROOT / "config.yaml"))

@@ -1,5 +1,8 @@
 # EleSim Architecture
 
+> demo 브랜치의 전용 실행 경계는 [고정 시연본](demo-deployment.md)과
+> [DDS 계약](dds_contracts.md)에 있다. 아래는 공유 기반과 연구 경로의 설명이다.
+
 이 문서는 현재 Router 없는 EleSim runtime의 정본이다. 설치 절차는
 [`setup.md`](setup.md), 다중 호스트 배포는 [`deployment.md`](deployment.md),
 wire 계약은 [`dds_contracts.md`](dds_contracts.md)를 따른다.

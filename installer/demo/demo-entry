@@ -1,0 +1,25 @@
+#!/bin/bash
+set -eo pipefail
+source /opt/ros/humble/setup.bash
+source /opt/elesim/ros/install/setup.bash
+set -u
+if [[ -n ${DEMO_INTERFACE:-} ]]; then
+    python3 - <<'PY'
+import fcntl, os, socket, struct
+interface = os.environ["DEMO_INTERFACE"]
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+    info = fcntl.ioctl(sock.fileno(), 0x8915, struct.pack("256s", interface.encode()))
+    actual = socket.inet_ntoa(info[20:24])
+expected = os.environ["DEMO_DDS_ADDRESS"]
+external = os.environ.get("DEMO_EXTERNAL", "")
+if not external and actual != expected:
+    raise SystemExit(f"DDS address changed: {actual}, expected {expected}")
+print(f"[demo] DDS {interface}={actual}, advertised={expected}")
+PY
+fi
+case "${1:-}" in
+    ui) exec python3 -m elesim_ui.demo --config /demo/runtime.yaml ;;
+    pilot) exec python3 -m elesim_pilot.demo --config /opt/elesim/config/config.yaml --runtime-config /demo/runtime.yaml ;;
+    sim) exec python3 -m elesim_sim.main --demo --mode remote --config /opt/elesim/config/config.yaml --runtime-config /demo/runtime.yaml ;;
+    *) echo "Select ui, pilot or sim" >&2; exit 64 ;;
+esac

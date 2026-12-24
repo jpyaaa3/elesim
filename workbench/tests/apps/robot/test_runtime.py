@@ -359,6 +359,74 @@ def test_only_explicit_manual_goals_use_direct_write():
     assert calls == ["manual", "stream", "stream", "stream"]
 
 
+def test_demo_robot_requires_its_own_recent_sample_on_this_lease():
+    from dataclasses import replace
+    from elesim_robot.demo import DemoAdmission
+    clock = FakeClock()
+    gate = DemoAdmission(clock)
+    robot, _ = runtime(clock=clock)
+    native = robot.hw = FakeNativeArm()
+    writes = []
+    native.manual_q = lambda q: writes.append("manual")
+    native.command_q = lambda q: writes.append("stream")
+    robot.grant_lease("pilot-main", "lease-a")
+    feedback = dict(measurement_monotonic_s=clock(), measurement_time_s=10., go2={"timestamp": 10.},
+                    q_source="measured",
+                    go2_pose_source="measured", lease_active=True, hardware_read_failures=0)
+    gate.observe("lease-a", feedback)
+
+    def request(seq, lease="lease-a", **fields):
+        return replace(command(fields, seq=seq, lease=lease), source_id="pilot-main")
+
+    goal = dict(command="target", q=[-.12, 0., 0., 0.], demo_sample_s=clock())
+    assert not gate.apply(robot, request(1, source="manual_arm", **goal))[0]
+    assert gate.apply(robot, request(2, command="torque_on", resume=False, demo_sample_s=clock()))[0]
+    assert not gate.apply(robot, request(3, command="go2_velocity", go2_vel=[0., 0., 0.]))[0]
+    assert not gate.apply(robot, request(4, command="target", source="curobo", q=goal["q"]))[0]
+    for seq, source in enumerate(("manual_arm", "curobo"), 5):
+        msg = request(seq, source=source, **goal)
+        assert gate.apply(robot, msg)[0]
+        assert not gate.apply(robot, msg)[0]
+    assert writes == ["manual", "stream"]
+    clock.advance(.351)
+    ok, reason = gate.apply(robot, request(7, source="curobo", **goal))
+    assert not ok and "351.0 ms" in reason and native.safe_hold_count == 1
+    fresh = dict(feedback, measurement_monotonic_s=clock())
+    gate.observe("lease-a", fresh)
+    goal["demo_sample_s"] = clock()
+    assert not gate.apply(robot, request(8, source="curobo", **goal))[0]
+    robot.grant_lease("pilot-main", "lease-b")
+    assert not gate.apply(robot, request(9, "lease-b", source="curobo", **goal))[0]
+    robot.grant_lease("pilot-main", "lease-c")
+    gate.observe("lease-c", fresh)
+    assert ("lease-c", clock()) not in gate.published
+    clock.advance(.01)
+    goal["demo_sample_s"] = clock()
+    gate.observe("lease-c", dict(fresh, measurement_monotonic_s=clock()))
+    assert gate.apply(robot, request(10, "lease-c", source="curobo", **goal))[0]
+    assert writes == ["manual", "stream", "stream"]
+    assert gate.apply(robot, request(11, "lease-c", command="torque_off"))[0]
+    assert gate.apply(robot, request(12, "", command="estop"))[0]
+    assert not robot.torque_enabled
+
+
+def test_demo_robot_checks_private_network_and_profile():
+    from dataclasses import replace
+    from pathlib import Path
+    from elesim_robot.config import load_config
+    from elesim_robot.demo import check_profile
+    cfg = load_config(Path(__file__).resolve().parents[4] / "payload/config/robot/default.yaml")
+    check_profile(cfg)
+    for bad in (replace(cfg, go2=replace(cfg.go2, network_interface=cfg.dds.network_interface)),
+                replace(cfg, dds=replace(cfg.dds, system_id="elesim_demo_trial")),
+                replace(cfg, dds=replace(cfg.dds, domain_id=43)),
+                replace(cfg, arm=replace(cfg.arm, profile_vel_seg1=127)),
+                replace(cfg, camera=replace(cfg.camera, enabled=False)),
+                replace(cfg, safety=replace(cfg.safety, command_deadman_s=1.))):
+        with pytest.raises(ValueError):
+            check_profile(bad)
+
+
 def test_imu_model_requires_native_arm_and_reports_exact_selection() -> None:
     value, _arm = runtime()
     value.grant_lease("pilot-a", "lease-a")
@@ -669,6 +737,34 @@ def test_native_arm_fault_preserves_stationary_go2_posture(driving: bool) -> Non
     assert value.safety_fault == arm.native_fault
     assert arm.torque_off_count == 1
     assert go2.velocities == ([(0.0, 0.0, 0.0)] if driving else [])
+
+
+def test_demo_sport_uses_bridge_without_enabling_arm_and_still_expires():
+    from dataclasses import replace
+    from elesim_robot.demo import DemoAdmission
+    clock, go2, poses = FakeClock(), FakeGo2(), []
+    go2.call_sport_pose = poses.append
+    robot, _ = runtime(clock=clock, go2=go2)
+    robot.grant_lease("pilot-main", "lease-a")
+    gate = DemoAdmission(clock)
+    gate.observe("lease-a", dict(measurement_monotonic_s=clock(), measurement_time_s=2.,
+                 go2={"timestamp": 2.}, q_source="measured", go2_pose_source="measured",
+                 lease_active=True, hardware_read_failures=0))
+    def apply(seq, **fields):
+        raw = dict(command="target", source="demo_sport", demo_sample_s=clock(), **fields)
+        msg = replace(command(raw, seq=seq), source_id="pilot-main")
+        return gate.apply(robot, msg)[0]
+    assert not robot.torque_enabled
+    for i, pose in enumerate(("stand_up", "sit_down", "stand_down", "stand_up"), 1):
+        assert apply(i, go2_sport_pose=pose)
+    assert poses == ["stand_up", "sit_down", "stand_down", "stand_up"]
+    assert not apply(5, go2_sport_pose="recovery_stand")
+    assert apply(6, go2_vel=[.8, -.35, .8])
+    assert go2.velocities[-1] == (.8, -.35, .8)
+    assert not apply(6, go2_vel=[.5, .3, .3])
+    clock.advance(robot.safety.command_deadman_s + .01)
+    robot.tick()
+    assert go2.velocities[-1] == (0., 0., 0.) and not robot.torque_enabled
 
 
 def test_posture_retires_the_previous_go2_velocity_deadman() -> None:

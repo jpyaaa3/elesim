@@ -176,15 +176,15 @@ def _draw_control_row(
     value: float,
     min_value: float,
     max_value: float,
-    draft_attr: str,
+    draft_attr: str | None,
     sliders_locked: bool,
     editing_offsets: bool,
     keyboard_selected: bool = False,
 ) -> tuple[bool, float, bool]:
     avail_w = max(1.0, float(imgui.get_content_region_available_width()))
     label_w = scaled(panel, _CONTROL_LABEL_W)
-    input_w = scaled(panel, _OFFSET_INPUT_W)
-    gap_w = scaled(panel, _ROW_GAP_W)
+    input_w = scaled(panel, _OFFSET_INPUT_W) if draft_attr else 0.
+    gap_w = scaled(panel, _ROW_GAP_W) if draft_attr else 0.
     slider_w = max(
         scaled(panel, _MIN_SLIDER_W),
         avail_w - label_w - input_w - gap_w,
@@ -219,13 +219,14 @@ def _draw_control_row(
             imgui.pop_style_color(pushed_slider_colors)
         end_disabled_ui(disable_token)
 
-    imgui.same_line(input_x)
-    _draw_offset_input(
-        panel,
-        row_id=row_id,
-        draft_attr=draft_attr,
-        editing=bool(editing_offsets),
-    )
+    if draft_attr:
+        imgui.same_line(input_x)
+        _draw_offset_input(
+            panel,
+            row_id=row_id,
+            draft_attr=draft_attr,
+            editing=bool(editing_offsets),
+        )
     return bool(changed), float(new_value), active
 
 

@@ -8,7 +8,7 @@ from elesim_protocol.hug_linear import TRAVEL_BUDGET_M
 
 from .capture import CaptureTable
 
-MANIFEST_SHA256 = '43943faada5a2e0b7fee0388ab8927d06fffaacaa1ab59b620a03e08b7113105'
+MANIFEST_SHA256 = '2002484f5d9a1f26ca0e7bd99ca6226c651732d57a38349a3ccfdf305cc70a4e'
 
 
 def policy_diameter(mm):

@@ -58,7 +58,7 @@ def require_measurements(host, raw):
 
 MAX_SHIFT_M = .020
 MAX_ANGLE_RAD = np.deg2rad(1.)
-ROBOT_D100_SHA256 = "0d0be48dc21f6697e74214febb83ff85b7e15bfc53a9986ea7926e68af5c6b2d"
+ROBOT_D100_SHA256 = "d8e143077971ea8d74cda3ae16a83e25a69e40d4ed7cab887199197e45c13b80"
 
 
 def bind_robot_d100(model):
@@ -115,6 +115,8 @@ def require_home(measured, home):
 class RobotHug:
     """Bind one manual cylinder and measured mount to a single checked path."""
 
+    fixed_point = None
+
     def __init__(self, executor, root, host, target, diameter, *, demo=False, simulation=False):
         self.root = Path(root)
         self.demo = demo
@@ -169,7 +171,8 @@ class RobotHug:
             bind_robot_d100(model)
         xy = [-local[1] * 1000., local[0] * 1000. + 144.5]
         diagnostic = {}
-        row = model.capture_solution(xy, 1., diameter=self.diameter, diagnostic=diagnostic)
+        row = model.capture_solution(xy, 1., diameter=self.diameter, diagnostic=diagnostic,
+                                     planned_point=self.fixed_point)
         if row is None:
             # Invert the measured transform at the requested world height.
             # Report the reference only. Never move the requested target.

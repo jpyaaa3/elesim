@@ -1,335 +1,286 @@
-<p align="center"><img src="./payload/runtime/docker/setup/app/elesim_setup/setup_web/icon.svg" width="180" alt="EleSim logo"></p>
+# EleSim Demo 운영 안내
 
-<h1 align="center">EleSim</h1>
+D100 원통을 감싸서 들고, 다시 세워 놓고, 팔을 Home으로 돌려보낸다.
+조작은 기존 EleSim의 **Manual**과 **Status** 두 탭에서 한다.
+시연할 때는 설치 폴더를 쓴다. 소스를 받거나 이미지를 다시 빌드할 필요가 없다.
+시험 결과와 미확인 항목은 demo 소스의 `docs/status.md`에 기록한다.
 
-<p align="center">https://doi.org/10.1109/LRA.2026.3663818</p>
+## Robot 없이 연습하기
 
-<br>
+**Sim 전용 세 역할**을 같은 검증본으로 기동한다. 각 장비의 명령 위치는
+`~/.local/share/elesim-demo`다. hckang에서는 `site.yaml`의 `sim_gpu: 2`를
+확인한다. 저사양 UI 노트북에는 GPU나 Genesis가 필요 없다.
 
-## 1. How to Start
+```bash
+# hckang에서
+cd ~/.local/share/elesim-demo
+./demo up pilot sim --sim-only
 
-### 🧙 Setup Wizard
+# junpyo-wsl에서
+cd ~/.local/share/elesim-demo
+./demo up ui --sim-only
+```
 
-Run the following command.
+세 역할이 한 장비에 설치돼 있고 같은 IP라면 그 장비에서
+`./demo up pilot sim ui --sim-only` 한 번으로 켠다.
+**SIM ONLY** 표시와 ONLINE, Observer와 Hand-eye 두 화면의 LIVE를 확인한다.
+첫 기동에는 장면과 두 영상의 초기화 시간이 든다. 이 모드에서는
+Jetson을 켤 필요가 없다. 실물용 역할과 통신하지 않는다.
 
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/jpyaaa3/elesim/main/installer/install.sh | bash
-   ```
+1. Manual에서 처음 시작할 때 세워진 빨간 원통, Home, 열린 그리퍼를 확인한다.
+   필요하면 토크를 끈 상태에서 **Reset Sim**을 누른다.
+2. **Arm Torque ON**을 누른다. 4축과 그리퍼를 설명했다면 **Home**과 Open을
+   확인한다. 원통을 건드렸으면 토크를 끄고 Reset Sim부터 다시 시작한다.
+3. **Prepare**를 한 번 누른다. 준비 중에는 움직이지 않는다. READY가 되면
+   배치 확인란을 체크하고 **Execute once**를 누른다. 승인 한 번에 한 회다.
+4. Status에서 접촉 유지와 미끄러짐을 확인한다. 팔이 원통에서 떨어지고
+   원통이 바닥에 서 있는지 본다. COMPLETED는 Sim 접촉 검사와 Home 확인을
+   마쳤다는 뜻이다. 실패 시 원인은 화면에 표시된다.
+5. 다음 회차에는 **Arm Torque OFF → Reset Sim → Arm Torque ON → Prepare**로
+   돌아간다. **Stop**으로 중간에 멈춰도 새로 준비해야 한다. 운영자 확인 없이
+   토크가 켜지거나 중단된 동작이 이어지지 않는다.
+6. 종료할 때는 토크를 끈 뒤 노트북에서 `./demo down ui`, 서버에서
+   `./demo down pilot sim`을 실행한다.
 
-설치 후 아래 명령은 설치 경로의 `bin`에서 실행한다. 설치 루트에서는
-`./bin/elesim update`, `./bin/elesim connections`처럼 호출한다.
+Sim은 320 mm 높이에 고정한 몸통과 자유롭게 움직이는 원통을 사용한다.
+시뮬레이션의 성공만으로 실물 파지와 동작 안전을 확정할 수 없다.
 
-설치가 멈추면 터미널의 `host`, `role`, `stage`와 `log` 또는 `Full log` 경로를 확인한다.
-DNS나 HTTP 502 오류는 네트워크 복구 후 다시 시도한다. Jetson의 Triton 오류는
-[설치 진단 안내](docs/setup.md#현장-제어-전-확인)에 따라 의존성을 확인한다.
-최초 설치 설정을 마치고 이미지 빌드에서 실패한 경우 설치 경로의 `bin`에서
-`./elesim-release`로 발행을 다시 시도할 수 있다.
+## 실물 시연
 
-WSL에서 `Unable to connect to the Docker daemon pinned`가 뜨면 오류에 표시된
-컨텍스트로 `docker --context <context> info`를 실행한다. Docker Desktop을 쓰면
-`docker.exe desktop status`를 확인하고 중지된 경우 `docker.exe desktop start`로
-기동한 뒤 원래 명령을 재시도한다. 엔진 ID가 다르면 [설치 복구 안내](docs/setup.md)를 따른다.
+실물 가동은 운영자가 장비와 시험 범위, 성공 기준 및 반복 횟수를 승인한 뒤 진행한다.
 
-### 🐳 Tailscale with Docker Desktop
+## 1. 당일에 켜는 순서
 
-While using Docker Desktop, you need to generate a emulated Tailscale IP for DDS communication.
+기본 명령 위치는 UI·Pilot·Sim 장비의 `~/.local/share/elesim-demo`,
+Jetson의 `~/ws/elesim-demo`다. 다음 명령은 **해당 장비에서** 실행한다.
+각 역할이 같은 검증본인지 먼저 확인한다. 현장 기동에는 Git, 새 빌드,
+외부 다운로드 또는 Setup Wizard가 필요하지 않다.
 
-   ```bash
-   ./elesim tailscale login
-   ```
+| 장비 | 역할 | 시작 전 확인 | 기동 |
+| --- | --- | --- | --- |
+| alien 또는 대체 노트북 | UI | `./demo check ui` | `./demo up ui` |
+| hckang | Pilot·Sim | `./demo check pilot sim` | `./demo up pilot sim` |
+| Jetson | Robot | `./demo check robot` | 실물 가동 승인 후 `./demo up robot` |
 
-### 🐘 Connection Manager
+1. 장비마다 위 명령 위치에서 `./demo plan`을 확인한다. `./demo status 역할명`의
+   Demo 번호가 같은지 대조한다. 컨테이너 장비는 Docker를 먼저 실행한다.
+2. Pilot·Sim을 먼저 켠다. UI를 로컬 데스크톱에서 열어 Observer와
+   Hand-eye가 모두 LIVE로 바뀌는지 확인한다. 첫 실행에는 GPU 장면과
+   카메라 초기화 시간이 든다. `Independent Sim`은 가상 자세다.
+3. Jetson의 다른 Robot·브리지 및 모터 제어 프로그램이 정지해 있는지
+   확인한다. `check robot`은 장치를 열지 않는다. 실제 시리얼 통신,
+   카메라 수신과 모터 가동은 기동 후 따로 확인한다.
+4. 승인된 실물 기동에는 Jetson에서 로컬 sudo 권한이 필요하다. 제어권과
+   측정값이 확인되면 ONLINE, Sim 영상에는 `Robot mirror`가 나타난다.
+   `Show ZED`로 실물 카메라 양쪽 영상을 확인하고 `Show Sim`으로 돌아온다.
+   화면 전환은 조작 대상을 바꾸지 않는다. 조작 대상은 `robot-go2`로 고정이다.
+5. **MOCK 표시가 있는 창은 모의 시험용이다.** 실물 시험에서는 네 역할 모두
+   같은 운영 설정을 사용한다. 진행 중인 시연은 자동 반복되지 않는다.
 
-Run `./elesim connections` to configure your system ID and launch EleSim for the first time or after changing your environment.
+장소에 맞춰 같은 컴퓨터에서 여러 역할을 묶어도 된다. 예를 들어 노트북에
+세 역할의 검증본이 모두 있으면 그 노트북에서 `./demo up pilot sim ui`를 쓴다.
+네 장비에 나눴다면 각자 `./demo up pilot`, `./demo up sim`, `./demo up ui`,
+승인된 Jetson에서 `./demo up robot`을 쓴다. 한 명령에 넣는 역할은
+같은 주소를 사용해야 한다. 역할을 다른 장비로 옮길 때 기존 역할을 먼저 내린다.
 
-기존 시스템을 열면 역할별 GPU와 Sim Viewer 선택을 불러온다. 시작 전에 대상
-시스템 ID와 각 호스트의 선택을 확인한다. 다른 호스트의 같은 GPU 번호는
-서로 다른 장치를 가리킨다. 적용 범위에서 호스트와 역할별로 이전 선택과 다음
-기동에 보낼 값을 확인한다. `./elesim role ... restart`는 기존 컨테이너 설정을 유지한다.
+## 2. 배치와 동작
 
-For future sessions, simply use `./elesim up <system-id>` to start it.
-
-   ```bash
-   ./elesim connections
-   ```
-
-<br>
-
-## 2. Apps and Commands
-
-### 💻 Applications
-
-| Name | Role |
+| 항목 | 고정 조건 |
 | --- | --- |
-| Pilot | Calculator |
-| UI | Control Panel |
-| Sim | Simulation on [Genesis World](https://github.com/Genesis-Embodied-AI/genesis-world) |
-| Robot | On-board Software for Jetson |
+| 물체 | 지름 100 mm, 높이 1,100 mm, 질량 300 g 원통 한 개를 수직으로 세운다. |
+| 기준 | 평지에서 정지한 Go2의 몸통 좌표 원점을 바닥에 수직 투영한다. 명목 몸통 높이는 320 mm다. |
+| 중심 | 기준에서 몸통 진행 방향으로 **437.53 mm**, 거기서 **왼쪽 116.65 mm** 지점이 원통 바닥 중심이다. |
+| 장착 | ZED Mini 장착 팔, 몸통 기준 장착 위치는 전방 315 mm, 좌우 0 mm, 위 87 mm다. |
+| 시작 | Home 표시값은 Linear 240, Roll 180, Seg1 10, Seg2 10이다. 그리퍼는 열어 둔다. |
+| 동작 | D100 332번의 회전축을 보정한 전진 명령과 역순 하강·해제·복귀를 사용한다. |
 
-Jetson의 그리퍼 없는 팔과 카메라 없는 GO2 구성은 [Robot 설치 프로필](docs/setup.md#jetson-robot-설치-프로필)에서 선택한다.
-기존 Robot을 업데이트하면 현장에서 지정한 모터 설정이 유지된다. 구동 전에
-[설치값과 기본값 비교](docs/setup.md#robot-업데이트-후-팔-설정-확인)로 리니어 환산,
-모터별 속도와 전류 제한을 확인한다. Pilot의 예측 조건과 다르면 실물 조작을 보류한다.
-Robot 호스트의 설치 `bin`에서 `./elesim-robot --check-hardware`로 장치와 링크를 확인할 수 있다.
+몸통 원점과 전방 축을 바닥 테이프로 표시한다. 축을 따라 줄자로 전방 거리를
+잰 뒤 그 점에서 직각으로 왼쪽 거리를 재고 지름 100 mm 원을 그린다. 수평인
+장착판 중심의 바닥 투영점을 쓸 때는 **전방 122.53 mm, 왼쪽 116.65 mm**다.
+이 대체 기준은 위 장착 오프셋이 일치할 때만 쓴다. 기계의 외장 끝을 원점으로
+쓰지 않는다. 물체 위치는 운영자가 맞춘다. 카메라로 물체를 찾아 보정하는
+기능은 시연 경로에 없다.
 
-`Manual` 탭의 `Grasp & Hug`에서 물체 중심의 월드 좌표를 미터 단위로 입력한다.
-`Target dir`에는 월드 기준 그리퍼 접근 방향을 입력한다. 아래쪽은 `0, 0, -1`,
-방향을 지정하지 않을 때는 `0, 0, 0`을 쓴다. `Plan`은 cuRobo로 위치 오차 1 mm
-이내의 충돌 없는 후보 중 입력 방향에 가장 가까운 자세를 우선한다.
-`Details`에서 계획한 최종 방향의 각도 오차를 확인할 수 있다.
-`ready`가 되면 미리보기를 확인하고 `Execute`로 실행한다.
-`Stop`은 계획이나 실행을 중단하고 준비된 경로를 폐기한다.
+**시연할 때마다 원통을 원래 표시로 다시 옮긴다.** 직립 해제 후에도 바닥에서
+처음 위치와 떨어질 수 있다. 시뮬레이션에서는 중심이 5 mm 빗나간 사례 중
+넘어진 경우가 있었다. 과거 파지 시험의 반경을 복귀 허용 오차로 사용하지 않는다.
 
-Sim에서 세워진 원통을 감싸려면 팔을 Home에 두고 토크를 켠 뒤 그리퍼를 연다.
-Go2가 정지한 상태에서 `Target xyz`에 원통 중심을 입력하고 `Target diameter`
-슬라이더로 지름을 선택한다(50~200 mm, 5 mm 간격, 기본 100 mm).
-**`Hug`를 누르면 즉시 시도한다.** 별도 스캔이나 `Execute` 조작은 필요 없다.
-원통 위치가 정책 범위 밖이면 실패하며 `Details`에 이유가 표시된다.
-`Stop`으로 중단할 수 있다. 경로 재생 완료만으로 실제 파지 여부는 알 수 없다.
-
-실물 Robot의 수동 Hug는 실험 기능이다. Go2를 수평으로 정지하고 팔은 Home에 둔다.
-바닥에 세운 높이 1.1 m 원통의 실측 월드 중심과 지름을 입력한다.
-`Plan Hug`는 경로와 충돌을 검사하고 미리보기만 만든다. 일반 Robot Hug는
-실행 중 추종 오차와 장치 상태를 감시하지만 충돌을 다시 검사하지 않는다.
-주변 사람과 외부 장애물은
-자동 검출하지 않는다. 측정값과 미리보기를 확인하고 작업 공간을 비운 뒤에만
-별도로 실행을 승인한다. **`Execute Hug`는 실제 팔을 움직인다.**
-자동으로 토크를 켜거나 Go2를 이동하지 않는다. `Stop`으로 계획을 폐기하거나
-실행을 중단할 수 있다. 실물 파지와 하중 유지 성능은 검증되지 않았다.
-
-지름 100 mm를 선택한 일반 Robot Hug에서는 Pilot이 하우징과 그리퍼 사이의
-여유를 확보하도록 두 굽힘축을 보정한다. 계획 성공 시 `Robot D100 servo path`와
-경로 번호가 표시된다. 별도 게인 설정은 필요 없다. Sim과 아래 Demo Mode에는
-이 보정이 적용되지 않는다.
-
-#### 100 mm 고정 시연
-
-`Manual → Grasp & Hug → Details → Demo Mode`를 체크하면 10월 27일 Wrap RL
-정책을 사용한다. 체크만으로는 움직이지 않는다. 위의 좌표와 지름 입력값은
-사용하지 않는다. 높이 1.1 m, 지름 100 mm 원통을 Go2 기준 앞 368 mm,
-왼쪽 160 mm에 수직으로 세운다. 중심 높이는 바닥에서 550 mm다.
-원통은 자동 배치하지 않으며 실제 위치를 감지하지 않는다.
-
-Home에서 `Plan Hug`로 예상 경로를 확인한다. 실제 실행 경로는 관절 피드백에
-따라 바뀐다. **Robot에서 `Execute Policy`를 누르면 실물 팔이 움직인다.**
-한 번에 한 시도만 실행한다. `Stop`은 계획을 폐기하거나 실행을 취소한다.
-체크를 해제하면 원래 Hug로 돌아간다. 원본 정책의 리니어 Home −165.6 mm를
-현재 −120 mm로 바꾼 호환 모드이며 실물 파지 성능은 미확인이다.
-
-`Details` 삼각형을 펼치면 상태 설명과 오차를 확인하고 `Use current XYZ`로
-실측 좌표를 복사할 수 있다. 도달이 확인된 경로는 `Save completed path`로 저장한다.
-`Load and validate`는 현재 모델과 장치 설정에서 실행할 수 있는지 검사한다.
-`Return to start`가 표시되면 `Execute`는 시작 자세로 복귀한다.
-복귀 후 경로를 다시 불러오고 `Execute`를 눌러 재생한다.
-
-UI는 기본적으로 작업 조작과 카메라를 한 창에 표시한다. 왼쪽의 `Visual Servoing`,
-`Manual`, `Status` 탭에서 작업을 선택한다.
-오른쪽 영상의 `Layout`으로 관찰 화면·핸드아이 확대·나란히 보기를 선택한다.
-Robot 카메라는 좌우 함께 또는 한쪽을 크게 볼 수 있다. 창 가장자리와 두 영역
-사이 경계를 끌어 크기를 조절하고, `Controls`를 끄면 영상이 전체 영역을 쓴다.
-별도 모니터에서는 `Pop out`으로 카메라를 분리하고 `Dock` 또는 창 닫기로 복귀한다.
-상단 제어 대상과 영상의 `View` 선택은 서로 독립이다.
-
-메인 창에 포커스가 있으면 모든 탭과 `Controls`를 숨긴 화면에서 팔과 Go2 단축키를
-사용할 수 있다. 텍스트 입력 중에는 조작이 차단된다. 탭 전환으로 Go2가 정지하면
-이동 키를 모두 놓았다가 다시 누른다.
-
-팔은 `1` Linear, `2` Roll, `3` Seg1, `4` Seg2 중 하나를 누른 채 `←` 또는 `→`로
-조절한다. Num Lock이 켜져 있으면 텐키도 쓸 수 있다. 한 번에 1.0씩 움직이며
-0.3초부터 0.05초 간격으로 반복한다. Lock 또는 오프셋 편집 중에는 조절할 수 없다.
-
-실물 Robot의 `Manual` 슬라이더는 현재 실측 자세와 속도에서 출발해 예측한 경로를 검사한다.
-진행이 막히면 검사에 통과한 범위까지 목표를 줄일 수 있다. `Home`과 `Extend Arm`은
-전체 경로가 통과해야 한다. 통과 시 최종 목표 하나를 보낸다. 10 ms 안에 판정하지
-못하면 새 목표를 보내지 않는다. 앞서 전송한 동작은 계속될 수 있다.
-
-실물 임의 조작의 최소 여유는 자기 충돌 2 mm, Go2와 바닥 15 mm다. 고정 추종
-오차를 더하지 않는다. [Go2 장착형 검사](docs/configuration.md#실물-팔-임의-조작)만 사용한다.
-`world.yaml`에 따로 넣은 장애물은 검사하지 않는다. 4-DOF Controls에 마지막 검사 결과가 표시된다. `Limited`는 목표 제한,
-`MARGIN`은 기본 여유 부족, `OVERLAP`은 모델 중첩, `UNRESOLVED`는 판정 실패를
-뜻한다. `TIMEOUT`은 검사 시간 초과, `INPUT`은 자세나 입력 조건 문제, `CHECKER`는
-검사기 준비 실패다. `Passed`는 경로 검사 통과만 의미한다. `Blocked`이면 새 목표를
-보내지 않았고 이전 동작은 계속될 수 있다. `DISPATCH`는 검사 통과 뒤 송신 처리 중
-오류가 발생한 경우다. 재시도 전에 `Status → Hardware`에서 해당 요청 ID와 실측 상태를 확인한다.
-검사 결과만으로 실물의 접촉 여부나 명령 도달 여부를 알 수 없다.
-
-실물 조작이 멈추면 `Status` 탭의 `Hardware`에서 `UI DDS` 등록, `Pilot discovery` 발견 여부,
-`Pilot reply` 응답 시각을 차례로 확인한다. Pilot을 발견해도 새 응답이 없으면
-양방향 통신이 확인되지 않은 상태다. 그다음 `Robot discovery`와 `Robot lease reply`를
-확인한다. `received`는 선택한 Robot에서 제어권 부여 응답을 받았다는 뜻이다.
-현재 소유자는 최신 관절 실측과 함께 `Lease owner`에서 확인한다. `Arm feedback`이
-`missing or stale`이면 이전 부여 응답만으로 구동 가능 여부를 판단할 수 없다.
-토크와 고장 상태도 함께 확인한다.
-`Last UI action`은 최근 조작의 대기·송신·Pilot 응답을 표시한다. 연속 주행 입력은 제외한다.
-이전 실패의 시각과 요청 ID는 `Last failed request`에 남는다. 버튼 요청이 UI 대기열이나
-DDS에서 거부되면 UI 로그의 `[ui-dds]`에서 같은 ID를 찾는다. 최근 송신과 ID가 다르면
-서로 다른 명령이다. `DDS rejected`이면 대상과 제어권을 다시 확인하고,
-Robot의 `rejected`이면 토크와 고장 상태를 확인한다.
-`Pilot reply timeout`이면 이전 요청이 실행됐을 수 있으므로 현재 상태를 확인한 뒤 다시 조작한다.
-`Last sent`는 Pilot이 보낸 마지막 목표다. Robot의 `accepted`는 명령 처리 응답이며,
-모터 적용과 목표 도달은 미확인이다. `Sent - measured`는 리니어 mm와 회전축 도 단위다.
-실측이 오래되면 `-`가 표시된다. 전류 제한은 Robot이 보고한 ID 1~4 순서다.
-`Status` 탭 상단에서 캐시 확인, 관절 계획 예열, 위치 IK 예열, 준비와 실패를 확인한다.
-`Manual → Grasp & Hug`에도 같은 진단이 표시된다. 상태 수신이 끊기면 이전 준비 표시는 사라진다.
-`CUDA disabled by Pilot device selection`이 보이면 연결관리자에서 Pilot의 GPU를 선택하고
-다음 시스템 기동에 반영한 뒤 `Planner ready`를 확인한다.
-`Arm trajectory`는 현재 팔 작업의 결과이고 `cuRobo | Planner ready`는 계획기 준비 상태다.
-계획기가 준비된 상태에서도 실행은 실패할 수 있다. 이때는 `Stage`와 바로 아래 원인을 확인한다.
-`Worker stopped`는 준비를 마친 작업자가 종료됐다는 뜻이다. 다시 계획하기 전에
-Pilot과 GPU 상태를 확인한다. 실행 중에는 `execution elapsed`로 실행 시간을 확인한다.
-`saved path preflight failed`가 표시되면 저장 파일과 현재 모델·월드·모터 설정을
-대조한다. `Stop unconfirmed`가 뜨면 정지 여부와 Robot 고장을 확인한 뒤 조작한다.
-`Outcome unconfirmed`와 `UI callback queue full`이 함께 뜨면 UI가 요청 결과를
-표시하기 전에 대기열이 가득 찬 경우다. 요청은 자동으로 반복되지 않는다.
-최신 Pilot 상태와 `Status → Hardware`의 요청 ID를 대조하고, 정지 확인이 필요하면 `Stop`을 다시 누른다.
-`Pilot failure`에는 실패를 기록한 Pilot의 UTC 시각과 원래 요청 ID가 표시된다.
-계획과 실행의 요청 ID는 다르다. 해당 ID로 Pilot 로그를 검색한다. 요청 ID가
-없는 경우에는 최근에 누른 버튼만으로 실패한 명령을 추정하지 않는다.
-`Details`를 닫아도 사전 검사 단계와 실패·취소 사유가 표시된다. 실행 중 실패하면
-중단된 단계와 경유점 번호를 확인하고, 자세·고장·장애물을 점검한 뒤 다시 계획한다.
-연결관리자의 실행 표시는 관리 경로에 한정된다. [제어 전 확인 순서](docs/setup.md#현장-제어-전-확인)를 따른다.
-
-Sim의 팔 슬라이더와 `Home`은 Pilot이 실측 자세에서 목표까지 팔 자체,
-Go2 몸통·머리, 평지 바닥과의 간격을 CPU로 확인한 뒤 움직인다. 큰 드래그는
-중간 자세까지 검사한다. 여러 축을 동시에 바꾸면 모터별 도착 시점 차이도 고려한다.
-슬라이더 경로가 막히면 명령을 차단한다. `Home` 직행만 막히면 짧은 다축 구간으로 나눠 검사하고, 필요하면
-리니어를 먼저 접거나 축을 순서대로 움직이는 경로를 찾는다. 경유점마다 새 관절 실측값으로
-다음 구간을 검사한다. 복귀 중 `Torque Off`로 중단할 수 있다.
-
-소스 저장소 루트에서 화면 배치만 직접 조작하려면 다음 Mock UI를 실행한다.
-UI·OpenCV 의존성과 데스크톱 디스플레이가 있는 Python 환경이 필요하다.
-실제 역할 프로세스에 연결하지 않으며 영상과 상태는 로컬 예시다.
-
-```bash
-python3 -m workbench.tools.ui_preview --interactive
-```
-
-DDS is used by default, while video is sent via WebRTC.
-
-Control Target and Camera View are independent. When Robot is present, Sim
-mirrors its measured state and Pilot retains the Robot target across connection
-loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
-
-
-### ⌨️ Commands
-
-```bash
-./elesim connections         # Manage topology and system registrations
-./elesim list                # Show all registered systems
-
-./elesim up <system-id>      # Start a registered system
-./elesim down <system-id>    # Stop a registered system
-./elesim logs <system-id>    # Check its logs
-./elesim remove <system-id>  # Remove the system registration
-
-./elesim tailscale login     # Log in to the Docker Desktop Tailscale sidecar
-./elesim tailscale status    # Show sanitized Tailscale status
-
-./elesim update              # Update/build/publish EleSim
-./elesim uninstall           # Remove EleSim
-```
-
-<br>
-
-### 업데이트 대상을 확인하고 적용하기
-
-각 호스트의 설치 `bin/`에서 먼저 다음 명령으로 저장된 저장소와 버전을 확인한다.
-
-```bash
-grep -E '^recorded_(repository|ref)=' ./elesim-update
-```
-
-`recorded_ref=main`이면 `./elesim update`로 main을 받는다. 40자리 커밋으로
-고정된 설치는 기본 명령을 다시 실행해도 그 커밋을 사용한다. main을 계속
-추적하려면 `ELESIM_REF=main ./elesim update`를 실행한다. 여러 호스트에서
-같은 버전을 재현할 때는 [동일 커밋으로 갱신하는 방법](docs/setup.md#update)을 따른다.
-Tailscale 사이드카를 쓰는 설치는 갱신 중 관리 연결이 끊길 수 있다.
-
-컨테이너 설치에서는 업데이트 후에도 기존 시스템이 이전 릴리스를 사용한다.
-대상 호스트의 빌드가 모두 성공하면 연결관리자에서 해당 시스템의 등록을
-교체하고 `./elesim up <system-id>`로 기동한다. 역할 재시작은 기존 이미지를 유지한다.
-
-### 한 역할만 확인하거나 복구하기
-
-해당 컨테이너가 설치된 호스트에서 실행한다. 아래 세 명령은 상황에 맞게 하나를 고른다.
-
-| 상황 | 명령 |
-| --- | --- |
-| Pilot의 최근 로그 200줄 확인 | `./elesim role <system-id> pilot logs` |
-| 실행 중인 UI만 재시작 | `./elesim role <system-id> ui restart` |
-| 오류로 종료된 Sim을 같은 컨테이너에서 다시 기동 | `./elesim role <system-id> sim recover` |
-
-`pilot`, `sim`, `ui` 중 해당 설치에 등록한 역할만 선택한다. Pilot을 재시작하면
-제어권과 실행 중인 작업이 끊길 수 있다. 동작 중인 장비의 상태를 먼저 확인한다.
-기존 등록에 역할 명령이 없으면 [이행 절차](docs/setup.md#단일-역할-로그와-복구)를 따른다.
-
-### Respawn과 화면 정면
-
-**Respawn**을 누르거나 **R을 두 번** 누르면 선택한 대상에 따라 동작한다.
-
-- `robot-go2`는 연결된 Sim 미러에서 다음 실측 위치와 방향을 화면의 원점과 정면으로 삼는다.
-  X, Y, yaw가 0이 되고 이후 전진은 +X 방향으로 표시된다. 높이와 롤·피치, 관절각은 유지한다.
-  2초 안에 유효한 자세를 받지 못하면 기존 기준을 유지한다. Sim 재시작이나 로봇 재부팅 시 기준은 사라진다.
-  **화면 원점은 실물 작업 좌표로 사용할 수 없다.** 실제 로봇의 위치 추정, 모터, Pilot의 작업에는 영향이 없다.
-- `sim-1`은 기존처럼 시뮬레이션을 초기화한다. 다른 대상이나 미선택 상태에서는 아무 요청도 보내지 않는다.
+1. 정지 상태, 지지와 접근 통제, 로컬 비상정지 수단을 확인한다. **Status**에서
+   새 실측, 전류, 제어 경로와 오류를 확인한다. 토크가 꺼져 있으면
+   이 단계에서만 운영자가 **Arm Torque ON**을 누른다.
+2. **Manual**의 Gripper를 Open으로 맞추고, 공간이 비어 있을 때 **Home**을
+   누른다. 모터가 멈춘 뒤 실측을 확인한다. 수동으로 설명할 때는
+   Linear·Roll·Seg1·Seg2 슬라이더를 하나씩 놓아 보낸다. 다음 재생 전에
+   Home과 열린 그리퍼를 다시 확인한다.
+3. 물체를 표시 위치에 놓고 **Prepare**를 누른다. 이 단계에서는 팔을
+   움직이지 않는다. 자세와 왕복 경로 검사가 끝나 READY가 되면 물체 위치와
+   작업 구역을 직접 확인하고 체크박스를 켠다.
+4. **Execute once (real arm)**을 한 번 누른다. 접근, 감싸기와 들어 올리기,
+   유지, 내려놓기와 풀기, 검증된 역순 복귀가 이어진다. 준비 완료 후
+   120초가 지나거나 연결·자세가 달라지면 다시 준비한다.
+5. COMPLETED는 Home 실측 안정이 확인됐다는 뜻이다. 실제 파지, 하중 유지,
+   내려놓기와 해제 결과를 눈으로 따로 확인해 기록한다. 다음 회차에는
+   물체를 다시 맞춘 뒤 Prepare부터 새로 승인한다.
 
 ### Go2 수동 조작
 
-W/S는 전후진, A/D는 좌우 이동, Q/E는 회전이다.
-C는 Lie, Z는 Sit을 선택하며 같은 키를 다시 누르면 Stand로 돌아간다.
-Z는 Sit을 지원하는 대상에서만 작동한다.
-W/S와 A/D를 함께 누르면 대각선으로 이동한다. Space 또는 STOP으로 정지한 뒤
-이동 키를 모두 놓고 다시 누른다. **Arm Torque OFF는 팔 모터만 끈다.**
-Go2 수동 이동을 멈추려면 Space 또는 STOP을 사용한다.
+실물 구동 승인을 받은 경우에만 Manual의 **GO2 Locomotion**을 사용한다.
+팔 시연을 준비하기 전에 바닥 표시 구역과 주변을 비우고 정지 수단을 확인한다.
+전용 Sim에서는 몸통이 고정돼 있고 이 조작이 잠긴다. 모의 Robot은 명령만
+확인한다. 실제 Go2의 동작 확인은 별도 인수 항목이다.
 
-Sim의 Go2 수동 보행·회전·고정발 이동과 Stand·Lie 전환은 팔을 Home으로
-보내지 않고 사용할 수 있다. 팔을 뻗으면 무게중심과 발별 하중이 달라진다.
-Sim에서 고정발 이동은 `robot.go2.locomotion.general.home_gait_enabled`가
-켜진 경우에만 사용할 수 있다(기본 설정은 켜짐). Stand에서 팔 자세를 그대로 두고
-Ctrl과 W/A/S/D 중 하나를 누르면 전방 10 mm, 후방 25 mm, 좌우 25 mm를 목표로 한다.
-키를 놓으면 Stand 복귀를 요청한다. Ctrl을 먼저 놓아도 보행으로 전환되지 않는다.
-실물 Robot에는 이 고정발 이동 기능이 없다.
+| 조작 | Sport Mode |
+| --- | --- |
+| W / S, A / D | 앞뒤, 좌우 이동. 누르는 동안만 Move |
+| Q / E | 좌우 회전. 누르는 동안만 Move |
+| Space 또는 중앙 STOP, 방향키 놓기 | StopMove |
+| Stand, Lie, Sit | StandUp, StandDown, Sit |
+| C / Z | Lie / Sit 요청. 같은 키를 다시 누르면 Stand 요청 |
 
-Sim의 Stand와 Lie는 현재 위치와 방향을 유지한다. 4DOF의 Home은 팔을 복귀시킨다.
-Go2와 ZED Mini를 사용하는 Sim은 팔이 몸통·머리 또는 바닥에 20 mm 이내로
-접근하는 명령을 거부한다. 팔을 뻗은 상태의 고정발 이동 안정성은 검증되지 않았다.
+Ctrl 미세 이동은 쓰지 않는다. 다른 탭으로 넘어가거나 포커스를 잃으면
+누르고 있던 이동 입력이 해제된다. 복귀한 뒤에는 키를 놓고 다시 누른다.
+**Arm Torque OFF는 Go2 조작 잠금이 아니다.** 자세 버튼의 선택 표시는
+마지막 요청이다. 실제 자세와 정지는 장비와 실측으로 확인한다. 준비 중,
+READY, 실행 및 복귀 중에는 Go2 명령을 받지 않는다. Go2를 옮겼다면
+표시 위치와 몸통 기준을 다시 맞춘 뒤 물체를 놓는다.
 
-### Sim 원기둥 감싸기 (D50~D200)
+## 3. 정지와 종료
 
-1. Sim 설정 원본 [config.yaml](payload/config/sim/config.yaml)에서
-   `simulation.runtime.hug_cylinder_mm`를 50~200 사이 5 mm 단위 정수로 지정한다.
-   기본값은 100이다. 설치판에서는 해당 설정으로 릴리스를 생성하고 인스턴스를
-   새 릴리스에 연결한 뒤 Sim을 다시 시작한다.
-2. Visual Servoing에서 해당 지름의 **cylinder preset**을 선택하고 위치를
-   조정해 원통을 배치한다. 바닥에 세울 때 중심 Z는 0.55 m다.
-3. Go2가 정지한 상태에서 팔을 Home으로 보내고 **Plan mobile task**와
-   **Start mobile task**를 순서대로 누른다. Pilot이 관측한 지름과 상대 위치로
-   경로를 선택한다. 실제 5초 유지 판정은 **Sim physical hold verified**로 확인한다.
+| 화면 또는 상황 | 할 일 |
+| --- | --- |
+| 동작 중단 | 상단 **Stop**으로 진행을 취소하고 제어권을 반환한다. 새 실측과 정지 상태를 확인한다. |
+| 위험 또는 정지 미확인 | 장비의 현장 비상정지 절차를 우선한다. **Emergency Stop**은 네트워크가 살아 있어야 전달된다. |
+| FROZEN, STALE, WAIT, OFFLINE | 남은 영상을 실시간으로 판단하지 않는다. Status와 로그에서 원인을 확인하고 연결을 복구한다. |
+| 토크 해제 | 팔과 하중을 지지하고 낙하 위험을 해소한 뒤 **Arm Torque OFF**를 누른다. |
+| 접촉 중 중단 | 물체와 팔을 지지하고 운영자가 자세와 접촉 여부를 확인한다. 무조건 Home을 누르지 않는다. |
+| 검사 거절 또는 fault | 거절 사유를 해소하고 현장 복구 절차에 따른다. 한도 완화, 토크 강제 인가, 같은 명령 반복은 하지 않는다. |
 
-D50·55·60·175는 기본 주차 여유 10 mm를 확보할 수 없다. D175는 이미
-허용 영역에 정지해 있다면 모바일 실행이 가능하다. 정밀 배치한 원통은
-주행 없이 별도로 재구축한 뒤 **Prepare reconstructed hug**와
-**Execute reconstructed hug**를 사용할 수 있다. 이때 원통 위에 고정 메쉬를
-중복 적용하지 않는다. 정지 경로 재생 완료만으로 파지 성공을 판정하지 않는다.
-실물 및 임의 지름에 대한 보장은 없다.
+중단 후에는 이전 실행을 이어가지 않는다. 정지와 안전을 확인하고 물체와
+팔이 분리된 후 수동 검사로 Home 복귀가 가능한지 확인한다. Home이 거절되면
+자세를 확인한 운영자가 승인된 별도 회수 절차로 복구한다. 제어권 재취득
+자체가 동작 승인은 아니다.
 
-## 3. Documents
+정상 종료 시 정지·지지·토크 해제와 실측을 확인하고 아래 순으로 내린다.
 
-[Setup](docs/setup.md)  
-[Deployment](docs/deployment.md)  
-[Configuration](docs/configuration.md)  
-[Architecture](docs/architecture.md)  
-[DDS Contracts](docs/dds_contracts.md)  
-[Dev Status](docs/status.md)  
-[Research](docs/research.md)
+| 실행 장비 | 명령 |
+| --- | --- |
+| Jetson | `./demo down robot` |
+| hckang | `./demo down pilot sim` |
+| UI 노트북 | `./demo down ui` |
+| 세 역할 통합 노트북 | `./demo down ui pilot sim` |
 
-[외부 모델 연결 계약과 실행 예제](docs/model_integration.md)
+## 4. 전용 LAN과 Tailscale 전환
 
+주소는 각 설치 폴더의 **site.yaml** 한 파일에서 바꾼다. 아래 값은 예시다.
+장비마다 공통 주소표가 일치해야 한다. 실제 설정과 인증 자료는 Git에 넣지 않는다.
 
-## RL training example
+```yaml
+network: tailscale
+hosts:
+  ui: 100.64.10.1
+  pilot: 100.64.10.2
+  sim: 100.64.10.2
+  robot: 100.64.10.3
+scenario: cylinder_100
+desktop_install: /home/operator/ws/newsim
+sim_gpu: 2
+robot:
+  device: /dev/ttyUSB0
+  baudrate: 57600
+  unitree_interface: eth0
+  unitree_workspace: /opt/unitree_ros2
+  unitree_domain: 0
+```
 
-[Two-band cylinder hugging](workbench/research/experiments/hug_interpolation/README.md)
-shows how to define an external task on EleSim's common RL APIs, train six local
-anchors, collect trajectories, and evaluate interpolation without additional RL.
-A small real-map input is included; the full Hugmap table is not required.
-See the example for prerequisites and the current validation boundary.
+1. 기존 배치를 위 순서로 종료한다. 미리 검증한 장치 경로, 속도, Unitree
+   전용 NIC·워크스페이스를 유지한다. 일반적인 전환은 `network`와
+   `hosts`만 바꾸면 된다.
+2. **인터넷 없는 전용 LAN**에서는 `network: lan`과 서로 라우팅 가능한
+   사설 IPv4를 사용한다. 예를 들어 통합 노트북의 세 역할을
+   `192.168.10.21`에, Robot을 `192.168.10.22`에 둔다. Docker Desktop에는
+   Windows의 LAN 어댑터 주소를 적는다. 시연 전용 네트워크 공간이
+   실물용 UDP 17910~17941 또는 Sim 전용 UDP 18410~18441을 그 주소에만 게시한다. 컨테이너 내부 eth0와 WSL
+   관리 주소는 Windows 게시 주소와 다를 수 있다. WebRTC 송수신도 따로 확인한다.
+3. **Tailscale**에서는 `network: tailscale`과 각 역할의 VPN 주소를 사용한다.
+   Docker Desktop의 `desktop_install`은 이 장비에 기존 사이드카를 설치한
+   prefix다. 해당 사이드카가 정상이어야 하며 `hosts`에는 사이드카의 IPv4를
+   넣는다. Windows, WSL, 사이드카가 각각 독립 노드일 수 있다. Linux 네이티브와
+   Linux Docker host 네트워크는 해당 호스트의 실제 VPN 주소를 쓴다.
+4. `./demo plan`, 장비별 `check`, 기동 순서로 재확인한다. 주소 변경은
+   새 이미지 없이 반영된다. `security` 기본값인 `trusted-network`는 통제된
+   전용 LAN이나 신뢰하는 라우팅 VPN에서만 쓴다. 공유·비신뢰망에서는
+   `security: sros2`와 별도 발급한 역할별 Enforce 키가 필요하다. Unitree DDS는
+   Jetson의 전용 NIC와 별도 도메인에 유지한다.
+
+## 5. 대체 노트북과 장애 진단
+
+- **junpyo-wsl**에서 UI만 켜고 **hckang**에서 Pilot·Sim을 켠다. Jetson은
+  같은 Robot 역할을 유지한다. 저사양 노트북은 WSLg/X11과 설치된 UI 이미지만
+  사용한다. 원격 Sim은 GPU 한 장에서 창 없이 렌더링한다.
+- 장비를 교체하면 여러 버전이 섞이지 않도록 모든 장비의 버전 번호를 대조하고,
+  같은 역할이 두 번 실행되지 않게 한다. 아래 복원 명령으로 사전 보관한
+  UI만 복구할 수 있다. 주소표를 모든 장비에서 맞춘다.
+- SSH 접속에는 각 장비의 기존 관리 주소, 계정, 포트를 사용한다. DDS 주소와
+  SSH 주소는 별개다. 아래의 `pilot-host`, `robot-host`는 사용자가 등록한 별칭 예시다.
+
+```bash
+# 운영 노트북에서 실행
+ssh pilot-host 'cd ~/.local/share/elesim-demo && ./demo status pilot sim'
+ssh pilot-host 'cd ~/.local/share/elesim-demo && ./demo logs pilot'
+ssh pilot-host 'cd ~/.local/share/elesim-demo && ./demo logs sim'
+ssh robot-host 'cd ~/ws/elesim-demo && ./demo status robot'
+ssh robot-host 'cd ~/ws/elesim-demo && ./demo logs robot'
+```
+
+각 장비에서 `./demo logs -f 역할명`의 Ctrl+C는 로그 보기만 종료한다.
+`status`는 프로세스 상태만 확인한다. SSH 접속, 양방향 DDS, 두 Sim 스트림,
+ZED 양쪽 영상, 실측과 실제 동작을 각각 확인한다. Sim이 보이는데
+Robot이 OFFLINE이면 주소·장치·권한·실측, DDS가 연결됐는데 영상만 없으면
+Sim 장면 초기화와 미디어 경로를 확인한다. 임의의 방화벽·MTU·라우팅 변경을 피한다.
+
+## 6. 보관과 복구
+
+새로 준비하는 장비와 버전 교체 절차는 [시연본 설치 안내](docs/demo-deployment.md)에 있다.
+당일에는 장비별로 보관한 **검증본과 별도로 적어 둔 SHA256 지문**을 쓴다.
+기존 장비에 같은 버전이 설치되어 있다면 이 절차를 건너뛴다.
+
+1. 각 장비에서 시연을 종료한다. 아래 예시의 보관 경로는 비어 있는 새 경로로
+   바꾼다. Jetson은 `~/ws` 아래 개인 폴더를 사용한다.
+2. `freeze`가 출력한 지문과 장비·역할, Demo 번호를 다른 곳에도 적어 둔다.
+   보관본에는 장치 경로와 통신 주소가 들어 있다. Git에 추가하지 않는다.
+   SSH 키, VPN 로그인, SROS2 키, 로컬 계정과 장치 권한은 별도로 유지한다.
+
+```bash
+# 역할이 설치된 각 장비의 설치 폴더에서
+archive="$HOME/elesim-demo-backup-01"
+./demo freeze --out "$archive"
+# 출력값을 입력한다
+read -r fingerprint
+./demo verify "$archive" "$fingerprint"
+```
+
+3. 장비에 장애가 나면 같은 플랫폼의 준비된 장비에 해당 역할 보관 폴더를
+   통째로 옮긴다. 아래 명령은 **대체 노트북**에서 UI만 복구하는 예시다.
+   원본 설치 경로를 덮어쓰지 않는다. `archive`와 `fingerprint`는 복구할
+   보관본에 맞춰 지정한다. 신뢰하는 원본에서 받은 도구만 실행한다.
+
+```bash
+# 대체 노트북에서
+prefix="$HOME/.local/share/elesim-demo-restored"
+"$archive/bundle/demo" verify "$archive" "$fingerprint"
+"$archive/bundle/demo" --prefix "$prefix" restore --archive "$archive" "$fingerprint" --roles ui
+cd "$prefix"
+./demo status ui
+```
+
+4. 한 보관본의 역할을 모두 복구할 때는 `--roles ui`를 생략한다. 여러 장비의
+   보관본을 한 대에 모을 때는 같은 Demo 번호로 `--archive 경로 지문`을
+   반복한다. Jetson용 Robot은 같은 구성의 Jetson에서만 복구한다.
+   새 장비의 `site.yaml`을 확인하고 모든 장비의 주소표를 일치시킨다.
+   각 장비에서 `./demo check 역할명`을 실행하고 위 순서로 기동한다.
+   실물 가동 승인이 없으면 Sim 전용 시험만 한다.
+5. 직전 검증본이 그대로 있으면 모든 역할을 정지한 후 장비마다
+   `./demo select 이전버전번호`를 실행한다. 설정은 버전과 별개다.
+   보관한 설정과 대조하고 검증한 값으로 맞춘 뒤 다시 기동한다.
+   긴급 수정은 demo 브랜치에서 기록하고, 영향받는 시험과 전체 시연을
+   반복한 뒤 새 번호로 보존한다. 현장 컨테이너 안에서 직접 고치지 않는다.

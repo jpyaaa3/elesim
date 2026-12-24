@@ -123,6 +123,7 @@ def _run() -> None:
     parser.add_argument("--mode", default=None, help="select a profile from the application YAML")
     parser.add_argument("--runtime-config", default=str(_CONFIG_ROOT / "runtime.yaml"))
     parser.add_argument("--model-bundle", default="")
+    parser.add_argument("--demo", action="store_true", help="Fixed exhibition profile")
     parser.add_argument("--id", default="")
     args, sim_args = parser.parse_known_args()
 
@@ -131,6 +132,15 @@ def _run() -> None:
     if role.role != "sim":
         raise ValueError(f"runtime role must be sim, got {role.role!r}")
     endpoint_id = str(args.id).strip() or role.endpoint_id
+    from elesim_protocol.demo import SIM_SYSTEM
+    sim_only = args.demo and role.dds.system_id == SIM_SYSTEM
+    if args.demo and (bool(role.mirror_robot_id) == sim_only or "--viewer" in sim_args or
+                      bundle.sim_config.enable_viewer or not bundle.sim_config.sim_camera_enable
+                      or not bundle.sim_config.sim_observer_camera_enable):
+        parser.error("Demo requires remote cameras and a Robot mirror only on the Robot graph")
+    if sim_only and (endpoint_id != "sim-default" or bundle.go2_locomotion_config.mirror_from_host
+                     or bundle.sim_config.hug_cylinder_mm != 100):
+        parser.error("Sim-only requires the independent D100 scene")
     turn_provider = load_turn_credential_provider(role.turn)
 
     # aiortc defaults to software libx264.  Tie the media-worker default to
@@ -225,7 +235,13 @@ def _run() -> None:
         from elesim_sim.simulation.arm_clearance import ArmClearance
         model = Path(model_bundle).parents[1] / "planning" / "zed-mini"
         clearance = ArmClearance(model, bundle.spawn_config, assembly=Path(model_bundle))
-    state = SimulationStateSource(bundle.mapping_config, mock_object_state=mock_object_state,
+    state_type = SimulationStateSource
+    if sim_only:
+        from .demo import DemoSimState
+        if clearance is None:
+            parser.error("Sim-only requires a verified ZED Mini arm clearance model")
+        state_type = DemoSimState
+    state = state_type(bundle.mapping_config, mock_object_state=mock_object_state,
                                   arm_clearance=clearance,
                                   home_gait_enabled=bundle.go2_locomotion_config.home_gait_enabled,
                                   linear_velocity_enabled=bundle.sim_config.arm_control_mode in {"ideal", "position"})
@@ -249,7 +265,8 @@ def _run() -> None:
         webrtc_session_close_handler=None if media is None else media.close_session,
         simulation_session_ready_provider=simulation_session_ready,
         turn_credential_provider=turn_provider,
-        scene_rebuild_enabled=(not bundle.sim_config.genesis_performance_mode
+        demo=args.demo,
+        scene_rebuild_enabled=(not args.demo and not bundle.sim_config.genesis_performance_mode
             and bundle.sim_config.camera_execution == "async_process"),
     )
     telemetry = RuntimeTelemetry(endpoint.publish_telemetry)

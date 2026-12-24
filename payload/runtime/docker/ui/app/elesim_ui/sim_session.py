@@ -419,6 +419,7 @@ class UiSimSession(_SessionMedia):
         self._turn: Optional[TurnCredentials] = None
         self._connected_streams: set[str] = set()
         self._status: Optional[SimulationStatusPayload] = None
+        self._status_at: Optional[float] = None
         self._commands = SimulationCommandQueue(self.max_pending_commands)
         self._origin_request = ("", 0.0)
         self._last_ik_target = None
@@ -968,6 +969,14 @@ class UiSimSession(_SessionMedia):
         with self._lock:
             if message.source_id == self._active_sim_id:
                 self._status = status
+                self._status_at = self.clock()
+
+    @property
+    def demo_mirror(self) -> str:
+        with self._lock:
+            if self._status is None or self._status_at is None or self.clock() - self._status_at > 1.:
+                return ""
+            return self._status.demo_mirror
 
     def _handle_result(self, message: Any) -> None:
         result = SimulationResultPayload.from_payload(message.payload or {})

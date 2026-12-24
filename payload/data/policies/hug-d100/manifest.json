@@ -175,7 +175,7 @@
     0.0028776988706882512,
     0.0028776988706882512
   ],
-  "planning_urdf_sha256": "fdbd3d99b056878c568fd7592b1dccdd11c34a0f3fc6768b56bdf4ba56a34648",
+  "planning_urdf_sha256": "7b40feba09818c9fb591e619151f60f1d46fbaa52234882355c5cb9df51680d2",
   "solver_origin_offset_mm": 144.5,
   "nodes_per_segment": 5,
   "allow_ideal_arm": true,

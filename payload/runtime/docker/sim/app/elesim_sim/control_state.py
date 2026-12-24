@@ -488,7 +488,7 @@ class SimulationStateSource:
             self._hold_sample_key=key
             from .simulation.hold_evaluation import HoldEvaluation
             if self._hold_evaluation is None:
-                self._hold_evaluation=HoldEvaluation(radius_m=radius_m)
+                self._hold_evaluation=getattr(self, "evaluation_type", HoldEvaluation)(radius_m=radius_m)
                 self._hold_evaluation.reset(report['id'])
             evaluation=self._hold_evaluation
             home = self._home_evaluation
@@ -531,6 +531,8 @@ class SimulationStateSource:
                 print(f"[sim] measured hold reached at tick {report['tick']} id={report['id']}", flush=True)
             self._hold_report=result
             self._evaluated_timed_report = report
+            if getattr(self, "sim_only", False) and (report["state"] == "completed" or result.get("forbidden")):
+                print(f"[demo] D100 solved {result}", flush=True)
             if self._timed_report['state'] == 'completed':
                 self._hold_evaluation = None
             if result.get('forbidden'):

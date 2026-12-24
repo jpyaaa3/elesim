@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import concurrent.futures
+import math
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Mapping, Optional
 
+from elesim_protocol.demo import SIM_CAPABILITY, SIM_SYSTEM, coherent_mount
 from elesim_protocol import (
     CAPABILITY_MOTION_ARM,
     CAPABILITY_MOTION_GO2,
@@ -103,7 +105,15 @@ class SimEndpoint:
         turn_credential_provider: Optional[Callable[[str, str, float], Any]] = None,
         endpoint_factory: Callable[..., Any] = PeerClient,
         scene_rebuild_enabled: bool = False,
+        demo: bool = False,
     ) -> None:
+        self.sim_only = demo and getattr(settings, "system_id", "") == SIM_SYSTEM
+        if demo and not self.sim_only and not mirror_robot_id.strip():
+            raise ValueError("Demo Sim needs a configured Robot endpoint")
+        if self.sim_only and (mirror_robot_id or not getattr(state, "sim_only", False)):
+            raise ValueError("Sim-only never mirrors Robot")
+        self.demo = demo
+        self._demo_sample = None
         self.endpoint_id = str(endpoint_id)
         self.state = state
         self.streams = dict(streams)
@@ -230,6 +240,8 @@ class SimEndpoint:
 
     def publish_telemetry(self, payload: Mapping[str, Any]) -> None:
         packet = dict(payload)
+        if self.sim_only and self.active_lease and "measurement_monotonic_s" in packet:
+            self.state.observe_stamp(packet["measurement_monotonic_s"])
         packet['timed_arm'], packet['manipulation_evaluation'] = self.state.timed_feedback()
         with self._telemetry_lock:
             if 'sim_step_count' in packet:
@@ -286,6 +298,8 @@ class SimEndpoint:
                 return
             status = self._status
             revision = self._status_revision
+        if self.demo:
+            status = replace(status, demo_mirror=self._mirror_status(status.paused))
         if not self._send_best_effort(
             client,
             "simulation_status",
@@ -335,6 +349,8 @@ class SimEndpoint:
 
     def _handle_envelope(self, client: Any, message: Envelope) -> None:
         message_type = message.message_type
+        if self.sim_only and message_type in {"presentation_target", "telemetry"}:
+            return
         if message_type == 'presentation_target':
             pilot = client.node.resolve(message.source_id)
             payload = message.payload or {}
@@ -430,6 +446,8 @@ class SimEndpoint:
             self._handle_webrtc_offer(client, message)
 
     def _select_discovered_robot(self, client: Any) -> None:
+        if self.sim_only:
+            return
         if not self.mirror_robot_id:
             robots = sorted(client.node.discover(role='robot'), key=lambda p: p.identity.endpoint_id)
             if robots:
@@ -454,6 +472,15 @@ class SimEndpoint:
             return False, "mirror_robot_mismatch"
         self._origin_for(robot_id, boot_id).deadline = self.state.clock() + args["ttl_s"]
         return True, "awaiting_measured_pose"
+
+    def _mirror_status(self, paused):
+        if self._demo_sample is None:
+            return "independent"
+        boot, _, received = self._demo_sample
+        if (paused or boot != self._mirror_boot_id or not self.state.robot_mirror_active
+                or time.monotonic() - received > .35):
+            return "held"
+        return "measured"
 
     def _mirror_robot_state(self, client: Any, message: Envelope) -> None:
         self._select_discovered_robot(client)
@@ -480,6 +507,17 @@ class SimEndpoint:
         payload = message.payload or {}
         if payload.get("q_source") != "measured":
             return
+        if self.demo:
+            body = payload.get("go2")
+            stamp = payload.get("measurement_monotonic_s")
+            previous = self._demo_sample
+            if (payload.get("go2_pose_source") != "measured" or payload.get("go2_fallback")
+                    or payload.get("read_error") or payload.get("hardware_read_failures") != 0
+                    or not coherent_mount(payload)
+                    or any(body.get(key) is None for key in ("position", "rpy", "leg_q"))
+                    or type(stamp) not in (float, int) or not math.isfinite(stamp)
+                    or (previous and previous[0] == message.source_boot_id and stamp <= previous[1])):
+                return
         try:
             origin = self._origin_for(message.source_id, message.source_boot_id)
             self.state.apply_robot_telemetry(payload, origin=origin)
@@ -487,6 +525,8 @@ class SimEndpoint:
             return
         self._mirror_boot_id = message.source_boot_id
         self._mirror_seq = message.seq
+        if self.demo:
+            self._demo_sample = message.source_boot_id, stamp, time.monotonic()
         self._diagnostic(
             "mirror", dedupe="robot-state", source=self.mirror_robot_id,
             target=self.endpoint_id, state="measured-pose", interval=5.0,
@@ -594,6 +634,8 @@ class SimEndpoint:
         except ProtocolError:
             return
         ok, reason = self._validate_simulation_session(message, request.session_id)
+        if ok and self.demo and request.command not in _CAMERA_COMMANDS | {"reset_view"}:
+            ok, reason = False, "demo_camera_controls_only"
         if ok and request.command in {"load_scene", "clear_scene"} and not self.scene_rebuild_enabled:
             ok, reason = False, "simulation_scene_rebuild_unavailable"
         if ok and request.command == "reset_mirror_origin":
@@ -924,8 +966,13 @@ class SimEndpoint:
             capabilities.extend((HOME_GAIT_CAPABILITY, HOME_DIAGONAL_CAPABILITY, HOME_LOCAL_BRAKE_CAPABILITY))
         if self.state.linear_velocity_enabled:
             capabilities.append(LINEAR_VELOCITY_CAPABILITY)
-        capabilities.append(CAPABILITY_ROBOT_STATE_MIRROR)
-        capabilities.append(CAPABILITY_PRESENTATION_TARGET)
+        if self.demo:
+            capabilities.clear()
+        if self.sim_only:
+            capabilities.extend((CAPABILITY_MOTION_ARM, "simulation.timed_arm.v1", SIM_CAPABILITY))
+        else:
+            capabilities.append(CAPABILITY_ROBOT_STATE_MIRROR)
+            capabilities.append(CAPABILITY_PRESENTATION_TARGET)
         if self.scene_rebuild_enabled:
             capabilities.append(CAPABILITY_SIM_SCENE_REBUILD)
         if "rgbd" in self.streams:
