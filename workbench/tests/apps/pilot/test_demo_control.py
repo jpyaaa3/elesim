@@ -183,6 +183,16 @@ def test_latched_fault_visible_even_when_sampling_stops_and_lease_changes(demo):
     assert restored["demo_ticket"] and not restored["current_host_state"].safety_fault
 
 
+def test_home_peak_manual_only(demo):
+    from elesim_pilot.demo_cycle import require_currents
+    for i, ma in enumerate([2859, 4035, -4035, 4401]):
+        sample(demo, stamp=1.03 + i*.01, motor_currents_ma={"1": 0, "2": ma, "3": 0, "4": 0},
+               motor_current_limits_ma={"1": 2500, "2": 4400, "3": 2500, "4": 2500})
+        assert bool(view(demo)["demo_ticket"]) == (abs(ma) < 4400)
+        with pytest.raises(RuntimeError):
+            require_currents(demo._connection.trajectory_telemetry)
+
+
 def test_overcurrent_reason_takes_priority_over_generic_current_rejection(demo):
     fault = "motor current limit exceeded: ID 2 measured 2859 mA (limit 2500 mA)"
     sample(demo, safety_fault=fault, torque_enabled=False,

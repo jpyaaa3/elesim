@@ -33,6 +33,7 @@ constexpr uint16_t kPresentCurrent = 126;
 constexpr uint16_t kPresentLoad = 126;
 constexpr uint16_t kPresentPosition = 132;
 constexpr int kTickMax = 4095;
+constexpr int32_t kHomeRollPeakMa = 4400;
 constexpr double kCurrentUnitMa = 2.69;
 constexpr auto kControlPeriod = std::chrono::milliseconds(5);
 
@@ -148,6 +149,11 @@ class ArmController {
     if (opened_) throw std::runtime_error("Roll current configuration requires a closed bus");
     if (limit <= 0) throw std::invalid_argument("Roll current limit must be positive");
     roll_current_limit_ma_ = limit;
+  }
+
+  int home_roll_limit() {
+    std::lock_guard<std::mutex> guard(mutex_);
+    return probe_active_locked() ? kHomeRollPeakMa : config_.current_limit_ma;
   }
 
   void measure_home_once() {
@@ -612,6 +618,10 @@ class ArmController {
     manual_profile_verified_ = true;
   }
 
+  bool probe_active_locked() const noexcept {
+    return torque_enabled_ && probe_until_ && std::chrono::steady_clock::now() < *probe_until_;
+  }
+
   void cancel_probe() noexcept {
     probe_pending_ = false;
     probe_until_.reset();
@@ -704,29 +714,10 @@ class ArmController {
     for (size_t index = 0; index < 4; ++index) {
       // Gripper address 126 is an estimated load value, not a current sample.
       // Only the four arm-axis current readings participate in this limit.
-      const int32_t limit = kIds[index] == 2 && roll_current_limit_ma_ > 0
-                                ? roll_current_limit_ma_ : config_.current_limit_ma;
-      if (std::abs(currents[index]) > limit) {
-        // One immediate ID 2 confirmation, never a delay of a monitor period.
-        // A second excursion, another axis over limit, an invalid read or the
-        // peak ceiling takes the normal latched torque-off path.
-        if (index == 1 && probe_until_ && std::chrono::steady_clock::now() < *probe_until_ &&
-            std::abs(currents[1]) < 4400 && std::abs(currents[2]) <= limit &&
-            std::abs(currents[3]) <= limit) {
-          cancel_probe();
-          try {
-            const int32_t confirm = read_current(kIds[1]);
-            current_trace_.confirm_roll(confirm, monotonic_seconds());
-            if (std::abs(confirm) <= limit) continue;
-            trip_fault_locked("motor current limit exceeded: ID 2 measured " +
-                              std::to_string(currents[1]) + " then " + std::to_string(confirm) +
-                              " mA (limit " + std::to_string(limit) + " mA)");
-          } catch (const std::exception& error) {
-            trip_fault_locked("ID 2 overcurrent " + std::to_string(currents[1]) +
-                              " mA, confirmation failed: " + error.what());
-          }
-          return;
-        }
+      const bool measuring = index == 1 && probe_active_locked();
+      const int32_t limit = measuring ? kHomeRollPeakMa :
+          (index == 1 && roll_current_limit_ma_ > 0 ? roll_current_limit_ma_ : config_.current_limit_ma);
+      if (std::abs(currents[index]) > limit || (measuring && std::abs(currents[index]) == limit)) {
         trip_fault_locked("motor current limit exceeded: ID " +
                           std::to_string(kIds[index]) + " measured " +
                           std::to_string(currents[index]) + " mA (limit " +
@@ -912,6 +903,12 @@ int elesim_arm_set_roll_current_limit_ma(void* handle, int32_t limit, char* erro
 }
 int elesim_arm_open(void* handle, char* error, size_t size) {
   return guarded([&] { arm(handle).open(); }, error, size);
+}
+int elesim_arm_home_roll_limit(void* handle, int32_t* output, char* error, size_t size) {
+  return guarded([&] {
+    if (!output) throw std::invalid_argument("missing limit destination");
+    *output = arm(handle).home_roll_limit();
+  }, error, size);
 }
 int elesim_arm_measure_home_once(void* handle, char* error, size_t size) {
   return guarded([&] { arm(handle).measure_home_once(); }, error, size);

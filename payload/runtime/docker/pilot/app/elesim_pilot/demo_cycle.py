@@ -36,13 +36,13 @@ def fixture_center(host):
     return (x + c*forward - s*left, y + s*forward + c*left, FIXTURE_HEIGHT / 2)
 
 
-def require_currents(raw):
+def require_currents(raw, *, manual=False):
     currents = raw.get("motor_currents_ma") or {}
     limits = raw.get("motor_current_limits_ma") or {}
     for axis in ("1", "2", "3", "4"):
         current, limit = currents.get(axis), limits.get(axis)
         if (type(current) not in (int, float) or type(limit) not in (int, float)
-                or not np.isfinite([current, limit]).all() or abs(current) >= min(limit, 2500)):
+                or not np.isfinite([current, limit]).all() or abs(current) >= min(limit, 4400 if manual and axis == "2" and limit == 4400 else 2500)):
             raise RuntimeError(f"Motor {axis} current absent, invalid or at limit")
 
 

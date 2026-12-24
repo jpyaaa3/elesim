@@ -251,38 +251,47 @@ def test_operator_home_probe_is_local_transient_and_single_use(controller_librar
             arm.manual_q(home_q())
         if mode == "expired":
             time.sleep(1.05)
-        if mode in ("transient", "negative"):
-            lib.fake_roll_pulse((1500 if mode == "transient" else -1500) & 0xffff, 0)
-            time.sleep(.10)
-            assert arm.snapshot().torque_enabled and not arm.snapshot().fault
-            lib.fake_roll_pulse(1063, 0)
+        if mode in ("transient", "negative", "consecutive"):
+            assert arm.home_roll_limit() == 4400
+            for raw in [1063, 1500, 1063]:
+                sign = -1 if mode == "negative" else 1
+                lib.fake_set_load_raw(2, (sign*raw) & 0xffff)
+                time.sleep(.07)
+                snap = arm.snapshot()
+                assert snap.torque_enabled and not snap.fault
+                assert snap.currents_ma[2] == sign*round(raw*2.69)
+            if mode == "consecutive":
+                time.sleep(.85)
+            else:
+                lib.fake_set_load_raw(2, 0)
+                arm.safe_hold_arm()
+                assert arm.home_roll_limit() == 2500
+                lib.fake_roll_pulse(1063, 0)
         elif mode == "read-failure":
             lib.fake_roll_pulse(1063, 1)
+            time.sleep(.10)
+            assert arm.home_roll_limit() == 2500
+            lib.fake_roll_pulse(1063, 0)
         elif mode == "other":
             lib.fake_set_load_raw(4, 1063)
         elif mode == "cap":
             lib.fake_roll_pulse(1636, 0)
-        elif mode == "consecutive":
-            lib.fake_set_load_raw(2, (-1063) & 0xffff)
         else:
             lib.fake_roll_pulse(1063, 0)
         reason = await_fault(arm, lib)
         trace = capfd.readouterr().err
-        if mode == "consecutive":
-            assert "ID 2 measured -2859 then -2859 mA" in reason
-            assert "roll_recheck_ma=-2859" in trace
-        elif mode in ("transient", "negative"):
-            assert "ID 2 measured 2859 mA" in reason
+        if mode in ("transient", "negative", "consecutive"):
+            assert "ID 2 measured 2859 mA (limit 2500 mA)" in reason
             assert "since_home_roll_max_abs_ma=4035" in trace
-            assert trace.count("roll_recheck_ma=0") == 1
+            assert arm.home_roll_limit() == 2500
         elif mode == "read-failure":
-            assert "confirmation failed" in reason
+            assert "ID 2 measured 2859" in reason
         else:
             assert "roll_recheck_ma=" not in trace
             if mode == "other":
                 assert "ID 4 measured 2859 mA" in reason
             elif mode == "cap":
-                assert "ID 2 measured 4401 mA" in reason
+                assert "ID 2 measured 4401 mA (limit 4400 mA)" in reason
             else:
                 assert "ID 2 measured 2859 mA" in reason
     finally:
