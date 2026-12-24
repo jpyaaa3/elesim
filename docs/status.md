@@ -2,29 +2,27 @@
 
 ## 현재 운영 상태
 
-2026-12-24 18:29 KST. Jetson에 단발 재측정 버전을 설치했다.
-18:27:55 기동 로그와 18:27:56 Pilot 선택 요청 확인. 운영자 요청인
-Home 전체의 일시 한도 변경은 미달성이다. 2,500 mA를 넘으면 같은
-감시 주기에 즉시 다시 읽고 두 번 초과하면 바로 토크를 차단한다.
-운영자가 이 방식을 거부했다. 측정 보류를 알렸다. 새 UI 이미지는
-빌드했으나 조작 중 연결 중단 방지를 위해 실행 중인 UI는 유지했다.
-18:07에 운영자가 Home을 누른 뒤 Robot이 ID 2의 전류 초과로
-보호 정지했다. 운영자가 토크 해제를 현장에서 확인했다. 자동 복귀하지 않는다.
-토크 상태에 영향을 줄 수 있는 작업은 반드시 사전에 알린다. **운영자에게 인계한 UI,
-Pilot, Sim, Robot·브리지의 실행을 임의로 바꾸지 않는다.** 새로운 관측
-프로세스도 같은 역할을 두 번 띄우면 안 된다. 작업 재개 시 각 장비에서
-`./demo status`와 대상 버전을 재확인한다. 위임받은 실물 작업은 연결과
-실측, 측정용 변경과 재기동까지다. 토크 ON과 조작은 운영자가 담당한다.
+2026-12-24 18:43 KST. **데모 전체 정지. 실물 시험 중단.** 운영자는
+코드 수정과 전체 종료를 요청했다. Jetson·hckang·WSL에 수정본을 배포하지
+않았다. 재개 시 설치 버전과 실물 승인 범위를 다시 확인한다.
+
+새 코드의 수동 측정 옵션은 해당 Robot 실행 동안 ID 2에 기존 설정
+`roll_current_limit_ma=4400`을 사용한다. 다른 세 축은 2,500 mA다.
+첫 목표 조건과 1초 타이머를 제거했다. 자동 시연은 측정 모드에서
+차단한다. 일반 기동은 기존 한도를 사용한다. 현장 검증은 하지 않았다.
 
 | 장비 | 운영 경로 | 확인한 범위 |
 | --- | --- | --- |
 | junpyo-wsl | `~/.local/share/elesim-demo` | Docker Desktop 사이드카, UI 원격 제어 화면, 두 미러 영상 |
-| hckang | `~/.local/share/elesim-demo` | Pilot, headless Sim, RTX A6000 2번의 UUID 대조 |
+| hckang | `~/.local/share/elesim-demo` | 기존 Pilot 정지, headless Sim, RTX A6000 2번 유지 |
+| hckang | `~/.local/share/elesim-demo-home-pilot` | 임시 측정 Pilot, 기존 설치의 site.yaml 사용 |
 | Jetson | `~/ws/elesim-demo` | 기존 서비스와 분리한 Robot과 전용 Unitree 브리지, 팔·몸통·다리 측정 |
 | alien | 미설치 | 장비 부재 |
 
-Jetson은 `463fec50299a0612e7aa18a34594c01ab30faa96`의
-`245472b7824c57c87b19` (`dist/candidate-10`)이다. UI·Pilot·Sim은
+마지막 실물 설치본은 Robot·UI·임시 Pilot이 `7c11443e9598adcb8e6bd24ec7f4d62162b23758`의
+`4950a0d15bd6b181b482` (`dist/candidate-11`)이다. 임시 Pilot은 hckang
+`~/.local/share/elesim-demo-home-pilot`에서 원래 설치의 site.yaml을
+참조한다. 기존 Pilot을 중복 기동하면 안 된다. 마지막 Sim 설치본은
 `89f58679857a8927b2b7fc4131d6fe0a505454b5`의
 `30600c6c23b48b571d5f`, 패키지는 junpyo-wsl의 `~/ws/elesim-demo/dist/candidate-9`이다.
 실제 주소·장치 식별자·보관본 지문은 저장소 외부에 둔다.
@@ -468,6 +466,44 @@ Tailscale로 연결했다. `workbench/tests/system/demo_readback.py`는
 두 버전의 프로토콜 Python 코드가 같고 UI·Pilot·Sim 프로세스는 기존
 버전으로 유지했다. 새 오류 표시는 현장 미적용이다. 운영자 터미널의
 sudo 인증이 필요하다. 18:30 KST 기한에 맞춰 현장 결과를 별도 기록한다.
+
+18:27:55 이전 버전 기동 후 운영자가 즉시 재확인을 거부해 일시 기준으로
+재작업했다. 18:30 UI와 Pilot 정지, 운영자 sudo 인증 후 Robot 정지 확인.
+호스트 126건 통과. 연속 2,859 / 4,035 / 2,859 mA와 반대 부호 수용,
+4,401 mA 차단, 첫 1초 종료와 취소 시 원복, 자동 경로 제한 유지 확인.
+`/tmp/elesim-demo.mwWCKqTR/{build,verify}.log` 네 역할 격리 검사 완료.
+`dist/{ui,hc,jc}-install-11.log`에 장비별 설치 결과를 보존한다.
+
+18:34 세 호스트 설치 확인. Jetson의 선택 버전, 네이티브 측정 심볼,
+재검사 제거, 단발 1초 조건, `./demo check robot` 확인. UI와 임시 Pilot
+재기동 후 DDS 상호 발견, UI 요청 수신, observer와 hand_eye_preview 각각
+1280×720 디코딩 확인. Jetson 기동은 운영자 터미널의 sudo 인증 필요.
+
+18:35:05 운영자 인증으로 Robot·브리지 기동, 18:35:07 Jetson에서
+`first manual Home only: ID 2 cutoff 4400 mA for 1 s, then 2500 mA`
+확인. 18:35:08 Pilot 선택 수신, UI와 Pilot이 새 Robot을 발견했다.
+토크 ON이나 운동 명령을 대행하지 않았다. 실물 최대값·Home 성공 미확인.
+
+18:35:49.033983 Jetson ID 2가 2,658 mA에서 차단됐다. 적용 한도
+2,500 mA, 표본 100개, 측정 구간 진입 표시 없음. 기동 옵션만으로
+실제 한도 적용을 확정할 수 없었다. 18:35:39 제어권 재선택과 이후
+복수 목표가 있었으며 이전 구현은 safe hold 또는 다른 목표에서 측정
+대기를 취소했다. 원본은 `dist/home11-jc.log`. 결과는 최대 부하 미확인,
+실물 D100 시도 0회다. 18:37:39 Robot 종료, 18:39:10 Go2 브리지
+90초 종료 시간 초과로 systemd가 SIGKILL. 운영자가 Go2 종료를 확인했다.
+18:43 WSL UI, hckang의 두 Pilot과 Sim이 stopped이며 해당 두 Engine에
+실행 중인 demo 컨테이너 없음. 장비를 다시 기동하지 않았다.
+
+측정 프로필과 일반 설정을 구분한 모의 회귀 검사 47건 통과. 제어권
+재획득, 슬라이더 조작과 Home, 1초 경과 후 전류 2,658 / 2,859 /
+−4,035 mA 수용, 4,401 mA 차단과 일반 재시작 시 원복을 확인했다.
+고정 개발 래퍼 `/tmp/elesim-demo.O6ANwVkI`의 build.log, verify.log,
+smoke12.log에서 네 역할 격리 검증과 4프로세스 RMW 통과를 확인했다.
+
+호스트 전체 Robot 시험에서 카메라 자식 프로세스의 import와 로컬
+소켓 권한 오류가 발생했다. 같은 소스를 기존 개발 래퍼에서 다시 실행해
+`checks12.log`에서 Robot 201건, UI 472건 및 실제 RMW 토폴로지 통과를
+확인했다. 전체 required·extended는 이번 수정 후 재수행하지 않았다.
 
 ---
 

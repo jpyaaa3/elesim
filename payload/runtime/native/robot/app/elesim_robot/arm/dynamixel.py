@@ -293,23 +293,6 @@ class NativeArm:
     def open(self) -> None:
         self._call("elesim_arm_open")
 
-    def measure_home_once(self) -> None:
-        option = getattr(self._library, "elesim_arm_measure_home_once", None)
-        if option is None:
-            raise RuntimeError("This controller does not support one Home measurement")
-        option.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
-        option.restype = ctypes.c_int
-        getter = self._library.elesim_arm_home_roll_limit
-        getter.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int32), ctypes.c_void_p, ctypes.c_size_t]
-        getter.restype = ctypes.c_int
-        self._call("elesim_arm_measure_home_once")
-        self.home_measurement = True
-
-    def home_roll_limit(self) -> int:
-        limit = ctypes.c_int32()
-        self._call("elesim_arm_home_roll_limit", ctypes.byref(limit))
-        return limit.value
-
     def close(self) -> None:
         if not self._handle:
             return

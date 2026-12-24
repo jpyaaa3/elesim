@@ -31,7 +31,7 @@ from elesim_robot.config import load_config
 from elesim_robot.go2 import create_go2_client_if_enabled
 from elesim_robot.runtime import RobotRuntime
 from elesim_protocol.demo import MEASURED_ARM, SPORT_CAPABILITY
-from elesim_robot.demo import DemoAdmission, check_profile
+from elesim_robot.demo import DemoAdmission, check_profile, measurement_profile
 from elesim_protocol.tracing import (
     configure_tracing,
     current_trace_context,
@@ -146,7 +146,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--check-hardware", action="store_true", help="inspect without opening devices or DDS")
     parser.add_argument("--demo", action="store_true", help="fixed measured-arm exhibition profile")
     parser.add_argument("--measure-home-once", action="store_true",
-                        help="local first manual Home only, one second of Roll peak measurement")
+                        help="manual Roll current measurement for this Robot process only")
     parser.add_argument("--id", default="")
     parser.add_argument("--device", default="")
     parser.add_argument("--rgbd-topic", default="")
@@ -159,9 +159,10 @@ def _run() -> None:
     config = load_config(args.config)
     demo = DemoAdmission() if getattr(args, "demo", False) else None
     measure_home = getattr(args, "measure_home_once", False)
-    if measure_home and (not demo or config.arm.current_limit_ma != 2500
-                         or config.arm.roll_current_limit_ma is not None):
-        raise ValueError("Home measurement needs the default demo current limits")
+    if measure_home:
+        if not demo:
+            raise ValueError("Home measurement requires demo mode")
+        config = measurement_profile(config)
     if demo:
         if args.id or args.device or args.rgbd_topic or args.camera is not None:
             raise ValueError("Configure Demo hardware in the installation profile")
@@ -268,9 +269,9 @@ def _run() -> None:
 
         runtime.open()
         if measure_home:
-            runtime.hw.measure_home_once()
-            print("[robot] first manual Home only: ID 2 cutoff 4400 mA for 1 s, "
-                  "then 2500 mA. No torque-on requested.", flush=True)
+            print(f"[robot] manual measurement session: ID 2 limit "
+                  f"{config.arm.roll_current_limit_ma} mA, ID 1/3/4 limit "
+                  f"{config.arm.current_limit_ma} mA. No torque-on requested.", flush=True)
         if camera is not None:
             camera.start()
         last_state = 0.0

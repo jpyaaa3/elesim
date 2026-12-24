@@ -14,8 +14,6 @@ inline std::array<std::atomic<uint8_t>, 6> hardware_errors{};
 inline std::array<std::atomic<int>, 6> reboot_count{};
 inline std::array<std::atomic<uint32_t>, 6> goal_at_reboot{};
 inline std::atomic<int> enabled_before_hold{0};
-inline std::atomic<int> roll_pulse{-1};
-inline std::atomic<bool> fail_after_pulse{false};
 class PortHandler {
  public:
   static PortHandler* getPortHandler(const char*) { return new PortHandler; }
@@ -50,15 +48,6 @@ class PacketHandler {
     *error = hardware_errors[id].load() ? 0x80 : 0; registers[id][address] = value; return 0;
   }
   int read2ByteTxRx(PortHandler*, uint8_t id, uint16_t address, uint16_t* value, uint8_t* error) {
-    if (id == 2 && address == 126) {
-      const int pulse = roll_pulse.exchange(-1);
-      if (pulse >= 0) {
-        *value = static_cast<uint16_t>(pulse);
-        *error = 0;
-        return 0;
-      }
-      if (fail_after_pulse.exchange(false)) return -1;
-    }
     *error = hardware_errors[id].load() ? 0x80 : 0; *value = static_cast<uint16_t>(registers[id][address]); return 0;
   }
   int read1ByteTxRx(PortHandler*, uint8_t id, uint16_t address, uint8_t* value, uint8_t* error) {

@@ -10,6 +10,13 @@ from elesim_protocol.demo import MAX_MEASUREMENT_AGE_S, coherent_mount, demo_mot
 from elesim_protocol.messages import ProtocolError
 
 
+def measurement_profile(config):
+    """Apply the Roll override to this process only. Keep the installed profile unchanged."""
+    if config.arm.current_limit_ma != 2500 or config.arm.roll_current_limit_ma is not None:
+        raise ValueError("Home measurement needs the default demo current limits")
+    return replace(config, arm=replace(config.arm, roll_current_limit_ma=4400))
+
+
 def check_profile(config):
     require_arm_profile(config.arm, config.mapping)
     if config.dds.system_id in ("elesim_demo_trial", "elesim_demo_sim") or config.dds.domain_id in (43, 44):
@@ -67,6 +74,9 @@ class DemoAdmission:
             self.blocked = runtime.active_lease
             runtime.stop_motion()
             return False, f"Unconfirmed or stale Demo sample ({age*1000:.1f} ms). Stop and reconnect"
+        if (canonical.get("source") == "curobo"
+                and runtime.hardware_config.roll_current_limit_ma is not None):
+            return False, "manual_current_measurement_only"
         if canonical.get("source") == "demo_sport":
             if runtime.go2 is None:
                 return False, "go2_bridge_unavailable"

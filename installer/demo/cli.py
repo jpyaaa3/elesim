@@ -95,7 +95,7 @@ def parser():
             mode.add_argument("--trial", action="store_true", help="별도 도메인, 모의 Robot 전용")
             mode.add_argument("--sim-only", action="store_true", help="Genesis에서만 팔과 원통 조작")
             mode.add_argument("--measure-home-once", action="store_true",
-                              help="Robot 단독 기동, 첫 수동 Home에서만 2번 단발 전류 측정 (1초, 4400 mA)")
+                              help="이번 Robot 실행 동안 수동 전류 측정 (2번 4400 mA, 나머지 2500 mA)")
     sub.add_parser("select").add_argument("release")
     freeze = sub.add_parser("freeze", help="중지된 설치본과 설정을 Git 바깥에 보존")
     freeze.add_argument("--out", required=True, type=Path)

@@ -32,10 +32,6 @@ extern "C" void probe_profiles(int32_t* profiles, double* rates) {
   elesim_arm::constrain_arm_profiles(profiles, rates);
 }
 extern "C" int fake_bad_enable() { return dynamixel::enabled_before_hold; }
-extern "C" void fake_roll_pulse(int value, int fail) {
-  dynamixel::roll_pulse = value;
-  dynamixel::fail_after_pulse = fail;
-}
 extern "C" void fake_set_load_raw(int id, unsigned value) {
   dynamixel::registers[id][126] = value;
 }
@@ -53,8 +49,6 @@ extern "C" int fake_reboot_count(int id) { return dynamixel::reboot_count[id]; }
 extern "C" int fake_arm_writes() { return dynamixel::arm_writes.load(); }
 extern "C" void fake_time_profile() { dynamixel::registers[3][10] = 4; }
 extern "C" void fake_reset() {
-  dynamixel::roll_pulse = -1;
-  dynamixel::fail_after_pulse = false;
   dynamixel::arm_writes = 0;
   dynamixel::enabled_before_hold = 0;
   for (int id=1; id<=5; ++id) {
@@ -221,79 +215,61 @@ def await_fault(arm, lib):
     pytest.fail("expected a latched motor fault")
 
 
-@pytest.mark.parametrize("mode", [
-    "default", "first", "consecutive", "transient", "negative", "cap", "other", "read-failure",
-    "second-home", "other-target", "automated", "stop", "torque-cycle", "expired"
-])
-def test_operator_home_probe_is_local_transient_and_single_use(controller_library, capfd, mode):
-    arm, lib = make_arm(controller_library, safety=replace(SafetyConfig(), monitor_period_s=.01))
+def test_roll_profile_survives_hold_sliders_home_and_time(controller_library, capfd):
+    from elesim_robot.demo import measurement_profile
+    from elesim_robot.runtime import RobotRuntime
+
+    normal = load_config(ROOT / "payload/config/robot/default.yaml")
+    config = measurement_profile(normal)
+    assert normal.arm.roll_current_limit_ma is None and normal.arm.current_limit_ma == 2500
+    assert config.arm.roll_current_limit_ma == 4400
+    with pytest.raises(ValueError):
+        measurement_profile(config)
+    robot = RobotRuntime(mapping=config.mapping, hardware_config=config.arm, safety_config=config.safety)
+    arm, lib = make_arm(controller_library, hardware=config.arm, safety=config.safety)
+    robot.hw = arm
+    expected = {"1": 2500, "2": 4400, "3": 2500, "4": 2500}
+
+    def sample(raw, ma):
+        lib.fake_set_load_raw(2, raw & 0xffff)
+        deadline = time.monotonic() + 2.
+        while time.monotonic() < deadline:
+            robot.tick()
+            state = robot.state()
+            assert state["motor_current_limits_ma"] == expected
+            assert not state["safety_fault"] and state["torque_enabled"]
+            if state.get("motor_currents_ma", {}).get("2") == ma:
+                return
+            time.sleep(.005)
+        pytest.fail(f"missing {ma} mA")
+
     try:
-        if mode != "default":
-            arm.measure_home_once()
-            with pytest.raises(RuntimeError):
-                arm.measure_home_once()
+        robot.grant_lease("pilot-main", "first")
         arm.torque_on_all()
-        with pytest.raises(RuntimeError):
-            arm.measure_home_once()
-        if mode == "other-target":
-            arm.manual_q((-.10, *home_q()[1:]))
-        if mode == "automated":
-            arm.command_q(home_q())
-        elif mode != "first":
-            arm.manual_q(home_q())
-        if mode == "second-home":
-            arm.manual_q(home_q())
-        if mode == "stop":
-            arm.safe_hold_arm()
-        if mode == "torque-cycle":
-            arm.torque_off_all()
-            arm.torque_on_all()
-            arm.manual_q(home_q())
-        if mode == "expired":
-            time.sleep(1.05)
-        if mode in ("transient", "negative", "consecutive"):
-            assert arm.home_roll_limit() == 4400
-            for raw in [1063, 1500, 1063]:
-                sign = -1 if mode == "negative" else 1
-                lib.fake_set_load_raw(2, (sign*raw) & 0xffff)
-                time.sleep(.07)
-                snap = arm.snapshot()
-                assert snap.torque_enabled and not snap.fault
-                assert snap.currents_ma[2] == sign*round(raw*2.69)
-            if mode == "consecutive":
-                time.sleep(.85)
-            else:
-                lib.fake_set_load_raw(2, 0)
-                arm.safe_hold_arm()
-                assert arm.home_roll_limit() == 2500
-                lib.fake_roll_pulse(1063, 0)
-        elif mode == "read-failure":
-            lib.fake_roll_pulse(1063, 1)
-            time.sleep(.10)
-            assert arm.home_roll_limit() == 2500
-            lib.fake_roll_pulse(1063, 0)
-        elif mode == "other":
-            lib.fake_set_load_raw(4, 1063)
-        elif mode == "cap":
-            lib.fake_roll_pulse(1636, 0)
-        else:
-            lib.fake_roll_pulse(1063, 0)
-        reason = await_fault(arm, lib)
-        trace = capfd.readouterr().err
-        if mode in ("transient", "negative", "consecutive"):
-            assert "ID 2 measured 2859 mA (limit 2500 mA)" in reason
-            assert "since_home_roll_max_abs_ma=4035" in trace
-            assert arm.home_roll_limit() == 2500
-        elif mode == "read-failure":
-            assert "ID 2 measured 2859" in reason
-        else:
-            assert "roll_recheck_ma=" not in trace
-            if mode == "other":
-                assert "ID 4 measured 2859 mA" in reason
-            elif mode == "cap":
-                assert "ID 2 measured 4401 mA (limit 4400 mA)" in reason
-            else:
-                assert "ID 2 measured 2859 mA" in reason
+        robot.tick()
+        robot.grant_lease("pilot-main", "second")
+        for angle in (-.1, -.25, -.4):
+            arm.manual_q((-.12, angle, *home_q()[2:]))
+        arm.manual_q(home_q())
+        sample(988, 2658)
+        time.sleep(1.1)
+        sample(1063, 2859)
+        sample(-1500, -4035)
+        arm.safe_hold_arm()
+        arm.manual_q(home_q())
+        sample(988, 2658)
+        lib.fake_set_load_raw(2, 1636)
+        assert "ID 2 measured 4401 mA (limit 4400 mA)" in await_fault(arm, lib)
+        assert "2:4401" in capfd.readouterr().err
+    finally:
+        arm.close()
+
+    # A new ordinary invocation uses the untouched default.
+    arm, lib = make_arm(controller_library, hardware=normal.arm)
+    try:
+        arm.torque_on_all()
+        lib.fake_set_load_raw(2, 988)
+        assert "ID 2 measured 2658 mA (limit 2500 mA)" in await_fault(arm, lib)
     finally:
         arm.close()
 

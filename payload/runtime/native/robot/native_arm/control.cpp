@@ -33,7 +33,6 @@ constexpr uint16_t kPresentCurrent = 126;
 constexpr uint16_t kPresentLoad = 126;
 constexpr uint16_t kPresentPosition = 132;
 constexpr int kTickMax = 4095;
-constexpr int32_t kHomeRollPeakMa = 4400;
 constexpr double kCurrentUnitMa = 2.69;
 constexpr auto kControlPeriod = std::chrono::milliseconds(5);
 
@@ -151,21 +150,6 @@ class ArmController {
     roll_current_limit_ma_ = limit;
   }
 
-  int home_roll_limit() {
-    std::lock_guard<std::mutex> guard(mutex_);
-    return probe_active_locked() ? kHomeRollPeakMa : config_.current_limit_ma;
-  }
-
-  void measure_home_once() {
-    std::lock_guard<std::mutex> guard(mutex_);
-    require_open();
-    require_healthy();
-    if (torque_enabled_ || ever_enabled_ || probe_requested_ || roll_current_limit_ma_ ||
-        config_.current_limit_ma != 2500 || config_.monitor_period_s > .05)
-      throw std::runtime_error("Home measurement requires a fresh standard demo controller");
-    probe_requested_ = true;
-  }
-
   void open() {
     std::lock_guard<std::mutex> guard(mutex_);
     if (opened_) return;
@@ -202,14 +186,6 @@ class ArmController {
     std::lock_guard<std::mutex> guard(mutex_);
     require_open();
     require_healthy();
-    // Only the first manual target of the first torque session can qualify.
-    // The wire carries the joint goal, not the name of the button.
-    const bool probe = probe_pending_ && manual && torque_enabled_ &&
-                       std::abs(theoretical[0] + .12) < 1e-7 &&
-                       std::abs(theoretical[1]) < 1e-7 &&
-                       std::abs(theoretical[2] + .593411945678072) < 1e-7 &&
-                       std::abs(theoretical[3] - .593411945678072) < 1e-7;
-    cancel_probe();
     const auto corrected =
         elesim_arm::correct_q(theoretical, current_imu_locked(), model_);
     const auto degrees = map_q(config_, corrected);
@@ -221,10 +197,6 @@ class ArmController {
       theoretical_q_.reset();
       commanded_degrees_.reset();
       write_arm_degrees(degrees);
-      if (probe) {
-        probe_until_ = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-        current_trace_.home();
-      }
       return;
     }
     if (torque_enabled_ && !commanded_degrees_) {
@@ -298,7 +270,6 @@ class ArmController {
     std::lock_guard<std::mutex> guard(mutex_);
     require_open();
     require_healthy();
-    cancel_probe();
     if (ids_.size() != 5) throw std::runtime_error("claw_not_installed");
     const auto tick = tick_for_degrees(degrees, 1, 230.0, 340.0);
     int32_t measured_tick = snapshot_.valid ? snapshot_.ticks[4] : -1;
@@ -352,8 +323,6 @@ class ArmController {
       last_control_at_ = std::chrono::steady_clock::now();
       for (uint8_t id : ids_) write1(id, kTorqueEnable, 1);
       torque_enabled_ = true;
-      probe_pending_ = probe_requested_ && !ever_enabled_;
-      ever_enabled_ = true;
     } catch (...) {
       try {
         torque_off_locked();
@@ -372,7 +341,6 @@ class ArmController {
   void safe_hold() {
     std::lock_guard<std::mutex> guard(mutex_);
     require_open();
-    cancel_probe();
     theoretical_q_.reset();
     last_corrected_q_.reset();
     if (!torque_enabled_) return;
@@ -618,17 +586,7 @@ class ArmController {
     manual_profile_verified_ = true;
   }
 
-  bool probe_active_locked() const noexcept {
-    return torque_enabled_ && probe_until_ && std::chrono::steady_clock::now() < *probe_until_;
-  }
-
-  void cancel_probe() noexcept {
-    probe_pending_ = false;
-    probe_until_.reset();
-  }
-
   void torque_off_locked() {
-    cancel_probe();
     manual_profile_verified_ = false;
     theoretical_q_.reset();
     last_corrected_q_.reset();
@@ -677,21 +635,18 @@ class ArmController {
     }
   }
 
-  int32_t read_current(uint8_t id) {
-    uint16_t raw = 0;
-    uint8_t error = 0;
-    const int result = packet_->read2ByteTxRx(
-        port_.get(), id, kPresentCurrent, &raw, &error);
-    check_result(result, error, id);
-    return static_cast<int32_t>(std::lround(static_cast<int16_t>(raw) * kCurrentUnitMa));
-  }
-
   void sample_locked() {
     std::array<int32_t, 5> ticks{};
     read_positions(ticks);
     std::array<int32_t, 5> currents{};
     for (size_t index = 0; index < 4; ++index) {
-      currents[index] = read_current(kIds[index]);
+      uint16_t raw = 0;
+      uint8_t error = 0;
+      const int result = packet_->read2ByteTxRx(
+          port_.get(), kIds[index], kPresentCurrent, &raw, &error);
+      check_result(result, error, kIds[index]);
+      currents[index] = static_cast<int32_t>(
+          std::lround(static_cast<int16_t>(raw) * kCurrentUnitMa));
     }
     int32_t claw_load_permille = -1;
     if (ids_.size() == 5) {
@@ -714,10 +669,9 @@ class ArmController {
     for (size_t index = 0; index < 4; ++index) {
       // Gripper address 126 is an estimated load value, not a current sample.
       // Only the four arm-axis current readings participate in this limit.
-      const bool measuring = index == 1 && probe_active_locked();
-      const int32_t limit = measuring ? kHomeRollPeakMa :
-          (index == 1 && roll_current_limit_ma_ > 0 ? roll_current_limit_ma_ : config_.current_limit_ma);
-      if (std::abs(currents[index]) > limit || (measuring && std::abs(currents[index]) == limit)) {
+      const int32_t limit = kIds[index] == 2 && roll_current_limit_ma_ > 0
+                                ? roll_current_limit_ma_ : config_.current_limit_ma;
+      if (std::abs(currents[index]) > limit) {
         trip_fault_locked("motor current limit exceeded: ID " +
                           std::to_string(kIds[index]) + " measured " +
                           std::to_string(currents[index]) + " mA (limit " +
@@ -790,7 +744,6 @@ class ArmController {
         try {
           sample_locked();
         } catch (const std::exception& error) {
-          cancel_probe();
           ++read_failures_;
           if (read_failures_ >= config_.read_failure_limit) {
             trip_fault_locked("hardware telemetry unavailable after " +
@@ -831,10 +784,6 @@ class ArmController {
   std::atomic<bool> stop_monitor_{false};
   bool opened_ = false;
   bool torque_enabled_ = false;
-  bool ever_enabled_ = false;
-  bool probe_requested_ = false;
-  bool probe_pending_ = false;
-  std::optional<std::chrono::steady_clock::time_point> probe_until_;
   std::string fault_;
   int read_failures_ = 0;
   elesim_arm::CurrentTrace current_trace_;
@@ -903,15 +852,6 @@ int elesim_arm_set_roll_current_limit_ma(void* handle, int32_t limit, char* erro
 }
 int elesim_arm_open(void* handle, char* error, size_t size) {
   return guarded([&] { arm(handle).open(); }, error, size);
-}
-int elesim_arm_home_roll_limit(void* handle, int32_t* output, char* error, size_t size) {
-  return guarded([&] {
-    if (!output) throw std::invalid_argument("missing limit destination");
-    *output = arm(handle).home_roll_limit();
-  }, error, size);
-}
-int elesim_arm_measure_home_once(void* handle, char* error, size_t size) {
-  return guarded([&] { arm(handle).measure_home_once(); }, error, size);
 }
 int elesim_arm_manual_q(void* handle, const double* q, char* error, size_t size) {
   return guarded([&] { arm(handle).command_q(q, true); }, error, size);

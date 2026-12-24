@@ -66,9 +66,6 @@ int elesim_arm_set_claw_enabled(void* handle, int32_t enabled,
                                 char* error, size_t error_size);
 int elesim_arm_set_roll_current_limit_ma(void* handle, int32_t limit,
                                          char* error, size_t error_size);
-// Optional local diagnostic, no change to the ABI-6 config or snapshot.
-int elesim_arm_home_roll_limit(void* handle, int32_t* output, char* error, size_t error_size);
-int elesim_arm_measure_home_once(void* handle, char* error, size_t error_size);
 int elesim_arm_manual_q(void* handle, const double* q,
                         char* error, size_t error_size);
 int elesim_arm_command_q(void* handle, const double* q,

@@ -599,8 +599,6 @@ class RobotRuntime:
             self._monitor_hardware(now, force=True)
         default_limit = int(getattr(self.hardware_config, "current_limit_ma", 2500))
         roll_limit = getattr(self.hardware_config, "roll_current_limit_ma", None)
-        if getattr(self.hw, "home_measurement", False) is True:
-            roll_limit = self.hw.home_roll_limit()
         result: dict[str, object] = {
             "motor_current_limits_ma": {
                 str(i): int(roll_limit) if i == 2 and roll_limit is not None else default_limit

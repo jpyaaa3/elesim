@@ -41,8 +41,11 @@ def require_currents(raw, *, manual=False):
     limits = raw.get("motor_current_limits_ma") or {}
     for axis in ("1", "2", "3", "4"):
         current, limit = currents.get(axis), limits.get(axis)
+        if not manual and axis == "2" and limit == 4400:
+            raise RuntimeError("Motor 2 current measurement mode is manual only")
+        maximum = 4400 if manual and axis == "2" and limit == 4400 else 2500
         if (type(current) not in (int, float) or type(limit) not in (int, float)
-                or not np.isfinite([current, limit]).all() or abs(current) >= min(limit, 4400 if manual and axis == "2" and limit == 4400 else 2500)):
+                or not np.isfinite([current, limit]).all() or abs(current) >= min(limit, maximum)):
             raise RuntimeError(f"Motor {axis} current absent, invalid or at limit")
 
 

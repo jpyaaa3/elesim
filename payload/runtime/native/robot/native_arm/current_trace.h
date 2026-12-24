@@ -27,10 +27,7 @@ class CurrentTrace {
       }
     }
     ++count_;
-    if (home_) home_peak_ = std::max(home_peak_, std::abs(ma[1]));
   }
-
-  void home() noexcept { home_ = true; }
 
   // Emit once, after the torque-off writes. A logging failure must not mask
   // the hardware outcome or leak the previous cycle's peaks into a new one.
@@ -41,7 +38,6 @@ class CurrentTrace {
       message << "[robot-arm] current trace samples=" << count_ << " max_abs_ma=";
       for (size_t axis = 0; axis < peak_.size(); ++axis)
         message << (axis ? "," : "") << axis + 1 << ":" << peak_[axis];
-      if (home_) message << " since_home_roll_max_abs_ma=" << home_peak_;
       message << " roll_peak_ms=" << roll_peak_ms_
               << " recent(ms,ma1,ma2,ma3,ma4,roll_tick)=";
       const size_t first = count_ - std::min(count_, recent_.size());
@@ -59,8 +55,6 @@ class CurrentTrace {
     count_ = 0;
     peak_.fill(0);
     roll_peak_ms_ = 0;
-    home_ = false;
-    home_peak_ = 0;
   }
 
  private:
@@ -73,8 +67,6 @@ class CurrentTrace {
   std::array<int32_t, 4> peak_{};
   size_t count_ = 0;
   int64_t roll_peak_ms_ = 0;
-  bool home_ = false;
-  int32_t home_peak_ = 0;
   double start_ = 0.;
 };
 

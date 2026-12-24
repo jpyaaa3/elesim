@@ -236,7 +236,12 @@ class DemoPanel(ControlPanel):
         _control_label(self, "Preset")
         self.button("Home", "home", self.moving)
         imgui.same_line()
-        imgui.text_disabled("Release a slider to send.")
+        command = self.path.get("arm_command", {})
+        limit = command.get("limits", {}).get("2") if self.live and command.get("fresh") else None
+        if not self.sim_only and limit is not None:
+            imgui.text_colored(f"Roll limit  {limit} mA", *(AMBER if limit > 2500 else GREEN))
+        else:
+            imgui.text_disabled("Release a slider to send.")
 
     def sliders(self):
         values = self.data.get("current_control_u")
