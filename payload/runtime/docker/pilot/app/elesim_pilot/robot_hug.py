@@ -58,7 +58,7 @@ def require_measurements(host, raw):
 
 MAX_SHIFT_M = .020
 MAX_ANGLE_RAD = np.deg2rad(1.)
-ROBOT_D100_SHA256 = "0d0be48dc21f6697e74214febb83ff85b7e15bfc53a9986ea7926e68af5c6b2d"
+ROBOT_D100_SHA256 = "d8e143077971ea8d74cda3ae16a83e25a69e40d4ed7cab887199197e45c13b80"
 
 
 def bind_robot_d100(model):
