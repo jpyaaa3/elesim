@@ -27,7 +27,7 @@
   ],
   "sources": {
     "arm.urdf": "ed3e892ee74a0186539380543d6a25a36b5d7c842a2de1c954f26da11e651862",
-    "robot_config.yaml": "63714350567807a6e7fb54597f324ef1df392df46c4cedb29932cc2a05f85a5d",
+    "robot_config.yaml": "ee065db0867f4de9c0832b41b3c2ba06a3dd96ed6a85389f5ffeb6c51cf87190",
     "arm_model.json": "fd15586a6a7a65e82fc969ccec578aad9684c7d9b29d481df2d8df59cbd7589f",
     "assets/plate/plate_mesh.obj": "9fea24abf554a3f5f06c2d877120d9bca5c1d0e10ca874a458d027362c6206b1",
     "assets/housing/housing_mesh.obj": "eccb75c5979f167e0d1f16ddd80d31a515bb89d05f0ed8da1c054781c4d9f559",
@@ -58,10 +58,10 @@
     "gripper_claw_right": 0.015
   },
   "max_velocity": [
-    0.2,
-    3.5,
-    1.0,
-    1.0
+    0.14976600000000004,
+    2.6139098075418277,
+    0.5851321037066111,
+    1.0455639230167313
   ],
   "robot_max_velocity": [
     0.2,
@@ -4031,7 +4031,7 @@
     }
   },
   "artifacts": {
-    "arm.urdf": "fdbd3d99b056878c568fd7592b1dccdd11c34a0f3fc6768b56bdf4ba56a34648",
+    "arm.urdf": "7b40feba09818c9fb591e619151f60f1d46fbaa52234882355c5cb9df51680d2",
     "robot.yml": "8ed256b5397f4feb0f7bc698895786cd0d30fe3a70ea12c903c47dbfec5c2f05"
   }
 }

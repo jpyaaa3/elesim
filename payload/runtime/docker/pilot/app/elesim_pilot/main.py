@@ -220,11 +220,13 @@ class _ControlFacade:
             self._send_robot_manual(route, preset=goal)
             service.state.clear_ik_status()
 
-    def _configure_manual_checker(self, library):
+    def _configure_manual_checker(self, library, hardware=None):
         self._predicted_manual = None
         try:
-            self._predicted_manual = PredictedManualCollision(
-                self._manual_collision, ServoProfile(self._service.control_mapping()), library)
+            mapping = self._service.control_mapping()
+            profile = (ServoProfile(mapping) if hardware is None else
+                       ServoProfile(mapping, hardware.arm_velocity, hardware.arm_acceleration))
+            self._predicted_manual = PredictedManualCollision(self._manual_collision, profile, library)
         except (AttributeError, OSError, KeyError, TypeError, ValueError) as exc:
             # A missing Robot model or native ABI must not disable Sim.
             self._manual_failure = f'Robot manual collision checker unavailable ({str(exc)[:160]})'
@@ -847,7 +849,7 @@ def _run() -> None:
         model_dir=directory / bundle.ik_config.curobo_model,
         world_path=(directory / bundle.ik_config.curobo_world) if bundle.ik_config.curobo_world else None)
     facade._manual_collision = ManualArmCollision(trajectory.model_dir)
-    facade._configure_manual_checker(MANUAL_LIBRARY)
+    facade._configure_manual_checker(MANUAL_LIBRARY, bundle.hardware_config)
     facade._arm_trajectory = trajectory
     mock_hug = MockHugCoordinator(
         link,

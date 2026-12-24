@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Tuple
 import elesim_protocol.messages as proto
+from elesim_protocol.arm_speed import PhysicalArmProfile
 from elesim_pilot.gaze.stabilizer import GazeStabilizerConfig
 from elesim_pilot.robot.arm.joint_defs import JointLimit
 
@@ -80,7 +81,7 @@ class SimConfig:
 
 
 @dataclass(frozen=True)
-class HardwareConfig:
+class HardwareConfig(PhysicalArmProfile):
     # Display/canonical coordinates: increasing Roll slider increases
     # canonical roll.  Raw motor polarity remains in motor_direction below.
     command_direction: Tuple[int, int, int, int] = (1, 1, 1, -1)
@@ -116,16 +117,6 @@ class HardwareConfig:
     lji_velocity_hold_s: float = 0.20
     lji_velocity_hold_max_s: float = 1.20
     lji_velocity_deadman_s: float = 3.00
-    profile_vel_linear: int = 240
-    profile_acc_linear: int = 10
-    profile_vel_roll: int = 240
-    profile_acc_roll: int = 10
-    profile_vel_seg1: int = 60
-    profile_acc_seg1: int = 6
-    profile_vel_seg2: int = 60
-    profile_acc_seg2: int = 6
-    profile_vel_claw: int = 80
-    profile_acc_claw: int = 5
 
 
 @dataclass(frozen=True)

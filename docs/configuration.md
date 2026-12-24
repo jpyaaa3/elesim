@@ -227,9 +227,13 @@ canonical q 목표 변화율 상한이다. 기본값은 각각 0.20 m/s, 3.5 rad
 속도로 제한한다. 1단위 미만에서는 레지스터에 1을 쓰고 더 낮은 소프트웨어
 제한을 유지한다.
 
-cuRobo 모델을 생성할 때 두 Bend의 계획 상한은 기존 자동조작의 1.0 rad/s와
-Robot 설정 중 작은 값으로 정한다. 모델의 `robot_max_velocity`는 Robot 설정,
-`max_velocity`는 계획 상한이다. 소스 설정이 바뀌면 모델을 다시 검증한다.
+cuRobo 모델의 `robot_max_velocity`는 위 소프트웨어 상한이고 `max_velocity`는
+모터별 속도와 레지스터 내림까지 반영한 계획 상한이다. 각 Bend의 종속 관절도
+해당 축의 상한을 따른다. Pilot의 pc·jetson 모드와 Robot은 `PhysicalArmProfile`의
+기본 속도·가속도를 공유한다. Pilot 수동 예측에는 선택한 모드의 hardware 설정을 쓴다.
+Robot 기본 YAML을 변경할 때는 계획 모델을 재생성하고 두 모드와 비교한다.
+현장별 Robot 재정의는 업데이트 후에도 보존되며 Pilot에 자동 전파되지 않는다.
+발행한 모델과 Pilot 코드는 기존 인스턴스의 릴리스를 교체한 뒤 다음 기동부터 적용된다.
 
 속도 기반 프로파일(1단위 = 0.229 rpm)을 전제로
 [XM540-W150](https://emanual.robotis.com/docs/en/dxl/x/xm540-w150/)과

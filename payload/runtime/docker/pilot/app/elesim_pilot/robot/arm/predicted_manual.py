@@ -7,6 +7,8 @@ import time
 
 import numpy as np
 
+from elesim_protocol.arm_speed import MOTOR_DEG_S_PER_UNIT, PhysicalArmProfile
+
 from .go2_world import BODY_NAMES, collision_frame
 from .mounted_manual import mounted_model
 from .manual_collision import ArmClearanceViolation
@@ -24,7 +26,8 @@ class ManualBudgetExceeded(ValueError):
 class ServoProfile:
     """Nominal velocity-based XM540 profiles, in m, rad and seconds."""
 
-    def __init__(self, mapping, velocity=(218, 218, 122, 218), acceleration=(10, 10, 6, 6)):
+    def __init__(self, mapping, velocity=PhysicalArmProfile().arm_velocity,
+                 acceleration=PhysicalArmProfile().arm_acceleration):
         # Use the same motor-to-joint calibration as command generation.
         joint_per_degree = np.array([
             (mapping.linear_q_max_m-mapping.linear_q_min_m)/(mapping.linear_u_max-mapping.linear_u_min),
@@ -34,7 +37,7 @@ class ServoProfile:
         ])
         # Profile Velocity is 0.229 rev/min per unit, Profile Acceleration
         # is 214.577 rev/min² per unit. Convert to motor deg/s and deg/s².
-        self.speed = joint_per_degree * (0.229 * 6.) * np.asarray(velocity)
+        self.speed = joint_per_degree * MOTOR_DEG_S_PER_UNIT * np.asarray(velocity)
         self.accel = joint_per_degree * (214.577 / 10.) * np.asarray(acceleration)
         for values in (self.speed, self.accel):
             if values.shape != (4,) or not np.isfinite(values).all() or np.any(values <= 0):

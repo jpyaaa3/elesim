@@ -1,6 +1,7 @@
 """Export the shipped Genesis geometry as a four-axis cuRobo v0.7.8 model."""
 from __future__ import annotations
 
+from dataclasses import fields
 import hashlib
 import math
 import json
@@ -11,15 +12,20 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 import yaml
 
+from elesim_protocol import SimMappingConfig
+from elesim_protocol.arm_speed import PhysicalArmLimits, physical_joint_rates
+
 
 def _velocity_limits(robot_config: Path):
-    """Keep the shipped automatic bend rate when manual servo limits increase."""
-    arm = yaml.safe_load(robot_config.read_text())["arm"]
+    """Plan at the native controller's effective four-axis speed ceilings."""
+    config = yaml.safe_load(robot_config.read_text())
+    arm = config["arm"]
     caps = [arm["max_linear_m_s"], arm["max_roll_rad_s"], arm["max_bend_rad_s"]]
     if any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in caps):
         raise ValueError("Robot arm velocity limits must be finite and positive")
-    bend = min(caps[2], 1.0)
-    return [*caps, caps[2]], [*caps[:2], bend, bend]
+    limits = PhysicalArmLimits(**{f.name: arm[f.name] for f in fields(PhysicalArmLimits)
+                                  if f.name in arm})
+    return [*caps, caps[2]], physical_joint_rates(limits, SimMappingConfig(**config["mapping"]))
 
 
 def _min_projection(points, lower, upper):
@@ -100,7 +106,7 @@ def build_curobo_model(*, assembly: Path, arm_model: Path, output: Path,
             ET.SubElement(joints[name], "mimic", joint=master, multiplier="1", offset="0")
             joints[name].find("limit").set("lower", str(float(-bend_limit)))
             joints[name].find("limit").set("upper", str(float(bend_limit)))
-            joints[name].find("limit").set("velocity", str(float(velocities[2])))
+            joints[name].find("limit").set("velocity", str(float(velocities[2 + i // n_seg])))
     # Match Pilot FK: all non-commanded joints (including claws) remain at zero.
     for name, joint in joints.items():
         if name not in active and name not in bend:

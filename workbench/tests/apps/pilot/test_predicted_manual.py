@@ -1,9 +1,13 @@
 """Robot operator clearance kernel, without a ROS, GPU or physical arm dependency."""
+import json
 from pathlib import Path
 import time
 
 import numpy as np
 import pytest
+import yaml
+
+from elesim_pilot.config import load_app_config
 from scipy.spatial.transform import Rotation
 
 from elesim_protocol import SimMappingConfig
@@ -23,6 +27,21 @@ EXTEND = np.array([-.01, 0., 0., 0.])
 def guards(manual_library):
     old = ManualArmCollision(MODEL)
     return old, PredictedManualCollision(old, ServoProfile(SimMappingConfig()), manual_library)
+
+
+@pytest.mark.parametrize("mode", ["pc", "jetson"])
+def test_shipped_manual_prediction_matches_robot_and_planner(mode):
+    config = MODEL.parents[3] / "config"
+    bundle = load_app_config(config / "pilot/config.yaml", mode=mode)
+    hw = bundle.hardware_config
+    robot = yaml.safe_load((config / "robot/default.yaml").read_text())["arm"]
+    for axis in ("linear", "roll", "seg1", "seg2", "claw"):
+        for key in ("profile_vel_", "profile_acc_"):
+            field = key + axis
+            assert getattr(hw, field) == robot.get(field, 5 if field == "profile_acc_claw" else None)
+    profile = ServoProfile(bundle.mapping_config, hw.arm_velocity, hw.arm_acceleration)
+    model = json.loads((MODEL / "metadata.json").read_text())
+    assert profile.speed == pytest.approx(model["max_velocity"])
 
 
 def test_profile_acceleration_cruise_and_independent_stops():

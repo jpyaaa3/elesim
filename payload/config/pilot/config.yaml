@@ -77,10 +77,6 @@ profiles:
           lji_velocity_max_s1_deg_s: 75.0
           lji_velocity_max_s2_deg_s: 75.0
           lji_velocity_mode_enable: true
-          profile_acc_seg1: 20
-          profile_acc_seg2: 20
-          profile_vel_seg1: 150
-          profile_vel_seg2: 150
       go2:
         spawn:
           mount_offset_m: [0.315, 0.0, 0.087]
@@ -236,16 +232,6 @@ robot:
       - 1
       - 1
       - -1
-      profile_acc_claw: 5
-      profile_acc_linear: 10
-      profile_acc_roll: 10
-      profile_acc_seg1: 6
-      profile_acc_seg2: 6
-      profile_vel_claw: 80
-      profile_vel_linear: 240
-      profile_vel_roll: 240
-      profile_vel_seg1: 60
-      profile_vel_seg2: 60
       u_offset_linear: 0.0
       u_offset_roll: 0.0
       u_offset_s1: 0.0

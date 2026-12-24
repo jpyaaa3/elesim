@@ -51,7 +51,8 @@ def test_automatic_bend_rate_respects_lower_robot_cap(range_update, limit):
     path.write_text(yaml.safe_dump(raw))
     robot, planning = _velocity_limits(path)
     assert robot[2:] == [limit]*2
-    assert planning[2:] == [min(limit, 1.)]*2
+    unit = np.deg2rad(.229 * 6 / 5)
+    assert planning[2:] == pytest.approx([min(n, int(limit / unit)) * unit for n in (122, 218)])
     if limit != 1.046:
         with pytest.raises(ValueError, match="planning velocities changed"):
             narrow_curobo_model(**range_update)

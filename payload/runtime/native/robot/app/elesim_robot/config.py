@@ -10,7 +10,7 @@ from typing import Any, Mapping
 import yaml
 
 from elesim_protocol import DdsRuntimeSettings, SimMappingConfig, LINEAR_U_MAX_DEG
-from elesim_protocol.arm_speed import ArmSpeedProfile
+from elesim_protocol.arm_speed import PhysicalArmLimits
 from elesim_robot.go2.config import Go2HardwareConfig
 
 
@@ -18,7 +18,7 @@ SCHEMA_VERSION = 5
 
 
 @dataclass(frozen=True)
-class HardwareConfig:
+class HardwareConfig(PhysicalArmLimits):
     command_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
     motor_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
     baudrate: int = 1_000_000
@@ -29,19 +29,6 @@ class HardwareConfig:
     claw_contact_load_permille: int = 250
     claw_contact_stall_s: float = 0.05
     claw_stall_position_ticks: int = 3
-    profile_vel_linear: int = ArmSpeedProfile.profile_vel_linear
-    profile_acc_linear: int = 10
-    profile_vel_roll: int = ArmSpeedProfile.profile_vel_roll
-    profile_acc_roll: int = 10
-    profile_vel_seg1: int = 122
-    profile_acc_seg1: int = 6
-    profile_vel_seg2: int = 218
-    profile_acc_seg2: int = 6
-    profile_vel_claw: int = 20
-    profile_acc_claw: int = 5
-    max_linear_m_s: float = ArmSpeedProfile.max_linear_m_s
-    max_roll_rad_s: float = ArmSpeedProfile.max_roll_rad_s
-    max_bend_rad_s: float = 1.046
     claw_open_deg: float = 340.0
     claw_closed_deg: float = 230.0
     claw_enabled: bool = True
