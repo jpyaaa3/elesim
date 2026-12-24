@@ -4,11 +4,12 @@ import shutil
 import subprocess
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from elesim_protocol import SimMappingConfig
+from elesim_protocol import SimMappingConfig, linear_effective_q_bounds
 from elesim_robot.arm.dynamixel import NativeArm, _native_config
 from elesim_robot.config import HardwareConfig, SafetyConfig, load_config
 
@@ -98,6 +99,22 @@ def test_robot_profile_caps_match_local_slew(controller_library):
     lib.probe_profiles(config.profile_velocity, config.max_motor_velocity_deg_s)
     assert list(config.profile_velocity) == [1, 72, 122, 218, 20]
     assert list(config.max_motor_velocity_deg_s) == pytest.approx([0.5, 98.928, 167.628, 299.532])
+
+
+def test_two_degrees_per_mm_keeps_field_travel_limit_and_profile(controller_library):
+    robot = load_config(ROOT / "payload/config/robot/default.yaml")
+    hardware = replace(robot.arm, linear_u_max_deg=259., linear_u_limit_deg=199.)
+    mapping = replace(robot.mapping, linear_u_max=259., linear_u_limit=199.,
+                      linear_q_min_m=-.1295)
+    config = _native_config(hardware, mapping, robot.safety)
+    lib = ctypes.CDLL(str(controller_library))
+    lib.probe_profiles.argtypes = [ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_double)]
+    lib.probe_profiles.restype = None
+    lib.probe_profiles(config.profile_velocity, config.max_motor_velocity_deg_s)
+    assert linear_effective_q_bounds(mapping) == pytest.approx((-.0995, 0.))
+    assert config.linear_motor_limit_deg == 199.
+    assert list(config.profile_velocity)[:4] == [218, 218, 122, 218]
+    assert list(config.profile_acceleration)[:4] == [10, 10, 6, 6]
 
 
 def test_torque_on_preloads_measured_hold_before_enabling_any_motor(controller_library):

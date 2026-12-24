@@ -34,6 +34,8 @@ def test_native_refresh_keeps_field_limits_and_only_fills_missing_speeds(local_s
     arm = fresh["arm"]
     velocities = ("profile_vel_linear", "profile_vel_roll", "profile_vel_seg1", "profile_vel_seg2")
     assert [arm[key] for key in velocities] == [218, 218, 122, 218]
+    accelerations = ("profile_acc_linear", "profile_acc_roll", "profile_acc_seg1", "profile_acc_seg2")
+    assert [arm[key] for key in accelerations] == [10, 10, 6, 6]
     assert arm["current_limit_ma"] == 2500 and arm.get("roll_current_limit_ma") is None
     assert fresh["mapping"]["linear_q_min_m"] == -0.13
 
