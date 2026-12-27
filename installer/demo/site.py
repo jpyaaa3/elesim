@@ -213,8 +213,8 @@ def role_settings(site, role, defaults, graph, runtime_dir):
     else:
         hw = site.robot
         cfg["runtime"].update(device=hw.device, imu_device=hw.imu_device, use_go2=True)
-        cfg["arm"]["baudrate"] = hw.baudrate
-        cfg["arm"].setdefault("roll_current_limit_ma", 4400)
+        cfg["arm"].update(baudrate=hw.baudrate, current_limit_ma=4400)
+        cfg["arm"].setdefault("roll_current_limit_ma", cfg["arm"]["current_limit_ma"])
         # The research bridge defaults to Damp on exit. An exhibition
         # service restart must never request a change in support or gait.
         cfg["go2"].update(network_interface=hw.unitree_interface, ros_domain_id=hw.unitree_domain,

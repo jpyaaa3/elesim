@@ -513,11 +513,14 @@ Robot 설정 schema 5의 `arm.claw_enabled`는 불리언이며 기본값은 `tru
 바뀐다. 값을 생략하면 ID 1–4 모두에 `arm.current_limit_ma`를 적용한다.
 Robot은 시작할 때 값을 읽고 ARM 라이브러리에 전달한다. 이 설정은
 서보의 제어 모드와 EEPROM 보호 설정에 영향을 주지 않는다.
-고정 시연본은 생성하는 Robot 설정에 `arm.current_limit_ma: 2500`과
-`arm.roll_current_limit_ma: 4400`을 사용한다. 직접 `--demo`로 실행해도
-Roll 한도가 생략되면 4,400 mA를 적용한다. 수동 조작과 D100 재생의
-한도는 같다. Pilot은 Robot이 더 낮은 한도를 보고하면 그 값을 따른다.
-연구용 기본 설정에서 Roll 한도는 계속 생략한다.
+
+고정 시연본의 Robot 설정은 `arm.current_limit_ma`와 `arm.roll_current_limit_ma`를
+모두 4400으로 생성한다. Robot을 직접 `--demo`로 기동할 때도 공통 설정의
+`current_limit_ma`가 연구 기본값 2500이면 4400으로 바뀐다. Roll 값이
+생략되면 이때 결정된 공통 한도를 따른다. 수동 조작과 D100에서 Pilot은
+축별로 Robot이 보고한 한도와 4,400 mA 중 낮은 값을 따른다. ID 5의 부하
+감지에는 이 값이 쓰이지 않는다. 연구용 기본값은 2,500 mA이고 Roll 한도는
+생략한다.
 
 Pilot의 `wrap_grasp.yaml`에 있는 `abort_roll_current_ma`는 실물 Wrap RL과
 Robot에서 실행하는 Wrap Demo의 ID 2 중단 기준이다. 나머지 축과 Sim Wrap

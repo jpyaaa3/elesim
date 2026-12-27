@@ -365,7 +365,7 @@ def test_demo_robot_requires_its_own_recent_sample_on_this_lease():
     clock = FakeClock()
     gate = DemoAdmission(clock)
     robot, _ = runtime(clock=clock)
-    robot.hardware_config = replace(robot.hardware_config, roll_current_limit_ma=4400)
+    robot.hardware_config = replace(robot.hardware_config, current_limit_ma=4400, roll_current_limit_ma=4400)
     native = robot.hw = FakeNativeArm()
     writes = []
     native.manual_q = lambda q: writes.append("manual")
@@ -419,13 +419,16 @@ def test_demo_robot_checks_private_network_and_profile():
     cfg = load_config(Path(__file__).resolve().parents[4] / "payload/config/robot/default.yaml")
     demo = demo_profile(cfg)
     assert cfg.arm.roll_current_limit_ma is None
-    assert demo.arm.current_limit_ma == 2500 and demo.arm.roll_current_limit_ma == 4400
+    assert demo.arm.current_limit_ma == demo.arm.roll_current_limit_ma == 4400
     assert demo_profile(demo) == demo
     lower = replace(cfg, arm=replace(cfg.arm, roll_current_limit_ma=2400))
     assert demo_profile(lower).arm.roll_current_limit_ma == 2400
+    lower = replace(cfg, arm=replace(cfg.arm, current_limit_ma=2200))
+    assert demo_profile(lower).arm.current_limit_ma == demo_profile(lower).arm.roll_current_limit_ma == 2200
     for bad in (replace(cfg, go2=replace(cfg.go2, network_interface=cfg.dds.network_interface)),
                 replace(cfg, dds=replace(cfg.dds, system_id="elesim_demo_trial")),
                 replace(cfg, dds=replace(cfg.dds, domain_id=43)),
+                replace(cfg, arm=replace(cfg.arm, current_limit_ma=4401)),
                 replace(cfg, arm=replace(cfg.arm, roll_current_limit_ma=4401)),
                 replace(cfg, arm=replace(cfg.arm, profile_vel_seg1=127)),
                 replace(cfg, camera=replace(cfg.camera, enabled=False)),

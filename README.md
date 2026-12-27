@@ -176,11 +176,13 @@ READY, 실행 및 복귀 중에는 Go2 명령을 받지 않는다. Go2를 옮겼
 
 ### 데모 중 전류 확인
 
-Jetson에서 `./demo up robot`으로 시작하면 **2번 Roll은 4,400 mA,
-1·3·4번은 각각 2,500 mA**가 기본이다. 수동 조작과 D100 자동 시연에서
-같은 한도를 쓰며 다시 시작해도 유지된다. 별도의 측정 모드는 없다.
-`./demo check robot`의 `roll_current_limit_ma`로 기동 전에 설정값을 확인한다.
-기동 후에는 Manual 탭 Home 옆의 `Roll limit`에 Robot이 보고한 한도가 표시된다.
+Jetson에서 `./demo up robot`으로 시작하면 **팔 1~4번의 소프트웨어 전류 한도는
+각각 4,400 mA**다. 수동 조작과 D100 자동 시연에서 같은 기본값을 쓰고
+재기동해도 유지된다. 전류 기록은 자동으로 시작한다.
+
+기동 전에 `./demo check robot`에서 `current_limit_ma`와 `roll_current_limit_ma`가
+둘 다 4400인지 확인한다. 기동 후에는 Manual 탭 Home 옆의 `Arm limit`에서
+Robot이 보고한 한도를 확인한다. 축마다 다르면 1/2/3/4번 순서로 표시한다.
 
 Jetson에서 `./demo logs -f robot`을 실행하면 `[robot-arm] current samples=`
 줄이 약 1초마다 나온다. 로그 창을 닫아도 Robot은 계속 기록한다.
@@ -211,6 +213,11 @@ SAFETY STOP이 표시되면 팔과 하중을 지지하고 현장에서 실제 �
 
 Pilot은 전류 절댓값이 한도에 도달하면 동작을 막고 Robot은 한도 초과 시
 보호 정지한다. 모터의 보호 레지스터는 변경하지 않는다.
+[XM540-W150](https://emanual.robotis.com/docs/en/dxl/x/xm540-w150/)과
+[XM540-W270](https://emanual.robotis.com/docs/en/dxl/x/xm540-w270/)의 12 V
+스톨 사양에 4.4 A가 나온다. 제조사 설명에 따르면 최대 출력을 넘는 부하가
+지속될 때 과부하 오류가 발생한다. 4.4 A에서 모터 자체가 즉시 차단된다는
+보장은 없다.
 
 ## 4. 전용 LAN과 Tailscale 전환
 

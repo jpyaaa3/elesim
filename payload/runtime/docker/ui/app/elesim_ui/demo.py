@@ -13,7 +13,7 @@ import glfw
 import imgui
 
 from elesim_protocol import SimMappingConfig
-from elesim_protocol.demo import AXES, ROLL_CURRENT_LIMIT_MA, SPORT_LIMITS, TICKET_TTL_S
+from elesim_protocol.demo import ARM_CURRENT_LIMIT_MA, AXES, SPORT_LIMITS, TICKET_TTL_S
 from .config import load_config
 from .control_panel import ControlPanel
 from .demo_session import DemoSession
@@ -237,10 +237,12 @@ class DemoPanel(ControlPanel):
         self.button("Home", "home", self.moving)
         imgui.same_line()
         command = self.path.get("arm_command", {})
-        limit = command.get("limits", {}).get("2") if self.live and command.get("fresh") else None
-        if not self.sim_only and limit is not None:
-            color = GREEN if limit == ROLL_CURRENT_LIMIT_MA else AMBER
-            imgui.text_colored(f"Roll limit  {limit} mA", *color)
+        limits = command.get("limits", {}) if self.live and command.get("fresh") else {}
+        values = [limits.get(str(i)) for i in range(1, 5)]
+        if not self.sim_only and all(value is not None for value in values):
+            color = GREEN if all(value == ARM_CURRENT_LIMIT_MA for value in values) else AMBER
+            text = str(values[0]) if len(set(values)) == 1 else "/".join(map(str, values))
+            imgui.text_colored(f"Arm limit  {text} mA", *color)
         else:
             imgui.text_disabled("Release a slider to send.")
 

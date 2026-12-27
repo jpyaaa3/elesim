@@ -177,7 +177,7 @@ def test_headless_imgui_draws_operator_states(monkeypatch):
     draw_text = imgui.text_colored
 
     def record_label(text, *args, **kwargs):
-        if text.startswith("Roll limit"):
+        if text.startswith("Arm limit"):
             labels.append(text)
         return draw_text(text, *args, **kwargs)
 
@@ -197,13 +197,16 @@ def test_headless_imgui_draws_operator_states(monkeypatch):
         for size in ((1280, 800), (680, 500)):
             io.display_size = size
             for phase in ("idle", "ready", "executing", "failed", "safety-stop", "offline"):
+                limits = {str(i): 4400 for i in range(1, 5)}
+                if phase == "ready":
+                    limits.update({"1": 2500, "3": 2500, "4": 2500})
                 session._service = {} if phase == "offline" else dict(
                     active_endpoint="robot", demo_ticket="f"*32,
                     current_host_state=SimpleNamespace(claw_closed=False, torque_enabled=True),
                     control_mapping=decode_value(encode_value(SimMappingConfig())),
                     current_control_u=ControlU(240., 180., 10., 10.),
                     arm_trajectory=dict(phase=phase, plan_id="b"*32, waypoint=23, waypoints=2001,
-                                        arm_command=dict(fresh=phase != "failed", limits={"2": 4400}),
+                                        arm_command=dict(fresh=phase != "failed", limits=limits),
                                         demo_generation="a"*32))
                 if phase == "safety-stop":
                     session._service["current_host_state"].safety_fault = (
@@ -219,6 +222,6 @@ def test_headless_imgui_draws_operator_states(monkeypatch):
                     assert imgui.get_draw_data().total_vtx_count
                     if phase in ("safety-stop", "offline", "failed"):
                         assert len(labels) == before
-        assert set(labels) == {"Roll limit  4400 mA"}
+        assert set(labels) == {"Arm limit  4400 mA", "Arm limit  2500/4400/2500/2500 mA"}
     finally:
         imgui.destroy_context(context)

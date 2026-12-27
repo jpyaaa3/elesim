@@ -7,9 +7,10 @@ import math
 import time
 
 from elesim_protocol.demo import (
-    MAX_MEASUREMENT_AGE_S, ROLL_CURRENT_LIMIT_MA, coherent_mount, demo_motion_body, require_arm_profile,
+    ARM_CURRENT_LIMIT_MA, MAX_MEASUREMENT_AGE_S, coherent_mount, demo_motion_body, require_arm_profile,
 )
 from elesim_protocol.messages import ProtocolError
+from elesim_robot.config import HardwareConfig
 
 
 def demo_profile(config):
@@ -27,12 +28,17 @@ def demo_profile(config):
             or config.dds.network_interface == config.go2.network_interface
             or config.dds.domain_id == config.go2.ros_domain_id):
         raise ValueError("Demo DDS and private Unitree must use separate interfaces and domains")
+    # Direct --demo can receive the shared research template. Installed
+    # launches already have the demo limit in their generated runtime.yaml.
+    current = config.arm.current_limit_ma
+    if current == HardwareConfig.current_limit_ma:
+        current = ARM_CURRENT_LIMIT_MA
     roll = config.arm.roll_current_limit_ma
-    if roll is None:
-        return replace(config, arm=replace(config.arm, roll_current_limit_ma=ROLL_CURRENT_LIMIT_MA))
-    if roll > ROLL_CURRENT_LIMIT_MA:
+    if roll is not None and roll > ARM_CURRENT_LIMIT_MA:
         raise ValueError("Roll current limit exceeds the demo profile")
-    return config
+    arm = replace(config.arm, current_limit_ma=current,
+                  roll_current_limit_ma=current if roll is None else roll)
+    return replace(config, arm=arm)
 
 
 class DemoAdmission:

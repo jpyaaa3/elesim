@@ -94,7 +94,7 @@ def test_site_keeps_endpoints_fixed_and_split_ips_valid(tmp_path, site):
             assert app["robot"]["go2"]["locomotion"]["general"]["mirror_from_host"]
         elif role == "robot":
             assert cfg["arm"]["baudrate"] == 57600
-            assert cfg["arm"]["current_limit_ma"] == 2500
+            assert cfg["arm"]["current_limit_ma"] == 4400
             assert cfg["arm"]["roll_current_limit_ma"] == 4400
             assert cfg["go2"]["network_interface"] != "eth2"
             assert cfg["go2"]["ros_domain_id"] != 42

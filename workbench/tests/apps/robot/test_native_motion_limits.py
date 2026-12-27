@@ -314,19 +314,19 @@ def await_fault(arm, lib):
     pytest.fail("expected a latched motor fault")
 
 
-def test_roll_profile_survives_hold_sliders_home_and_time(controller_library, capfd):
+def test_demo_limits_survive_hold_sliders_home_and_time(controller_library, capfd):
     from elesim_robot.demo import demo_profile
     from elesim_robot.runtime import RobotRuntime
 
     normal = load_config(ROOT / "payload/config/robot/default.yaml")
     config = demo_profile(normal)
     assert normal.arm.roll_current_limit_ma is None and normal.arm.current_limit_ma == 2500
-    assert config.arm.roll_current_limit_ma == 4400
+    assert config.arm.current_limit_ma == config.arm.roll_current_limit_ma == 4400
     assert demo_profile(config) == config
     robot = RobotRuntime(mapping=config.mapping, hardware_config=config.arm, safety_config=config.safety)
     arm, lib = make_arm(controller_library, hardware=config.arm, safety=config.safety)
     robot.hw = arm
-    expected = {"1": 2500, "2": 4400, "3": 2500, "4": 2500}
+    expected = {str(i): 4400 for i in range(1, 5)}
 
     def sample(raw, ma):
         lib.fake_set_load_raw(2, raw & 0xffff)
@@ -362,16 +362,7 @@ def test_roll_profile_survives_hold_sliders_home_and_time(controller_library, ca
     finally:
         arm.close()
 
-    # Restarting a demo needs no switch. Research launches keep their own defaults.
-    arm, lib = make_arm(controller_library, hardware=demo_profile(normal).arm)
-    try:
-        arm.torque_on_all()
-        lib.fake_set_load_raw(2, 988)
-        assert wait_for_roll(arm, 2658).torque_enabled
-        lib.fake_set_load_raw(4, 988)
-        assert "ID 4 measured 2658 mA (limit 2500 mA)" in await_fault(arm, lib)
-    finally:
-        arm.close()
+    # A later research launch keeps its own default.
     arm, lib = make_arm(controller_library, hardware=normal.arm)
     try:
         arm.torque_on_all()
@@ -379,6 +370,37 @@ def test_roll_profile_survives_hold_sliders_home_and_time(controller_library, ca
         assert "ID 2 measured 2658 mA (limit 2500 mA)" in await_fault(arm, lib)
     finally:
         arm.close()
+
+
+@pytest.mark.parametrize("axis", [1, 2, 3, 4])
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_demo_each_axis_uses_full_limit_and_logs_trip(controller_library, capfd, axis, sign):
+    from elesim_robot.demo import demo_profile
+
+    config = demo_profile(load_config(ROOT / "payload/config/robot/default.yaml"))
+    arm, lib = make_arm(controller_library, hardware=config.arm)
+    try:
+        arm.start_current_log()
+        arm.torque_on_all()
+        lib.fake_set_load_raw(5, 990)
+        # Adjacent raw readings at 2.69 mA/unit straddle 4400 mA.
+        lib.fake_set_load_raw(axis, (sign * 1635) & 0xffff)
+        deadline = time.monotonic() + 2.
+        while time.monotonic() < deadline:
+            state = arm.snapshot()
+            assert not state.fault and state.torque_enabled
+            if state.currents_ma.get(axis) == sign * 4398:
+                break
+            time.sleep(.005)
+        else:
+            pytest.fail(f"no 4398 mA sample on axis {axis}")
+        lib.fake_set_load_raw(axis, (sign * 1636) & 0xffff)
+        assert f"ID {axis} measured {sign * 4401} mA (limit 4400 mA)" in await_fault(arm, lib)
+    finally:
+        arm.close()
+    report = capfd.readouterr().err
+    assert "limit_ma=1:4400,2:4400,3:4400,4:4400 " in report
+    assert f"{axis}:4401" in report and f",{sign * 4398}," in report
 
 
 @pytest.mark.parametrize("roll", [-0.3, 0.3])

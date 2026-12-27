@@ -24,9 +24,9 @@
   3개의 기존 축을 유지하고 회전축만 바꿔 해제 전에 원통을 세운다. 전진과 역순의
   SHA256은 공통 프로토콜 `demo.py`에 있다. 설치 시점의 모델만 사용한다.
 - 네이티브 Robot은 팔과 그리퍼, 로컬 제한, ZED, 제어권과 deadman을 담당한다.
-  기본 전류 한도는 ID 2가 4,400 mA, ID 1·3·4가 각 2,500 mA다.
-  같은 시연 패키지의 Pilot과 Robot을 사용한다. 이전 Pilot은 4,400 mA를
-  수동 측정으로 판단해 D100 재생을 거절한다.
+  팔 ID 1~4의 기본 전류 한도는 각각 4,400 mA다. Pilot·Robot·UI는
+  같은 시연 패키지로 맞춘다. 이전 Pilot은 1·3·4번이 2,500 mA에 도달하면
+  시연을 중단할 수 있다.
   Unitree 전용 DDS는 Jetson 브리지에만 연결한다. Sport Mode의 명령은
   Robot이 기존 전용 IPC로 전달한다. UI에는 Unitree SDK와 전용망이 필요 없다.
   기동 시 `stand_on_start`와 `gait_on_start`는 모두 `none`이다.

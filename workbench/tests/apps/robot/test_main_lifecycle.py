@@ -111,7 +111,7 @@ def test_demo_logs_currents_before_any_pilot_connection(monkeypatch, demo):
     class Runtime:
         def __init__(self, **kwargs):
             arm = kwargs["hardware_config"]
-            assert arm.current_limit_ma == 2500
+            assert arm.current_limit_ma == (4400 if demo else 2500)
             assert arm.roll_current_limit_ma == (4400 if demo else None)
             self.hw = SimpleNamespace(start_current_log=lambda: events.append("current"))
 

@@ -7,7 +7,7 @@ import time
 import numpy as np
 
 from elesim_protocol.demo import (
-    ARM_CURRENT_LIMIT_MA, ROLL_CURRENT_LIMIT_MA,
+    ARM_CURRENT_LIMIT_MA,
     D100_FORWARD as FORWARD, D100_OUTBOUND as OUTBOUND, D100_RETURN as RETURN,
     D100_STILL_FROM as STILL_FROM, D100_XY as FIXTURE_XY,
 )
@@ -42,9 +42,9 @@ def require_currents(raw):
     limits = raw.get("motor_current_limits_ma") or {}
     for axis in ("1", "2", "3", "4"):
         current, limit = currents.get(axis), limits.get(axis)
-        maximum = ROLL_CURRENT_LIMIT_MA if axis == "2" else ARM_CURRENT_LIMIT_MA
         if (type(current) not in (int, float) or type(limit) not in (int, float)
-                or not np.isfinite([current, limit]).all() or abs(current) >= min(limit, maximum)):
+                or not np.isfinite([current, limit]).all()
+                or abs(current) >= min(limit, ARM_CURRENT_LIMIT_MA)):
             raise RuntimeError(f"Motor {axis} current absent, invalid or at limit")
 
 

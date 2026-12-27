@@ -129,7 +129,7 @@ class Follower:
                               leg_q=[0., .8, -1.6]*4, linear_velocity_body=[vx, vy, 0.],
                               angular_velocity=[0., 0., wz]),
                      motor_currents_ma={str(i): 0 for i in range(1, 5)},
-                     motor_current_limits_ma={"1": 2500, "2": 4400, "3": 2500, "4": 2500})
+                     motor_current_limits_ma={str(i): 4400 for i in range(1, 5)})
         if stamp < self.until and self.fault == "stale":
             state = self.frame
         else:
