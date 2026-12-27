@@ -96,7 +96,7 @@ def _close_resources(
     return failures
 
 
-def hardware_report(config, *, device="", camera=None, library_path=None):
+def hardware_report(config, *, device="", camera=None, library_path=None, demo=False):
     """Inspect configuration and OS metadata only. Do not open buses or start DDS."""
     from importlib.util import find_spec
     from elesim_robot.arm.dynamixel import _load_library
@@ -117,6 +117,8 @@ def hardware_report(config, *, device="", camera=None, library_path=None):
         library = _load_library(library_path)
         if not arm.claw_enabled and not hasattr(library, "elesim_arm_set_claw_enabled"):
             issues.append("native controller lacks four-motor support")
+        if demo and not hasattr(library, "elesim_arm_take_current_log"):
+            issues.append("native controller lacks demo current logging")
     except (RuntimeError, OSError, AttributeError) as exc:
         issues.append(str(exc))
     if active:
@@ -168,7 +170,7 @@ def _run() -> None:
             raise ValueError("Configure Demo hardware in the installation profile")
         check_profile(config)
     if getattr(args, "check_hardware", False):
-        report = hardware_report(config, device=args.device, camera=args.camera)
+        report = hardware_report(config, device=args.device, camera=args.camera, demo=bool(demo))
         print(json.dumps(report, ensure_ascii=False))
         if report["issues"]:
             raise SystemExit(1)
@@ -268,6 +270,8 @@ def _run() -> None:
         )
 
         runtime.open()
+        if demo and runtime.hw is not None:
+            runtime.hw.start_current_log()
         if measure_home:
             print(f"[robot] manual measurement session: ID 2 limit "
                   f"{config.arm.roll_current_limit_ma} mA, ID 1/3/4 limit "

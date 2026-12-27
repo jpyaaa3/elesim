@@ -500,7 +500,25 @@ class ArmController {
     return result;
   }
 
+  std::string take_current_log() {
+    elesim_arm::CurrentTrace<256> window;
+    std::array<int32_t, 4> limits{};
+    {
+      std::lock_guard<std::mutex> guard(mutex_);
+      window = current_log_;
+      current_log_.reset();
+      for (size_t axis = 0; axis < limits.size(); ++axis)
+        limits[axis] = current_limit_ma(axis);
+    }
+    return window.format_window(limits);
+  }
+
  private:
+  int32_t current_limit_ma(size_t index) const {
+    return kIds[index] == 2 && roll_current_limit_ma_ > 0
+               ? roll_current_limit_ma_ : config_.current_limit_ma;
+  }
+
   elesim_arm::ImuSample current_imu_locked() const {
     auto sample = imu_;
     sample.valid = sample.valid &&
@@ -664,13 +682,13 @@ class ArmController {
     snapshot_.claw_load_permille = claw_load_permille;
     snapshot_.valid = 1;
     read_failures_ = 0;
-    if (torque_enabled_) current_trace_.observe(snapshot_.sampled_monotonic_s, currents, ticks[1]);
+    current_log_.observe(snapshot_.sampled_monotonic_s, currents, ticks[1], torque_enabled_);
+    if (torque_enabled_) current_trace_.observe(snapshot_.sampled_monotonic_s, currents, ticks[1], true);
     if (ids_.size() == 5) update_claw_contact_locked(ticks[4], claw_load_permille);
     for (size_t index = 0; index < 4; ++index) {
       // Gripper address 126 is an estimated load value, not a current sample.
       // Only the four arm-axis current readings participate in this limit.
-      const int32_t limit = kIds[index] == 2 && roll_current_limit_ma_ > 0
-                                ? roll_current_limit_ma_ : config_.current_limit_ma;
+      const int32_t limit = current_limit_ma(index);
       if (std::abs(currents[index]) > limit) {
         trip_fault_locked("motor current limit exceeded: ID " +
                           std::to_string(kIds[index]) + " measured " +
@@ -786,7 +804,9 @@ class ArmController {
   bool torque_enabled_ = false;
   std::string fault_;
   int read_failures_ = 0;
-  elesim_arm::CurrentTrace current_trace_;
+  elesim_arm::CurrentTrace<32> current_trace_;
+  // One second at the fastest monitor cadence plus scheduling slack.
+  elesim_arm::CurrentTrace<256> current_log_;
   ElesimArmSnapshot snapshot_{};
   std::optional<int32_t> claw_goal_tick_;
   std::optional<double> claw_stall_since_;
@@ -903,6 +923,15 @@ int elesim_arm_snapshot(void* handle, ElesimArmSnapshot* snapshot,
     copy_error(error.what(), fault, fault_size);
     return -1;
   }
+}
+int elesim_arm_take_current_log(void* handle, char* output, size_t capacity,
+                                char* error, size_t size) {
+  return guarded([&] {
+    if (!output || capacity < 32768) throw std::invalid_argument("current log buffer too small");
+    const auto line = arm(handle).take_current_log();
+    if (line.size() >= capacity) throw std::length_error("current log line too long");
+    std::memcpy(output, line.c_str(), line.size() + 1);
+  }, error, size);
 }
 int elesim_arm_close(void* handle, char* error, size_t size) {
   return guarded([&] { arm(handle).close(); }, error, size);

@@ -85,6 +85,9 @@ int elesim_arm_reboot_faulted_motor(void* handle, int32_t* motor_id,
                                     char* error, size_t error_size);
 int elesim_arm_snapshot(void* handle, ElesimArmSnapshot* snapshot,
                         char* fault, size_t fault_size);
+// Additive diagnostic read. A 32 KiB buffer holds one window, empty if no new samples.
+int elesim_arm_take_current_log(void* handle, char* output, size_t capacity,
+                                char* error, size_t error_size);
 int elesim_arm_close(void* handle, char* error, size_t error_size);
 void elesim_arm_destroy(void* handle);
 

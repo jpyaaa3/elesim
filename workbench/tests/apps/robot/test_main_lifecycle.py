@@ -96,6 +96,34 @@ def test_bridge_start_failure_closes_runtime_and_dds_peer(monkeypatch: pytest.Mo
     assert FakeClient.latest.close_count == 1
 
 
+@pytest.mark.parametrize("demo", [False, True])
+def test_demo_logs_currents_before_any_pilot_connection(monkeypatch, demo):
+    _patch_startup(monkeypatch, camera_enabled=False)
+    robot_main._parser().parse_args().demo = demo
+    monkeypatch.setattr(robot_main, "check_profile", lambda config: None)
+    events = []
+
+    class Runtime:
+        def __init__(self, **kwargs):
+            self.hw = SimpleNamespace(start_current_log=lambda: events.append("current"))
+
+        def open(self):
+            events.append("open")
+
+        def close(self):
+            events.append("close")
+
+    class OfflineClient(FakeClient):
+        def heartbeat(self):
+            events.append("heartbeat")
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(robot_main, "PeerClient", OfflineClient)
+    monkeypatch.setattr(robot_main, "RobotRuntime", Runtime)
+    robot_main._run()
+    assert events == (["open", "current", "heartbeat", "close"] if demo else ["open", "heartbeat", "close"])
+
+
 @pytest.mark.parametrize("stop_fails", [False, True], ids=["clean-stop", "stop-also-fails"])
 def test_camera_start_failure_stops_camera_and_closes_runtime_and_peer(
     stop_fails: bool,

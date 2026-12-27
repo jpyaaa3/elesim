@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import sys
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -211,6 +213,9 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
     library.elesim_arm_command_claw.restype = ctypes.c_int
     library.elesim_arm_snapshot.argtypes = [pointer, ctypes.POINTER(_ArmSnapshot), error, size]
     library.elesim_arm_snapshot.restype = ctypes.c_int
+    if hasattr(library, "elesim_arm_take_current_log"):
+        library.elesim_arm_take_current_log.argtypes = [pointer, pointer, size, error, size]
+        library.elesim_arm_take_current_log.restype = ctypes.c_int
     library.elesim_arm_reboot_faulted_motor.argtypes = [
         pointer, ctypes.POINTER(ctypes.c_int32), error, size,
     ]
@@ -252,6 +257,9 @@ class NativeArm:
         library_path: Path | None = None,
     ) -> None:
         self._library = _load_library(library_path)
+        self._log_thread: threading.Thread | None = None
+        self._log_stop = threading.Event()
+        self._log_lock = threading.Lock()
         self._config = _native_config(hardware, mapping, safety)
         error = ctypes.create_string_buffer(512)
         self._handle = self._library.elesim_arm_create(
@@ -293,14 +301,46 @@ class NativeArm:
     def open(self) -> None:
         self._call("elesim_arm_open")
 
+    def start_current_log(self) -> None:
+        if self._log_thread is not None:
+            return
+        if not hasattr(self._library, "elesim_arm_take_current_log"):
+            raise RuntimeError("demo current logging requires rebuilding the native controller")
+        worker = threading.Thread(target=self._log_currents, name="arm-current-log", daemon=True)
+        worker.start()
+        self._log_thread = worker
+
+    def _log_currents(self) -> None:
+        output = ctypes.create_string_buffer(32 * 1024)
+        while True:
+            self._log_stop.wait(1.0)
+            with self._log_lock:
+                if not self._handle:
+                    return
+                final = self._log_stop.is_set()
+                self._call("elesim_arm_take_current_log", output, len(output))
+            # A slow journal must never hold the controller or delay torque-off.
+            if output.value:
+                try:
+                    os.write(2, output.value + b"\n")
+                except OSError:
+                    pass
+            if final:
+                return
+
     def close(self) -> None:
         if not self._handle:
             return
         try:
             self._call("elesim_arm_close")
         finally:
-            self._library.elesim_arm_destroy(self._handle)
-            self._handle = None
+            # Stop sampling first, then drain the partial second if the sink is responsive.
+            if self._log_thread is not None:
+                self._log_stop.set()
+                self._log_thread.join(timeout=0.25)
+            with self._log_lock:
+                self._library.elesim_arm_destroy(self._handle)
+                self._handle = None
 
     def command_q(self, q: tuple[float, float, float, float]) -> None:
         values = (ctypes.c_double * 4)(*q)

@@ -174,6 +174,28 @@ READY, 실행 및 복귀 중에는 Go2 명령을 받지 않는다. Go2를 옮겼
 | UI 노트북 | `./demo down ui` |
 | 세 역할 통합 노트북 | `./demo down ui pilot sim` |
 
+### 데모 중 전류 확인
+
+Jetson에서 `./demo logs -f robot`을 실행하면 `[robot-arm] current samples=`
+줄이 약 1초마다 나온다. 로그 창을 닫아도 Robot은 계속 기록한다.
+일반 데모에 별도 측정 옵션은 필요 없다. `./demo logs robot`은 Robot과 브리지의
+최근 로그 120줄을 함께 보여준다.
+
+- `max_abs_ma`는 구간 내 1~4번 모터별 전류 절댓값의 최댓값이고
+  `limit_ma`는 각 모터에 적용 중인 차단 한도다. 단위는 mA다.
+- `recent`의 각 표본은 구간 시작(`start_mono_ms`) 이후 경과 ms, 1~4번 부호 있는
+  전류, 2번 위치 tick, Robot의 토크 상태(0 꺼짐, 1 켜짐) 순서다.
+  5번 그리퍼는 추정 부하를 보고하므로 제외한다.
+- `omitted`는 버퍼에서 밀려난 표본 수다. 구간 최고치는 이 표본도 포함한다.
+  새 표본이 없으면 출력이 멈춘다. 표본 사이의 전류는 알 수 없다.
+
+Jetson에서 긴 표본 목록을 숨기고 구간 요약만 보려면 다음 명령을 쓴다.
+`max_abs_ma`의 `2:2152`는 그 구간의 Roll 최고치가 2,152 mA였다는 뜻이다.
+
+```bash
+./demo logs -f robot | sed -un '/\[robot-arm\] current samples=/s/ recent(.*//p'
+```
+
 ### Home 보호 정지 확인
 
 SAFETY STOP이 표시되면 팔과 하중을 지지하고 현장에서 실제 토크 상태를

@@ -249,6 +249,7 @@ def test_offline_report_never_opens_bus_and_checks_optional_abi(monkeypatch):
     report = hardware_report(config)
     assert report["motor_ids"] == [1, 2, 3, 4] and not report["go2"]
     assert report["issues"] == ["native controller lacks four-motor support"]
+    assert "native controller lacks demo current logging" in hardware_report(config, demo=True)["issues"]
 
 
 @pytest.mark.parametrize("value", [True, "123", [1, 2], [False, 1, 2], [0., 0., float("nan")]])

@@ -27,6 +27,15 @@ def controller_library(tmp_path_factory):
     wrapper.write_text('''
 #include "dynamixel_sdk/dynamixel_sdk.h"
 #include "motion_limits.h"
+#include "current_trace.h"
+extern "C" const char* probe_current_window() {
+  elesim_arm::CurrentTrace<2> window;
+  window.observe(1., {0,-2152,0,0,0}, 1777, true);
+  window.observe(1.05, {0,538,0,0,0}, 1800, true);
+  window.observe(1.10, {0,0,0,0,0}, 1810, false);
+  static const auto line = window.format_window({2500,2500,2500,2500});
+  return line.c_str();
+}
 extern "C" unsigned fake_read(int id, int address) { return dynamixel::registers[id][address]; }
 extern "C" void probe_profiles(int32_t* profiles, double* rates) {
   elesim_arm::constrain_arm_profiles(profiles, rates);
@@ -155,25 +164,115 @@ def test_roll_current_override_preserves_per_motor_torque_cut(controller_library
         arm.close()
 
 
+def wait_for_roll(arm, ma):
+    deadline = time.monotonic() + 2.
+    while time.monotonic() < deadline:
+        snapshot = arm.snapshot()
+        if snapshot.currents_ma.get(2) == ma:
+            return snapshot
+        time.sleep(.005)
+    pytest.fail(f"no sample for Roll current {ma} mA")
+
+
+def test_periodic_current_log_includes_idle_and_motion_before_off(controller_library, capfd):
+    arm, lib = make_arm(controller_library, safety=replace(SafetyConfig(), monitor_period_s=.01))
+    try:
+        lib.fake_set_load_raw(5, 990)
+        lib.fake_set_load_raw(2, 100)
+        assert not wait_for_roll(arm, 269).torque_enabled
+        arm.torque_on_all()
+        lib.fake_set_load_raw(2, (-800) & 0xffff)
+        assert wait_for_roll(arm, -2152).torque_enabled
+        lib.fake_set_load_raw(2, 200)
+        wait_for_roll(arm, 538)
+        arm.start_current_log()
+        deadline = time.monotonic() + 3.
+        while time.monotonic() < deadline:
+            report = capfd.readouterr().err
+            if "[robot-arm] current samples=" in report:
+                break
+            time.sleep(.01)
+        else:
+            pytest.fail("no live current report")
+        assert arm.snapshot().torque_enabled and "current trace" not in report
+        assert "max_abs_ma=1:0,2:2152,3:0,4:0 " in report
+        assert "limit_ma=1:2500,2:2500,3:2500,4:2500 start_mono_ms=" in report
+        assert "omitted=0 recent(ms,ma1,ma2,ma3,ma4,roll_tick,torque)=" in report
+        assert ",0,269,0,0,2048,0" in report and ",0,-2152,0,0,2048,1" in report
+        assert ",0,538,0,0,2048,1" in report
+        lib.fake_set_position(2, 1777)
+        lib.fake_set_load_raw(2, 1063)
+        assert "ID 2 measured 2859 mA (limit 2500 mA)" in await_fault(arm, lib)
+    finally:
+        arm.close()
+    tail = capfd.readouterr().err
+    assert tail.count("current samples=") == tail.count("current trace samples=") == 1
+    assert ",0,2859,0,0,1777,1" in tail and "-2152" not in tail
+
+
+def test_log_drains_once_after_fault_and_reports_roll_override(controller_library):
+    arm, lib = make_arm(controller_library, hardware=HardwareConfig(roll_current_limit_ma=4400))
+    try:
+        lib.fake_set_load_raw(2, 1063)
+        wait_for_roll(arm, 2859)
+        lib.fake_set_load_raw(3, 1063)
+        assert "ID 3 measured 2859 mA (limit 2500 mA)" in await_fault(arm, lib)
+        output = ctypes.create_string_buffer(32768)
+        arm._call("elesim_arm_take_current_log", output, len(output))
+        assert b"max_abs_ma=1:0,2:2859,3:2859,4:0 " in output.value
+        assert b"limit_ma=1:2500,2:4400,3:2500,4:2500 " in output.value
+        arm._call("elesim_arm_take_current_log", output, len(output))
+        assert not output.value
+    finally:
+        arm.close()
+
+
+def test_late_current_log_keeps_peak_even_if_raw_sample_was_overwritten(controller_library):
+    lib = ctypes.CDLL(str(controller_library))
+    lib.probe_current_window.restype = ctypes.c_char_p
+    line = lib.probe_current_window()
+    assert b"samples=3 max_abs_ma=1:0,2:2152,3:0,4:0 roll_peak_ms=0 " in line
+    assert b"start_mono_ms=1000 omitted=1 " in line
+    assert line.endswith(b"=50,0,538,0,0,1800,1|100,0,0,0,0,1810,0")
+
+
+def test_stalled_periodic_writer_does_not_hold_arm_or_prevent_close(controller_library, monkeypatch):
+    from types import SimpleNamespace
+    from elesim_robot.arm import dynamixel
+
+    writing, release = threading.Event(), threading.Event()
+
+    def slow_write(fd, line):
+        writing.set()
+        release.wait(5)
+        return len(line)
+
+    monkeypatch.setattr(dynamixel, "os", SimpleNamespace(write=slow_write))
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        arm.start_current_log()
+        assert writing.wait(3)
+        lib.fake_set_load_raw(1, 1063)
+        assert "ID 1 measured 2859 mA (limit 2500 mA)" in await_fault(arm, lib)
+        arm.close()
+        assert arm._log_thread.is_alive() and arm._handle is None
+    finally:
+        release.set()
+        arm.close()
+        arm._log_thread.join(1)
+    assert not arm._log_thread.is_alive()
+
+
 def test_current_trace_keeps_cutoff_sample_and_resets_across_torque_cycles(controller_library, capfd):
     arm, lib = make_arm(controller_library, safety=replace(SafetyConfig(), monitor_period_s=.01))
-
-    def wait_for_roll(ma):
-        deadline = time.monotonic() + 2.
-        while time.monotonic() < deadline:
-            snapshot = arm.snapshot()
-            if snapshot.currents_ma.get(2) == ma:
-                return snapshot
-            time.sleep(.005)
-        pytest.fail(f"no sample for Roll current {ma} mA")
-
     try:
         lib.fake_set_load_raw(5, 990)
         arm.torque_on_all()
         lib.fake_set_load_raw(2, (-800) & 0xffff)
-        assert wait_for_roll(-2152).torque_enabled
+        assert wait_for_roll(arm, -2152).torque_enabled
         lib.fake_set_load_raw(2, 100)
-        wait_for_roll(269)
+        wait_for_roll(arm, 269)
         assert "current trace" not in capfd.readouterr().err
         arm.torque_off_all()
         arm.torque_off_all()
@@ -185,7 +284,7 @@ def test_current_trace_keeps_cutoff_sample_and_resets_across_torque_cycles(contr
         arm.torque_on_all()
         lib.fake_set_position(2, 1777)
         lib.fake_set_load_raw(2, 1063)
-        snapshot = wait_for_roll(2859)
+        snapshot = wait_for_roll(arm, 2859)
         assert snapshot.fault == "motor current limit exceeded: ID 2 measured 2859 mA (limit 2500 mA)"
         assert not snapshot.torque_enabled
         assert all(lib.fake_read(motor, 64) == 0 for motor in range(1, 6))
