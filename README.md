@@ -25,6 +25,13 @@ DNS나 HTTP 502 오류는 네트워크 복구 후 다시 시도한다. Jetson의
 최초 설치 설정을 마치고 이미지 빌드에서 실패한 경우 설치 경로의 `bin`에서
 `./elesim-release`로 발행을 다시 시도할 수 있다.
 
+일반 x86-64용 Pilot은 설치할 때 감지한 GPU에 관계없이 같은 범용 cuRobo
+빌드를 사용한다. 설치기는 메모리 여유에 따라 동시 작업 수를 조절한다.
+WSL에서 Pilot·Sim·개발 이미지를 빌드할 때는
+Docker Desktop 데이터 파일이 있는 Windows 드라이브에 기본 5 GiB를 남긴다.
+이 값은 빌드에 필요한 전체 용량과 별도다. [빌드 캐시와 사전 검사](docs/setup.md#build-cache)에서
+캐시 재사용 조건과 공간 부족 시 조치 방법을 확인할 수 있다.
+
 WSL에서 `Unable to connect to the Docker daemon pinned`가 뜨면 오류에 표시된
 컨텍스트로 `docker --context <context> info`를 실행한다. Docker Desktop을 쓰면
 `docker.exe desktop status`를 확인하고 중지된 경우 `docker.exe desktop start`로

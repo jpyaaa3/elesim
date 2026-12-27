@@ -13,6 +13,7 @@ import shutil
 import stat
 import tempfile
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
@@ -88,6 +89,7 @@ from .state import (
 from .uninstall import UninstallSafetyError, validate_docker_ownership
 from .source_retention import register_reference
 from .build_cache import wrapper as build_cache_wrapper
+from .build_resources import BuildResources, detect_build_resources
 from .updater import render_compose_build_progress, render_release_wrapper, render_update_wrapper
 from .releases import list_releases, runtime_data_digest
 
@@ -1272,6 +1274,34 @@ class ContainerInstaller:
             _copy_source_tree(source_config, config_root / role)
             self._copy_role_payload_data(source_root, data_root, role)
 
+    @cached_property
+    def _build_resources(self) -> BuildResources:
+        return detect_build_resources(
+            docker_context=self.state.container_network.docker_context,
+            jetson=detect_jetson_l4t() is not None,
+        )
+
+    @cached_property
+    def _native_recipe(self) -> bool:
+        # An instance overwrite may target an older, unmodified source tree.
+        path = self.state.source_path / "payload/runtime/docker/shared/Dockerfile.app"
+        return path.is_file() and b"ARG ELESIM_CUROBO_INPUT=" in path.read_bytes()
+
+    def _compose_build_args(self, role: str) -> dict[str, str]:
+        """Worker limits control scheduling, so keep them out of image identity."""
+        args = self._role_build_args(role)
+        if self._native_recipe and role in ("sim", "pilot"):
+            policy = self._build_resources
+            args["ELESIM_BUILD_JOBS"] = str(policy.jobs)
+            if role == "sim":
+                args.update(CASADI_BUILD_JOBS=str(policy.casadi_jobs),
+                            ELESIM_QUADRANTS_JOBS=str(policy.quadrants_jobs))
+            if role == "pilot" and args["COMPUTE_MODE"] != "cpu":
+                args.update(ELESIM_CUROBO_JOBS=str(policy.jobs),
+                            ELESIM_CUROBO_INPUT="native-input",
+                            ELESIM_NVCC_THREADS=str(policy.nvcc_threads))
+        return args
+
     def _role_build_args(self, role: str) -> dict[str, str]:
         args = {
             "ROLE": role,
@@ -1294,6 +1324,8 @@ class ContainerInstaller:
         _reset_generated_context(context)
         source = root / "payload/runtime/docker" / role
         _copy_source_tree(source, context)
+        if self._native_recipe and role == "pilot":
+            (context / "native-input").mkdir()
         # The native compiler stage consumes only SEE sources. Keep its COPY
         # input valid for roles where the shared Dockerfile skips compilation.
         native = context / "see-native"
@@ -1412,6 +1444,13 @@ class ContainerInstaller:
                 container_name=self._infra_container_name("dev"),
                 project=(self._compose_project if self._scoped_namespace else None),
             )
+            if self._native_recipe:
+                policy = self._build_resources
+                dev["build"]["args"].update(
+                    ELESIM_BUILD_JOBS=str(policy.jobs),
+                    CASADI_BUILD_JOBS=str(policy.casadi_jobs),
+                    ELESIM_QUADRANTS_JOBS=str(policy.quadrants_jobs),
+                )
             if dev_wslg and self.state.compute.gpu_mode != "cpu":
                 self._apply_wslg_graphics(dev, self.state.compute, optional=True)
             services["dev"] = dev
@@ -1525,7 +1564,7 @@ class ContainerInstaller:
             "build": {
                 "context": str(context),
                 "labels": self._image_build_labels(image),
-                "args": self._role_build_args(role),
+                "args": self._compose_build_args(role),
             },
             "network_mode": self._runtime_network_mode(),
             "labels": {DOCKER_INSTALL_UUID_LABEL: self._install_uuid},
@@ -1950,6 +1989,7 @@ class ContainerInstaller:
         # this service.  The tools image runs as the numeric host UID and
         # deliberately has no host passwd database to resolve it.
         environment["ELESIM_HOST_USER"] = _resolve_viewer_user()
+        environment.update(self._build_resources.host_facts())
         if detect_install_wslg():
             # Scoped registration renders Compose inside the tools image,
             # which has no /dev/dxg or GPU access of its own. Carry only the
@@ -2222,6 +2262,9 @@ class ContainerInstaller:
                 if self._scoped_namespace
                 else ""
             )
+            + f"export ELESIM_SERIAL_BUILD={int(self._build_resources.serial_roles)}\n"
+            + f"export ELESIM_SERIAL_BUILDER={int(self._build_resources.serial_builder)}\n"
+            + f"export ELESIM_NATIVE_BUILDS={int(self._scoped_namespace)}\n"
             + build_cache_wrapper(self.state.prefix_path, self._install_uuid)
             + render_compose_build_progress(self.state.prefix_path)
             + 'if (( ${#elesim_build_guard[@]} )); then exec "${elesim_build_guard[@]}" docker compose "$@"; fi\n'
@@ -2324,6 +2367,8 @@ class ContainerInstaller:
                 )
                 + guard
                 + scoped_instance_remove
+                + (f"if (( $# == 0 )); then set -- {shlex.join(self.state.roles)}; fi\n"
+                   if name == "elesim-build" and self._scoped_namespace else "")
                 + "exec "
                 + body
                 + ' "$@"\n',
@@ -3179,8 +3224,10 @@ def _docker_backend_guard(settings: ContainerNetworkSettings) -> str:
         "unset DOCKER_HOST\n"
         "export DOCKER_CONTEXT=\"$expected_docker_context\"\n"
         "actual_docker_engine_id=\n"
+        "_elesim_engine_probe=()\n"
+        "if command -v timeout >/dev/null 2>&1; then _elesim_engine_probe=(timeout -k 2 10); fi\n"
         "for _docker_guard_attempt in {1..5}; do\n"
-        "  if candidate_docker_engine_id=\"$(docker info --format '{{.ID}}' 2>/dev/null)\" && [[ -n $candidate_docker_engine_id ]]; then\n"
+        "  if candidate_docker_engine_id=\"$(\"${_elesim_engine_probe[@]}\" docker info --format '{{.ID}}' 2>/dev/null)\" && [[ -n $candidate_docker_engine_id ]]; then\n"
         "    actual_docker_engine_id=$candidate_docker_engine_id\n"
         "    break\n"
         "  fi\n"

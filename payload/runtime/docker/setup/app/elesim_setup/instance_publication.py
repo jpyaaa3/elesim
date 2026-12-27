@@ -213,7 +213,7 @@ def _evidence(installer: ContainerInstaller, owner: OwnershipManifest, workspace
         build = {
             "context": str(workspace / "build" / role),
             "labels": installer._image_build_labels(image),
-            "args": installer._role_build_args(role),
+            "args": installer._compose_build_args(role),
         }
         images[role] = {"image": image, "build": build}
         record = _inspect(boundary, image, build["labels"])

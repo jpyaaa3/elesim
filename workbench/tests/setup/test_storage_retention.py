@@ -13,14 +13,16 @@ import pytest
 from elesim_setup import build_cache, source_retention
 
 
-def test_builder_owns_only_its_store(tmp_path, monkeypatch):
+@pytest.mark.parametrize("serial_builder", [True, False])
+def test_builder_owns_only_its_store(tmp_path, monkeypatch, serial_builder):
     owner = str(uuid.uuid4())
     calls = []
 
-    def fake(argv, *, env, text):
+    def fake(argv, *, env, text, timeout=None):
         calls.append(argv)
         assert env["BUILDX_CONFIG"] == str(tmp_path)
         assert argv[:3] == ["docker", "--context", "gpu2"]
+        assert timeout == (None if "create" in argv else 5)
         if "create" in argv:
             name = argv[argv.index("--name") + 1]
             (tmp_path / "instances").mkdir()
@@ -29,9 +31,14 @@ def test_builder_owns_only_its_store(tmp_path, monkeypatch):
         return ""
 
     monkeypatch.setenv("DOCKER_CONTEXT", "gpu2")
+    monkeypatch.setenv("ELESIM_SERIAL_BUILD", "1")
+    monkeypatch.setenv("ELESIM_SERIAL_BUILDER", str(int(serial_builder)))
     monkeypatch.setattr(subprocess, "check_output", fake)
     build_cache.prepare(tmp_path, owner)
+    monkeypatch.setenv("ELESIM_SERIAL_BUILD", "0")
+    monkeypatch.setenv("ELESIM_SERIAL_BUILDER", str(int(not serial_builder)))
     build_cache.prepare(tmp_path, owner)
+    assert ("max-parallelism = 1" in (tmp_path / "buildkitd.toml").read_text()) is serial_builder
     builds = [call for call in calls if "create" in call]
     assert len(builds) == 1
     assert "docker-container" in builds[0] and "--use" not in builds[0]
@@ -51,6 +58,24 @@ def test_builder_refuses_existing_worker_volume(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "check_output", fake)
     with pytest.raises(ValueError, match="unowned"):
         build_cache.prepare(tmp_path, str(owner))
+
+
+@pytest.mark.parametrize("stalled", ["container", "volume"])
+def test_builder_inventory_timeout_never_creates_a_builder(tmp_path, monkeypatch, stalled):
+    deadlines = []
+
+    def fake(argv, *, env, text, timeout):
+        assert argv[4] == "ls"
+        if argv[3] == stalled:
+            deadlines.append(timeout)
+            raise subprocess.TimeoutExpired(argv, timeout)
+        return ""
+
+    monkeypatch.setattr(subprocess, "check_output", fake)
+    with pytest.raises(RuntimeError, match=f"BuildKit {stalled} inventory timed out"):
+        build_cache.prepare(tmp_path, str(uuid.uuid4()))
+    assert deadlines == [5, 10, 20]
+    assert not (tmp_path / "owner").exists()
 
 
 def test_runtime_exec_and_no_build_do_not_create_builder(tmp_path):

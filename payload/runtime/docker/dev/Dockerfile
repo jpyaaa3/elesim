@@ -105,6 +105,7 @@ RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
         'jax[cuda12]==0.4.38' 'jax-cuda12-plugin==0.4.38' 'jax-cuda12-pjrt==0.4.38'; \
     fi
 
+ARG ELESIM_BUILD_JOBS=2
 COPY install_go2_pympc.sh /tmp/elesim/install_go2_pympc.sh
 COPY generate_go2_pympc.py /tmp/elesim/generate_go2_pympc.py
 RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \

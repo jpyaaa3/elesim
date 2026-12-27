@@ -93,8 +93,41 @@ if [[ -n ${DOCKER_HOST:-} ]]; then
   fail "DOCKER_HOST overrides are not supported because an EleSim install pins a local Docker context and exact daemon. Unset DOCKER_HOST and rerun setup."
 fi
 
-if ! docker info >/dev/null 2>&1; then
-  if sudo docker info >/dev/null 2>&1; then
+# Bound host probes only. Pulls, the setup GUI and image builds must be
+# allowed to run past these deadlines.
+docker_probe=()
+sudo_probe=()
+gpu_timeout=()
+if command -v timeout >/dev/null 2>&1; then
+  docker_probe=(timeout -k 2 15)
+  # Keep sudo in the terminal's foreground while the operator authenticates.
+  sudo_probe=(timeout --foreground -k 2 60)
+  gpu_timeout=(timeout -k 2 5)
+fi
+elesim_query_docker() {
+  local result status attempt
+  for attempt in 1 2; do
+    if result="$("${docker_probe[@]}" "${docker_cmd[@]}" "$@" 2>/dev/null)"; then
+      printf '%s\n' "$result"
+      return 0
+    else
+      status=$?
+    fi
+    if (( attempt == 2 || (status != 124 && status != 137) )); then
+      return "$status"
+    fi
+    printf '[bootstrap] Docker %s query timed out, retrying once.\n' "$1" >&2
+  done
+}
+
+# Capture one daemon snapshot. A timeout must never trigger a sudo prompt.
+info_status=0
+info_format='{{.Name}}|{{.ID}}|{{.MemTotal}}'
+docker_facts="$(elesim_query_docker info --format "$info_format")" || info_status=$?
+if (( info_status == 124 || info_status == 137 )); then
+  fail "Docker Engine did not respond after two attempts. Check the selected engine and retry."
+elif (( info_status != 0 )); then
+  if docker_facts="$("${sudo_probe[@]}" sudo docker info --format "$info_format" 2>/dev/null)"; then
     docker_cmd=(sudo docker)
     printf '%s\n' "[bootstrap] The current shell lacks Docker permissions; sudo will be used for this run only."
     printf '%s\n' "[bootstrap] Run sudo usermod -aG docker \"$USER\" and log in again to use the generated commands without sudo."
@@ -103,16 +136,15 @@ if ! docker info >/dev/null 2>&1; then
   fi
 fi
 
-"${docker_cmd[@]}" compose version >/dev/null 2>&1 || \
+elesim_query_docker compose version >/dev/null || \
   fail "Docker Compose v2 plugin ('docker compose') is required"
 
 # Docker Desktop and a native Engine use the same CLI. Record the selected
 # backend without changing the user's context; setup pins that daemon and
 # generates the matching direct-host or Tailscale-sidecar runtime.
-docker_backend_name="$("${docker_cmd[@]}" info --format '{{.Name}}' 2>/dev/null || true)"
-docker_context_name="$("${docker_cmd[@]}" context show 2>/dev/null || true)"
-docker_engine_id="$("${docker_cmd[@]}" info --format '{{.ID}}' 2>/dev/null || true)"
-docker_context_endpoint="$("${docker_cmd[@]}" context inspect "$docker_context_name" --format '{{(index .Endpoints "docker").Host}}' 2>/dev/null || true)"
+IFS='|' read -r docker_backend_name docker_engine_id docker_memory_bytes <<< "$docker_facts"
+docker_context_name="$(elesim_query_docker context show)" || docker_context_name=""
+docker_context_endpoint="$(elesim_query_docker context inspect "$docker_context_name" --format '{{(index .Endpoints "docker").Host}}')" || docker_context_endpoint=""
 docker_host_override="${DOCKER_HOST:-}"
 case "$docker_context_endpoint" in
   unix://*|npipe://*) ;;
@@ -215,8 +247,13 @@ if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
   host_display=1
 fi
 host_gpu_list=""
-if command -v nvidia-smi >/dev/null 2>&1; then
-  host_gpu_list="$(nvidia-smi -L 2>/dev/null || true)"
+gpu_probe="$(command -v nvidia-smi || true)"
+if [[ -z "$gpu_probe" && -x /usr/lib/wsl/lib/nvidia-smi ]]; then
+  gpu_probe=/usr/lib/wsl/lib/nvidia-smi
+fi
+if [[ -n "$gpu_probe" ]]; then
+  # Runtime placement needs the inventory. The release recipe owns CUDA targets.
+  host_gpu_list="$("${gpu_timeout[@]}" "$gpu_probe" -L 2>/dev/null)" || host_gpu_list=""
 fi
 # Native Robot setup needs the host ROS toolchain.  The generic bootstrap
 # container is intentionally a small Python image and cannot see host
@@ -323,6 +360,7 @@ docker_args=(
   --env "ELESIM_HOST_TAILSCALE_INTERFACES=$tailscale_interfaces"
   --env "ELESIM_HOST_USER=$host_user"
   --env "ELESIM_HOST_GPU_LIST=$host_gpu_list"
+  --env "ELESIM_HOST_DOCKER_MEMORY_BYTES=$docker_memory_bytes"
   --env "ELESIM_HOST_DOCKER_BACKEND=$docker_backend_kind"
   --env "ELESIM_HOST_DOCKER_CONTEXT=$docker_context_name"
   --env "ELESIM_HOST_DOCKER_ENGINE_ID=$docker_engine_id"
@@ -422,6 +460,7 @@ host_bootstrap_env=(
   "ELESIM_HOST_TAILSCALE_INTERFACES=$tailscale_interfaces"
   "ELESIM_HOST_USER=$host_user"
   "ELESIM_HOST_GPU_LIST=$host_gpu_list"
+  "ELESIM_HOST_DOCKER_MEMORY_BYTES=$docker_memory_bytes"
   "ELESIM_HOST_DOCKER_BACKEND=$docker_backend_kind"
   "ELESIM_HOST_DOCKER_CONTEXT=$docker_context_name"
   "ELESIM_HOST_DOCKER_ENGINE_ID=$docker_engine_id"

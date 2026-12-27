@@ -13,10 +13,11 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked mkdir -p /opt/elesim
       rm -rf /var/lib/apt/lists/*; \
     fi
 COPY see-native/ /tmp/see-native/
+ARG ELESIM_BUILD_JOBS=2
 RUN if [ "$ROLE" = pilot ]; then \
       cmake -S /tmp/see-native -B /tmp/see-build \
         -DCMAKE_BUILD_TYPE=Release && \
-      cmake --build /tmp/see-build -j2 && \
+      cmake --build /tmp/see-build -j"$ELESIM_BUILD_JOBS" && \
       cp /tmp/see-build/libelesim_see.so /opt/elesim/native/; \
     fi
 
@@ -145,8 +146,16 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       rm -rf /var/lib/apt/lists/*; \
     fi
 
+# Published wheels must be reusable across hosts and GPU replacements.
+ARG ELESIM_CUROBO_JOBS=1
+ARG ELESIM_NVCC_THREADS=1
+# Previous managers generate see-native for every role. They have no wheel
+# digest and always take the source path, even with this newer recipe.
+ARG ELESIM_CUROBO_INPUT=see-native
+ARG ELESIM_CUROBO_SHA256
 COPY install_curobo.sh patch_curobo.py /tmp/elesim/
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=bind,source=${ELESIM_CUROBO_INPUT},target=/mnt/elesim-native \
     --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked \
     if [ "$PILOT_TORCH_STACK" = jetson-cu126 ]; then \
       python -c 'import torch' && /bin/sh /tmp/elesim/install_curobo.sh; \
@@ -182,6 +191,7 @@ RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked \
     fi
 
 ARG INSTALL_GO2_PYMPC=0
+ARG ELESIM_BUILD_JOBS=2
 COPY install_go2_pympc.sh /tmp/elesim/install_go2_pympc.sh
 COPY generate_go2_pympc.py /tmp/elesim/generate_go2_pympc.py
 RUN --mount=type=cache,target=/var/lib/elesim/.cache/pip,sharing=locked \

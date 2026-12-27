@@ -85,6 +85,7 @@ def _minimal_snapshot_members(*, project: bytes = b"[project]\n") -> dict[str, b
         "payload/runtime/docker/setup/app/requirements.lock": b"",
         "payload/runtime/docker/setup/app/elesim_setup/__init__.py": b"",
         "payload/runtime/docker/setup/app/elesim_setup/cli.py": b"",
+        "payload/runtime/docker/setup/app/elesim_setup/native_index.json": b"{}",
         "payload/runtime/docker/setup/app/elesim_setup/network.py": b"",
         "payload/runtime/docker/setup/app/elesim_connections/connections.py": b"",
         "payload/runtime/docker/setup/app/elesim_setup/uninstall.py": b"",
@@ -1646,8 +1647,8 @@ def test_bootstrap_reports_selected_docker_backend_and_tailscale_interfaces() ->
 
     # The bootstrap keeps the selected Docker command in an array so a
     # temporary sudo fallback is handled without reparsing shell text.
-    assert "info --format '{{.Name}}'" in script
-    assert "info --format '{{.ID}}'" in script
+    assert "info_format='{{.Name}}|{{.ID}}|{{.MemTotal}}'" in script
+    assert 'elesim_query_docker info --format "$info_format"' in script
     assert "context show" in script
     assert "context inspect" in script
     assert "DOCKER_HOST overrides are not supported" in script
@@ -1704,9 +1705,8 @@ def test_shell_bootstrap_rejects_remote_docker_context(tmp_path: Path) -> None:
         "#!/bin/sh\n"
         "case \"$*\" in\n"
         "  info|'compose version') exit 0 ;;\n"
-        "  'info --format {{.Name}}') printf 'remote-engine\\n' ;;\n"
+        "  'info --format {{.Name}}|{{.ID}}|{{.MemTotal}}') printf 'remote-engine|remote-id|8192\\n' ;;\n"
         "  'context show') printf 'research-server\\n' ;;\n"
-        "  'info --format {{.ID}}') printf 'remote-id\\n' ;;\n"
         "  context\\ inspect*) printf 'ssh://docker.example/run/docker.sock\\n' ;;\n"
         "esac\n",
         encoding="utf-8",
@@ -1837,7 +1837,8 @@ def test_container_bootstrap_preserves_host_python_and_uses_compose_v2() -> None
         encoding="utf-8"
     )
     assert "python:3.10-slim" in script
-    assert '"${docker_cmd[@]}" compose version' in script
+    assert 'elesim_query_docker compose version' in script
+    assert '"${docker_probe[@]}" "${docker_cmd[@]}" "$@"' in script
     assert "docker-credential-desktop.exe" in script
     assert 'bootstrap_docker_cmd+=(--config "$bootstrap_docker_config_dir")' in script
     assert '"${bootstrap_docker_cmd[@]}" "${docker_args[@]}" python:3.10-slim' in script

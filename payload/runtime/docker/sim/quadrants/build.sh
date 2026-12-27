@@ -51,7 +51,7 @@ export PYTHONPATH="$work/tools"
     -DPython_EXECUTABLE=/usr/bin/python3 -DPython3_EXECUTABLE=/usr/bin/python3 \
     -DCMAKE_BUILD_TYPE=Release -DQD_WITH_CUDA=ON -DQD_WITH_AMDGPU=ON -DQD_WITH_VULKAN=ON \
     -DQD_BUILD_TESTS=OFF -DCMAKE_CXX_COMPILER="$LLVM_DIR/bin/clang++" -DCMAKE_C_COMPILER="$LLVM_DIR/bin/clang"
-ninja -C build -j2 quadrants_python
+ninja -C build -j"${ELESIM_QUADRANTS_JOBS:-2}" quadrants_python
 extension="quadrants_python$(python3-config --extension-suffix)"
 mapfile -t binaries < <(find build -type f -name "$extension")
 test "${#binaries[@]}" = 1

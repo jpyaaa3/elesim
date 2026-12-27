@@ -30,6 +30,7 @@ where = ["."]
 
 [tool.setuptools.package-data]
 elesim_setup = [
+  "native_index.json",
   "setup_web/*.html",
   "setup_web/*.css",
   "setup_web/*.js",

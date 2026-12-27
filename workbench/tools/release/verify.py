@@ -93,6 +93,9 @@ SETUP_PYTHON_MODULES = frozenset(
         "__init__",
         "_security_storage",
         "build_cache",
+        "build_resources",
+        "native_build",
+        "native_store",
         "source_retention",
         "source_target",
         "sim_quadrants_install",
@@ -170,6 +173,7 @@ CONNECTION_PYTHON_MODULES = frozenset(
 REQUIRED_SETUP_PACKAGE_FILES = (
     *sorted(SETUP_PYTHON_MODULES),
     *sorted(CONNECTION_PYTHON_MODULES),
+    "elesim_setup/native_index.json",
     "elesim_setup/setup_web/index.html",
     "elesim_setup/setup_web/app.js",
     "elesim_setup/setup_web/style.css",

@@ -39,6 +39,7 @@ def test_desktop_volume_requires_matching_engine_and_existing_disk(tmp_path, mon
     monkeypatch.setenv("WSL_DISTRO_NAME", "Ubuntu")
     assert build_cache._desktop_disk() is None
     assert calls == ["docker", "docker.exe"]
+    assert "Cannot match Docker Desktop engine IDs" in capsys.readouterr().err
     replies["docker.exe"] = "local"
     assert build_cache._desktop_disk() == disk
     disk.unlink()

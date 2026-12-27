@@ -2,9 +2,16 @@
 ARG BASE_IMAGE=ros:humble-ros-base-jammy
 FROM ubuntu:22.04 AS quadrants_builder
 ARG COMPUTE_MODE=cuda
+ARG ELESIM_QUADRANTS_JOBS=2
+ARG ELESIM_QUADRANTS_SHA256
 COPY quadrants/build.sh quadrants/newton-args.patch quadrants/whole-kernel-cse.patch quadrants/scene-compile.patch /build-input/
 RUN --mount=type=cache,id=elesim-quadrants-sdk,target=/var/cache/elesim-sdk,sharing=locked \
-    mkdir /out && if [ "$COMPUTE_MODE" != cpu ]; then bash /build-input/build.sh; fi
+    --mount=type=bind,source=quadrants,target=/mnt/elesim-native \
+    mkdir /out && if [ "$COMPUTE_MODE" != cpu ]; then \
+      if [ -n "$ELESIM_QUADRANTS_SHA256" ]; then \
+        printf '%s  %s\n' "$ELESIM_QUADRANTS_SHA256" /mnt/elesim-native/quadrants.so | sha256sum -c - && \
+        install -m 755 /mnt/elesim-native/quadrants.so /out/quadrants_python.cpython-310-x86_64-linux-gnu.so; \
+      else bash /build-input/build.sh; fi; fi
 
 FROM ros:humble-ros-base-jammy
 ARG COMPUTE_MODE=cuda

@@ -4177,6 +4177,7 @@ def test_docker_guard_recovery_hint_only_for_unreachable_desktop(engine, code):
 set -eu
 WSL_DISTRO_NAME=Ubuntu
 docker.exe() { echo unexpected-desktop-action >&2; }
+timeout() { shift 3; "$@"; }
 docker() { echo "$1" >&2; echo "$ENGINE"; }
 sleep() { :; }
 """ + guard + "echo attached"
@@ -4188,6 +4189,28 @@ sleep() { :; }
     assert ("docker.exe desktop start" in proc.stderr) == (not engine)
     assert ("automatic rebind is disabled" in proc.stderr) == (engine == "other")
     assert "unexpected-desktop-action" not in proc.stderr
+
+
+def test_docker_guard_retries_only_bounded_engine_queries(tmp_path):
+    guard = _docker_backend_guard(ContainerNetworkSettings(
+        docker_context="default", docker_engine_id="original",
+    ))
+    script = """
+set -eu
+timeout() {
+  echo "$*" >> probes
+  if [[ ! -e stalled ]]; then touch stalled; echo partial; return 124; fi
+  echo original
+}
+docker() { echo unbounded >> probes; return 1; }
+sleep() { :; }
+""" + guard + "echo attached"
+    proc = subprocess.run(["bash", "-c", script], cwd=tmp_path, check=True,
+                          capture_output=True, text=True, timeout=5)
+    assert proc.stdout.strip() == "attached"
+    assert (tmp_path / "probes").read_text().splitlines() == [
+        "-k 2 10 docker info --format {{.ID}}",
+    ] * 2
 
 
 @pytest.mark.parametrize("role", ["ui", "pilot", "sim"])
