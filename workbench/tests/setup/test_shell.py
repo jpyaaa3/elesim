@@ -256,3 +256,25 @@ def test_role_router_preserves_system_and_rejects_legacy_install(tmp_path):
     assert subprocess.run([*args, "beta"]).returncode == 64
     write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=False))
     assert subprocess.run(args).returncode == 64
+
+
+def test_missing_marker_does_not_fall_back_to_installation(scoped_operator):
+    run, prefix = scoped_operator
+    policy = prefix / "connections/demo/versions.json"
+    policy.parent.mkdir(parents=True)
+    policy.write_text("{}")
+    for args in (("update",), ("freeze", "demo"), ("remove", "demo", "--all-hosts"),
+                 ("create", "main", "--from", "demo", "--branch", "main", "--without-robot")):
+        assert json.loads(run(*args)) == ["--prefix", str(prefix), *args]
+
+
+def test_versioned_lifecycle_is_distributed_and_requires_explicit_removal(scoped_operator):
+    run, prefix = scoped_operator
+    policy = prefix / "connections/main/versions.json"
+    policy.parent.mkdir(parents=True)
+    policy.write_text("{}")
+    for verb, action in (("up", "up"), ("down", "down"), ("info", "status")):
+        assert json.loads(run(verb, "main")) == ["--prefix", str(prefix), action, "main"]
+    result = subprocess.run([prefix.parent / "separate bin/elesim", "remove", "main"],
+                            capture_output=True, text=True)
+    assert result.returncode == 64 and "--all-hosts" in result.stderr

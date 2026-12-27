@@ -191,6 +191,7 @@ def list_instances(prefix: Path, *, include_activity: bool = False) -> tuple[dic
                 raise ValueError(f"invalid pending release for {child.name}")
             row.update(branch=validate_branch(branch) if branch is not None else None,
                        enabled=policy.get("enabled") is True, revision=release.source_revision,
+                       frozen=policy.get("frozen") is True, removal_pending=bool(policy.get("removal")),
                        pending=pending and pending["sha"], recovery_required=bool(policy.get("transaction")))
         rows.append(row)
         expected[child.name] = {
@@ -215,7 +216,10 @@ def format_instances(rows: Sequence[dict], *, color: bool = False) -> str:
         lines = [row["system_id"] + (" (active)" if active else "")]
         if "revision" in row:
             policy = row["branch"] or "pinned"
-            lines.append(f"  {policy} @ {row['revision']}" + ("" if row["enabled"] else " (excluded)"))
+            suffix = " (frozen)" if row.get("frozen") else ("" if row["enabled"] else " (excluded)")
+            lines.append(f"  {policy} @ {row['revision']}" + suffix)
+            if row.get("removal_pending"):
+                lines.append(f"  removal incomplete: elesim remove {row['system_id']} --all-hosts")
             if row["pending"]:
                 lines.append(f"  pending: {row['pending']}")
             if row["recovery_required"]:

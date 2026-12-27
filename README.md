@@ -220,7 +220,7 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 ./elesim up <system-id>      # Start a registered system
 ./elesim down <system-id>    # Stop a registered system
 ./elesim logs <system-id>    # Check its logs
-./elesim remove <system-id>  # Remove the system registration
+./elesim remove <system-id>  # Remove a local, unversioned registration
 
 ./elesim tailscale login     # Log in to the Docker Desktop Tailscale sidecar
 ./elesim tailscale status    # Show sanitized Tailscale status
@@ -236,7 +236,7 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 ### 업데이트 대상을 확인하고 적용하기
 
 **인스턴스 갱신은 연결관리자에서 시스템을 저장한 운영자 호스트의 `bin/`에서 실행한다.**
-먼저 모든 참여 호스트에 새 관리 도구가 있어야 한다. 기존 Jetson Robot에는
+먼저 모든 참여 호스트에 [새 관리 도구](docs/management-refresh.md)가 있어야 한다. 기존 Jetson Robot에는
 [별도 이행 절차](docs/native-instance-migration.md)가 필요하다.
 시스템 이름으로 브랜치를 추측하지 않는다. 아래는 `demo`가 원격 `main`을 추적하는 예다.
 
@@ -249,20 +249,35 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 
 | 원하는 작업 | 운영자 명령 |
 | --- | --- |
+| 기존 시연 환경에서 Robot을 제외한 실험용 시스템 만들기 | `./elesim create main --from demo --branch main --without-robot` |
+| 실험용 시스템의 배치로 다른 브랜치 추적하기 | `./elesim create new_ik --from main --branch feature/new-ik` |
+| 실험용 시스템의 배치로 특정 커밋 고정하기 | `./elesim create replay --from main --commit 66a1ce0d` |
+| 직접 갱신과 전체 갱신 모두 일시 중지 | `./elesim freeze demo` |
+| 각 장비의 등록 버전과 실제 실행 역할 확인 | `./elesim versions main --hosts` |
 | 지정한 커밋으로 한 번 교체 | `./elesim overwrite demo 66a1ce0d` |
 | 직전 검증본으로 복귀 | `./elesim rollback demo` |
 | 대기 중인 후보 취소 | `./elesim discard-update demo` |
 | 중단된 교체 복구 | `./elesim recover-update demo` |
+| 정지한 실험 시스템을 모든 참여 호스트에서 등록 해제 | `./elesim remove replay --all-hosts` |
 
 커밋은 원격 브랜치와 태그의 이력에서 유일하게 식별되는 1~40자리 16진수로 지정한다.
 `overwrite` 뒤에도 다음 `update demo`는 기존 추적 브랜치를 따른다.
 여러 호스트 중 하나라도 실행 중이라면 후보를 준비하고 `pending`으로 남긴다.
 모두 정지한 뒤 같은 명령을 다시 실행하면 처음 조회한 커밋으로 교체한다.
-기동은 별도다. `./elesim up demo`는 해당 호스트에서 확정한 버전만 기동한다.
+버전이 확정된 운영자 작업 공간에서 `./elesim up main`, `./elesim info main`,
+`./elesim down main`은 저장된 모든 호스트에 적용된다. 실물 Robot을 포함하면
+기동 전에 장치 소유권과 현장 안전을 확인한다. 한 호스트만 제어할 때는 해당 장비에서
+`./elesim-instance main status`처럼 설치별 명령을 사용한다.
 
-**첫 `track` 성공 후** 인수 없는 `./elesim update`는 추적 중인 시스템을 순회한다.
+**인스턴스 정책을 저장한 뒤** 인수 없는 `./elesim update`는 추적 중인 시스템을 순회한다.
 위 예시는 시연본을 전체 갱신에서 제외한다. 포함하려면 `--exclude-from-all` 없이 다시 등록한다.
 연결관리자에서도 저장한 시스템의 브랜치와 대상 버전을 확인하고 갱신할 수 있다.
+`freeze`를 해제할 때는 다시 `track`한다. 고정한 뒤에도 `overwrite`와 `rollback`은
+가능하다. 원격 Git에 접속할 수 없으면 `./elesim versions demo`의 `frozen_sha`를
+40자리 그대로 `./elesim overwrite demo <전체-SHA> --plan`에 넣어 확인한 뒤
+`--plan`을 빼고 복원한다. 각 장비와의 관리 연결과 보존된 릴리스가 필요하다.
+기존 독립 실행형 D100 시연본은
+[별도 패키지 검증 절차](docs/demo-profile.md)를 따른다.
 
 ### 공통 설치 도구와 기본 릴리스 갱신
 
@@ -273,7 +288,7 @@ grep -E '^recorded_(repository|ref)=' ./elesim-update
 ```
 
 `recorded_ref=main`이면 `./elesim update --installation`으로 main을 받는다.
-첫 `track` 전에는 인수 없는 `./elesim update`도 같은 동작을 한다. 40자리 커밋으로
+인스턴스 관리 전에는 인수 없는 `./elesim update`도 같은 동작을 한다. 40자리 커밋으로
 고정된 설치는 기본 명령을 다시 실행해도 그 커밋을 사용한다. main을 계속
 추적하려면 `ELESIM_REF=main ./elesim update --installation`을 실행한다. 여러 호스트에서
 같은 버전을 재현할 때는 [동일 커밋으로 갱신하는 방법](docs/setup.md#update)을 따른다.

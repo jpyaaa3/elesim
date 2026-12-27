@@ -7,12 +7,13 @@ from typing import TYPE_CHECKING
 
 from ._security_storage import atomic_json, read_json_object, secure_absolute
 from .install_transaction import installation_lock
+from .native_access import check_access, publish_record
 from .instance_update import _hex, digest
 from .native_activation import (
     device_occupied, native_fence, native_revision_allowed, stopped_native_host,
 )
 from .native_instances import (
-    _validate_binding, native_status, restage_native_binding, select_native_instance,
+    _validate_binding, binding_identity, native_status, restage_native_binding, select_native_instance,
 )
 from .native_releases import publish_native_candidate, verify_native_release
 from .releases import runtime_data_digest
@@ -34,12 +35,9 @@ def _snapshot(host: HostUpdate, status: dict) -> dict:
     elif not native_revision_allowed(prefix, pin["sha"]):
         blocked = "Native Robot selected commit is not authorized by the local migration receipt"
     else:
-        from .configuration import _read_yaml
-
-        path = prefix / "native/instances" / host.system / "generations" / pin["job_id"]
-        data = _read_yaml(path / "installed.yaml")
-        security = data["dds"]["security_profile"]
-        endpoint = data["runtime"]["endpoint_id"]
+        identity = binding_identity(prefix, host.system, pin)
+        security = identity["dds"]["security_profile"]
+        endpoint = identity["network"]["robot_id"]
     busy = None if blocked else device_occupied(prefix)
     row = dict(
         version=1, uuid=status["install_uuid"], repository=host.state.source_repository,
@@ -50,6 +48,17 @@ def _snapshot(host: HostUpdate, status: dict) -> dict:
     )
     if blocked:
         row["blocked"] = blocked
+    else:
+        row.update(identity)
+        manifest = read_json_object(prefix / "native/releases" / pin["key"] / "manifest.json")
+        row["platform"] = manifest["inputs"]["platform"]
+        if busy:
+            from .native_lifecycle import lifecycle
+            status_row = lifecycle(prefix, host.system, status["install_uuid"], "status")
+            row["owner"] = status_row["owner"]
+            row["active"] = row["owner"] == host.system
+            if not row["active"] or status_row["state"] != "running":
+                row["blocked"] = "another native instance is active or service ownership is uncertain"
     return row
 
 
@@ -92,21 +101,41 @@ def _prepare(host: HostUpdate, job: str, sha: str, pin: dict, reuse: str) -> dic
 def execute_native(host: HostUpdate, request: dict) -> dict:
     prefix, system = host.prefix, host.system
     op = request["op"]
-    status = native_status(prefix, system)
-    current = _snapshot(host, status)
+    try:
+        status = native_status(prefix, system)
+        current = _snapshot(host, status)
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
+        if op != "inspect":
+            raise
+        return dict(version=1, uuid=host.owner.install_uuid, mode="native", root=str(prefix),
+                    repository=host.state.source_repository, active=None, occupied=None, key="",
+                    revision="", fence="", blocked=f"native registration unavailable: {exc}")
     if op == "check-start":
         from .native_activation import _ticket
         from .native_releases import _digest
         ticket = _ticket(prefix)
         if (current.get("blocked") or current["fence"] or current["active"] is not False
-                or ticket["system"] != system or ticket["binding"] != _digest(status["selected"])):
+                or ticket["system"] != system or ticket["binding"] != _digest(status["selected"])
+                or ticket["key"] != current["key"]):
             raise ValueError("the selected Robot version needs a valid activation ticket")
+        if (("dds" in request and current["dds"] != request["dds"])
+                or ("robot_id" in request and current["endpoints"]["robot"] != request["robot_id"])):
+            raise ValueError("native Robot DDS topology or endpoint changed")
+        check_access(prefix, system, status["selected"])
         return current
     if op == "inspect":
         if "sha" in request:
             candidate = _hex(request["sha"], 40)
             if not current.get("blocked") and not native_revision_allowed(prefix, candidate):
                 current["blocked"] = "Native Robot candidate commit is not authorized on this host"
+        if request.get("reuse") and not current.get("blocked"):
+            try:
+                key = _hex(request["reuse"], 64)
+                verify_native_release(prefix, key, _hex(request.get("sha"), 40))
+            except (ValueError, OSError, RuntimeError) as exc:
+                current["blocked"] = f"native rollback artifact unavailable: {exc}"
+        if request.get("robot_id") and current["endpoints"]["robot"] != request["robot_id"]:
+            current["blocked"] = "native Robot endpoint changed"
         return current
     if current.get("blocked") or current["uuid"] != request["uuid"]:
         raise ValueError(current.get("blocked") or "native installation changed")
@@ -156,7 +185,7 @@ def execute_native(host: HostUpdate, request: dict) -> dict:
                     or (fence is not None and fence != record)):
                 raise ValueError("native preparation changed")
             _validate_binding(prefix, system, target)
-            atomic_json(path, record)
+            publish_record(path, record)
             return {"locked": job}
         if op == "restore" and not fence and digest(pin) == request["fingerprint"]:
             return {"restored": True}

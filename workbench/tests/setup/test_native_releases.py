@@ -11,6 +11,8 @@ import yaml
 from elesim_setup import native_activation as activation
 from elesim_setup import native_instances as pins
 from elesim_setup import native_releases as native
+from elesim_setup import native_lifecycle as commands
+from elesim_setup import native_update
 from elesim_setup._security_storage import SecurityAuthorityError
 from elesim_setup.ownership import SystemdUnitOwnership, write_ownership_manifest
 from elesim_setup.state import DdsSettings
@@ -22,6 +24,12 @@ _DDS = DdsSettings(interface="tailscale0", system_id="trial")
 
 @pytest.fixture
 def site(local_state, monkeypatch):
+    monkeypatch.setattr(activation, "require_inactive_units", lambda: None)
+    monkeypatch.setattr(commands, "_show", lambda *_: pytest.fail("unexpected systemd read"))
+    monkeypatch.setattr(commands, "_request", lambda *_: pytest.fail("unexpected systemd request"))
+    monkeypatch.setattr(commands, "check_access", lambda *a, **kw: None)
+    monkeypatch.setattr(pins, "check_access", lambda *a, **kw: None)
+    monkeypatch.setattr(native_update, "check_access", lambda *a, **kw: None)
     state = local_state(roles=("robot",), dds=_DDS)
     prefix = state.prefix_path
     prefix.mkdir()
@@ -47,7 +55,7 @@ def site(local_state, monkeypatch):
     units.mkdir()
     monkeypatch.setattr(activation, "_UNIT_DIR", units)
     for name in activation._UNITS:
-        (units / name).write_text("legacy unit")
+        (units / name).write_text("User=elesim\n" if name == "elesim-robot.service" else "User=elesim-unitree\n")
     write_ownership_manifest(
         prefix=prefix, bin_dir=state.bin_path, edition="general",
         inventory_roots=(installed,), managed_roots=(prefix / "apps",),
@@ -147,7 +155,9 @@ def test_compare_and_swap_is_scoped_and_requires_valid_artifacts(site, monkeypat
     b = native.publish_native_candidate(prefix, source, "b" * 40, _JOB)
     y = pins.prepare_native_instance(prefix, "trial", b, "b" * 40, "job-b")
     z = pins.prepare_native_instance(prefix, "demo", a, _SHA, _JOB,
-                                     dds=replace(_DDS, system_id="demo", domain_id=71))
+                                     dds=replace(_DDS, system_id="demo", domain_id=71),
+                                     network=replace(native.native_installation(prefix)[0].network,
+                                                     robot_id="robot-demo"))
     pins.select_native_instance(prefix, "trial", x, None)
     pins.select_native_instance(prefix, "demo", z, None)
     with pytest.raises(ValueError, match="pin changed"):
@@ -166,7 +176,9 @@ def test_compare_and_swap_is_scoped_and_requires_valid_artifacts(site, monkeypat
 
 
 def test_builder_commands_do_not_enter_services_or_symlink_overlay(site, monkeypatch, tmp_path):
-    _, source = site
+    prefix, _ = site
+    # Exercise the actual protocol, ROSIDL and Robot schema declarations.
+    source = native.native_installation(prefix)[0].source_path
     build = tmp_path / "candidate"
     build.mkdir()
     commands = []
@@ -271,7 +283,7 @@ def test_launcher_keeps_both_locks_and_checks_ticket(migrated, monkeypatch):
         assert len(fds) == 2 and all(os.get_inheritable(fd) for fd in fds)
         raise Executed
 
-    token = dict(system="trial", binding=native._digest(pin))
+    token = dict(system="trial", binding=native._digest(pin), key=pin["key"])
     monkeypatch.setattr(activation, "_ticket", lambda _: token)
     assert host.execute({"op": "check-start"})["key"] == pin["key"]
     monkeypatch.setattr(activation, "_lifetime_fd", acquire)
@@ -416,7 +428,7 @@ def test_initial_staging_receipt_pin_and_ticket(site, monkeypatch, capsys):
                "--wheelhouse", str(prefix), "--sha", _SHA])
     result = json.loads(capsys.readouterr().out)
     draft = Path(result["migration"])
-    assert (draft / "elesim-native.conf").read_text().count("0644 root root") == 3
+    assert (draft / "elesim-native.conf").read_text().count("0644 root root") == 4
     assert not pins.native_status(prefix, "trial")["selected"]
     with pytest.raises(ValueError, match="migration"):
         pins.initialize_native(prefix, "trial", job)
@@ -426,6 +438,7 @@ def test_initial_staging_receipt_pin_and_ticket(site, monkeypatch, capsys):
         assert "elesim_setup.native_activation" in (draft / directory / activation._DROPIN).read_text()
         (prefix / name.replace(".service", ".role.lock")).touch()
     activation._LOCK.touch()
+    (prefix / "elesim-lifecycle.lock").touch()
     shutil.copyfile(draft / "native-activation.json", activation._RECEIPT)
     assert activation.native_migration_ready(prefix)
     assert pins.initialize_native(prefix, "trial", job)["key"] == result["key"]
@@ -443,6 +456,7 @@ def test_untouched_running_participant_can_acknowledge_abort(migrated, monkeypat
     host, _ = migrated
     row = host.execute({"op": "inspect"})
     monkeypatch.setattr(native_update, "device_occupied", lambda _: True)
+    monkeypatch.setattr(commands, "lifecycle", lambda *args: dict(owner="trial", state="running"))
     monkeypatch.setattr(native_update, "stopped_native_host", lambda _: pytest.fail("not ours to lock"))
     req = dict(sha=_SHA, job="5" * 32, uuid=row["uuid"], fingerprint=row["fingerprint"])
     assert host.execute(dict(req, op="restore"))["restored"]
@@ -459,3 +473,361 @@ def test_registration_detects_rewritten_release_manifest(migrated):
     manifest.write_text(json.dumps(receipt))
     with pytest.raises(ValueError, match="after registration"):
         pins.launch_pin(host.prefix, "trial", "robot")
+
+
+@pytest.fixture
+def legacy(site, monkeypatch):
+    from elesim_setup import native_migration as migration
+    prefix, _ = site
+    state, original = native.native_installation(prefix)
+    (prefix / "tools").mkdir()
+    (prefix / "ros").mkdir()
+    (prefix / "ros/legacy").write_bytes(b"ros")
+    (prefix / "tools/legacy").write_bytes(b"tools")
+    paths = []
+    for name in ("elesim", "elesim-update", "elesim-robot", "elesim-unitree-bridge", "elesim-net"):
+        target = state.bin_path / name
+        target.write_bytes(b"#!/usr/bin/env bash\necho legacy\n")
+        target.chmod(0o755)
+        paths.append(target)
+    original.path.unlink()
+    write_ownership_manifest(
+        prefix=prefix, bin_dir=state.bin_path, edition="general", inventory_roots=(prefix / "apps",),
+        managed_roots=(prefix / "apps",), created_roots=(), wrapper_paths=tuple(paths),
+        manifest_path=original.path, systemd_units=original.systemd_units,
+        install_uuid=original.install_uuid,
+    )
+    monkeypatch.setattr(migration, "_host", lambda: {})
+    monkeypatch.setattr(migration, "require_inactive_units", lambda: None)
+    monkeypatch.setattr(activation, "_host_file", lambda path: path)
+    monkeypatch.setattr(migration, "checkout_source", lambda *args: None)
+
+    def build(root, *_):
+        target = root / "venv/bin/python"
+        target.parent.mkdir(parents=True)
+        target.touch()
+    monkeypatch.setattr(migration, "_build_tools", build)
+    return migration, state, prefix
+
+
+def test_management_only_switch_preserves_legacy_and_roundtrips(legacy):
+    migration, state, prefix = legacy
+    before = {p.name: p.read_bytes() for p in state.bin_path.iterdir()}
+    previous = (prefix / "install-ownership.json").read_bytes()
+    legacy_files = migration._fingerprint(prefix)
+    result = migration.migrate_tools(prefix, "new", prefix, _SHA, prefix)
+    assert result["legacy"] == native._digest(legacy_files)
+    assert activation.control_python(prefix) == Path(result["management"])
+    assert (state.bin_path / "elesim-native").exists()
+    assert "_version-host" in (state.bin_path / "elesim").read_text()
+    assert migration._fingerprint(prefix) == legacy_files
+    assert not (prefix / "native/instances").exists()
+    with pytest.raises(ValueError, match="refresh refused"):
+        activation.refuse_legacy_refresh(prefix)
+    migration.restore_tools(prefix, "new")
+    assert before == {p.name: p.read_bytes() for p in state.bin_path.iterdir()}
+    assert previous == (prefix / "install-ownership.json").read_bytes()
+    assert not (prefix / "native/control.json").exists()
+
+
+def test_management_switch_refuses_unknown_wrapper_and_restores_interrupted_publication(legacy, monkeypatch):
+    migration, state, prefix = legacy
+    wrapper = state.bin_path / "elesim"
+    before = wrapper.read_bytes()
+    wrapper.write_text("unmanaged")
+    with pytest.raises(ValueError, match="wrapper changed"):
+        migration.migrate_tools(prefix, "unknown", prefix, _SHA, prefix)
+    assert not (prefix / "native").exists()
+    wrapper.write_bytes(before)
+    publish = migration._replace
+    def interrupt(path, content, mode):
+        if path.name == "elesim-update" and content != before:
+            raise OSError("disk")
+        publish(path, content, mode)
+    monkeypatch.setattr(migration, "_replace", interrupt)
+    with pytest.raises(RuntimeError, match="disk"):
+        migration.migrate_tools(prefix, "interrupted", prefix, _SHA, prefix)
+    assert wrapper.read_bytes() == before
+    assert not (prefix / "native/control.json").exists()
+    assert not (state.bin_path / "elesim-native").exists()
+
+
+def test_secondary_enrollment_preserves_first_pin_and_hardware(migrated):
+    host, first = migrated
+    old = (host.prefix / "native/instances/trial/state.json").read_bytes()
+    args = [host.prefix, "secondary", "secondary-1", first["key"], first["sha"]]
+    with pytest.raises(ValueError, match="Unitree"):
+        pins.enroll_native(*args, 69, "robot-second", "eno1", (), None)
+    with pytest.raises(ValueError, match="separate"):
+        pins.enroll_native(*args, _DDS.domain_id, "robot-second", "tailscale0", (), None)
+    result = pins.enroll_native(*args, 69, "robot-second", "tailscale0", ("100.64.0.2",), None)
+    assert result["key"] == first["key"]
+    assert (host.prefix / "native/instances/trial/state.json").read_bytes() == old
+    root = host.prefix / "native/instances/secondary/generations/secondary-1"
+    settings = yaml.safe_load((root / "installed.yaml").read_text())
+    assert settings["dds"]["system_id"] == "secondary" and settings["dds"]["domain_id"] == 69
+    assert settings["runtime"]["endpoint_id"] == "robot-second"
+    assert settings["go2"]["network_interface"] == "eno1" and settings["arm"]["baudrate"] == 57600
+    with pytest.raises(ValueError, match="already exists"):
+        pins.enroll_native(*args, 69, "robot-second", "tailscale0", (), None)
+
+
+@pytest.mark.parametrize("managed", [False, True])
+def test_operator_export_to_nonactivating_secondary_robot(migrated, tmp_path, managed, capsys):
+    from elesim_connections.connection_manager import (
+        ConnectionTopology, DdsEndpoint, DdsGraphSettings, DeploymentUnit, ManagedHost, RoleAssignment,
+    )
+    from elesim_connections.security_authority import Sros2Authority
+    from elesim_setup.instance_update import HostUpdate
+    from test_security_authority import FakeRos2SecurityRunner
+    from test_secure_deployment import _ssh
+
+    host, first = migrated
+    prefix, operator = host.prefix, tmp_path / "operator"
+    original = prefix / "native/instances/trial/state.json"
+    before = original.read_bytes()
+    topology = ConnectionTopology("secondary", "sros2" if managed else "trusted-network", (
+        ManagedHost("operator", True, DdsEndpoint("100.64.0.1", "tailscale0"), None,
+                    (RoleAssignment("ui", "ui-main"),)),
+        ManagedHost("jetson", False, DdsEndpoint("100.64.0.2", "tailscale0"), _ssh(), jetson=True,
+                    units=(DeploymentUnit("runtime", (RoleAssignment("pilot", "pilot-main"),)),
+                           DeploymentUnit("robot-native", (RoleAssignment("robot", "robot-second"),),
+                                          install_mode="native", lifecycle="systemd", install_root=str(prefix),
+                                          bin_dir=str(host.state.bin_path), install_uuid=host.owner.install_uuid))),
+    ), dds_graph=DdsGraphSettings(domain_id=69, discovery_mode="static"))
+    topology.save(operator / "connections/secondary/topology.json")
+    output = tmp_path / "handoff"
+    export = ["--prefix", str(operator), "--system", "secondary", "export-enrollment",
+              "--host-id", "jetson", "--output", str(output)]
+    onboard = ["--prefix", str(prefix), "--system", "secondary", "enroll-plan",
+               "--key", first["key"], "--sha", first["sha"], "--job", "new-robot",
+               "--plan", str(output / "enrollment.json"), "--plan-sha256"]
+    if managed:
+        # The existing fixture emits text placeholders only, with no ROS or keys.
+        runner = FakeRos2SecurityRunner()
+        def simulate(command):
+            assert command[1] == "ROS_DOMAIN_ID=69"
+            runner(("env", "ROS_DOMAIN_ID=0", *command[2:]))
+        authority = Sros2Authority(operator / "authority/secondary", runner=simulate)
+        generation = authority.begin_generation("secondary", generation="g-second", domain_id=69)
+        identities = tuple(generation.create_enclave(a.role, a.endpoint_id)
+                           for a in topology.host("jetson").assignments)
+        generation.stage_host_bundle("jetson", identities)
+        mixed = generation.publish() / "bundles/jetson"
+        export += ["--generation", "g-second"]
+        with pytest.raises(ValueError, match="Robot-only"):
+            pins.enroll_native(prefix, "secondary", "new-robot", first["key"], first["sha"],
+                               69, "robot-second", "tailscale0", (), mixed)
+        assert not (prefix / "maintenance/updates/new-robot").exists()
+    assert pins.main(export) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert not (prefix / "native/instances/secondary").exists()
+    assert not any("pilot" in str(p.relative_to(output)) or p.name == "private" for p in output.rglob("*"))
+    assert "operator@" not in json.dumps(result) and "identity" not in json.dumps(result)
+    with pytest.raises(ValueError, match="digest mismatch"):
+        pins.main([*onboard, "0" * 64])
+    plan = output / "enrollment.json"
+    reviewed = plan.read_bytes()
+    plan.write_text(json.dumps(dict(json.loads(reviewed), install_uuid="different-installation")))
+    with pytest.raises(ValueError, match="installation or system mismatch"):
+        pins.main([*onboard, native.file_sha256(plan)])
+    plan.write_bytes(reviewed)
+    if managed:
+        assert authority.active() is None
+        cert = output / "security/keystore/public/identity_ca.cert.pem"
+        contents = cert.read_bytes()
+        cert.write_text("tampered")
+        with pytest.raises(SecurityAuthorityError, match="digest"):
+            pins.main([*onboard, result["sha256"]])
+        cert.write_bytes(contents)
+    assert not (prefix / "native/instances/secondary").exists()
+    assert pins.main([*onboard, result["sha256"]]) == 0
+    enrolled = HostUpdate(prefix, "secondary").execute({"op": "inspect"})
+    assert enrolled["active"] is False and enrolled["endpoints"] == {"robot": "robot-second"}
+    assert enrolled["dds"]["static_peers"] == list(topology.discovery_peers("jetson"))
+    assert enrolled["security"] == topology.security_profile and enrolled["dds"]["domain_id"] == 69
+    assert original.read_bytes() == before
+    if managed:
+        assert authority.active() is None and enrolled["generation"] == "g-second"
+    with pytest.raises(ValueError, match="already exists"):
+        pins.main([*onboard, result["sha256"]])
+
+
+def test_check_start_requires_exact_enrollment_and_reusable_artifact(migrated, monkeypatch):
+    host, pin = migrated
+    current = host.execute(dict(op="inspect", sha=pin["sha"], reuse=pin["key"]))
+    assert "blocked" not in current
+    assert "rollback" in host.execute(dict(op="inspect", sha=pin["sha"], reuse="d" * 64))["blocked"]
+    assert "endpoint" in host.execute(dict(op="inspect", robot_id="other"))["blocked"]
+    token = dict(system="trial", binding=native._digest(pin), key=pin["key"])
+    monkeypatch.setattr(activation, "_ticket", lambda _: token)
+    request = dict(op="check-start", dds=current["dds"], robot_id="robot-go2")
+    assert host.execute(request)["key"] == pin["key"]
+    for field, value in (("domain_id", 33), ("interface", "eth8"), ("static_peers", ["a"])):
+        with pytest.raises(ValueError, match="topology"):
+            host.execute(dict(request, dds={**request["dds"], field: value}))
+
+
+def test_prepublication_acl_failure_leaves_previous_pin(migrated, site, monkeypatch):
+    host, first = migrated
+    prefix, source = site
+    key = native.publish_native_candidate(prefix, source, "f" * 40, _JOB)
+    target = pins.restage_native_binding(prefix, "trial", key, "f" * 40, "acl-job", first)
+    pointer = prefix / "native/instances/trial/state.json"
+    old = pointer.read_bytes()
+    def denied(base, system, binding, *, pointer, provision):
+        assert pointer.name.startswith(".native-") and provision and binding == target
+        raise ValueError("missing ACL")
+    monkeypatch.setattr(pins, "check_access", denied)
+    with pytest.raises(ValueError, match="missing ACL"):
+        pins.select_native_instance(host.prefix, "trial", target, first)
+    assert pointer.read_bytes() == old and not list(pointer.parent.glob(".native-*"))
+
+
+@pytest.fixture
+def fake_services(migrated, monkeypatch):
+    from contextlib import nullcontext
+    host, pin = migrated
+    active = set()
+    requests = []
+    def show(name):
+        running = name in active
+        return dict(ActiveState="active" if running else "inactive", MainPID="42" if running else "0",
+                    InvocationID="a" * 32)
+    def request(action):
+        requests.append(action)
+        if action == "start":
+            active.update(activation._UNITS)
+        else:
+            active.clear()
+    ticket = dict(system="trial", binding=native._digest(pin), key=pin["key"],
+                  install_uuid=pin["install_uuid"], deployment="d" * 32)
+    monkeypatch.setattr(activation, "_lifetime_fd", lambda *args: nullcontext())
+    monkeypatch.setattr(activation, "_ticket", lambda _: ticket)
+    monkeypatch.setattr(commands, "_show", show)
+    monkeypatch.setattr(commands, "_request", request)
+    monkeypatch.setattr(commands, "_held", lambda name: name in active)
+    return host, pin, active, requests, ticket
+
+
+def test_owner_ticket_prevents_cross_instance_start_stop_and_logs(fake_services):
+    host, pin, _, requests, _ = fake_services
+    def action(system, op):
+        return commands.lifecycle(host.prefix, system, pin["install_uuid"], op)
+    assert action("trial", "status")["state"] == "inactive"
+    assert action("trial", "start")["state"] == "running"
+    assert action("trial", "status")["network"] == {"robot_id": "robot-go2"}
+    seen = action("other", "status")
+    assert seen["owner"] == "trial" and not seen["running_roles"]
+    for op in ("stop", "start", "logs"):
+        with pytest.raises(ValueError, match="does not own"):
+            action("other", op)
+    with pytest.raises(ValueError, match="occupied"):
+        action("trial", "start")
+    assert action("trial", "stop")["state"] == "inactive"
+    assert requests == ["start", "stop"]
+
+
+def test_drift_or_unmanaged_service_blocks_control(fake_services, monkeypatch):
+    host, pin, active, requests, ticket = fake_services
+    args = (host.prefix, "trial", pin["install_uuid"])
+    with pytest.raises(ValueError, match="UUID"):
+        commands.lifecycle(host.prefix, "trial", "other", "start")
+    active.add(activation._UNITS[0])
+    assert commands.lifecycle(*args, "status")["state"] == "degraded"
+    ticket["binding"] = "unrelated"
+    with pytest.raises(ValueError, match="owner"):
+        commands.lifecycle(*args, "stop")
+    monkeypatch.setattr(commands, "_held", lambda _: False)
+    with pytest.raises(RuntimeError, match="unconfirmed"):
+        commands.lifecycle(*args, "stop")
+    assert requests == []
+
+
+def test_standalone_demo_is_rejected_before_any_native_build(site, monkeypatch):
+    prefix, source = site
+    (source / "installer/demo").mkdir(parents=True)
+    monkeypatch.setattr(native, "_build", lambda *_: pytest.fail("standalone demo entered Robot build"))
+    with pytest.raises(ValueError, match="standalone"):
+        native.publish_native_candidate(prefix, source, _SHA, _JOB)
+    assert not (prefix / "native").exists()
+
+
+def test_posix_mask_and_named_user_precedence(tmp_path, monkeypatch):
+    import os
+    from elesim_setup import native_access as access
+
+    path = tmp_path / "private"
+    path.touch(mode=0o640)
+    uid = os.geteuid() + 50
+    reader = access.Account(uid, frozenset({os.getegid()}))
+    monkeypatch.setattr(access, "_acl", lambda _: [(2, 7, uid), (4, 0, 0)])
+    assert access._rights(path, path.stat(), reader) == 4
+    monkeypatch.setattr(access, "_acl", lambda _: [(2, 0, uid), (4, 4, 0)])
+    assert access._rights(path, path.stat(), reader) == 0
+
+
+def test_bridge_acl_authorization_and_key_refusal(migrated, monkeypatch):
+    import os
+    from elesim_setup import native_access as access
+
+    host, pin = migrated
+    pin = dict(pin, generation="g-trial")
+    root = host.prefix / "native/instances/trial/generations" / pin["job_id"]
+    private = root / "keystore"
+    private.mkdir(mode=0o700)
+    overlay = host.prefix / "unitree/install"
+    overlay.mkdir(parents=True)
+    (overlay / "setup.bash").touch()
+    config = yaml.safe_load((root / "installed.yaml").read_text())
+    config["go2"].update(ros_workspace=str(overlay.parent), enabled=True)
+    config["runtime"]["use_go2"] = True
+    users = access.service_users(config)
+    policy = {"service_users": users, "grant_native_acl": False}
+    bridge = os.geteuid() + 50
+    pointer = root / "binding.json"
+    monkeypatch.setattr(access, "_read_yaml", lambda _: config)
+    monkeypatch.setattr(access, "read_json_object", lambda _: policy)
+    monkeypatch.setattr(activation, "_host_file", lambda p: p)
+    monkeypatch.setattr(access.Account, "lookup", lambda user: access.Account(
+        bridge if user == users["unitree-bridge"] else os.geteuid(), frozenset()))
+    monkeypatch.setattr(access, "_paths", lambda *_: [(pointer, 4)])
+    monkeypatch.setattr(access, "_acl", lambda _: [])
+    granted = []
+    def rights(path, info, account):
+        if account.uid != bridge:
+            return 7
+        if path == pointer:
+            return 4 if granted else 0
+        if path == private:
+            return 0 if len(granted) < 2 else 5
+        return 5
+    def grant(args, **options):
+        assert args == ["/usr/bin/setfacl", "-m", f"u:{bridge}:r--", "--", pointer]
+        granted.append(pointer)
+    monkeypatch.setattr(access, "_rights", rights)
+    monkeypatch.setattr(access.subprocess, "run", grant)
+    with pytest.raises(ValueError, match="missing unitree-bridge"):
+        access.check_access(host.prefix, "trial", pin, provision=True)
+    policy["grant_native_acl"] = True
+    access.check_access(host.prefix, "trial", pin, provision=True)
+    access.check_access(host.prefix, "trial", pin)
+    assert granted == [pointer]
+    granted.append(private)
+    with pytest.raises(ValueError, match="credentials"):
+        access.check_access(host.prefix, "trial", pin)
+
+
+def test_no_lock_does_not_prove_stopped(site, monkeypatch):
+    from contextlib import nullcontext
+
+    prefix, _ = site
+    monkeypatch.setattr(activation, "native_migration_ready", lambda _: True)
+    monkeypatch.setattr(activation, "_lifetime_fd", lambda *args: nullcontext())
+    def busy():
+        raise ValueError("legacy service still active")
+    monkeypatch.setattr(activation, "require_inactive_units", busy)
+    with pytest.raises(ValueError, match="legacy service"):
+        activation.device_occupied(prefix)
+    with pytest.raises(ValueError, match="legacy service"), activation.stopped_native_host(prefix):
+        pytest.fail("unmanaged service accepted")

@@ -306,6 +306,8 @@ class ConnectionDeploymentRunner:
         instance_release_key: str | None = None,
         instance_turn: TurnSettings | None = None,
         instance_turn_urls: Sequence[str] = (),
+        new_placements: Mapping[str, Any] | None = None,
+        issuer_command: Callable[[Sequence[str]], None] | None = None,
     ) -> None:
         try:
             self.authority_root = secure_absolute(authority_root)
@@ -331,6 +333,8 @@ class ConnectionDeploymentRunner:
         )
         self.instance_turn = None if instance_turn is None else instance_turn.validate()
         self.instance_turn_urls = tuple(str(value) for value in instance_turn_urls)
+        self._new_placements = new_placements
+        self._issuer_command = issuer_command
         NetworkSettings(turn_urls=self.instance_turn_urls).validate()
         self._runtime_launch_options: RuntimeLaunchOptions | None = None
         self._runtime_inventory_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
@@ -417,6 +421,8 @@ class ConnectionDeploymentRunner:
                 authority = Sros2Authority(
                     self.authority_root / topology.system_id
                 )
+                if self._issuer_command is not None:
+                    authority.runner = self._issuer_command
                 active = authority.active()
                 if action == "prepare":
                     action = "rotate" if active is not None else "provision"
@@ -438,6 +444,13 @@ class ConnectionDeploymentRunner:
         ):
             raise ValueError("recovery is supported only for managed SROS2 topologies")
 
+        if action in {"start", "stop"}:
+            from .instance_update import guard_lifecycle, version_managed
+            version_path = self._version_path(topology)
+            if version_managed(version_path):
+                if not scoped_install:
+                    raise ValueError("versioned lifecycle requires a scoped installation")
+                guard_lifecycle(version_path, topology, stopping=action == "stop")
         operations = self._operations(topology)
         journal: dict[str, object] | None = None
         scoped_lock: int | None = None
@@ -1907,7 +1920,15 @@ class ConnectionDeploymentRunner:
         starting: bool = False,
     ) -> ConnectionTopology:
         plans = self._scoped_unit_plans(topology, operations)
-        if runtime_options is None:
+        if self._new_placements is not None:
+            if (starting or runtime_options is not None or any(plan[4] is not None for plan in plans)
+                    or set(self._new_placements) != {f"{h.host_id}/{u.unit_id}" for h, u, *_ in plans}):
+                raise ValueError("create requires a new, unregistered destination on every host")
+            plans = [
+                (h, u, self._new_placements[f"{h.host_id}/{u.unit_id}"].apply(instance), release, None, None)
+                for h, u, instance, release, _, _ in plans
+            ]
+        elif runtime_options is None:
             # Re-registering a release without new choices must retain the
             # previous per-role policies, including software-rendered UI.
             plans = [
@@ -1951,10 +1972,31 @@ class ConnectionDeploymentRunner:
 
         if starting:
             generation = self._authority_generation(authority) if authority is not None else ""
-            from .instance_update import reuse_selection
-            if plans and reuse_selection(self._version_path(topology), topology, plans, generation):
+            from .instance_update import reuse_selection, version_managed
+            version_path = self._version_path(topology)
+            if version_managed(version_path):
+                if self.instance_turn is None and not self.instance_turn_urls:
+                    # The operator CLI has no TURN flags. Keep each host's
+                    # registered relay policy, including allocated ports.
+                    plans = [
+                        (host, unit, replace(instance, turn=previous.turn, turn_urls=previous.turn_urls)
+                         if previous else instance, release, previous, prior)
+                        for host, unit, instance, release, previous, prior in plans
+                    ]
+                if not reuse_selection(version_path, topology, plans, generation):
+                    raise ValueError(
+                        "confirmed instance deployment, security generation or runtime options changed; "
+                        "review the selection before starting"
+                    )
                 # Still require native enrollment, capability, network and idle checks.
-                self._plan_native_units(topology, operations, action)
+                for host in topology.hosts:
+                    if host.robot_units:
+                        native = self._native_host(host)
+                        operation = operations[host.host_id]
+                        operation.runtime_network_check(native)
+                        operation.runtime_preflight(native).require_for(native, require_security_write=False)
+                        if operation.status(native).get("state") != "inactive":
+                            raise RuntimeError("native Robot is busy or not registered")
                 log("Reusing the confirmed instance version and its enrolled role credentials.")
                 return topology
             if plans and (authority is None or generation) and not any(host.robot_units for host in topology.hosts) and all(
@@ -3316,9 +3358,11 @@ class ConnectionDeploymentRunner:
         self,
         topology: ConnectionTopology,
     ) -> Mapping[str, HostOperations]:
+        from .instance_update import version_managed
         lifecycle = InstalledElesimLifecycle(
             topology,
             scoped=self._local_install_scope(),
+            require_managed_robot=version_managed(self._version_path(topology)),
         )
         connector = ParamikoConnector()
         result: dict[str, HostOperations] = {}

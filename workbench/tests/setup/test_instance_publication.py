@@ -171,6 +171,11 @@ def test_update_fence_blocks_removal_before_docker(host, monkeypatch):
         instance_remove.remove_instance(**request)
     assert not calls and retention.exists()
     fence.unlink()
+    with pytest.raises(instance_remove.InstanceRemovalError, match="--all-hosts"):
+        instance_remove.remove_instance(**request)
+    assert not calls and retention.exists() and state.exists()
+    # Only untracked legacy registrations can use the single-host bridge.
+    retention.unlink()
     instance_remove.remove_instance(**request)
     assert len(calls) == 1 and not retention.exists()
 
@@ -179,6 +184,34 @@ def test_candidate_engine_mismatch_prevents_build(host, monkeypatch):
     prefix, source, builds, _ = host
     monkeypatch.setattr(pub, "_docker", lambda *args: "foreign-engine")
     with pytest.raises(ValueError, match="Engine identity"):
+        pub.publish_candidate(prefix, source, SHA, JOB)
+    assert not builds
+
+
+@pytest.mark.parametrize("relative,before,after,reason", [
+    ("runtime/common/protocol/elesim_protocol/messages.py",
+     "PROTOCOL_VERSION = 6", "PROTOCOL_VERSION = 7", "PROTOCOL_VERSION"),
+    ("runtime/common/elesim_interfaces/msg/EndpointDescriptor.msg", "", "bool injected\n", "ROSIDL"),
+    ("runtime/common/elesim_interfaces/CMakeLists.txt", '"msg/Telemetry.msg"', "", "ROSIDL"),
+    ("config/ui/default.yaml", "schema_version: 2", "schema_version: 3", "schema"),
+])
+def test_incompatible_candidate_never_reaches_build(host, relative, before, after, reason):
+    prefix, source, builds, _ = host
+    path = source / "payload" / relative
+    text = path.read_text()
+    assert before in text
+    path.write_text(text.replace(before, after, 1))
+    pub.write_release_index(source.parent / "checkout.json", {"sha": SHA, "digest": runtime_data_digest(source)})
+    with pytest.raises(ValueError, match=reason):
+        pub.publish_candidate(prefix, source, SHA, JOB)
+    assert not builds and not (source.parent / "retention.json").exists()
+
+
+def test_standalone_demo_rejected_even_on_ui_host_before_any_build(host):
+    prefix, source, builds, _ = host
+    (source / "demo.example.yaml").touch()
+    pub.write_release_index(source.parent / "checkout.json", {"sha": SHA, "digest": runtime_data_digest(source)})
+    with pytest.raises(ValueError, match="standalone D100"):
         pub.publish_candidate(prefix, source, SHA, JOB)
     assert not builds
 

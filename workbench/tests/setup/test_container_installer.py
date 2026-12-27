@@ -4188,3 +4188,25 @@ sleep() { :; }
     assert ("docker.exe desktop start" in proc.stderr) == (not engine)
     assert ("automatic rebind is disabled" in proc.stderr) == (engine == "other")
     assert "unexpected-desktop-action" not in proc.stderr
+
+
+@pytest.mark.parametrize("role", ["ui", "pilot", "sim"])
+def test_private_update_directory_preserves_bootstrap_build_identity(local_state, role):
+    """A host's umask and the separate release recipe are not application build inputs."""
+    state = local_state(roles=(role,))
+    setup = ContainerInstaller(state)
+    old = os.umask(0o022)
+    try:
+        setup._write_role_context(role)
+        initial = setup._image_fingerprints[role]
+        os.umask(0o077)
+        setup._write_role_context(role)
+    finally:
+        os.umask(old)
+    assert initial == setup._image_fingerprints[role]
+    context = setup._build_root / role
+    assert not (context / "Dockerfile.release").exists()
+    assert (context / "Dockerfile").stat().st_mode & 0o777 == 0o644
+    assert (context / "app").stat().st_mode & 0o777 == 0o755
+    if role == "sim":
+        assert (context / "app/elesim_sim/config/__init__.py").is_file()

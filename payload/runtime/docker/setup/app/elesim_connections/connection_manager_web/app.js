@@ -259,6 +259,11 @@ async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
   headers.set("X-Elesim-Token", token);
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
+  if (path === "/api/versions/hosts") {
+    options.signal = AbortSignal.timeout(155000);
+  } else if (path === "/api/job" || path.startsWith("/api/job?") || path.startsWith("/api/job/") || path === "/api/versions") {
+    options.signal = AbortSignal.timeout(30000);
+  }
   const response = await fetch(path, {...options, headers});
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || `${response.status} ${response.statusText}`);
@@ -1068,15 +1073,24 @@ function applyTopology(topology) {
 function selectSavedVersion(system) {
   const panel = byId("version-panel");
   versionRead++;
+  byId("version-hosts").hidden = true;
+  byId("version-probe").disabled = false;
   panel.dataset.system = system;
   panel.dataset.loaded = "";
+  panel.review = null;
+  panel.versions = null;
+  byId("version-plan").hidden = true;
+  byId("version-error").hidden = true;
+  byId("version-frozen").hidden = true;
+  byId("version-frozen-sha").hidden = true;
+  byId("version-fill-frozen").hidden = true;
   byId("version-hint").hidden = !!system;
   byId("version-tools").hidden = !system;
   byId("version-branch").value = "";
   byId("version-exclude").checked = false;
   byId("version-recovery").hidden = true;
   byId("version-sha").value = "";
-  for (const name of ["current", "selected", "previous", "pending"]) {
+  for (const name of ["current", "selected", "running", "previous", "pending", "success"]) {
     const cell = byId(`version-${name}`);
     cell.textContent = "—";
     cell.title = "";
@@ -1089,22 +1103,86 @@ async function refreshVersions() {
   const system = panel.dataset.system;
   if (!system || panel.hidden || !panel.open) return;
   const read = ++versionRead;
+  byId("version-hosts").hidden = true;
+  byId("version-probe").disabled = false;
   panel.dataset.loaded = "";
+  panel.review = null;
+  byId("version-plan").hidden = true;
   updateWorkflow();
   const state = await api("/api/versions");
   if (read !== versionRead || state.system_id !== system) return;
-  for (const name of ["selected", "previous", "pending"]) {
+  for (const name of ["selected", "running", "previous", "pending"]) {
     const cell = byId(`version-${name}`);
     cell.textContent = state[name]?.slice(0, 12) || "—";
     cell.title = state[name] || "";
   }
   byId("version-current").textContent = state.branch || "—";
+  byId("version-success").textContent = state.last_success || "—";
+  byId("version-error").textContent = state.last_error || "";
+  byId("version-error").hidden = !state.last_error;
+  byId("version-frozen").hidden = !state.frozen;
+  byId("version-frozen-sha").textContent = state.frozen_sha?.slice(0, 12) || "";
+  byId("version-frozen-sha").title = state.frozen_sha || "";
+  byId("version-frozen-sha").hidden = !state.frozen_sha;
+  byId("version-fill-frozen").hidden = !state.frozen_restore_available;
   byId("version-branch").value = state.branch || "";
   byId("version-exclude").checked = !!state.branch && !state.enabled;
   byId("version-recovery").hidden = !state.recovery_required;
-  panel.dataset.loaded = state.recovery_required ? "" : system;
+  byId("version-recovery").dataset.i18n = state.removal_pending ? "version.removal" : "version.recover";
+  byId("version-recovery").textContent = t(byId("version-recovery").dataset.i18n);
+  panel.versions = state;
+  panel.dataset.loaded = system;
   panel.dataset.branch = state.branch || "";
   updateWorkflow();
+}
+
+async function probeHostVersions() {
+  const panel = byId("version-panel");
+  const system = panel.dataset.system;
+  if (!system || system !== panel.dataset.loaded) return;
+  const read = versionRead;
+  const output = byId("version-hosts");
+  const button = byId("version-probe");
+  button.disabled = true;
+  output.textContent = t("version.probing");
+  output.hidden = false;
+  try {
+    const result = await api("/api/versions/hosts");
+    if (read !== versionRead || panel.dataset.system !== system) return;
+    if (result.system_id !== system) throw new Error(t("version.refreshRequired"));
+    const lines = [];
+    for (const [name, row] of Object.entries(result.hosts)) {
+      const registered = row.registered?.replace(/^git-/, "").slice(0, 12) || "—";
+      const running = row.running?.replace(/^git-/, "").slice(0, 12);
+      const detail = running ? " " + running + " (" + row.running_roles.join(", ") + ")" : "";
+      lines.push([name, t("version.registered") + " " + registered,
+        t("version.host." + row.state) + detail].join(" · "));
+    }
+    output.textContent = lines.join("\n");
+  } catch (error) {
+    if (read !== versionRead) return;
+    output.hidden = true;
+    throw error;
+  } finally {
+    if (read === versionRead) button.disabled = false;
+  }
+}
+
+function showVersionPlan(plan) {
+  const panel = byId("version-panel");
+  if (plan.system !== panel.dataset.system) return;
+  const lines = [`${t("action." + plan.action)} · ${plan.system} · ${plan.sha}`];
+  if (plan.branch) lines.push(`${t("version.branch")}  ${plan.branch}`);
+  for (const key of ["changes", "running", "blocked"]) {
+    if (plan[key].length) lines.push(`${t("version.plan." + key)}  ${plan[key].join(", ")}`);
+  }
+  if (plan.non_fast_forward) lines.push(t("version.rewritten"));
+  const sameBranch = plan.action !== "update" || plan.branch === panel.dataset.branch;
+  if (!sameBranch) lines.push(t("version.refreshRequired"));
+  panel.review = sameBranch && plan.review ? plan : null;
+  const summary = byId("version-plan");
+  summary.textContent = lines.join("\n");
+  summary.hidden = false;
 }
 
 function versionRequest(button) {
@@ -1115,18 +1193,39 @@ function versionRequest(button) {
   }
   const action = button.dataset.version;
   const body = {system_id: system};
+  let target = panel.versions?.selected || system;
   if (action === "track") {
     body.branch = byId("version-branch").value.trim();
     body.exclude = byId("version-exclude").checked;
-  } else {
+    target = body.branch;
+  } else if (action === "create") {
+    body.new_system = byId("version-new-system").value.trim();
+    body.kind = byId("version-kind").value;
+    body.ref = byId("version-ref").value.trim();
+    body.without_robot = byId("version-without-robot").checked;
+    target = `${body.new_system} · ${body.ref}`;
+  } else if (action === "discard-update" || action === "recover-update") {
+    target = panel.versions?.pending || system;
+  } else if (["update", "overwrite", "rollback"].includes(action)) {
     body.plan = button.hasAttribute("data-plan");
     if (action === "overwrite") {
-      body.sha = byId("version-sha").value.trim();
+      body.sha = byId("version-sha").value.trim().toLowerCase();
       if (!/^[a-fA-F0-9]{1,40}$/.test(body.sha)) throw new Error(t("version.invalid"));
     }
+    if (!body.plan) {
+      const plan = panel.review;
+      if (!plan?.review || plan.system !== system || plan.action !== action
+          || (action === "overwrite" && plan.prefix !== body.sha)
+          || (action === "update" && plan.branch !== byId("version-branch").value.trim())) {
+        throw new Error(t("version.previewRequired"));
+      }
+      body.review = plan.review;
+      target = plan.sha;
+    }
   }
-  const target = body.sha || body.branch || panel.dataset.branch;
   if (!body.plan && !window.confirm(`${t("version.confirm")}\n${system} · ${t(`action.${action}`)} → ${target}`)) return;
+  panel.review = null;
+  byId("version-plan").hidden = true;
   return startJob(action, body);
 }
 
@@ -1139,12 +1238,23 @@ function updateVersionControls(busy) {
   });
   if (!busy) panel.dataset.submitted = "";
   const branch = byId("version-branch").value.trim();
+  const prefix = byId("version-sha").value.trim().toLowerCase();
+  const state = panel.versions;
   byId("version-tools").disabled = !pageReady || busy || !panel.dataset.system;
   panel.querySelectorAll("[data-version]").forEach((button) => {
-    button.disabled = !panel.dataset.loaded
-      || (button.dataset.version === "track" && !branch)
-      || (button.dataset.version === "update" && (!branch || branch !== panel.dataset.branch))
-      || (button.dataset.version === "overwrite" && !byId("version-sha").value.trim());
+    const action = button.dataset.version;
+    const apply = ["update", "overwrite", "rollback"].includes(action) && !button.hasAttribute("data-plan");
+    if (action === "recover-update") button.hidden = !state?.recovery_required || state.removal_pending;
+    if (action === "discard-update") button.hidden = !state?.pending || state.recovery_required;
+    button.disabled = !panel.dataset.loaded || !state || state.removal_pending
+      || (state.recovery_required && action !== "recover-update")
+      || (action === "track" && (!branch || state.pending))
+      || (action === "freeze" && (state.frozen || state.pending))
+      || (action === "update" && (state.frozen || !branch || branch !== panel.dataset.branch))
+      || (action === "overwrite" && !/^[a-f0-9]{1,40}$/.test(prefix))
+      || (action === "rollback" && !state.rollback_available)
+      || (action === "create" && (!byId("version-new-system").value.trim() || !byId("version-ref").value.trim()))
+      || (apply && (panel.review?.action !== action || (action === "overwrite" && panel.review.prefix !== prefix)));
   });
 }
 
@@ -1532,6 +1642,12 @@ async function startJob(action, versionPayload = null) {
   } catch (error) {
     if (step) setWorkflowStepState(step, "error");
     if (locksRuntimeOptions && !submitted) setRuntimeOptionsLocked(false);
+    if (versionPayload && !submitted && (error instanceof TypeError || error.name === "TimeoutError")) {
+      // The POST may already have committed. Only retry a status read.
+      byId("job-status").dataset.status = "running";
+      byId("job-reconnect").hidden = false;
+      throw new Error(t("job.unknown"));
+    }
     throw error;
   } finally {
     jobSubmissionPending = false;
@@ -1776,10 +1892,12 @@ async function pollJob() {
     const log = byId("job-log");
     const cursor = log.dataset.cursor;
     const job = await api(cursor ? `/api/job?cursor=${encodeURIComponent(cursor)}` : "/api/job");
+    const reconnect = byId("job-reconnect");
     const wasRunning = ["running", "cancelling"].includes(byId("job-status").dataset.status);
     const key = `job.${job.status}`;
     byId("job-status").dataset.status = job.status;
-    byId("job-status").textContent = `${t(key)}${job.action ? ` - ${t(`action.${job.action}`)}` : ""}`;
+    const elapsed = job.elapsed_s ? ` · ${Math.floor(job.elapsed_s / 60)}m ${job.elapsed_s % 60}s` : "";
+    byId("job-status").textContent = `${t(key)}${job.action ? ` - ${t(`action.${job.action}`)}` : ""}${elapsed}`;
     if (job.log_reset !== false || job.logs.length || log.dataset.error !== (job.error || "")) {
       log.jobLines = job.log_reset === false
         ? (log.jobLines || []).concat(job.logs).slice(-job.log_count)
@@ -1789,6 +1907,11 @@ async function pollJob() {
     }
     if (job.log_cursor) log.dataset.cursor = job.log_cursor;
     const running = ["running", "cancelling"].includes(job.status);
+    if (job.version_plan && job.status === "completed") showVersionPlan(job.version_plan);
+    if (running && reconnect && !pollTimer) pollTimer = window.setInterval(pollJob, 500);
+    if (running && ["track", "update", "overwrite", "rollback", "freeze", "discard-update", "recover-update", "create"].includes(job.action)) {
+      byId("version-panel").dataset.submitted = "true";
+    }
     if (running) renderRuntimeJobStatus(job);
     else if (wasRunning) {
       runtimeRevision += 1;
@@ -1816,7 +1939,7 @@ async function pollJob() {
       setWorkflowStepState("apply", "success");
     }
     if (!running && job.topology_updated) {
-      if (["update", "overwrite", "track"].includes(job.action)) {
+      if (["update", "overwrite", "rollback", "track", "freeze", "discard-update", "recover-update"].includes(job.action)) {
         // Keep old role pins out of a subsequent Save if reload fails.
         pageReady = false;
         workflowRequiresFreshSave = true;
@@ -1858,11 +1981,29 @@ async function pollJob() {
       window.clearInterval(pollTimer);
       pollTimer = null;
     }
+    if (reconnect) {
+      reconnect.hidden = true;
+      reconnect.dataset.attempts = "0";
+    }
   } catch (error) {
     if (pollTimer) window.clearInterval(pollTimer);
     pollTimer = null;
-    setJobRunning(false);
-    showError(error);
+    // An unavailable status endpoint does not mean the active job stopped.
+    const reconnect = byId("job-reconnect");
+    reconnect.hidden = false;
+    byId("job-status").dataset.status = "running";
+    byId("job-status").textContent = t("job.unknown");
+    setJobRunning(true);
+    const attempt = Number(reconnect.dataset.attempts || 0) + 1;
+    reconnect.dataset.attempts = String(attempt);
+    if (attempt <= 3) {
+      pollTimer = window.setTimeout(() => {
+        pollTimer = null;
+        pollJob();
+      }, 1000 * (2 ** (attempt - 1)));
+    } else {
+      showError(`${t("job.unknown")} ${error.message}`);
+    }
   } finally {
     jobPollInFlight = false;
   }
@@ -2143,8 +2284,28 @@ function bindEvents() {
   });
   byId("security").addEventListener("change", updateWorkflow);
   byId("version-panel").addEventListener("toggle", () => refreshVersions().catch(showError));
-  byId("version-panel").addEventListener("input", () => updateWorkflow());
+  byId("version-panel").addEventListener("input", () => {
+    byId("version-panel").review = null;
+    byId("version-plan").hidden = true;
+    updateWorkflow();
+  });
+  byId("job-reconnect").addEventListener("click", () => {
+    if (jobPollInFlight) return;
+    if (pollTimer) window.clearInterval(pollTimer);
+    pollTimer = null;
+    byId("job-reconnect").dataset.attempts = "0";
+    pollJob();
+  });
   byId("version-refresh").addEventListener("click", () => refreshVersions().catch(showError));
+  byId("version-probe").addEventListener("click", () => probeHostVersions().catch(showError));
+  byId("version-fill-frozen").addEventListener("click", () => {
+    const panel = byId("version-panel");
+    if (!panel.dataset.loaded || !panel.versions?.frozen_restore_available) return;
+    const input = byId("version-sha");
+    input.value = panel.versions.frozen_sha;
+    input.dispatchEvent(new Event("input", {bubbles: true}));
+    input.focus();
+  });
   document.querySelectorAll("[data-version]").forEach((button) => {
     button.addEventListener("click", async () => {
       try { await versionRequest(button); } catch (error) { showError(error); }

@@ -2357,6 +2357,7 @@ class InstalledElesimLifecycle:
         topology: ConnectionTopology,
         *,
         scoped: bool | None = None,
+        require_managed_robot: bool = False,
     ) -> None:
         self._topology = topology.validate()
         # ``None`` is the compatibility mode used by direct callers that do
@@ -2364,11 +2365,62 @@ class InstalledElesimLifecycle:
         # explicit value after validating its local ownership manifest; a
         # remote target is then required to expose the exact instance paths.
         self._scoped = scoped
+        self._require_managed_robot = require_managed_robot
         self._deferred_cleanup: dict[str, tuple[DeploymentUnit, ...]] = {}
 
     @property
     def scoped(self) -> bool | None:
         return self._scoped
+
+    def _managed_robot(self, session: SshSession, unit: DeploymentUnit) -> bool:
+        if unit.install_mode != "native":
+            return False
+        if not self._scoped:
+            if self._require_managed_robot:
+                raise RuntimeError("versioned Robot requires scoped native activation")
+            return False
+        # A half-installed broker must never silently regain global systemctl access.
+        probe = """import os, sys
+root = sys.argv[1] + '/native'
+paths = ['/etc/elesim/native-activation.json',
+         '/etc/systemd/system/elesim-robot.service.d/90-elesim-native.conf',
+         root+'/control.json', root+'/instances']
+for path in paths:
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        continue
+    if not path.endswith('/instances') or os.path.islink(path) or os.listdir(path):
+        print('managed')
+        break
+else:
+    print('legacy')
+"""
+        result = session.run(("python3", "-I", "-B", "-S", "-c", probe, unit.install_root))
+        if result.exit_status or result.stdout.strip() not in {"managed", "legacy"}:
+            raise RuntimeError("cannot establish native Robot ownership")
+        if self._require_managed_robot and result.stdout.strip() != "managed":
+            raise RuntimeError("versioned Robot requires the native activation broker")
+        return result.stdout.strip() == "managed"
+
+    def _native_action(self, session, unit, action):
+        if not unit.install_uuid or action not in {"start", "stop", "status"}:
+            raise ValueError("invalid native lifecycle request")
+        system = self._topology.system_id
+        command = (str(PurePosixPath(unit.bin_dir) / "elesim-native"), "--system", system,
+                   "lifecycle", "--uuid", unit.install_uuid, action)
+        result = session.run(command)
+        row = json.loads(result.stdout)
+        if (result.exit_status or not isinstance(row, dict)
+                or row.get("state") not in {"unregistered", "inactive", "running", "degraded", "unknown"}
+                or row.get("running_roles") not in ([], ["robot"])
+                or type(row.get("registered")) is not bool
+                or (row["running_roles"] and row.get("owner") != system)
+                or (row["state"] == "running" and (not row["registered"] or row["running_roles"] != ["robot"]))
+                or (action == "start" and row["state"] != "running")
+                or (action == "stop" and row["state"] != "inactive")):
+            raise RuntimeError("native lifecycle response does not confirm this Robot")
+        return row
 
     @staticmethod
     def _sim_probe_command(command: Sequence[str]) -> tuple[str, ...]:
@@ -3016,6 +3068,8 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                 (*_compose_command(unit), "config", "--quiet"), check=False
             ).exit_status == 0
         for unit in host.robot_units:
+            if self._managed_robot(session, unit):
+                raise RuntimeError("migrated Robot requires versioned enrollment; legacy configuration refused")
             service = _robot_service(unit)
             sudo_probe = session.run(
                 (
@@ -3274,6 +3328,11 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                 (*_compose_command(unit), "config", "--quiet"), check=False
             ).exit_status == 0
         for unit in host.robot_units:
+            if self._managed_robot(session, unit):
+                row = self._native_action(session, unit, "status")
+                if not row["registered"] or row["state"] not in {"running", "inactive"}:
+                    raise RuntimeError("native Robot is unavailable or owned by another system")
+                continue
             _check_robot_permissions(session, host.host_id, unit)
         return RemoteCapabilities(
             docker=docker,
@@ -3723,6 +3782,9 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
             self._validate_scoped_target(session, unit, local=host.local)
             unit_roles = tuple(role for role in unit.roles if role in selected)
             if unit_roles:
+                if self._managed_robot(session, unit):
+                    self._native_action(session, unit, "stop")
+                    continue
                 if self._scoped and unit.install_mode == "container":
                     session.run(
                         _lifecycle_command(
@@ -3777,6 +3839,9 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
             self._validate_scoped_target(session, unit, local=host.local)
             unit_roles = tuple(role for role in unit.roles if role in selected)
             if unit_roles:
+                if self._managed_robot(session, unit):
+                    self._native_action(session, unit, "start")
+                    continue
                 if self._scoped and unit.install_mode == "container":
                     session.run(
                         _lifecycle_command(
@@ -3830,6 +3895,9 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
         units = sorted(host.units, key=lambda unit: ("robot" in unit.roles, unit.unit_id))
         for unit in units:
             self._validate_scoped_target(session, unit, local=host.local)
+            if self._managed_robot(session, unit):
+                self._native_action(session, unit, "start")
+                continue
             if self._scoped and unit.install_mode == "container":
                 if runtime_options is not None:
                     # The GUI sends graph-wide options even to UI-only hosts.
@@ -4296,6 +4364,9 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                     "detail": detail,
                 }
             else:
+                if self._managed_robot(session, unit):
+                    unit_status[unit.unit_id] = self._native_action(session, unit, "status")
+                    continue
                 result = session.run(
                     ("sudo", "-n", "systemctl", "is-active", _robot_service(unit)),
                     check=False,
@@ -4477,6 +4548,15 @@ print(json.dumps(snapshot(prefix, *sys.argv[2:])))
                             f"Coturn must be stopped for plaintext DDS on "
                             f"{host.host_id}/{unit.unit_id}"
                         )
+            elif unit.install_mode == "native" and self._managed_robot(session, unit):
+                unit_state = self._native_action(session, unit, "status")
+                if unit_selected and unit_state["state"] != "running":
+                    raise RuntimeError("managed native Robot did not activate")
+                if (unit_state.get("network", {}).get("robot_id") != endpoint_by_role.get("robot")
+                        or (generation is not None and unit_state.get("generation") != generation)
+                        or any(unit_state.get("dds", {}).get(k) != v for k, v in expected.items())):
+                    raise RuntimeError("managed Robot does not match the selected deployment")
+                continue
             elif unit_selected:
                 session.run(
                     (
@@ -5125,8 +5205,6 @@ def _lifecycle_command(
                 "scoped instance lifecycle does not accept runtime GPU/viewer overrides; "
                 "configure the instance compute policy at registration"
             )
-        if action == "stop":
-            return (str(PurePosixPath(unit.bin_dir) / "elesim"), "down", str(system_id))
         return (
             str(PurePosixPath(unit.bin_dir) / "elesim-instance"),
             str(system_id),

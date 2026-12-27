@@ -52,14 +52,26 @@
         <div class="version-state">
           <span><span data-i18n="version.branch"></span> <code id="version-current">—</code></span>
           <span><span data-i18n="version.selected"></span> <code id="version-selected">—</code></span>
+          <span><span data-i18n="version.running"></span> <code id="version-running">—</code></span>
           <span><span data-i18n="version.previous"></span> <code id="version-previous">—</code></span>
           <span><span data-i18n="version.pending"></span> <code id="version-pending">—</code></span>
+          <span><span data-i18n="version.lastSuccess"></span> <code id="version-success">—</code></span>
+          <strong id="version-frozen" data-i18n="version.frozen" hidden></strong>
+          <code id="version-frozen-sha" hidden></code>
+          <button type="button" class="secondary-button" id="version-fill-frozen" data-i18n="version.fillFrozen" hidden></button>
           <button type="button" class="secondary-button" id="version-refresh" data-i18n="version.refresh"></button>
+          <button type="button" class="secondary-button" id="version-probe" data-i18n="version.probe"></button>
         </div>
+        <output id="version-hosts" aria-live="polite" hidden></output>
+        <p id="version-error" role="alert" hidden></p>
+        <p id="version-recovery" role="alert" data-i18n="version.recover" hidden></p>
+        <button type="button" class="secondary-button" data-version="recover-update" data-i18n="action.recover-update" hidden></button>
+        <p data-i18n="version.help"></p>
         <div class="version-controls">
           <label><span data-i18n="version.newBranch"></span><input id="version-branch" type="text" spellcheck="false" placeholder="feature/new-ik"></label>
           <label class="version-exclude"><input id="version-exclude" type="checkbox"><span data-i18n="version.exclude"></span></label>
           <button type="button" class="secondary-button" data-version="track" data-i18n="action.track"></button>
+          <button type="button" class="secondary-button" data-version="freeze" data-i18n="action.freeze"></button>
           <button type="button" class="secondary-button" data-version="update" data-plan data-i18n="version.plan"></button>
           <button type="button" data-version="update" data-i18n="action.update"></button>
         </div>
@@ -68,8 +80,22 @@
           <button type="button" class="secondary-button" data-version="overwrite" data-plan data-i18n="version.plan"></button>
           <button type="button" data-version="overwrite" data-i18n="action.overwrite"></button>
         </div>
-        <p data-i18n="version.help"></p>
-        <p id="version-recovery" role="alert" data-i18n="version.recover" hidden></p>
+        <div class="version-controls">
+          <button type="button" class="secondary-button" data-version="rollback" data-plan data-i18n="version.rollbackPlan"></button>
+          <button type="button" data-version="rollback" data-i18n="action.rollback"></button>
+          <button type="button" class="secondary-button" data-version="discard-update" data-i18n="action.discard-update" hidden></button>
+        </div>
+        <output id="version-plan" role="status" hidden></output>
+        <details class="version-create">
+          <summary data-i18n="action.create"></summary>
+          <div class="version-controls">
+            <label><span data-i18n="version.newSystem"></span><input id="version-new-system" spellcheck="false" maxlength="63" placeholder="experiment_1"></label>
+            <label><span data-i18n="version.source"></span><select id="version-kind"><option value="branch" data-i18n="version.branch"></option><option value="commit" data-i18n="version.commit"></option></select></label>
+            <label><span data-i18n="version.ref"></span><input id="version-ref" spellcheck="false" placeholder="main"></label>
+            <label class="version-exclude"><input id="version-without-robot" type="checkbox" checked disabled><span data-i18n="version.withoutRobot"></span></label>
+            <button type="button" data-version="create" data-i18n="action.create"></button>
+          </div>
+        </details>
       </fieldset>
     </details>
 
@@ -222,6 +248,7 @@
       <div class="host-status"><strong data-i18n="runtime.title"></strong><pre id="runtime-status">-</pre></div>
       <div class="job-status">
         <strong id="job-status" data-i18n="job.idle"></strong>
+        <button type="button" id="job-reconnect" class="secondary-button" data-i18n="job.reconnect" hidden></button>
         <pre id="job-log"></pre>
       </div>
     </section>

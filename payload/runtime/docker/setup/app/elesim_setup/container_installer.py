@@ -1336,6 +1336,15 @@ class ContainerInstaller:
         if entrypoint.read_text(encoding="utf-8") != expected_entrypoint:
             raise ValueError(f"prepacked {role} entrypoint does not match runtime contract")
         (context / "entrypoint").chmod(0o755)
+        # Bootstrap omits the wheel release recipe. Full Git archives include
+        # it, but this build only consumes the generated application recipe.
+        (context / "Dockerfile.release").unlink(missing_ok=True)
+        # A private SSH job often inherits umask 077. Keep its staging parent
+        # private and make the Docker inputs deterministic for non-root users.
+        dockerfile.chmod(0o644)
+        for directory in context.rglob("*"):
+            if directory.is_dir() and not directory.is_symlink():
+                directory.chmod(0o755)
         fingerprint = _build_context_fingerprint(
             context,
             build_args=self._role_build_args(role),

@@ -71,12 +71,18 @@ def test_release_setup_package_contains_instance_and_publication_modules(
         "native_instances.py",
         "native_releases.py",
         "native_update.py",
+        "native_access.py",
+        "native_lifecycle.py",
+        "native_migration.py",
+        "management_refresh.py",
+        "demo_profile.py",
         "source_target.py",
         "releases.py",
         "release_publication.py",
     }
     assert {path.name for path in package.glob("*.py")} >= expected
     assert (package.parent / "elesim_connections/instance_update.py").is_file()
+    assert (package.parent / "elesim_connections/instance_workspace.py").is_file()
     verify_infrastructure_layout(release_root)
 
 
@@ -122,7 +128,13 @@ def test_setup_wheel_contains_browser_assets_and_cjk_font(tmp_path: Path) -> Non
         "elesim_setup/native_instances.py",
         "elesim_setup/native_releases.py",
         "elesim_setup/native_update.py",
+        "elesim_setup/native_access.py",
+        "elesim_setup/native_lifecycle.py",
+        "elesim_setup/native_migration.py",
+        "elesim_setup/management_refresh.py",
+        "elesim_setup/demo_profile.py",
         "elesim_connections/instance_update.py",
+        "elesim_connections/instance_workspace.py",
         "elesim_setup/uninstall.py",
         "elesim_setup/shell.py",
     }

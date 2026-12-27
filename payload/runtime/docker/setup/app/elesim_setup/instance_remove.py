@@ -85,8 +85,54 @@ def _open_lock(path: Path) -> Iterator[None]:
         os.close(fd)
 
 
+def _check_pending_updates(prefix: Path, system: str, install_uuid: str) -> None:
+    root = prefix / "maintenance/updates"
+    _check_tree(root)
+    if not root.exists():
+        return
+    for job in root.iterdir():
+        path = job / "intent.json"
+        _check_tree(path)
+        if not path.exists():
+            if not (job / "retention.json").exists():
+                continue
+            path = job / "prepared.json"
+            _check_tree(path)
+        if not path.is_file() or path.stat().st_size > 4096:
+            raise InstanceRemovalError("cannot confirm update ownership")
+        record = json.loads(path.read_bytes())
+        if (not isinstance(record, dict) or record.get("uuid", install_uuid) != install_uuid
+                or not isinstance(record.get("system"), str)):
+            raise InstanceRemovalError("cannot confirm update ownership")
+        if record["system"] == system:
+            closed = job / "closed.json"
+            _check_tree(closed)
+            if not closed.is_file() or (job / "retention.json").exists():
+                raise InstanceRemovalError("instance has a pending update; finish or discard it first")
+
+
+def _recover_rpc_lease(path: Path, system: str, install_uuid: str, rpc_job: str) -> None:
+    """Only the in-process RPC can prove its old writer exited via both flocks.
+
+    Legacy leases may have an independent tools container still committing the
+    registration. Never reclaim those, even if its parent has lost SSH.
+    """
+    info = path.lstat()
+    if (rpc_job and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+            and info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o600
+            and info.st_size <= 4096):
+        record = json.loads(path.read_bytes())
+        if (isinstance(record, dict) and record.get("version") == 1
+                and record.get("rpc_job") == rpc_job and record.get("system_id") == system
+                and record.get("install_uuid") == install_uuid
+                and re.fullmatch(r"[0-9a-f]{64}", str(record.get("token")))):
+            path.unlink()
+            return
+    raise InstanceRemovalError("an instance removal lease is already present")
+
+
 @contextmanager
-def _lease(prefix: Path, system: str, install_uuid: str) -> Iterator[str]:
+def _lease(prefix: Path, system: str, install_uuid: str, *, rpc_job: str = "") -> Iterator[str]:
     """Hold install/system locks and publish a private cross-container lease."""
 
     root = prefix / "instances"
@@ -101,8 +147,16 @@ def _lease(prefix: Path, system: str, install_uuid: str) -> Iterator[str]:
         stack.enter_context(_open_lock(system_lock))
         if os.path.lexists(lock_root / f"{system}.update"):
             raise InstanceRemovalError("instance update in progress or awaiting recovery")
-        if lease_path.is_symlink() or lease_path.exists():
-            raise InstanceRemovalError("an instance removal lease is already present")
+        _check_pending_updates(prefix, system, install_uuid)
+        if not rpc_job:
+            versions = prefix / "connections" / system / "versions.json"
+            retention = prefix / "maintenance/instance-retention" / system / "retention.json"
+            _check_tree(versions)
+            _check_tree(retention)
+            if versions.exists() or retention.exists():
+                raise InstanceRemovalError("versioned workspace requires elesim remove <system> --all-hosts")
+        if os.path.lexists(lease_path):
+            _recover_rpc_lease(lease_path, system, install_uuid, rpc_job)
         token = secrets.token_hex(32)
         payload = {
             "version": 1,
@@ -110,6 +164,8 @@ def _lease(prefix: Path, system: str, install_uuid: str) -> Iterator[str]:
             "system_id": system,
             "install_uuid": install_uuid,
         }
+        if rpc_job:
+            payload["rpc_job"] = rpc_job
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
         try:
             fd = os.open(lease_path, flags, 0o600)
@@ -311,6 +367,7 @@ def _verify_manifest(
 def _verify_and_remove_containers(
     *, prefix: Path, system: str, install_uuid: str, project: str, context: str, engine: str,
     compose: Path, target: tuple[dict[str, str], ...],
+    stopped_only: bool = False, check_only: bool = False, require_absent: bool = False,
 ) -> None:
     actual_engine = _run(_docker_command(context, "info", "--format", "{{.ID}}"))
     if actual_engine.stdout.strip() != engine:
@@ -338,6 +395,7 @@ def _verify_and_remove_containers(
     }
     _verify_manifest(prefix, install_uuid, project, context, engine, names)
     existing: list[str] = []
+    identities: list[str] = []
     aggregate = str(_lexical(compose))
     for item in target:
         service = item["service"]
@@ -352,6 +410,8 @@ def _verify_and_remove_containers(
         inspected = _inspect(context, name)
         if inspected is None:
             continue
+        if require_absent:
+            raise InstanceRemovalError(f"container reappeared after removal: {name}")
         actual_name = inspected.get("Name")
         config = inspected.get("Config")
         labels = config.get("Labels") if isinstance(config, Mapping) else None
@@ -375,9 +435,22 @@ def _verify_and_remove_containers(
             }
         ):
             raise InstanceRemovalError(f"target container is foreign or not instance-owned: {name}")
+        if stopped_only:
+            identity = inspected.get("Id")
+            state = inspected.get("State")
+            if (not isinstance(identity, str) or not re.fullmatch(r"[0-9a-f]{64}", identity)
+                    or not isinstance(state, Mapping) or state.get("Running") is not False
+                    or state.get("Status") not in {"created", "exited"}):
+                raise InstanceRemovalError(f"target container is not confirmed stopped: {name}")
+            identities.append(identity)
         existing.append(name)
+    if check_only:
+        return
     if existing:
-        _run(_docker_command(context, "container", "rm", "-f", *existing))
+        # A concurrent external start must fail the stopped-only transaction.
+        # Never address a replacement by name, or force-stop a raced container.
+        args = identities if stopped_only else ["-f", *existing]
+        _run(_docker_command(context, "container", "rm", *args))
         for name in existing:
             if _inspect(context, name) is not None:
                 raise InstanceRemovalError(f"target container remains after removal: {name}")
@@ -403,9 +476,6 @@ def remove_instance(
         raise InstanceRemovalError("instance Compose manifest is unsafe")
     with _lease(prefix, system, install_uuid) as token:
         target = _read_target(prefix, system)
-        retention = prefix / "maintenance/instance-retention" / system / "retention.json"
-        from .image_cleanup import read_update_retention
-        retained = read_update_retention(retention, install_uuid, system)
         _verify_and_remove_containers(
             prefix=prefix, system=system, install_uuid=install_uuid, project=project,
             context=context, engine=engine, compose=aggregate,
@@ -420,8 +490,6 @@ def remove_instance(
             "--host-lease", token,
         )
         _run(command)
-        if retained and not os.path.lexists(prefix / "instances" / system / "state.json"):
-            retention.unlink(missing_ok=True)
     return 0
 
 

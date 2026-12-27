@@ -32,6 +32,19 @@ _MAX_PROXY_ERROR = 4 * 1024
 _PROXY_CONNECT_TIMEOUT_S = 10.0
 _DEFAULT_COMMAND_TIMEOUT_S = 5 * 60
 _MAX_COMMAND_TIMEOUT_S = 30 * 60
+# Up to four container installs and one native install can each spend two
+# hours in prepare. Only the scoped version commands may use this budget.
+VERSION_JOB_TIMEOUT_S = 12 * 60 * 60
+
+
+def _command_limit(argv: Sequence[str]) -> int:
+    if (len(argv) >= 3 and Path(argv[0]).name == "elesim"
+            and argv[1] in {"update", "overwrite", "rollback", "create"}
+            and argv[-1] != "--plan"):
+        return VERSION_JOB_TIMEOUT_S
+    return _MAX_COMMAND_TIMEOUT_S
+
+
 _ROLES = frozenset({"pilot", "sim", "ui"})
 # A scoped manager may inspect/build the install's immutable base context, but
 # it must never use that context as an implicit runtime graph.  Per-system
@@ -138,9 +151,10 @@ class _Handler(socketserver.StreamRequestHandler):
             timeout_s = float(raw_timeout)
         except (TypeError, ValueError) as exc:
             raise HostHelperError("host-helper timeout is invalid") from exc
-        if not math.isfinite(timeout_s) or not 0 < timeout_s <= _MAX_COMMAND_TIMEOUT_S:
+        limit = _command_limit(argv)
+        if not math.isfinite(timeout_s) or not 0 < timeout_s <= limit:
             raise HostHelperError(
-                f"host-helper timeout must be in (0, {_MAX_COMMAND_TIMEOUT_S:g}]"
+                f"host-helper timeout must be in (0, {limit:g}]"
             )
 
         def emit(name: str, chunk: bytes) -> None:
@@ -474,23 +488,38 @@ def _validate_command(
     if argv[0] == str(bin_dir / "elesim"):
         if len(argv) < 3:
             raise HostHelperError("operator wrapper requires a system id")
-        system = argv[2]
+        action, system, rest = argv[1], argv[2], tuple(argv[3:])
+        if action == "create" and instance_system:
+            if (len(rest) not in (4, 5) or rest[0] != "--from" or rest[1] == system
+                    or not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", system)
+                    or rest[4:] not in {(), ("--without-robot",)}):
+                raise HostHelperError("invalid scoped create request")
+            # A new ID is not the scope of this manager. Only its saved
+            # system is allowed as the template, with no replacement flags.
+            system, rest = rest[1], rest[2:4]
         if instance_system not in {"", "*"} and system != instance_system:
             raise HostHelperError("scoped lifecycle system does not match this manager")
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", system):
             raise HostHelperError("scoped lifecycle system is invalid")
-        action, rest = argv[1], tuple(argv[3:])
         if action == "down" and not rest:
             return
         if instance_system:
-            if action == "versions" and not rest:
+            if action == "versions" and rest == ("--hosts",):
                 return
-            if action == "update" and rest in {(), ("--plan",)}:
+            if action in {"versions", "freeze", "discard-update", "recover-update"} and not rest:
                 return
-            if action == "overwrite" and rest and re.fullmatch(r"[0-9a-fA-F]{1,40}", rest[0]):
-                if rest[1:] in {(), ("--plan",)}:
+            if action == "create" and rest[0] == "--commit" and re.fullmatch(r"[0-9a-fA-F]{1,40}", rest[1]):
+                return
+            if action in {"update", "overwrite", "rollback"}:
+                if action == "overwrite":
+                    if not rest or not re.fullmatch(r"[0-9a-fA-F]{1,40}", rest[0]):
+                        raise HostHelperError("invalid overwrite commit")
+                    rest = rest[1:]
+                if rest == ("--plan",) or (
+                    len(rest) == 2 and rest[0] == "--review" and re.fullmatch(r"[0-9a-f]{64}", rest[1])
+                ):
                     return
-            if (action == "track" and len(rest) >= 2 and rest[0] == "--branch"
+            if (action in {"track", "create"} and len(rest) >= 2 and rest[0] == "--branch"
                     and rest[2:] in {(), ("--exclude-from-all",)}):
                 from .source_target import validate_branch
 
@@ -779,7 +808,7 @@ def _run_bounded(
     cancelled: Callable[[], bool] | None = None,
     timeout_s: float = _DEFAULT_COMMAND_TIMEOUT_S,
 ) -> tuple[int, bytes, bytes, bool, bool]:
-    if not math.isfinite(float(timeout_s)) or not 0 < float(timeout_s) <= _MAX_COMMAND_TIMEOUT_S:
+    if not math.isfinite(float(timeout_s)) or not 0 < float(timeout_s) <= _command_limit(argv):
         raise ValueError("host-helper command timeout is out of bounds")
     process = subprocess.Popen(tuple(argv), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     results: dict[str, tuple[bytes, bool]] = {}

@@ -626,18 +626,30 @@ class Installer:
         )
 
     def _write_wrappers(self) -> None:
-        native_guard = (
-            "if [[ -e /etc/elesim/native-activation.json || -L /etc/elesim/native-activation.json ]]; then\n"
-            "  echo 'Use the provisioned native systemd units for this Robot.' >&2\n"
+        from .native_migration import management_wrapper
+
+        lifecycle_guard = (
+            "if [[ -e /etc/elesim/native-activation.json || -L /etc/elesim/native-activation.json "
+            "|| -e /etc/systemd/system/elesim-robot.service.d/90-elesim-native.conf ]]; then\n"
+            "  echo 'Use the instance-scoped native command for this Robot.' >&2\n"
             "  exit 78\n"
             "fi\n"
-            + launch_guard(provisioning_required_path(self.state))
         )
+        native_guard = lifecycle_guard + launch_guard(provisioning_required_path(self.state))
+
+        def guarded(script: str) -> str:
+            header, rest = script.split("\n", 1)
+            return header + "\n" + lifecycle_guard + rest
+
         write_executable(
             self.state.bin_path / "elesim",
             render_operator_wrapper(self.state.bin_path, scoped=False, prefix=self.state.prefix_path),
         )
         tool_venv = self.state.prefix_path / "tools/venv/bin"
+        write_executable(
+            self.state.bin_path / "elesim-native",
+            management_wrapper(self.state.prefix_path, tool_venv / "python"),
+        )
         state_path = self.state_path
         write_executable(
             self.state.bin_path / "elesim-setup",
@@ -691,21 +703,21 @@ class Installer:
             )
             write_executable(
                 self.state.bin_path / "elesim-up",
-                _native_systemctl_wrapper("start"),
+                guarded(_native_systemctl_wrapper("start")),
             )
             write_executable(
                 self.state.bin_path / "elesim-logs",
-                _native_logs_wrapper(
+                guarded(_native_logs_wrapper(
                     logs_root=self.state.prefix_path / "logs",
                     archive_enabled=self.state.runtime_text_logs.enabled,
-                ),
+                )),
             )
             write_executable(
                 self.state.bin_path / "elesim-down",
-                _native_down_wrapper(
+                guarded(_native_down_wrapper(
                     logs_root=self.state.prefix_path / "logs",
                     archive_enabled=self.state.runtime_text_logs.enabled,
-                ),
+                )),
             )
             write_executable(
                 self.state.bin_path / "elesim-status",
@@ -716,13 +728,13 @@ class Installer:
             )
         write_executable(
             self.state.bin_path / "elesim-update",
-            render_update_wrapper(
+            guarded(render_update_wrapper(
                 prefix=self.state.prefix_path,
                 state_path=self.state_path,
                 repository=self.state.source_repository,
                 ref=self.state.source_ref,
                 runtime_uid=os.getuid(),
-            ),
+            )),
         )
 
     def _wrapper_paths(self, *, include_uninstaller: bool = False) -> tuple[Path, ...]:
@@ -730,6 +742,7 @@ class Installer:
             "elesim",
             "elesim-setup",
             "elesim-net",
+            "elesim-native",
             "elesim-robot",
             "elesim-unitree-bridge",
             "elesim-up",

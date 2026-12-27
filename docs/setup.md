@@ -455,17 +455,22 @@ EleSim만 갱신하며 host Tailscale은 변경하지 않는다. 기존 개별 w
 컨테이너 호스트마다 설치 UUID, 프로젝트, 기존 릴리스, 할당한 역할과 엔드포인트가
 실제 등록과 일치해야 한다. 원격은 연결관리자의 SSH 설정과 고정 호스트 키를 쓴다.
 운영자에게 Git과 원격 조회 권한이 필요하다. 모든 대상 호스트에 같은 GitHub 저장소와
-이 기능을 지원하는 관리 래퍼가 있어야 한다. 기존 래퍼는 이 기능이 배포된 뒤 종전
-`./elesim update`로 먼저 갱신한다. 이행한 Robot에 이전 설치 갱신을 반복하지 않는다.
+이 기능을 지원하는 관리 래퍼가 있어야 한다. 기존 컨테이너 설치에는
+[관리 도구 갱신 절차](management-refresh.md)를 사용할 수 있다.
+이행한 Robot에 이전 설치 갱신을 반복하지 않는다.
 
 | 운영자 호스트 명령 | 효과 |
 | --- | --- |
+| `./elesim create main --from demo --branch main --without-robot` | Robot을 제외하고 새 DDS 도메인과 엔드포인트로 등록한다. 실행은 별도다. |
+| `./elesim create replay --from main --commit 66a1ce0d` | 브랜치 추적 없이 지정한 버전으로 만든다. |
+| `./elesim freeze demo` | 선택한 핀과 브랜치를 유지하고 직접·전체 update에서 제외한다. track으로 재개한다. |
 | `./elesim track demo --branch feature/ik` | 원격 브랜치를 확인하고 추적 정책만 저장한다. 기존 실행본을 유지한다. |
 | `./elesim track demo --branch main --exclude-from-all` | 직접 지정한 갱신만 허용한다. |
 | `./elesim update demo --plan` | 원격 HEAD와 현재 호스트별 버전, 동작 상태, 보안 세대, 대기 SHA와 차단 사유를 조회한다. |
 | `./elesim update demo` | 브랜치에서 한 번 확정한 SHA로 모두 준비한다. 전부 정지했을 때만 선택한다. |
 | `./elesim overwrite demo 66a1ce0d --plan` | 지정한 커밋과 현재 배포를 비교한다. 실제 교체할 때만 `--plan`을 뺀다. |
 | `./elesim versions demo` | 네트워크 없이 운영자에게 기록된 추적 정책, 현재·이전·대기 버전과 복구 필요 여부를 읽는다. |
+| `./elesim versions demo --hosts` | 저장된 각 장비에 접속해 등록 버전, 확인된 실행 버전과 실행 중인 역할을 조회한다. |
 | `./elesim list --json` | 로컬 시스템 목록에 운영자 정책이 있으면 실제 로컬 revision과 대기 SHA를 함께 표시한다. |
 
 `overwrite`는 추적 등록 없이도 쓸 수 있다. 유일한 1~40자리 SHA 접두사만 받는다.
@@ -474,14 +479,28 @@ EleSim만 갱신하며 host Tailscale은 변경하지 않는다. 기존 개별 w
 변경을 검토한 뒤 해당 브랜치를 다시 `track`해야 한다. `overwrite`와 `rollback`은
 추적 브랜치 및 전체 갱신 참여 여부를 유지한다.
 
-첫 `track` 후 이 운영자 설치의 `./elesim update`는 추적하는 시스템만 차례로 처리한다.
+연결관리자에서 **호스트별 버전 조회**를 누르면 등록된 장비만 조회한다.
+정지 상태는 `stopped`, 일부 역할만 실행 중이면 `partial`, 인증 실패 등으로 확인하지
+못한 경우는 `unknown`이다. 교체 잠금이나 검증 실패는 `blocked`로 표시한다.
+조회는 사이드카를 켜거나 앱을 빌드하지 않는다. 실행 상태만으로 DDS 제어·영상 수신
+여부를 판정할 수 없다.
+
+동결 당시 호스트별 선택 키는 이후의 교체·취소·복귀와 별개로 보호한다. `versions`의
+`frozen_restore_available`은 복귀 기록이 있다는 뜻이다. 실제 설치·이미지 검증은
+`overwrite` 계획에서 진행한다. 연결관리자의 **동결 커밋 입력**은 전체 SHA를 입력란에
+복사한다. 검토와 적용은 각각 별도로 누른다. 축약 입력은 원격 저장소에서 유일성을
+검사한다. Git SHA가 입증되지 않은 기존 등록은 임의의 Git 커밋으로 복원하지 않는다.
+
+설치 갱신과 인스턴스 갱신은 `./elesim update --plan`으로 구분할 수 있다.
+정책이 없을 때는 설치 범위를 표시한다. 첫 정책을 저장한 뒤에는 해당 운영자 설치의
+`./elesim update`가 추적하는 시스템만 차례로 처리한다.
 미등록·제외 시스템은 건너뛴다. 한 시스템이 실패해도 나머지를 처리한 후 실패 코드를 반환한다.
 선택을 끝내려면 [대기·복구 절차](deployment.md#인스턴스-버전-교체와-복구)를 따른다.
 
 ### Update
 
 이 절은 설치 자체의 공통 갱신에 해당한다. 인스턴스 관리가 가능한 컨테이너 설치에서는
-`./elesim update --installation`을 사용한다. 최초 추적 등록 전의 `./elesim update`와
+`./elesim update --installation`을 사용한다. 인스턴스 정책을 처음 저장하기 전의 `./elesim update`와
 이전 버전의 인수 없는 명령도 이 경로를 따른다. 하위 `elesim-update`는 발행만 수행한다.
 
 공유 GPU 서버에서 Pilot·Sim의 릴리스 예열에만 GPU 한 장을 쓰려면
@@ -995,8 +1014,9 @@ Jetson safety를 증명하지 않는다. 그 항목은 [`status.md`](status.md)�
 `elesim-instance <system> up` 경로를 사용한다.
 
 인스턴스 기반 설치는 `elesim-up`, `elesim-down`을 생성하지 않는다.
-실행·중지는 `elesim-instance <system> up|down` 또는 `elesim up|down <system>`을
-사용한다. 업데이트는 소유권·해시가 확인된 이전 wrapper를 제거한다.
+한 호스트의 실행·중지는 그 호스트에서 `elesim-instance <system> up|down`을 사용한다.
+운영자에서 버전을 확정했다면 `elesim up|down <system>`으로 등록된 모든 호스트를
+함께 제어한다. 업데이트는 소유권·해시가 확인된 이전 wrapper를 제거한다.
 인스턴스가 없는 legacy 고정 프로젝트 설치에는 기존 lifecycle 경로를 유지한다.
 
 ### Jetson Wi-Fi 현장 점검

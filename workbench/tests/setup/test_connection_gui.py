@@ -1504,12 +1504,9 @@ def _version_app(tmp_path):
 
 
 @pytest.mark.parametrize("action,options,expected", [
-    ("update", {"plan": True}, ("--plan",)),
-    ("update", {"plan": False}, ()),
     ("track", {"branch": "feature/new-ik"}, ("--branch", "feature/new-ik")),
     ("track", {"branch": "demo", "exclude": True}, ("--branch", "demo", "--exclude-from-all")),
-    ("overwrite", {"sha": "Ab12", "plan": True}, ("ab12", "--plan")),
-    ("overwrite", {"sha": "ef", "plan": False}, ("ef",)),
+    ("freeze", {}, ()), ("recover-update", {}, ()), ("discard-update", {}, ()),
 ])
 def test_versions_job_calls_the_operator_cli_without_resaving(tmp_path, monkeypatch, action, options, expected):
     from elesim_connections.secure_deployment import _LocalSession
@@ -1531,8 +1528,84 @@ def test_versions_job_calls_the_operator_cli_without_resaving(tmp_path, monkeypa
     assert original == app.state_path.stat().st_mtime_ns
 
 
+@pytest.mark.parametrize("action", ["update", "overwrite", "rollback"])
+def test_version_apply_uses_the_displayed_plan_once(tmp_path, monkeypatch, action):
+    from elesim_connections.secure_deployment import _LocalSession, RemoteCommandResult
+
+    app = _version_app(tmp_path)
+    arguments = dict(system_id="lab_arm", **({"sha": "AB"} if action == "overwrite" else {}))
+    command = (str(tmp_path / "bin/elesim"), action, "lab_arm")
+    if action == "overwrite":
+        command += ("ab",)
+    calls = []
+
+    def run(self, argv, *, output):
+        calls.append((argv, self._timeout_s))
+        output("stderr", "preparing remote\n")
+        stdout = json.dumps(dict(status="plan", system="lab_arm", action=action, branch="feature/ik",
+                                 review="1"*64, sha="ab"*20, blocked=[], running=["jetson/robot"],
+                                 changes=["jetson/robot"], units={"private": "unpublished"}))
+        if argv[-1] == "--plan":
+            output("stdout", stdout)
+        return RemoteCommandResult(0, stdout=stdout)
+
+    monkeypatch.setattr(_LocalSession, "run_streaming", run)
+    original = app.state_path.stat().st_mtime_ns
+    apply = dict(arguments, plan=False, review="1"*64)
+    with pytest.raises(ValueError, match="preview"):
+        app.start_job(action, apply)
+    app.start_job(action, dict(arguments, plan=True))
+    job = _wait_for_job(app)
+    assert job["status"] == "completed" and not job["topology_updated"]
+    assert "unpublished" not in json.dumps(job)
+    assert job["version_plan"]["review"] == apply["review"]
+    assert job["version_plan"]["running"] == ["jetson/robot"]
+    assert job["logs"] == ["preparing remote"]
+    with pytest.raises(ValueError, match="preview"):
+        app.start_job(action, dict(apply, review="2"*64))
+    if action == "overwrite":
+        with pytest.raises(ValueError, match="preview"):
+            app.start_job(action, dict(apply, sha="c"))
+    app.start_job(action, apply)
+    applied = _wait_for_job(app)
+    assert applied["status"] == "completed" and applied["topology_updated"]
+    assert not applied["version_plan"] and applied["elapsed_s"] >= 0
+    assert calls == [((*command, "--plan"), 1800), ((*command, "--review", "1"*64), 12 * 3600)]
+    with pytest.raises(ValueError, match="preview"):
+        app.start_job(action, apply)
+    assert original == app.state_path.stat().st_mtime_ns
+
+
+@pytest.mark.parametrize("blocked,rewritten", [(["sim"], False), ([], True)])
+def test_blocked_plan_cannot_be_approved(tmp_path, blocked, rewritten):
+    app = _version_app(tmp_path)
+    command = ("elesim", "update", "lab_arm", "--plan")
+    payload = dict(status="plan", system="lab_arm", action="update", sha="a"*40, blocked=blocked,
+                   running=[], changes=[], non_fast_forward=rewritten, review="0"*64)
+    assert app._public_plan(command, json.dumps(payload))["review"] is None
+    with pytest.raises(ValueError):
+        app._public_plan(command, json.dumps(dict(payload, system="other")))
+
+
+@pytest.mark.parametrize("kind,ref", [("branch", "feature/ik"), ("commit", "f")])
+def test_create_new_instance_only_from_saved_template(tmp_path, kind, ref):
+    app = _version_app(tmp_path)
+    options = dict(system_id="lab_arm", new_system="my_experiment", kind=kind, ref=ref, without_robot=True)
+    assert app._version_command(_topology(), "create", options) == (
+        str(tmp_path / "bin/elesim"), "create", "my_experiment", "--from", "lab_arm", "--"+kind,
+        ref, "--without-robot",
+    )
+    for invalid in ({"system_id": "other"}, {"new_system": "lab_arm"}, {"new_system": "../exit"},
+                    {"without_robot": False}, {"kind": "file"}, {"ref": "--replace"}):
+        with pytest.raises(ValueError):
+            app.start_job("create", {**options, **invalid})
+
+
 @pytest.mark.parametrize("action, options", [
     ("track", {"branch": "--installation"}), ("overwrite", {"sha": "zz", "plan": True}),
+    ("update", {"plan": False}), ("overwrite", {"sha": "a", "plan": False}), ("rollback", {}),
+    ("remove", {"all_hosts": True}), ("recover-update", {"job": "another"}),
+    ("update", {"plan": True, "review": "a"*64}),
     ("update", {"system_id": "foreign", "plan": False}),
     ("update", {"plan": "false"}), ("update", {"plan": True, "argv": ["anything"]}),
     ("overwrite", {"sha": "f", "plan": True, "path": "/etc"}),
@@ -1542,6 +1615,27 @@ def test_version_job_rejects_arbitrary_fields_and_unsaved_system(tmp_path, actio
     with pytest.raises(ValueError):
         app.start_job(action, {"system_id": "lab_arm", **options})
     assert app.job_snapshot()["status"] == "idle"
+
+
+def test_explicit_host_versions_accepts_only_saved_units_and_public_fields(tmp_path, monkeypatch):
+    from elesim_connections.secure_deployment import _LocalSession, RemoteCommandResult
+
+    app = _version_app(tmp_path)
+    topology = app.load_topology()
+    row = dict(state="stopped", running_roles=[], registered="git-" + "a"*40,
+               running=None, detail="private-data")
+    hosts = {f"{h.host_id}/{u.unit_id}": row for h in topology.hosts for u in h.units}
+    assert hosts
+    def run(self, argv):
+        assert argv == (str(tmp_path / "bin/elesim"), "versions", "lab_arm", "--hosts")
+        return RemoteCommandResult(0, stdout=json.dumps(
+            dict(system="lab_arm", hosts=dict(hosts, unexpected="private-data"))))
+    monkeypatch.setattr(_LocalSession, "run", run)
+    response = app.host_versions()
+    assert response["hosts"].keys() == hosts.keys() and "private-data" not in json.dumps(response)
+    row["running_roles"] = ["foreign"]
+    with pytest.raises(ValueError, match="roles"):
+        app.host_versions()
 
 
 def test_versions_reports_public_fields_and_supports_untracked_systems(tmp_path, monkeypatch):
@@ -1556,9 +1650,15 @@ def test_versions_reports_public_fields_and_supports_untracked_systems(tmp_path,
 
     monkeypatch.setattr(_LocalSession, "run", run)
     assert app.versions() == dict(system_id="lab_arm", branch="", enabled=False, selected=None,
-                                  previous=None, pending=None, recovery_required=False)
+                                  previous=None, pending=None, recovery_required=False, frozen=False,
+                                  rollback_available=False, running=None, last_success=None, last_error=None,
+                                  removal_pending=False)
     response.update(branch="demo", enabled=True, selected={"sha": "1"*40, "internal": "private"},
                     previous={"sha": None}, pending={"sha": "2"*40}, transaction="private",
-                    recovery_required=True)
+                    recovery_required=True, running="3"*40, last_error="secret=abc",
+                    last_success="2026-12-24T01:00:00Z", frozen=True)
     assert app.versions() == dict(system_id="lab_arm", branch="demo", enabled=True, selected="1"*40,
-                                  previous=None, pending="2"*40, recovery_required=True)
+                                  previous=None, pending="2"*40, recovery_required=True,
+                                  frozen=True, rollback_available=False, running="3"*40,
+                                  last_success="2026-12-24T01:00:00Z", last_error="secret=[redacted]",
+                                  removal_pending=False)

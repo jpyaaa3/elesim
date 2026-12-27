@@ -26,12 +26,27 @@ _DROPIN = "90-elesim-native.conf"
 _TICKET = Path("/run/elesim/native-activation.json")
 
 
-def refuse_legacy_refresh(prefix: Path) -> None:
+def refuse_legacy_refresh(prefix: Path, *, allow_control: bool = False) -> None:
     # A failed or incomplete migration must not unlock the shared app either.
     if (os.path.lexists(_RECEIPT)
+            or (not allow_control and os.path.lexists(prefix / "native/control.json"))
             or any(os.path.lexists(_UNIT_DIR / (name + ".d") / _DROPIN) for name in _UNITS)
             or any((prefix / "native/instances").glob("*/state.json"))):
         raise ValueError("native instance registration exists; legacy Robot refresh refused")
+
+
+def control_python(prefix: Path) -> Path:
+    from ._security_storage import validate_generation
+
+    path = prefix / "native/control.json"
+    if not os.path.lexists(path):
+        return prefix / "tools/venv/bin/python"
+    record = read_json_object(path)
+    _, owner = native_installation(prefix)
+    if record.get("ready") is not True or record["install_uuid"] != owner.install_uuid:
+        raise ValueError("incomplete native management migration")
+    validate_generation(record["job"])
+    return require_regular_file(prefix / "native/tools" / record["job"] / "venv/bin/python")
 
 
 def _dropin(prefix: Path, unit: str) -> str:
@@ -40,7 +55,7 @@ def _dropin(prefix: Path, unit: str) -> str:
     if "$" in str(prefix):
         raise ValueError("unsupported systemd expansion in native path")
     role = unit.removeprefix("elesim-").removesuffix(".service")
-    python = _systemd_quote(prefix / "tools/venv/bin/python")
+    python = _systemd_quote(control_python(prefix))
     return (f"[Unit]\nConditionPathExists={_TICKET}\n\n[Service]\nRestart=no\nExecStart=\n"
             f"ExecStart={python} -I -B -m elesim_setup.native_activation "
             f"--prefix {_systemd_quote(prefix)} --role {role}\n")
@@ -54,8 +69,19 @@ def _owned_units(owner) -> dict[str, str]:
     return units
 
 
+def verify_base_units(prefix: Path) -> None:
+    """Never overwrite controls for foreign or locally modified service units."""
+    _, owner = native_installation(prefix)
+    for name, digest in _owned_units(owner).items():
+        if (file_sha256(_host_file(_UNIT_DIR / name)) != digest
+                or any((_UNIT_DIR / (name + ".d")).glob("*.conf"))):
+            raise ValueError(f"unmanaged service or pre-existing drop-in: {name}")
+
+
 def migration_draft(prefix: Path, sha: str, destination: Path) -> None:
     from ._security_storage import atomic_json
+    from .configuration import _read_yaml
+    from .native_access import service_users
 
     state, owner = native_installation(prefix)
     units = _owned_units(owner)
@@ -64,14 +90,16 @@ def migration_draft(prefix: Path, sha: str, destination: Path) -> None:
         directory = destination / (name + ".d")
         directory.mkdir()
         (directory / _DROPIN).write_text(_dropin(prefix, name), encoding="utf-8")
-    locks = (_LOCK, *(_LOCK.with_name(name.removesuffix(".service") + ".role.lock") for name in units))
+    locks = (_LOCK, _LOCK.with_name("elesim-lifecycle.lock"),
+             *(_LOCK.with_name(name.removesuffix(".service") + ".role.lock") for name in units))
     (destination / "elesim-native.conf").write_text(
         f"d {_TICKET.parent} 0755 root root -\n"
         + "".join(f"f {path} 0644 root root -\n" for path in locks), encoding="utf-8")
     atomic_json(destination / "native-activation.json", {
         "schema_version": 1, "prefix": str(prefix), "install_uuid": owner.install_uuid,
         "repository": state.source_repository, "trusted_revisions": [sha], "units": units,
-        "lock": str(_LOCK),
+        "lock": str(_LOCK), "grant_native_acl": False,
+        "service_users": service_users(_read_yaml(prefix / "apps/robot/config/installed.yaml")),
     })
 
 
@@ -109,12 +137,16 @@ def native_migration_ready(prefix: Path) -> bool:
         unit = _host_file(_UNIT_DIR / name)
         directory = _UNIT_DIR / (name + ".d")
         override = _host_file(directory / _DROPIN)
+        role = name.removeprefix("elesim-").removesuffix(".service")
+        user = receipt.get("service_users", {}).get(role)
         if (file_sha256(unit) != digest
+                or (user and f"User={user}" not in unit.read_text(encoding="utf-8").splitlines())
                 or set(directory.glob("*.conf")) != {override}
                 or override.read_text(encoding="utf-8") != _dropin(prefix, name)):
             return False
     return all(p.is_file() and not p.is_symlink() for p in (
-        _LOCK, _LOCK.with_name("elesim-robot.role.lock"), _LOCK.with_name("elesim-unitree-bridge.role.lock"),
+        _LOCK, _LOCK.with_name("elesim-lifecycle.lock"), _LOCK.with_name("elesim-robot.role.lock"),
+        _LOCK.with_name("elesim-unitree-bridge.role.lock"),
     ))
 
 
@@ -127,6 +159,7 @@ def stopped_native_host(prefix: Path) -> Iterator[None]:
         with _lifetime_fd(_LOCK, fcntl.LOCK_EX):
             if not native_migration_ready(prefix):
                 raise ValueError("native host changed during registration")
+            require_inactive_units()
             yield
     except BlockingIOError as exc:
         raise RuntimeError("native device is owned by a running instance") from exc
@@ -170,6 +203,7 @@ def device_occupied(prefix: Path) -> bool:
         raise ValueError("native activation is not provisioned")
     try:
         with _lifetime_fd(_LOCK, fcntl.LOCK_EX):
+            require_inactive_units()
             return False
     except BlockingIOError:
         return True
@@ -179,10 +213,13 @@ def device_occupied(prefix: Path) -> bool:
 # persistent 'current' link and cannot be supplied through the update RPC.
 def _ticket(prefix: Path) -> dict:
     from ._security_storage import validate_system_id
+    import re
 
     _, owner = native_installation(prefix)
     token = read_json_object(_host_file(_TICKET))
-    if (token.get("install_uuid") != owner.install_uuid
+    if (token.get("install_uuid") != owner.install_uuid or token.get("prefix") != str(prefix)
+            or not re.fullmatch(r"[0-9a-f]{32}", token.get("deployment", ""))
+            or not re.fullmatch(r"[0-9a-f]{64}", token.get("key", ""))
             or token.get("boot_id") != Path("/proc/sys/kernel/random/boot_id").read_text().strip()):
         raise ValueError("native activation ticket is stale")
     validate_system_id(token["system"])
@@ -233,7 +270,7 @@ def launch_native(prefix: Path, role: str) -> None:
         if os.path.lexists(native_fence(prefix, system)):
             raise ValueError("native transaction in recovery")
         pin = launch_pin(prefix, system, role)
-        if (not pin or ticket.get("binding") != _digest(pin)
+        if (not pin or ticket.get("binding") != _digest(pin) or ticket.get("key") != pin["key"]
                 or not native_revision_allowed(prefix, pin["sha"])):
             raise ValueError("native activation ticket does not match selected version")
         release = prefix / "native/releases" / pin["key"]

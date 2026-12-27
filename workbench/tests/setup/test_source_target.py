@@ -2,12 +2,29 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
+import shutil
 import subprocess
 import tarfile
 
 import pytest
 
 from elesim_setup import source_target as target
+
+
+def test_four_role_contract_checks_ipc_before_loading_candidate(tmp_path):
+    root = Path(__file__).resolve().parents[3]
+    target.validate_runtime_contract(root, ("ui", "pilot", "sim", "robot"))
+    for name in ("runtime/common/elesim_interfaces", "runtime/common/protocol/elesim_protocol/messages.py",
+                 "runtime/native/robot/app/elesim_robot/config.py", "config/robot/default.yaml"):
+        src = root / "payload" / name
+        dst = tmp_path / "payload" / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        (shutil.copytree if src.is_dir() else shutil.copyfile)(src, dst)
+    ipc = tmp_path / "payload/runtime/native/robot/app/elesim_robot/go2/unitree_ipc_protocol.py"
+    ipc.parent.mkdir()
+    ipc.write_text('PROTOCOL_VERSION = 1\nraise RuntimeError("do not import")\n')
+    with pytest.raises(ValueError, match="unitree_ipc_protocol.py PROTOCOL_VERSION"):
+        target.validate_runtime_contract(tmp_path, ("robot",))
 
 
 def git(path, *args):

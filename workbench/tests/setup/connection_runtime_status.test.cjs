@@ -526,7 +526,7 @@ test('version preview uses the saved system and never submits an edited system i
   const calls = [];
   const controls = {
     'version-panel': {dataset: {system: 'demo', loaded: 'demo', branch: 'main'}},
-    'system-id': {value: 'demo'}, 'version-sha': {value: 'ff40'},
+    'system-id': {value: 'demo'}, 'version-sha': {value: 'ff40'}, 'version-plan': {},
   };
   const context = vm.createContext({
     byId: id => controls[id], t: key => key,
@@ -537,19 +537,48 @@ test('version preview uses the saved system and never submits an edited system i
   const request = {dataset: {version: 'overwrite'}, hasAttribute: () => true};
   context.versionRequest(request);
   assert.deepEqual(calls, [['overwrite', 'demo', 'ff40', true]]);
-  context.versionRequest({...request, hasAttribute: () => false});
+  assert.throws(() => context.versionRequest({...request, hasAttribute: () => false}), /version.previewRequired/);
   assert.equal(calls.length, 1);
   controls['system-id'].value = 'other';
   assert.throws(() => context.versionRequest(request), /version.save/);
 });
 
+test('explicit host versions distinguish unknown from stopped and ignore a stale probe', async () => {
+  const replies = [];
+  const controls = {'version-panel': {dataset:{system:'main', loaded:'main'}},
+    'version-hosts': {}, 'version-probe': {}};
+  const context = vm.createContext({
+    versionRead: 1, byId: id => controls[id], t: key => key,
+    api: path => { assert.equal(path, '/api/versions/hosts'); return new Promise(r => replies.push(r)); },
+  });
+  loadFunction(context, 'probeHostVersions');
+  const probe = context.probeHostVersions();
+  replies.shift()({system_id:'main', hosts:{
+    operator:{state:'stopped',registered:'git-' + 'b'.repeat(40)},
+    compute:{state:'unknown'}, pilot:{state:'partial',running:'git-' + 'a'.repeat(40),running_roles:['pilot']},
+  }});
+  await probe;
+  const output = controls['version-hosts'];
+  assert.match(output.textContent, /operator.*bbbbbbbbbbbb.*stopped/);
+  assert.match(output.textContent, /compute.*unknown/);
+  assert.match(output.textContent, /partial.*aaaaaaaaaaaa.*pilot/);
+  const stale = context.probeHostVersions();
+  context.versionRead++;
+  output.textContent = 'other';
+  replies.shift()({system_id:'main', hosts:{}});
+  await stale;
+  assert.equal(output.textContent, 'other');
+});
+
 test('late version reads do not overwrite the refreshed branch', async () => {
   const replies = [];
   const controls = Object.fromEntries(['version-branch', 'version-selected', 'version-pending',
-    'version-previous', 'version-current', 'version-exclude', 'version-recovery'].map(id => [id, {}]));
+    'version-previous', 'version-current', 'version-exclude', 'version-recovery', 'version-plan',
+    'version-running', 'version-frozen', 'version-error', 'version-success', 'version-hosts',
+    'version-probe', 'version-frozen-sha', 'version-fill-frozen'].map(id => [id, {dataset: {}}]));
   controls['version-panel'] = {dataset: {system: 'demo'}, open: true};
   const context = vm.createContext({
-    versionRead: 0, byId: id => controls[id], updateWorkflow() {},
+    versionRead: 0, byId: id => controls[id], updateWorkflow() {}, t: key => key,
     api: () => new Promise(resolve => replies.push(resolve)),
   });
   loadFunction(context, 'refreshVersions');
@@ -560,4 +589,64 @@ test('late version reads do not overwrite the refreshed branch', async () => {
   await old;
   assert.equal(controls['version-branch'].value, 'feature/new-ik');
   assert.equal(controls['version-selected'].title, '1'.repeat(40));
+});
+
+test('version confirmation binds the full planned SHA and review to this branch', () => {
+  const prompts = [], sent = [];
+  const controls = {
+    'version-panel': {dataset: {system: 'demo', loaded: 'demo', branch: 'main'}},
+    'system-id': {value: 'demo'}, 'version-branch': {value: 'main'}, 'version-plan': {},
+  };
+  const context = vm.createContext({
+    byId: id => controls[id], t: key => key, startJob: (_, body) => sent.push(body),
+    window: {confirm: text => {prompts.push(text); return true;}},
+  });
+  for (const name of ['showVersionPlan', 'versionRequest']) loadFunction(context, name);
+  const plan = {system: 'demo', action: 'update', branch: 'main', sha: 'f'.repeat(40),
+    review: '0'.repeat(64), changes: ['sim'], running: [], blocked: []};
+  const button = {dataset: {version: 'update'}, hasAttribute: () => false};
+  context.showVersionPlan({...plan, branch: 'hotfix'});
+  assert.throws(() => context.versionRequest(button), /version.previewRequired/);
+  context.showVersionPlan(plan);
+  assert.match(controls['version-plan'].textContent, /sim/);
+  controls['version-branch'].value = 'other';
+  assert.throws(() => context.versionRequest(button), /version.previewRequired/);
+  controls['version-branch'].value = 'main';
+  context.versionRequest(button);
+  assert.deepEqual(prompts.length, 1);
+  assert.ok(prompts[0].includes(plan.sha));
+  assert.equal(sent[0].review, plan.review);
+  assert.throws(() => context.versionRequest(button), /version.previewRequired/);
+});
+
+test('reloaded manager reconnects to a running job and bounds failed status retries', async () => {
+  const controls = Object.fromEntries(['job-status', 'job-log', 'job-reconnect', 'version-panel'].map(
+    id => [id, {dataset: {}, textContent: ''}]));
+  const intervals = [], waits = [], requests = [], errors = [], running = [];
+  const context = vm.createContext({
+    byId: id => controls[id], t: key => key, jobPollInFlight: false, pollTimer: null,
+    api: async (path, options) => {
+      requests.push([path, options]);
+      if (requests.length > 1) throw new Error('disconnected');
+      return {status: 'running', action: 'update', logs: [], elapsed_s: 125};
+    },
+    window: {
+      clearInterval() {}, setInterval(fn, ms) {intervals.push(ms); return 1;},
+      setTimeout(fn, ms) {waits.push(ms); return 2;},
+    },
+    restoreRuntimeOptions() {}, workflowStepForAction() {}, renderRuntimeJobStatus() {},
+    setJobRunning(flag) {running.push(flag);}, updateWorkflow() {}, showError(error) {errors.push(error);},
+  });
+  loadFunction(context, 'pollJob');
+  await context.pollJob();
+  assert.deepEqual(intervals, [500]);
+  assert.match(controls['job-status'].textContent, /2m 5s/);
+  assert.equal(controls['version-panel'].dataset.submitted, 'true');
+  for (let i = 0; i < 4; i++) await context.pollJob();
+  assert.deepEqual(waits, [1000, 2000, 4000]);
+  assert.equal(context.pollTimer, null);
+  assert.equal(controls['job-reconnect'].hidden, false);
+  assert.ok(running.every(Boolean));
+  assert.equal(errors.length, 1);
+  assert.ok(requests.every(([path, options]) => path === '/api/job' && !options));
 });

@@ -130,6 +130,8 @@ def _run(root: Path, *args: str | Path) -> None:
 
 
 def _build(root: Path, source: Path, wheelhouse: Path | None = None) -> None:
+    from .source_target import validate_runtime_contract
+    validate_runtime_contract(source, ("robot",))
     robot = source / _ROBOT
     venv = root / "venv"
     python = venv / "bin/python"
@@ -236,6 +238,8 @@ def publish_native_candidate(
     state, owner = native_installation(prefix)
     if source_root != secure_absolute(prefix / "maintenance/updates" / job_id / "source"):
         raise ValueError("native checkout does not belong to this job")
+    from .demo_profile import require_standard_source
+    require_standard_source(source_root)
     with installation_lock(prefix, state.bin_path):
         if native_installation(prefix) != (state, owner):
             raise ValueError("native installation changed before build")

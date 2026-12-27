@@ -201,7 +201,7 @@ def _version_interpreter() -> str:
         "sys.path[:0]=sites; "
         "from elesim_connections.instance_update import main; sys.exit(main())"
     )
-    return f"python3 -I -B -S -c {shlex.quote(entry)}"
+    return f"/usr/bin/python3 -I -B -S -c {shlex.quote(entry)}"
 
 
 def render_operator_wrapper(
@@ -213,7 +213,7 @@ def render_operator_wrapper(
     root = shlex.quote(str(prefix or bin_dir.parent))
     version_entry = f"{_version_interpreter()} --prefix {root}"
     versions = (
-        '  track|overwrite|versions|rollback|recover-update|discard-update)\n'
+        '  create|freeze|track|overwrite|versions|rollback|recover-update|discard-update)\n'
         '    [[ ${1:-} == -h || ${1:-} == --help || ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]] || usage_error\n'
         f'    exec {version_entry} "$action" "$@" ;;\n'
         if scoped else ""
@@ -221,13 +221,26 @@ def render_operator_wrapper(
     update = (
         '    if [[ ${1:-} == --installation ]]; then shift; (( $# == 0 )) || usage_error\n'
         '    elif [[ ${1:-} == --plan || ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]] || '
-        f'{{ (( $# == 0 )) && [[ -f {root}/maintenance/instance-updates.enabled ]]; }}; then\n'
+        f'{{ (( $# == 0 )) && {{ [[ -e {root}/maintenance/instance-updates.enabled ]] || '
+        f'[[ -e ${{instance_policies[0]}} || -L ${{instance_policies[0]}} ]]; }}; }}; then\n'
         f'      exec {version_entry} update "$@"\n'
         '    fi\n'
         if scoped else ""
     )
     lifecycle = (
         '    (( $# >= 1 )) || usage_error\n'
+        '    if [[ $action == up || $action == down || $action == status ]]; then\n'
+        '      [[ $1 =~ ^[a-z][a-z0-9_]{0,62}$ ]] || usage_error\n'
+        f'      if [[ -f {root}/connections/"$1"/versions.json ]]; then\n'
+        f'        exec {version_entry} "$action" "$@"\n'
+        '      fi\n'
+        '    fi\n'
+        '    if [[ $action == remove && ${2:-} == --all-hosts ]]; then\n'
+        f'      exec {version_entry} remove "$@"\n'
+        '    fi\n'
+        f'    if [[ $action == remove && -e {root}/connections/"$1"/versions.json ]]; then\n'
+        "      printf '%s\\n' 'Versioned workspace. Use elesim remove <system> --all-hosts.' >&2; exit 64\n"
+        '    fi\n'
         '    system_id=$1; shift\n'
         '    exec "$bin_dir/elesim-instance" "$system_id" "$action" "$@"\n'
         if scoped else
@@ -244,7 +257,7 @@ def render_operator_wrapper(
         "  printf '%s\\n' 'Usage:'\n"
         + ("  printf '%s\\n' '  elesim {up|down|logs|info|remove} <system> [options]'\n" if scoped else
            "  printf '%s\\n' '  elesim {up|down|logs|info} [options]'\n")
-        + ("  printf '%s\\n' '  elesim list [--json]' '  elesim track <system> --branch <branch> [--exclude-from-all]' '  elesim update [<system>] [--plan] | update --installation' '  elesim overwrite <system> <commit> [--plan]' '  elesim {versions|rollback|recover-update|discard-update} <system>' '  elesim role <system> <pilot|sim|ui> <logs|restart|recover>'\n" if scoped else "")
+        + ("  printf '%s\\n' '  elesim list [--json]' '  elesim create <system> --from <source> (--branch <branch> | --commit <commit>) [--without-robot]' '  elesim freeze <system>' '  elesim remove <system> --all-hosts' '  elesim track <system> --branch <branch> [--exclude-from-all]' '  elesim update [<system>] [--plan] | update --installation' '  elesim overwrite <system> <commit> [--plan]' '  elesim {versions|rollback|recover-update|discard-update} <system>' '  elesim role <system> <pilot|sim|ui> <logs|restart|recover>'\n" if scoped else "")
         + "  printf '%s\\n' '  elesim connections [options]' '  elesim uninstall [options]' '  elesim update' '  elesim tailscale {login|status} [options]'\n"
         '}\n'
         'usage_error() { usage >&2; exit 64; }\n'
@@ -277,6 +290,7 @@ def render_operator_wrapper(
         '    require_backend "elesim-$action"\n'
         '    exec "$bin_dir/elesim-$action" "$@" ;;\n'
         '  update)\n'
+        + (f'    instance_policies=({root}/connections/*/versions.json)\n' if scoped else "")
         + update
         + '    (( $# == 0 )) || usage_error\n'
         '    require_backend elesim-update\n'

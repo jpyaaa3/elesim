@@ -27,7 +27,8 @@ from .connection_manager import (
     ConnectionTopology,
     TwoHostPreflight,
 )
-from elesim_setup._security_storage import SecurityAuthorityError, secure_absolute
+from elesim_setup._security_storage import SecurityAuthorityError, secure_absolute, validate_system_id
+from elesim_setup.host_helper import VERSION_JOB_TIMEOUT_S
 from .secure_deployment import RuntimeLaunchOptions, _LocalSession
 from elesim_setup.state import ComputeSettings, GPU_MODES
 
@@ -42,7 +43,8 @@ FingerprintProbe = Callable[[str, int], str]
 _MAX_BODY_BYTES = 1_048_576
 _MAX_JOB_LOGS = 2_048
 _MAX_LOG_LINE = 4_096
-_VERSION_ACTIONS = frozenset({"update", "overwrite", "track"})
+_REVIEW_ACTIONS = frozenset({"update", "overwrite", "rollback"})
+_VERSION_ACTIONS = _REVIEW_ACTIONS | {"track", "freeze", "create", "discard-update", "recover-update"}
 _JOB_ACTIONS = frozenset(
     {
         "prepare",
@@ -100,6 +102,7 @@ class ConnectionJob:
     interaction: dict[str, str] | None = None
     topology_updated: bool = False
     runtime_options: dict[str, object] | None = None
+    version_plan: dict[str, object] | None = None
 
     _generation: str = field(default_factory=lambda: secrets.token_hex(8), init=False, repr=False)
     _first_log: int = field(default=0, init=False, repr=False)
@@ -133,6 +136,9 @@ class ConnectionJob:
             "finished_at": self.finished_at,
             "interaction": None if self.interaction is None else dict(self.interaction),
             "topology_updated": self.topology_updated,
+            "version_plan": self.version_plan,
+            "elapsed_s": (max(0, int((self.finished_at or time.time()) - self.started_at))
+                          if self.started_at is not None else 0),
             "runtime_options": (
                 None if self.runtime_options is None else dict(self.runtime_options)
             ),
@@ -605,7 +611,24 @@ class ConnectionManagerApplication:
             if isinstance(branch, str) and type(excluded) is bool:
                 command = (*command, "--branch", validate_branch(branch))
                 return (*command, "--exclude-from-all") if excluded else command
-        if action in {"update", "overwrite"}:
+        if action == "create" and set(options) == {"system_id", "new_system", "kind", "ref", "without_robot"}:
+            target, kind, ref = options["new_system"], options["kind"], options["ref"]
+            omit = options["without_robot"]
+            if (not isinstance(target, str) or target == system or not isinstance(ref, str)
+                    or type(omit) is not bool or kind not in ("branch", "commit")):
+                raise ValueError("invalid instance creation request")
+            validate_system_id(target)
+            if not omit and any("robot" in host.roles for host in topology.hosts):
+                raise ValueError("create a container-only instance by excluding Robot")
+            if kind == "branch":
+                validate_branch(ref)
+            elif not re.fullmatch(r"[0-9a-fA-F]{1,40}", ref):
+                raise ValueError("invalid commit prefix")
+            command = (command[0], "create", target, "--from", system, "--" + kind, ref)
+            return (*command, "--without-robot") if omit else command
+        if action in {"freeze", "discard-update", "recover-update"} and set(options) == {"system_id"}:
+            return command
+        if action in _REVIEW_ACTIONS:
             accepted = {"system_id", "plan"}
             if action == "overwrite":
                 accepted.add("sha")
@@ -613,9 +636,79 @@ class ConnectionManagerApplication:
                 if not isinstance(sha, str) or not re.fullmatch(r"[a-fA-F0-9]{1,40}", sha):
                     raise ValueError("overwrite requires 1 to 40 hexadecimal digits")
                 command = (*command, sha.lower())
-            if set(options) == accepted and type(options["plan"]) is bool:
-                return (*command, "--plan") if options["plan"] else command
+            if set(options) == accepted and options["plan"] is True:
+                return (*command, "--plan")
+            if set(options) == accepted | {"review"} and options["plan"] is False:
+                # Match the preview displayed by this manager. The CLI also
+                # revalidates the entire review under the deployment lock.
+                plan = self.job.version_plan
+                if (self.job.status != "completed" or not plan or not plan["review"]
+                        or plan["system"] != system or plan["action"] != action
+                        or plan["review"] != options["review"]
+                        or (action == "overwrite" and plan["prefix"] != command[3])):
+                    raise ValueError("preview this exact version again before applying it")
+                return (*command, "--review", str(plan["review"]))
         raise ValueError("invalid version request fields")
+
+    def _public_plan(self, command: tuple[str, ...], stdout: str) -> dict[str, object]:
+        data = json.loads(stdout)
+        if (not isinstance(data, dict) or data.get("status") != "plan"
+                or data.get("action") != command[1] or data.get("system") != command[2]
+                or not isinstance(data.get("sha"), str) or not re.fullmatch(r"[0-9a-f]{40}", data["sha"])
+                or (data.get("branch") is not None and not isinstance(data["branch"], str))):
+            raise ValueError("invalid instance update plan")
+        result = {key: data[key] for key in ("system", "action", "sha")}
+        result["prefix"] = command[3] if command[1] == "overwrite" else ""
+        result["branch"] = data.get("branch") or ""
+        result["non_fast_forward"] = data.get("non_fast_forward") is True
+        for key in ("blocked", "running", "changes"):
+            items = data.get(key)
+            if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
+                raise ValueError("invalid instance update plan entries")
+            result[key] = [self._safe_status_text(item) for item in items]
+        units = data.get("units", {})
+        for index, name in enumerate(data["blocked"]):
+            unit = units.get(name) if isinstance(units, dict) else None
+            if isinstance(unit, dict) and isinstance(unit.get("blocked"), str) and unit["blocked"]:
+                result["blocked"][index] += " · " + self._safe_status_text(unit["blocked"])
+        review = data.get("review")
+        if result["blocked"] or result["non_fast_forward"]:
+            review = None
+        elif not isinstance(review, str) or not re.fullmatch(r"[a-f0-9]{64}", review):
+            raise ValueError("the installed CLI did not provide an update review")
+        result["review"] = review
+        return result
+
+    def host_versions(self) -> dict[str, object]:
+        """Read only the saved placements, never SSH destinations supplied by a browser."""
+        topology = self.load_topology(required=True)
+        assert topology is not None
+        command = self._version_command(topology, "versions", {})
+        with _LocalSession(timeout_s=150) as session:
+            data = json.loads(session.run((*command, "--hosts")).stdout)
+        if (not isinstance(data, dict) or data.get("system") != topology.system_id
+                or not isinstance(data.get("hosts"), dict)):
+            raise ValueError("invalid host version response")
+        hosts = {}
+        for host in topology.hosts:
+            for unit in host.units:
+                name = f"{host.host_id}/{unit.unit_id}"
+                row = data["hosts"].get(name)
+                if not isinstance(row, dict) or row.get("state") not in (
+                        "running", "partial", "stopped", "blocked", "unknown"):
+                    raise ValueError("invalid host version state")
+                roles = row.get("running_roles")
+                if not isinstance(roles, list) or any(role not in unit.roles for role in roles):
+                    raise ValueError("invalid running roles")
+                view = dict(state=row["state"], running_roles=roles)
+                for field in ("registered", "running"):
+                    value = row.get(field)
+                    if value is not None and (not isinstance(value, str) or not re.fullmatch(
+                            r"(?:git-[a-f0-9]{40}|sha256-[a-f0-9]{64})", value)):
+                        raise ValueError("invalid host revision")
+                    view[field] = value
+                hosts[name] = view
+        return {"system_id": topology.system_id, "hosts": hosts}
 
     def versions(self) -> dict[str, object]:
         topology = self.load_topology(required=True)
@@ -631,8 +724,19 @@ class ConnectionManagerApplication:
         result: dict[str, object] = {
             "system_id": topology.system_id, "branch": data.get("branch") or "",
             "enabled": data.get("enabled") is True,
+            "frozen": data.get("frozen") is True,
+            "rollback_available": data.get("rollback_available") is True,
+            "last_success": data.get("last_success") if isinstance(data.get("last_success"), str) else None,
+            "last_error": self._safe_status_text(data["last_error"]) if data.get("last_error") else None,
             "recovery_required": data.get("recovery_required") is True,
+            "removal_pending": data.get("removal_pending") is True,
         }
+        running = data.get("running")
+        result["running"] = running if isinstance(running, str) and re.fullmatch(r"[0-9a-f]{40}", running) else None
+        frozen_sha = data.get("frozen_sha")
+        if result["frozen"] and isinstance(frozen_sha, str) and re.fullmatch(r"[0-9a-f]{40}", frozen_sha):
+            result["frozen_sha"] = frozen_sha
+            result["frozen_restore_available"] = data.get("frozen_restore_available") is True
         for key in ("selected", "previous", "pending"):
             record = data.get(key)
             if record is None:
@@ -887,10 +991,21 @@ class ConnectionManagerApplication:
             if version_command:
                 # The installed CLI commits the new topology itself. Never
                 # write the potentially obsolete in-memory role pins back.
-                with _LocalSession(timeout_s=1800) as session:
-                    session.run_streaming(
-                        version_command, output=lambda _stream, chunk: log(chunk.rstrip())
-                    )
+                preview = version_command[-1] == "--plan"
+                long_job = not preview and action in _REVIEW_ACTIONS | {"create"}
+
+                def progress(stream: str, text: str) -> None:
+                    # The full plan includes installation and transaction
+                    # metadata. Only expose the checked public fields below.
+                    if not preview or stream == "stderr":
+                        log(text.rstrip())
+
+                with _LocalSession(timeout_s=VERSION_JOB_TIMEOUT_S if long_job else 1800) as session:
+                    result = session.run_streaming(version_command, output=progress)
+                if preview:
+                    plan = self._public_plan(version_command, result.stdout)
+                    with self._job_lock:
+                        self.job.version_plan = plan
                 updated = None
             else:
                 updated = self.runner(topology, action, log)
@@ -913,7 +1028,7 @@ class ConnectionManagerApplication:
 
         # A partial deployment can create a pending/recovery record even
         # when no host's selected release changed. Refresh on failure too.
-        if version_command and version_command[-1] != "--plan":
+        if version_command and version_command[-1] != "--plan" and action != "create":
             topology_updated = True
         run_pending_stop = False
         with self._job_lock:
@@ -1024,6 +1139,7 @@ class ConnectionManagerRequestHandler(BaseHTTPRequestHandler):
                 "/api/context": self.server.application.context,
                 "/api/topology": self.server.application.context,
                 "/api/versions": self.server.application.versions,
+                "/api/versions/hosts": self.server.application.host_versions,
                 "/api/job": self.server.application.job_snapshot,
                 "/api/runtime": self.server.application.runtime_status,
                 "/api/status": self.server.application.runtime_status,

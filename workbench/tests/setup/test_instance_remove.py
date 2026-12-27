@@ -14,6 +14,47 @@ from elesim_setup.instance_runtime import InstanceRuntime
 INSTALL = "01234567-89ab-cdef-0123-456789abcdef"
 
 
+@pytest.mark.parametrize("marker", ["connections/alpha/versions.json",
+                                    "maintenance/instance-retention/alpha/retention.json"])
+def test_local_removal_cannot_orphan_a_distributed_registration(tmp_path, marker):
+    locks = tmp_path / "instances/.locks"
+    locks.mkdir(parents=True)
+    policy = tmp_path / marker
+    policy.parent.mkdir(parents=True)
+    policy.write_text("{}")
+    with pytest.raises(removal.InstanceRemovalError, match="--all-hosts"):
+        with removal._lease(tmp_path, "alpha", INSTALL):
+            pytest.fail("uncoordinated removal was granted a lease")
+    assert not (locks / "alpha.lease").exists()
+    with removal._lease(tmp_path, "beta", INSTALL):
+        assert (locks / "beta.lease").exists()
+    with removal._lease(tmp_path, "alpha", INSTALL, rpc_job="a" * 64):
+        assert (locks / "alpha.lease").exists()
+
+
+def test_only_matching_in_process_rpc_can_recover_interrupted_lease(tmp_path):
+    locks = tmp_path / "instances/.locks"
+    locks.mkdir(parents=True)
+    lease = locks / "alpha.lease"
+    request = dict(prefix=tmp_path, system="alpha", install_uuid=INSTALL)
+    job = "c" * 64
+    with removal._lease(**request, rpc_job=job) as token:
+        record = json.loads(lease.read_bytes())
+    for stale in (dict(record, rpc_job="d" * 64),
+                  {k: v for k, v in record.items() if k != "rpc_job"},
+                  dict(record, system_id="beta")):
+        lease.write_text(json.dumps(stale))
+        lease.chmod(0o600)
+        with pytest.raises(removal.InstanceRemovalError, match="already present"):
+            with removal._lease(**request, rpc_job=job):
+                pytest.fail("unexpected lease recovery")
+        assert json.loads(lease.read_bytes()) == stale
+    lease.write_text(json.dumps(record))
+    with removal._lease(**request, rpc_job=job) as renewed:
+        assert renewed != token
+    assert not lease.exists()
+
+
 def test_inspect_missing_container_requires_requested_name(monkeypatch) -> None:
     response = SimpleNamespace(returncode=1, stdout="\n", stderr="Error response from daemon: No such container: alpha\n")
     monkeypatch.setattr(removal.subprocess, "run", lambda *args, **kwargs: response)

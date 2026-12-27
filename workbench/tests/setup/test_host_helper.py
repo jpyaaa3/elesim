@@ -10,7 +10,9 @@ import pytest
 
 from elesim_setup.host_helper import (
     HostHelperError,
+    VERSION_JOB_TIMEOUT_S,
     _Server,
+    _command_limit,
     _validate_command,
     _normalize_tailscale_target,
 )
@@ -918,8 +920,13 @@ def test_quiet_compose_progress_is_allowed_only_for_validated_stop() -> None:
 
 
 @pytest.mark.parametrize("arguments", [
-    ("versions", "test"), ("update", "test"), ("update", "test", "--plan"),
-    ("overwrite", "test", "a"), ("overwrite", "test", "B" * 40, "--plan"),
+    ("versions", "test"), ("versions", "test", "--hosts"),
+    ("update", "test", "--review", "a"*64), ("update", "test", "--plan"),
+    ("overwrite", "test", "a", "--review", "0"*64), ("overwrite", "test", "B" * 40, "--plan"),
+    ("rollback", "test", "--plan"), ("rollback", "test", "--review", "1"*64),
+    ("freeze", "test"), ("discard-update", "test"), ("recover-update", "test"),
+    ("create", "experiment_2", "--from", "test", "--branch", "feature/demo", "--without-robot"),
+    ("create", "other", "--from", "test", "--commit", "A"),
     ("track", "test", "--branch", "feat/my-ik"),
     ("track", "test", "--branch", "demo", "--exclude-from-all"),
 ])
@@ -935,7 +942,19 @@ def test_manager_can_only_request_scoped_version_operations(arguments):
 
 @pytest.mark.parametrize("arguments", [
     ("update",), ("update", "--installation"), ("update", "test", "--all"),
-    ("versions", "test", "--plan"), ("overwrite", "test", "9" * 41),
+    ("update", "test"), ("overwrite", "test", "a"), ("rollback", "test"),
+    ("update", "test", "--review", "0" * 63), ("update", "test", "--review", "g" * 64),
+    ("freeze", "test", "--all"), ("discard-update", "test", "--force"),
+    ("create", "test", "--from", "test", "--branch", "main"),
+    ("create", "../other", "--from", "test", "--branch", "main"),
+    ("create", "other", "--from", "test", "--branch", "../main"),
+    ("create", "other", "--from", "test", "--branch", "main", "--replace"),
+    ("create", "other", "--from", "test", "--commit", "HEAD"),
+    ("create", "other", "--from", "test", "--branch"),
+    ("create", "other", "--from", "test", "--branch", "x", "--without-robot", "--force"),
+    ("remove", "test", "--all-hosts"), ("_version-host", "test", "irrelevant"),
+    ("versions", "test", "--plan"), ("versions", "test", "--hosts", "foreign"),
+    ("overwrite", "test", "9" * 41),
     ("overwrite", "test", "--plan"), ("overwrite", "test", "1234", "--force"),
     ("track", "test", "--branch", "../main"), ("track", "test", "--branch", "-h"),
     ("track", "test", "--branch", "main", "--exec", "false"),
@@ -945,3 +964,14 @@ def test_manager_rejects_version_command_injection(arguments):
     with pytest.raises(HostHelperError):
         _validate_command((str(bin_dir / "elesim"), *arguments),
                           compose=compose, bin_dir=bin_dir, project="p", instance_system="*")
+
+
+def test_extended_deadline_only_for_long_running_version_changes():
+    _, bin_dir = _paths()
+    operator = str(bin_dir / "elesim")
+    for args in [("update", "test", "--review", "a"*64),
+                 ("create", "other", "--from", "test", "--branch", "main")]:
+        assert _command_limit((operator, *args)) == VERSION_JOB_TIMEOUT_S > 5 * 7200
+    for args in [("update", "test", "--plan"), ("track", "test", "--branch", "main"),
+                 ("down", "test"), ("versions", "test")]:
+        assert _command_limit((operator, *args)) == 1800

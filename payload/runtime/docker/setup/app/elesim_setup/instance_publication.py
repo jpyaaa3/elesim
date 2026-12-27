@@ -22,6 +22,7 @@ import uuid
 
 from .capabilities import require_payload_space
 from .container_installer import ContainerInstaller, _reject_source_symlinks
+from .demo_profile import require_standard_source
 from .image_cleanup import (
     _docker, _record_available_releases, available_releases, retained_update_keys,
 )
@@ -33,6 +34,7 @@ from .releases import (
     _reject_symlinked_ancestors, list_releases, release_key, runtime_data_digest, write_release_index,
 )
 from .state import InstallState
+from .source_target import validate_runtime_contract
 
 
 def validate_hug_assets(source: Path) -> None:
@@ -220,6 +222,7 @@ def _evidence(installer: ContainerInstaller, owner: OwnershipManifest, workspace
         else:
             previous[role] = record["Id"]
     if planned:
+        print("[version] build", file=sys.stderr, flush=True)
         _build(owner, workspace, planned)
     platforms = set()
     evidence = {}
@@ -277,6 +280,7 @@ def _warm(owner: OwnershipManifest, system: str, snapshot: Path, evidence: dict,
 
 def publish_candidate(
     prefix: Path, source_root: Path, sha: str, job_id: str, *, warm_system: str | None = None,
+    expected_uuid: str | None = None, expected_state: InstallState | None = None,
 ) -> str:
     """Publish from the trusted host's verified checkout, retaining the candidate.
 
@@ -293,7 +297,9 @@ def publish_candidate(
         state_path = prefix / "install-state.json"
         _reject_symlinked_ancestors(state_path)
         state = InstallState.load(state_path)
-        if (state.prefix_path != prefix or state.bin_path != Path(owner.bin_dir)
+        if ((expected_uuid is not None and owner.install_uuid != expected_uuid)
+                or (expected_state is not None and state != expected_state)
+                or state.prefix_path != prefix or state.bin_path != Path(owner.bin_dir)
                 or state.container_network.docker_context != owner.docker.context
                 or state.container_network.docker_engine_id != owner.docker.engine_id):
             raise ValueError("instance candidate installation mismatch")
@@ -302,6 +308,8 @@ def publish_candidate(
             "sha": sha, "digest": runtime_data_digest(source_root),
         }:
             raise ValueError("instance candidate no longer matches the verified checkout")
+        require_standard_source(source_root)
+        validate_runtime_contract(source_root, state.roles)
         require_payload_space(prefix, source_root / "payload", purpose="instance candidate")
         if "pilot" in state.roles:
             validate_hug_assets(source_root)
@@ -320,6 +328,7 @@ def publish_candidate(
             installer._scoped_namespace = True
             installer._build_root = workspace / "build"
             installer._validate_source()
+            print("[version] snapshot", file=sys.stderr, flush=True)
             snapshot = workspace / "runtime-snapshot"
             installer._copy_runtime_snapshot(snapshot=snapshot)
             for role in state.roles:
@@ -328,6 +337,7 @@ def publish_candidate(
             evidence = _evidence(installer, owner, workspace)
             path = workspace / "evidence.json"
             write_release_index(path, evidence)
+            print("[version] publish", file=sys.stderr, flush=True)
             published = publish_from_evidence(
                 state, owner, source_revision=revision, candidate_job=job_id,
                 runtime_snapshot=snapshot, evidence_path=path,
@@ -340,6 +350,7 @@ def publish_candidate(
             _record_available_releases(prefix, available, owner)
             if warm_system is not None:
                 try:
+                    print("[version] warmup", file=sys.stderr, flush=True)
                     _warm(owner, warm_system, snapshot, evidence, path)
                 except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
                     print(f"[update] cache warmup deferred: {exc}", file=sys.stderr)

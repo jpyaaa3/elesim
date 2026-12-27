@@ -321,5 +321,11 @@ pre { overflow: auto; margin: 0; border: 1px solid var(--line); border-radius: 6
 .version-controls label { flex: 1 1 220px; max-width: 420px; }
 .version-controls .version-exclude { flex: none; display: flex; align-items: center; gap: 6px; min-height: 36px; }
 .version-exclude span { margin: 0; }
-#version-exclude { width: 16px; min-height: 16px; }
-#version-panel #version-recovery { color: var(--danger); }
+.version-exclude input { width: 16px; min-height: 16px; }
+#version-panel #version-recovery, #version-panel #version-error { color: var(--danger); overflow-wrap: anywhere; }
+#version-plan:not([hidden]), #version-hosts:not([hidden]) {
+  display: block; margin-top: 14px; padding: 12px; border-left: 3px solid var(--accent-dark);
+  background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+#version-panel .version-create { margin-top: 16px; }
+#version-panel .version-create summary { font-size: 14px; }

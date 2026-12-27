@@ -11,10 +11,11 @@ from pathlib import Path
 import shutil
 
 from ._security_storage import (
-    atomic_json, copy_secure_tree, file_sha256, read_json_object, require_regular_file,
+    EnclaveIdentity, atomic_json, copy_secure_tree, file_sha256, read_json_object, require_regular_file,
     secure_absolute, validate_generation, validate_system_id, validate_tree, verify_bundle,
 )
 from .install_transaction import installation_lock
+from .native_access import check_access, publish_record
 from .native_activation import native_fence, native_migration_ready, stopped_native_host
 from .native_releases import (
     _digest, native_installation, preflight_native_config, verify_native_release,
@@ -64,6 +65,22 @@ def launch_pin(prefix: Path, system: str, role: str) -> dict:
     return pin
 
 
+def binding_identity(prefix: Path, system: str, pin: dict) -> dict:
+    """Read only the public DDS and role fields of a prevalidated binding."""
+    from .configuration import _read_yaml
+
+    root = _instance(prefix, system) / "generations" / pin["job_id"]
+    config = _read_yaml(root / "installed.yaml")
+    dds = config["dds"]
+    if dds["system_id"] != system or dds.get("security_generation", "") != pin["generation"]:
+        raise ValueError("native selected DDS identity does not match registration")
+    public = {k: dds[k] for k in ("system_id", "domain_id", "rmw_implementation", "discovery_mode",
+                                  "static_peers", "security_profile")}
+    public["interface"] = dds["network_interface"]
+    return dict(dds=public, network={"robot_id": config["runtime"]["endpoint_id"]},
+                generation=pin["generation"])
+
+
 def native_status(prefix: Path, system: str) -> dict:
     """A missing migration receipt or absent pin never establishes stopped state."""
     _, owner = native_installation(prefix)
@@ -81,6 +98,14 @@ def native_status(prefix: Path, system: str) -> dict:
                 _validate_binding(prefix, system, pins[field])
     return {**pins, "install_uuid": owner.install_uuid,
             "migration_required": not native_migration_ready(prefix)}
+
+
+def _robot_bundle(bundle: Path, system: str, robot_id: str):
+    manifest = verify_bundle(bundle).manifest
+    if (manifest.system_id != system or manifest.schema_version != 2
+            or manifest.enclaves != (EnclaveIdentity(system, "robot", robot_id),)):
+        raise ValueError("expected a Robot-only v2 bundle for this system and endpoint")
+    return manifest
 
 
 def _config(state: InstallState, root: Path, release: Path, profile: Path, bundle: Path) -> None:
@@ -102,13 +127,11 @@ def _config(state: InstallState, root: Path, release: Path, profile: Path, bundl
         settings["camera"].pop("right_topic", None)
     view = None
     if state.dds.security_profile == "sros2":
-        security = verify_bundle(bundle).manifest
+        security = _robot_bundle(bundle, state.dds.system_id, state.network.robot_id)
         expected = dds_enclave(state, "robot")
-        if (state.dds.security_provisioning != "managed" or security.schema_version != 2
-                or security.system_id != state.dds.system_id
+        if (state.dds.security_provisioning != "managed"
                 or security.generation != state.dds.security_generation
-                or not any(e.role == "robot" and e.endpoint_id == state.network.robot_id
-                           and e.enclave == expected for e in security.enclaves)):
+                or security.enclaves[0].enclave != expected):
             raise ValueError("SROS2 staging does not match Robot")
         copy_secure_tree(bundle / "apps/robot/keystore", root / "keystore")
         view = root / "keystore", expected
@@ -169,6 +192,28 @@ def _read_existing_binding(prefix: Path, system: str, root: Path, binding: dict)
     return saved
 
 
+def _check_secondary(prefix: Path, state: InstallState, system: str, binding: dict) -> None:
+    """Run while holding the installation lock, before the first selection."""
+    from .configuration import _read_yaml
+
+    if system == state.dds.system_id:
+        return
+    domains = {state.dds.domain_id}
+    identities = {state.network.robot_id}
+    for path in (prefix / "native/instances").glob("*/state.json"):
+        if path.parent.name == system:
+            continue
+        other = read_json_object(secure_absolute(path))["selected"]
+        if other:
+            old = _validate_binding(prefix, path.parent.name, other)
+            config = _read_yaml(old / "installed.yaml")
+            domains.add(config["dds"]["domain_id"])
+            identities.add(config["runtime"]["endpoint_id"])
+    current = _read_yaml(_validate_binding(prefix, system, binding) / "installed.yaml")
+    if current["dds"]["domain_id"] in domains or current["runtime"]["endpoint_id"] in identities:
+        raise ValueError("secondary Robot requires a separate DDS domain and endpoint")
+
+
 def select_native_instance(
     prefix: Path, system: str, binding: dict | None, expected: dict | None, *, transaction: str = "",
 ) -> None:
@@ -189,10 +234,18 @@ def select_native_instance(
             return
         if status["selected"] != expected:
             raise ValueError("native selected pin changed")
-        atomic_json(_instance(prefix, system) / "state.json", {
+        if binding and not expected:
+            _check_secondary(prefix, state, system, binding)
+
+        def validate(path):
+            if binding:
+                check_access(prefix, system, binding, pointer=path, provision=True)
+                _validate_binding(prefix, system, binding)
+
+        publish_record(_instance(prefix, system) / "state.json", {
             "schema_version": 1, "install_uuid": owner.install_uuid,
             "system": system, "selected": binding, "previous": expected,
-        })
+        }, validate=validate)
 
 
 def restage_native_binding(
@@ -255,7 +308,7 @@ def stage_initial(
 
     validate_generation(job)
     state, _ = native_installation(prefix)
-    refuse_legacy_refresh(prefix)
+    refuse_legacy_refresh(prefix, allow_control=True)
     if system != state.dds.system_id or (bundle is not None) != (state.dds.security_profile == "sros2"):
         raise ValueError("migration requires installed system and matching security package")
     path = secure_absolute(prefix / "maintenance/updates" / job)
@@ -263,7 +316,7 @@ def stage_initial(
     if bundle is not None:
         from .configuration import app_keystore_path
 
-        verify_bundle(bundle)
+        _robot_bundle(bundle, system, state.network.robot_id)
         copy_secure_tree(bundle, path / "security")
         current = app_keystore_path(state, "robot")
         if _files(current) != _files(path / "security/apps/robot/keystore"):
@@ -289,6 +342,7 @@ def initialize_native(prefix: Path, system: str, job: str) -> dict:
 
 
 def activation_ticket(prefix: Path, system: str) -> dict:
+    import uuid
     from .native_activation import native_revision_allowed, require_inactive_units
 
     with stopped_native_host(prefix):
@@ -298,8 +352,53 @@ def activation_ticket(prefix: Path, system: str) -> dict:
         if (not binding or native_fence(prefix, system).exists()
                 or not native_revision_allowed(prefix, binding["sha"])):
             raise ValueError("cannot issue native activation ticket")
+        check_access(prefix, system, binding)
         return dict(system=system, install_uuid=status["install_uuid"], binding=_digest(binding),
+                    deployment=uuid.uuid4().hex, prefix=str(prefix), key=binding["key"],
                     boot_id=Path("/proc/sys/kernel/random/boot_id").read_text().strip())
+
+
+def enroll_native(prefix: Path, system: str, job: str, key: str, sha: str, domain: int,
+                  robot_id: str, interface: str, peers: tuple[str, ...], bundle: Path | None,
+                  *, manifest_sha256: str = "") -> dict:
+    """Register a second system with a separately issued role view and no activation."""
+    from .configuration import _read_yaml
+    from .native_activation import native_revision_allowed
+
+    validate_system_id(system)
+    validate_generation(job)
+    state, _ = native_installation(prefix)
+    if not native_revision_allowed(prefix, sha):
+        raise ValueError("secondary enrollment requires an approved Robot commit")
+    if system == state.dds.system_id or native_status(prefix, system)["selected"]:
+        raise ValueError("secondary Robot system already exists")
+    go2 = _read_yaml(_profile(prefix))["go2"]
+    if go2["enabled"] and (interface == go2["network_interface"] or domain == go2["ros_domain_id"]):
+        raise ValueError("secondary DDS must stay on the shared network outside the Unitree domain")
+    if domain == state.dds.domain_id or robot_id == state.network.robot_id:
+        raise ValueError("secondary Robot requires a separate DDS domain and endpoint")
+    verify_native_release(prefix, key, sha)
+    network = replace(state.network, robot_id=robot_id).validate()
+    dds = DdsSettings(system_id=system, domain_id=domain, interface=interface,
+                      rmw_implementation=state.dds.rmw_implementation,
+                      discovery_mode="static" if peers else "multicast", static_peers=peers)
+    if bundle is not None:
+        manifest = _robot_bundle(bundle, system, robot_id)
+        target = secure_absolute(prefix / "maintenance/updates" / job / "security")
+        if target.parent.exists():
+            raise ValueError("secondary enrollment requires a new staging job")
+        target.parent.mkdir(mode=0o700, parents=True)
+        copy_secure_tree(bundle, target)
+        if (_robot_bundle(target, system, robot_id) != manifest
+                or (manifest_sha256 and file_sha256(target / "manifest.json") != manifest_sha256)):
+            raise ValueError("native enrollment bundle changed during staging")
+        dds = replace(dds, security_profile="sros2", security_provisioning="managed",
+                      security_bundle=str(target), keystore=str(target), enclave="/elesim/" + system,
+                      security_generation=manifest.generation)
+    elif state.dds.security_profile != "trusted-network":
+        raise ValueError("secondary enrollment requires an independent Robot security bundle")
+    prepare_native_instance(prefix, system, key, sha, job, dds=dds.validate(), network=network)
+    return initialize_native(prefix, system, job)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -318,12 +417,44 @@ def main(argv: list[str] | None = None) -> int:
     stage.add_argument("--bundle", type=Path)
     commands.add_parser("initialize").add_argument("--job", required=True)
     commands.add_parser("ticket")
+    export = commands.add_parser("export-enrollment")
+    export.add_argument("--host-id", required=True)
+    export.add_argument("--generation", default="")
+    export.add_argument("--output", type=Path, required=True)
+    planned = commands.add_parser("enroll-plan")
+    planned.add_argument("--plan", type=Path, required=True)
+    for option in ("job", "key", "sha", "plan-sha256"):
+        planned.add_argument("--" + option, required=True)
+    enroll = commands.add_parser("enroll")
+    for option in ("job", "key", "sha", "robot-id", "interface"):
+        enroll.add_argument("--" + option, required=True)
+    enroll.add_argument("--domain", type=int, required=True)
+    enroll.add_argument("--peer", action="append", default=[])
+    enroll.add_argument("--bundle", type=Path)
+    control = commands.add_parser("lifecycle")
+    control.add_argument("--uuid", required=True)
+    control.add_argument("action", choices=("status", "start", "stop", "logs"))
     args = parser.parse_args(argv)
     if args.operation == "stage":
         result = stage_initial(args.prefix, args.system, args.job, args.sha, args.repository,
                                args.wheelhouse, args.bundle)
     elif args.operation == "initialize":
         result = initialize_native(args.prefix, args.system, args.job)
+    elif args.operation == "export-enrollment":
+        from .native_migration import export_enrollment
+        result = export_enrollment(args.prefix, args.system, args.host_id, args.output, args.generation)
+    elif args.operation == "enroll-plan":
+        from .native_migration import read_enrollment
+        plan = read_enrollment(args.prefix, args.system, args.plan, args.plan_sha256)
+        result = enroll_native(args.prefix, args.system, args.job, args.key, args.sha, **plan)
+    elif args.operation == "enroll":
+        result = enroll_native(args.prefix, args.system, args.job, args.key, args.sha,
+                               args.domain, args.robot_id, args.interface, tuple(args.peer), args.bundle)
+    elif args.operation == "lifecycle":
+        from .native_lifecycle import lifecycle
+        result = lifecycle(args.prefix, args.system, args.uuid, args.action)
+        if args.action == "logs":
+            return 0
     else:
         result = activation_ticket(args.prefix, args.system)
     print(json.dumps(result, sort_keys=True))

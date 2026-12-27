@@ -342,7 +342,7 @@ def test_scoped_lifecycle_routes_through_exact_instance_dispatcher() -> None:
     )
     assert _lifecycle_command(
         unit, action="stop", system_id="lab", scoped=True
-    ) == ("/usr/local/bin/elesim", "down", "lab")
+    ) == ("/usr/local/bin/elesim-instance", "lab", "down")
     assert _lifecycle_command(
         unit, action="status", system_id="lab", scoped=True
     ) == ("/usr/local/bin/elesim-instance", "lab", "status")
@@ -532,6 +532,8 @@ def test_scoped_status_preserves_running_native_unit_when_runtime_unregistered(m
 
     class Session:
         def run(self, argv, **kwargs):
+            if argv[:5] == ("python3", "-I", "-B", "-S", "-c"):
+                return RemoteCommandResult(0, "legacy\n")
             assert argv[:4] == ("sudo", "-n", "systemctl", "is-active")
             return RemoteCommandResult(0, "active\n")
 
@@ -719,7 +721,7 @@ def test_scoped_installed_lifecycle_validates_and_uses_instance_commands() -> No
         for command, _check in session.commands
         if command and command[0].split("/")[-1] in {"elesim", "elesim-instance"}
     ] == [
-        ("/usr/local/bin/elesim", "down", "lab"),
+        ("/usr/local/bin/elesim-instance", "lab", "down"),
         ("/usr/local/bin/elesim-instance", "lab", "up", "--no-build"),
         ("/usr/local/bin/elesim-instance", "lab", "up", "--defer-image-cleanup"),
     ]
@@ -3679,3 +3681,56 @@ def test_robot_policy_queries_never_actuate(denied):
     else:
         secure_deployment._check_robot_permissions(session, "edge", unit)
         assert len(calls) == 5
+
+
+@pytest.mark.parametrize("action", ["launch", "stop", "start", "status"])
+def test_native_broker_never_falls_back_to_systemctl(monkeypatch, action):
+    topology = _topology()
+    host = topology.host("robot")
+    unit = replace(host.primary_unit, install_uuid=SCOPED_INSTALL)
+    host = replace(host, units=(unit,))
+    manager = InstalledElesimLifecycle(topology, scoped=True)
+    monkeypatch.setattr(manager, "_validate_scoped_target", lambda *args, **kwargs: None)
+    calls = []
+    class Session:
+        def run(self, argv, **kwargs):
+            if argv[:5] == ("python3", "-I", "-B", "-S", "-c"):
+                assert "native-activation.json" in argv[5] and "control.json" in argv[5]
+                return RemoteCommandResult(0, "managed")
+            calls.append(argv)
+            assert argv[0].endswith("/elesim-native") and argv[1:6] == (
+                "--system", topology.system_id, "lifecycle", "--uuid", SCOPED_INSTALL)
+            running = argv[-1] == "start"
+            return RemoteCommandResult(0, json.dumps(dict(
+                state="running" if running else "inactive", registered=True, containers_present=True,
+                running_roles=["robot"] if running else [], owner=topology.system_id if running else "")))
+    session = Session()
+    if action == "status":
+        assert manager.status(session, host, include_gpu_inventory=False)["state"] == "inactive"
+    elif action == "launch":
+        manager.launch(session, host)
+    else:
+        getattr(manager, action)(session, host, ("robot",))
+    assert [c[-1] for c in calls] == ["start" if action == "launch" else action]
+
+
+@pytest.mark.parametrize("action", ["launch", "stop", "start", "status"])
+def test_versioned_native_rejects_legacy_systemctl_fallback(monkeypatch, action):
+    topology = _topology()
+    host = topology.host("robot")
+    manager = InstalledElesimLifecycle(topology, scoped=True, require_managed_robot=True)
+    monkeypatch.setattr(manager, "_validate_scoped_target", lambda *args, **kwargs: None)
+
+    def run(argv, **kwargs):
+        assert argv[:5] == ("python3", "-I", "-B", "-S", "-c")
+        assert "native-activation.json" in argv[5]
+        return RemoteCommandResult(0, "legacy")
+
+    session = SimpleNamespace(run=run)
+    with pytest.raises(RuntimeError, match="native activation broker"):
+        if action == "status":
+            manager.status(session, host, include_gpu_inventory=False)
+        elif action == "launch":
+            manager.launch(session, host)
+        else:
+            getattr(manager, action)(session, host, ("robot",))

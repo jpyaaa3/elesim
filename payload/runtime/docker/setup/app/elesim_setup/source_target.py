@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import ast
+import hashlib
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -10,10 +13,64 @@ import subprocess
 import tarfile
 import tempfile
 from urllib.request import urlopen
+from xml.etree import ElementTree
 
 
 _SHA = re.compile(r"[0-9a-f]{40}")
+# The v6 wire layout is shared with the installed manager's role permissions.
+# A new layout needs an explicit protocol compatibility decision.
+_ROSIDL_V6 = "89a668081033c5a744e10814ed982fbae9111bd681c4e1428ac3eca0acdeb0df"
 _REPOSITORY = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9_][a-zA-Z0-9_.-]*")
+
+
+def validate_runtime_contract(source: Path, roles: tuple[str, ...]) -> None:
+    """Check declarations before building. Never import an application from a candidate."""
+    import yaml
+
+    payload = source / "payload"
+    runtime = payload / "runtime"
+    common = runtime / "common"
+
+    def require_constant(path, name, expected):
+        nodes = ast.parse(path.read_bytes()).body
+        values = [item.value.value for item in nodes if isinstance(item, ast.Assign)
+                  and len(item.targets) == 1 and isinstance(item.targets[0], ast.Name)
+                  and item.targets[0].id == name and isinstance(item.value, ast.Constant)]
+        if len(values) != 1 or type(values[0]) is not int or values[0] != expected:
+            raise ValueError(f"unsupported {path.name} {name}; expected {expected}")
+
+    require_constant(common / "protocol/elesim_protocol/messages.py", "PROTOCOL_VERSION", 6)
+    interfaces = common / "elesim_interfaces"
+    package = ElementTree.parse(interfaces / "package.xml")
+    if package.findtext("name") != "elesim_interfaces" or package.findtext("version") != "0.3.0":
+        raise ValueError("unsupported ROSIDL package")
+    layouts = {}
+    for kind in ("msg", "srv", "action"):
+        for path in (interfaces / kind).glob("*." + kind):
+            lines = (line.partition("#")[0].strip() for line in path.read_text(encoding="utf-8").splitlines())
+            layouts[path.relative_to(interfaces).as_posix()] = [line for line in lines if line]
+    wire = json.dumps(layouts, sort_keys=True, separators=(",", ":")).encode()
+    cmake = (interfaces / "CMakeLists.txt").read_text(encoding="utf-8")
+    if (hashlib.sha256(wire).hexdigest() != _ROSIDL_V6
+            or not layouts.keys() <= set(re.findall(r'"((?:msg|srv|action)/[^"]+)"', cmake))):
+        raise ValueError("unsupported ROSIDL layout for protocol v6")
+
+    configs = {"ui": ("default.yaml", 2), "pilot": ("runtime.yaml", 3),
+               "sim": ("runtime.yaml", 2), "robot": ("default.yaml", 5)}
+    for role in roles:
+        filename, schema = configs[role]
+        try:
+            config = yaml.safe_load((payload / "config" / role / filename).read_bytes())
+        except yaml.YAMLError:
+            raise ValueError(f"invalid candidate {role} configuration") from None
+        if (not isinstance(config, dict) or type(config.get("schema_version")) is not int
+                or config["schema_version"] != schema or not isinstance(config.get("rgbd"), dict)
+                or config["rgbd"].get("schema_version") != 1):
+            raise ValueError(f"unsupported candidate {role} configuration schema")
+    if "robot" in roles:
+        robot = runtime / "native/robot/app/elesim_robot"
+        require_constant(robot / "config.py", "SCHEMA_VERSION", 5)
+        require_constant(robot / "go2/unitree_ipc_protocol.py", "PROTOCOL_VERSION", 2)
 
 
 def validate_branch(branch: str) -> str:
