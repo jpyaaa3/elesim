@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import subprocess
 
 import pytest
 
+from elesim_setup import shell
 from elesim_setup.shell import (
     inspect_bash_path,
     managed_path_block,
@@ -35,7 +37,73 @@ def test_operator_update_orders_backends_and_stops_on_failure(tmp_path, sidecar,
     assert result.stdout.splitlines() == (["tailscale-update"] if sidecar else []) + ([] if status else ["source-update"])
 
 
-@pytest.mark.parametrize("arguments", [("update", "--bogus"), ("tailscale", "update"), ("up",)])
+@pytest.fixture
+def scoped_operator(tmp_path, monkeypatch):
+    # Exercise the generated isolated Python invocation. Only the version
+    # program and install backends are fixtures, so no real install is touched.
+    site = tmp_path / "operator's setup"
+    deps = tmp_path / "setup dependencies"
+    deps.mkdir()
+    (site / "elesim_connections").mkdir(parents=True)
+    (site / "elesim_dependencies.pth").write_text(str(deps) + "\n")
+    monkeypatch.setattr(shell, "__file__", str(site / "elesim_setup/shell.py"))
+    (site / "elesim_connections/instance_update.py").write_text(
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "def main():\n"
+        "    assert sys.flags.isolated and sys.flags.no_site\n"
+        "    if sys.argv[3] == 'track':\n"
+        "        (Path(sys.argv[2]) / 'maintenance/instance-updates.enabled').touch()\n"
+        "    print(json.dumps(sys.argv[1:]))\n"
+    )
+    prefix = tmp_path / "demo's $(touch injected)"
+    (prefix / "maintenance").mkdir(parents=True)
+    bin_dir = tmp_path / "separate bin"
+    write_executable(bin_dir / "elesim", render_operator_wrapper(
+        bin_dir, prefix=prefix, scoped=True, tailscale=True,
+    ))
+    write_executable(bin_dir / "elesim-update", '#!/bin/bash\necho installation\n')
+    write_executable(bin_dir / "elesim-tailscale", '#!/bin/bash\necho "tailscale $1"\n')
+
+    def run(*args):
+        result = subprocess.run(
+            [bin_dir / "elesim", *args], cwd=tmp_path, capture_output=True, text=True,
+        )
+        assert result.returncode == 0, result.stderr
+        assert not (tmp_path / "injected").exists()
+        return result.stdout
+
+    return run, prefix
+
+
+def test_operator_update_switches_only_after_tracking(scoped_operator):
+    run, prefix = scoped_operator
+    installation = "tailscale update\ninstallation\n"
+    assert run("update") == installation
+    assert run("update", "--installation") == installation
+    track = ["track", "demo", "--branch", "feature/$(touch injected);'x'", "--exclude-from-all"]
+    assert json.loads(run(*track)) == ["--prefix", str(prefix), *track]
+    assert json.loads(run("update")) == ["--prefix", str(prefix), "update"]
+    assert run("update", "--installation") == installation
+
+
+@pytest.mark.parametrize("arguments", [
+    ("update", "--plan"), ("update", "demo"), ("update", "demo", "--plan"),
+    ("overwrite", "demo", "a"), ("overwrite", "demo", "AbC123", "--plan"),
+    ("rollback", "demo"), ("rollback", "demo", "--plan"), ("versions", "demo"),
+])
+def test_operator_version_actions_skip_install_backends(scoped_operator, arguments):
+    run, prefix = scoped_operator
+    assert json.loads(run(*arguments)) == ["--prefix", str(prefix), *arguments]
+    assert run("update") == "tailscale update\ninstallation\n"
+
+
+@pytest.mark.parametrize("arguments", [
+    ("update", "--bogus"), ("tailscale", "update"), ("up",),
+    ("update", "--installation", "--plan"), ("update", "--installation", "demo"),
+    ("update", "demo;touch injected"), ("update", ""), ("rollback", ""),
+    ("overwrite", "../demo", "123"), ("track", "", "--branch", "main"),
+])
 def test_operator_rejects_invalid_update_before_mutation(tmp_path, arguments):
     write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=True, tailscale=True))
     for backend in ("elesim-update", "elesim-tailscale", "elesim-instance"):
@@ -43,6 +111,7 @@ def test_operator_rejects_invalid_update_before_mutation(tmp_path, arguments):
     result = subprocess.run([tmp_path / "elesim", *arguments], cwd=tmp_path, capture_output=True, text=True)
     calls = tmp_path / "calls"
     assert not calls.exists(), f"Invalid {arguments} invoked {calls.read_text()}"
+    assert not (tmp_path / "injected").exists()
     assert result.returncode == 64, result.stderr
 
 

@@ -1491,3 +1491,74 @@ def test_job_log_cursor_handles_idle_tail_truncation_and_replacement(monkeypatch
     assert job.snapshot(stale["log_cursor"])["error"] == "stop"
     replacement = ConnectionJob(logs=["new"]).snapshot(stale["log_cursor"])
     assert replacement["log_reset"] and replacement["logs"] == ["new"]
+
+
+def _version_app(tmp_path):
+    app = ConnectionManagerApplication(
+        state_path=tmp_path / "connections" / "lab_arm" / "topology.json",
+        token="test", expected_system_id="lab_arm", local_install_root=tmp_path,
+        local_bin_dir=tmp_path / "bin", runner=lambda *_: pytest.fail("wrong deployment path"),
+    )
+    app.save_topology(_topology().to_dict())
+    return app
+
+
+@pytest.mark.parametrize("action,options,expected", [
+    ("update", {"plan": True}, ("--plan",)),
+    ("update", {"plan": False}, ()),
+    ("track", {"branch": "feature/new-ik"}, ("--branch", "feature/new-ik")),
+    ("track", {"branch": "demo", "exclude": True}, ("--branch", "demo", "--exclude-from-all")),
+    ("overwrite", {"sha": "Ab12", "plan": True}, ("ab12", "--plan")),
+    ("overwrite", {"sha": "ef", "plan": False}, ("ef",)),
+])
+def test_versions_job_calls_the_operator_cli_without_resaving(tmp_path, monkeypatch, action, options, expected):
+    from elesim_connections.secure_deployment import _LocalSession
+
+    app = _version_app(tmp_path)
+    calls = []
+    original = app.state_path.stat().st_mtime_ns
+
+    def run(self, argv, *, output):
+        calls.append(argv)
+        output("stdout", "release ready\n")
+
+    monkeypatch.setattr(_LocalSession, "run_streaming", run)
+    app.start_job(action, {"system_id": "lab_arm", **options})
+    job = _wait_for_job(app)
+    assert calls == [(str(tmp_path / "bin/elesim"), action, "lab_arm", *expected)]
+    assert job["status"] == "completed" and job["logs"] == ["release ready"]
+    assert job["topology_updated"] is not bool(options.get("plan"))
+    assert original == app.state_path.stat().st_mtime_ns
+
+
+@pytest.mark.parametrize("action, options", [
+    ("track", {"branch": "--installation"}), ("overwrite", {"sha": "zz", "plan": True}),
+    ("update", {"system_id": "foreign", "plan": False}),
+    ("update", {"plan": "false"}), ("update", {"plan": True, "argv": ["anything"]}),
+    ("overwrite", {"sha": "f", "plan": True, "path": "/etc"}),
+])
+def test_version_job_rejects_arbitrary_fields_and_unsaved_system(tmp_path, action, options):
+    app = _version_app(tmp_path)
+    with pytest.raises(ValueError):
+        app.start_job(action, {"system_id": "lab_arm", **options})
+    assert app.job_snapshot()["status"] == "idle"
+
+
+def test_versions_reports_public_fields_and_supports_untracked_systems(tmp_path, monkeypatch):
+    from elesim_connections.secure_deployment import _LocalSession, RemoteCommandResult
+
+    app = _version_app(tmp_path)
+    response = dict(system="lab_arm", branch=None, enabled=False, selected=None, previous=None, pending=None)
+
+    def run(self, argv):
+        assert argv == (str(tmp_path / "bin/elesim"), "versions", "lab_arm")
+        return RemoteCommandResult(0, stdout=json.dumps(response))
+
+    monkeypatch.setattr(_LocalSession, "run", run)
+    assert app.versions() == dict(system_id="lab_arm", branch="", enabled=False, selected=None,
+                                  previous=None, pending=None, recovery_required=False)
+    response.update(branch="demo", enabled=True, selected={"sha": "1"*40, "internal": "private"},
+                    previous={"sha": None}, pending={"sha": "2"*40}, transaction="private",
+                    recovery_required=True)
+    assert app.versions() == dict(system_id="lab_arm", branch="demo", enabled=True, selected="1"*40,
+                                  previous=None, pending="2"*40, recovery_required=True)

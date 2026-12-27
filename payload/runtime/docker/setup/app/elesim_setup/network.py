@@ -1450,6 +1450,9 @@ def _apply_configuration_transaction(
     """Regenerate runtime files and state as one locally recoverable update."""
 
     current = InstallState.load(state_path)
+    if current.install_mode == "native":
+        from .native_activation import refuse_legacy_refresh
+        refuse_legacy_refresh(current.prefix_path)
     if updated.install_mode == "native" and updated.robot_host is None:
         updated = replace(updated, robot_host=installed_robot_host_settings(current))
     if updated.dds.security_profile == "sros2" and (

@@ -225,7 +225,9 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 ./elesim tailscale login     # Log in to the Docker Desktop Tailscale sidecar
 ./elesim tailscale status    # Show sanitized Tailscale status
 
-./elesim update              # Update/build/publish EleSim
+./elesim update <system-id> --plan  # Check a tracked branch and installed versions
+./elesim update <system-id>         # Prepare and select the tracked version
+./elesim overwrite <system-id> <sha>  # Select a commit without changing the branch
 ./elesim uninstall           # Remove EleSim
 ```
 
@@ -233,19 +235,51 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 
 ### 업데이트 대상을 확인하고 적용하기
 
-각 호스트의 설치 `bin/`에서 먼저 다음 명령으로 저장된 저장소와 버전을 확인한다.
+**인스턴스 갱신은 연결관리자에서 시스템을 저장한 운영자 호스트의 `bin/`에서 실행한다.**
+먼저 모든 참여 호스트에 새 관리 도구가 있어야 한다. 기존 Jetson Robot에는
+[별도 이행 절차](docs/native-instance-migration.md)가 필요하다.
+시스템 이름으로 브랜치를 추측하지 않는다. 아래는 `demo`가 원격 `main`을 추적하는 예다.
+
+```bash
+./elesim track demo --branch main --exclude-from-all
+./elesim update demo --plan
+./elesim update demo
+./elesim versions demo
+```
+
+| 원하는 작업 | 운영자 명령 |
+| --- | --- |
+| 지정한 커밋으로 한 번 교체 | `./elesim overwrite demo 66a1ce0d` |
+| 직전 검증본으로 복귀 | `./elesim rollback demo` |
+| 대기 중인 후보 취소 | `./elesim discard-update demo` |
+| 중단된 교체 복구 | `./elesim recover-update demo` |
+
+커밋은 원격 브랜치와 태그의 이력에서 유일하게 식별되는 1~40자리 16진수로 지정한다.
+`overwrite` 뒤에도 다음 `update demo`는 기존 추적 브랜치를 따른다.
+여러 호스트 중 하나라도 실행 중이라면 후보를 준비하고 `pending`으로 남긴다.
+모두 정지한 뒤 같은 명령을 다시 실행하면 처음 조회한 커밋으로 교체한다.
+기동은 별도다. `./elesim up demo`는 해당 호스트에서 확정한 버전만 기동한다.
+
+**첫 `track` 성공 후** 인수 없는 `./elesim update`는 추적 중인 시스템을 순회한다.
+위 예시는 시연본을 전체 갱신에서 제외한다. 포함하려면 `--exclude-from-all` 없이 다시 등록한다.
+연결관리자에서도 저장한 시스템의 브랜치와 대상 버전을 확인하고 갱신할 수 있다.
+
+### 공통 설치 도구와 기본 릴리스 갱신
+
+각 컨테이너 호스트의 설치 `bin/`에서 저장된 저장소와 버전을 확인한다.
 
 ```bash
 grep -E '^recorded_(repository|ref)=' ./elesim-update
 ```
 
-`recorded_ref=main`이면 `./elesim update`로 main을 받는다. 40자리 커밋으로
+`recorded_ref=main`이면 `./elesim update --installation`으로 main을 받는다.
+첫 `track` 전에는 인수 없는 `./elesim update`도 같은 동작을 한다. 40자리 커밋으로
 고정된 설치는 기본 명령을 다시 실행해도 그 커밋을 사용한다. main을 계속
-추적하려면 `ELESIM_REF=main ./elesim update`를 실행한다. 여러 호스트에서
+추적하려면 `ELESIM_REF=main ./elesim update --installation`을 실행한다. 여러 호스트에서
 같은 버전을 재현할 때는 [동일 커밋으로 갱신하는 방법](docs/setup.md#update)을 따른다.
 Tailscale 사이드카를 쓰는 설치는 갱신 중 관리 연결이 끊길 수 있다.
 
-컨테이너 설치에서는 업데이트 후에도 기존 시스템이 이전 릴리스를 사용한다.
+공통 설치 갱신 후에도 기존 시스템은 이전 릴리스를 사용한다.
 대상 호스트의 빌드가 모두 성공하면 연결관리자에서 해당 시스템의 등록을
 교체하고 `./elesim up <system-id>`로 기동한다. 역할 재시작은 기존 이미지를 유지한다.
 

@@ -310,3 +310,16 @@ pre { overflow: auto; margin: 0; border: 1px solid var(--line); border-radius: 6
   .stop-step button { min-height: 64px; }
   .job-status { margin-top: 16px; }
 }
+
+#version-panel summary { font-size: 17px; font-weight: 700; cursor: pointer; }
+#version-tools { min-width: 0; margin: 0; padding: 0; border: 0; }
+#version-panel p { color: var(--muted); margin: 12px 0 0; }
+.version-state, .version-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 14px; }
+.version-state { align-items: center; gap: 12px 20px; padding: 12px; background: var(--surface-2); border-radius: var(--radius); }
+.version-state code { font-size: .95em; color: var(--accent-dark); overflow-wrap: anywhere; }
+.version-state button { margin-left: auto; }
+.version-controls label { flex: 1 1 220px; max-width: 420px; }
+.version-controls .version-exclude { flex: none; display: flex; align-items: center; gap: 6px; min-height: 36px; }
+.version-exclude span { margin: 0; }
+#version-exclude { width: 16px; min-height: 16px; }
+#version-panel #version-recovery { color: var(--danger); }

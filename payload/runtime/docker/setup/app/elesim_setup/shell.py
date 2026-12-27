@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shlex
 import shutil
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -183,8 +184,48 @@ def write_executable(path: Path, content: str) -> None:
     temporary.replace(path)
 
 
-def render_operator_wrapper(bin_dir: Path, *, scoped: bool, tailscale: bool = False) -> str:
+def _version_interpreter() -> str:
+    # Docker bootstrap venv symlinks may point to container-only /usr/local/bin/python.
+    # Pick the exact app and dependency sites at install time, never scan the cache.
+    site = Path(__file__).resolve().parent.parent
+    dependencies = site / "elesim_dependencies.pth"
+    if not dependencies.is_file():
+        return f"{shlex.quote(sys.executable)} -I -B -m elesim_connections.instance_update"
+    deps = Path(dependencies.read_text(encoding="utf-8").strip())
+    if not deps.is_absolute() or not deps.is_dir():
+        raise ValueError("invalid setup dependency location")
+    entry = (
+        "import sys,os; "
+        f"sites={[str(site), str(deps)]!r}; "
+        "all(os.path.isdir(p) for p in sites) or sys.exit('Setup environment missing; refresh installation'); "
+        "sys.path[:0]=sites; "
+        "from elesim_connections.instance_update import main; sys.exit(main())"
+    )
+    return f"python3 -I -B -S -c {shlex.quote(entry)}"
+
+
+def render_operator_wrapper(
+    bin_dir: Path, *, scoped: bool, tailscale: bool = False, prefix: Path | None = None,
+) -> str:
     """Render the public command router; installed backends own all operations."""
+    # Use the setup interpreter pinned by the installer. Never import a candidate's
+    # manager code via the caller's cwd or an attached developer checkout.
+    root = shlex.quote(str(prefix or bin_dir.parent))
+    version_entry = f"{_version_interpreter()} --prefix {root}"
+    versions = (
+        '  track|overwrite|versions|rollback|recover-update|discard-update)\n'
+        '    [[ ${1:-} == -h || ${1:-} == --help || ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]] || usage_error\n'
+        f'    exec {version_entry} "$action" "$@" ;;\n'
+        if scoped else ""
+    )
+    update = (
+        '    if [[ ${1:-} == --installation ]]; then shift; (( $# == 0 )) || usage_error\n'
+        '    elif [[ ${1:-} == --plan || ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]] || '
+        f'{{ (( $# == 0 )) && [[ -f {root}/maintenance/instance-updates.enabled ]]; }}; then\n'
+        f'      exec {version_entry} update "$@"\n'
+        '    fi\n'
+        if scoped else ""
+    )
     lifecycle = (
         '    (( $# >= 1 )) || usage_error\n'
         '    system_id=$1; shift\n'
@@ -203,7 +244,7 @@ def render_operator_wrapper(bin_dir: Path, *, scoped: bool, tailscale: bool = Fa
         "  printf '%s\\n' 'Usage:'\n"
         + ("  printf '%s\\n' '  elesim {up|down|logs|info|remove} <system> [options]'\n" if scoped else
            "  printf '%s\\n' '  elesim {up|down|logs|info} [options]'\n")
-        + ("  printf '%s\\n' '  elesim list [--json]' '  elesim role <system> <pilot|sim|ui> <logs|restart|recover>'\n" if scoped else "")
+        + ("  printf '%s\\n' '  elesim list [--json]' '  elesim track <system> --branch <branch> [--exclude-from-all]' '  elesim update [<system>] [--plan] | update --installation' '  elesim overwrite <system> <commit> [--plan]' '  elesim {versions|rollback|recover-update|discard-update} <system>' '  elesim role <system> <pilot|sim|ui> <logs|restart|recover>'\n" if scoped else "")
         + "  printf '%s\\n' '  elesim connections [options]' '  elesim uninstall [options]' '  elesim update' '  elesim tailscale {login|status} [options]'\n"
         '}\n'
         'usage_error() { usage >&2; exit 64; }\n'
@@ -221,6 +262,8 @@ def render_operator_wrapper(bin_dir: Path, *, scoped: bool, tailscale: bool = Fa
         + ('    require_backend elesim-instance\n'
            '    exec "$bin_dir/elesim-instance" --list "$@" ;;\n' if scoped else
            "    printf '%s\\n' 'This installation has no scoped instances.' >&2; exit 64 ;;\n")
+        + f'  _version-host) exec {version_entry} "$action" "$@" ;;\n'
+        + versions
         + ('  role)\n'
            '    (( $# == 3 )) || usage_error\n'
            '    [[ $1 =~ ^[a-z][a-z0-9_]{0,62}$ ]] || usage_error\n'
@@ -234,7 +277,8 @@ def render_operator_wrapper(bin_dir: Path, *, scoped: bool, tailscale: bool = Fa
         '    require_backend "elesim-$action"\n'
         '    exec "$bin_dir/elesim-$action" "$@" ;;\n'
         '  update)\n'
-        '    (( $# == 0 )) || usage_error\n'
+        + update
+        + '    (( $# == 0 )) || usage_error\n'
         '    require_backend elesim-update\n'
         + ('    require_backend elesim-tailscale\n    "$bin_dir/elesim-tailscale" update\n' if tailscale else '')
         + '    exec "$bin_dir/elesim-update" ;;\n'

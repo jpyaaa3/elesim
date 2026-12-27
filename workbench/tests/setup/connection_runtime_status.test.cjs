@@ -521,3 +521,43 @@ test('failed management lookup invalidates the displayed launch comparison', () 
   context.renderChangeScope();
   assert.equal(controls['change-scope'].textContent, 'scope.unchanged');
 });
+
+test('version preview uses the saved system and never submits an edited system id', () => {
+  const calls = [];
+  const controls = {
+    'version-panel': {dataset: {system: 'demo', loaded: 'demo', branch: 'main'}},
+    'system-id': {value: 'demo'}, 'version-sha': {value: 'ff40'},
+  };
+  const context = vm.createContext({
+    byId: id => controls[id], t: key => key,
+    startJob(action, body) { calls.push([action, body.system_id, body.sha, body.plan]); },
+    window: {confirm: () => false},
+  });
+  loadFunction(context, 'versionRequest');
+  const request = {dataset: {version: 'overwrite'}, hasAttribute: () => true};
+  context.versionRequest(request);
+  assert.deepEqual(calls, [['overwrite', 'demo', 'ff40', true]]);
+  context.versionRequest({...request, hasAttribute: () => false});
+  assert.equal(calls.length, 1);
+  controls['system-id'].value = 'other';
+  assert.throws(() => context.versionRequest(request), /version.save/);
+});
+
+test('late version reads do not overwrite the refreshed branch', async () => {
+  const replies = [];
+  const controls = Object.fromEntries(['version-branch', 'version-selected', 'version-pending',
+    'version-previous', 'version-current', 'version-exclude', 'version-recovery'].map(id => [id, {}]));
+  controls['version-panel'] = {dataset: {system: 'demo'}, open: true};
+  const context = vm.createContext({
+    versionRead: 0, byId: id => controls[id], updateWorkflow() {},
+    api: () => new Promise(resolve => replies.push(resolve)),
+  });
+  loadFunction(context, 'refreshVersions');
+  const old = context.refreshVersions(), fresh = context.refreshVersions();
+  replies.pop()({system_id: 'demo', branch: 'feature/new-ik', selected: '1'.repeat(40)});
+  await fresh;
+  replies.pop()({system_id: 'demo', branch: 'main'});
+  await old;
+  assert.equal(controls['version-branch'].value, 'feature/new-ik');
+  assert.equal(controls['version-selected'].title, '1'.repeat(40));
+});

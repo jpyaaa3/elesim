@@ -73,7 +73,7 @@ def _running_containers(owner: OwnershipManifest) -> set[tuple[str, str, str, st
         return None
 
 
-def _read_state(path: Path) -> dict:
+def _read_metadata(path: Path) -> dict:
     _reject_symlinked_ancestors(path)
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     try:
@@ -91,6 +91,13 @@ def _read_state(path: Path) -> dict:
         if fd != -1:
             os.close(fd)
     value = json.loads(raw)
+    if not isinstance(value, dict):
+        raise ValueError(f"expected a metadata object: {path}")
+    return value
+
+
+def _read_state(path: Path) -> dict:
+    value = _read_metadata(path)
     if not isinstance(value, dict) or type(value.get("schema_version")) is not int or value["schema_version"] not in (2, 3):
         raise ValueError(f"unsupported instance state: {path}")
     if value.get("system_id") != path.parent.name:
@@ -170,7 +177,22 @@ def list_instances(prefix: Path, *, include_activity: bool = False) -> tuple[dic
                 raise ValueError(f"{child.name}: pinned release has no {role} image")
             parts = named_image_parts(release.role_images[role], role)
             callsigns[role] = parts[1] if parts else None
-        rows.append({"system_id": child.name, "roles": callsigns})
+        row = {"system_id": child.name, "roles": callsigns}
+        metadata = prefix / "connections" / child.name / "versions.json"
+        if os.path.lexists(metadata):
+            from .source_target import validate_branch
+            policy = _read_metadata(metadata)
+            if policy.get("schema") != 1 or policy.get("system") != child.name:
+                raise ValueError(f"invalid version policy for {child.name}")
+            branch = policy.get("branch")
+            pending = policy.get("pending")
+            if pending is not None and (not isinstance(pending, dict)
+                    or not re.fullmatch("[0-9a-f]{40}", str(pending.get("sha")))):
+                raise ValueError(f"invalid pending release for {child.name}")
+            row.update(branch=validate_branch(branch) if branch is not None else None,
+                       enabled=policy.get("enabled") is True, revision=release.source_revision,
+                       pending=pending and pending["sha"], recovery_required=bool(policy.get("transaction")))
+        rows.append(row)
         expected[child.name] = {
             (instance_container_name(owner.install_uuid, child.name, endpoint["role"], endpoint["endpoint_id"],
                                      install_name=owner.docker.install_name, naming=owner.docker.container_naming),
@@ -191,6 +213,13 @@ def format_instances(rows: Sequence[dict], *, color: bool = False) -> str:
     for row in rows:
         active = row.get("active") is True
         lines = [row["system_id"] + (" (active)" if active else "")]
+        if "revision" in row:
+            policy = row["branch"] or "pinned"
+            lines.append(f"  {policy} @ {row['revision']}" + ("" if row["enabled"] else " (excluded)"))
+            if row["pending"]:
+                lines.append(f"  pending: {row['pending']}")
+            if row["recovery_required"]:
+                lines.append(f"  recovery required: elesim recover-update {row['system_id']}")
         lines.extend(f"  {role}: {name or '(no call sign)'}" for role, name in row["roles"].items())
         group = "\n".join(lines)
         groups.append(_ACTIVE_COLOR + group + _COLOR_RESET if color and active else group)

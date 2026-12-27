@@ -8,6 +8,8 @@ example a Docker Desktop Tailscale sidecar).
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+import fcntl
 import ipaddress
 import json
 import os
@@ -21,6 +23,17 @@ from typing import Any, Mapping, Sequence
 
 from elesim_setup.network import is_tailscale_interface
 from elesim_setup.instance_identity import is_scoped_project
+
+
+@contextmanager
+def workspace_write_lock(folder: Path):
+    """Serialize a topology write with the version journal's compare-and-set."""
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
 
 
 CONNECTION_SCHEMA_VERSION = 6
@@ -1232,7 +1245,7 @@ class ConnectionTopology:
             raise ValueError("connection topology JSON must be an object")
         return cls.from_dict(raw)
 
-    def save(self, path: str | os.PathLike[str]) -> Path:
+    def save(self, path: str | os.PathLike[str], *, version_transaction: bool = False) -> Path:
         self.validate()
         candidate = Path(path).expanduser()
         _ensure_no_symlink_ancestors(candidate, name="connection topology")
@@ -1240,6 +1253,13 @@ class ConnectionTopology:
             raise ValueError(f"refusing to replace symlink: {candidate}")
         destination = candidate.parent.resolve() / candidate.name
         destination.parent.mkdir(parents=True, exist_ok=True)
+        with workspace_write_lock(destination.parent):
+            if not version_transaction and destination.name == "topology.json":
+                from .instance_update import guard_topology
+                guard_topology(destination, self)
+            return self._write_topology(destination)
+
+    def _write_topology(self, destination: Path) -> Path:
         payload = json.dumps(self.to_dict(), ensure_ascii=False, indent=2) + "\n"
         temporary: Path | None = None
         try:

@@ -430,6 +430,30 @@ def test_registered_stopped_system_keeps_its_old_release(scenario):
     assert collect(scenario) == ()
 
 
+@pytest.mark.parametrize("folder,identity", [("updates", "e" * 32), ("instance-retention", "demo")])
+def test_candidate_and_previous_pins_survive_collection_until_released(scenario, folder, identity):
+    old = scenario["releases"][0]
+    prefix = scenario["prefix"]
+    record = prefix / "maintenance" / folder / identity / "retention.json"
+    image_cleanup.write_release_index(record, {
+        "schema_version": 1, "install_uuid": INSTALL, "identity": identity,
+        "release_keys": [release_key(old)],
+    })
+    assert collect(scenario) == ()
+    assert not scenario["removed"]
+    assert (prefix / "releases" / release_key(old)).is_dir()
+    record.unlink()
+    assert collect(scenario) == (old.image_ids["pilot"],)
+    assert not (prefix / "releases" / release_key(old)).exists()
+
+
+def test_interrupted_update_fences_collection(scenario):
+    (scenario["prefix"] / "instances/.locks/demo.update").write_text("{}")
+    with pytest.raises(ValueError, match="transaction"):
+        collect(scenario)
+    assert not scenario["removed"]
+
+
 def test_any_container_even_foreign_or_stopped_protects_image(scenario):
     scenario["containers"]["f" * 64] = scenario["releases"][0].image_ids["pilot"]
     assert collect(scenario) == ()

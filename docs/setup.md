@@ -444,15 +444,48 @@ Native Robot과 legacy 설치는 scoped instance가 없으므로 `up/down/logs/i
 ID 없이 사용하고 `remove`는 지원하지 않는다. Native Robot 설치에는 연결 관리자와
 Tailscale sidecar wrapper가 없으므로 해당 명령은 사용할 수 없다.
 
-`elesim update`는 sidecar 설치에서 `elesim-tailscale update`를 먼저 실행하고,
+공통 갱신 명령은 sidecar 설치에서 `elesim-tailscale update`를 먼저 실행하고,
 성공하면 `elesim-update`를 실행한다. sidecar 갱신은 네트워크 컨테이너를 재생성할
 수 있다. 실패하면 EleSim 업데이트를 진행하지 않는다. sidecar 없는 설치에서는
 EleSim만 갱신하며 host Tailscale은 변경하지 않는다. 기존 개별 wrapper도 유지한다.
 
+### 인스턴스별 소스 선택
+
+운영자 호스트의 저장된 `connections/<system>/topology.json`과 설치 소유권을 사용한다.
+컨테이너 호스트마다 설치 UUID, 프로젝트, 기존 릴리스, 할당한 역할과 엔드포인트가
+실제 등록과 일치해야 한다. 원격은 연결관리자의 SSH 설정과 고정 호스트 키를 쓴다.
+운영자에게 Git과 원격 조회 권한이 필요하다. 모든 대상 호스트에 같은 GitHub 저장소와
+이 기능을 지원하는 관리 래퍼가 있어야 한다. 기존 래퍼는 이 기능이 배포된 뒤 종전
+`./elesim update`로 먼저 갱신한다. 이행한 Robot에 이전 설치 갱신을 반복하지 않는다.
+
+| 운영자 호스트 명령 | 효과 |
+| --- | --- |
+| `./elesim track demo --branch feature/ik` | 원격 브랜치를 확인하고 추적 정책만 저장한다. 기존 실행본을 유지한다. |
+| `./elesim track demo --branch main --exclude-from-all` | 직접 지정한 갱신만 허용한다. |
+| `./elesim update demo --plan` | 원격 HEAD와 현재 호스트별 버전, 동작 상태, 보안 세대, 대기 SHA와 차단 사유를 조회한다. |
+| `./elesim update demo` | 브랜치에서 한 번 확정한 SHA로 모두 준비한다. 전부 정지했을 때만 선택한다. |
+| `./elesim overwrite demo 66a1ce0d --plan` | 지정한 커밋과 현재 배포를 비교한다. 실제 교체할 때만 `--plan`을 뺀다. |
+| `./elesim versions demo` | 네트워크 없이 운영자에게 기록된 추적 정책, 현재·이전·대기 버전과 복구 필요 여부를 읽는다. |
+| `./elesim list --json` | 로컬 시스템 목록에 운영자 정책이 있으면 실제 로컬 revision과 대기 SHA를 함께 표시한다. |
+
+`overwrite`는 추적 등록 없이도 쓸 수 있다. 유일한 1~40자리 SHA 접두사만 받는다.
+태그 이름이나 Git 표현식은 허용하지 않는다. 브랜치가 사라지면 중단한다.
+브랜치 이력이 이전에 확인한 HEAD에서 이어지지 않으면 `non_fast_forward`가 표시된다.
+변경을 검토한 뒤 해당 브랜치를 다시 `track`해야 한다. `overwrite`와 `rollback`은
+추적 브랜치 및 전체 갱신 참여 여부를 유지한다.
+
+첫 `track` 후 이 운영자 설치의 `./elesim update`는 추적하는 시스템만 차례로 처리한다.
+미등록·제외 시스템은 건너뛴다. 한 시스템이 실패해도 나머지를 처리한 후 실패 코드를 반환한다.
+선택을 끝내려면 [대기·복구 절차](deployment.md#인스턴스-버전-교체와-복구)를 따른다.
+
 ### Update
 
+이 절은 설치 자체의 공통 갱신에 해당한다. 인스턴스 관리가 가능한 컨테이너 설치에서는
+`./elesim update --installation`을 사용한다. 최초 추적 등록 전의 `./elesim update`와
+이전 버전의 인수 없는 명령도 이 경로를 따른다. 하위 `elesim-update`는 발행만 수행한다.
+
 공유 GPU 서버에서 Pilot·Sim의 릴리스 예열에만 GPU 한 장을 쓰려면
-`ELESIM_WARMUP_GPU=2 ./elesim update`처럼 실행한다. 설치 호스트의
+`ELESIM_WARMUP_GPU=2 ./elesim update --installation`처럼 실행한다. 설치 호스트의
 GPU 번호 또는 전체 GPU UUID를 사용한다. 이 옵션을 지원하는 버전의
 릴리스 래퍼와 예열 모듈이 필요하다. 이전 버전에서는 이 변수를 무시한다.
 적용 범위와 충돌 조건은 [GPU 설정](configuration.md#4-gpu와-viewer)을 참조한다.
@@ -464,12 +497,12 @@ GPU 번호 또는 전체 GPU UUID를 사용한다. 이 옵션을 지원하는 �
 
 ```bash
 read -r -p '배포할 커밋 SHA (40자리) > ' commit
-[[ $commit =~ ^[0-9a-f]{40}$ ]] && ELESIM_REF="$commit" ./elesim update
+[[ $commit =~ ^[0-9a-f]{40}$ ]] && ELESIM_REF="$commit" ./elesim update --installation
 ```
 
 시작 로그의 `[elesim-update] source=`에서 저장소와 커밋을 대조한다.
 설치기가 갱신한 상태 파일과 새 래퍼에는 선택한 버전이 저장된다.
-다음 업데이트부터 main을 추적하려면 `ELESIM_REF=main ./elesim update`로
+다음 설치 업데이트부터 main을 추적하려면 `ELESIM_REF=main ./elesim update --installation`으로
 다시 갱신한다. 소스 버전 선택과 등록된 시스템의 릴리스 교체는 별도 단계다.
 
 Scoped updates hand off to the freshly generated `elesim-release` command after

@@ -508,3 +508,16 @@ def test_cli_color_respects_terminal_and_no_color(installation, monkeypatch, tty
     assert instance_listing.main(["--prefix", str(installation), "--json"]) == 0
     assert json.loads(output.getvalue())["instances"][0]["active"] is True
     assert "\033[" not in output.getvalue()
+
+def test_operator_workspace_shows_actual_local_revision_and_pending(installation):
+    release = _release(installation, {"pilot": "wolf"})
+    _register(installation, "alpha", release)
+    metadata = installation / "connections/alpha/versions.json"
+    metadata.parent.mkdir(parents=True)
+    metadata.write_text(json.dumps(dict(schema=1, system="alpha", branch="feature/ik", enabled=False,
+                                        pending={"sha": "b"*40}, transaction={"phase": "switching"})))
+    rows = instance_listing.list_instances(installation)
+    assert rows[0]["revision"] == release.source_revision
+    assert rows[0]["pending"] == "b"*40
+    text = instance_listing.format_instances(rows)
+    assert "feature/ik" in text and "excluded" in text and "recover-update alpha" in text

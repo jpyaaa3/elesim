@@ -59,16 +59,24 @@ def test_release_setup_package_contains_instance_and_publication_modules(
         "instance_identity.py",
         "instance_listing.py",
         "instance_preparation.py",
+        "instance_publication.py",
         "instance_remove.py",
         "instance_runtime.py",
         "instance_security.py",
+        "instance_update.py",
         "instances.py",
         "operation_lock.py",
         "manager_ownership.py",
+        "native_activation.py",
+        "native_instances.py",
+        "native_releases.py",
+        "native_update.py",
+        "source_target.py",
         "releases.py",
         "release_publication.py",
     }
     assert {path.name for path in package.glob("*.py")} >= expected
+    assert (package.parent / "elesim_connections/instance_update.py").is_file()
     verify_infrastructure_layout(release_root)
 
 
@@ -107,6 +115,14 @@ def test_setup_wheel_contains_browser_assets_and_cjk_font(tmp_path: Path) -> Non
         "elesim_connections/connection_manager_web/private-key-warning.svg",
         "elesim_setup/ownership.py",
         "elesim_setup/instance_listing.py",
+        "elesim_setup/instance_publication.py",
+        "elesim_setup/instance_update.py",
+        "elesim_setup/source_target.py",
+        "elesim_setup/native_activation.py",
+        "elesim_setup/native_instances.py",
+        "elesim_setup/native_releases.py",
+        "elesim_setup/native_update.py",
+        "elesim_connections/instance_update.py",
         "elesim_setup/uninstall.py",
         "elesim_setup/shell.py",
     }

@@ -687,7 +687,9 @@ class ContainerInstaller:
     def _infra_container_name(self, key: str) -> str:
         return self._special_container_names[key]
 
-    def _select_release_aliases(self) -> None:
+    def _select_release_aliases(
+        self, *, source_revision: str | None = None, snapshot: Path | None = None,
+    ) -> None:
         """Reserve role-specific readable suffixes for scoped release inputs.
 
         Selection happens only after every role context and the immutable
@@ -699,14 +701,16 @@ class ContainerInstaller:
 
         if not self._scoped_namespace or not self._install_name:
             return
-        source_revision = os.environ.get("ELESIM_SOURCE_REVISION", "").strip()
+        if source_revision is None:
+            source_revision = os.environ.get("ELESIM_SOURCE_REVISION", "").strip()
         if not source_revision:
             if os.environ.get("ELESIM_SCOPED_UPDATE") == "1":
                 raise ValueError("scoped update requires authenticated source revision")
             return
         if _SOURCE_REVISION.fullmatch(source_revision) is None:
             raise ValueError("invalid authenticated source revision")
-        snapshot = self.container_root / "runtime-snapshot"
+        if snapshot is None:
+            snapshot = self.container_root / "runtime-snapshot"
         try:
             runtime_digest = runtime_data_digest(snapshot)
         except (OSError, ValueError) as exc:
@@ -1244,10 +1248,13 @@ class ContainerInstaller:
                 data_root / "models/objects",
             )
 
-    def _copy_runtime_snapshot(self) -> None:
+    def _copy_runtime_snapshot(self, *, snapshot: Path | None = None) -> None:
         """Refresh the scoped release input snapshot without link traversal."""
 
-        snapshot = self.container_root / "runtime-snapshot"
+        if snapshot is None:
+            snapshot = self.container_root / "runtime-snapshot"
+        elif os.path.lexists(snapshot):
+            raise ValueError("candidate runtime snapshot must be a fresh path")
         for current in (snapshot, *snapshot.parents):
             if current.is_symlink():
                 raise ValueError(f"runtime snapshot path must not be a symlink: {current}")
@@ -2051,7 +2058,7 @@ class ContainerInstaller:
         write_executable(
             self.state.bin_path / "elesim",
             render_operator_wrapper(
-                self.state.bin_path, scoped=self._scoped_namespace,
+                self.state.bin_path, scoped=self._scoped_namespace, prefix=self.state.prefix_path,
                 tailscale=self.state.container_network.uses_tailscale_sidecar,
             ),
         )

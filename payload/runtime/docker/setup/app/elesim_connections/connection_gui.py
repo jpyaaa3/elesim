@@ -28,7 +28,7 @@ from .connection_manager import (
     TwoHostPreflight,
 )
 from elesim_setup._security_storage import SecurityAuthorityError, secure_absolute
-from .secure_deployment import RuntimeLaunchOptions
+from .secure_deployment import RuntimeLaunchOptions, _LocalSession
 from elesim_setup.state import ComputeSettings, GPU_MODES
 
 
@@ -42,6 +42,7 @@ FingerprintProbe = Callable[[str, int], str]
 _MAX_BODY_BYTES = 1_048_576
 _MAX_JOB_LOGS = 2_048
 _MAX_LOG_LINE = 4_096
+_VERSION_ACTIONS = frozenset({"update", "overwrite", "track"})
 _JOB_ACTIONS = frozenset(
     {
         "prepare",
@@ -52,6 +53,7 @@ _JOB_ACTIONS = frozenset(
         "start",
         "stop",
         "check",
+        *_VERSION_ACTIONS,
     }
 )
 _SSH_FINGERPRINT = re.compile(r"^SHA256:[A-Za-z0-9+/]{43}$")
@@ -344,6 +346,10 @@ class ConnectionManagerApplication:
             local_policies["ui"] = {"mode": "inherit", "device": ""}
         return {
             "schema_version": CONNECTION_SCHEMA_VERSION,
+            "instance_versions": bool(
+                self.local_bin_dir and self.local_install_root
+                and (self.expected_system_id or self.workspace_root)
+            ),
             "topology_exists": topology is not None,
             "topology": None if topology is None else topology.to_dict(),
             "derived_static_peers": self._derived_peers(topology),
@@ -579,6 +585,69 @@ class ConnectionManagerApplication:
             raise RuntimeError("SSH probe returned an invalid host key fingerprint")
         return {"fingerprint": fingerprint}
 
+    def _version_command(
+        self, topology: ConnectionTopology, action: str, options: Mapping[str, object]
+    ) -> tuple[str, ...]:
+        from elesim_setup.source_target import validate_branch
+
+        system = topology.system_id
+        expected = Path(self.local_install_root) / "connections" / system / "topology.json"
+        if not self.local_bin_dir or not self.local_install_root or self.state_path != expected:
+            raise ValueError("version operations require a saved installation-scoped topology")
+        command = (str(Path(self.local_bin_dir) / "elesim"), action, system)
+        if action == "versions":
+            return command
+        if options.get("system_id") != system:
+            raise ValueError("save or reload the selected system before managing versions")
+        if action == "track" and set(options) <= {"system_id", "branch", "exclude"}:
+            excluded = options.get("exclude", False)
+            branch = options.get("branch")
+            if isinstance(branch, str) and type(excluded) is bool:
+                command = (*command, "--branch", validate_branch(branch))
+                return (*command, "--exclude-from-all") if excluded else command
+        if action in {"update", "overwrite"}:
+            accepted = {"system_id", "plan"}
+            if action == "overwrite":
+                accepted.add("sha")
+                sha = options.get("sha")
+                if not isinstance(sha, str) or not re.fullmatch(r"[a-fA-F0-9]{1,40}", sha):
+                    raise ValueError("overwrite requires 1 to 40 hexadecimal digits")
+                command = (*command, sha.lower())
+            if set(options) == accepted and type(options["plan"]) is bool:
+                return (*command, "--plan") if options["plan"] else command
+        raise ValueError("invalid version request fields")
+
+    def versions(self) -> dict[str, object]:
+        topology = self.load_topology(required=True)
+        assert topology is not None
+        command = self._version_command(topology, "versions", {})
+        with _LocalSession(timeout_s=20) as session:
+            data = json.loads(session.run(command).stdout)
+        if not isinstance(data, dict) or data.get("system") != topology.system_id or (
+            data.get("branch") is not None and not isinstance(data["branch"], str)
+        ):
+            raise ValueError("invalid instance version response")
+        # Only the public status fields belong in a browser response.
+        result: dict[str, object] = {
+            "system_id": topology.system_id, "branch": data.get("branch") or "",
+            "enabled": data.get("enabled") is True,
+            "recovery_required": data.get("recovery_required") is True,
+        }
+        for key in ("selected", "previous", "pending"):
+            record = data.get(key)
+            if record is None:
+                result[key] = None
+                continue
+            if not isinstance(record, dict):
+                raise ValueError("invalid instance revision")
+            sha = record.get("sha")
+            # Older mixed installations may have no provable previous SHA.
+            if not (key == "previous" and sha is None):
+                if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+                    raise ValueError("invalid instance revision")
+            result[key] = sha
+        return result
+
     def start_job(
         self,
         action: str,
@@ -590,7 +659,7 @@ class ConnectionManagerApplication:
             if options:
                 raise ValueError("runtime stop does not accept request fields")
             return self.request_runtime_stop()
-        if action != "start" and options:
+        if action != "start" and action not in _VERSION_ACTIONS and options:
             raise ValueError("runtime launch options are only valid for start")
         runtime_options = (
             RuntimeLaunchOptions.from_payload(options)
@@ -614,6 +683,10 @@ class ConnectionManagerApplication:
                 raise RuntimeError("a connection-manager job is already running")
             topology = self.load_topology(required=True)
             assert topology is not None
+            version_command = (
+                self._version_command(topology, action, options or {})
+                if action in _VERSION_ACTIONS else None
+            )
             if (
                 action in {"provision", "rotate"}
                 and topology.security_profile != "sros2"
@@ -653,7 +726,7 @@ class ConnectionManagerApplication:
             )
         thread = threading.Thread(
             target=self._run_job,
-            args=(topology, action, runtime_options),
+            args=(topology, action, runtime_options, version_command),
             name=f"elesim-connection-{action}",
             daemon=True,
         )
@@ -772,6 +845,7 @@ class ConnectionManagerApplication:
         topology: ConnectionTopology,
         action: str,
         runtime_options: RuntimeLaunchOptions | None,
+        version_command: tuple[str, ...] | None = None,
     ) -> None:
         def log(message: str) -> None:
             if self._cancel_event.is_set():
@@ -810,7 +884,16 @@ class ConnectionManagerApplication:
                 raise RuntimeError(
                     "the connection runner does not support runtime launch options"
                 )
-            updated = self.runner(topology, action, log)
+            if version_command:
+                # The installed CLI commits the new topology itself. Never
+                # write the potentially obsolete in-memory role pins back.
+                with _LocalSession(timeout_s=1800) as session:
+                    session.run_streaming(
+                        version_command, output=lambda _stream, chunk: log(chunk.rstrip())
+                    )
+                updated = None
+            else:
+                updated = self.runner(topology, action, log)
             if isinstance(updated, ConnectionTopology) and updated != topology:
                 with self._state_lock:
                     current = ConnectionTopology.load(self.state_path)
@@ -828,6 +911,10 @@ class ConnectionManagerApplication:
             error = self._safe_status_text(exc)
             topology_updated = self._persisted_topology_changed(topology)
 
+        # A partial deployment can create a pending/recovery record even
+        # when no host's selected release changed. Refresh on failure too.
+        if version_command and version_command[-1] != "--plan":
+            topology_updated = True
         run_pending_stop = False
         with self._job_lock:
             self.job.topology_updated = self.job.topology_updated or topology_updated
@@ -936,6 +1023,7 @@ class ConnectionManagerRequestHandler(BaseHTTPRequestHandler):
             routes: dict[str, Callable[[], Mapping[str, object]]] = {
                 "/api/context": self.server.application.context,
                 "/api/topology": self.server.application.context,
+                "/api/versions": self.server.application.versions,
                 "/api/job": self.server.application.job_snapshot,
                 "/api/runtime": self.server.application.runtime_status,
                 "/api/status": self.server.application.runtime_status,
@@ -987,7 +1075,7 @@ class ConnectionManagerRequestHandler(BaseHTTPRequestHandler):
 
             def start() -> Mapping[str, object]:
                 payload = self._body()
-                if action != "start" and payload:
+                if action != "start" and action not in _VERSION_ACTIONS and payload:
                     raise ValueError("this action does not accept request fields")
                 return self.server.application.start_job(action, payload or None)
 

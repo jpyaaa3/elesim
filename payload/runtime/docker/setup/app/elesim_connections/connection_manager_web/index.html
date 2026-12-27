@@ -45,6 +45,34 @@
       </div>
     </section>
 
+    <details id="version-panel" class="panel" hidden>
+      <summary data-i18n="version.title"></summary>
+      <p id="version-hint" data-i18n="version.save"></p>
+      <fieldset id="version-tools" disabled>
+        <div class="version-state">
+          <span><span data-i18n="version.branch"></span> <code id="version-current">—</code></span>
+          <span><span data-i18n="version.selected"></span> <code id="version-selected">—</code></span>
+          <span><span data-i18n="version.previous"></span> <code id="version-previous">—</code></span>
+          <span><span data-i18n="version.pending"></span> <code id="version-pending">—</code></span>
+          <button type="button" class="secondary-button" id="version-refresh" data-i18n="version.refresh"></button>
+        </div>
+        <div class="version-controls">
+          <label><span data-i18n="version.newBranch"></span><input id="version-branch" type="text" spellcheck="false" placeholder="feature/new-ik"></label>
+          <label class="version-exclude"><input id="version-exclude" type="checkbox"><span data-i18n="version.exclude"></span></label>
+          <button type="button" class="secondary-button" data-version="track" data-i18n="action.track"></button>
+          <button type="button" class="secondary-button" data-version="update" data-plan data-i18n="version.plan"></button>
+          <button type="button" data-version="update" data-i18n="action.update"></button>
+        </div>
+        <div class="version-controls">
+          <label><span data-i18n="version.commit"></span><input id="version-sha" type="text" spellcheck="false" maxlength="40" placeholder="66a1ce0d"></label>
+          <button type="button" class="secondary-button" data-version="overwrite" data-plan data-i18n="version.plan"></button>
+          <button type="button" data-version="overwrite" data-i18n="action.overwrite"></button>
+        </div>
+        <p data-i18n="version.help"></p>
+        <p id="version-recovery" role="alert" data-i18n="version.recover" hidden></p>
+      </fieldset>
+    </details>
+
     <section class="panel" aria-labelledby="hosts-heading">
       <div class="section-heading">
         <div><h2 id="hosts-heading" data-i18n="hosts.title"></h2></div>

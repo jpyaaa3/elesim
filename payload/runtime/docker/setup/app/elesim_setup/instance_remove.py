@@ -99,6 +99,8 @@ def _lease(prefix: Path, system: str, install_uuid: str) -> Iterator[str]:
     with ExitStack() as stack:
         stack.enter_context(_open_lock(install_lock))
         stack.enter_context(_open_lock(system_lock))
+        if os.path.lexists(lock_root / f"{system}.update"):
+            raise InstanceRemovalError("instance update in progress or awaiting recovery")
         if lease_path.is_symlink() or lease_path.exists():
             raise InstanceRemovalError("an instance removal lease is already present")
         token = secrets.token_hex(32)
@@ -399,8 +401,11 @@ def remove_instance(
     _check_tree(aggregate, allow_missing=False)
     if aggregate.is_symlink() or not aggregate.is_file():
         raise InstanceRemovalError("instance Compose manifest is unsafe")
-    target = _read_target(prefix, system)
     with _lease(prefix, system, install_uuid) as token:
+        target = _read_target(prefix, system)
+        retention = prefix / "maintenance/instance-retention" / system / "retention.json"
+        from .image_cleanup import read_update_retention
+        retained = read_update_retention(retention, install_uuid, system)
         _verify_and_remove_containers(
             prefix=prefix, system=system, install_uuid=install_uuid, project=project,
             context=context, engine=engine, compose=aggregate,
@@ -415,6 +420,8 @@ def remove_instance(
             "--host-lease", token,
         )
         _run(command)
+        if retained and not os.path.lexists(prefix / "instances" / system / "state.json"):
+            retention.unlink(missing_ok=True)
     return 0
 
 

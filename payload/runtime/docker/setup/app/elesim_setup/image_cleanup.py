@@ -343,6 +343,41 @@ def _latest_keys(prefix: Path, owner: OwnershipManifest, releases: dict[str, Rel
     return {key}
 
 
+def read_update_retention(path: Path, install_uuid: str, identity: str) -> set[str]:
+    """Validate the same strict receipt for removal, handoff and collection."""
+    _reject_symlinked_ancestors(path)
+    if not path.exists():
+        return set()
+    if not path.is_file() or path.stat().st_nlink != 1 or path.stat().st_size > 65536:
+        raise ValueError("invalid update retention path; cleanup deferred")
+    record = json.loads(path.read_bytes())
+    if (not isinstance(record, dict)
+            or set(record) != {"schema_version", "install_uuid", "identity", "release_keys"}
+            or type(record["schema_version"]) is not int or record["schema_version"] != 1
+            or record["install_uuid"] != install_uuid or record["identity"] != identity
+            or not isinstance(record["release_keys"], list) or not record["release_keys"]
+            or not all(isinstance(k, str) and _KEY.fullmatch(k) for k in record["release_keys"])):
+        raise ValueError("invalid update retention record; cleanup deferred")
+    return set(record["release_keys"])
+
+
+def retained_update_keys(prefix: Path, owner: OwnershipManifest, releases: set[str]) -> set[str]:
+    """Protect uncommitted host candidates and rollback targets from garbage collection."""
+    retained: set[str] = set()
+    for folder, jobs in (("updates", True), ("instance-retention", False)):
+        root = prefix / "maintenance" / folder
+        _reject_symlinked_ancestors(root)
+        if not root.exists():
+            continue
+        for child in root.iterdir():
+            keys = read_update_retention(child / "retention.json", owner.install_uuid, child.name)
+            pattern = r"[0-9a-f]{32}" if jobs else _SYSTEM
+            if keys and (not re.fullmatch(pattern, child.name) or not keys <= releases):
+                raise ValueError("invalid update retention record; cleanup deferred")
+            retained.update(keys)
+    return retained
+
+
 def _bound_release_keys(root: Path, containers) -> set[str]:
     keys = set()
     for record in containers:
@@ -443,7 +478,10 @@ def collect(prefix: Path, *, docker=_docker, dry_run: bool = False) -> tuple[str
     for key in latest_keys:
         protected.update(releases[key].image_ids.values())
         protected_tags.update(releases[key].role_images.values())
-    pinned_release_keys = set()
+    pinned_release_keys = retained_update_keys(prefix, owner, set(releases))
+    for key in pinned_release_keys:
+        protected.update(releases[key].image_ids.values())
+        protected_tags.update(releases[key].role_images.values())
     instances = prefix / "instances"
     _reject_symlinked_ancestors(instances)
     for child in instances.iterdir():
@@ -453,7 +491,7 @@ def collect(prefix: Path, *, docker=_docker, dry_run: bool = False) -> tuple[str
                 raise ValueError("instance lock directory is invalid")
             # A managed transaction lease may span multiple host operations.
             # Conservatively defer all collection while one exists.
-            if any(path.suffix in {".json", ".lease"} for path in child.iterdir()):
+            if any(path.suffix in {".json", ".lease", ".update"} for path in child.iterdir()):
                 raise ValueError("active instance transaction; image cleanup deferred")
             continue
         if not _SYSTEM.fullmatch(child.name) or not child.is_dir():

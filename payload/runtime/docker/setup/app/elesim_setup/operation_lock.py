@@ -67,6 +67,9 @@ def run_locked(lock: Path, command: list[str], *, fd: int = LOCK_FD) -> int:
         raise RuntimeError("lock descriptor is outside the safe range")
     opened = _safe_lock(lock)
     try:
+        # Also fences previously generated wrappers during a distributed switch.
+        if Path(command[0]).name in {"up", "role"} and os.path.lexists(lock.with_suffix(".update")):
+            raise RuntimeError("version transition in progress; recover the instance first")
         if opened != fd:
             os.dup2(opened, fd, inheritable=True)
             os.close(opened)

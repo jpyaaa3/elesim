@@ -450,6 +450,10 @@ class ConnectionDeploymentRunner:
             # can both observe a clean journal and interleave registrations.
             scoped_lock = self._acquire_scoped_transaction_lock(topology)
             try:
+                version_path = self._version_path(topology)
+                if version_path is not None:
+                    from .instance_update import guard_topology
+                    guard_topology(version_path, topology)
                 if action in {"deploy", "provision", "rotate", "prepare", "start"}:
                     self._refuse_unresolved_scoped_journal(topology)
                 if (
@@ -1885,6 +1889,11 @@ class ConnectionDeploymentRunner:
             record["status"] = "target"
             self._write_transaction_journal(topology, journal)
 
+    def _version_path(self, topology: ConnectionTopology) -> Path | None:
+        if self.local_install_root is not None:
+            return self.local_install_root / "connections" / topology.system_id / "topology.json"
+        return self.topology_state_path
+
     def _deploy_scoped_units(
         self,
         topology: ConnectionTopology,
@@ -1942,6 +1951,12 @@ class ConnectionDeploymentRunner:
 
         if starting:
             generation = self._authority_generation(authority) if authority is not None else ""
+            from .instance_update import reuse_selection
+            if plans and reuse_selection(self._version_path(topology), topology, plans, generation):
+                # Still require native enrollment, capability, network and idle checks.
+                self._plan_native_units(topology, operations, action)
+                log("Reusing the confirmed instance version and its enrolled role credentials.")
+                return topology
             if plans and (authority is None or generation) and not any(host.robot_units for host in topology.hosts) and all(
                 previous is not None and previous == replace(instance, security_generation=generation or "")
                 for _host, _unit, instance, _release, previous, _previous_release in plans

@@ -472,14 +472,34 @@ def _validate_command(
             )
         return
     if argv[0] == str(bin_dir / "elesim"):
-        if len(argv) != 3 or argv[1] != "down":
-            raise HostHelperError("operator wrapper accepts only down <system-id>")
+        if len(argv) < 3:
+            raise HostHelperError("operator wrapper requires a system id")
         system = argv[2]
         if instance_system not in {"", "*"} and system != instance_system:
             raise HostHelperError("scoped lifecycle system does not match this manager")
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", system):
             raise HostHelperError("scoped lifecycle system is invalid")
-        return
+        action, rest = argv[1], tuple(argv[3:])
+        if action == "down" and not rest:
+            return
+        if instance_system:
+            if action == "versions" and not rest:
+                return
+            if action == "update" and rest in {(), ("--plan",)}:
+                return
+            if action == "overwrite" and rest and re.fullmatch(r"[0-9a-fA-F]{1,40}", rest[0]):
+                if rest[1:] in {(), ("--plan",)}:
+                    return
+            if (action == "track" and len(rest) >= 2 and rest[0] == "--branch"
+                    and rest[2:] in {(), ("--exclude-from-all",)}):
+                from .source_target import validate_branch
+
+                try:
+                    validate_branch(rest[1])
+                except ValueError as exc:
+                    raise HostHelperError("invalid tracking branch") from exc
+                return
+        raise HostHelperError("operator wrapper accepts only down or a scoped version command")
     instance = str(bin_dir / "elesim-instance")
     if argv[0] == instance:
         if len(argv) < 3:

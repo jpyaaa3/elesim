@@ -47,6 +47,7 @@ let workflowApplied = false;
 let runtimeReady = false;
 let runtimeRevision = 0;
 let workflowStarted = false;
+let versionRead = 0;
 // Do not let a click race the initial context/topology load.  The static page
 // is rendered before the API context arrives, so the form is not a valid save
 // source until initialization has completed.
@@ -1061,6 +1062,90 @@ function applyTopology(topology) {
   updateWorkflow();
   renderRoleBlocks();
   updateRoleChoices();
+  selectSavedVersion(topology.system_id);
+}
+
+function selectSavedVersion(system) {
+  const panel = byId("version-panel");
+  versionRead++;
+  panel.dataset.system = system;
+  panel.dataset.loaded = "";
+  byId("version-hint").hidden = !!system;
+  byId("version-tools").hidden = !system;
+  byId("version-branch").value = "";
+  byId("version-exclude").checked = false;
+  byId("version-recovery").hidden = true;
+  byId("version-sha").value = "";
+  for (const name of ["current", "selected", "previous", "pending"]) {
+    const cell = byId(`version-${name}`);
+    cell.textContent = "—";
+    cell.title = "";
+  }
+  if (system && panel.open) refreshVersions().catch(showError);
+}
+
+async function refreshVersions() {
+  const panel = byId("version-panel");
+  const system = panel.dataset.system;
+  if (!system || panel.hidden || !panel.open) return;
+  const read = ++versionRead;
+  panel.dataset.loaded = "";
+  updateWorkflow();
+  const state = await api("/api/versions");
+  if (read !== versionRead || state.system_id !== system) return;
+  for (const name of ["selected", "previous", "pending"]) {
+    const cell = byId(`version-${name}`);
+    cell.textContent = state[name]?.slice(0, 12) || "—";
+    cell.title = state[name] || "";
+  }
+  byId("version-current").textContent = state.branch || "—";
+  byId("version-branch").value = state.branch || "";
+  byId("version-exclude").checked = !!state.branch && !state.enabled;
+  byId("version-recovery").hidden = !state.recovery_required;
+  panel.dataset.loaded = state.recovery_required ? "" : system;
+  panel.dataset.branch = state.branch || "";
+  updateWorkflow();
+}
+
+function versionRequest(button) {
+  const panel = byId("version-panel");
+  const system = panel.dataset.system;
+  if (!system || panel.dataset.loaded !== system || system !== byId("system-id").value.trim()) {
+    throw new Error(t("version.save"));
+  }
+  const action = button.dataset.version;
+  const body = {system_id: system};
+  if (action === "track") {
+    body.branch = byId("version-branch").value.trim();
+    body.exclude = byId("version-exclude").checked;
+  } else {
+    body.plan = button.hasAttribute("data-plan");
+    if (action === "overwrite") {
+      body.sha = byId("version-sha").value.trim();
+      if (!/^[a-fA-F0-9]{1,40}$/.test(body.sha)) throw new Error(t("version.invalid"));
+    }
+  }
+  const target = body.sha || body.branch || panel.dataset.branch;
+  if (!body.plan && !window.confirm(`${t("version.confirm")}\n${system} · ${t(`action.${action}`)} → ${target}`)) return;
+  return startJob(action, body);
+}
+
+function updateVersionControls(busy) {
+  const panel = byId("version-panel");
+  // A version change reloads the saved topology. Keep the editor read-only
+  // during the command so changes made mid-build cannot silently disappear.
+  document.querySelectorAll('[aria-labelledby="graph-heading"], [aria-labelledby="hosts-heading"]').forEach((section) => {
+    section.inert = busy && panel.dataset.submitted === "true";
+  });
+  if (!busy) panel.dataset.submitted = "";
+  const branch = byId("version-branch").value.trim();
+  byId("version-tools").disabled = !pageReady || busy || !panel.dataset.system;
+  panel.querySelectorAll("[data-version]").forEach((button) => {
+    button.disabled = !panel.dataset.loaded
+      || (button.dataset.version === "track" && !branch)
+      || (button.dataset.version === "update" && (!branch || branch !== panel.dataset.branch))
+      || (button.dataset.version === "overwrite" && !byId("version-sha").value.trim());
+  });
 }
 
 function updateWorkflow(running = ["running", "cancelling"].includes(byId("job-status")?.dataset.status || "")) {
@@ -1068,6 +1153,7 @@ function updateWorkflow(running = ["running", "cancelling"].includes(byId("job-s
   // submission.  That request is asynchronous and otherwise re-enables
   // "start all" before /api/job/start has accepted the job.
   const busy = running || jobSubmissionPending;
+  if (byId("version-panel")) updateVersionControls(busy);
   const initializerComplete = workflowStarted;
   const apply = byId("apply");
   apply.textContent = t("action.prepare");
@@ -1341,6 +1427,7 @@ async function saveTopology({quiet = false, invalidate = true} = {}) {
     throw error;
   }
   workflowSaved = true;
+  selectSavedVersion(topology.system_id);
   workflowRequiresFreshSave = false;
   setWorkflowStepState("save", "success");
   if (invalidate) {
@@ -1397,11 +1484,12 @@ async function probeSsh(slot) {
   }
 }
 
-async function startJob(action) {
+async function startJob(action, versionPayload = null) {
   if (jobSubmissionPending) return;
   const stopRevision = runtimeStopRevision;
   const locksRuntimeOptions = action === "start";
   const wasRuntimeOptionsLocked = runtimeOptionsLocked;
+  if (versionPayload) byId("version-panel").dataset.submitted = "true";
   jobSubmissionPending = true;
   // Disable every workflow action before the first asynchronous status/save
   // request.  Otherwise a second click can race the first accepted job and
@@ -1414,7 +1502,9 @@ async function startJob(action) {
     if (locksRuntimeOptions && (!workflowSaved || !workflowApplied || !runtimeReady)) {
       throw new Error(t("error.workflow.incomplete"));
     }
-    await saveTopology({quiet: true, invalidate: false});
+    // Version commands must only target the saved system. An implicit
+    // topology save here could overwrite a deployment completed by the CLI.
+    if (!versionPayload) await saveTopology({quiet: true, invalidate: false});
     if (stopRevision !== runtimeStopRevision) {
       if (locksRuntimeOptions && !wasRuntimeOptionsLocked) setRuntimeOptionsLocked(false);
       return;
@@ -1430,7 +1520,7 @@ async function startJob(action) {
     if (step) setWorkflowStepState(step, "running");
     const payload = action === "start"
       ? runtimeLaunchOptions()
-      : {};
+      : (versionPayload || {});
     await api(`/api/job/${action}`, {method: "POST", body: JSON.stringify(payload)});
     submitted = true;
     byId("job-status").dataset.status = "running";
@@ -1573,6 +1663,7 @@ function renderChangeScope() {
 }
 
 function markWorkflowDirty(event) {
+  if (byId("version-panel")) selectSavedVersion("");
   if (event?.target?.dataset?.field?.startsWith("ssh-")) sshEdited = true;
   runtimeReady = false;
   runtimeRevision += 1;
@@ -1725,9 +1816,17 @@ async function pollJob() {
       setWorkflowStepState("apply", "success");
     }
     if (!running && job.topology_updated) {
+      if (["update", "overwrite", "track"].includes(job.action)) {
+        // Keep old role pins out of a subsequent Save if reload fails.
+        pageReady = false;
+        workflowRequiresFreshSave = true;
+        workflowSaved = workflowApplied = runtimeReady = false;
+        selectSavedVersion("");
+      }
       const context = await api("/api/context");
       applyRuntimeCapabilities(context);
       if (context.topology) applyTopology(context.topology);
+      pageReady = Boolean(context.topology);
       renderChangeScope();
       // A sidecar-discovered address is factual input, not an implicit save.
       // Keep the form populated but require the operator to validate/save it
@@ -1999,7 +2098,7 @@ function bindEvents() {
   });
   document.querySelectorAll("input, select").forEach((control) => {
     if (control.closest("template") || control.closest("dialog")) return;
-    if (control.closest(".boot-options")) return;
+    if (control.closest(".boot-options") || control.closest("#version-panel")) return;
     control.addEventListener("input", markWorkflowDirty);
     control.addEventListener("change", markWorkflowDirty);
   });
@@ -2043,6 +2142,14 @@ function bindEvents() {
     byId("add-role-dialog").close();
   });
   byId("security").addEventListener("change", updateWorkflow);
+  byId("version-panel").addEventListener("toggle", () => refreshVersions().catch(showError));
+  byId("version-panel").addEventListener("input", () => updateWorkflow());
+  byId("version-refresh").addEventListener("click", () => refreshVersions().catch(showError));
+  document.querySelectorAll("[data-version]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      try { await versionRequest(button); } catch (error) { showError(error); }
+    });
+  });
   byId("save").addEventListener("click", async () => {
     if (jobSubmissionPending || !pageReady) return;
     jobSubmissionPending = true;
@@ -2068,6 +2175,8 @@ async function initialize() {
     updateRuntimeOptions();
     applyLanguage("ko");
     const context = await api("/api/context");
+    byId("version-panel").hidden = context.instance_versions !== true;
+    selectSavedVersion("");
     applyRuntimeCapabilities(context);
     schemaVersion = context.schema_version;
     if (context.topology) {

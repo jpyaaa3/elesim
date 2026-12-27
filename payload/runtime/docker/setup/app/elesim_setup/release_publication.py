@@ -152,6 +152,7 @@ def _validated_inputs(
     evidence: Path,
     *,
     source_revision: str,
+    candidate_job: str | None = None,
 ) -> tuple[InstallState, OwnershipManifest, Path, Mapping[str, Mapping[str, str]], str]:
     try:
         state = state.validate()
@@ -184,6 +185,24 @@ def _validated_inputs(
     snapshot = _safe_path_under(state.prefix_path, snapshot, "runtime snapshot")
     evidence = _safe_path_under(state.prefix_path, evidence, "build evidence")
     expected_snapshot = state.prefix_path / "containers" / "runtime-snapshot"
+    if candidate_job is not None:
+        # The installed builder, never the source checkout, owns this private
+        # directory. The public 'release publish' CLI cannot select this path.
+        if not re.fullmatch(r"[0-9a-f]{32}", candidate_job):
+            raise ReleasePublicationError("invalid instance update job")
+        job = state.prefix_path / "maintenance/updates" / candidate_job
+        attempt = snapshot.parent
+        if (attempt.parent != job or not re.fullmatch(r"build-[0-9a-f]{32}", attempt.name)
+                or evidence != attempt / "evidence.json"):
+            raise ReleasePublicationError("invalid candidate build paths")
+        expected_snapshot = attempt / "runtime-snapshot"
+        if not source_revision.startswith("git-") or _strict_json(
+            attempt / "owner.json", "candidate ownership"
+        ) != {
+            "install_uuid": ownership.install_uuid, "engine_id": docker.engine_id,
+            "job_id": candidate_job, "source_revision": source_revision,
+        }:
+            raise ReleasePublicationError("candidate build ownership does not match")
     if snapshot != expected_snapshot:
         raise ReleasePublicationError(
             f"runtime snapshot must be the installer-owned path: {expected_snapshot}"
@@ -356,6 +375,7 @@ def publish_from_evidence(
     source_revision: str,
     runtime_snapshot: Path,
     evidence_path: Path,
+    candidate_job: str | None = None,
 ) -> PublicationResult:
     """Validate host evidence and publish one immutable release.
 
@@ -374,6 +394,7 @@ def publish_from_evidence(
         Path(runtime_snapshot),
         Path(evidence_path),
         source_revision=source_revision,
+        candidate_job=candidate_job,
     )
     install = ownership.install_uuid
     require_payload_space(state.prefix_path, snapshot, purpose="immutable release publication")
@@ -433,7 +454,8 @@ def publish_from_evidence(
             raise ReleasePublicationError(
                 "release was published but reservations could not be completed; retry publication"
             ) from exc
-    record_latest_release(state.prefix_path, manifest)
+    if candidate_job is None:
+        record_latest_release(state.prefix_path, manifest)
     return PublicationResult(key, destination, already_published)
 
 

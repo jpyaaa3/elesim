@@ -1409,6 +1409,7 @@ exec docker container "$operation" "$id"
         security_result: object | None = None,
         fail: Callable[[str], None] | None = None,
         robot_id: str | None = None,
+        update_job: str | None = None,
     ) -> InstanceState:
         """Register or replace one instance, publishing the full aggregate."""
 
@@ -1417,6 +1418,11 @@ exec docker container "$operation" "$id"
         if release is not None and release_key(release) != instance.release_key:
             raise ValueError("supplied release does not match instance release_key")
         with self._locks(instance.system_id):
+            fence = self.lock_root / f"{instance.system_id}.update"
+            if os.path.lexists(fence) or update_job is not None:
+                if (not update_job or fence.is_symlink() or not fence.is_file()
+                        or json.loads(fence.read_text())["job"] != update_job):
+                    raise ValueError("instance version transition in progress")
             current = self._read_instances()
             if instance.system_id in current and not replace_existing:
                 raise FileExistsError(instance.system_id)
@@ -1479,6 +1485,7 @@ exec docker container "$operation" "$id"
         security_result: object | None = None,
         fail: Callable[[str], None] | None = None,
         robot_id: str | None = None,
+        update_job: str | None = None,
     ) -> InstanceState:
         return self.register(
             instance,
@@ -1487,6 +1494,7 @@ exec docker container "$operation" "$id"
             security_result=security_result,
             fail=fail,
             robot_id=robot_id,
+            update_job=update_job,
         )
 
     def remove(
@@ -1507,6 +1515,8 @@ exec docker container "$operation" "$id"
         if not isinstance(system_id, str) or _SYSTEM.fullmatch(system_id) is None:
             raise ValueError("system_id must be a safe identifier")
         with self._locks(system_id, lease_token=host_lease):
+            if os.path.lexists(self.lock_root / f"{system_id}.update"):
+                raise ValueError("instance version transition in progress")
             current = self._read_instances()
             if system_id not in current:
                 raise FileNotFoundError(system_id)
@@ -1552,6 +1562,8 @@ exec docker container "$operation" "$id"
         if instance.security_profile != "sros2":
             raise ValueError("security rotation requires the sros2 profile")
         with self._locks(instance.system_id):
+            if os.path.lexists(self.lock_root / f"{instance.system_id}.update"):
+                raise ValueError("instance version transition in progress")
             current_instances = self._read_instances()
             previous = current_instances.get(instance.system_id)
             if previous is None:

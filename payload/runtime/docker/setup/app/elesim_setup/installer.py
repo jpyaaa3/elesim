@@ -176,6 +176,8 @@ class Installer:
 
     def run(self) -> None:
         if not self.dry_run:
+            from .native_activation import refuse_legacy_refresh
+            refuse_legacy_refresh(self.state.prefix_path)
             register_reference(self.state.source_path, self.state_path)
         self._validate_source()
         self.state.require_installable_dds()
@@ -624,9 +626,16 @@ class Installer:
         )
 
     def _write_wrappers(self) -> None:
+        native_guard = (
+            "if [[ -e /etc/elesim/native-activation.json || -L /etc/elesim/native-activation.json ]]; then\n"
+            "  echo 'Use the provisioned native systemd units for this Robot.' >&2\n"
+            "  exit 78\n"
+            "fi\n"
+            + launch_guard(provisioning_required_path(self.state))
+        )
         write_executable(
             self.state.bin_path / "elesim",
-            render_operator_wrapper(self.state.bin_path, scoped=False),
+            render_operator_wrapper(self.state.bin_path, scoped=False, prefix=self.state.prefix_path),
         )
         tool_venv = self.state.prefix_path / "tools/venv/bin"
         state_path = self.state_path
@@ -666,7 +675,7 @@ class Installer:
                         **self._dds_environment(role),
                     },
                     source_ros=self.state.prefix_path / "ros/install/setup.bash",
-                    guard=launch_guard(provisioning_required_path(self.state)),
+                    guard=native_guard,
                 ),
             )
         if self.state.roles == ("robot",):
@@ -677,7 +686,7 @@ class Installer:
                     role_root / "venv/bin/elesim-unitree-bridge",
                     ("--config", str(role_root / "config/installed.yaml")),
                     source_ros=self.state.prefix_path / "ros/install/setup.bash",
-                    guard=launch_guard(provisioning_required_path(self.state)),
+                    guard=native_guard,
                 ),
             )
             write_executable(

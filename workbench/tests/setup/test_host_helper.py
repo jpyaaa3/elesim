@@ -915,3 +915,33 @@ def test_quiet_compose_progress_is_allowed_only_for_validated_stop() -> None:
             (*prefix, "stop", "sim"),
             **{**options, "instance_system": "test"},
         )
+
+
+@pytest.mark.parametrize("arguments", [
+    ("versions", "test"), ("update", "test"), ("update", "test", "--plan"),
+    ("overwrite", "test", "a"), ("overwrite", "test", "B" * 40, "--plan"),
+    ("track", "test", "--branch", "feat/my-ik"),
+    ("track", "test", "--branch", "demo", "--exclude-from-all"),
+])
+def test_manager_can_only_request_scoped_version_operations(arguments):
+    compose, bin_dir = _paths()
+    command = (str(bin_dir / "elesim"), *arguments)
+    for system in ("*", "test"):
+        _validate_command(command, compose=compose, bin_dir=bin_dir, project="p", instance_system=system)
+    for system in ("foreign", ""):
+        with pytest.raises(HostHelperError):
+            _validate_command(command, compose=compose, bin_dir=bin_dir, project="p", instance_system=system)
+
+
+@pytest.mark.parametrize("arguments", [
+    ("update",), ("update", "--installation"), ("update", "test", "--all"),
+    ("versions", "test", "--plan"), ("overwrite", "test", "9" * 41),
+    ("overwrite", "test", "--plan"), ("overwrite", "test", "1234", "--force"),
+    ("track", "test", "--branch", "../main"), ("track", "test", "--branch", "-h"),
+    ("track", "test", "--branch", "main", "--exec", "false"),
+])
+def test_manager_rejects_version_command_injection(arguments):
+    compose, bin_dir = _paths()
+    with pytest.raises(HostHelperError):
+        _validate_command((str(bin_dir / "elesim"), *arguments),
+                          compose=compose, bin_dir=bin_dir, project="p", instance_system="*")

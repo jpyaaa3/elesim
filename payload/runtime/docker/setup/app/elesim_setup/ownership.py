@@ -1462,6 +1462,7 @@ def install_host_uninstaller_bundle(
         "shell.py",
         "uninstall.py",
         "host_helper.py",
+        "source_target.py",
         "operation_lock.py",
         "instance_identity.py",
         "instance_listing.py",
