@@ -61,7 +61,7 @@ def sample(demo, *, q=HOME, stamp=1.02, lease="lease", boot="boot", **changes):
                go2=dict(timestamp=stamp, position=[0., 0., .32], rpy=[0.]*3,
                         leg_q=[0.]*12, linear_velocity_body=[0.]*3, angular_velocity=[0.]*3),
                motor_currents_ma={str(i): 0 for i in range(1, 5)},
-               motor_current_limits_ma={str(i): 2500 for i in range(1, 5)})
+               motor_current_limits_ma={"1": 2500, "2": 4400, "3": 2500, "4": 2500})
     raw.update(changes)
     message = make_envelope("telemetry", "robot", target_id="pilot", seq=1, payload=raw)
     c._handle_envelope(c._active_endpoint, replace(message, source_boot_id=boot, lease_id=lease))
@@ -183,14 +183,32 @@ def test_latched_fault_visible_even_when_sampling_stops_and_lease_changes(demo):
     assert restored["demo_ticket"] and not restored["current_host_state"].safety_fault
 
 
-def test_home_peak_manual_only(demo):
+def test_manual_and_automatic_demo_share_roll_limit(demo):
     from elesim_pilot.demo_cycle import require_currents
-    for i, ma in enumerate([2859, 4035, -4035, 4401]):
-        sample(demo, stamp=1.03 + i*.01, motor_currents_ma={"1": 0, "2": ma, "3": 0, "4": 0},
-               motor_current_limits_ma={"1": 2500, "2": 4400, "3": 2500, "4": 2500})
-        assert bool(view(demo)["demo_ticket"]) == (abs(ma) < 4400)
-        with pytest.raises(RuntimeError):
+    for i, ma in enumerate([2500, 2859, -4035, 4399, 4400, -4401]):
+        sample(demo, stamp=1.03 + i*.01, motor_currents_ma={"1": 0, "2": ma, "3": 0, "4": 0})
+        data = view(demo)
+        assert bool(data["demo_ticket"]) == (abs(ma) < 4400)
+        if abs(ma) < 4400:
+            assert data["arm_trajectory"]["arm_command"]["limits"]["2"] == 4400
             require_currents(demo._connection.trajectory_telemetry)
+        else:
+            with pytest.raises(RuntimeError, match="Motor 2"):
+                require_currents(demo._connection.trajectory_telemetry)
+
+
+@pytest.mark.parametrize("axis", ["1", "2", "3", "4"])
+def test_demo_keeps_stricter_reported_limits_and_axis_caps(axis):
+    from elesim_pilot.demo_cycle import require_currents
+    raw = dict(motor_currents_ma={str(i): 0 for i in range(1, 5)},
+               motor_current_limits_ma={str(i): 2500 for i in range(1, 5)})
+    raw["motor_currents_ma"][axis] = -2500
+    with pytest.raises(RuntimeError, match=f"Motor {axis}"):
+        require_currents(raw)
+    raw["motor_current_limits_ma"][axis] = 5000
+    raw["motor_currents_ma"][axis] = 4400 if axis == "2" else 2500
+    with pytest.raises(RuntimeError, match=f"Motor {axis}"):
+        require_currents(raw)
 
 
 def test_overcurrent_reason_takes_priority_over_generic_current_rejection(demo):
@@ -377,7 +395,7 @@ def test_two_distinct_approvals_measured_home_and_no_replay(playback):
             assert sent["payload"]["q"] == q.tolist()
             phases.add(run.path.status()["stage"])
             run.now += .01001
-            run.feedback(q)
+            run.feedback(q, motor_currents_ma={"1": 0, "2": -4035, "3": 0, "4": 0})
             if i % 15 == 0:
                 view(run.demo)
             run.demo.tick()
@@ -429,7 +447,7 @@ def test_abort_does_not_send_or_resume(playback, fault):
     elif fault == "boot":
         run.c.endpoints[0]["instance_id"] = "new"
     elif fault == "current":
-        run.feedback(motor_currents_ma={"1": 0, "2": -2500, "3": 0, "4": 0})
+        run.feedback(motor_currents_ma={"1": 0, "2": -4400, "3": 0, "4": 0})
     elif fault == "missing_current":
         run.feedback(motor_currents_ma={})
     elif fault == "tracking":

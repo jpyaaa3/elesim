@@ -94,8 +94,6 @@ def parser():
             mode = cmd.add_mutually_exclusive_group()
             mode.add_argument("--trial", action="store_true", help="별도 도메인, 모의 Robot 전용")
             mode.add_argument("--sim-only", action="store_true", help="Genesis에서만 팔과 원통 조작")
-            mode.add_argument("--measure-home-once", action="store_true",
-                              help="이번 Robot 실행 동안 수동 전류 측정 (2번 4400 mA, 나머지 2500 mA)")
     sub.add_parser("select").add_argument("release")
     freeze = sub.add_parser("freeze", help="중지된 설치본과 설정을 Git 바깥에 보존")
     freeze.add_argument("--out", required=True, type=Path)
@@ -121,8 +119,6 @@ def operate(inst, state, args, site):
         raise ValueError("The requested role is not installed here")
     if args.action == "logs" and len(args.roles) != 1:
         raise ValueError("Choose one role to view its logs")
-    if getattr(args, "measure_home_once", False) and args.roles != ["robot"]:
-        raise ValueError("A Home measurement requires Robot alone")
     containers = [r for r in args.roles if r != "robot"]
     services = Services(inst, state) if containers else None
     robot = Robot(inst, state) if "robot" in args.roles else None
@@ -161,7 +157,7 @@ def operate(inst, state, args, site):
         if services:
             services.up(site, containers)
         if robot:
-            robot.up(site, measure_home_once=args.measure_home_once)
+            robot.up(site)
     elif args.action == "down":
         if robot:
             robot.down()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -98,13 +99,20 @@ def test_bridge_start_failure_closes_runtime_and_dds_peer(monkeypatch: pytest.Mo
 
 @pytest.mark.parametrize("demo", [False, True])
 def test_demo_logs_currents_before_any_pilot_connection(monkeypatch, demo):
-    _patch_startup(monkeypatch, camera_enabled=False)
-    robot_main._parser().parse_args().demo = demo
-    monkeypatch.setattr(robot_main, "check_profile", lambda config: None)
+    config = Path(__file__).resolve().parents[4] / "payload/config/robot/default.yaml"
+    args = ["elesim_robot.main", "--config", str(config)]
+    if demo:
+        args.append("--demo")
+    monkeypatch.setattr("sys.argv", args)
+    monkeypatch.setattr(robot_main, "create_go2_client_if_enabled", lambda *a, **kw: None)
+    monkeypatch.setattr(robot_main, "CameraPublisherProcess", lambda *a, **kw: None)
     events = []
 
     class Runtime:
         def __init__(self, **kwargs):
+            arm = kwargs["hardware_config"]
+            assert arm.current_limit_ma == 2500
+            assert arm.roll_current_limit_ma == (4400 if demo else None)
             self.hw = SimpleNamespace(start_current_log=lambda: events.append("current"))
 
         def open(self):

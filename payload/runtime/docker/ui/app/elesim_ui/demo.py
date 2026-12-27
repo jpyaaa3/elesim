@@ -13,7 +13,7 @@ import glfw
 import imgui
 
 from elesim_protocol import SimMappingConfig
-from elesim_protocol.demo import AXES, SPORT_LIMITS, TICKET_TTL_S
+from elesim_protocol.demo import AXES, ROLL_CURRENT_LIMIT_MA, SPORT_LIMITS, TICKET_TTL_S
 from .config import load_config
 from .control_panel import ControlPanel
 from .demo_session import DemoSession
@@ -239,7 +239,8 @@ class DemoPanel(ControlPanel):
         command = self.path.get("arm_command", {})
         limit = command.get("limits", {}).get("2") if self.live and command.get("fresh") else None
         if not self.sim_only and limit is not None:
-            imgui.text_colored(f"Roll limit  {limit} mA", *(AMBER if limit > 2500 else GREEN))
+            color = GREEN if limit == ROLL_CURRENT_LIMIT_MA else AMBER
+            imgui.text_colored(f"Roll limit  {limit} mA", *color)
         else:
             imgui.text_disabled("Release a slider to send.")
 

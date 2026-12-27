@@ -18,6 +18,8 @@ SPORT_CAPABILITY = "motion.demo-sport.v1"
 SPORT_LIMITS = (.8, .35, .8)
 SPORT_POSES = ("stand_up", "stand_down", "sit_down")
 AXES = ("linear", "roll", "s1", "s2")
+ARM_CURRENT_LIMIT_MA = 2500
+ROLL_CURRENT_LIMIT_MA = 4400
 TICKET_TTL_S = .5
 MEASURED_ARM = "arm.demo-measured.v1"
 MAX_MEASUREMENT_AGE_S = .35
@@ -83,7 +85,7 @@ def require_arm_profile(hardware, mapping):
             or tuple(hardware.motor_direction) != directions
             or any(getattr(hardware, key) != value
                    for key, value in asdict(PhysicalArmProfile()).items())
-            or not 0 < hardware.current_limit_ma <= 2500):
+            or not 0 < hardware.current_limit_ma <= ARM_CURRENT_LIMIT_MA):
         raise ValueError("Demo requires the calibrated D100 arm mapping and motor profile")
 
 

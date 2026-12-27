@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from configparser import ConfigParser
+from dataclasses import replace
 import tempfile
 from pathlib import Path
 
@@ -250,6 +251,10 @@ def test_offline_report_never_opens_bus_and_checks_optional_abi(monkeypatch):
     assert report["motor_ids"] == [1, 2, 3, 4] and not report["go2"]
     assert report["issues"] == ["native controller lacks four-motor support"]
     assert "native controller lacks demo current logging" in hardware_report(config, demo=True)["issues"]
+    config = replace(config, arm=replace(config.arm, roll_current_limit_ma=4400))
+    report = hardware_report(config, demo=True)
+    assert report["current_limit_ma"] == 2500 and report["roll_current_limit_ma"] == 4400
+    assert "native controller lacks separate Roll current limit" in report["issues"]
 
 
 @pytest.mark.parametrize("value", [True, "123", [1, 2], [False, 1, 2], [0., 0., float("nan")]])

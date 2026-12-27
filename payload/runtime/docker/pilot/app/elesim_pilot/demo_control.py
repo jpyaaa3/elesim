@@ -271,7 +271,7 @@ class DemoControl(_ControlFacade):
                 self._pending_reset = None
             return host
         require_measurements(host, c.trajectory_telemetry)
-        require_currents(c.trajectory_telemetry, manual=True)
+        require_currents(c.trajectory_telemetry)
         if host.safety_fault or c.trajectory_telemetry.get("read_error"):
             raise RuntimeError(host.safety_fault or "Hardware read failure")
         return host

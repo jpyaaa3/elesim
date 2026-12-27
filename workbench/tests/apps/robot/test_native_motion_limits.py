@@ -315,15 +315,14 @@ def await_fault(arm, lib):
 
 
 def test_roll_profile_survives_hold_sliders_home_and_time(controller_library, capfd):
-    from elesim_robot.demo import measurement_profile
+    from elesim_robot.demo import demo_profile
     from elesim_robot.runtime import RobotRuntime
 
     normal = load_config(ROOT / "payload/config/robot/default.yaml")
-    config = measurement_profile(normal)
+    config = demo_profile(normal)
     assert normal.arm.roll_current_limit_ma is None and normal.arm.current_limit_ma == 2500
     assert config.arm.roll_current_limit_ma == 4400
-    with pytest.raises(ValueError):
-        measurement_profile(config)
+    assert demo_profile(config) == config
     robot = RobotRuntime(mapping=config.mapping, hardware_config=config.arm, safety_config=config.safety)
     arm, lib = make_arm(controller_library, hardware=config.arm, safety=config.safety)
     robot.hw = arm
@@ -363,7 +362,16 @@ def test_roll_profile_survives_hold_sliders_home_and_time(controller_library, ca
     finally:
         arm.close()
 
-    # A new ordinary invocation uses the untouched default.
+    # Restarting a demo needs no switch. Research launches keep their own defaults.
+    arm, lib = make_arm(controller_library, hardware=demo_profile(normal).arm)
+    try:
+        arm.torque_on_all()
+        lib.fake_set_load_raw(2, 988)
+        assert wait_for_roll(arm, 2658).torque_enabled
+        lib.fake_set_load_raw(4, 988)
+        assert "ID 4 measured 2658 mA (limit 2500 mA)" in await_fault(arm, lib)
+    finally:
+        arm.close()
     arm, lib = make_arm(controller_library, hardware=normal.arm)
     try:
         arm.torque_on_all()

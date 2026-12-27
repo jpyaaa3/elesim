@@ -31,7 +31,7 @@ from elesim_robot.config import load_config
 from elesim_robot.go2 import create_go2_client_if_enabled
 from elesim_robot.runtime import RobotRuntime
 from elesim_protocol.demo import MEASURED_ARM, SPORT_CAPABILITY
-from elesim_robot.demo import DemoAdmission, check_profile, measurement_profile
+from elesim_robot.demo import DemoAdmission, demo_profile
 from elesim_protocol.tracing import (
     configure_tracing,
     current_trace_context,
@@ -109,6 +109,8 @@ def hardware_report(config, *, device="", camera=None, library_path=None, demo=F
                   baudrate=arm.baudrate, device=device or config.device,
                   imu_device=config.imu_device, camera=config.camera.backend if camera else None,
                   go2=active, issues=issues)
+    if demo:
+        report.update(current_limit_ma=arm.current_limit_ma, roll_current_limit_ma=arm.roll_current_limit_ma)
     for key in ("device", "imu_device"):
         name = report[key]
         if name and (not Path(name).is_char_device() or not os.access(name, os.R_OK | os.W_OK)):
@@ -119,6 +121,8 @@ def hardware_report(config, *, device="", camera=None, library_path=None, demo=F
             issues.append("native controller lacks four-motor support")
         if demo and not hasattr(library, "elesim_arm_take_current_log"):
             issues.append("native controller lacks demo current logging")
+        if arm.roll_current_limit_ma is not None and not hasattr(library, "elesim_arm_set_roll_current_limit_ma"):
+            issues.append("native controller lacks separate Roll current limit")
     except (RuntimeError, OSError, AttributeError) as exc:
         issues.append(str(exc))
     if active:
@@ -147,8 +151,6 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--check-hardware", action="store_true", help="inspect without opening devices or DDS")
     parser.add_argument("--demo", action="store_true", help="fixed measured-arm exhibition profile")
-    parser.add_argument("--measure-home-once", action="store_true",
-                        help="manual Roll current measurement for this Robot process only")
     parser.add_argument("--id", default="")
     parser.add_argument("--device", default="")
     parser.add_argument("--rgbd-topic", default="")
@@ -160,15 +162,10 @@ def _run() -> None:
     args = _parser().parse_args()
     config = load_config(args.config)
     demo = DemoAdmission() if getattr(args, "demo", False) else None
-    measure_home = getattr(args, "measure_home_once", False)
-    if measure_home:
-        if not demo:
-            raise ValueError("Home measurement requires demo mode")
-        config = measurement_profile(config)
     if demo:
         if args.id or args.device or args.rgbd_topic or args.camera is not None:
             raise ValueError("Configure Demo hardware in the installation profile")
-        check_profile(config)
+        config = demo_profile(config)
     if getattr(args, "check_hardware", False):
         report = hardware_report(config, device=args.device, camera=args.camera, demo=bool(demo))
         print(json.dumps(report, ensure_ascii=False))
@@ -272,10 +269,9 @@ def _run() -> None:
         runtime.open()
         if demo and runtime.hw is not None:
             runtime.hw.start_current_log()
-        if measure_home:
-            print(f"[robot] manual measurement session: ID 2 limit "
-                  f"{config.arm.roll_current_limit_ma} mA, ID 1/3/4 limit "
-                  f"{config.arm.current_limit_ma} mA. No torque-on requested.", flush=True)
+            print(f"[robot] demo current limits: ID 2 "
+                  f"{config.arm.roll_current_limit_ma} mA, ID 1/3/4 "
+                  f"{config.arm.current_limit_ma} mA", flush=True)
         if camera is not None:
             camera.start()
         last_state = 0.0

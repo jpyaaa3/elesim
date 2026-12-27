@@ -94,6 +94,8 @@ def test_site_keeps_endpoints_fixed_and_split_ips_valid(tmp_path, site):
             assert app["robot"]["go2"]["locomotion"]["general"]["mirror_from_host"]
         elif role == "robot":
             assert cfg["arm"]["baudrate"] == 57600
+            assert cfg["arm"]["current_limit_ma"] == 2500
+            assert cfg["arm"]["roll_current_limit_ma"] == 4400
             assert cfg["go2"]["network_interface"] != "eth2"
             assert cfg["go2"]["ros_domain_id"] != 42
             assert cfg["go2"]["stand_on_start"] == "none"
@@ -333,21 +335,17 @@ def test_restored_image_requires_immutable_id_and_known_origin(tmp_path):
             engine.verified_image("ui",key,{**pin,**change})
 
 
-def test_local_home_measurement_only_reaches_robot_and_never_persists(tmp_path, site):
+def test_robot_has_one_demo_launch_and_no_measurement_flag(tmp_path):
     from installer.demo.robot import Robot
     flag = "--measure-home-once"
     inst, state = _installed(tmp_path)
     robot = Robot(inst, state)
+    assert "--demo" in robot.start_command(robot.unit, "config")
+    assert "--demo" not in robot.start_command(robot.bridge, "config")
     assert flag not in robot.start_command(robot.unit, "config")
-    assert flag not in robot.start_command(robot.bridge, "config", measure_home_once=True)
-    assert flag in robot.start_command(robot.unit, "config", measure_home_once=True)
-    assert flag not in robot.start_command(robot.unit, "config")
-    assert not parser().parse_args(["up", "robot"]).measure_home_once
+    assert parser().parse_args(["up", "robot"]).roles == ["robot"]
     with pytest.raises(SystemExit):
-        parser().parse_args(["up", "robot", flag, "--trial"])
-    args = parser().parse_args(["up", "ui", flag])
-    with pytest.raises(ValueError, match="Robot alone"):
-        operate(inst, dict(state, roles=["ui"]), args, site)
+        parser().parse_args(["up", "robot", flag])
 
 
 def test_trial_cannot_start_native_robot(tmp_path, site):

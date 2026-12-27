@@ -171,8 +171,17 @@ def test_decoded_video_does_not_imply_live_mirror():
                                                  demo_mirror="held"))[0]
 
 
-def test_headless_imgui_draws_operator_states():
+def test_headless_imgui_draws_operator_states(monkeypatch):
     imgui = pytest.importorskip("imgui")
+    labels = []
+    draw_text = imgui.text_colored
+
+    def record_label(text, *args, **kwargs):
+        if text.startswith("Roll limit"):
+            labels.append(text)
+        return draw_text(text, *args, **kwargs)
+
+    monkeypatch.setattr(imgui, "text_colored", record_label)
     context = imgui.create_context()
     try:
         io = imgui.get_io()
@@ -194,6 +203,7 @@ def test_headless_imgui_draws_operator_states():
                     control_mapping=decode_value(encode_value(SimMappingConfig())),
                     current_control_u=ControlU(240., 180., 10., 10.),
                     arm_trajectory=dict(phase=phase, plan_id="b"*32, waypoint=23, waypoints=2001,
+                                        arm_command=dict(fresh=phase != "failed", limits={"2": 4400}),
                                         demo_generation="a"*32))
                 if phase == "safety-stop":
                     session._service["current_host_state"].safety_fault = (
@@ -201,10 +211,14 @@ def test_headless_imgui_draws_operator_states():
                     session._service["demo_ticket"] = ""
                     del session._service["arm_trajectory"]["demo_generation"]
                 for tab in panel._workspace_tabs:
+                    before = len(labels)
                     panel._workspace_tab_request = tab
                     imgui.new_frame()
                     panel._draw_controls_window()
                     imgui.render()
                     assert imgui.get_draw_data().total_vtx_count
+                    if phase in ("safety-stop", "offline", "failed"):
+                        assert len(labels) == before
+        assert set(labels) == {"Roll limit  4400 mA"}
     finally:
         imgui.destroy_context(context)
