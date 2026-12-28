@@ -22,6 +22,10 @@
 
 namespace {
 
+struct MissingFeedback : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
+
 constexpr std::array<uint8_t, 5> kIds{1, 2, 3, 4, 5};
 constexpr uint16_t kTorqueEnable = 64;
 constexpr uint16_t kOperatingMode = 11;
@@ -29,7 +33,24 @@ constexpr uint16_t kProfileAcceleration = 108;
 constexpr uint16_t kProfileVelocity = 112;
 constexpr uint16_t kGoalPosition = 116;
 constexpr uint16_t kPresentCurrent = 126;
-constexpr uint16_t kPresentLoad = 126;
+constexpr uint16_t kHardwareStatus = 70;
+constexpr uint16_t kRealtimeTick = 120;
+constexpr uint16_t kVoltage = 144;
+constexpr uint16_t kTemperature = 146;
+
+bool transport_failure(int rc) {
+  return rc == COMM_RX_TIMEOUT || rc == COMM_RX_CORRUPT ||
+         rc == COMM_RX_FAIL || rc == COMM_TX_FAIL;
+}
+
+struct AxisFeedback {
+  uint8_t data[kTemperature + 1 - kTorqueEnable]{};
+  uint8_t byte(int address) const { return data[address - kTorqueEnable]; }
+  uint16_t word(int address) const { return byte(address) | (byte(address+1) << 8); }
+  uint32_t dword(int address) const {
+    return word(address) | (uint32_t(word(address+2)) << 16);
+  }
+};
 constexpr uint16_t kPresentPosition = 132;
 constexpr int kTickMax = 4095;
 constexpr double kCurrentUnitMa = 2.69;
@@ -274,7 +295,12 @@ class ArmController {
     int32_t measured_tick = snapshot_.valid ? snapshot_.ticks[4] : -1;
     if (measured_tick < 0) {
       std::array<int32_t, 5> ticks{};
-      read_positions(ticks);
+      try {
+        read_positions(ticks);
+      } catch (const MissingFeedback& missing) {
+        begin_hold(missing);
+        throw;
+      }
       measured_tick = ticks[4];
     }
     if (claw_contact_hold_) {
@@ -321,6 +347,7 @@ class ArmController {
       commanded_degrees_ = degrees;
       last_control_at_ = std::chrono::steady_clock::now();
       for (uint8_t id : ids_) write1(id, kTorqueEnable, 1);
+      for (uint8_t id : ids_) verify_torque(id, 1);
       torque_enabled_ = true;
     } catch (...) {
       try {
@@ -342,7 +369,7 @@ class ArmController {
     require_open();
     theoretical_q_.reset();
     last_corrected_q_.reset();
-    if (!torque_enabled_) return;
+    if (!torque_enabled_ || communication_hold_) return;
     const auto degrees = measured_degrees();
     write_arm_degrees(degrees);
     commanded_degrees_ = degrees;
@@ -351,7 +378,13 @@ class ArmController {
 
   std::array<double, 4> measured_degrees() {
     std::array<int32_t, 5> ticks{};
-    read_positions(ticks);
+    try {
+      read_positions(ticks);
+    } catch (const MissingFeedback& error) {
+      ++read_failures_;
+      begin_hold(error);
+      throw;
+    }
     std::array<double, 4> degrees{};
     for (int i = 0; i < 4; ++i) {
       const int tick = std::clamp(ticks[i], 0, kTickMax);
@@ -365,11 +398,20 @@ class ArmController {
     std::lock_guard<std::mutex> guard(mutex_);
     require_open();
     if (torque_enabled_) throw std::runtime_error("torque_must_be_off");
+    for (auto id : ids_) {
+      observed_[id - 1] = -1;
+      uint8_t torque = 1, error = 0;
+      const int rc = packet_->read1ByteTxRx(port_.get(), id, kTorqueEnable, &torque, &error);
+      check_result(rc, error, id);
+      if (torque <= 1) observed_[id - 1] = torque;
+      if (torque != 0) throw std::runtime_error("torque_must_be_off");
+    }
     fault_.clear();
     read_failures_ = 0;
     try {
       sample_locked();
       require_healthy();
+      communication_hold_ = false;
     } catch (const std::exception& error) {
       fault_ = error.what();
       throw;
@@ -469,6 +511,7 @@ class ArmController {
       }
     }
 
+    observed_.fill(0);
     torque_enabled_ = false;
     theoretical_q_.reset();
     last_corrected_q_.reset();
@@ -487,15 +530,17 @@ class ArmController {
     return motor_id;
   }
 
-  ElesimArmSnapshot snapshot(std::string& fault) {
+  ElesimArmSnapshot snapshot(std::string& fault, int32_t* holding, int32_t* axes) {
     std::lock_guard<std::mutex> guard(mutex_);
     auto result = snapshot_;
-    result.torque_enabled = torque_enabled_ ? 1 : 0;
+    if (axes) std::copy(observed_.begin(), observed_.end(), axes);
+    result.torque_enabled = std::find(observed_.begin(), observed_.end(), 1) != observed_.end();
     result.read_failures = read_failures_;
     copy_error(model_id_, result.model_id, sizeof(result.model_id));
     result.model_version = model_version_;
     result.imu_valid = current_imu_locked().valid ? 1 : 0;
     fault = fault_;
+    if (holding) *holding = communication_hold_;
     return result;
   }
 
@@ -561,7 +606,19 @@ class ArmController {
   void write4(uint8_t id, uint16_t address, uint32_t value) {
     uint8_t error = 0;
     const int result = packet_->write4ByteTxRx(port_.get(), id, address, value, &error);
-    check_result(result, error, id);
+    if (torque_enabled_ && address == kGoalPosition)
+      check_motion_io(result, error, id);
+    else
+      check_result(result, error, id);
+  }
+
+  void check_motion_io(int result, uint8_t error, uint8_t id) {
+    try {
+      check_feedback(result, error, id);
+    } catch (const MissingFeedback& missing) {
+      begin_hold(missing);
+      throw;
+    }
   }
 
   void verify_manual_profile() {
@@ -573,9 +630,9 @@ class ArmController {
       uint8_t mode = 0, error = 0;
       uint32_t velocity = 0;
       int result = packet_->read1ByteTxRx(port_.get(), kIds[i], drive_mode, &mode, &error);
-      check_result(result, error, kIds[i]);
+      check_motion_io(result, error, kIds[i]);
       result = packet_->read4ByteTxRx(port_.get(), kIds[i], kProfileVelocity, &velocity, &error);
-      check_result(result, error, kIds[i]);
+      check_motion_io(result, error, kIds[i]);
       if ((mode & 4) || !velocity || velocity != static_cast<uint32_t>(config_.profile_velocity[i]) ||
           velocity * (0.229 * 6.0) > config_.max_motor_velocity_deg_s[i]) {
         throw std::runtime_error("manual arm needs a bounded velocity profile on ID " +
@@ -583,6 +640,19 @@ class ArmController {
       }
     }
     manual_profile_verified_ = true;
+  }
+
+  void verify_torque(uint8_t id, uint8_t expected) {
+    observed_[id - 1] = -1;
+    uint8_t value = 0, error = 0;
+    const int rc = packet_->read1ByteTxRx(port_.get(), id, kTorqueEnable, &value, &error);
+    check_result_allow_hardware_alert(rc, error, id);
+    if (value <= 1) observed_[id - 1] = value;
+    std::cerr << "[robot-arm] id=" << int(id) << " torque_request=" << int(expected)
+              << " torque_readback=" << int(value) << std::endl;
+    if (value != expected)
+      throw std::runtime_error("torque readback mismatch ID " + std::to_string(id));
+    check_result(rc, error, id);
   }
 
   void torque_off_locked() {
@@ -599,6 +669,15 @@ class ArmController {
       }
     }
     torque_enabled_ = false;
+    // Attempt every disable before spending bus time on confirmation.
+    for (uint8_t id : ids_) {
+      try {
+        verify_torque(id, 0);
+      } catch (const std::exception& error) {
+        if (first_error.empty()) first_error = error.what();
+        std::cerr << "[robot-arm] torque_off id=" << int(id) << " " << error.what() << std::endl;
+      }
+    }
     if (!first_error.empty()) throw std::runtime_error(first_error);
   }
 
@@ -619,42 +698,87 @@ class ArmController {
         throw std::runtime_error("failed to prepare Dynamixel sync write");
       }
     }
-    check_result(writer_.txPacket(), 0, 254);
+    check_motion_io(writer_.txPacket(), 0, 254);
   }
 
   void read_positions(std::array<int32_t, 5>& ticks) {
-    check_result(reader_.txRxPacket(), 0, 254);
+    check_feedback(reader_.txRxPacket(), 0, 254);
     for (size_t index = 0; index < ids_.size(); ++index) {
       if (!reader_.isAvailable(kIds[index], kPresentPosition, 4)) {
-        throw std::runtime_error("missing Dynamixel position sample");
+        throw MissingFeedback("missing Dynamixel position sample");
       }
       ticks[index] = static_cast<int32_t>(
           reader_.getData(kIds[index], kPresentPosition, 4));
     }
   }
 
+  AxisFeedback read_axis(size_t index) {
+    const auto id = ids_[index];
+    AxisFeedback axis;
+    uint8_t error = 0;
+    const int rc = packet_->readTxRx(port_.get(), id, kTorqueEnable, sizeof(axis.data),
+                                    axis.data, &error);
+    const auto previous = observed_[index];
+    observed_[index] = -1;
+    const double now = monotonic_seconds();
+    if (rc != COMM_SUCCESS || (error & 0x7f)) {
+      if (previous != -1 || now >= next_log_[index]) {
+        std::cerr << "[robot-arm] id=" << int(id) << " torque=unknown rc=" << rc
+                  << " packet_error=" << int(error) << std::endl;
+        next_log_[index] = now + 1;
+      }
+      check_feedback(rc, error, id);
+    }
+    const auto torque = axis.byte(kTorqueEnable);
+    if (torque <= 1) observed_[index] = torque;
+    const auto status = axis.byte(kHardwareStatus);
+    if (previous != torque || now >= next_log_[index] || error || status) {
+      std::cerr << "[robot-arm] id=" << int(id) << " torque=" << int(torque)
+                << " realtime_ms=" << axis.word(kRealtimeTick)
+                << " voltage_dV=" << axis.word(kVoltage)
+                << " temperature_C=" << int(axis.byte(kTemperature))
+                << " hardware_error=" << int(status)
+                << " position_tick=" << axis.dword(kPresentPosition)
+                << " goal_tick=" << axis.dword(kGoalPosition)
+                << " effort_raw=" << int16_t(axis.word(kPresentCurrent)) << std::endl;
+      next_log_[index] = now + 1;
+    }
+    check_result(rc, error, id);
+    if (status || torque > 1)
+      throw std::runtime_error("invalid hardware status ID " + std::to_string(id));
+    return axis;
+  }
+
   void sample_locked() {
     std::array<int32_t, 5> ticks{};
     read_positions(ticks);
     std::array<int32_t, 5> currents{};
-    for (size_t index = 0; index < 4; ++index) {
-      uint16_t raw = 0;
-      uint8_t error = 0;
-      const int result = packet_->read2ByteTxRx(
-          port_.get(), kIds[index], kPresentCurrent, &raw, &error);
-      check_result(result, error, kIds[index]);
-      currents[index] = static_cast<int32_t>(
-          std::lround(static_cast<int16_t>(raw) * kCurrentUnitMa));
-    }
     int32_t claw_load_permille = -1;
-    if (ids_.size() == 5) {
-      uint16_t raw_load = 0;
-      uint8_t load_error = 0;
-      const int load_result = packet_->read2ByteTxRx(
-          port_.get(), kIds[4], kPresentLoad, &raw_load, &load_error);
-      check_result(load_result, load_error, kIds[4]);
-      const int32_t signed_load = static_cast<int16_t>(raw_load);
-      claw_load_permille = std::min(1000, std::abs(signed_load));
+    // Replace one effort read per cycle with a full diagnostic read.
+    const auto probe = diagnostic_index_;
+    diagnostic_index_ = (probe + 1) % ids_.size();
+    for (size_t index = 0; index < ids_.size(); ++index) {
+      const auto id = ids_[index];
+      uint16_t raw = 0;
+      if (index == probe) {
+        raw = read_axis(index).word(kPresentCurrent);
+      } else {
+        uint8_t error = 0;
+        const int rc = packet_->read2ByteTxRx(port_.get(), id, kPresentCurrent, &raw, &error);
+        check_feedback(rc, error, id);
+      }
+      const auto effort = static_cast<int16_t>(raw);
+      if (id == 5) {
+        claw_load_permille = std::min(1000, std::abs(effort));
+      } else {
+        currents[index] = static_cast<int32_t>(std::lround(effort * kCurrentUnitMa));
+        if (over_limit(id, currents[index])) return;
+      }
+    }
+    if (observed_[probe] != int(torque_enabled_)) {
+      if (!torque_enabled_) throw std::runtime_error("unexpected torque ON ID " +
+                                                    std::to_string(ids_[probe]));
+      throw MissingFeedback("unexpected torque OFF ID " + std::to_string(ids_[probe]));
     }
     snapshot_.sampled_monotonic_s = monotonic_seconds();
     std::copy(ticks.begin(), ticks.end(), snapshot_.ticks);
@@ -663,19 +787,81 @@ class ArmController {
     snapshot_.valid = 1;
     read_failures_ = 0;
     if (ids_.size() == 5) update_claw_contact_locked(ticks[4], claw_load_permille);
-    for (size_t index = 0; index < 4; ++index) {
-      // Gripper address 126 is an estimated load value, not a current sample.
-      // Only the four arm-axis current readings participate in this limit.
-      const int32_t limit = kIds[index] == 2 && roll_current_limit_ma_ > 0
-                                ? roll_current_limit_ma_ : config_.current_limit_ma;
-      if (std::abs(currents[index]) > limit) {
-        trip_fault_locked("motor current limit exceeded: ID " +
-                          std::to_string(kIds[index]) + " measured " +
-                          std::to_string(currents[index]) + " mA (limit " +
-                          std::to_string(limit) + " mA)");
-        break;
-      }
+  }
+
+  void check_feedback(int result, uint8_t error, uint8_t id) const {
+    if (transport_failure(result)) {
+      throw MissingFeedback("Dynamixel ID " + std::to_string(id) + ": " +
+                            packet_->getTxRxResult(result));
     }
+    check_result(result, error, id);
+  }
+
+  bool over_limit(uint8_t id, int32_t current) {
+    const auto limit = id == 2 && roll_current_limit_ma_ > 0
+                           ? roll_current_limit_ma_ : config_.current_limit_ma;
+    if (std::abs(current) <= limit) return false;
+    trip_fault_locked("motor current limit exceeded: ID " + std::to_string(id) +
+                      " measured " + std::to_string(current) + " mA (limit " +
+                      std::to_string(limit) + " mA)");
+    return true;
+  }
+
+  void begin_hold(const MissingFeedback& error) {
+    if (communication_hold_) return;
+    theoretical_q_.reset();
+    commanded_degrees_.reset();
+    last_corrected_q_.reset();
+    claw_goal_tick_.reset();
+    claw_stall_since_.reset();
+    claw_closing_ = claw_contact_hold_ = false;
+    snapshot_.valid = 0;
+    communication_hold_ = true;
+    observed_.fill(-1);
+    next_log_.fill(0);
+    held_.fill(false);
+    unconfirmed_.fill(std::nullopt);
+    probe_index_ = 0;
+    fault_ = std::string("communication hold: ") + error.what();
+    std::cerr << "[robot-arm] " << fault_ << std::endl;
+  }
+
+  // One ID per lock acquisition so an emergency stop need not wait for
+  // every disconnected servo. Never publish partial data as a coherent pose.
+  void probe_hold_axis() {
+    const auto index = probe_index_;
+    probe_index_ = (index + 1) % ids_.size();
+    const auto id = ids_[index];
+    const auto prefix = "[robot-arm] hold id=" + std::to_string(id);
+    AxisFeedback axis;
+    try {
+      axis = read_axis(index);
+    } catch (const MissingFeedback&) {
+      return;
+    }
+    const auto tick = axis.dword(kPresentPosition);
+    const auto raw = int16_t(axis.word(kPresentCurrent));
+    if (id != 5 && over_limit(id, int32_t(std::lround(raw * kCurrentUnitMa)))) return;
+    if (observed_[index] == 0) return;
+    if (!torque_enabled_ || tick > kTickMax)
+      throw std::runtime_error("unsafe hold feedback ID " + std::to_string(id));
+    uint8_t error = 0;
+    if (held_[index]) return;
+    if (unconfirmed_[index] && unconfirmed_[index] == axis.dword(kGoalPosition)) {
+      held_[index] = true;
+      std::cerr << prefix << " hold_ack=readback" << std::endl;
+      return;
+    }
+    // Latch once. Following successive samples would allow the arm to sag.
+    const int result = packet_->write4ByteTxRx(port_.get(), id, kGoalPosition, tick, &error);
+    if (transport_failure(result)) {
+      unconfirmed_[index] = tick;
+      std::cerr << prefix << " hold_ack=unknown" << std::endl;
+      return;
+    }
+    check_result(result, error, id);
+    held_[index] = true;
+    std::cerr << prefix << " hold_ack=ok goal=" << tick << std::endl;
   }
 
   void update_claw_contact_locked(int32_t position_tick, int32_t load_permille) {
@@ -711,7 +897,9 @@ class ArmController {
   }
 
   void trip_fault_locked(const std::string& reason) {
-    if (!fault_.empty()) return;
+    if (!fault_.empty() && !communication_hold_) return;
+    communication_hold_ = false;
+    snapshot_.valid = 0;
     fault_ = reason;
     std::cerr << "[robot-arm] safety fault latched: " << fault_ << std::endl;
     try {
@@ -730,7 +918,16 @@ class ArmController {
       std::this_thread::sleep_for(kControlPeriod);
       if (stop_monitor_) break;
       std::lock_guard<std::mutex> guard(mutex_);
-      if (!opened_ || !fault_.empty()) continue;
+      if (!opened_) continue;
+      if (communication_hold_) {
+        try {
+          probe_hold_axis();
+        } catch (const std::exception& error) {
+          trip_fault_locked(error.what());
+        }
+        continue;
+      }
+      if (!fault_.empty()) continue;
       const auto now = std::chrono::steady_clock::now();
       const double elapsed_s = std::chrono::duration<double>(now - last_control_at_).count();
       last_control_at_ = now;
@@ -740,13 +937,16 @@ class ArmController {
                 telemetry_period);
         try {
           sample_locked();
+        } catch (const MissingFeedback& error) {
+          snapshot_.valid = 0;
+          ++read_failures_;
+          // Never continue an energized trajectory across a missing sample.
+          if (torque_enabled_ || read_failures_ >= config_.read_failure_limit)
+            begin_hold(error);
+          continue;
         } catch (const std::exception& error) {
           ++read_failures_;
-          if (read_failures_ >= config_.read_failure_limit) {
-            trip_fault_locked("hardware telemetry unavailable after " +
-                              std::to_string(read_failures_) +
-                              " reads: " + error.what());
-          }
+          trip_fault_locked(error.what());
           continue;
         }
       }
@@ -761,6 +961,9 @@ class ArmController {
           write_arm_degrees(next);
           commanded_degrees_ = next;
         }
+      } catch (const MissingFeedback&) {
+        // write_arm_degrees latched the hold while still under this lock.
+        continue;
       } catch (const std::exception& error) {
         trip_fault_locked(std::string("local control failed: ") + error.what());
       }
@@ -780,7 +983,14 @@ class ArmController {
   std::thread monitor_;
   std::atomic<bool> stop_monitor_{false};
   bool opened_ = false;
-  bool torque_enabled_ = false;
+  bool torque_enabled_ = false;  // command authorization, never a measurement
+  std::array<int32_t, 5> observed_{-1,-1,-1,-1,-1};
+  std::array<double, 5> next_log_{};
+  size_t diagnostic_index_ = 0;
+  bool communication_hold_ = false;
+  size_t probe_index_ = 0;
+  std::array<bool, 5> held_{};
+  std::array<std::optional<uint32_t>, 5> unconfirmed_{};
   std::string fault_;
   int read_failures_ = 0;
   ElesimArmSnapshot snapshot_{};
@@ -889,10 +1099,18 @@ int elesim_arm_reboot_faulted_motor(void* handle, int32_t* motor_id,
 }
 int elesim_arm_snapshot(void* handle, ElesimArmSnapshot* snapshot,
                         char* fault, size_t fault_size) {
+  return elesim_arm_snapshot_with_hold(handle, snapshot, fault, fault_size, nullptr);
+}
+int elesim_arm_snapshot_with_hold(void* handle, ElesimArmSnapshot* snapshot,
+                                  char* fault, size_t fault_size, int32_t* holding) {
+  return elesim_arm_snapshot_axes(handle, snapshot, fault, fault_size, holding, nullptr);
+}
+int elesim_arm_snapshot_axes(void* handle, ElesimArmSnapshot* snapshot, char* fault,
+                             size_t fault_size, int32_t* holding, int32_t* torque_by_id) {
   try {
     if (!snapshot) throw std::invalid_argument("missing snapshot output");
     std::string fault_value;
-    *snapshot = arm(handle).snapshot(fault_value);
+    *snapshot = arm(handle).snapshot(fault_value, holding, torque_by_id);
     copy_error(fault_value, fault, fault_size);
     return 0;
   } catch (const std::exception& error) {

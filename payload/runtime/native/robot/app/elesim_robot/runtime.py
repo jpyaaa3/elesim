@@ -64,6 +64,7 @@ class RobotRuntime:
         self.active_lease = ""
         self.pilot_id = ""
         self.last_seq = -1
+        self._communication_hold = False
         self.safety_fault = ""
         self._imu_model_selection_id = ""
 
@@ -159,7 +160,8 @@ class RobotRuntime:
         try:
             self.hw.safe_hold_arm()
         except Exception as exc:
-            self._trip_safety_fault(f"arm safe hold failed: {exc!r}")
+            if not self._native_hold_active():
+                self._trip_safety_fault(f"arm safe hold failed: {exc!r}")
         if go2_failure is not None:
             raise go2_failure
 
@@ -182,12 +184,28 @@ class RobotRuntime:
                 self.hw.torque_off_all()
             except Exception as exc:
                 failures.append(("arm torque disable", exc))
-        self.torque_enabled = False
+        if self.hw is not None and getattr(self.hw, "native_safety", False) is True:
+            try:
+                self.torque_enabled = self.hw.snapshot().torque_enabled
+            except Exception as exc:
+                failures.append(("arm torque verification", exc))
+        else:
+            self.torque_enabled = False
         return failures
 
+    def _native_hold_active(self) -> bool:
+        # A native fault may race a command between two status ticks.
+        if getattr(self.hw, "native_safety", False) is True:
+            try:
+                self._monitor_hardware(self.clock(), force=True)
+            except Exception:
+                return False
+        return self._communication_hold
+
     def _trip_safety_fault(self, reason: str, *, stop_idle_go2: bool = False) -> None:
-        if self.safety_fault:
+        if self.safety_fault and not self._communication_hold:
             return
+        self._communication_hold = False
         self.safety_fault = str(reason)
         # Say why, on the way down.  This latch disables arm torque, and until
         # now it did so silently: the operator saw the arm go limp mid-motion
@@ -244,9 +262,19 @@ class RobotRuntime:
             sample = self.hw.snapshot()
             self.torque_enabled = sample.torque_enabled
             self._read_failures = sample.read_failures
-            if sample.valid:
-                self._arm_snapshot = self._arm_snapshot_from_native(sample)
-            if sample.fault and not self.safety_fault:
+            self._arm_snapshot = self._arm_snapshot_from_native(sample) if sample.valid else None
+            if sample.fault and getattr(sample, "communication_hold", False) is True:
+                if not self.safety_fault:
+                    self._communication_hold = True
+                    self.safety_fault = sample.fault
+                    print(f"[robot] {sample.fault}", flush=True)
+                    if self._go2_motion_active:
+                        try:
+                            self._stop_go2()
+                        except Exception as exc:
+                            self.safety_fault += f"; GO2 stop failed: {exc!r}"
+                            print(f"[robot] {self.safety_fault}", flush=True)
+            elif sample.fault:
                 self._trip_safety_fault(sample.fault)
             return
         period = float(self.safety.monitor_period_s)
@@ -381,6 +409,8 @@ class RobotRuntime:
                     "go2_vel", "go2_sport_pose", "go2_obstacles_avoid_enable",
                 ))
             )
+            if not go2_command and command in {"target", "torque_on"} and self._native_hold_active():
+                return False, self.safety_fault
             self._trip_safety_fault(f"hardware command failed: {exc!r}", stop_idle_go2=go2_command)
             return False, self.safety_fault
 
@@ -432,6 +462,7 @@ class RobotRuntime:
                 return False, "torque_must_be_off"
             if self.hw is not None and getattr(self.hw, "native_safety", False) is True:
                 self.hw.clear_fault()
+            self._communication_hold = False
             self.safety_fault = ""
             self._read_failures = 0
             self._monitor_hardware(self.clock(), force=True)
@@ -448,6 +479,7 @@ class RobotRuntime:
             if self.hw is None or getattr(self.hw, "native_safety", False) is not True:
                 return False, "native_arm_unavailable"
             motor_id = self.hw.reboot_faulted_motor()
+            self._communication_hold = False
             self.safety_fault = ""
             self._read_failures = 0
             self._read_error = ""
@@ -617,6 +649,13 @@ class RobotRuntime:
             native_state = self.hw.snapshot()
             result["imu_model"] = {"id": native_state.model_id, "version": native_state.model_version}
             result["imu_feedback_connected"] = native_state.imu_valid
+            axes = getattr(native_state, "torque_by_id", None)
+            if axes and self.safety_fault:
+                # Preserve the wire schema while disambiguating partial shutdown.
+                labels = {True: "ON", False: "OFF", None: "UNKNOWN"}
+                states = ", ".join(f"{key}={labels[value]}" for key, value in axes.items())
+                result["safety_fault"] = f"{self.safety_fault}; torque [{states}]"
+                result["torque_enabled"] = native_state.torque_enabled
         if self._read_error:
             result["read_error"] = self._read_error
         if self.imu_reader is not None:

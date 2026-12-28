@@ -85,6 +85,11 @@ int elesim_arm_reboot_faulted_motor(void* handle, int32_t* motor_id,
                                     char* error, size_t error_size);
 int elesim_arm_snapshot(void* handle, ElesimArmSnapshot* snapshot,
                         char* fault, size_t fault_size);
+int elesim_arm_snapshot_with_hold(void* handle, ElesimArmSnapshot* snapshot,
+                                  char* fault, size_t fault_size, int32_t* holding);
+// Five entries in ID order, -1 unknown, 0 off, 1 on.
+int elesim_arm_snapshot_axes(void* handle, ElesimArmSnapshot* snapshot, char* fault,
+                             size_t fault_size, int32_t* holding, int32_t* torque_by_id);
 int elesim_arm_close(void* handle, char* error, size_t error_size);
 void elesim_arm_destroy(void* handle);
 

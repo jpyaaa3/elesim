@@ -757,3 +757,28 @@ def test_state_reports_configured_current_limits():
     value, _ = runtime()
     value.hardware_config = replace(value.hardware_config, roll_current_limit_ma=4400)
     assert value.state()["motor_current_limits_ma"] == {"1":2500,"2":4400,"3":2500,"4":2500}
+
+
+def test_native_communication_hold_keeps_estop_and_hard_fault_priority():
+    value, _ = runtime()
+    arm = FakeNativeArm()
+    value.hw = arm
+    state = arm.snapshot()
+    state.torque_enabled = True
+    state.communication_hold = True
+    state.fault = "missing feedback"
+    state.torque_by_id = {1: None, 2: False, 3: True, 4: False}
+    arm.snapshot = lambda: state
+    value.grant_lease("pilot-a", "lease-a")
+    value._monitor_hardware(value.clock())
+    assert value.safety_fault == state.fault and value.torque_enabled
+    assert value.state()["safety_fault"] == "missing feedback; torque [1=UNKNOWN, 2=OFF, 3=ON, 4=OFF]"
+    assert arm.torque_off_count == 0
+    assert value.apply(command({"command": "torque_on"})) == (False, "safety_fault_latched")
+    value.emergency_stop()
+    assert arm.torque_off_count == 1
+    state.communication_hold = False
+    state.fault = "overcurrent"
+    value._monitor_hardware(value.clock())
+    assert value.safety_fault == "overcurrent"
+    assert arm.torque_off_count == 2

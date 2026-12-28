@@ -48,7 +48,11 @@ extern "C" unsigned fake_goal_at_reboot(int id) { return dynamixel::goal_at_rebo
 extern "C" int fake_reboot_count(int id) { return dynamixel::reboot_count[id]; }
 extern "C" int fake_arm_writes() { return dynamixel::arm_writes.load(); }
 extern "C" void fake_time_profile() { dynamixel::registers[3][10] = 4; }
+extern "C" void fake_miss(int id) { dynamixel::missing_id = id; }
+extern "C" void fake_fail_tx() { dynamixel::fail_tx = true; }
 extern "C" void fake_reset() {
+  dynamixel::fail_tx = false;
+  dynamixel::missing_id = 0;
   dynamixel::arm_writes = 0;
   dynamixel::enabled_before_hold = 0;
   for (int id=1; id<=5; ++id) {
@@ -56,6 +60,9 @@ extern "C" void fake_reset() {
     dynamixel::reboot_count[id] = 0;
     dynamixel::goal_at_reboot[id] = 0;
     for (int address=0; address<256; ++address) dynamixel::registers[id][address] = 0;
+    dynamixel::registers[id][120] = 32001;
+    dynamixel::registers[id][144] = 121;
+    dynamixel::registers[id][146] = 38;
     dynamixel::registers[id][132] = id == 5 ? 3000 : 2048;
   }
 }
@@ -421,5 +428,110 @@ def test_four_motor_bus_never_enables_or_commands_claw(controller_library):
             arm.command_claw_deg(230)
         arm.torque_off_all()
         assert all(lib.fake_read(i, 64) == 0 for i in range(1, 6))
+    finally:
+        arm.close()
+
+
+def wait_until(predicate):
+    deadline = time.monotonic() + 2
+    while not predicate():
+        assert time.monotonic() < deadline
+        time.sleep(.005)
+
+
+@pytest.mark.parametrize("event", ["overcurrent", "alert", "off"])
+def test_missing_axis_freezes_fresh_goals_without_auto_resume(controller_library, event):
+    arm, lib = make_arm(controller_library, hardware=HardwareConfig(claw_enabled=True))
+    try:
+        arm.torque_on_all()
+        lib.fake_set_position(1, 2123)
+        lib.fake_set_position(2, 2234)
+        lib.fake_set_position(5, 3100)
+        lib.fake_miss(2)
+        wait_until(lambda: lib.fake_read(5, 116) == 3100)
+        state = arm.snapshot()
+        assert state.communication_hold and state.torque_enabled and not state.valid
+        assert lib.fake_read(1, 116) == 2123 and lib.fake_read(2, 116) == 2048
+        assert all(lib.fake_read(i, 64) for i in range(1, 6))
+        lib.fake_set_position(1, 2150)
+        arm.safe_hold_arm()
+        with pytest.raises(RuntimeError, match="safety fault"):
+            arm.torque_on_all()
+        if event == "off":
+            lib.fake_miss(0)
+            wait_until(lambda: lib.fake_read(2, 116) == 2234)
+            assert lib.fake_read(1, 116) == 2123
+            assert arm.snapshot().communication_hold
+            arm.torque_off_all()
+            arm.clear_fault()
+            assert not arm.snapshot().communication_hold
+        else:
+            if event == "alert":
+                lib.fake_set_hardware_error(4, 1)
+            else:
+                lib.fake_set_load_raw(4, 1200)
+            wait_until(lambda: not arm.snapshot().torque_enabled)
+            assert not arm.snapshot().communication_hold
+            assert "ID 4" in arm.snapshot().fault
+        assert all(lib.fake_read(i, 64) == 0 for i in range(1, 6))
+    finally:
+        arm.close()
+
+
+def test_hold_never_enables_torque_or_writes_goals_while_off(controller_library):
+    arm, lib = make_arm(controller_library)
+    try:
+        lib.fake_miss(3)
+        wait_until(lambda: arm.snapshot().communication_hold)
+        lib.fake_miss(0)
+        time.sleep(.12)
+        assert arm.snapshot().communication_hold
+        assert not arm.snapshot().torque_enabled
+        assert all(lib.fake_read(i, address) == 0 for i in arm.ids for address in (64, 116))
+        arm.clear_fault()
+        assert not arm.snapshot().fault
+    finally:
+        arm.close()
+
+
+def test_partial_torque_loss_does_not_rearm_or_resume(controller_library, capfd):
+    arm, lib = make_arm(controller_library, hardware=HardwareConfig(claw_enabled=True))
+    try:
+        arm.torque_on_all()
+        for motor in range(1, 5):
+            lib.fake_set_torque(motor, 0)
+        lib.fake_set_position(5, 3150)
+        wait_until(lambda: lib.fake_read(5, 116) == 3150)
+        state = arm.snapshot()
+        assert state.communication_hold and state.torque_enabled
+        assert state.torque_by_id == {1: False, 2: False, 3: False, 4: False, 5: True}
+        assert "realtime_ms=32001 voltage_dV=121 temperature_C=38 hardware_error=0" in capfd.readouterr().err
+        lib.fake_miss(2)
+        wait_until(lambda: arm.snapshot().torque_by_id[2] is None)
+        with pytest.raises(RuntimeError):
+            arm.torque_off_all()
+        assert arm.snapshot().torque_by_id[2] is None
+        with pytest.raises(RuntimeError):
+            arm.clear_fault()
+        lib.fake_miss(0)
+        wait_until(lambda: arm.snapshot().torque_by_id[2] is False)
+        assert arm.snapshot().communication_hold
+        arm.clear_fault()
+        assert not arm.snapshot().torque_enabled
+    finally:
+        arm.close()
+
+
+def test_goal_tx_failure_holds_without_torque_cycle(controller_library):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        lib.fake_set_position(1, 1900)
+        lib.fake_fail_tx()
+        with pytest.raises(RuntimeError):
+            arm.manual_q((-.06, -1., 0., 0.))
+        wait_until(lambda: lib.fake_read(1, 116) == 1900)
+        assert arm.snapshot().communication_hold
+        assert all(lib.fake_read(i, 64) for i in arm.ids)
     finally:
         arm.close()
