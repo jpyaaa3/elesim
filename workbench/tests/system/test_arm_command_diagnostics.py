@@ -13,7 +13,7 @@ from workbench.tests.protocol.test_peer_client import _Bus
 
 
 @pytest.mark.parametrize("outcome", ["accepted", "rejected", "DDS rejected", "observe only"])
-def test_manual_command_diagnostic_roundtrip(outcome, capsys):
+def test_manual_command_diagnostic_roundtrip(outcome, capsys, monkeypatch):
     bus = _Bus()
     def client(name, role):
         return PeerClient(EndpointDescriptor(name, role, ("motion.arm",) if role == "robot" else ()),
@@ -67,11 +67,32 @@ def test_manual_command_diagnostic_roundtrip(outcome, capsys):
 
         receipt = snapshot()
         assert receipt["lease_reply"] and not receipt["fresh"] and "owner" not in receipt
-        robot.send("telemetry", target_id="pilot-a", lease_id=grant.lease_id, payload=drive.state())
-        pump()
-        assert control.arm_command_status()["fresh"], control.arm_command_status()
-        fresh = snapshot()
-        assert fresh["fresh"] and fresh["owner"] == "pilot-a", (fresh, session.status)
+        from types import SimpleNamespace
+        from elesim_ui.panels import live_visual_status as view
+
+        tables = {}
+        monkeypatch.setattr(view, "_draw_columns_table", lambda panel, key, headers, cells, **kwargs:
+                            tables.update({key: cells}))
+        monkeypatch.setattr(view, "_draw_go2_torque_table", lambda *args: None)
+        monkeypatch.setattr(view, "_line", lambda *args, **kwargs: None)
+        panel = SimpleNamespace(_host_state=None, service=SimpleNamespace(session=session),
+                                state=SimpleNamespace(perception_running=False))
+        for currents, load, expected in [
+            ([-97, 0, 123, -42], 375, ("-97mA", "0mA", "123mA", "-42mA", "37.5%")),
+            ([0, 218, -77, 400], 0, ("0mA", "218mA", "-77mA", "400mA", "0%")),
+            ([31, 2, 0, -1], None, ("31mA", "2mA", "0mA", "-1mA", "-")),
+        ]:
+            measurement.sampled_at += .01
+            measurement.currents_ma = dict(enumerate(currents, 1))
+            measurement.claw_load_permille = load
+            drive._monitor_hardware(drive.clock(), force=True)
+            robot.send("telemetry", target_id="pilot-a", lease_id=grant.lease_id, payload=drive.state())
+            pump()
+            fresh = snapshot()
+            assert fresh["fresh"] and fresh["owner"] == "pilot-a", (fresh, session.status)
+            assert fresh["currents"] == {str(i): v for i, v in enumerate(currents, 1)}
+            view._draw_hardware_brief(panel)
+            assert tables["hardware_current_table"] == expected
         assert "sent" not in fresh and not writes and not list(robot.receive())
         assert grant.lease_id not in repr(fresh)
         return

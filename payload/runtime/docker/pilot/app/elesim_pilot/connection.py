@@ -35,6 +35,8 @@ from elesim_protocol import (
 )
 from elesim_protocol.tracing import current_trace_context, message_span, sampled_span
 
+from .remote_state import measured_claw_load
+
 
 @dataclass(frozen=True)
 class _Submission:
@@ -290,7 +292,8 @@ class PilotConnection:
                           owner=self.pilot_id if data.get("lease_active") is True else None,
                           torque=data.get("torque_enabled"),
                           limits=data.get("motor_current_limits_ma", {}),
-                          currents=data.get("motor_currents_ma", {}))
+                          currents=data.get("motor_currents_ma", {}),
+                          claw_load_permille=measured_claw_load(data.get("claw_load_permille")))
         if self._last_arm_send and self._last_arm_send[0] == route:
             status["sent"] = dict(self._last_arm_send[1])
         return status

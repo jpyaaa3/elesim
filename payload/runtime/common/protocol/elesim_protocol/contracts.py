@@ -101,6 +101,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
                "plan_reconstructed_hug(target_id) prepares a Sim-only path from the completed local scan; "
                "save_arm_trajectory(name, completion_id) and load_arm_trajectory(id) use Pilot-local files. "
                "Loading only prepares replay or a separate return. Optional arm_residual, manual_clearance, arm_command and planner_startup are diagnostic. Optional arm_command.lease_reply is a boolean grant receipt only. "
+               "Optional arm_command.claw_load_permille is estimated gripper load (0..1000 or null). "
                "Optional arm_trajectory.failure_origin links a failed action to request_id and failed_utc. "
                "execution uses execute_arm_trajectory(plan_id); no mesh bytes or model paths in the intent; "
                "additive plan/start/cancel_mobile_manipulation orchestrates Sim-only observation and placement; "

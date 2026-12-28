@@ -285,6 +285,10 @@ class OperatorViewSnapshot:
             command = trajectory.get("arm_command")
             if isinstance(command, Mapping) and "lease_reply" in command and type(command["lease_reply"]) is not bool:
                 raise ProtocolError("operator view arm_command.lease_reply must be a boolean")
+            if isinstance(command, Mapping):
+                load = command.get("claw_load_permille")
+                if load is not None and (type(load) is not int or not 0 <= load <= 1000):
+                    raise ProtocolError("operator view arm_command.claw_load_permille must be 0..1000 or null")
         return cls(
             state={str(key): value for key, value in state.items()},
             service={str(key): value for key, value in service.items()},

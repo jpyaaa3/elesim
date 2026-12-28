@@ -30,6 +30,10 @@ def _number(raw: object, default: float = 0.0) -> float:
     return value if math.isfinite(value) else float(default)
 
 
+def measured_claw_load(raw: object) -> int | None:
+    return raw if type(raw) is int and 0 <= raw <= 1000 else None
+
+
 def _integer(raw: object, default: int = 0) -> int:
     try:
         return int(raw)
@@ -158,7 +162,7 @@ class RemoteState:
             # the next physical snapshot says GO2 telemetry is unavailable.
             if "device" in body:
                 for key in (
-                    "claw_closed", "claw_load_permille", "claw_current",
+                    "claw_closed", "claw_load_permille", "claw_current", "motor_currents_ma",
                     "go2", "go2_fallback", "go2_pose_source", "go2_pose_reason",
                     "go2_base_pos",
                     "go2_base_sim_time_s",
@@ -255,7 +259,7 @@ class RemoteState:
                 torque_enabled=bool(data.get("torque_enabled", False)),
                 claw_current=_integer(data.get("claw_current")),
                 claw_closed=data.get("claw_closed") if type(data.get("claw_closed")) is bool else None,
-                claw_load_permille=_integer(data.get("claw_load_permille")),
+                claw_load_permille=measured_claw_load(data.get("claw_load_permille")),
                 motor_currents_ma=_number_dict(data.get("motor_currents_ma"), int),
                 motor_positions_raw=_number_dict(data.get("motor_positions_raw"), int),
                 motor_positions_deg=_number_dict(data.get("motor_positions_deg"), float),

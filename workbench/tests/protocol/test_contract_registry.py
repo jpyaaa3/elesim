@@ -102,3 +102,19 @@ def test_grant_receipt_is_optional_boolean_not_a_lease_token():
     for invalid in ('lease-id', 1, None, {}, []):
         with pytest.raises(ProtocolError, match='lease_reply'):
             OperatorViewSnapshot.from_payload(view({'lease_reply': invalid}))
+
+
+def test_optional_gripper_estimate_uses_permille_and_preserves_zero():
+    from elesim_protocol import OperatorViewSnapshot
+
+    assert "arm_command.claw_load_permille" in DDS_CONTRACTS["operator_intent"].notes
+
+    def view(value):
+        return OperatorViewSnapshot(state={}, service={
+            "arm_trajectory": {"arm_command": {"claw_load_permille": value}}}).to_payload()
+
+    for load in (None, 0, 375, 1000):
+        assert OperatorViewSnapshot.from_payload(view(load)).to_payload() == view(load)
+    for load in (-1, 1001, 0.1, False, "0"):
+        with pytest.raises(ProtocolError, match="claw_load_permille"):
+            OperatorViewSnapshot.from_payload(view(load))

@@ -19,7 +19,11 @@ typed IDL, QoS, 제어권과 명령 검증은 유지한다. Robot의 `motor_curr
 있으면 문자열 키 1~4를 모두 포함하고 값은 1 이상 2³¹−1 이하 정수 mA다.
 없으면 제한값은 미확인이다. `arm_trajectory`의 `planner_startup`은 작업자 단계,
 누적 초, 캐시 상태와 오류를 담는다. `arm_command`에는 현재 경로의 마지막 송신과
-ACK 상태, 신선한 실측 및 제한값이 들어간다. Protocol 6, view schema 1의 선택적
+ACK 상태, 신선한 실측 및 제한값이 들어간다. Protocol 6, view schema 1에서
+`arm_command.currents`의 ID 1~4는 부호가 있는 mA다. 선택 필드
+`arm_command.claw_load_permille`은 같은 실측 프레임의 그리퍼 추정 부하(0~1000 정수)이며,
+측정값이 없으면 null이다. Status는 이 값을 10으로 나눠 %로 표시하고 ID 5의 전류는 사용하지 않는다.
+선택 필드
 `arm_command.lease_reply`는 boolean이다. 현재 Robot의 endpoint·boot·lease와 일치하는
 `target_selected` 수신 여부를 나타낸다. 미지원 버전의 누락은 미확인이다. 부여 응답은
 현재 제어권이나 실측의 최신성을 보장하지 않는다. IDL과 QoS는 유지한다. `manual_clearance`는 마지막 검사만
