@@ -1059,7 +1059,7 @@ def test_live_arm_profiles_preserve_goals_and_torque(controller_library):
         for _ in range(2):
             arm.set_arm_profile("compliant")
             assert tuning() == [(110, 0, 8, 1486), (950, 0, 55, 1486),
-                                (240, 0, 260, 1486), (180, 0, 150, 1486)] + normal[4:]
+                                (400, 0, 360, 1486), (100, 0, 90, 1486)] + normal[4:]
             assert unchanged() == fixed
             arm.set_arm_profile("normal")
             assert tuning() == normal
@@ -1117,7 +1117,7 @@ def test_arm_profile_restores_installed_override_and_resets_on_activation(contro
         expected = (1010, 2, 7, 410000 // 269)
         assert bend1() == expected
         arm.set_arm_profile("compliant")
-        assert bend1() == (240, 0, 260, 1486)
+        assert bend1() == (400, 0, 360, 1486)
         arm.set_arm_profile("normal")
         assert bend1() == expected
         arm.set_arm_profile("compliant")

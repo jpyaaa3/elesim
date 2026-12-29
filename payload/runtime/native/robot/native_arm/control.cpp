@@ -298,7 +298,7 @@ class ArmController {
     require_healthy();
     if (!torque_enabled_) throw std::runtime_error("arm torque is off");
     // P, D in register units. Velocity PI and the XL430 are left alone.
-    constexpr int pd[4][2] = {{110, 8}, {950, 55}, {240, 260}, {180, 150}};
+    constexpr int pd[4][2] = {{110, 8}, {950, 55}, {400, 360}, {100, 90}};
     std::array<std::array<uint8_t, 6>, 4> gains{};
     auto currents = startup_raw_;
     for (size_t i = 0; i < gains.size(); ++i) {
