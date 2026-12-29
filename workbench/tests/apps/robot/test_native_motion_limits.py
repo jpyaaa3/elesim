@@ -1010,3 +1010,90 @@ def test_goal_tx_failure_holds_without_torque_cycle(controller_library):
         assert all(lib.fake_read(i, 64) for i in arm.ids)
     finally:
         arm.close()
+
+
+def test_live_arm_profiles_preserve_goals_and_torque(controller_library):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        arm.manual_q((-.07, .2, -.1, .15))
+
+        def unchanged():
+            return [lib.fake_read(i, address) for i in arm.ids
+                    for address in (11, 64, 76, 78, 108, 112, 116)]
+
+        def tuning():
+            return [tuple(lib.fake_read(i, address) for address in (84, 82, 80, 102))
+                    for i in arm.ids]
+
+        fixed, normal = unchanged(), tuning()
+        for _ in range(2):
+            arm.set_arm_profile("compliant")
+            assert tuning() == [(110, 0, 8, 1486), (950, 0, 55, 1486),
+                                (240, 0, 260, 1486), (180, 0, 150, 1486)] + normal[4:]
+            assert unchanged() == fixed
+            arm.set_arm_profile("normal")
+            assert tuning() == normal
+            assert unchanged() == fixed
+        assert lib.fake_enables() == len(arm.ids) and lib.fake_arm_writes() == 1
+    finally:
+        arm.close()
+
+
+def test_profile_preflights_all_caps(controller_library):
+    arm, lib = make_arm(controller_library, hardware=replace(HardwareConfig(), roll_current_limit_ma=3500))
+    try:
+        arm.torque_on_all()
+        with pytest.raises(ValueError, match="limit ID 2"):
+            arm.set_arm_profile("compliant")
+        assert lib.fake_read(1, 84) == 1200 and lib.fake_read(1, 102) == 1635
+        assert arm.snapshot().torque_enabled and not arm.snapshot().fault
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("failure", [1, 3])
+def test_profile_failure_does_not_report_success(controller_library, failure):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        wait_until(lambda: arm.snapshot().torque_enabled)
+        lib.fake_gain_failure(failure)
+        with pytest.raises(RuntimeError):
+            arm.set_arm_profile("compliant")
+        lib.fake_gain_failure(0)
+        if failure == 1:
+            wait_until(lambda: arm.snapshot().torque_enabled)
+        assert all(lib.fake_read(i, 64) == int(failure == 1) for i in arm.ids)
+        state = arm.snapshot()
+        assert state.fault
+        assert state.communication_hold == (failure == 1)
+        assert state.torque_enabled == (failure == 1)
+        assert lib.fake_enables() == len(arm.ids)
+    finally:
+        arm.close()
+
+
+def test_arm_profile_restores_installed_override_and_resets_on_activation(controller_library):
+    hw = HardwareConfig()
+    gain = replace(hw.motor_gains[2], position_p=1010, position_i=2, position_d=7,
+                   goal_current_ma=4100)
+    hw = replace(hw, motor_gains=(*hw.motor_gains[:2], gain, hw.motor_gains[3]))
+    arm, lib = make_arm(controller_library, hardware=hw)
+    try:
+        def bend1():
+            return tuple(lib.fake_read(3, address) for address in (84, 82, 80, 102))
+
+        arm.torque_on_all()
+        expected = (1010, 2, 7, 410000 // 269)
+        assert bend1() == expected
+        arm.set_arm_profile("compliant")
+        assert bend1() == (240, 0, 260, 1486)
+        arm.set_arm_profile("normal")
+        assert bend1() == expected
+        arm.set_arm_profile("compliant")
+        arm.torque_off_all()
+        arm.torque_on_all()
+        assert bend1() == expected
+    finally:
+        arm.close()

@@ -392,6 +392,14 @@ freshness. `fresh` remains false for this format. Quaternion/RPY may be null
 before the first valid rotation report. Blocks with newAny=0 do not refresh
 sensor age, and the global transmit sequence does not refresh the other sensor.
 
+UI 서비스 `set_arm_profile(profile)`은 Pilot이 Robot으로 보내는 독립 명령
+`{"command":"set_arm_profile","profile":"compliant"}`에 대응한다. `profile`은
+`normal` 또는 `compliant`만 허용한다. 기존 reliable-control, motion lease,
+endpoint·boot·sequence 검사를 사용하며 Sim은 거부한다. 네 축 검증 뒤 기존 ack로
+응답한다. Robot의 선택적 telemetry 필드 `arm_profile`은 마지막으로 확인한 프로필,
+개별 조정 후 `custom`, 확인 불가 시 `unknown`을 나타낸다. 토크 OFF나 고장 시
+생략한다. 기존 봉투에 명령과 선택 필드만 추가하므로 protocol major 6을 유지한다.
+
 `set_motor_tuning`은 토크가 켜진 Robot의 한 축에 위치 PID 또는 Goal Current를
 적용하는 독립 `motion_command`다. 기존 봉투와 토픽을 사용하므로 protocol major
 6을 유지한다. 현재 Robot의 motion lease를 가진 Pilot만 요청할 수 있고, Sim은

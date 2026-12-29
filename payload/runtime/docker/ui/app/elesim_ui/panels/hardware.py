@@ -79,6 +79,21 @@ def _draw_motor_position_rows(panel, state) -> None:
         imgui.text(f"{name:<6} {raw_text:>6} / {deg_text:>7}")
 
 
+def _draw_arm_profile(panel, state) -> None:
+    profile = getattr(state, "arm_profile", "")
+    if not profile or not state.torque_enabled or getattr(state, "safety_fault", ""):
+        return
+    imgui.separator()
+    imgui.text(f"Arm profile: {profile.capitalize()}")
+    imgui.text_wrapped("Support the arm and unload contact before switching. "
+                       "Normal can pull sharply toward the current goal.")
+    for value in ("normal", "compliant"):
+        if value != profile and imgui.button(f"Set {value.capitalize()}##arm_{value}"):
+            panel.service.set_arm_profile(value)
+    if not getattr(state, "reply_ok", True):
+        imgui.text_wrapped(str(state.reply_reason))
+
+
 def _draw_motor_fault_recovery(panel, state) -> None:
     fault = str(getattr(state, "safety_fault", "") or "")
     if not fault:
@@ -187,5 +202,6 @@ def draw_hardware_panel(panel) -> None:
             panel.state.set_torque_lock_bypass(False)
             panel.service.torque_off()
 
+        _draw_arm_profile(panel, state)
         _draw_motor_position_rows(panel, state)
         _draw_motor_fault_recovery(panel, state)

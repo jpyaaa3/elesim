@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EleSim · 3D 탐색 모드</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10191f;color:#eff6f5;font:16px/1.6 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:24px}header,section,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0 auto 0 0;font-size:26px}small,p{color:#abc1c8}small{letter-spacing:1px}p{margin:10px 0}
+canvas{display:block;width:100%;background:#15232c;border-radius:12px;margin:18px 0}
+button,select{background:#20343f;color:inherit;font:inherit;border:1px solid #47606e;border-radius:8px;padding:9px 15px}
+button{touch-action:none;user-select:none;cursor:pointer}button:hover,button.on{border-color:#67dec6;color:#67dec6}
+button:disabled{opacity:.4}strong{color:#68e0c2}strong.stop{color:#ffaf76}nav{margin-top:16px}
+output{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:12px;margin-bottom:20px}
+output div{background:#192932;padding:12px;border-radius:8px}b{display:block;font:21px/1.8 monospace}
+label{color:#a9c1c6}#reset{margin-left:auto}footer{border-top:1px solid #425561;padding-top:12px;margin-top:24px;font-size:14px;color:#adc2c9}
+canvas{cursor:grab;touch-action:none;background:radial-gradient(ellipse at 52% 52%,#1f3746,#10202b);margin:10px 0}
+canvas:active{cursor:grabbing}#views{margin-top:12px;gap:6px}#views button{padding:5px 13px;font-size:14px}
+#demo{margin-left:auto;background:#64dfc0;color:#0f242b;font-weight:bold}
+output{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:12px 0}
+output div{font-size:14px;padding:8px}b{font-size:17px}button,select{padding:6px 12px}nav{margin-top:8px}
+@media(max-width:720px){main{padding:10px}button,select{padding:5px 9px}#views button{padding:4px 8px}}
+</style>
+<main>
+<header><h1>EleSim　3D 탐색 모드</h1><small>VIRTUAL BENCH　/　실물 연결 없음</small></header>
+<p>드래그로 회전 · 휠로 확대 · 주황색은 접촉 지점, 노란 점선은 목표 자세입니다.</p>
+<section>
+<label>가상 모터 <select id="motor"><option value="probe">개미핥기 PD</option><option value="lowerP">P만 낮춤</option><option value="normal">일반 PD</option><option value="legacy">기존 등가 모델</option></select></label>
+<label>관 <select id="scene"><option value="blocked">정면 폐색</option><option value="straight">직선</option><option value="offset">입구 편심</option><option value="curve" selected>굽은 관</option></select></label>
+<label>Roll <select id="roll"><option>90</option><option>45</option><option>0</option></select> °</label>
+<label>옆벽 <select id="wall"><option value="16000">단단함</option><option value="1600">부드러움</option></select></label>
+<label>마찰 <select id="drag"><option>1</option><option>0.5</option><option>3</option><option>9</option></select> 배</label>
+<button id="reset">초기화</button><button id="exit">순응 해제</button>
+</section>
+<section id="views"><button id="iso">입체</button><button id="top">위</button><button id="side">옆</button><button id="close">입구 확대</button>
+<button id="pulse">5 N 눌렀다 놓기</button><button id="demo">▶ 진입 시연</button></section>
+<canvas width="1800" height="820" aria-label="드래그로 회전하는 로봇 팔과 관의 3차원 모형"></canvas>
+<small id="registers"></small><output id="data"></output>
+<strong id="status" role="status"></strong>
+<nav><span>Go2</span><button data-key="w">W 전진</button><button data-key="s">S 후진</button>
+<span>Linear</span><button data-key="i">I 내밀기</button><button data-key="k">K 당기기</button><button id="stop">Space 정지</button></nav>
+<footer>Roll 90°에서 수평으로, 0°에서 수직으로 굽습니다. Go2와 집게는 위치를 이해하기 위한 모형입니다. 보행과 집게의 개별 접촉은 계산하지 않습니다. 5 N 시험은 Roll 90°에서 말단에 옆으로 힘을 가합니다. 가상 레지스터와 전류의 관계는 가설이며 실물 설정으로 검증되지 않았습니다.</footer>
+</main>
+<script src="model.js"></script>
+<script src="xm540.js"></script>
+<script src="view3d.js"></script>
+<script src="panel.js"></script>
+</html>

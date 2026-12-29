@@ -126,3 +126,17 @@ def test_software_fault_clear_is_not_offered_while_torque_is_enabled(monkeypatch
     )
 
     assert "Turn Torque OFF before clearing the safety fault." in messages
+
+
+def test_arm_profile_button_only_requests_other_profile(monkeypatch):
+    calls = []
+    monkeypatch.setattr(hardware, "imgui", _fake_imgui(click=True))
+    panel = NS(service=NS(set_arm_profile=calls.append))
+    state = NS(arm_profile="normal", torque_enabled=True)
+    hardware._draw_arm_profile(panel, state)
+    assert state.arm_profile == "normal"
+    state.arm_profile = "compliant"
+    hardware._draw_arm_profile(panel, state)
+    state.torque_enabled = False
+    hardware._draw_arm_profile(panel, state)
+    assert calls == ["compliant", "normal"]

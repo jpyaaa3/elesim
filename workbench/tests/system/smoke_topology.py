@@ -60,6 +60,7 @@ EXPECTED = {
     "robot:go2-sit",
     "robot:imu_model",
     "robot:motor-tuning",
+    "robot:arm-profile",
     "sim:command",
     "sim:ik-target", "sim:arm-ghost",
     "sim:robot-mirror",
@@ -139,6 +140,9 @@ def _robot_process(barrier: Any, stop: Any, results: Any) -> None:
                             _report(results, "robot:recovered-motion")
                         if command.command == "set_imu_model":
                             _report(results, "robot:imu_model")
+                        if command.command == "set_arm_profile":
+                            assert command.raw["profile"] == "compliant"
+                            _report(results, "robot:arm-profile")
                         if command.command == "set_motor_tuning":
                             assert command.raw == {
                                 "command": "set_motor_tuning", "motor_id": 3,
@@ -308,7 +312,9 @@ def _controller_process(barrier: Any, stop: Any, results: Any) -> None:
                     if renewal_lost and robot_peer is not None:
                         assert CAPABILITY_GO2_SIT in robot_peer.descriptor.capabilities
                         payload = {"command": "target", "go2_sport_pose": "sit_down"}
-                        if motion_attempts % 2:
+                        if motion_attempts % 3 == 2:
+                            payload = {"command": "set_arm_profile", "profile": "compliant"}
+                        elif motion_attempts % 3 == 1:
                             # Transport only. The smoke Robot has no motor bus.
                             payload = {"command": "set_motor_tuning", "motor_id": 3,
                                        "position": {"p": 1200, "i": 0, "d": 4}, "goal_current_ma": 300}

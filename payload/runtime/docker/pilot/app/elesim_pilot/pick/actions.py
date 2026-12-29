@@ -2293,6 +2293,10 @@ class ControlService(_MotionFeedbackActions):
         if self.client is not None:
             self.client.torque_on(resume=bool(resume))
 
+    def set_arm_profile(self, profile: str) -> None:
+        if self.client is not None:
+            self.client.set_arm_profile(profile)
+
     def torque_off(self) -> None:
         if self.client is not None:
             self.client.torque_off()

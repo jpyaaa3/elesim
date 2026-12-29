@@ -143,6 +143,11 @@ class ControlClient:
     def torque_on(self, *, resume: bool = False) -> None:
         self._send({"t": "torque_on", "resume": bool(resume)}, force=True)
 
+    def set_arm_profile(self, profile: str) -> None:
+        if profile not in ("normal", "compliant"):
+            raise ValueError("invalid arm profile")
+        self._send({"t": "set_arm_profile", "profile": profile}, force=True)
+
     def torque_off(self) -> None:
         self._send({"t": "torque_off"}, force=True)
 

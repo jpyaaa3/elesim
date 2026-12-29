@@ -186,7 +186,7 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
     abi.argtypes = []
     abi.restype = ctypes.c_int
     if abi() != 6 or not all(hasattr(library, name) for name in (
-        "elesim_arm_set_startup_current", "elesim_arm_set_motor_tuning",
+        "elesim_arm_set_startup_current", "elesim_arm_set_motor_tuning", "elesim_arm_set_profile",
     )):
         raise RuntimeError("Robot C++ arm ABI mismatch; rebuild the native controller")
     pointer = ctypes.c_void_p
@@ -255,6 +255,8 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         pointer, ctypes.c_int32, ctypes.c_int32, error, size,
     ]
     library.elesim_arm_set_startup_current.restype = ctypes.c_int
+    library.elesim_arm_set_profile.argtypes = [pointer, ctypes.c_int32, error, size]
+    library.elesim_arm_set_profile.restype = ctypes.c_int
     library.elesim_arm_set_motor_tuning.argtypes = [
         pointer, ctypes.c_int32, ctypes.POINTER(ctypes.c_int32), ctypes.c_int32, error, size,
     ]
@@ -335,7 +337,7 @@ class NativeArm:
             raise RuntimeError("Robot C++ arm controller is closed")
         error = ctypes.create_string_buffer(512)
         result = getattr(self._library, name)(self._handle, *args, error, len(error))
-        if result == -2 and name == "elesim_arm_set_motor_tuning":
+        if result == -2 and name in {"elesim_arm_set_motor_tuning", "elesim_arm_set_profile"}:
             raise ValueError(error.value.decode("utf-8", errors="replace"))
         if result != 0:
             raise RuntimeError(error.value.decode("utf-8", errors="replace"))
@@ -405,6 +407,11 @@ class NativeArm:
 
     def command_claw_deg(self, degrees: float) -> None:
         self._call("elesim_arm_command_claw", float(degrees))
+
+    def set_arm_profile(self, profile: str) -> None:
+        if profile not in ("normal", "compliant"):
+            raise ValueError("invalid arm profile")
+        self._call("elesim_arm_set_profile", int(profile == "compliant"))
 
     def set_motor_tuning(
         self, motor_id: int, *, position: tuple[int, int, int] | None = None,

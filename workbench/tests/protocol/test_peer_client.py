@@ -915,7 +915,7 @@ def test_second_pilot_cannot_take_busy_target() -> None:
     assert "unavailable" in error[0].payload["reason"]
 
 
-@pytest.mark.parametrize("command", ["ports", "torque_on", "torque_off", "estop", "target", "set_motor_tuning"])
+@pytest.mark.parametrize("command", ["ports", "torque_on", "torque_off", "estop", "target", "set_motor_tuning", "set_arm_profile"])
 def test_one_shot_command_route_and_authority(command):
     bus = _Bus()
     pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)
@@ -934,6 +934,8 @@ def test_one_shot_command_route_and_authority(command):
     payload = {"command": command}
     if command == "target":
         payload["q"] = [0.0] * 4
+    if command == "set_arm_profile":
+        payload.update(profile="compliant")
     if command == "set_motor_tuning":
         payload.update(motor_id=1, goal_current_ma=300)
     sent = pilot.send("motion_command", target_id="robot-a", lease_id=grant.lease_id, payload=payload)
@@ -1005,3 +1007,8 @@ def test_specialized_timed_start_requires_its_own_sim_capability(operation, capa
     caps = ("simulation.timed_arm.v1", capability) if capable else ("simulation.timed_arm.v1",)
     body = {"timed_arm": {"id": "home", "operation": operation, "dt_s": .01, "q": [[0.] * 4] * 2}}
     _check_motion_delivery("sim", caps, body, None if capable else reason)
+
+
+def test_arm_profile_is_not_for_sim():
+    _check_motion_delivery("sim", (), {"command": "set_arm_profile", "profile": "normal"},
+                           "requires a Robot")

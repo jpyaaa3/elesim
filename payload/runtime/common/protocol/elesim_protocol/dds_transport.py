@@ -1424,7 +1424,7 @@ class PeerClient:
             command = MotionCommandRequest.from_payload(body).command
             # One-shot requests must not compete with the latest-only setpoint.
             # The receiver still validates the motion lease on either topic.
-            motion = command not in {"estop", "torque_on", "torque_off", "ports", "set_motor_tuning"}
+            motion = command not in {"estop", "torque_on", "torque_off", "ports", "set_motor_tuning", "set_arm_profile"}
             if command == "target" and _manual_arm_request(body):
                 peer = self.node.resolve(target_id)
                 if peer is not None and peer.descriptor.role == "robot":
@@ -1852,8 +1852,8 @@ class PeerClient:
         command = parsed.command
         if (request.payload or {}).get("source") == "manual_arm" and self.descriptor.role != "robot":
             raise AuthorityError("manual_arm requires a Robot motion target")
-        if command == "set_motor_tuning" and self.descriptor.role != "robot":
-            raise AuthorityError("set_motor_tuning requires a Robot motion target")
+        if command in {"set_motor_tuning", "set_arm_profile"} and self.descriptor.role != "robot":
+            raise AuthorityError(f"{command} requires a Robot motion target")
         if parsed.linear_velocity_m_s is not None:
             if self.descriptor.role != "sim" or LINEAR_VELOCITY_CAPABILITY not in self.descriptor.capabilities:
                 raise AuthorityError("linear_velocity_m_s requires a capable Sim motion target")

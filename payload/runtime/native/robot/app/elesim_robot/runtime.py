@@ -62,6 +62,7 @@ class RobotRuntime:
         self.imu_reader = TeensyReader(imu_device) if imu_device else None
 
         self.torque_enabled = False
+        self._arm_profile = "unknown"
         self.active_lease = ""
         self.pilot_id = ""
         self.last_seq = -1
@@ -414,7 +415,7 @@ class RobotRuntime:
                     "go2_vel", "go2_sport_pose", "go2_obstacles_avoid_enable",
                 ))
             )
-            if (not go2_command and command in {"target", "torque_on", "set_motor_tuning"}
+            if (not go2_command and command in {"target", "torque_on", "set_motor_tuning", "set_arm_profile"}
                     and self._native_hold_active()):
                 return False, self.safety_fault
             self._trip_safety_fault(f"hardware command failed: {exc!r}", stop_idle_go2=go2_command)
@@ -449,6 +450,8 @@ class RobotRuntime:
                 return False, f"imu_model_rejected: {exc}"
             self._imu_model_selection_id = selection_id
             return True, "imu_model_applied"
+        if command == "set_arm_profile":
+            return self._apply_arm_profile(payload)
         if command == "set_motor_tuning":
             return self._apply_motor_tuning(payload)
         if command == "target":
@@ -459,6 +462,8 @@ class RobotRuntime:
                     self.hw.set_operating_modes()
                     self.hw.set_profiles()
                 self.hw.torque_on_all()
+                if getattr(self.hw, "native_safety", False) is True:
+                    self._arm_profile = "normal"
             self.torque_enabled = True
             return True, "torque_on"
         if command == "torque_off":
@@ -514,6 +519,30 @@ class RobotRuntime:
             return True, "go2_velocity"
         return False, "unsupported_command"
 
+    def _apply_arm_profile(self, payload: dict[str, Any]) -> tuple[bool, str]:
+        profile = payload.get("profile")
+        if set(payload) != {"command", "profile"} or profile not in ("normal", "compliant"):
+            return False, "invalid_arm_profile"
+        if getattr(self.hw, "native_safety", False) is not True:
+            return False, "native_arm_unavailable"
+        if not self.torque_enabled:
+            return False, "arm_torque_off"
+        state = self.hw.snapshot()
+        if state.fault or getattr(state, "communication_hold", False):
+            return False, "safety_fault_latched"
+        axes = getattr(state, "torque_by_id", None) or {}
+        if not state.torque_enabled or any(axes.get(i) is not True for i in range(1, 5)):
+            return False, "motor_torque_not_confirmed"
+        try:
+            self.hw.set_arm_profile(profile)
+        except ValueError as exc:
+            return False, f"arm_profile_rejected: {exc}"[:512]
+        except Exception:
+            self._arm_profile = "unknown"
+            raise
+        self._arm_profile = profile
+        return True, f"arm_profile_applied: {profile}"
+
     def _apply_motor_tuning(self, payload: dict[str, Any]) -> tuple[bool, str]:
         if getattr(self.hw, "native_safety", False) is not True:
             return False, "native_arm_unavailable"
@@ -539,6 +568,10 @@ class RobotRuntime:
             )
         except ValueError as exc:
             return False, f"motor_tuning_rejected: {exc}"[:512]
+        except Exception:
+            self._arm_profile = "unknown"
+            raise
+        self._arm_profile = "custom"
         return True, "motor_tuning_applied"
 
     def _apply_target(self, payload: dict[str, Any]) -> tuple[bool, str]:
@@ -680,6 +713,10 @@ class RobotRuntime:
             result["imu_model"] = {"id": native_state.model_id, "version": native_state.model_version}
             result["imu_feedback_connected"] = native_state.imu_valid
             axes = getattr(native_state, "torque_by_id", None)
+            if self.torque_enabled and native_state.torque_enabled and not self.safety_fault:
+                result["arm_profile"] = self._arm_profile if axes and all(
+                    axes.get(i) is True for i in range(1, 5)
+                ) else "unknown"
             if axes and self.safety_fault:
                 # Preserve the wire schema while disambiguating partial shutdown.
                 labels = {True: "ON", False: "OFF", None: "UNKNOWN"}

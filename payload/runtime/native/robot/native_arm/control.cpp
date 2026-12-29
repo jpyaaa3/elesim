@@ -241,6 +241,45 @@ class ArmController {
     if (ma != -1 && limits.exceeds_current(ma, current_limit_ma(id)))
       throw std::invalid_argument("Goal Current exceeds motor current limit ID " + std::to_string(id));
 
+    apply_tuning_locked(id, pid ? &gains : nullptr, ma == -1 ? std::nullopt :
+                        std::optional<uint16_t>(desired));
+  }
+
+  void set_arm_profile(bool compliant) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    require_open();
+    require_healthy();
+    if (!torque_enabled_) throw std::runtime_error("arm torque is off");
+    // P, D in register units. Velocity PI and the XL430 are left alone.
+    constexpr int pd[4][2] = {{110, 8}, {950, 55}, {240, 260}, {180, 150}};
+    std::array<std::array<uint8_t, 6>, 4> gains{};
+    auto currents = startup_raw_;
+    for (size_t i = 0; i < gains.size(); ++i) {
+      const auto id = kIds[i];
+      if (!motor_gains_[i]) throw std::runtime_error("missing startup gains");
+      if (compliant) {
+        if (limits_[i].exceeds_current(4000, current_limit_ma(id)))
+          throw std::invalid_argument("4000 mA exceeds limit ID " + std::to_string(id));
+        currents[i] = current_raw(4000);
+        for (size_t j = 0; j < 2; ++j) {
+          const auto offset = j == 0 ? 4 : 0;
+          gains[i][offset] = static_cast<uint8_t>(pd[i][j]);
+          gains[i][offset+1] = static_cast<uint8_t>(pd[i][j] >> 8);
+        }
+      } else {
+        std::copy_n(motor_gains_[i]->begin() + 4, 6, gains[i].begin());
+      }
+    }
+    // Validate every cap before the first write. A bus fault during the
+    // sequence enters the same hold/shutdown path as single-axis tuning.
+    for (size_t i = 0; i < gains.size(); ++i)
+      apply_tuning_locked(kIds[i], &gains[i], currents[i]);
+  }
+
+  void apply_tuning_locked(uint8_t id, const std::array<uint8_t, 6>* gains,
+                           std::optional<uint16_t> desired) {
+    const auto index = static_cast<size_t>(id - 1);
+    const auto& limits = limits_[index];
     // EEPROM is locked while energized. Verify actual torque and mode under
     // the same bus lock as both writes. Never change torque or a position goal.
     try {
@@ -258,9 +297,9 @@ class ArmController {
       if (before > limits.device_current_raw || before * 269 > int64_t(current_limit_ma(id)) * 100)
         throw std::runtime_error("unexpected Goal Current ID " + std::to_string(id));
       // Keep the smaller of the two caps in effect while switching PID.
-      if (ma != -1 && desired < before) write_current(id, desired);
-      if (pid) write_gains(id, kPositionDGain, gains);
-      if (ma != -1 && desired > before) write_current(id, desired);
+      if (desired && *desired < before) write_current(id, *desired);
+      if (gains) write_gains(id, kPositionDGain, *gains);
+      if (desired && *desired > before) write_current(id, *desired);
     } catch (const MissingFeedback& error) {
       ++read_failures_;
       begin_hold(error);
@@ -470,6 +509,7 @@ class ArmController {
           goal = current_raw(*ma);
         }
         write_current(id, goal);
+        startup_raw_[index] = goal;
       }
       // Position-mode changes can reset multi-turn encoders. Read afterwards
       // and preload every goal before torque-on so no old goal can cause a jump.
@@ -1278,6 +1318,7 @@ class ArmController {
 
   std::string device_;
   ElesimArmConfig config_;
+  std::array<uint16_t, 4> startup_raw_{};
   std::array<std::optional<GainBlock>, 4> motor_gains_{};
   std::array<std::optional<int32_t>, 4> startup_current_ma_{};
   std::array<AxisLimits, 5> limits_{};
@@ -1372,6 +1413,19 @@ int elesim_arm_set_motor_tuning(void* handle, int32_t id, const int32_t* pid, in
   const int rc = guarded([&] {
     try {
       arm(handle).set_motor_tuning(id, pid, ma);
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+      throw;
+    }
+  }, error, size);
+  return rejected ? -2 : rc;
+}
+int elesim_arm_set_profile(void* handle, int32_t compliant, char* error, size_t size) {
+  bool rejected = false;
+  const int rc = guarded([&] {
+    try {
+      if (compliant != 0 && compliant != 1) throw std::invalid_argument("invalid profile");
+      arm(handle).set_arm_profile(compliant != 0);
     } catch (const std::invalid_argument&) {
       rejected = true;
       throw;

@@ -13,7 +13,7 @@ SERVICE_CALLS = frozenset(
         "start_gaze_stabilizer_standing", "start_gaze_stabilizer_walking", "start_ik_solve",
         "start_lji_grasp_only", "start_mobile_gaze_lji_pick_e2e", "start_perception_capture",
         "stop_gaze_stabilizer", "stop_perception_capture", "stop_pick_e2e",
-        "toggle_perception_recording", "torque_off", "torque_on",
+        "toggle_perception_recording", "torque_off", "torque_on", "set_arm_profile",
         "update_gaze_stabilizer_config", "update_perception_config",
         "start_wrap_grasp",
         "compute_mock_hug", "execute_mock_hug",

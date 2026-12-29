@@ -92,6 +92,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         "operator_intent", ("ui",), ("pilot",),
         authority="pilot workflow",
         notes=("view_snapshot reads; allowlisted service_call/state_call/state_set writes; "
+               "set_arm_profile selects a Robot arm preset through Pilot; "
                "additive v6 arm trajectory prepare/execute/cancel and Pilot floor reference confirm/reset/export; "
                "floor status is an optional service snapshot value; no Robot motion is issued by calibration; "
                "additive Sim-only start_object_scan/cancel_object_scan with optional object_scan status; "
@@ -152,7 +153,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         "motion_command", ("pilot",), ("robot", "sim"),
         qos="best-effort-motion-depth-1 or reliable-control", authority="target owner motion lease",
         notes=(
-            "estop, torque_on, torque_off, ports, set_motor_tuning and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; other commands use best-effort-motion-depth-1; "
+            "estop, torque_on, torque_off, ports, set_motor_tuning, set_arm_profile and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; other commands use best-effort-motion-depth-1; "
             "validated MotionCommandRequest; estop remains local-safe; "
             "simulation.home_gait.diagonal.v1 permits four signed diagonal primitives; simulation.home_gait.local_brake.v1 permits a fixed world XY brake circle for one translation; optional home_gait_segment identifies one authorized direction; optional home_gait requires simulation.home_gait.v1 on a mobile Sim base and arm hold; "
             "optional linear_velocity_m_s on an arm-only q target requires Sim capability "
@@ -161,6 +162,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
             "<=2401 q4 samples, <=24s, start/keepalive/cancel fenced by id and existing lease; "
             "optional mock_hug final-target identity is stale-fenced by Sim; "
             "set_imu_model uses schema-v1 model descriptor and Robot telemetry confirmation; "
+            "set_arm_profile requires Robot torque-on and normal or compliant profile, confirmed by arm_profile telemetry; "
             "set_motor_tuning requires Robot torque-on, motor_id 1..4 and position PID and/or goal_current_ma; "
             "clear_fault is an explicit lease-bound request that verifies Robot torque-off, "
             "fresh telemetry and cleared local fault before allowing a separate torque-on; "
@@ -176,6 +178,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
     "telemetry": _contract(
         "telemetry", ("robot", "sim"), ("pilot", "ui", "sim"),
         qos="reliable-control", notes=(
+            "Optional Robot arm_profile is normal, compliant, custom or unknown; "
             "Optional motor_current_limits_ma maps IDs 1-4 to positive integer mA; "
             "bounded state map; fields are additive by design; Robot measured state "
             "may feed opt-in Sim presentation.robot-state.v1 without motion authority; "

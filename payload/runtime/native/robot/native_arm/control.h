@@ -67,6 +67,8 @@ int elesim_arm_set_motor_gains(void* handle, int32_t id, const int32_t* gains,
                                char* error, size_t size);
 int elesim_arm_set_startup_current(void* handle, int32_t id, int32_t ma,
                                    char* error, size_t size);
+// Four energized XM540s. 0 restores startup settings, 1 selects compliance.
+int elesim_arm_set_profile(void* handle, int32_t compliant, char* error, size_t size);
 // One energized XM540. pid is P,I,D or nullptr. ma = -1 leaves current unchanged.
 // Returns -2 on rejected arguments before any writes, -1 on hardware/state failure.
 int elesim_arm_set_motor_tuning(void* handle, int32_t id, const int32_t* pid, int32_t ma,

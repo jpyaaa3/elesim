@@ -869,3 +869,22 @@ def test_native_communication_hold_keeps_estop_and_hard_fault_priority():
     value._monitor_hardware(value.clock())
     assert value.safety_fault == "overcurrent"
     assert arm.torque_off_count == 2
+
+
+def test_live_profile_requires_all_axes_and_reports_verified_profile(tuning_runtime):
+    value, native, sample = tuning_runtime
+    native.set_arm_profile = Mock()
+    payload = {"command": "set_arm_profile", "profile": "compliant"}
+    sample.torque_by_id[4] = False
+    assert value.apply(command(payload, seq=1)) == (False, "motor_torque_not_confirmed")
+    native.set_arm_profile.assert_not_called()
+    sample.torque_by_id[4] = True
+    assert value.apply(command(payload, seq=2))[0]
+    native.set_arm_profile.assert_called_once_with("compliant")
+    assert value.state()["arm_profile"] == "compliant"
+    assert not value.apply(command(payload, seq=2))[0]
+    assert value.apply(command(dict(payload, profile="normal"), seq=3))[0]
+    assert value.state()["arm_profile"] == "normal"
+    assert value.apply(command({"command": "set_motor_tuning", "motor_id": 3,
+                                "goal_current_ma": 500}, seq=4))[0]
+    assert value.state()["arm_profile"] == "custom"

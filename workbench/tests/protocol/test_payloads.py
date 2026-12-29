@@ -567,3 +567,17 @@ def test_origin_request_requires_exact_identity_bounded_ttl_and_no_pose_override
     assert _simulation_command("reset_mirror_origin", args).arguments == args
     with pytest.raises(ProtocolError):
         _simulation_command("reset_mirror_origin", {**args, **patch})
+
+
+@pytest.mark.parametrize("fields", [{}, {"profile": "foo"}, {"profile": True},
+                                    {"profile": "normal", "q": [0] * 4}])
+def test_invalid_arm_profile(fields):
+    with pytest.raises(ProtocolError):
+        validate_routed_payload("motion_command", {"command": "set_arm_profile", **fields})
+
+
+def test_robot_arm_profile_telemetry():
+    for profile in ("normal", "compliant", "custom", "unknown"):
+        validate_routed_payload("telemetry", {"arm_profile": profile})
+    with pytest.raises(ProtocolError):
+        validate_routed_payload("telemetry", {"arm_profile": True})

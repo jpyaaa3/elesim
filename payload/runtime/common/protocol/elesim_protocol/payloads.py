@@ -423,6 +423,10 @@ class MotionCommandRequest:
             _unknown(raw, {"command", "model", "selection_id"}, context="IMU model command")
             _identifier(raw.get("selection_id"), name="IMU model selection id")
             ImuModelDefinition.from_payload(raw.get("model"))
+        if command == "set_arm_profile":
+            _unknown(raw, {"command", "profile"}, context="arm profile")
+            if raw.get("profile") not in ("normal", "compliant"):
+                raise ProtocolError("invalid arm profile")
         if command == "set_motor_tuning":
             MotorTuningRequest.from_payload(raw)
         q: Optional[tuple[float, float, float, float]] = None
@@ -496,6 +500,10 @@ class TelemetryPayload:
     @classmethod
     def from_payload(cls, payload: object) -> "TelemetryPayload":
         raw = _object(payload, context="telemetry")
+        if "arm_profile" in raw and raw["arm_profile"] not in (
+            "normal", "compliant", "custom", "unknown",
+        ):
+            raise ProtocolError("invalid Robot arm profile")
         if "motor_current_limits_ma" in raw:
             limits = _object(raw["motor_current_limits_ma"], context="arm current limits")
             if set(limits) != {"1", "2", "3", "4"}:

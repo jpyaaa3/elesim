@@ -161,6 +161,13 @@ Robot 카메라는 좌우 함께 또는 한쪽을 크게 볼 수 있다. 창 가
 오류가 발생한 경우다. 재시도 전에 `Status → Hardware`에서 해당 요청 ID와 실측 상태를 확인한다.
 검사 결과만으로 실물의 접촉 여부나 명령 도달 여부를 알 수 없다.
 
+실물 Robot에서 팔 토크를 켜면 `Manual → Hardware`의 `Arm profile`에 Robot이
+마지막으로 확인한 설정이 표시된다. `Set Compliant`로 순응 모드, `Set Normal`로
+일반 모드를 선택한다. 팔을 지지하고 접촉 하중을 해제한 뒤 전환한다. 위치 목표를
+유지하므로 팔이 휘어 있는 채로 일반 모드에 복귀하면 급히 당겨질 수 있다.
+전환 후 표시가 바뀌었는지 확인한다. 개별 축을 조정하면 `Custom`으로 표시되고
+다음 토크 활성화 시 일반 모드로 시작한다. 순응 게인은 실물 검증 전 시험값이다.
+
 실물 조작이 멈추면 `Status` 탭의 `Hardware`에서 `UI DDS` 등록, `Pilot discovery` 발견 여부,
 `Pilot reply` 응답 시각을 차례로 확인한다. Pilot을 발견해도 새 응답이 없으면
 양방향 통신이 확인되지 않은 상태다. 그다음 `Robot discovery`와 `Robot lease reply`를

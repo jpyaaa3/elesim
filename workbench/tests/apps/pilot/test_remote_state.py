@@ -202,3 +202,23 @@ def test_new_grant_same_endpoint_clears_only_obsolete_missing_lease_error(reason
     state.target_changed("robot-a")
     assert not state.snapshot(tx_seq=0).reply_ok
     assert state.snapshot(tx_seq=0).reply_reason == "motor overcurrent"
+
+
+def test_arm_profile_tracks_robot_telemetry():
+    state = RemoteState(SimMappingConfig())
+    state.target_changed("robot")
+    state.accept_telemetry({"device": "test", "arm_profile": "compliant"})
+    assert state.snapshot(tx_seq=0).arm_profile == "compliant"
+    state.accept_telemetry({"device": "test"})
+    assert not state.snapshot(tx_seq=0).arm_profile
+
+
+def test_profile_is_one_standalone_command():
+    from elesim_pilot.pick.client import ControlClient
+    from elesim_pilot.connection import canonical_motion_payload
+
+    client = ControlClient()
+    sent = []
+    client.attach_sender(lambda body, force: sent.append((canonical_motion_payload(body), force)))
+    client.set_arm_profile("compliant")
+    assert sent == [({"command": "set_arm_profile", "profile": "compliant"}, True)]
