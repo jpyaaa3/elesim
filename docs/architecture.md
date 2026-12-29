@@ -268,6 +268,15 @@ Robot의 Dynamixel 목표 송신 실패, 위치·전류 조회 중 응답 시간
 Realtime Tick(ms), Hardware Error Status, 위치·목표 tick 및 전류·부하 원시값을 남긴다.
 ID 1~4는 같은 응답에서 위치 PID와 Goal Current 원시값도 기록한다.
 짧은 전압 강하는 놓칠 수 있으며 Realtime Tick은 32768 ms마다 순환한다.
+추가 버스 요청 없이 상세 조회마다 같은 응답의 진단값을 보관한다. 전류 로그
+스레드가 약 1초마다 별도 줄 `[robot-arm] diagnostics samples=`에 출력한다.
+`recent`의 각 행은 `|`로 구분한다. 순서대로 호스트 단조 시각(ms), ID, SDK 결과,
+패킷 오류, 실제 토크, 부호 있는 전류(mA), 그리퍼 부하(‰), 입력 전압(0.1 V),
+Realtime Tick(ms), 온도(°C), Hardware Error Status 원시값이다. 실패한 개별
+전류 조회도 기록하며 읽지 못한 값과 해당 없는 값은 `-`다. 최근 256건을
+초과하면 생략 건수를 `omitted`에 남긴다. 축마다 측정 시각이 다르므로
+다른 시각의 전압을 전류 표본에 채워 넣지 않는다.
+
 토크 전환은 각 축에서 다시 읽어 확인한다. Native snapshot은 각 ID의 최근 토크를
 ON/OFF/UNKNOWN으로 구분하며 fault 메시지에 함께 표시한다. 기존 torque_enabled는
 ON으로 확인된 축이 하나라도 있는지를 표시한다. false만으로 전 축 OFF를 보장할 수 없다.

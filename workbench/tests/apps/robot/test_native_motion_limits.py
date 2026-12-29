@@ -582,6 +582,35 @@ def test_current_log_records_idle_and_motion_without_a_pilot(controller_library,
     assert ",0,4401,-,-,2048,1" in tail and "-2152" not in tail
 
 
+def test_diagnostic_log_keeps_same_reply_and_missing_values(controller_library, capfd):
+    arm, lib = make_arm(controller_library, hardware=HardwareConfig(claw_enabled=True),
+                        safety=SafetyConfig(monitor_period_s=.01))
+    try:
+        lib.fake_set_load_raw(2, (-100) & 0xffff)
+        lib.fake_set_load_raw(5, 230)
+        wait_until(lambda: all(v is False for v in arm.snapshot().torque_by_id.values()))
+        arm.torque_on_all()
+        lib.fake_miss(2)
+        wait_until(lambda: arm.snapshot().communication_hold)
+        wait_until(lambda: arm.snapshot().torque_by_id[5] is True)
+        lib.fake_register(4, 70, 4)
+        wait_until(lambda: not arm.snapshot().communication_hold)
+        assert not arm.snapshot().torque_enabled
+    finally:
+        arm.close()
+    lines = capfd.readouterr().err.splitlines()
+    rows = [row.split(",") for line in lines if line.startswith("[robot-arm] diagnostics ")
+            for row in line.split(")=")[1].split("|")]
+    assert rows and all(len(row) == 11 and int(row[0]) > 0 for row in rows)
+    assert {row[1] for row in rows} == set("12345")
+    assert any(row[1:] == ["2", "0", "0", "0", "-269", "-", "121", "32001", "38", "0"]
+               for row in rows)
+    assert any(row[1:] == ["5", "0", "0", "1", "-", "230", "121", "32001", "38", "0"]
+               for row in rows)
+    assert any(row[1:] == ["2", "-3001", "0"] + ["-"] * 7 for row in rows)
+    assert any(row[1] == "4" and row[-1] == "4" for row in rows)
+
+
 def test_late_current_reader_preserves_overwritten_peak(controller_library):
     lib = ctypes.CDLL(str(controller_library))
     lib.probe_current_window.restype = ctypes.c_char_p

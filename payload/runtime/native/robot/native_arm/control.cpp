@@ -15,6 +15,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -72,6 +73,52 @@ constexpr double kCurrentUnitMa = 2.69;
 constexpr int kDefaultGoalCurrentMa = 4400;
 constexpr uint16_t kMaxCurrentRaw = 2047;
 constexpr auto kControlPeriod = std::chrono::milliseconds(5);
+
+// Keep complete replies separate from the four-axis scan. A scan can fail
+// after a good diagnostic reply, or stop before the gripper is reached.
+struct DiagnosticWindow {
+  struct Entry {
+    int64_t mono_ms;
+    uint8_t id;
+    int rc;
+    uint8_t error;
+    AxisFeedback axis;
+  };
+  std::array<Entry, 256> samples{};
+  size_t count = 0;
+
+  void record(double now, uint8_t id, int rc, uint8_t error,
+              const AxisFeedback& axis) noexcept {
+    samples[count++ % samples.size()] = {std::llround(now * 1000), id, rc, error, axis};
+  }
+
+  std::string format() const {
+    if (!count) return {};
+    std::ostringstream out;
+    const size_t first = count - std::min(count, samples.size());
+    out << "[robot-arm] diagnostics samples=" << count << " omitted=" << first
+        << " recent(mono_ms,id,rc,packet_error,torque,ma,load_permille,"
+           "voltage_dV,realtime_ms,temperature_C,hardware_error)=";
+    for (size_t i = first; i < count; ++i) {
+      const auto& s = samples[i % samples.size()];
+      out << (i == first ? "" : "|") << s.mono_ms << ',' << int(s.id)
+          << ',' << s.rc << ',' << int(s.error);
+      // An alert bit alone still carries data. A failed read does not.
+      if (s.rc != COMM_SUCCESS || (s.error & 0x7f)) {
+        out << ",-,-,-,-,-,-,-";
+        continue;
+      }
+      const auto& axis = s.axis;
+      const auto effort = static_cast<int16_t>(axis.word(kPresentCurrent));
+      out << ',' << int(axis.byte(kTorqueEnable)) << ',';
+      if (s.id == 5) out << "-," << std::min(1000, std::abs(effort));
+      else out << std::lround(effort * kCurrentUnitMa) << ",-";
+      out << ',' << axis.word(kVoltage) << ',' << axis.word(kRealtimeTick)
+          << ',' << int(axis.byte(kTemperature)) << ',' << int(axis.byte(kHardwareStatus));
+    }
+    return out.str();
+  }
+};
 
 // XM540: 2.69 mA per count. Floor in integer arithmetic so a requested
 // ceiling can never round up. Only an explicit zero may disable effort.
@@ -734,15 +781,23 @@ class ArmController {
 
   std::string take_current_log() {
     elesim_arm::CurrentTrace<256> window;
+    DiagnosticWindow diagnostics;
     std::array<int32_t, 4> limits{};
     {
       std::lock_guard<std::mutex> guard(mutex_);
       window = current_log_;
       current_log_.reset();
+      diagnostics = diagnostics_;
+      diagnostics_.count = 0;
       for (size_t axis = 0; axis < limits.size(); ++axis)
         limits[axis] = current_limit_ma(kIds[axis]);
     }
-    return window.format_window(limits);
+    auto report = window.format_window(limits);
+    if (diagnostics.count) {
+      if (!report.empty()) report += '\n';
+      report += diagnostics.format();
+    }
+    return report;
   }
 
  private:
@@ -1040,6 +1095,7 @@ class ArmController {
     const auto previous = observed_[index];
     observed_[index] = -1;
     const double now = monotonic_seconds();
+    diagnostics_.record(now, id, rc, error, axis);
     if (rc != COMM_SUCCESS || (error & 0x7f)) {
       if (previous != -1 || now >= next_log_[index]) {
         std::cerr << "[robot-arm] id=" << int(id) << " torque=unknown rc=" << rc
@@ -1092,6 +1148,8 @@ class ArmController {
       } else {
         uint8_t error = 0;
         const int rc = packet_->read2ByteTxRx(port_.get(), id, kPresentCurrent, &raw, &error);
+        if (rc != COMM_SUCCESS || (error & 0x7f))
+          diagnostics_.record(monotonic_seconds(), id, rc, error, {});
         check_feedback(rc, error, id);
       }
       const auto effort = static_cast<int16_t>(raw);
@@ -1326,6 +1384,7 @@ class ArmController {
   int32_t roll_current_limit_ma_ = 0;
   elesim_arm::CurrentTrace<32> current_trace_;
   elesim_arm::CurrentTrace<256> current_log_;
+  DiagnosticWindow diagnostics_;
   std::unique_ptr<dynamixel::PortHandler> port_;
   dynamixel::PacketHandler* packet_;
   dynamixel::GroupSyncWrite writer_;
