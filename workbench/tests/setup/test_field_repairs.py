@@ -93,6 +93,7 @@ def test_native_refresh_keeps_field_limits_and_only_fills_missing_speeds(local_s
     fresh = refresh()
     assert configuration.robot_arm_review(path) == ()
     arm = fresh["arm"]
+    assert arm["baudrate"] == 57600
     velocities = ("profile_vel_linear", "profile_vel_roll", "profile_vel_seg1", "profile_vel_seg2")
     assert [arm[key] for key in velocities] == [218, 218, 122, 218]
     accelerations = ("profile_acc_linear", "profile_acc_roll", "profile_acc_seg1", "profile_acc_seg2")
@@ -103,7 +104,8 @@ def test_native_refresh_keeps_field_limits_and_only_fills_missing_speeds(local_s
     # The field installation inherited the first two velocities from its old
     # Python package. Only the Bend velocities were explicit in installed.yaml.
     del arm["profile_vel_linear"], arm["profile_vel_roll"]
-    arm.update(baudrate=57600, roll_current_limit_ma=3100, profile_vel_seg1=60,
+    # A previously installed 1 Mbps bus must survive the 57,600 bps default.
+    arm.update(baudrate=1_000_000, roll_current_limit_ma=3100, profile_vel_seg1=60,
                profile_vel_seg2=60, linear_u_max_deg=259.0, linear_u_limit_deg=199.0,
                max_bend_rad_s=1.0)
     fresh["mapping"].update(linear_u_max=259.0, linear_u_limit=199.0, linear_q_min_m=-0.23)

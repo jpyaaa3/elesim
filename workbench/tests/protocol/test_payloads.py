@@ -15,6 +15,7 @@ from elesim_protocol.payloads import (
     DiscoverRequest,
     MockObjectStatePayload,
     MotionCommandRequest,
+    MotorTuningRequest,
     OpenSimulationSessionRequest,
     OperatorIntentRequest,
     OperatorViewSnapshot,
@@ -93,6 +94,40 @@ def test_motor_fault_reboot_uses_existing_v6_motion_command_shape() -> None:
     assert command.command == "reboot_faulted_motor"
     assert command.q is None
     assert command.go2_velocity is None
+
+
+@pytest.mark.parametrize("changes", [
+    {"goal_current_ma": 0},
+    {"goal_current_ma": 5506},
+    {"position": {"p": 0, "i": 16383, "d": 2}},
+    {"position": {"p": 900, "i": 0, "d": 3}, "goal_current_ma": 3},
+])
+def test_motor_tuning_accepts_partial_update_with_complete_pid(changes):
+    payload = {"command": "set_motor_tuning", "motor_id": 4, **changes}
+    request = validate_routed_payload("motion_command", payload)
+    tuning = MotorTuningRequest.from_payload(request.raw)
+    assert tuning.motor_id == 4
+    assert tuning.goal_current_ma == changes.get("goal_current_ma")
+    gains = changes.get("position")
+    assert tuning.position == ((gains["p"], gains["i"], gains["d"]) if gains else None)
+
+
+@pytest.mark.parametrize("fields", [
+    {}, {"motor_id": 1}, {"goal_current_ma": 300},
+    *({"motor_id": bad, "goal_current_ma": 300} for bad in (0, 5, True, 1.0, "2")),
+    *({"motor_id": 1, "goal_current_ma": bad} for bad in (-1, 1, 2, 5507, 3.0, True, "300", None)),
+    *({"motor_id": 1, "position": bad} for bad in (
+        None, [1, 2, 3], {"p": 5, "i": 0}, {"p": 5, "i": 0, "d": 0, "other": 0},
+        {"p": 16384, "i": 0, "d": 0}, {"p": 5, "i": -1, "d": 0},
+        {"p": 5, "i": 0, "d": False}, {"p": 5.0, "i": 0, "d": 0},
+    )),
+    {"motor_id": 2, "goal_current_ma": 300, "q": [0, 0, 0, 0]},
+    {"motor_id": 2, "goal_current_ma": 300, "claw_closed": False},
+    {"motor_id": 2, "goal_current_ma": 300, "velocity": {"p": 1, "i": 0}},
+])
+def test_motor_tuning_requires_standalone_bounded_update(fields):
+    with pytest.raises(ProtocolError):
+        validate_routed_payload("motion_command", {"command": "set_motor_tuning", **fields})
 
 
 def test_linear_velocity_requires_a_bounded_arm_only_target() -> None:

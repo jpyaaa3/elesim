@@ -29,6 +29,8 @@ dds:
   enclave: ""
 arm:
   # XM540 control table values. ID 5 (XL430 gripper) is configured separately.
+  # Mode 5: optional goal_current_ma alongside position and velocity for each ID.
+  # Omit to use the lowest of 4400 mA, that axis's trip threshold and EEPROM Current Limit.
   motor_gains:
     "1":  # Linear, W150
       position: {p: 1200, i: 0, d: 0}
@@ -46,7 +48,7 @@ arm:
   linear_u_limit_deg: 260.0
   command_direction: [1, 1, 1, -1]
   motor_direction: [1, 1, 1, -1]
-  baudrate: 1000000
+  baudrate: 57600
   # Software trip threshold on |Present Current| for XM540 IDs 1–4.
   current_limit_ma: 4400
   claw_contact_load_permille: 250

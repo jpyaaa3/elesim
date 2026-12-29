@@ -13,6 +13,7 @@ from elesim_protocol import (
     ControlU,
     Envelope,
     ImuModelDefinition,
+    MotorTuningRequest,
     SimQ,
     motor_deg_to_sim_q,
     sim_q_to_motor_deg,
@@ -299,15 +300,19 @@ class RobotRuntime:
         self._arm_snapshot = snapshot
         self._read_failures = 0
         self._read_error = ""
-        current_limit = int(getattr(self.hardware_config, "current_limit_ma", HardwareConfig.current_limit_ma))
-        roll_limit = getattr(self.hardware_config, "roll_current_limit_ma", None)
         over_limit = {
             motor_id: current
             for motor_id, current in snapshot.currents_ma.items()
-            if abs(current) > (roll_limit if motor_id == 2 and roll_limit is not None else current_limit)
+            if abs(current) > self._current_limit_ma(motor_id)
         }
         if over_limit:
             self._trip_safety_fault(f"motor current limit exceeded: {over_limit}")
+
+    def _current_limit_ma(self, motor_id: int) -> int:
+        roll_limit = getattr(self.hardware_config, "roll_current_limit_ma", None)
+        if motor_id == 2 and roll_limit is not None:
+            return int(roll_limit)
+        return int(getattr(self.hardware_config, "current_limit_ma", HardwareConfig.current_limit_ma))
 
     def _arm_snapshot_from_native(self, sample: Any) -> ArmSnapshot:
         ticks = dict(sample.ticks)
@@ -409,7 +414,8 @@ class RobotRuntime:
                     "go2_vel", "go2_sport_pose", "go2_obstacles_avoid_enable",
                 ))
             )
-            if not go2_command and command in {"target", "torque_on"} and self._native_hold_active():
+            if (not go2_command and command in {"target", "torque_on", "set_motor_tuning"}
+                    and self._native_hold_active()):
                 return False, self.safety_fault
             self._trip_safety_fault(f"hardware command failed: {exc!r}", stop_idle_go2=go2_command)
             return False, self.safety_fault
@@ -443,6 +449,8 @@ class RobotRuntime:
                 return False, f"imu_model_rejected: {exc}"
             self._imu_model_selection_id = selection_id
             return True, "imu_model_applied"
+        if command == "set_motor_tuning":
+            return self._apply_motor_tuning(payload)
         if command == "target":
             return self._apply_target(payload)
         if command == "torque_on":
@@ -505,6 +513,33 @@ class RobotRuntime:
             self._command_go2_velocity(velocity)
             return True, "go2_velocity"
         return False, "unsupported_command"
+
+    def _apply_motor_tuning(self, payload: dict[str, Any]) -> tuple[bool, str]:
+        if getattr(self.hw, "native_safety", False) is not True:
+            return False, "native_arm_unavailable"
+        if not self.torque_enabled:
+            return False, "arm_torque_off"
+        try:
+            tuning = MotorTuningRequest.from_payload(payload)
+        except ValueError:
+            return False, "invalid_motor_tuning"
+        if (tuning.goal_current_ma is not None
+                and tuning.goal_current_ma > self._current_limit_ma(tuning.motor_id)):
+            return False, "goal_current_exceeds_motor_limit"
+        # The aggregate flag can be true while only a different axis has torque.
+        state = self.hw.snapshot()
+        if state.fault or getattr(state, "communication_hold", False):
+            return False, "safety_fault_latched"
+        observed = getattr(state, "torque_by_id", None)
+        if not state.torque_enabled or not observed or observed.get(tuning.motor_id) is not True:
+            return False, "motor_torque_not_confirmed"
+        try:
+            self.hw.set_motor_tuning(
+                tuning.motor_id, position=tuning.position, goal_current_ma=tuning.goal_current_ma,
+            )
+        except ValueError as exc:
+            return False, f"motor_tuning_rejected: {exc}"[:512]
+        return True, "motor_tuning_applied"
 
     def _apply_target(self, payload: dict[str, Any]) -> tuple[bool, str]:
         if "u" in payload:
@@ -629,13 +664,8 @@ class RobotRuntime:
         now = self.clock()
         if self.hw is not None and self._arm_snapshot is None:
             self._monitor_hardware(now, force=True)
-        default_limit = int(getattr(self.hardware_config, "current_limit_ma", HardwareConfig.current_limit_ma))
-        roll_limit = getattr(self.hardware_config, "roll_current_limit_ma", None)
         result: dict[str, object] = {
-            "motor_current_limits_ma": {
-                str(i): int(roll_limit) if i == 2 and roll_limit is not None else default_limit
-                for i in range(1, 5)
-            },
+            "motor_current_limits_ma": {str(i): self._current_limit_ma(i) for i in range(1, 5)},
             "device": self.device,
             "torque_enabled": self.torque_enabled,
             "safety_fault": self.safety_fault,

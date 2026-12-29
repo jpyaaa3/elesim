@@ -28,10 +28,22 @@ struct MissingFeedback : std::runtime_error {
 };
 
 constexpr std::array<uint8_t, 5> kIds{1, 2, 3, 4, 5};
+// W150, W150, W270, W150, XL430-W250. Address 126 means load only on the XL.
+constexpr std::array<uint16_t, 5> kModels{1130, 1130, 1120, 1130, 1060};
+constexpr uint16_t kModelNumber = 0;
 constexpr uint16_t kTorqueEnable = 64;
 constexpr uint16_t kVelocityIGain = 76;
+constexpr uint16_t kPositionDGain = 80;
 using GainBlock = std::array<uint8_t, 10>;
+constexpr uint16_t kDriveMode = 10;
 constexpr uint16_t kOperatingMode = 11;
+constexpr uint8_t kPositionMode = 3;
+constexpr uint8_t kCurrentBasedPositionMode = 5;
+constexpr uint16_t kHomingOffset = 20;
+constexpr uint16_t kCurrentLimit = 38;
+constexpr uint16_t kMaxPositionLimit = 48;
+constexpr uint16_t kMinPositionLimit = 52;
+constexpr uint16_t kGoalCurrent = 102;
 constexpr uint16_t kProfileAcceleration = 108;
 constexpr uint16_t kProfileVelocity = 112;
 constexpr uint16_t kGoalPosition = 116;
@@ -57,7 +69,33 @@ struct AxisFeedback {
 constexpr uint16_t kPresentPosition = 132;
 constexpr int kTickMax = 4095;
 constexpr double kCurrentUnitMa = 2.69;
+constexpr int kDefaultGoalCurrentMa = 4400;
+constexpr uint16_t kMaxCurrentRaw = 2047;
 constexpr auto kControlPeriod = std::chrono::milliseconds(5);
+
+// XM540: 2.69 mA per count. Floor in integer arithmetic so a requested
+// ceiling can never round up. Only an explicit zero may disable effort.
+uint16_t current_raw(int32_t ma) {
+  if (ma < 0 || (ma > 0 && ma < 3) || ma > kMaxCurrentRaw * 269 / 100)
+    throw std::invalid_argument("goal_current_ma must be zero or 3..5506");
+  return static_cast<uint16_t>(ma * 100 / 269);
+}
+
+struct AxisLimits {
+  uint32_t min_tick = 0;
+  uint32_t max_tick = kTickMax;
+  uint16_t device_current_raw = 0;
+
+  bool exceeds_current(int32_t ma, int32_t trip_ma) const {
+    return ma > trip_ma || int64_t(ma) * 100 > device_current_raw * 269;
+  }
+
+  void check_position(uint8_t id, int64_t tick) const {
+    if (tick < min_tick || tick > max_tick)
+      throw std::runtime_error("motor position outside permitted range ID " +
+                               std::to_string(id) + " tick " + std::to_string(tick));
+  }
+};
 
 double monotonic_seconds() {
   timespec value{};
@@ -173,6 +211,66 @@ class ArmController {
     motor_gains_[id - 1] = block;
   }
 
+  void set_startup_current(int32_t id, int32_t ma) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (opened_) throw std::runtime_error("startup current requires a closed bus");
+    if (id < 1 || id > 4) throw std::invalid_argument("invalid XM540 ID");
+    current_raw(ma);
+    startup_current_ma_[id - 1] = ma;
+  }
+
+  void set_motor_tuning(int32_t id, const int32_t* pid, int32_t ma) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    require_open();
+    require_healthy();
+    if (!torque_enabled_) throw std::runtime_error("arm torque is off");
+    if (id < 1 || id > 4 || (!pid && ma == -1))
+      throw std::invalid_argument("invalid motor tuning request");
+    const auto index = static_cast<size_t>(id - 1);
+    std::array<uint8_t, 6> gains{};
+    if (pid) {
+      for (size_t i = 0; i < 3; ++i) {
+        const auto value = pid[2 - i];  // Wire order is D, I, P.
+        if (value < 0 || value > 16383) throw std::invalid_argument("gain out of range");
+        gains[2*i] = static_cast<uint8_t>(value);
+        gains[2*i+1] = static_cast<uint8_t>(value >> 8);
+      }
+    }
+    const auto& limits = limits_[index];
+    const uint16_t desired = ma == -1 ? 0 : current_raw(ma);
+    if (ma != -1 && limits.exceeds_current(ma, current_limit_ma(id)))
+      throw std::invalid_argument("Goal Current exceeds motor current limit ID " + std::to_string(id));
+
+    // EEPROM is locked while energized. Verify actual torque and mode under
+    // the same bus lock as both writes. Never change torque or a position goal.
+    try {
+      const auto axis = read_axis(index);
+      if (axis_over_limit(index, axis)) throw std::runtime_error(fault_);
+      if (axis.byte(kTorqueEnable) != 1)
+        throw MissingFeedback("unexpected torque OFF ID " + std::to_string(id));
+      verify_mode(id, kCurrentBasedPositionMode);
+      if (axis.dword(kPresentPosition) > kTickMax)
+        AxisLimits{}.check_position(id, static_cast<int32_t>(read_register<uint32_t>(id, kPresentPosition)));
+      // These are constraints on the active setpoint. A small measured
+      // overshoot does not turn a valid in-range goal into a bad one.
+      limits.check_position(id, static_cast<int32_t>(axis.dword(kGoalPosition)));
+      const auto before = axis.word(kGoalCurrent);
+      if (before > limits.device_current_raw || before * 269 > int64_t(current_limit_ma(id)) * 100)
+        throw std::runtime_error("unexpected Goal Current ID " + std::to_string(id));
+      // Keep the smaller of the two caps in effect while switching PID.
+      if (ma != -1 && desired < before) write_current(id, desired);
+      if (pid) write_gains(id, kPositionDGain, gains);
+      if (ma != -1 && desired > before) write_current(id, desired);
+    } catch (const MissingFeedback& error) {
+      ++read_failures_;
+      begin_hold(error);
+      throw;
+    } catch (const std::exception& error) {
+      trip_fault_locked(error.what());
+      throw;
+    }
+  }
+
   void set_claw_enabled(bool enabled) {
     std::lock_guard<std::mutex> guard(mutex_);
     if (opened_) throw std::runtime_error("claw configuration requires a closed bus");
@@ -225,6 +323,10 @@ class ArmController {
     const auto corrected =
         elesim_arm::correct_q(theoretical, current_imu_locked(), model_);
     const auto degrees = map_q(config_, corrected);
+    // Reject an unreachable automatic endpoint before the first slew step.
+    if (torque_enabled_ && !manual) {
+      for (size_t i = 0; i < degrees.size(); ++i) checked_tick(i, degrees[i]);
+    }
     if (manual) {
       if (!torque_enabled_) throw std::runtime_error("arm torque is off");
       verify_manual_profile();
@@ -339,25 +441,46 @@ class ArmController {
     require_healthy();
     try {
       torque_off_locked();
-      for (uint8_t id : ids_) write1(id, kOperatingMode, 3);
+      for (uint8_t id : ids_) {
+        const auto model = read_register<uint16_t>(id, kModelNumber);
+        if (model != kModels[id - 1])
+          throw std::runtime_error("unexpected motor model ID " + std::to_string(id) +
+                                   " expected " + std::to_string(kModels[id - 1]) +
+                                   " read " + std::to_string(model));
+      }
+      for (uint8_t id : ids_) configure_mode(id);
       for (size_t index = 0; index < ids_.size(); ++index) {
         write4(kIds[index], kProfileVelocity,
                static_cast<uint32_t>(config_.profile_velocity[index]));
         write4(kIds[index], kProfileAcceleration,
                static_cast<uint32_t>(config_.profile_acceleration[index]));
       }
-      // Mode changes can reset gains. Verify all four axes before enabling any.
-      for (size_t index = 0; index < motor_gains_.size(); ++index)
-        apply_motor_gains(index);
+      // Mode changes reset gains and Goal Current. Verify before energizing ANY axis.
+      for (size_t index = 0; index < motor_gains_.size(); ++index) {
+        const auto id = kIds[index];
+        if (!motor_gains_[index])
+          throw std::runtime_error("missing motor gains ID " + std::to_string(id));
+        write_gains(id, kVelocityIGain, *motor_gains_[index]);
+        const auto& limits = limits_[index];
+        auto goal = std::min(current_raw(std::min(kDefaultGoalCurrentMa, current_limit_ma(id))),
+                             limits.device_current_raw);
+        if (const auto ma = startup_current_ma_[index]) {
+          if (limits.exceeds_current(*ma, current_limit_ma(id)))
+            throw std::runtime_error("Goal Current exceeds motor current limit ID " + std::to_string(id));
+          goal = current_raw(*ma);
+        }
+        write_current(id, goal);
+      }
       // Position-mode changes can reset multi-turn encoders. Read afterwards
       // and preload every goal before torque-on so no old goal can cause a jump.
       std::array<int32_t, 5> ticks{};
       read_positions(ticks);
       std::array<double, 4> degrees{};
       for (size_t i = 0; i < ids_.size(); ++i) {
-        if (ticks[i] < 0 || ticks[i] > kTickMax)
-          throw std::runtime_error("motor position outside single-turn range");
+        limits_[i].check_position(kIds[i], ticks[i]);
         write4(kIds[i], kGoalPosition, static_cast<uint32_t>(ticks[i]));
+        if (read_register<uint32_t>(kIds[i], kGoalPosition) != static_cast<uint32_t>(ticks[i]))
+          throw std::runtime_error("goal preload mismatch ID " + std::to_string(kIds[i]));
         if (i < 4) {
           const int oriented = config_.motor_direction[i] < 0 ? kTickMax - ticks[i] : ticks[i];
           degrees[i] = static_cast<double>(oriented) * 360.0 / kTickMax;
@@ -406,7 +529,8 @@ class ArmController {
     }
     std::array<double, 4> degrees{};
     for (int i = 0; i < 4; ++i) {
-      const int tick = std::clamp(ticks[i], 0, kTickMax);
+      const int tick = ticks[i];
+      limits_[i].check_position(kIds[i], tick);
       const int oriented = config_.motor_direction[i] < 0 ? kTickMax - tick : tick;
       degrees[i] = static_cast<double>(oriented) * 360.0 / kTickMax;
     }
@@ -474,6 +598,10 @@ class ArmController {
       }
     }
 
+    // A fault can precede the first torque-on preflight. Recheck EEPROM
+    // without clearing the device's latched hardware alert.
+    check_drive_mode(motor_id, true);
+    const auto recovery_limits = read_position_limits(motor_id, true);
     // A shutdown reboot may restore Torque Enable. Before reboot, replace the
     // possibly stale goal with the latest measured position. This is only
     // attempted while torque is off and the hardware error is latched.
@@ -483,6 +611,7 @@ class ArmController {
     if (present_tick < 0 || present_tick > kTickMax) {
       throw std::runtime_error("faulted_motor_position_unavailable");
     }
+    recovery_limits.check_position(motor_id, present_tick);
     write4_allow_hardware_alert(motor_id, kGoalPosition,
                                 static_cast<uint32_t>(present_tick));
     uint32_t preloaded_goal = 0;
@@ -658,26 +787,94 @@ class ArmController {
     }
   }
 
-  void apply_motor_gains(size_t index) {
-    const auto id = kIds[index];
-    if (!motor_gains_[index])
-      throw std::runtime_error("missing motor gains ID " + std::to_string(id));
-    auto expected = *motor_gains_[index];
-    GainBlock actual{};
+  template <typename T>
+  T read_register(uint8_t id, uint16_t address, bool allow_hardware_alert = false) {
+    T value{};
     uint8_t error = 0;
-    const int write = packet_->writeTxRx(port_.get(), id, kVelocityIGain, expected.size(),
+    int rc;
+    if constexpr (sizeof(T) == 1)
+      rc = packet_->read1ByteTxRx(port_.get(), id, address, &value, &error);
+    else if constexpr (sizeof(T) == 2)
+      rc = packet_->read2ByteTxRx(port_.get(), id, address, &value, &error);
+    else
+      rc = packet_->read4ByteTxRx(port_.get(), id, address, &value, &error);
+    if (allow_hardware_alert)
+      check_result_allow_hardware_alert(rc, error, id);
+    else
+      check_feedback(rc, error, id);
+    return value;
+  }
+
+  void verify_mode(uint8_t id, uint8_t expected) {
+    if (read_register<uint8_t>(id, kOperatingMode) != expected)
+      throw std::runtime_error("operating mode mismatch ID " + std::to_string(id));
+  }
+
+  void check_drive_mode(uint8_t id, bool allow_hardware_alert = false) {
+    // Torque On by Goal Update would defeat the all-axis preload barrier.
+    if (read_register<uint8_t>(id, kDriveMode, allow_hardware_alert) & 0x08)
+      throw std::runtime_error("unsafe Drive Mode: automatic torque ON ID " + std::to_string(id));
+  }
+
+  AxisLimits read_position_limits(uint8_t id, bool allow_hardware_alert = false) {
+    AxisLimits limits;
+    limits.min_tick = read_register<uint32_t>(id, kMinPositionLimit, allow_hardware_alert);
+    limits.max_tick = read_register<uint32_t>(id, kMaxPositionLimit, allow_hardware_alert);
+    if (limits.min_tick > limits.max_tick || limits.max_tick > kTickMax)
+      throw std::runtime_error("invalid position limits ID " + std::to_string(id));
+    return limits;
+  }
+
+  void configure_mode(uint8_t id) {
+    check_drive_mode(id);
+    if (id != 5) {
+      // Mode 5 honors offsets ignored by mode 3 and ignores the EEPROM
+      // single-turn goal limits. Keep the calibrated frame and bounds.
+      const auto offset = static_cast<int32_t>(read_register<uint32_t>(id, kHomingOffset));
+      if (offset < -1024 || offset > 1024)
+        throw std::runtime_error("incompatible Homing Offset ID " + std::to_string(id));
+      auto& limits = limits_[id - 1];
+      limits = read_position_limits(id);
+      const auto device_limit = read_register<uint16_t>(id, kCurrentLimit);
+      if (!device_limit || device_limit > kMaxCurrentRaw)
+        throw std::runtime_error("invalid EEPROM Current Limit ID " + std::to_string(id));
+      limits.device_current_raw = device_limit;
+    }
+    const uint8_t mode = id == 5 ? kPositionMode : kCurrentBasedPositionMode;
+    if (read_register<uint8_t>(id, kOperatingMode) != mode) {
+      write1(id, kOperatingMode, mode);
+      verify_mode(id, mode);
+    }
+  }
+
+  void write_current(uint8_t id, uint16_t value) {
+    uint8_t error = 0;
+    const int rc = packet_->write2ByteTxRx(port_.get(), id, kGoalCurrent, value, &error);
+    check_feedback(rc, error, id);
+    const auto measured = read_register<uint16_t>(id, kGoalCurrent);
+    if (measured != value)
+      throw std::runtime_error("Goal Current mismatch ID " + std::to_string(id) +
+                               " expected " + std::to_string(value) +
+                               " read " + std::to_string(measured));
+  }
+
+  template <size_t N>
+  void write_gains(uint8_t id, uint16_t start, std::array<uint8_t, N> expected) {
+    std::array<uint8_t, N> actual{};
+    uint8_t error = 0;
+    const int write = packet_->writeTxRx(port_.get(), id, start, expected.size(),
                                          expected.data(), &error);
-    check_result(write, error, id);
+    check_feedback(write, error, id);
     error = 0;
-    const int read = packet_->readTxRx(port_.get(), id, kVelocityIGain, actual.size(),
+    const int read = packet_->readTxRx(port_.get(), id, start, actual.size(),
                                        actual.data(), &error);
-    check_result(read, error, id);
+    check_feedback(read, error, id);
     for (size_t offset = 0; offset < actual.size(); offset += 2) {
       const int requested = expected[offset] | (expected[offset + 1] << 8);
       const int measured = actual[offset] | (actual[offset + 1] << 8);
       if (requested != measured)
         throw std::runtime_error("gain mismatch ID " + std::to_string(id) +
-                                 " address " + std::to_string(kVelocityIGain + offset) +
+                                 " address " + std::to_string(start + offset) +
                                  " expected " + std::to_string(requested) +
                                  " read " + std::to_string(measured));
     }
@@ -687,11 +884,10 @@ class ArmController {
     if (manual_profile_verified_) return;
     // Drive Mode bit 2 changes the velocity register to a duration in ms.
     // Check once per torque cycle before delegating motion to the servos.
-    constexpr uint16_t drive_mode = 10;
     for (int i = 0; i < 4; ++i) {
       uint8_t mode = 0, error = 0;
       uint32_t velocity = 0;
-      int result = packet_->read1ByteTxRx(port_.get(), kIds[i], drive_mode, &mode, &error);
+      int result = packet_->read1ByteTxRx(port_.get(), kIds[i], kDriveMode, &mode, &error);
       check_motion_io(result, error, kIds[i]);
       result = packet_->read4ByteTxRx(port_.get(), kIds[i], kProfileVelocity, &velocity, &error);
       check_motion_io(result, error, kIds[i]);
@@ -744,16 +940,21 @@ class ArmController {
     if (!first_error.empty()) throw std::runtime_error(first_error);
   }
 
+  uint32_t checked_tick(size_t i, double degrees) const {
+    const double high = i == 0
+                            ? std::min(config_.linear_motor_limit_deg, config_.motor_max_deg[i])
+                            : config_.motor_max_deg[i];
+    const auto tick = tick_for_degrees(degrees, config_.motor_direction[i],
+                                       config_.motor_min_deg[i], high);
+    limits_[i].check_position(kIds[i], tick);
+    return static_cast<uint32_t>(tick);
+  }
+
   void write_arm_degrees(const std::array<double, 4>& degrees) {
     writer_.clearParam();
     std::array<std::array<uint8_t, 4>, 4> data{};
     for (int i = 0; i < 4; ++i) {
-      const double high = i == 0
-                              ? std::min(config_.linear_motor_limit_deg,
-                                         config_.motor_max_deg[i])
-                              : config_.motor_max_deg[i];
-      const uint32_t tick = static_cast<uint32_t>(tick_for_degrees(
-          degrees[i], config_.motor_direction[i], config_.motor_min_deg[i], high));
+      const uint32_t tick = checked_tick(i, degrees[i]);
       for (int byte = 0; byte < 4; ++byte) {
         data[i][byte] = static_cast<uint8_t>((tick >> (8 * byte)) & 0xff);
       }
@@ -765,6 +966,21 @@ class ArmController {
   }
 
   void read_positions(std::array<int32_t, 5>& ticks) {
+    read_position_group(ticks);
+    if (!torque_enabled_) return;
+    // EEPROM limits constrain goals. They are not a trip threshold for
+    // measured overshoot. Confirm a genuinely multi-turn reading using a
+    // second coherent scan before invalidating the single-turn mapping.
+    for (size_t i = 0; i < 4; ++i) {
+      if (ticks[i] >= 0 && ticks[i] <= kTickMax) continue;
+      read_position_group(ticks);
+      for (size_t j = 0; j < 4; ++j)
+        AxisLimits{}.check_position(kIds[j], ticks[j]);
+      break;
+    }
+  }
+
+  void read_position_group(std::array<int32_t, 5>& ticks) {
     check_feedback(reader_.txRxPacket(), 0, 254);
     for (size_t index = 0; index < ids_.size(); ++index) {
       if (!reader_.isAvailable(kIds[index], kPresentPosition, 4)) {
@@ -801,9 +1017,15 @@ class ArmController {
                 << " voltage_dV=" << axis.word(kVoltage)
                 << " temperature_C=" << int(axis.byte(kTemperature))
                 << " hardware_error=" << int(status)
-                << " position_tick=" << axis.dword(kPresentPosition)
-                << " goal_tick=" << axis.dword(kGoalPosition)
-                << " effort_raw=" << int16_t(axis.word(kPresentCurrent)) << std::endl;
+                << " position_tick=" << static_cast<int32_t>(axis.dword(kPresentPosition))
+                << " goal_tick=" << static_cast<int32_t>(axis.dword(kGoalPosition))
+                << " effort_raw=" << int16_t(axis.word(kPresentCurrent));
+      if (id != 5) {
+        std::cerr << " position_pid=" << axis.word(kPositionDGain + 4)
+                  << '/' << axis.word(kPositionDGain + 2) << '/' << axis.word(kPositionDGain)
+                  << " goal_current_raw=" << int16_t(axis.word(kGoalCurrent));
+      }
+      std::cerr << std::endl;
       next_log_[index] = now + 1;
     }
     check_result(rc, error, id);
@@ -900,6 +1122,16 @@ class ArmController {
     std::cerr << "[robot-arm] " << fault_ << std::endl;
   }
 
+  bool axis_over_limit(size_t index, const AxisFeedback& axis) {
+    if (index >= 4) return false;
+    elesim_arm::CurrentReading reading;
+    if (index == 1) reading.roll_tick = axis.dword(kPresentPosition);
+    reading.torque_enabled = observed_[index] == 1;
+    reading.ma[index] = static_cast<int32_t>(std::lround(
+        static_cast<int16_t>(axis.word(kPresentCurrent)) * kCurrentUnitMa));
+    return over_limit(kIds[index], reading, true);
+  }
+
   // One ID per lock acquisition so an emergency stop need not wait for
   // every disconnected servo. Never publish partial data as a coherent pose.
   void probe_hold_axis() {
@@ -914,16 +1146,10 @@ class ArmController {
       return;
     }
     const auto tick = axis.dword(kPresentPosition);
-    const auto raw = int16_t(axis.word(kPresentCurrent));
-    if (id != 5) {
-      elesim_arm::CurrentReading reading;
-      if (id == 2) reading.roll_tick = tick;
-      reading.torque_enabled = observed_[index] == 1;
-      reading.ma[index] = int32_t(std::lround(raw * kCurrentUnitMa));
-      if (over_limit(id, reading, true)) return;
-    }
+    if (axis_over_limit(index, axis)) return;
     if (observed_[index] == 0) return;
-    if (!torque_enabled_ || tick > kTickMax)
+    limits_[index].check_position(id, static_cast<int32_t>(tick));
+    if (!torque_enabled_)
       throw std::runtime_error("unsafe hold feedback ID " + std::to_string(id));
     uint8_t error = 0;
     if (held_[index]) return;
@@ -1053,6 +1279,8 @@ class ArmController {
   std::string device_;
   ElesimArmConfig config_;
   std::array<std::optional<GainBlock>, 4> motor_gains_{};
+  std::array<std::optional<int32_t>, 4> startup_current_ma_{};
+  std::array<AxisLimits, 5> limits_{};
   bool manual_profile_verified_ = false;
   int32_t roll_current_limit_ma_ = 0;
   elesim_arm::CurrentTrace<32> current_trace_;
@@ -1133,6 +1361,23 @@ void* elesim_arm_create(const char* device, const ElesimArmConfig* config,
 int elesim_arm_set_motor_gains(void* handle, int32_t id, const int32_t* gains,
                                char* error, size_t size) {
   return guarded([&] { arm(handle).set_motor_gains(id, gains); }, error, size);
+}
+int elesim_arm_set_startup_current(void* handle, int32_t id, int32_t ma,
+                                   char* error, size_t size) {
+  return guarded([&] { arm(handle).set_startup_current(id, ma); }, error, size);
+}
+int elesim_arm_set_motor_tuning(void* handle, int32_t id, const int32_t* pid, int32_t ma,
+                                char* error, size_t size) {
+  bool rejected = false;
+  const int rc = guarded([&] {
+    try {
+      arm(handle).set_motor_tuning(id, pid, ma);
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+      throw;
+    }
+  }, error, size);
+  return rejected ? -2 : rc;
 }
 int elesim_arm_set_claw_enabled(void* handle, int32_t enabled, char* error, size_t size) {
   return guarded([&] {

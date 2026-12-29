@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -357,6 +358,91 @@ def test_only_explicit_manual_goals_use_direct_write():
         assert value.apply(request)[0]
         assert not value.apply(request)[0]
     assert calls == ["manual", "stream", "stream", "stream"]
+
+
+@pytest.fixture
+def tuning_runtime():
+    value, _ = runtime()
+    native = FakeNativeArm()
+    sample = native.snapshot()
+    sample.torque_enabled = True
+    sample.torque_by_id = dict.fromkeys(range(1, 5), True)
+    native.snapshot = lambda: sample
+    native.set_motor_tuning = Mock()
+    value.hw = native
+    value.grant_lease("pilot-a", "lease-a")
+    value.torque_enabled = True
+    return value, native, sample
+
+
+@pytest.mark.parametrize("changes, position, current", [
+    ({"position": {"d": 2, "i": 0, "p": 900}}, (900, 0, 2), None),
+    ({"goal_current_ma": 0}, None, 0),
+    ({"goal_current_ma": 300, "position": {"p": 150, "i": 2, "d": 7}}, (150, 2, 7), 300),
+])
+def test_motor_tuning_preserves_torque_and_motion_authority(tuning_runtime, changes, position, current):
+    value, native, _ = tuning_runtime
+    payload = {"command": "set_motor_tuning", "motor_id": 3, **changes}
+    assert value.apply(command(payload, lease="wrong")) == (False, "lease_mismatch")
+    assert value.apply(command(payload)) == (True, "motor_tuning_applied")
+    assert value.apply(command(payload)) == (False, "stale_sequence")
+    native.set_motor_tuning.assert_called_once_with(3, position=position, goal_current_ma=current)
+    assert native.torque_on_count == native.torque_off_count == native.safe_hold_count == 0
+    assert native.target is None and native.claw_target is None and value.torque_enabled
+
+
+def test_motor_tuning_requires_native_confirmed_axis_torque_and_no_fault(tuning_runtime):
+    value, native, sample = tuning_runtime
+    payload = {"command": "set_motor_tuning", "motor_id": 3, "goal_current_ma": 300}
+    value.hw = FakeArm()
+    assert value.apply(command(payload)) == (False, "native_arm_unavailable")
+    value.hw = native
+    value.torque_enabled = False
+    assert value.apply(command(payload, seq=3)) == (False, "arm_torque_off")
+    value.torque_enabled = True
+    for seq, observed in enumerate((False, None), 4):
+        sample.torque_by_id[3] = observed
+        assert value.apply(command(payload, seq=seq)) == (False, "motor_torque_not_confirmed")
+    sample.torque_by_id[3] = True
+    sample.fault = "native fault before monitor tick"
+    assert value.apply(command(payload, seq=6)) == (False, "safety_fault_latched")
+    sample.fault = ""
+    value.safety_fault = "latched"
+    assert value.apply(command(payload, seq=7)) == (False, "safety_fault_latched")
+    native.set_motor_tuning.assert_not_called()
+
+
+def test_motor_tuning_validates_before_writing_and_respects_roll_override(tuning_runtime):
+    value, native, _ = tuning_runtime
+    value.hardware_config = replace(value.hardware_config, current_limit_ma=2500, roll_current_limit_ma=4400)
+    payload = {"command": "set_motor_tuning", "motor_id": 1, "goal_current_ma": 4400}
+    invalid = command(payload.copy())
+    invalid.payload["motor_id"] = 5
+    assert value.apply(invalid) == (False, "invalid_motor_tuning")
+    assert value.apply(command(payload, seq=3)) == (False, "goal_current_exceeds_motor_limit")
+    assert value.apply(command(dict(payload, motor_id=2), seq=4)) == (True, "motor_tuning_applied")
+    native.set_motor_tuning.assert_called_once_with(2, position=None, goal_current_ma=4400)
+    native.set_motor_tuning.side_effect = ValueError("device limit exceeded")
+    ok, reason = value.apply(command(dict(payload, motor_id=2), seq=5))
+    assert not ok and "device limit exceeded" in reason
+    assert not value.safety_fault and value.torque_enabled and not native.torque_off_count
+
+
+@pytest.mark.parametrize("hold", [False, True])
+def test_motor_tuning_failures_preserve_communication_hold_or_trip_fault(tuning_runtime, hold):
+    value, native, sample = tuning_runtime
+
+    def failed_write(*args, **kwargs):
+        if hold:
+            sample.fault = "missing feedback"
+            sample.communication_hold = True
+        raise RuntimeError("tuning verification failed")
+
+    native.set_motor_tuning.side_effect = failed_write
+    ok, reason = value.apply(command({"command": "set_motor_tuning", "motor_id": 2, "goal_current_ma": 300}))
+    assert not ok and reason == value.safety_fault
+    assert ("missing feedback" if hold else "tuning verification failed") in reason
+    assert native.torque_off_count == (0 if hold else 1)
 
 
 def test_imu_model_requires_native_arm_and_reports_exact_selection() -> None:

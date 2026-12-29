@@ -915,7 +915,7 @@ def test_second_pilot_cannot_take_busy_target() -> None:
     assert "unavailable" in error[0].payload["reason"]
 
 
-@pytest.mark.parametrize("command", ["ports", "torque_on", "torque_off", "estop", "target"])
+@pytest.mark.parametrize("command", ["ports", "torque_on", "torque_off", "estop", "target", "set_motor_tuning"])
 def test_one_shot_command_route_and_authority(command):
     bus = _Bus()
     pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)
@@ -934,6 +934,8 @@ def test_one_shot_command_route_and_authority(command):
     payload = {"command": command}
     if command == "target":
         payload["q"] = [0.0] * 4
+    if command == "set_motor_tuning":
+        payload.update(motor_id=1, goal_current_ma=300)
     sent = pilot.send("motion_command", target_id="robot-a", lease_id=grant.lease_id, payload=payload)
     assert routes == [command == "target"]
     delivered, = _messages(robot)
@@ -942,6 +944,12 @@ def test_one_shot_command_route_and_authority(command):
         publish(sent, motion=routes[0])
         assert not _messages(robot)
         assert "stale_sequence" in _messages(pilot)[0].payload["reason"]
+
+
+@pytest.mark.parametrize("role", ["robot", "sim"])
+def test_motor_tuning_delivery_requires_robot(role):
+    _check_motion_delivery(role, (), {"command": "set_motor_tuning", "motor_id": 3, "goal_current_ma": 300},
+                           None if role == "robot" else "requires a Robot")
 
 
 @pytest.mark.parametrize("role", ["robot", "sim"])

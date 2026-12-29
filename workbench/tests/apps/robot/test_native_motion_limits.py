@@ -9,9 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from elesim_protocol import SimMappingConfig, linear_effective_q_bounds
+from elesim_protocol import SimMappingConfig, linear_effective_q_bounds, make_envelope
 from elesim_robot.arm.dynamixel import NativeArm, _native_config
 from elesim_robot.config import HardwareConfig, SafetyConfig, load_config
+from elesim_robot.runtime import RobotRuntime
 
 ROOT = Path(__file__).resolve().parents[4]
 NATIVE = ROOT / "payload/runtime/native/robot/native_arm"
@@ -37,6 +38,14 @@ extern "C" const char* probe_current_window() {
   return line.c_str();
 }
 extern "C" unsigned fake_read(int id, int address) { return dynamixel::registers[id][address]; }
+extern "C" void fake_register(int id, int address, unsigned value) {
+  dynamixel::registers[id][address] = value;
+}
+extern "C" void fake_ignore_write(int address) { dynamixel::ignored_write_address = address; }
+extern "C" void fake_overrun_once(int id) { dynamixel::single_overrun_id = id; }
+extern "C" int fake_overrun_pending() { return dynamixel::single_overrun_id; }
+extern "C" int fake_current_at_enable(int id) { return dynamixel::current_at_enable[id]; }
+extern "C" int fake_current_at_pid_write() { return dynamixel::current_at_live_pid_write; }
 extern "C" void probe_profiles(int32_t* profiles, double* rates) {
   elesim_arm::constrain_arm_profiles(profiles, rates);
 }
@@ -67,6 +76,9 @@ extern "C" void fake_clear_gains() {
 }
 extern "C" void fake_reset() {
   dynamixel::gain_failure = 0;
+  dynamixel::ignored_write_address = -1;
+  dynamixel::single_overrun_id = 0;
+  dynamixel::current_at_live_pid_write = -1;
   dynamixel::torque_enables = 0;
   dynamixel::fail_tx = false;
   dynamixel::missing_id = 0;
@@ -76,7 +88,12 @@ extern "C" void fake_reset() {
     dynamixel::hardware_errors[id] = 0;
     dynamixel::reboot_count[id] = 0;
     dynamixel::goal_at_reboot[id] = 0;
+    dynamixel::current_at_enable[id] = -1;
     for (int address=0; address<256; ++address) dynamixel::registers[id][address] = 0;
+    dynamixel::registers[id][0] = id == 5 ? 1060 : id == 3 ? 1120 : 1130;
+    dynamixel::registers[id][11] = 3;
+    if (id <= 4) dynamixel::registers[id][38] = 2047;
+    dynamixel::registers[id][48] = 4095;
     dynamixel::registers[id][120] = 32001;
     dynamixel::registers[id][144] = 121;
     dynamixel::registers[id][146] = 38;
@@ -103,6 +120,7 @@ def make_arm(path, *, safety=None, hardware=None):
     lib.fake_reset()
     lib.fake_read.argtypes = [ctypes.c_int, ctypes.c_int]
     lib.fake_read.restype = ctypes.c_uint
+    lib.fake_register.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint]
     arm.open()
     return arm, lib
 
@@ -180,10 +198,292 @@ def test_torque_on_preloads_measured_hold_before_enabling_any_motor(controller_l
     try:
         arm.torque_on_all()
         assert lib.fake_bad_enable() == 0
+        assert [lib.fake_read(i, 11) for i in arm.ids] == [5, 5, 5, 5, 3]
+        assert [lib.fake_current_at_enable(i) for i in arm.ids] == [1635] * 4 + [0]
         assert [lib.fake_read(i, 112) for i in range(1, 6)] == [218, 218, 122, 218, 20]
         for motor in range(1, 6):
             assert lib.fake_read(motor, 64) == 1, f"motor {motor} torque not enabled"
             assert lib.fake_read(motor, 116) == lib.fake_read(motor, 132)
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("address, message", [
+    (11, "mode mismatch"), (102, "Goal Current mismatch"), (116, "goal preload mismatch"),
+])
+def test_mode5_rejects_silent_write_loss_before_torque(controller_library, address, message):
+    arm, lib = make_arm(controller_library)
+    try:
+        lib.fake_ignore_write(address)
+        with pytest.raises(RuntimeError, match=message):
+            arm.torque_on_all()
+        assert lib.fake_enables() == 0
+        assert all(lib.fake_read(i, 64) == 0 for i in arm.ids)
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("motor, address, value, message", [
+    (2, 0, 1060, "unexpected motor model"), (5, 0, 1130, "unexpected motor model"),
+    (1, 10, 8, "Drive Mode"), (5, 10, 8, "Drive Mode"),
+    (2, 20, -1025, "Homing Offset"), (4, 20, 1025, "Homing Offset"),
+    (1, 38, 0, "Current Limit"), (3, 38, 2048, "Current Limit"),
+    (2, 48, 4096, "position limits"), (2, 52, 4096, "position limits"),
+    (3, 132, -1, "position outside"), (4, 132, 4096, "position outside"),
+    (4, 52, 2049, "position outside"), (4, 48, 2047, "position outside"),
+])
+def test_mode5_preflight_rejects_unsafe_registers(controller_library, motor, address, value, message):
+    arm, lib = make_arm(controller_library)
+    try:
+        lib.fake_register(motor, address, value)
+        with pytest.raises(RuntimeError, match=message):
+            arm.torque_on_all()
+        assert lib.fake_enables() == 0
+        assert all(lib.fake_read(i, 64) == 0 for i in arm.ids)
+        if address == 10:
+            assert lib.fake_read(motor, 116) == 0  # A goal write could switch on torque.
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("bend", [-math.pi / 5, math.pi / 5])
+def test_mode5_enforces_eeprom_position_limits_on_reversed_axis(controller_library, bend):
+    arm, lib = make_arm(controller_library)
+    try:
+        lib.fake_register(4, 52, 2000)
+        lib.fake_register(4, 48, 2100)
+        arm.torque_on_all()
+        with pytest.raises(RuntimeError):
+            arm.manual_q((-.1, 0., 0., bend))
+        assert lib.fake_arm_writes() == 0
+    finally:
+        arm.close()
+
+
+def test_transient_encoder_crossing_is_confirmed_before_fault(controller_library):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        lib.fake_overrun_once(4)
+        wait_until(lambda: not lib.fake_overrun_pending())
+        state = arm.snapshot()
+        assert state.valid and state.torque_enabled and not state.fault
+        assert state.ticks[4] == 2048
+        assert lib.fake_enables() == len(arm.ids) and lib.fake_arm_writes() == 0
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("tick", [-1, 4096])
+def test_energized_multi_turn_feedback_cannot_be_clamped_to_a_valid_pose(controller_library, tick):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        lib.fake_register(3, 132, tick)
+        wait_until(lambda: bool(arm.snapshot().fault))
+        state = arm.snapshot()
+        assert not state.valid and not state.torque_enabled and not state.communication_hold
+        assert lib.fake_read(3, 116) == 2048
+    finally:
+        arm.close()
+
+
+def test_goal_current_uses_per_motor_configuration_and_both_caps(controller_library):
+    hardware = HardwareConfig(current_limit_ma=2500, roll_current_limit_ma=4400)
+    gains = list(hardware.motor_gains)
+    gains[3] = replace(gains[3], goal_current_ma=300)
+    arm, lib = make_arm(controller_library, hardware=replace(hardware, motor_gains=tuple(gains)))
+    try:
+        lib.fake_register(3, 38, 500)
+        arm.torque_on_all()
+        assert [lib.fake_current_at_enable(i) for i in arm.ids] == [929, 1635, 500, 111, 0]
+        assert [lib.fake_read(i, 38) for i in arm.ids] == [2047, 2047, 500, 2047, 0]
+        for motor, ma in [(1, 2501), (2, 4401), (3, 1346)]:
+            with pytest.raises(ValueError):
+                arm.set_motor_tuning(motor, position=(500, 0, 0), goal_current_ma=ma)
+        assert lib.fake_current_at_pid_write() == -1
+        assert [lib.fake_read(i, 102) for i in arm.ids] == [929, 1635, 500, 111, 0]
+        assert arm.snapshot().torque_enabled and not arm.snapshot().fault
+        arm.set_motor_tuning(4, goal_current_ma=0)
+        assert lib.fake_read(4, 102) == 0
+        assert lib.fake_read(4, 64) == 1
+        arm.torque_off_all()
+        arm.torque_on_all()
+        assert lib.fake_current_at_enable(4) == 111
+    finally:
+        arm.close()
+
+
+def test_configured_goal_current_over_eeprom_limit_prevents_torque(controller_library):
+    hardware = HardwareConfig()
+    gains = list(hardware.motor_gains)
+    gains[3] = replace(gains[3], goal_current_ma=300)
+    arm, lib = make_arm(controller_library, hardware=replace(hardware, motor_gains=tuple(gains)))
+    try:
+        lib.fake_register(4, 38, 110)
+        with pytest.raises(RuntimeError):
+            arm.torque_on_all()
+        assert lib.fake_enables() == 0
+        assert lib.fake_read(4, 38) == 110
+    finally:
+        arm.close()
+
+
+def test_explicit_startup_cap_above_eeprom_is_not_silently_reduced(controller_library):
+    hardware = HardwareConfig()
+    gains = list(hardware.motor_gains)
+    gains[2] = replace(gains[2], goal_current_ma=1346)
+    arm, lib = make_arm(controller_library, hardware=replace(hardware, motor_gains=tuple(gains)))
+    try:
+        lib.fake_register(3, 38, 500)  # 1345 mA
+        with pytest.raises(RuntimeError, match="Goal Current exceeds"):
+            arm.torque_on_all()
+        assert lib.fake_enables() == 0
+        assert lib.fake_read(3, 38) == 500
+    finally:
+        arm.close()
+
+
+def test_robot_tuning_ack_requires_real_native_readback(controller_library):
+    hardware = HardwareConfig()
+    arm, lib = make_arm(controller_library, hardware=hardware)
+    runtime = RobotRuntime(mapping=SimMappingConfig(), hardware_config=hardware)
+    runtime.hw = arm
+
+    def apply(seq, **payload):
+        return runtime.apply(make_envelope(
+            "motion_command", "pilot-a", target_id="robot-a", payload=payload,
+            seq=seq, lease_id="lease-a",
+        ))
+
+    try:
+        runtime.grant_lease("pilot-a", "lease-a")
+        assert apply(1, command="torque_on") == (True, "torque_on")
+        tuning = dict(command="set_motor_tuning", motor_id=4, goal_current_ma=300,
+                      position={"p": 700, "i": 0, "d": 4})
+        assert apply(2, **tuning) == (True, "motor_tuning_applied")
+        assert [lib.fake_read(4, a) for a in (80, 82, 84, 102)] == [4, 0, 700, 111]
+        assert lib.fake_enables() == 5 and lib.fake_arm_writes() == 0
+        lib.fake_ignore_write(102)
+        ok, reason = apply(3, command="set_motor_tuning", motor_id=4, goal_current_ma=500)
+        assert not ok and "Goal Current mismatch" in reason
+        assert runtime.safety_fault and not runtime.torque_enabled
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("motor", [1, 2, 3, 4])
+def test_live_motor_tuning_preserves_motion_and_other_axes(controller_library, motor):
+    arm, lib = make_arm(controller_library)
+    try:
+        with pytest.raises(RuntimeError):
+            arm.set_motor_tuning(motor, position=(300, 0, 1))
+        arm.torque_on_all()
+        arm.manual_q((-.07, .2, -.1, .15))
+        addresses = (11, 38, 64, 76, 78, 80, 82, 84, 102, 108, 112, 116)
+
+        def registers():
+            return {(i, address): lib.fake_read(i, address) for i in arm.ids for address in addresses}
+
+        expected = registers()
+        arm.set_motor_tuning(motor, position=(711, 259, 17), goal_current_ma=300)
+        assert lib.fake_current_at_pid_write() == 111  # Lower the cap first.
+        expected.update({(motor, 80): 17, (motor, 82): 259, (motor, 84): 711, (motor, 102): 111})
+        assert registers() == expected
+        arm.set_motor_tuning(motor, position=(500, 0, 1), goal_current_ma=4400)
+        assert lib.fake_current_at_pid_write() == 111  # Raise the cap last.
+        expected.update({(motor, 80): 1, (motor, 82): 0, (motor, 84): 500, (motor, 102): 1635})
+        assert registers() == expected
+        arm.set_motor_tuning(motor, position=(16383, 0, 0))
+        arm.set_motor_tuning(motor, goal_current_ma=3)
+        expected.update({(motor, 80): 0, (motor, 84): 16383, (motor, 102): 1})
+        assert registers() == expected
+        assert lib.fake_enables() == len(arm.ids) and lib.fake_arm_writes() == 1
+        assert arm.snapshot().torque_enabled and not arm.snapshot().fault
+        arm.torque_off_all()
+        arm.torque_on_all()
+        assert lib.fake_read(motor, 84) == 1200
+        assert lib.fake_current_at_enable(motor) == 1635
+    finally:
+        arm.close()
+
+
+def test_live_tuning_rejects_invalid_values_before_touching_hardware(controller_library):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        for motor in (0, 5, True, 2**32 + 1):
+            with pytest.raises(ValueError):
+                arm.set_motor_tuning(motor, goal_current_ma=300)
+        with pytest.raises(ValueError):
+            arm.set_motor_tuning(1)
+        for ma in (-1, 1, 2, 4401, 2**32 + 3, 300., True):
+            with pytest.raises(ValueError):
+                arm.set_motor_tuning(1, position=(300, 0, 1), goal_current_ma=ma)
+        for pid in ((500, 0), (500, -1, 0), (16384, 0, 0), (500, 0, False), (500., 0, 0)):
+            with pytest.raises(ValueError):
+                arm.set_motor_tuning(1, position=pid, goal_current_ma=300)
+        assert lib.fake_current_at_pid_write() == -1
+        assert lib.fake_read(1, 102) == 1635 and lib.fake_read(1, 84) == 1200
+        assert arm.snapshot().torque_enabled and not arm.snapshot().fault
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("failure", [1, 2])
+def test_live_tuning_transport_failure_enters_communication_hold(controller_library, failure):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        arm.manual_q((-.07, .2, -.1, .15))
+        lib.fake_gain_failure(failure)
+        with pytest.raises(RuntimeError):
+            arm.set_motor_tuning(4, position=(300, 0, 1))
+        lib.fake_gain_failure(0)
+        wait_until(lambda: all(lib.fake_read(i, 116) == 2048 for i in range(1, 5)))
+        assert arm.snapshot().communication_hold and arm.snapshot().torque_enabled
+        with pytest.raises(RuntimeError):
+            arm.set_motor_tuning(1, goal_current_ma=300)
+        assert lib.fake_enables() == len(arm.ids)
+    finally:
+        arm.close()
+
+
+def test_tuning_requires_actual_torque_and_cannot_rearm_a_lost_axis(controller_library):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        lib.fake_set_torque(4, 0)
+        with pytest.raises(RuntimeError):
+            arm.set_motor_tuning(4, goal_current_ma=300)
+        assert arm.snapshot().communication_hold
+        assert lib.fake_read(4, 102) == 1635
+        assert lib.fake_read(4, 64) == 0
+        assert lib.fake_enables() == len(arm.ids)
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("fault", ["pid", "current", "overcurrent", "mode"])
+def test_live_tuning_latches_unsafe_feedback(controller_library, fault):
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        if fault == "pid":
+            lib.fake_gain_failure(3)
+        elif fault == "current":
+            lib.fake_ignore_write(102)
+        elif fault == "mode":
+            lib.fake_register(4, 11, 3)
+        else:
+            lib.fake_set_load_raw(4, 1636)
+        with pytest.raises(RuntimeError):
+            arm.set_motor_tuning(4, position=(300, 0, 1), goal_current_ma=300)
+        state = arm.snapshot()
+        assert state.fault and not state.torque_enabled and not state.communication_hold
+        assert all(lib.fake_read(i, 64) == 0 for i in arm.ids)
+        if fault != "pid":
+            assert lib.fake_current_at_pid_write() == -1
     finally:
         arm.close()
 
@@ -477,6 +777,22 @@ def test_reboot_faulted_motor_requires_hardware_fault_and_torque_off(controller_
         arm.torque_on_all()
         with pytest.raises(RuntimeError, match="torque_must_be_off"):
             arm.reboot_faulted_motor()
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("address,value", [(10, 8), (48, 2000), (52, 2100)])
+def test_reboot_preload_cannot_energize_motor_or_bypass_position_limits(
+        controller_library, address, value):
+    arm, lib = make_arm(controller_library, safety=SafetyConfig(monitor_period_s=0.01))
+    try:
+        lib.fake_register(4, address, value)
+        lib.fake_set_hardware_error(4, 1)
+        wait_until(lambda: "Hardware error occurred" in arm.snapshot().fault)
+        with pytest.raises(RuntimeError, match="Drive Mode|position outside"):
+            arm.reboot_faulted_motor()
+        assert lib.fake_enables() == 0 and lib.fake_reboot_count(4) == 0
+        assert lib.fake_read(4, 116) == 0
     finally:
         arm.close()
 

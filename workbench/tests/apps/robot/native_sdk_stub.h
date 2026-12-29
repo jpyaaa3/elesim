@@ -14,9 +14,13 @@
 #define COMM_RX_CORRUPT -3002
 namespace dynamixel {
 inline std::atomic<int> gain_failure{0};
+inline std::atomic<int> ignored_write_address{-1};
+inline std::atomic<int> current_at_live_pid_write{-1};
+inline std::array<std::atomic<int>, 6> current_at_enable{};
 inline std::atomic<int> torque_enables{0};
 inline std::atomic<bool> fail_tx{false};
 inline std::atomic<int> missing_id{0};
+inline std::atomic<int> single_overrun_id{0};
 inline std::array<std::array<std::atomic<uint32_t>, 256>, 6> registers{};
 inline std::array<std::atomic<uint8_t>, 6> hardware_errors{};
 inline std::array<std::atomic<int>, 6> reboot_count{};
@@ -47,20 +51,49 @@ class PacketHandler {
   }
   int write1ByteTxRx(PortHandler*, uint8_t id, uint16_t address, uint8_t value, uint8_t* error) {
     *error = hardware_errors[id].load() ? 0x80 : 0;
-    if (address == 64 && value == 1) ++torque_enables;
-    if (address == 64 && value == 1 && registers[id][116] != registers[id][132])
-      enabled_before_hold = 1;
+    if (id == 4 && ignored_write_address == address) return COMM_SUCCESS;
+    if (address == 11) {
+      if (registers[id][64] || (id == 5 && value != 3)) return COMM_TX_FAIL;
+      if (registers[id][11] != value) {
+        registers[id][108] = 0;
+        registers[id][112] = 0;
+        registers[id][102] = registers[id][38].load();
+      }
+    }
+    if (address == 64 && value == 1) {
+      ++torque_enables;
+      current_at_enable[id] = registers[id][102].load();
+      if (registers[id][116] != registers[id][132]) enabled_before_hold = 1;
+    }
+    registers[id][address] = value;
+    return 0;
+  }
+  int write2ByteTxRx(PortHandler*, uint8_t id, uint16_t address, uint16_t value, uint8_t* error) {
+    if (missing_id == id) return COMM_RX_TIMEOUT;
+    if (id > 4 || address != 102 || registers[id][11] != 5 || value > registers[id][38])
+      return COMM_TX_FAIL;
+    *error = hardware_errors[id].load() ? 0x80 : 0;
+    if (id == 4 && ignored_write_address == address) return COMM_SUCCESS;
     registers[id][address] = value;
     return 0;
   }
   int write4ByteTxRx(PortHandler*, uint8_t id, uint16_t address, uint32_t value, uint8_t* error) {
-    *error = hardware_errors[id].load() ? 0x80 : 0; registers[id][address] = value; return 0;
+    *error = hardware_errors[id].load() ? 0x80 : 0;
+    if (id == 4 && ignored_write_address == address) return COMM_SUCCESS;
+    registers[id][address] = value;
+    return 0;
   }
   int writeTxRx(PortHandler*, uint8_t id, uint16_t start, uint16_t length, uint8_t* data, uint8_t* error) {
-    if (id > 4 || start != 76 || length != 10 || registers[id][64] || registers[id][11] != 3)
+    if (missing_id == id) return COMM_RX_TIMEOUT;
+    if (id > 4 || registers[id][11] != 5) return COMM_TX_FAIL;
+    if (registers[id][64]) {
+      if (start != 80 || length != 6) return COMM_TX_FAIL;
+      current_at_live_pid_write = registers[id][102].load();
+    } else if (start != 76 || length != 10) {
       return COMM_TX_FAIL;
+    }
     if (id == 4 && gain_failure == 1) return COMM_TX_FAIL;
-    *error = 0;
+    *error = hardware_errors[id].load() ? 0x80 : 0;
     for (int i = 0; i < length; i += 2)
       registers[id][start+i] = data[i] | (data[i+1] << 8);
     return 0;
@@ -68,18 +101,18 @@ class PacketHandler {
   int readTxRx(PortHandler*, uint8_t id, uint16_t start, uint16_t length, uint8_t* data, uint8_t* error) {
     if (missing_id == id) return COMM_RX_TIMEOUT;
     *error = hardware_errors[id] ? 0x80 : 0;
-    if (start == 76 && length == 10) {
+    if ((start == 76 && length == 10) || (start == 80 && length == 6)) {
       if (id == 4 && gain_failure == 2) return COMM_RX_TIMEOUT;
       for (int i = 0; i < length; i += 2) {
         const auto value = registers[id][start+i].load();
         data[i] = value;
         data[i+1] = value >> 8;
       }
-      if (id == 4 && gain_failure == 3) data[9] ^= 1;
+      if (id == 4 && gain_failure == 3) data[length - 1] ^= 1;
       return 0;
     }
     if (start != 64) return COMM_RX_FAIL;
-    for (int address : {64, 70, 116, 120, 126, 132, 144, 146}) {
+    for (int address : {64, 70, 76, 78, 80, 82, 84, 102, 116, 120, 126, 132, 144, 146}) {
       uint32_t value = registers[id][address];
       for (int i = 0; i < 4 && address+i < start+length; ++i)
         data[address-start+i] = value >> (8*i);
@@ -87,6 +120,7 @@ class PacketHandler {
     return 0;
   }
   int read2ByteTxRx(PortHandler*, uint8_t id, uint16_t address, uint16_t* value, uint8_t* error) {
+    if (missing_id == id) return COMM_RX_TIMEOUT;
     *error = hardware_errors[id].load() ? 0x80 : 0; *value = static_cast<uint16_t>(registers[id][address]); return 0;
   }
   int read1ByteTxRx(PortHandler*, uint8_t id, uint16_t address, uint8_t* value, uint8_t* error) {
@@ -106,7 +140,13 @@ class GroupSyncRead {
   bool addParam(uint8_t) { return true; }
   int txRxPacket() { return missing_id ? COMM_RX_TIMEOUT : 0; }
   bool isAvailable(uint8_t, int, int) { return true; }
-  uint32_t getData(uint8_t id, int address, int) { return registers[id][address]; }
+  uint32_t getData(uint8_t id, int address, int) {
+    if (single_overrun_id == id && address == 132) {
+      single_overrun_id = 0;
+      return 4096;
+    }
+    return registers[id][address];
+  }
 };
 inline std::atomic<int> arm_writes{0};
 class GroupSyncWrite {

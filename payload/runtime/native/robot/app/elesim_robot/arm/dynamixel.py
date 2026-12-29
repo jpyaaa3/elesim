@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from elesim_protocol import IMU_MODEL_OPCODES, ImuModelDefinition, SimMappingConfig
 
 from elesim_protocol.arm_speed import motor_speed_limits
+from elesim_robot.config import validate_goal_current_ma
 
 if TYPE_CHECKING:
     from elesim_robot.config import HardwareConfig, SafetyConfig
@@ -184,7 +185,9 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         raise RuntimeError("Robot C++ arm ABI mismatch; rebuild the native controller")
     abi.argtypes = []
     abi.restype = ctypes.c_int
-    if abi() != 6:
+    if abi() != 6 or not all(hasattr(library, name) for name in (
+        "elesim_arm_set_startup_current", "elesim_arm_set_motor_tuning",
+    )):
         raise RuntimeError("Robot C++ arm ABI mismatch; rebuild the native controller")
     pointer = ctypes.c_void_p
     error = ctypes.c_void_p
@@ -248,6 +251,14 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         ctypes.POINTER(ctypes.c_double),
     ]
     library.elesim_arm_eval_model.restype = ctypes.c_int
+    library.elesim_arm_set_startup_current.argtypes = [
+        pointer, ctypes.c_int32, ctypes.c_int32, error, size,
+    ]
+    library.elesim_arm_set_startup_current.restype = ctypes.c_int
+    library.elesim_arm_set_motor_tuning.argtypes = [
+        pointer, ctypes.c_int32, ctypes.POINTER(ctypes.c_int32), ctypes.c_int32, error, size,
+    ]
+    library.elesim_arm_set_motor_tuning.restype = ctypes.c_int
     if hasattr(library, "elesim_arm_set_motor_gains"):
         library.elesim_arm_set_motor_gains.argtypes = [
             pointer, ctypes.c_int32, ctypes.POINTER(ctypes.c_int32), error, size,
@@ -296,6 +307,8 @@ class NativeArm:
                     gain.velocity_i, gain.velocity_p, gain.position_d, gain.position_i, gain.position_p,
                 )
                 self._call("elesim_arm_set_motor_gains", motor_id, values)
+                if gain.goal_current_ma is not None:
+                    self._call("elesim_arm_set_startup_current", motor_id, gain.goal_current_ma)
             if not self.claw_enabled:
                 if not hasattr(self._library, "elesim_arm_set_claw_enabled"):
                     raise RuntimeError("claw_enabled=false requires rebuilding the native controller")
@@ -322,6 +335,8 @@ class NativeArm:
             raise RuntimeError("Robot C++ arm controller is closed")
         error = ctypes.create_string_buffer(512)
         result = getattr(self._library, name)(self._handle, *args, error, len(error))
+        if result == -2 and name == "elesim_arm_set_motor_tuning":
+            raise ValueError(error.value.decode("utf-8", errors="replace"))
         if result != 0:
             raise RuntimeError(error.value.decode("utf-8", errors="replace"))
 
@@ -390,6 +405,26 @@ class NativeArm:
 
     def command_claw_deg(self, degrees: float) -> None:
         self._call("elesim_arm_command_claw", float(degrees))
+
+    def set_motor_tuning(
+        self, motor_id: int, *, position: tuple[int, int, int] | None = None,
+        goal_current_ma: int | None = None,
+    ) -> None:
+        """Verify a live position PID (P,I,D) and/or current cap for this torque cycle."""
+        if type(motor_id) is not int or not 1 <= motor_id <= 4:
+            raise ValueError("motor_id must be an integer in 1..4")
+        if position is None and goal_current_ma is None:
+            raise ValueError("position PID or goal_current_ma is required")
+        pid = None
+        if position is not None:
+            if (not isinstance(position, (tuple, list)) or len(position) != 3 or
+                    any(type(v) is not int or not 0 <= v <= 16383 for v in position)):
+                raise ValueError("position PID requires three integers in 0..16383")
+            pid = (ctypes.c_int32 * 3)(*position)
+        if goal_current_ma is not None:
+            validate_goal_current_ma(goal_current_ma)
+        self._call("elesim_arm_set_motor_tuning", motor_id, pid,
+                   -1 if goal_current_ma is None else goal_current_ma)
 
     def torque_on_all(self) -> None:
         self._call("elesim_arm_torque_on")

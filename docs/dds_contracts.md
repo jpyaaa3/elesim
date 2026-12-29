@@ -113,7 +113,7 @@ WSL에서 Sim은 ROS 대기 집합을 비차단으로 조회한다. 대기할 �
 이 분리는 Sim 내부 구현에 한정된다. Protocol 6의 ROSIDL, topic, registry와
 QoS는 그대로다. 일반 제어와 시그널링은 reliable·volatile·keep-last 64,
 연속 motion 명령은 best-effort·volatile·keep-last 1을 사용한다. 일회성 요청인
-`torque_on`, `torque_off`, `ports`는 `estop`과 함께 기존 reliable 제어 경로를
+`torque_on`, `torque_off`, `ports`, `set_motor_tuning`은 `estop`과 함께 기존 reliable 제어 경로를
 사용한다. Robot 대상의 단독 slider q, Home q와 target·target_dir 조합,
 단독 target 출처의 claw_closed도 같은 제어 경로를 쓴다.
 물리 팔 슬라이더·Home·Extend Arm은 v6의 기존 source 문자열에
@@ -391,6 +391,26 @@ Full IMU `newAny` only proves some report changed; it cannot verify quaternion
 freshness. `fresh` remains false for this format. Quaternion/RPY may be null
 before the first valid rotation report. Blocks with newAny=0 do not refresh
 sensor age, and the global transmit sequence does not refresh the other sensor.
+
+`set_motor_tuning`은 토크가 켜진 Robot의 한 축에 위치 PID 또는 Goal Current를
+적용하는 독립 `motion_command`다. 기존 봉투와 토픽을 사용하므로 protocol major
+6을 유지한다. 현재 Robot의 motion lease를 가진 Pilot만 요청할 수 있고, Sim은
+거부한다. 기존 endpoint·boot·lease·순서 검사와 Robot의 로컬 fault 검사를 적용한다.
+
+```json
+{"command":"set_motor_tuning","motor_id":3,"position":{"p":1200,"i":0,"d":4},"goal_current_ma":300}
+```
+
+`motor_id`는 1~4의 정수다. `position`과 `goal_current_ma` 중 하나 이상이 필요하고,
+생략한 항목은 기존 값을 유지한다. `position`에는 0~16383 정수인 `p`, `i`, `d`를
+모두 보낸다. `goal_current_ma`는 0 또는 3~5506의 정수다. 1~2mA는 모터의 한 단위에
+못 미치므로 거부한다. Robot은 축별 소프트웨어 전류 차단 기준과 모터의 Current Limit을
+넘는 요청도 거부한다. Goal Current는 2.69mA 단위로 내림한다. 0은 모터의 복원
+전류를 0으로 제한하므로 하중을 지지하지 못할 수 있다.
+위 수치는 메시지 형식 예시다. 관절 목표, 속도 게인 등 다른 필드를 함께 보낼 수 없다.
+Robot은 모터에 쓴 값을 다시 읽어 검증한 뒤 기존 `ack`의 `reply_to`로 요청을 식별하고
+`ok=true`, `reason=motor_tuning_applied`를 보낸다. 송신만으로 적용을 가정하지 않는다.
+이 요청은 YAML을 수정하지 않는다. 다음 토크 활성화 때는 시작 설정을 다시 적용한다.
 
 `reboot_faulted_motor`는 기존 v6 `motion_command`의 command 문자열만 추가하므로
 message shape와 protocol major 6은 유지한다. Robot은 활성 lease, torque OFF,

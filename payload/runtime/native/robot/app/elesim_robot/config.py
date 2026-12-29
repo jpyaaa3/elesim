@@ -17,6 +17,12 @@ from elesim_robot.go2.config import Go2HardwareConfig
 SCHEMA_VERSION = 5
 
 
+def validate_goal_current_ma(value: int) -> None:
+    # An explicit zero disables restoring effort. Never round a positive request to zero.
+    if type(value) is not int or not (value == 0 or 3 <= value <= 5506):
+        raise ValueError("goal_current_ma must be 0 or an integer in 3..5506")
+
+
 @dataclass(frozen=True)
 class MotorGains:
     position_p: int = 1200
@@ -24,12 +30,15 @@ class MotorGains:
     position_d: int = 0
     velocity_p: int = 100
     velocity_i: int = 1920
+    goal_current_ma: int | None = None
 
     def __post_init__(self) -> None:
-        for field in fields(self):
-            value = getattr(self, field.name)
+        for name in ("position_p", "position_i", "position_d", "velocity_p", "velocity_i"):
+            value = getattr(self, name)
             if type(value) is not int or not 0 <= value <= 16383:
-                raise ValueError(f"{field.name} must be an integer in 0..16383")
+                raise ValueError(f"{name} must be an integer in 0..16383")
+        if self.goal_current_ma is not None:
+            validate_goal_current_ma(self.goal_current_ma)
 
 
 def _motor_gains(raw: object) -> tuple[MotorGains, ...]:
@@ -44,15 +53,17 @@ def _motor_gains(raw: object) -> tuple[MotorGains, ...]:
     for motor_id in range(1, 5):
         name = f"arm.motor_gains.{motor_id}"
         entry = _mapping(motors[motor_id], context=name)
-        if set(entry) != {"position", "velocity"}:
+        if set(entry) - {"goal_current_ma"} != {"position", "velocity"}:
             raise ValueError(f"{name} requires position and velocity")
         position = _mapping(entry["position"], context=f"{name}.position")
         velocity = _mapping(entry["velocity"], context=f"{name}.velocity")
         if set(position) != {"p", "i", "d"} or set(velocity) != {"p", "i"}:
             raise ValueError(f"{name} requires position PID and velocity PI")
         try:
+            if "goal_current_ma" in entry and entry["goal_current_ma"] is None:
+                raise ValueError("goal_current_ma cannot be null")
             result.append(MotorGains(position["p"], position["i"], position["d"],
-                                     velocity["p"], velocity["i"]))
+                                     velocity["p"], velocity["i"], entry.get("goal_current_ma")))
         except ValueError as exc:
             raise ValueError(f"{name}: {exc}") from exc
     return tuple(result)
@@ -65,7 +76,7 @@ class HardwareConfig(PhysicalArmLimits):
     )
     command_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
     motor_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
-    baudrate: int = 1_000_000
+    baudrate: int = 57_600
     linear_u_max_deg: float = LINEAR_U_MAX_DEG
     linear_u_limit_deg: float = LINEAR_U_MAX_DEG
     current_limit_ma: int = 4400
@@ -82,9 +93,15 @@ class HardwareConfig(PhysicalArmLimits):
             raise ValueError("arm.motor_gains requires four MotorGains")
         if type(self.claw_enabled) is not bool:
             raise ValueError("arm.claw_enabled must be a boolean")
+        if type(self.current_limit_ma) is not int or not 0 < self.current_limit_ma <= 2**31 - 1:
+            raise ValueError("arm.current_limit_ma must be a positive 32-bit integer")
         roll_limit = self.roll_current_limit_ma
         if roll_limit is not None and (type(roll_limit) is not int or not 0 < roll_limit <= 2**31 - 1):
             raise ValueError("arm.roll_current_limit_ma must be a positive 32-bit integer")
+        for motor_id, gain in enumerate(self.motor_gains, 1):
+            limit = roll_limit if motor_id == 2 and roll_limit is not None else self.current_limit_ma
+            if gain.goal_current_ma is not None and gain.goal_current_ma > limit:
+                raise ValueError(f"arm.motor_gains.{motor_id}.goal_current_ma exceeds current limit")
 
 
 @dataclass(frozen=True)

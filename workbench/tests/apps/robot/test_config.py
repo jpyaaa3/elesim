@@ -22,6 +22,7 @@ def _load_document(document: dict) -> object:
 
 def test_checked_in_default_config_is_valid() -> None:
     config = load_config(ROOT / "payload/config/robot/default.yaml")
+    assert config.arm.baudrate == 57600
     assert config.dds.security_profile == "trusted-network"
     assert config.arm.claw_enabled is True
     assert config.camera.topic.startswith("/")
@@ -270,6 +271,29 @@ def test_motor_gain_defaults_and_legacy_config():
     assert (override.position_p, override.position_d) == (800, 0)
     raw["arm"].pop("motor_gains")
     assert _load_document(raw).arm.motor_gains == gains
+
+
+def test_optional_mode5_current_is_independent_of_safety_cutoff():
+    raw = yaml.safe_load((ROOT / "payload/config/robot/default.yaml").read_text())
+    arm = raw["arm"]
+    arm.update(current_limit_ma=2500, roll_current_limit_ma=4400)
+    arm["motor_gains"]["2"]["goal_current_ma"] = 4400
+    arm["motor_gains"]["3"]["goal_current_ma"] = 300
+    arm["motor_gains"]["4"]["goal_current_ma"] = 0
+    config = _load_document(raw).arm
+    assert [g.goal_current_ma for g in config.motor_gains] == [None, 4400, 300, 0]
+    assert (config.current_limit_ma, config.roll_current_limit_ma) == (2500, 4400)
+    arm["motor_gains"]["1"]["goal_current_ma"] = 2501
+    with pytest.raises(ValueError, match="goal_current_ma"):
+        _load_document(raw)
+
+
+@pytest.mark.parametrize("invalid", [-1, 1, 2, 5507, True, 300.0, "300", None])
+def test_mode5_invalid_startup_current_rejected(invalid):
+    raw = yaml.safe_load((ROOT / "payload/config/robot/default.yaml").read_text())
+    raw["arm"]["motor_gains"]["3"]["goal_current_ma"] = invalid
+    with pytest.raises(ValueError, match="motor_gains.3.goal_current_ma|motor_gains.3: goal_current_ma"):
+        _load_document(raw)
 
 
 @pytest.mark.parametrize("invalid", [-1, 16384, 1.5, True, "800", None])

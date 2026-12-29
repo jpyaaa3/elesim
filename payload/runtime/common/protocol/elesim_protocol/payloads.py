@@ -363,6 +363,42 @@ class MockHugExecutionRequest:
 
 
 @dataclass(frozen=True)
+class MotorTuningRequest:
+    """One live Robot axis update. Omitted parameters keep their current value."""
+
+    motor_id: int
+    position: Optional[tuple[int, int, int]]
+    goal_current_ma: Optional[int]
+
+    @classmethod
+    def from_payload(cls, payload: object) -> "MotorTuningRequest":
+        raw = _object(payload, context="motor tuning")
+        _unknown(raw, {"command", "motor_id", "position", "goal_current_ma"}, context="motor tuning")
+        if raw.get("command") != "set_motor_tuning":
+            raise ProtocolError("expected set_motor_tuning command")
+        motor_id = _integer(raw.get("motor_id"), name="motor_id", minimum=1, maximum=4)
+        position = None
+        if "position" in raw:
+            gains = _object(raw["position"], context="position PID")
+            if set(gains) != {"p", "i", "d"}:
+                raise ProtocolError("position requires exactly p, i and d")
+            position = (
+                _integer(gains["p"], name="position.p", minimum=0, maximum=16383),
+                _integer(gains["i"], name="position.i", minimum=0, maximum=16383),
+                _integer(gains["d"], name="position.d", minimum=0, maximum=16383),
+            )
+        current = None
+        if "goal_current_ma" in raw:
+            # XM540 uses 2.69 mA per tick. Never silently turn a small request into zero.
+            current = _integer(raw["goal_current_ma"], name="goal_current_ma", minimum=0, maximum=5506)
+            if 0 < current < 3:
+                raise ProtocolError("goal_current_ma must be zero or at least 3 mA")
+        if position is None and current is None:
+            raise ProtocolError("set_motor_tuning requires position or goal_current_ma")
+        return cls(motor_id, position, current)
+
+
+@dataclass(frozen=True)
 class MotionCommandRequest:
     command: str
     q: Optional[tuple[float, float, float, float]]
@@ -387,6 +423,8 @@ class MotionCommandRequest:
             _unknown(raw, {"command", "model", "selection_id"}, context="IMU model command")
             _identifier(raw.get("selection_id"), name="IMU model selection id")
             ImuModelDefinition.from_payload(raw.get("model"))
+        if command == "set_motor_tuning":
+            MotorTuningRequest.from_payload(raw)
         q: Optional[tuple[float, float, float, float]] = None
         if "q" in raw:
             q_values = _vector(raw["q"], 4, name="motion q")
@@ -1218,6 +1256,7 @@ __all__ = [
     "CloseSimulationSessionRequest",
     "DiscoverRequest",
     "MotionCommandRequest",
+    "MotorTuningRequest",
     "MockHugExecutionRequest",
     "MockObjectStatePayload",
     "OpenSimulationSessionRequest",
