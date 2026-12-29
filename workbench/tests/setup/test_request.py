@@ -439,3 +439,13 @@ def test_required_paths_and_role_list_are_not_coerced(
     payload["roles"] = "sim"
     with pytest.raises(ValueError, match="list"):
         SetupRequest.from_dict(payload)
+
+
+def test_wizard_uses_prefix_bin_even_with_stale_command_directory(tmp_path):
+    payload = _payload(tmp_path)
+    payload["prefix"] = str(tmp_path / "new location")
+    assert SetupRequest.from_dict(payload).bin_dir == tmp_path / "new location/bin"
+    (tmp_path / "new location").mkdir()
+    (tmp_path / "new location/bin").symlink_to(tmp_path / "other")
+    with pytest.raises(ValueError, match="symlink"):
+        SetupRequest.from_dict(payload)

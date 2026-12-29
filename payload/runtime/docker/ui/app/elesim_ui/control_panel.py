@@ -19,6 +19,7 @@ from elesim_ui.helpers import scaled, set_panel_header_font
 from elesim_ui.sim_view import SimView, camera_icon_button
 from elesim_ui.theme import BUTTON_GRAY, CONTENT_FONT_CANDIDATES, FONT_SPEC, TITLE_FONT, add_font_with_korean_ranges
 from elesim_ui import file_dialog
+from elesim_ui.window_icon import set_window_icon
 from elesim_ui.workspace import draw_workspace
 from elesim_ui.visual_servoing import ServoingController
 
@@ -430,6 +431,7 @@ class ControlPanel:
             window = glfw.create_window(800, 720, 'Camera Views', None, self._glfw_window)
             if not window:
                 raise RuntimeError('Could not open Camera Views')
+            set_window_icon(window)
             glfw.set_window_size_limits(window, 360, 280, glfw.DONT_CARE, glfw.DONT_CARE)
             glfw.make_context_current(window)
             glfw.swap_interval(0)
@@ -879,11 +881,16 @@ class ControlPanel:
                     max_h = int(height * 0.9)
                     win_w = min(_INITIAL_WINDOW_W, max_w)
                     win_h = min(_INITIAL_WINDOW_H, max_h)
+        # Publish the icon before WSLg first maps the window to the taskbar.
+        glfw.window_hint(glfw.VISIBLE, glfw.FALSE)
         window = glfw.create_window(win_w, win_h, window_title, None, None)
+        glfw.window_hint(glfw.VISIBLE, glfw.TRUE)
         if not window:
             glfw.terminate()
             raise SystemExit("Failed to create GLFW window.")
         self._glfw_window = window
+        set_window_icon(window)
+        glfw.show_window(window)
         glfw.set_input_mode(window, glfw.LOCK_KEY_MODS, glfw.TRUE)
         file_dialog.set_glfw_window(window)
         glfw.set_window_size_limits(window, min(640, win_w), min(480, win_h),

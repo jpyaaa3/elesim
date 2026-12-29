@@ -778,13 +778,14 @@ def main(argv=None):
             validate_system_id(args.system)
             systems = [args.system]
         else:
-            if (args.plan and not (prefix / "maintenance/instance-updates.enabled").exists()
-                    and not any((prefix / "connections").glob("*/versions.json"))):
+            if args.plan:
                 print(json.dumps(dict(status="plan", action="update", scope="installation",
-                                      changes=["installation"], instances=[])))
+                                      changes=["installation"], instances=[])), flush=True)
+            connections = secure_absolute(prefix / "connections")
+            # The tracking marker can outlive the last versioned workspace.
+            if not any(connections.glob("*/versions.json")):
                 return 0
-            systems = sorted(p.parent.name for p in
-                             secure_absolute(prefix / "connections").glob("*/topology.json"))
+            systems = sorted(p.parent.name for p in connections.glob("*/topology.json"))
         if not systems:
             raise ValueError("no saved operator topology")
         failed = False

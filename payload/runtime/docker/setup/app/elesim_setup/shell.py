@@ -213,6 +213,9 @@ def render_operator_wrapper(
     root = shlex.quote(str(prefix or bin_dir.parent))
     version_entry = f"{_version_interpreter()} --prefix {root}"
     versions = (
+        '  _update-tracked)\n'
+        '    (( $# == 0 )) || usage_error\n'
+        f'    exec {version_entry} update ;;\n'
         '  create|freeze|track|overwrite|versions|rollback|recover-update|discard-update)\n'
         '    [[ ${1:-} == -h || ${1:-} == --help || ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]] || usage_error\n'
         f'    exec {version_entry} "$action" "$@" ;;\n'
@@ -220,10 +223,16 @@ def render_operator_wrapper(
     )
     update = (
         '    if [[ ${1:-} == --installation ]]; then shift; (( $# == 0 )) || usage_error\n'
-        '    elif [[ ${1:-} == --plan || ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]] || '
-        f'{{ (( $# == 0 )) && {{ [[ -e {root}/maintenance/instance-updates.enabled ]] || '
-        f'[[ -e ${{instance_policies[0]}} || -L ${{instance_policies[0]}} ]]; }}; }}; then\n'
+        '    elif [[ ${1:-} == --plan || ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]]; then\n'
         f'      exec {version_entry} update "$@"\n'
+        '    elif (( $# == 0 )); then\n'
+        f'      instance_policies=({root}/connections/*/versions.json)\n'
+        f'      if [[ -e {root}/maintenance/instance-updates.enabled || '
+        '-e ${instance_policies[0]:-} || -L ${instance_policies[0]:-} ]]; then\n'
+        # The install replaces this wrapper and its pinned management interpreter.
+        '        "$bin_dir/elesim" update --installation\n'
+        '        exec "$bin_dir/elesim" _update-tracked\n'
+        '      fi\n'
         '    fi\n'
         if scoped else ""
     )
@@ -290,7 +299,6 @@ def render_operator_wrapper(
         '    require_backend "elesim-$action"\n'
         '    exec "$bin_dir/elesim-$action" "$@" ;;\n'
         '  update)\n'
-        + (f'    instance_policies=({root}/connections/*/versions.json)\n' if scoped else "")
         + update
         + '    (( $# == 0 )) || usage_error\n'
         '    require_backend elesim-update\n'

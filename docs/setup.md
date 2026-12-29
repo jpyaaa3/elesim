@@ -64,6 +64,11 @@ Compose project. The connection manager lists that installation with no Docker
 release choices. Both the native setup package and the connection manager must
 be updated to support this response.
 
+The graphical and terminal wizards create commands under `<prefix>/bin`.
+PATH registration remains optional. Updates retain the recorded command directory
+of existing installations. Noninteractive install scripts can still pass an
+explicit `--bin-dir` for compatibility.
+
 On Jetson, the wizard can select native Robot together with container Pilot/UI.
 The selected prefix/bin belongs to the container installation; Robot receives
 the sibling `<prefix>-robot` directory and its own `bin`, state and ownership
@@ -491,17 +496,20 @@ EleSim만 갱신하며 host Tailscale은 변경하지 않는다. 기존 개별 w
 복사한다. 검토와 적용은 각각 별도로 누른다. 축약 입력은 원격 저장소에서 유일성을
 검사한다. Git SHA가 입증되지 않은 기존 등록은 임의의 Git 커밋으로 복원하지 않는다.
 
-설치 갱신과 인스턴스 갱신은 `./elesim update --plan`으로 구분할 수 있다.
-정책이 없을 때는 설치 범위를 표시한다. 첫 정책을 저장한 뒤에는 해당 운영자 설치의
-`./elesim update`가 추적하는 시스템만 차례로 처리한다.
+운영자 호스트에서 `./elesim update --plan`은 설치 범위를 먼저 표시하고 저장된 정책이
+있으면 시스템별 계획을 이어서 출력한다. 설치나 사이드카를 변경하지 않는다.
+`./elesim update`는 이 호스트의 설치마법사·연결관리자와 기본 릴리스를 갱신한 뒤
+새 관리 코드로 추적 중인 시스템을 차례로 처리한다. 설치 갱신이 실패하면 여기서 멈춘다.
+각 인스턴스는 자체 추적 브랜치를 따른다. 원격 호스트의 공통 도구는 각 호스트에서 갱신한다.
 미등록·제외 시스템은 건너뛴다. 한 시스템이 실패해도 나머지를 처리한 후 실패 코드를 반환한다.
 선택을 끝내려면 [대기·복구 절차](deployment.md#인스턴스-버전-교체와-복구)를 따른다.
 
 ### Update
 
-이 절은 설치 자체의 공통 갱신에 해당한다. 인스턴스 관리가 가능한 컨테이너 설치에서는
-`./elesim update --installation`을 사용한다. 인스턴스 정책을 처음 저장하기 전의 `./elesim update`와
-이전 버전의 인수 없는 명령도 이 경로를 따른다. 하위 `elesim-update`는 발행만 수행한다.
+인스턴스 관리가 가능한 컨테이너 설치에서 공통 갱신만 실행하려면
+`./elesim update --installation`을 사용한다. 정책 저장 후 기본 명령이 설치 갱신을
+건너뛰던 이전 버전에서는 이 명령으로 한 번 갱신한 뒤부터 `./elesim update`를 쓴다.
+하위 `elesim-update`는 인스턴스 선택과 서비스 재시작을 수행하지 않는다.
 
 공유 GPU 서버에서 Pilot·Sim의 릴리스 예열에만 GPU 한 장을 쓰려면
 `ELESIM_WARMUP_GPU=2 ./elesim update --installation`처럼 실행한다. 설치 호스트의

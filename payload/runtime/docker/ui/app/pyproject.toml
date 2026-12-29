@@ -28,4 +28,4 @@ where = ["."]
 include = ["elesim_ui*"]
 
 [tool.setuptools.package-data]
-elesim_ui = ["fonts/**/*.ttf", "fonts/**/*.otf"]
+elesim_ui = ["fonts/**/*.ttf", "fonts/**/*.otf", "icon.npz"]

@@ -273,6 +273,8 @@ def test_detach_initializes_its_context_and_restores_main(monkeypatch, ui_contex
                  'swap_interval', 'show_window', 'focus_window'):
         monkeypatch.setattr(control_panel.glfw, name, lambda *_: None)
     monkeypatch.setattr(control_panel.glfw, 'create_window', lambda *_: 'camera')
+    icons = []
+    monkeypatch.setattr(control_panel, 'set_window_icon', icons.append)
     monkeypatch.setattr(control_panel, 'GlfwRenderer', lambda _: NS(shutdown=lambda: None))
     panel._install_ui_font = lambda **kwargs: fonts.append((imgui.get_current_context(), kwargs))
     panel._install_ui_style = lambda: None
@@ -280,6 +282,7 @@ def test_detach_initializes_its_context_and_restores_main(monkeypatch, ui_contex
     panel._show_camera_window()
     try:
         assert panel._camera_visible
+        assert icons == ['camera']
         assert panel._camera_imgui_context != main
         assert fonts == [(panel._camera_imgui_context, dict(install_header=False))]
         assert imgui.get_current_context() == main

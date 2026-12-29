@@ -27,10 +27,9 @@ from .instances import InstanceEndpoint, InstanceRegistry, InstanceState, instan
 from .ownership import OwnershipManifest, default_manifest_path
 from .profiles import PROFILES, ROLE_ORDER, normalize_roles, roles_for_profile
 from .releases import load_release, release_key
-from .request import SetupRequest, container_network_settings_for_host
+from .request import SetupRequest, container_network_settings_for_host, installation_bin
 from .state import (
     ComputeSettings,
-    DEFAULT_BIN_DIR,
     DEFAULT_PREFIX,
     DEFAULT_SOURCE_REF,
     DEFAULT_SOURCE_REPOSITORY,
@@ -428,9 +427,7 @@ def run_wizard(
     prefix = Path(
         _ask("Installation path", str(DEFAULT_PREFIX), input_fn=input_fn)
     ).expanduser().resolve()
-    bin_dir = Path(
-        _ask("Directory for terminal commands", str(DEFAULT_BIN_DIR), input_fn=input_fn)
-    ).expanduser().resolve()
+    bin_dir = installation_bin(prefix)
     runtime_text_logs = _ask_runtime_text_logs(input_fn=input_fn)
     developer_attachment = DeveloperAttachmentSettings()
     if install_mode == "container" and _yes_no(
@@ -671,14 +668,16 @@ def _build_state(args: argparse.Namespace, source_root: Path) -> InstallState:
                 "TURN is installed with Sim"
             )
         turn_mode = "none"
+    prefix = Path(args.prefix).expanduser().resolve()
     secret_file = args.turn_secret_file
     if turn_mode == "managed" and not secret_file:
-        secret_file = str(Path(args.prefix).expanduser().resolve() / "secrets/turn.secret")
+        secret_file = str(prefix / "secrets/turn.secret")
     return InstallState(
         profile=profile_name,
         roles=roles,
-        prefix=str(Path(args.prefix).expanduser().resolve()),
-        bin_dir=str(Path(args.bin_dir).expanduser().resolve()),
+        prefix=str(prefix),
+        bin_dir=str(installation_bin(prefix) if args.bin_dir is None
+                    else Path(args.bin_dir).expanduser().resolve()),
         source_root=str(source_root),
         source_repository=args.repository,
         source_ref=args.ref,
@@ -775,7 +774,7 @@ def _split_install_args(
         Path(args.prefix).expanduser().resolve().name + "-robot"
     )
     robot_args.prefix = str(robot_prefix)
-    robot_args.bin_dir = str(robot_prefix / "bin")
+    robot_args.bin_dir = str(installation_bin(robot_prefix))
     robot_args.register_path = False
     robot_args.developer_attachment = False
     robot_args.developer_workspace = str(robot_prefix)
@@ -826,7 +825,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     install.add_argument("--role", action="append", choices=ROLE_ORDER)
     install.add_argument("--prefix", default=str(DEFAULT_PREFIX))
-    install.add_argument("--bin-dir", default=str(DEFAULT_BIN_DIR))
+    install.add_argument("--bin-dir", help=argparse.SUPPRESS)
     install.add_argument(
         "--developer-attachment",
         action="store_true",

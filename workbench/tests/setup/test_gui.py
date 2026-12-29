@@ -215,7 +215,7 @@ def test_context_defaults_to_original_invocation_directory(tmp_path: Path) -> No
     context = app.context()
 
     assert context["defaults"]["prefix"] == str(invocation)
-    assert context["defaults"]["bin_dir"] == str(invocation / "bin")
+    assert "bin_dir" not in context["defaults"]
     assert context["defaults"]["developer_workspace"] == str(invocation)
     assert context["defaults"]["dds_security_profile"] == "sros2"
     assert context["defaults"]["dds_security_provisioning"] == "managed"
@@ -246,7 +246,6 @@ def test_gui_developer_attachment_uses_unified_payload_contract(tmp_path: Path) 
         "developer_workspace": str(workspace),
         "developer_wslg": True,
         "prefix": str(tmp_path / "install"),
-        "bin_dir": str(tmp_path / "install/bin"),
         "gpu_mode": "cpu",
         "dds_security_profile": "sros2",
         "dds_security_provisioning": "managed",
@@ -257,6 +256,7 @@ def test_gui_developer_attachment_uses_unified_payload_contract(tmp_path: Path) 
     request = app.build_request(payload)
     summary = app.validate_request(payload)
 
+    assert summary["bin_dir"] == str(tmp_path / "install/bin")
     assert request.developer_attachment.enabled is True
     assert request.developer_attachment.wslg is True
     assert request.developer_attachment.workspace_path == workspace.resolve()

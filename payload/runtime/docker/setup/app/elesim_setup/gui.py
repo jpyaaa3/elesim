@@ -108,7 +108,6 @@ class WizardApplication:
             "ref": self.ref,
             "defaults": {
                 "prefix": str(self.invocation_dir),
-                "bin_dir": str(self.invocation_dir / "bin"),
                 "developer_workspace": str(self.invocation_dir),
                 "dds_system_id": "elesim",
                 "dds_domain_id": 1,

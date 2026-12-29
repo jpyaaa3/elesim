@@ -76,15 +76,36 @@ def scoped_operator(tmp_path, monkeypatch):
     return run, prefix
 
 
-def test_operator_update_switches_only_after_tracking(scoped_operator):
+def test_operator_update_installs_before_tracking(scoped_operator):
     run, prefix = scoped_operator
     installation = "tailscale update\ninstallation\n"
     assert run("update") == installation
     assert run("update", "--installation") == installation
     track = ["track", "demo", "--branch", "feature/$(touch injected);'x'", "--exclude-from-all"]
     assert json.loads(run(*track)) == ["--prefix", str(prefix), *track]
-    assert json.loads(run("update")) == ["--prefix", str(prefix), "update"]
+    output = run("update")
+    assert output.startswith(installation)
+    assert json.loads(output[len(installation):]) == ["--prefix", str(prefix), "update"]
     assert run("update", "--installation") == installation
+
+
+@pytest.mark.parametrize("install_status", [0, 17])
+def test_update_reloads_manager_only_after_success(scoped_operator, tmp_path, install_status):
+    _, prefix = scoped_operator
+    (prefix / "maintenance/instance-updates.enabled").touch()
+    bin_dir = tmp_path / "separate bin"
+    write_executable(bin_dir / "new-manager", '#!/bin/bash\necho "new $*"\nexit 19\n')
+    write_executable(bin_dir / "elesim-update", (
+        '#!/bin/bash\nset -e\ncd "$(dirname "$0")"\n'
+        'echo installation\nmv new-manager elesim\n'
+        f'exit {install_status}\n'
+    ))
+    result = subprocess.run([bin_dir / "elesim", "update"], cwd=tmp_path,
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == (install_status or 19)
+    assert result.stdout == "tailscale update\ninstallation\n" + (
+        "" if install_status else "new _update-tracked\n"
+    )
 
 
 @pytest.mark.parametrize("arguments", [
@@ -258,12 +279,15 @@ def test_role_router_preserves_system_and_rejects_legacy_install(tmp_path):
     assert subprocess.run(args).returncode == 64
 
 
-def test_missing_marker_does_not_fall_back_to_installation(scoped_operator):
+def test_missing_marker_still_updates_tracked_instances(scoped_operator):
     run, prefix = scoped_operator
     policy = prefix / "connections/demo/versions.json"
     policy.parent.mkdir(parents=True)
     policy.write_text("{}")
-    for args in (("update",), ("freeze", "demo"), ("remove", "demo", "--all-hosts"),
+    first, second, batch = run("update").splitlines()
+    assert (first, second) == ("tailscale update", "installation")
+    assert json.loads(batch) == ["--prefix", str(prefix), "update"]
+    for args in (("freeze", "demo"), ("remove", "demo", "--all-hosts"),
                  ("create", "main", "--from", "demo", "--branch", "main", "--without-robot")):
         assert json.loads(run(*args)) == ["--prefix", str(prefix), *args]
 

@@ -475,7 +475,7 @@ def test_interactive_sros2_sim_leaves_relay_endpoint_for_connection_manager(
             return None
 
     monkeypatch.setattr(cli, "ContainerInstaller", FakeInstaller)
-    answers = iter(("sim", "", "", "", "n", "3", "", "1", "", "2", "1", "", ""))
+    answers = iter(("sim", str(tmp_path / "chosen"), "", "n", "3", "", "1", "", "2", "1", "", ""))
     prompts: list[str] = []
 
     def input_fn(prompt: str) -> str:
@@ -492,6 +492,7 @@ def test_interactive_sros2_sim_leaves_relay_endpoint_for_connection_manager(
     )
 
     state = captured["state"]
+    assert state.bin_path == tmp_path / "chosen/bin"
     assert state.managed_turn_pending is True
     assert state.network.turn_urls == ()
     assert state.turn.public_host == ""
@@ -1031,3 +1032,8 @@ def test_network_configuration_transaction_restores_files_on_failure(
 
     assert path.read_bytes() == state_before
     assert config_path.read_bytes() == config_before
+
+
+def test_install_commands_follow_prefix(tmp_path):
+    args = cli._parser().parse_args(["install", "--role", "ui", "--prefix", str(tmp_path)])
+    assert cli._build_state(args, ROOT).bin_path == tmp_path / "bin"

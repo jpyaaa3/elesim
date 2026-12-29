@@ -121,7 +121,7 @@ class SetupRequest:
             language=str(raw.get("language", "en")),
             roles=tuple(str(value) for value in roles_raw),
             prefix=prefix,
-            bin_dir=_required_path(raw, "bin_dir"),
+            bin_dir=installation_bin(prefix),
             source_root=_required_path(raw, "source_root"),
             compute=ComputeSettings(
                 gpu_mode=str(raw.get("gpu_mode", "inherit")),
@@ -240,7 +240,7 @@ class SetupRequest:
             replace(self, roles=tuple(role for role in roles if role != "robot")),
             replace(
                 self, roles=("robot",), prefix=robot_prefix,
-                bin_dir=robot_prefix / "bin", register_path=False,
+                bin_dir=installation_bin(robot_prefix), register_path=False,
                 # Native Robot has no Sim-owned Coturn runtime.  Strip any
                 # container TURN endpoints from the sibling request as well
                 # as resetting the mode so a mixed install cannot make the
@@ -341,6 +341,13 @@ def container_network_settings_for_host(
         docker_context=context,
         docker_engine_id=engine_id,
     )
+
+
+def installation_bin(prefix: Path) -> Path:
+    directory = prefix / "bin"
+    if directory.is_symlink():
+        raise ValueError(f"installation bin must not be a symlink: {directory}")
+    return directory
 
 
 def _required_path(raw: Mapping[str, Any], name: str) -> Path:

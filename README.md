@@ -243,6 +243,8 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 ./elesim tailscale login     # Log in to the Docker Desktop Tailscale sidecar
 ./elesim tailscale status    # Show sanitized Tailscale status
 
+./elesim update --plan              # Preview installation and instance updates
+./elesim update                     # Refresh local tools, then tracked instances
 ./elesim update <system-id> --plan  # Check a tracked branch and installed versions
 ./elesim update <system-id>         # Prepare and select the tracked version
 ./elesim overwrite <system-id> <sha>  # Select a commit without changing the branch
@@ -287,7 +289,9 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 기동 전에 장치 소유권과 현장 안전을 확인한다. 한 호스트만 제어할 때는 해당 장비에서
 `./elesim-instance main status`처럼 설치별 명령을 사용한다.
 
-**인스턴스 정책을 저장한 뒤** 인수 없는 `./elesim update`는 추적 중인 시스템을 순회한다.
+`./elesim update`는 이 호스트의 설치마법사·연결관리자와 기본 릴리스를 먼저 갱신한다.
+성공하면 새 관리 코드로 추적 중인 시스템을 순회한다. 한 시스템만 갱신하려면
+`./elesim update demo`처럼 이름을 지정한다.
 위 예시는 시연본을 전체 갱신에서 제외한다. 포함하려면 `--exclude-from-all` 없이 다시 등록한다.
 연결관리자에서도 저장한 시스템의 브랜치와 대상 버전을 확인하고 갱신할 수 있다.
 `freeze`를 해제할 때는 다시 `track`한다. 고정한 뒤에도 `overwrite`와 `rollback`은
@@ -305,8 +309,9 @@ loss. The default linear calibration is **2°/mm, max 260° (130 mm)**.
 grep -E '^recorded_(repository|ref)=' ./elesim-update
 ```
 
-`recorded_ref=main`이면 `./elesim update --installation`으로 main을 받는다.
-인스턴스 관리 전에는 인수 없는 `./elesim update`도 같은 동작을 한다. 40자리 커밋으로
+`recorded_ref=main`이면 `./elesim update`로 main을 받는다. 공통 설치만 갱신하려면
+`./elesim update --installation`을 쓴다. 기존에 추적 정책을 저장하면 설치 갱신을
+건너뛰던 버전에서는 이 명령을 한 번 실행해 새 명령을 적용한다. 40자리 커밋으로
 고정된 설치는 기본 명령을 다시 실행해도 그 커밋을 사용한다. main을 계속
 추적하려면 `ELESIM_REF=main ./elesim update --installation`을 실행한다. 여러 호스트에서
 같은 버전을 재현할 때는 [동일 커밋으로 갱신하는 방법](docs/setup.md#update)을 따른다.

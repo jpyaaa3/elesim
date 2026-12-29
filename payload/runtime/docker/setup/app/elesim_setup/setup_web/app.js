@@ -19,6 +19,7 @@ let context = null;
 let currentStep = 0;
 let pollTimer = null;
 let browseTarget = "";
+let commandDirectory = "";
 
 const byId = (id) => document.getElementById(id);
 const checkedValue = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value || "";
@@ -167,7 +168,6 @@ function payload() {
       || defaults.developer_workspace || "",
     developer_wslg: Boolean(context.capabilities.wslg_available),
     prefix,
-    bin_dir: byId("bin-dir").value.trim(),
     source_root: "",
     gpu_mode: checkedValue("gpu-mode") || "inherit",
     gpu_device: checkedValue("gpu-mode") === "specific" ? byId("gpu-device").value : "",
@@ -203,7 +203,7 @@ function validateCurrentStep() {
   if (step === "roles" && !selectedRoles().length) {
     throw new Error(t("error.roles"));
   }
-  if (step === "paths" && (!byId("prefix").value.trim() || !byId("bin-dir").value.trim())) {
+  if (step === "paths" && !byId("prefix").value.trim()) {
     throw new Error(t("error.generic"));
   }
   if (
@@ -225,6 +225,7 @@ async function prepareReview() {
     method: "POST",
     body: JSON.stringify(payload())
   });
+  commandDirectory = summary.bin_dir;
   const rows = [
     ...(!byId("developer-attachment").disabled ? [
       ["review.attachment", summary.developer_attachment ? t("value.yes") : t("value.no")],
@@ -329,7 +330,7 @@ async function pollJob() {
       byId("close-installer").disabled = false;
       byId("install-status").textContent = t("install.completed");
       byId("completion").hidden = false;
-      const binDir = byId("bin-dir").value.trim();
+      const binDir = commandDirectory;
       const release = selectedRoles().some((role) => ["sim", "pilot", "ui"].includes(role))
         ? " && ./elesim-release" : "";
       const developer = byId("developer-attachment").checked
@@ -453,7 +454,6 @@ async function initialize() {
       api("/api/context")
     ]);
     byId("prefix").value = context.defaults.prefix;
-    byId("bin-dir").value = context.defaults.bin_dir;
     byId("developer-workspace").value = context.defaults.developer_workspace || context.defaults.prefix;
     byId("dds-interface").value = context.tailscale?.default_interface || "";
     byId("host-summary").textContent =
