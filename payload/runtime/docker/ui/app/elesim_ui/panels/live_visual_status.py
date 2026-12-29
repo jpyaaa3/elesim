@@ -6,6 +6,7 @@ import time
 import imgui
 
 from elesim_ui.helpers import _color_u32, _draw_line, _draw_text, _imgui_scale, _xy, begin_collapsible_section, end_collapsible_section, panel_header, scaled, section_title
+from elesim_ui.models import HardwareConfig
 
 
 _HOST_STALE_S = 2.0
@@ -487,7 +488,7 @@ def _current_color(panel, value: object) -> tuple[float, float, float] | None:
         current_abs = abs(int(value))
     except (TypeError, ValueError):
         return None
-    red = abs(int(getattr(panel, "_current_limit_ma", 2500) or 0))
+    red = abs(int(getattr(panel, "_current_limit_ma", HardwareConfig.current_limit_ma) or 0))
     if red > 0 and current_abs > red:
         return _CURRENT_RED_COLOR
     return None

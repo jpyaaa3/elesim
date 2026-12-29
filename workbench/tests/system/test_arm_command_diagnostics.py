@@ -135,7 +135,7 @@ def test_manual_command_diagnostic_roundtrip(outcome, capsys, monkeypatch):
     if outcome == "rejected":
         assert after["sent"]["reason"] == "arm_torque_off"
         assert after["torque"] is False and after["owner"] == "pilot-a"
-        assert after["limits"]["2"] == 2500
+        assert after["limits"] == dict.fromkeys("1234", 4400)
     if outcome == "DDS rejected":
         assert after["sent"]["reason"] and "owner" not in after
     assert grant.lease_id not in repr(after) + capsys.readouterr().out

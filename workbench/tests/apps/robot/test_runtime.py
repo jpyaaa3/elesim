@@ -447,7 +447,7 @@ def test_overcurrent_trips_without_controller_or_telemetry_request() -> None:
     safety = replace(SafetyConfig(), monitor_period_s=0.0)
     value, arm = runtime(safety=safety)
     value.torque_enabled = True
-    arm.currents_raw[3] = int(math.ceil(3000.0 / DXL_CURRENT_UNIT_MA))
+    arm.currents_raw[3] = int(math.ceil(4400.0 / DXL_CURRENT_UNIT_MA))
 
     value.tick()
 
@@ -458,7 +458,7 @@ def test_overcurrent_trips_without_controller_or_telemetry_request() -> None:
 
 def test_fallback_current_monitor_respects_roll_override() -> None:
     value, arm = runtime(safety=replace(SafetyConfig(), monitor_period_s=0.0))
-    value.hardware_config = HardwareConfig(roll_current_limit_ma=4400)
+    value.hardware_config = HardwareConfig(current_limit_ma=2500, roll_current_limit_ma=4400)
     value.torque_enabled = True
     arm.currents_raw[2] = 1500
     value.tick()
@@ -487,7 +487,7 @@ def test_safety_fault_is_latched_and_blocks_torque_on() -> None:
     value, arm = runtime(safety=replace(SafetyConfig(), monitor_period_s=0.0))
     value.grant_lease("pilot-a", "lease-a")
     value.torque_enabled = True
-    arm.currents_raw[1] = int(math.ceil(3000.0 / DXL_CURRENT_UNIT_MA))
+    arm.currents_raw[1] = -int(math.ceil(4400.0 / DXL_CURRENT_UNIT_MA))
     value.tick()
 
     assert value.apply(command({"command": "torque_on"})) == (False, "safety_fault_latched")
@@ -755,7 +755,8 @@ def test_bad_go2_pose_is_diagnostic_only_until_recovery():
 def test_state_reports_configured_current_limits():
     from dataclasses import replace
     value, _ = runtime()
-    value.hardware_config = replace(value.hardware_config, roll_current_limit_ma=4400)
+    assert value.state()["motor_current_limits_ma"] == dict.fromkeys("1234", 4400)
+    value.hardware_config = replace(value.hardware_config, current_limit_ma=2500, roll_current_limit_ma=4400)
     assert value.state()["motor_current_limits_ma"] == {"1":2500,"2":4400,"3":2500,"4":2500}
 
 

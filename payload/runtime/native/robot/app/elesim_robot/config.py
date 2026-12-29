@@ -68,7 +68,7 @@ class HardwareConfig(PhysicalArmLimits):
     baudrate: int = 1_000_000
     linear_u_max_deg: float = LINEAR_U_MAX_DEG
     linear_u_limit_deg: float = LINEAR_U_MAX_DEG
-    current_limit_ma: int = 2500
+    current_limit_ma: int = 4400
     roll_current_limit_ma: int | None = None
     claw_contact_load_permille: int = 250
     claw_contact_stall_s: float = 0.05

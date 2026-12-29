@@ -263,7 +263,8 @@ class RobotHug:
         if not self.simulation and not {"1", "2", "3", "4"}.issubset(currents):
             raise RuntimeError("Wrap demo needs all four arm currents")
         cfg = self.policy.cfg
-        if any(not np.isfinite(current) or cfg.exceeds_abort_current(motor, current)
+        limits = getattr(host, "motor_current_limits_ma", None) or {}
+        if any(not np.isfinite(current) or cfg.exceeds_abort_current(motor, current, limits.get(motor))
                for motor, current in currents.items()):
             raise RuntimeError("Wrap demo current limit or invalid reading")
         return currents

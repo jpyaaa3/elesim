@@ -259,6 +259,7 @@ def test_source_snapshot_allows_explicitly_excluded_public_examples(
         "payload/runtime/native/robot/native_arm/build.py",
         "payload/runtime/native/robot/native_arm/control.cpp",
         "payload/runtime/native/robot/native_arm/control.h",
+        "payload/runtime/native/robot/native_arm/current_trace.h",
         "payload/runtime/native/robot/native_arm/motion_limits.h",
         "payload/runtime/native/robot/native_arm/correction_model.cpp",
         "payload/runtime/native/robot/native_arm/correction_model.h",

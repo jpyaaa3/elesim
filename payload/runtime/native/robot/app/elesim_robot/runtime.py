@@ -22,7 +22,7 @@ from elesim_robot.arm.dynamixel import (
     load_hardware,
     tick_to_deg_0_360,
 )
-from elesim_robot.config import SafetyConfig
+from elesim_robot.config import HardwareConfig, SafetyConfig
 from elesim_robot.go2.sport_api import sport_pose_api_id
 from elesim_robot.imu.teensy import TeensyReader
 
@@ -299,7 +299,7 @@ class RobotRuntime:
         self._arm_snapshot = snapshot
         self._read_failures = 0
         self._read_error = ""
-        current_limit = int(getattr(self.hardware_config, "current_limit_ma", 2500))
+        current_limit = int(getattr(self.hardware_config, "current_limit_ma", HardwareConfig.current_limit_ma))
         roll_limit = getattr(self.hardware_config, "roll_current_limit_ma", None)
         over_limit = {
             motor_id: current
@@ -629,7 +629,7 @@ class RobotRuntime:
         now = self.clock()
         if self.hw is not None and self._arm_snapshot is None:
             self._monitor_hardware(now, force=True)
-        default_limit = int(getattr(self.hardware_config, "current_limit_ma", 2500))
+        default_limit = int(getattr(self.hardware_config, "current_limit_ma", HardwareConfig.current_limit_ma))
         roll_limit = getattr(self.hardware_config, "roll_current_limit_ma", None)
         result: dict[str, object] = {
             "motor_current_limits_ma": {

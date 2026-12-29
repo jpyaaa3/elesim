@@ -133,14 +133,17 @@ def test_estimated_gripper_load_is_separate_from_motor_current():
     state = RemoteState(SimMappingConfig(), clock=lambda: 10.0)
     state.peer_connected(True)
     state.target_changed("robot-a")
-    state.accept_telemetry({"claw_load_permille": 375, "motor_currents_ma": {"1": 120}})
+    state.accept_telemetry({"claw_load_permille": 375, "motor_currents_ma": {"1": 120},
+                            "motor_current_limits_ma": {"1": 4400}})
 
     snapshot = state.snapshot(tx_seq=0)
     assert snapshot.claw_load_permille == 375
     assert snapshot.motor_currents_ma == {"1": 120}
+    assert snapshot.motor_current_limits_ma == {"1": 4400}
     state.accept_telemetry({"device": "arm", "claw_load_permille": 0})
     assert state.snapshot(tx_seq=0).claw_load_permille == 0
     assert state.snapshot(tx_seq=0).motor_currents_ma == {}
+    assert state.snapshot(tx_seq=0).motor_current_limits_ma == {}
     state.accept_telemetry({"device": "arm"})
     assert state.snapshot(tx_seq=0).claw_load_permille is None
 

@@ -26,7 +26,16 @@ def controller_library(tmp_path_factory):
     wrapper = root / "probe.cpp"
     wrapper.write_text('''
 #include "dynamixel_sdk/dynamixel_sdk.h"
+#include "current_trace.h"
 #include "motion_limits.h"
+extern "C" const char* probe_current_window() {
+  elesim_arm::CurrentTrace<2> window;
+  window.observe(1., {{0,-2152,0,0}, 1777, true});
+  window.observe(1.05, {{0,538,0,0}, 1800, true});
+  window.observe(1.10, {{0,0,0,0}, 1810, false});
+  static const auto line = window.format_window({4400,4400,4400,4400});
+  return line.c_str();
+}
 extern "C" unsigned fake_read(int id, int address) { return dynamixel::registers[id][address]; }
 extern "C" void probe_profiles(int32_t* profiles, double* rates) {
   elesim_arm::constrain_arm_profiles(profiles, rates);
@@ -180,8 +189,9 @@ def test_torque_on_preloads_measured_hold_before_enabling_any_motor(controller_l
 
 
 @pytest.mark.parametrize("fault_id,raw", [(2, 1700), (1, 1000), (3, 1000), (4, 1000)])
-def test_roll_current_override_preserves_per_motor_torque_cut(controller_library, fault_id, raw):
-    arm, lib = make_arm(controller_library, hardware=HardwareConfig(roll_current_limit_ma=4400))
+def test_roll_current_override_preserves_per_motor_torque_cut(controller_library, capfd, fault_id, raw):
+    hardware = HardwareConfig(current_limit_ma=2500, roll_current_limit_ma=4400)
+    arm, lib = make_arm(controller_library, hardware=hardware)
     lib.fake_set_load_raw.argtypes = [ctypes.c_int, ctypes.c_uint]
     try:
         arm.torque_on_all()
@@ -202,6 +212,111 @@ def test_roll_current_override_preserves_per_motor_torque_cut(controller_library
         assert all(lib.fake_read(motor_id, 64) == 0 for motor_id in range(1, 6))
     finally:
         arm.close()
+    assert "limit_ma=1:2500,2:4400,3:2500,4:2500 " in capfd.readouterr().err
+
+
+@pytest.mark.parametrize("axis", [1, 2, 3, 4])
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_default_limits_and_cutoff_sample(controller_library, capfd, axis, sign):
+    config = load_config(ROOT / "payload/config/robot/default.yaml")
+    arm, lib = make_arm(controller_library, hardware=config.arm)
+    try:
+        arm.torque_on_all()
+        lib.fake_set_load_raw(5, 990)
+        # The adjacent raw values straddle 4400 mA at 2.69 mA/unit.
+        lib.fake_set_load_raw(axis, (sign * 1635) & 0xffff)
+        wait_until(lambda: arm.snapshot().currents_ma.get(axis) == sign * 4398)
+        assert arm.snapshot().torque_enabled and not arm.snapshot().fault
+        lib.fake_set_load_raw(axis, (sign * 1636) & 0xffff)
+        wait_until(lambda: bool(arm.snapshot().fault))
+        state = arm.snapshot()
+        assert f"ID {axis} measured {sign * 4401} mA (limit 4400 mA)" in state.fault
+        assert not state.valid and not state.torque_enabled
+        assert all(lib.fake_read(motor, 64) == 0 for motor in arm.ids)
+    finally:
+        arm.close()
+    report = capfd.readouterr().err
+    assert "limit_ma=1:4400,2:4400,3:4400,4:4400 " in report
+    assert f"{axis}:4401" in report and f",{sign * 4398}," in report
+    # No access to the remaining motors after a trip. Their readings are missing.
+    assert f",{sign * 4401}" + ",-" * (4 - axis) + ",2048,1" in report
+    assert report.count("current trace samples=") == 1
+
+
+def test_current_log_records_idle_and_motion_without_a_pilot(controller_library, capfd):
+    arm, lib = make_arm(controller_library, safety=SafetyConfig(monitor_period_s=.01))
+    try:
+        lib.fake_set_load_raw(5, 990)
+        lib.fake_set_load_raw(2, 100)
+        wait_until(lambda: arm.snapshot().currents_ma.get(2) == 269)
+        arm.torque_on_all()
+        lib.fake_set_load_raw(2, (-800) & 0xffff)
+        wait_until(lambda: arm.snapshot().currents_ma.get(2) == -2152)
+        lib.fake_set_load_raw(2, 200)
+        wait_until(lambda: arm.snapshot().currents_ma.get(2) == 538)
+        reports = []
+
+        def periodic_output():
+            reports.append(capfd.readouterr().err)
+            return ",0,538,0,0,2048,1" in reports[-1]
+
+        wait_until(periodic_output)
+        report = "".join(reports)
+        assert arm.snapshot().torque_enabled and "current trace" not in report
+        assert "[robot-arm] current samples=" in report
+        assert "max_abs_ma=1:0,2:2152,3:0,4:0 " in report
+        assert "omitted=0 recent(ms,ma1,ma2,ma3,ma4,roll_tick,torque)=" in report
+        assert ",0,269,0,0,2048,0" in report and ",0,-2152,0,0,2048,1" in report
+        arm.torque_off_all()
+        arm.torque_off_all()
+        report = capfd.readouterr().err
+        assert report.count("current trace samples=") == 1
+        assert "max_abs_ma=1:0,2:2152,3:0,4:0 " in report
+        arm.torque_on_all()
+        lib.fake_set_load_raw(2, 1636)
+        wait_until(lambda: bool(arm.snapshot().fault))
+    finally:
+        arm.close()
+    tail = capfd.readouterr().err
+    assert tail.count("current trace samples=") == 1
+    assert ",0,4401,-,-,2048,1" in tail and "-2152" not in tail
+
+
+def test_late_current_reader_preserves_overwritten_peak(controller_library):
+    lib = ctypes.CDLL(str(controller_library))
+    lib.probe_current_window.restype = ctypes.c_char_p
+    line = lib.probe_current_window()
+    assert b"samples=3 max_abs_ma=1:0,2:2152,3:0,4:0 roll_peak_ms=0 " in line
+    assert b"start_mono_ms=1000 omitted=1 " in line
+    assert line.endswith(b"=50,0,538,0,0,1800,1|100,0,0,0,0,1810,0")
+
+
+def test_stalled_periodic_writer_does_not_hold_arm_or_prevent_close(controller_library, monkeypatch):
+    from types import SimpleNamespace
+    from elesim_robot.arm import dynamixel
+
+    writing, release = threading.Event(), threading.Event()
+
+    def slow_write(fd, line):
+        writing.set()
+        release.wait(5)
+        return len(line)
+
+    monkeypatch.setattr(dynamixel, "os", SimpleNamespace(write=slow_write))
+    arm, lib = make_arm(controller_library)
+    try:
+        arm.torque_on_all()
+        assert writing.wait(3)
+        lib.fake_set_load_raw(1, 1636)
+        wait_until(lambda: bool(arm.snapshot().fault))
+        assert not arm.snapshot().torque_enabled
+        arm.close()
+        assert arm._log_thread.is_alive() and arm._handle is None
+    finally:
+        release.set()
+        arm.close()
+        arm._log_thread.join(1)
+    assert not arm._log_thread.is_alive()
 
 
 @pytest.mark.parametrize("roll", [-0.3, 0.3])
@@ -482,7 +597,7 @@ def wait_until(predicate):
 
 
 @pytest.mark.parametrize("event", ["overcurrent", "alert", "off"])
-def test_missing_axis_freezes_fresh_goals_without_auto_resume(controller_library, event):
+def test_missing_axis_freezes_fresh_goals_without_auto_resume(controller_library, capfd, event):
     arm, lib = make_arm(controller_library, hardware=HardwareConfig(claw_enabled=True))
     try:
         arm.torque_on_all()
@@ -511,13 +626,15 @@ def test_missing_axis_freezes_fresh_goals_without_auto_resume(controller_library
             if event == "alert":
                 lib.fake_set_hardware_error(4, 1)
             else:
-                lib.fake_set_load_raw(4, 1200)
+                lib.fake_set_load_raw(4, 1636)
             wait_until(lambda: not arm.snapshot().torque_enabled)
             assert not arm.snapshot().communication_hold
             assert "ID 4" in arm.snapshot().fault
         assert all(lib.fake_read(i, 64) == 0 for i in range(1, 6))
     finally:
         arm.close()
+    if event == "overcurrent":
+        assert ",-,-,-,4401,-,1" in capfd.readouterr().err
 
 
 def test_hold_never_enables_torque_or_writes_goals_while_off(controller_library):

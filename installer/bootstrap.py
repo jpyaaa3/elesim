@@ -52,6 +52,7 @@ _BOOTSTRAP_ROBOT_NATIVE_FILES = frozenset(
         "build.py",
         "control.cpp",
         "control.h",
+        "current_trace.h",
         "motion_limits.h",
         "correction_model.cpp",
         "correction_model.h",

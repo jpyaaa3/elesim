@@ -74,7 +74,8 @@ For future sessions, simply use `./elesim up <system-id>` to start it.
 | Robot | On-board Software for Jetson |
 
 Jetson의 그리퍼 없는 팔과 카메라 없는 GO2 구성은 [Robot 설치 프로필](docs/setup.md#jetson-robot-설치-프로필)에서 선택한다.
-기존 Robot을 업데이트하면 현장에서 지정한 모터 설정이 유지된다. 구동 전에
+기존 Robot을 업데이트하면 이전 기본값 2,500mA에 Roll만 4,400mA였던 Jetson 설정은
+네 축 공통 4,400mA로 한 번 이행한다. 그 밖의 현장 설정은 유지한다. 구동 전에
 [설치값과 기본값 비교](docs/setup.md#robot-업데이트-후-팔-설정-확인)로 리니어 환산,
 모터별 속도와 전류 제한을 확인한다. Pilot의 예측 조건과 다르면 실물 조작을 보류한다.
 Robot 호스트의 설치 `bin`에서 `./elesim-robot --check-hardware`로 장치와 링크를 확인할 수 있다.
@@ -176,6 +177,9 @@ Robot의 `rejected`이면 토크와 고장 상태를 확인한다.
 `Last sent`는 Pilot이 보낸 마지막 목표다. Robot의 `accepted`는 명령 처리 응답이며,
 모터 적용과 목표 도달은 미확인이다. `Sent - measured`는 리니어 mm와 회전축 도 단위다.
 실측이 오래되면 `-`가 표시된다. 전류 제한은 Robot이 보고한 ID 1~4 순서다.
+기본 차단 기준은 네 축 모두 전류 절댓값 4,400mA 초과다. 이 값을 연속 운전 기준으로
+사용하지 않는다. Jetson에서 `journalctl -u elesim-robot.service -f`를 실행하면
+`[robot-arm] current samples=` 행에서 부호가 있는 전류와 축별 최대 절댓값을 볼 수 있다.
 `Status` 탭 상단에서 캐시 확인, 관절 계획 예열, 위치 IK 예열, 준비와 실패를 확인한다.
 `Manual → Grasp & Hug`에도 같은 진단이 표시된다. 상태 수신이 끊기면 이전 준비 표시는 사라진다.
 `CUDA disabled by Pilot device selection`이 보이면 연결관리자에서 Pilot의 GPU를 선택하고

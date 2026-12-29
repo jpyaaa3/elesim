@@ -85,6 +85,7 @@ class HostState:
     pick_status_msg: str = ""
     motor_positions_raw: dict[str, int] = field(default_factory=dict)
     motor_positions_deg: dict[str, float] = field(default_factory=dict)
+    motor_current_limits_ma: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass

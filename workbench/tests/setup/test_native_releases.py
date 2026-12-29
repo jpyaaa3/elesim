@@ -123,6 +123,40 @@ def test_offline_artifact_tamper_rejected(site):
         native.publish_native_candidate(prefix, source, _SHA, _JOB)
 
 
+@pytest.mark.parametrize("initial", [True, False])
+def test_jetson_current_profile_migrates_only_in_new_generation(site, initial):
+    prefix, source = site
+    profile = prefix / "apps/robot/config/installed.yaml"
+    data = yaml.safe_load(profile.read_text())
+    data["arm"].update(current_limit_ma=2500, roll_current_limit_ma=4400)
+    profile.write_text(yaml.safe_dump(data))
+    original = profile.read_bytes()
+    template = source / native._DEFAULT
+    current = template.read_bytes()
+    old = yaml.safe_load(current)
+    old["arm"]["current_limit_ma"] = 2500
+    profile.with_name("default.yaml").write_text(yaml.safe_dump(old))
+    if not initial:
+        template.write_text(yaml.safe_dump(old))
+    key = native.publish_native_candidate(prefix, source, _SHA, _JOB)
+    binding = pins.prepare_native_instance(prefix, "trial", key, _SHA, _JOB)
+    generations = prefix / "native/instances/trial/generations"
+    if not initial:
+        previous = generations / _JOB / "installed.yaml"
+        before = previous.read_bytes()
+        assert yaml.safe_load(before)["arm"]["current_limit_ma"] == 2500
+        template.write_bytes(current)
+        sha = "b" * 40
+        key = native.publish_native_candidate(prefix, source, sha, _JOB)
+        binding = pins.restage_native_binding(prefix, "trial", key, sha, "next", binding)
+        assert previous.read_bytes() == before
+    result = yaml.safe_load((generations / binding["job_id"] / "installed.yaml").read_text())
+    assert result["arm"]["current_limit_ma"] == 4400
+    assert "roll_current_limit_ma" not in result["arm"]
+    assert result["arm"]["baudrate"] == 57600
+    assert profile.read_bytes() == original
+
+
 def test_never_replaces_hardware_or_selects_on_legacy_services(site):
     prefix, source = site
     key = native.publish_native_candidate(prefix, source, _SHA, _JOB)

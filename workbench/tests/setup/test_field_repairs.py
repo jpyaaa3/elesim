@@ -18,6 +18,67 @@ from conftest import copy_role_configs
 from installer import bootstrap
 
 
+@pytest.mark.parametrize("common,roll", [(2500, 4400), (2100, 4400), (2500, 3100), (2500, None)])
+def test_refresh_migrates_only_previous_jetson_current_profile_once(local_state, common, roll):
+    state = local_state(roles=("robot",), dds=DdsSettings(interface="tailscale0"))
+    host = RobotHostSettings("operator", "elesim-unitree", Path("/srv/unitree"), "eno1", 0)
+    source = state.source_path / "payload/config/robot"
+    path = configuration.generated_config_path(state, "robot")
+    template = path.with_name("default.yaml")
+    copy_role_configs(state)
+    old = yaml.safe_load(template.read_text())
+    old["arm"]["current_limit_ma"] = 2500
+    del old["arm"]["motor_gains"]
+    template.write_text(yaml.safe_dump(old))
+    configuration.generate_role_configs(state, robot_host=host)
+    existing = yaml.safe_load(path.read_text())
+    arm = existing["arm"]
+    arm.update(current_limit_ma=common, baudrate=57600)
+    if roll is not None:
+        arm["roll_current_limit_ma"] = roll
+    path.write_text(yaml.safe_dump(existing))
+
+    def refresh():
+        previous = configuration.robot_default_current_ma(template)
+        configuration.copy_app_config_tree(source, path.parent, "robot")
+        configuration.generate_role_configs(state, robot_host=host, previous_robot_current_ma=previous)
+        return yaml.safe_load(path.read_text())
+
+    updated = refresh()
+    expected = dict(arm, motor_gains=yaml.safe_load(template.read_text())["arm"]["motor_gains"])
+    if (common, roll) == (2500, 4400):
+        expected["current_limit_ma"] = 4400
+        del expected["roll_current_limit_ma"]
+    assert updated["arm"] == expected
+    assert refresh() == updated
+    # A deliberate later edit to exactly the old values must survive reconfiguration.
+    updated["arm"].update(current_limit_ma=2500, roll_current_limit_ma=4400)
+    path.write_text(yaml.safe_dump(updated))
+    configuration.generate_role_configs(state, robot_host=host)
+    assert yaml.safe_load(path.read_text()) == updated
+    assert refresh() == updated
+
+
+def test_failed_native_build_keeps_previous_current_template_for_retry(local_state, monkeypatch):
+    state = local_state(roles=("robot",), dds=DdsSettings(interface="tailscale0"))
+    template = configuration.generated_config_path(state, "robot").with_name("default.yaml")
+    template.parent.mkdir(parents=True)
+    template.write_text("arm: {current_limit_ma: 2500}\n")
+    update = installer.Installer(state, dry_run=True)
+    monkeypatch.setattr(update, "_ensure_venv", lambda path, **kw: path / "bin/python")
+    monkeypatch.setattr(update, "_pip", lambda *args: None)
+    monkeypatch.setattr(update, "_install_project", lambda *args: None)
+
+    def fail_build(command):
+        assert command[1].endswith("native_arm/build.py")
+        raise RuntimeError("build failed")
+
+    monkeypatch.setattr(update, "_run", fail_build)
+    with pytest.raises(RuntimeError, match="build failed"):
+        update._install_role("robot")
+    assert configuration.robot_default_current_ma(template) == 2500
+
+
 def test_native_refresh_keeps_field_limits_and_only_fills_missing_speeds(local_state, tmp_path, monkeypatch):
     state = local_state(roles=("robot",), dds=DdsSettings(interface="tailscale0"))
     host = RobotHostSettings("operator", "elesim-unitree", Path("/srv/unitree"), "eno1", 0)
@@ -36,13 +97,13 @@ def test_native_refresh_keeps_field_limits_and_only_fills_missing_speeds(local_s
     assert [arm[key] for key in velocities] == [218, 218, 122, 218]
     accelerations = ("profile_acc_linear", "profile_acc_roll", "profile_acc_seg1", "profile_acc_seg2")
     assert [arm[key] for key in accelerations] == [10, 10, 6, 6]
-    assert arm["current_limit_ma"] == 2500 and arm.get("roll_current_limit_ma") is None
+    assert arm["current_limit_ma"] == 4400 and arm.get("roll_current_limit_ma") is None
     assert fresh["mapping"]["linear_q_min_m"] == -0.13
 
     # The field installation inherited the first two velocities from its old
     # Python package. Only the Bend velocities were explicit in installed.yaml.
     del arm["profile_vel_linear"], arm["profile_vel_roll"]
-    arm.update(baudrate=57600, roll_current_limit_ma=4400, profile_vel_seg1=60,
+    arm.update(baudrate=57600, roll_current_limit_ma=3100, profile_vel_seg1=60,
                profile_vel_seg2=60, linear_u_max_deg=259.0, linear_u_limit_deg=199.0,
                max_bend_rad_s=1.0)
     fresh["mapping"].update(linear_u_max=259.0, linear_u_limit=199.0, linear_q_min_m=-0.23)
@@ -55,7 +116,7 @@ def test_native_refresh_keeps_field_limits_and_only_fills_missing_speeds(local_s
     review = configuration.robot_arm_review(path)
     details, _, groups, action = review
     assert "mapping.linear_q_min_m" in details and "arm.profile_vel_seg1" in details
-    assert "arm.roll_current_limit_ma" in details and "4400" not in details
+    assert "arm.roll_current_limit_ma" in details and "3100" not in details
     assert "arm.profile_vel_linear" not in details
     assert groups == "Review mapping, limits, speed, current, baud"
     assert "installed.yaml" in action

@@ -241,6 +241,15 @@ Realtime Tick(ms), Hardware Error Status, 위치·목표 tick 및 전류·부하
 ON/OFF/UNKNOWN으로 구분하며 fault 메시지에 함께 표시한다. 기존 torque_enabled는
 ON으로 확인된 축이 하나라도 있는지를 표시한다. false만으로 전 축 OFF를 보장할 수 없다.
 
+Native Robot은 토크 상태와 무관하게 기존 감시 주기(기본 50ms)에 읽은 ID 1~4의
+전류를 재사용한다. 별도 출력 스레드가 약 1초마다 표본이 있는 구간을
+`[robot-arm] current samples=`로 저널에 보낸다. `max_abs_ma`는 축별 최대 절댓값,
+`limit_ma`는 적용 한도다. `recent`는 구간 시작부터의 ms, 네 축의 부호 있는 mA,
+Roll 위치 tick과 토크 상태를 담는다. 통신 유지 중 단일 축 측정이나 즉시 차단으로
+읽지 못한 값은 `-`다. 최근 256개를 넘으면 `omitted`에 생략한 표본 수를 표시하며
+구간 최대값은 유지한다. 토크 해제 시 `[robot-arm] current trace`에 해당 토크 구간의
+최대값과 최근 32개 표본을 남긴다. 전류 측정 사이에 발생한 피크는 포착하지 못할 수 있다.
+
 그리퍼는 Position mode를 유지한다. XL430 ID 5의 주소 126은 전류가 아니라
 0.1% 단위의 추정 부하값이다. 닫힘 중 기본 250 permille(25%) 이상의 부하가
 50 ms 지속되거나 90%에 도달하면 Robot이 Goal Position을 현재 tick으로 옮겨

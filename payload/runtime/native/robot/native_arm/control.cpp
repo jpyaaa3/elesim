@@ -1,5 +1,6 @@
 #include "control.h"
 #include "correction_model.h"
+#include "current_trace.h"
 #include "motion_limits.h"
 
 #include "dynamixel_sdk/dynamixel_sdk.h"
@@ -562,7 +563,25 @@ class ArmController {
     return result;
   }
 
+  std::string take_current_log() {
+    elesim_arm::CurrentTrace<256> window;
+    std::array<int32_t, 4> limits{};
+    {
+      std::lock_guard<std::mutex> guard(mutex_);
+      window = current_log_;
+      current_log_.reset();
+      for (size_t axis = 0; axis < limits.size(); ++axis)
+        limits[axis] = current_limit_ma(kIds[axis]);
+    }
+    return window.format_window(limits);
+  }
+
  private:
+  int32_t current_limit_ma(uint8_t id) const {
+    return id == 2 && roll_current_limit_ma_ > 0
+               ? roll_current_limit_ma_ : config_.current_limit_ma;
+  }
+
   elesim_arm::ImuSample current_imu_locked() const {
     auto sample = imu_;
     sample.valid = sample.valid &&
@@ -721,6 +740,7 @@ class ArmController {
         std::cerr << "[robot-arm] torque_off id=" << int(id) << " " << error.what() << std::endl;
       }
     }
+    current_trace_.finish();
     if (!first_error.empty()) throw std::runtime_error(first_error);
   }
 
@@ -795,7 +815,9 @@ class ArmController {
   void sample_locked() {
     std::array<int32_t, 5> ticks{};
     read_positions(ticks);
-    std::array<int32_t, 5> currents{};
+    elesim_arm::CurrentReading reading;
+    reading.roll_tick = ticks[1];
+    reading.torque_enabled = torque_enabled_;
     int32_t claw_load_permille = -1;
     // Replace one effort read per cycle with a full diagnostic read.
     const auto probe = diagnostic_index_;
@@ -814,8 +836,8 @@ class ArmController {
       if (id == 5) {
         claw_load_permille = std::min(1000, std::abs(effort));
       } else {
-        currents[index] = static_cast<int32_t>(std::lround(effort * kCurrentUnitMa));
-        if (over_limit(id, currents[index])) return;
+        reading.ma[index] = static_cast<int32_t>(std::lround(effort * kCurrentUnitMa));
+        if (over_limit(id, reading)) return;
       }
     }
     if (observed_[probe] != int(torque_enabled_)) {
@@ -825,7 +847,8 @@ class ArmController {
     }
     snapshot_.sampled_monotonic_s = monotonic_seconds();
     std::copy(ticks.begin(), ticks.end(), snapshot_.ticks);
-    std::copy(currents.begin(), currents.end(), snapshot_.currents_ma);
+    for (size_t index = 0; index < reading.ma.size(); ++index)
+      snapshot_.currents_ma[index] = *reading.ma[index];
     snapshot_.claw_load_permille = claw_load_permille;
     snapshot_.valid = 1;
     read_failures_ = 0;
@@ -840,9 +863,17 @@ class ArmController {
     check_result(result, error, id);
   }
 
-  bool over_limit(uint8_t id, int32_t current) {
-    const auto limit = id == 2 && roll_current_limit_ma_ > 0
-                           ? roll_current_limit_ma_ : config_.current_limit_ma;
+  bool over_limit(uint8_t id, const elesim_arm::CurrentReading& reading, bool single_axis = false) {
+    const auto current = *reading.ma[id - 1];
+    const auto limit = current_limit_ma(id);
+    // Record completed scans, hold probes and the exact triggering sample.
+    // Never wait for another motor before cutting torque.
+    if (id == 4 || single_axis || std::abs(current) > limit) {
+      const auto now = std::chrono::steady_clock::now().time_since_epoch();
+      const double stamp = std::chrono::duration<double>(now).count();
+      current_log_.observe(stamp, reading);
+      if (torque_enabled_) current_trace_.observe(stamp, reading);
+    }
     if (std::abs(current) <= limit) return false;
     trip_fault_locked("motor current limit exceeded: ID " + std::to_string(id) +
                       " measured " + std::to_string(current) + " mA (limit " +
@@ -884,7 +915,13 @@ class ArmController {
     }
     const auto tick = axis.dword(kPresentPosition);
     const auto raw = int16_t(axis.word(kPresentCurrent));
-    if (id != 5 && over_limit(id, int32_t(std::lround(raw * kCurrentUnitMa)))) return;
+    if (id != 5) {
+      elesim_arm::CurrentReading reading;
+      if (id == 2) reading.roll_tick = tick;
+      reading.torque_enabled = observed_[index] == 1;
+      reading.ma[index] = int32_t(std::lround(raw * kCurrentUnitMa));
+      if (over_limit(id, reading, true)) return;
+    }
     if (observed_[index] == 0) return;
     if (!torque_enabled_ || tick > kTickMax)
       throw std::runtime_error("unsafe hold feedback ID " + std::to_string(id));
@@ -1018,6 +1055,8 @@ class ArmController {
   std::array<std::optional<GainBlock>, 4> motor_gains_{};
   bool manual_profile_verified_ = false;
   int32_t roll_current_limit_ma_ = 0;
+  elesim_arm::CurrentTrace<32> current_trace_;
+  elesim_arm::CurrentTrace<256> current_log_;
   std::unique_ptr<dynamixel::PortHandler> port_;
   dynamixel::PacketHandler* packet_;
   dynamixel::GroupSyncWrite writer_;
@@ -1165,6 +1204,15 @@ int elesim_arm_snapshot_axes(void* handle, ElesimArmSnapshot* snapshot, char* fa
     copy_error(error.what(), fault, fault_size);
     return -1;
   }
+}
+int elesim_arm_take_current_log(void* handle, char* output, size_t capacity,
+                                char* error, size_t size) {
+  return guarded([&] {
+    if (!output || capacity < 32768) throw std::invalid_argument("current log buffer too small");
+    const auto line = arm(handle).take_current_log();
+    if (line.size() >= capacity) throw std::length_error("current log line too long");
+    std::memcpy(output, line.c_str(), line.size() + 1);
+  }, error, size);
 }
 int elesim_arm_close(void* handle, char* error, size_t size) {
   return guarded([&] { arm(handle).close(); }, error, size);

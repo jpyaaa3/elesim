@@ -3,6 +3,14 @@ from types import SimpleNamespace as NS
 from elesim_ui.panels import hardware
 
 
+def test_current_color_uses_common_arm_limit_without_robot_telemetry():
+    from elesim_ui.panels import live_visual_status as view
+
+    assert view._current_color(NS(), -4400) is None
+    assert view._current_color(NS(), 4401) == view._CURRENT_RED_COLOR
+    assert view._current_color(NS(_current_limit_ma=2100), -2101) == view._CURRENT_RED_COLOR
+
+
 def test_hardware_panel_shows_robot_motor_feedback_keyed_by_dynamixel_id(monkeypatch):
     rendered = []
     monkeypatch.setattr(

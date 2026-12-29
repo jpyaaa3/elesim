@@ -1,7 +1,7 @@
 """Prepare a private Robot configuration and switch a stopped instance's pin.
 
 No hardware credentials are included in release manifests. The installation's
-physical configuration is authoritative even when it matches an old default.
+physical configuration is authoritative except for explicit release migrations.
 """
 
 from __future__ import annotations
@@ -111,16 +111,18 @@ def _robot_bundle(bundle: Path, system: str, robot_id: str):
 def _config(state: InstallState, root: Path, release: Path, profile: Path, bundle: Path) -> None:
     from .configuration import (
         _dds_payload, _read_yaml, _robot_config, _write_yaml, dds_enclave, rgbd_right_topic, write_cyclonedds_config,
+        migrate_robot_current, robot_default_current_ma,
     )
     settings = _robot_config(state, release / "config/default.yaml")
     deployed = _read_yaml(profile)
-    # Preserve every existing hardware field, including per-axis limits, the
-    # private Unitree NIC/domain, offsets and the actual serial device.
+    target_current = settings["arm"].get("current_limit_ma")
+    # Keep the private Unitree NIC/domain, offsets and the actual serial device.
     for section in ("arm", "mapping", "safety", "camera", "runtime", "go2"):
         if not isinstance(deployed.get(section), dict):
             raise ValueError(f"missing Robot hardware section {section}")
         excluded = {"endpoint_id", "topic", "right_topic"} if section in {"runtime", "camera"} else set()
         settings[section].update({k: v for k, v in deployed[section].items() if k not in excluded})
+    migrate_robot_current(settings["arm"], robot_default_current_ma(profile.with_name("default.yaml")), target_current)
     if settings["camera"].get("backend") == "zed":
         settings["camera"]["right_topic"] = rgbd_right_topic(state, "robot")
     else:
@@ -252,7 +254,7 @@ def restage_native_binding(
     prefix: Path, system: str, key: str, sha: str, job_id: str, previous: dict,
 ) -> dict:
     """Rebind the same validated credentials to a new version of this system."""
-    from .configuration import _read_yaml, _write_yaml
+    from .configuration import _read_yaml, _write_yaml, migrate_robot_current, robot_default_current_ma
 
     validate_generation(job_id)
     state, owner = native_installation(prefix)
@@ -261,6 +263,11 @@ def restage_native_binding(
         artifact = _digest(verify_native_release(prefix, key, sha))
         root = secure_absolute(old.parent / job_id)
         data = _read_yaml(old / "installed.yaml")
+        releases = prefix / "native/releases"
+        migrate_robot_current(
+            data["arm"], robot_default_current_ma(releases / previous["key"] / "config/default.yaml"),
+            robot_default_current_ma(releases / key / "config/default.yaml"),
+        )
         dds = data["dds"]
         if dds["system_id"] != system or dds["vendor_config"] != str(old / "cyclonedds.xml"):
             raise ValueError("unexpected native generation identity")

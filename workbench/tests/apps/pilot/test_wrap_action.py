@@ -504,40 +504,52 @@ def test_each_ramp_continues_from_last_target_and_settles_only_at_end(monkeypatc
 
 
 def test_a_motor_over_the_load_limit_stops_the_attempt():
-    """Stop before the robot's own latch does.
-
-    The robot cuts arm torque at 2500 mA and needs a restart to clear, since
-    nothing sends it `clear_fault`.  Stopping above 2400 leaves the arm holding
-    position and names the motor.
-    """
+    """Report the overloaded motor without issuing another command."""
 
     runner = WrapGraspRunner(
         _cfg(),
         read_joints=lambda: (-0.166, 0.0, 0.0, 0.0),
         command_waypoint=lambda waypoint, timeout_s: True,
         command_roll=lambda roll: None,
-        overloaded=lambda: {"1": -2450},
+        overloaded=lambda: {"1": -4401},
     )
     outcome = runner.run()
 
     assert outcome.reason == "load limit"
     assert outcome.steps == 0                 # refused before commanding a move
-    assert outcome.overload_ma == {"1": -2450}
-    assert "2450" in wrap_summary(outcome)
+    assert outcome.overload_ma == {"1": -4401}
+    assert "4401" in wrap_summary(outcome)
+
+
+def test_default_load_limit_applies_to_all_four_axes(monkeypatch):
+    arm = _adapter(monkeypatch, WrapGraspConfig())
+    arm.host.motor_currents_ma = {1: 4400, 2: -4400, 3: -4400, 4: 4400}
+    assert arm.overloaded() == {}
+    arm.host.motor_currents_ma = {1: 4401, 2: -4401, 3: -4401, 4: 4401}
+    assert arm.overloaded() == {"1": 4401, "2": -4401, "3": -4401, "4": 4401}
+
+
+def test_reported_robot_limits_can_only_lower_pilot_thresholds(monkeypatch):
+    arm = _adapter(monkeypatch, WrapGraspConfig())
+    arm.host.motor_currents_ma = {1: 2501, 2: -2501, 3: 4401, 4: -2500}
+    arm.host.motor_current_limits_ma = {"1": 2500, "2": 4400, "3": 4600, "4": 2500}
+    assert arm.overloaded() == {"1": 2501, "3": 4401}
 
 
 def test_the_load_limit_can_be_disabled(monkeypatch):
     arm = _adapter(monkeypatch, WrapGraspConfig(abort_current_ma=0.))
-    arm.host.motor_currents_ma = {1: -2496}
+    arm.host.motor_currents_ma = {1: -4401}
     assert arm.overloaded() == {}
     assert arm.command_waypoint((-.08, .3, -.3, .1), 1.)
     assert len(arm.waits) == 1
+    arm.host.motor_current_limits_ma = {"1": 4400}
+    assert arm.overloaded() == {"1": -4401}
 
 
 def test_roll_abort_override_does_not_change_other_thresholds(monkeypatch):
     from elesim_pilot.pick.wrap import wrap_grasp_config_from_mapping
 
-    cfg = wrap_grasp_config_from_mapping({"abort_roll_current_ma": 4400})
+    cfg = wrap_grasp_config_from_mapping({"abort_current_ma": 2400, "abort_roll_current_ma": 4400})
     arm = _adapter(monkeypatch, cfg)
     arm.host.motor_currents_ma = {1: 2401, 2: -4035, 3: -2401, 4: 2401}
     assert arm.overloaded() == {"1": 2401, "3": -2401, "4": 2401}
@@ -602,9 +614,7 @@ def test_the_two_current_thresholds_do_not_collide():
 
     cfg = WrapGraspConfig()
     assert cfg.grasp_current_ma < cfg.abort_current_ma
-    # and the abort still has to land under the robot's own 2500 mA latch,
-    # which cuts arm torque and needs a restart to clear
-    assert cfg.abort_current_ma < 2500.0
+    assert cfg.abort_current_ma == 4400.0
 
 
 def test_only_the_bend_motors_count_as_a_grasp():
@@ -617,8 +627,8 @@ def test_only_the_bend_motors_count_as_a_grasp():
 
 
 @pytest.mark.parametrize("motor,ma,grasp,overload", [
-    (4, -1500, True, {}), (3, 2400, True, {}), (4, 2496, True, {"4": 2496}),
-    (1, -2496, False, {"1": -2496}), (2, 1500, False, {}), (3, 1499, False, {}),
+    (4, -1500, True, {}), (3, 4400, True, {}), (4, 4401, True, {"4": 4401}),
+    (1, -4401, False, {"1": -4401}), (2, 1500, False, {}), (3, 1499, False, {}),
 ], ids=["bend-contact", "abort-boundary", "bend-overload", "linear-overload",
         "roll-only", "below-contact"])
 def test_contact_inside_the_ramp_ends_the_step_where_it_happened(monkeypatch, motor, ma, grasp, overload):
@@ -645,7 +655,7 @@ def test_contact_inside_the_ramp_ends_the_step_where_it_happened(monkeypatch, mo
 def test_an_overload_is_not_turned_into_a_lift():
     """Past the abort threshold the attempt stops, even though 1500 also passed."""
 
-    readings = iter([{}, {"4": 2496}])
+    readings = iter([{}, {"4": 4401}])
     lifted: list[float] = []
     runner = WrapGraspRunner(
         _cfg(),

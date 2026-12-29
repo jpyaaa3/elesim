@@ -285,6 +285,7 @@ def generate_role_configs(
     *,
     robot_host: RobotHostSettings | None = None,
     robot_profile: RobotProfile | None = None,
+    previous_robot_current_ma: int | None = None,
 ) -> dict[str, Path]:
     """Write only installed copies; source-tree defaults remain untouched."""
 
@@ -310,6 +311,7 @@ def generate_role_configs(
                 state,
                 destination.parent / "default.yaml",
                 robot_host=robot_host, robot_profile=robot_profile,
+                previous_robot_current_ma=previous_robot_current_ma,
             )
         else:
             raise ValueError(f"unknown role: {role}")
@@ -772,12 +774,30 @@ def robot_arm_review(installed: Path) -> tuple[str, ...]:
     )
 
 
+def robot_default_current_ma(template: Path) -> int | None:
+    """Read the previous release's template before refreshing a native installation."""
+    _reject_symlink_ancestors(template, name="Robot default configuration")
+    if not template.is_file():
+        return None
+    return _read_yaml(template).get("arm", {}).get("current_limit_ma")
+
+
+def migrate_robot_current(arm: dict, previous_ma: int | None, target_ma: int | None) -> None:
+    # Only the known Jetson profile crosses this release boundary. In particular,
+    # never reinterpret a later operator edit or a network-only regeneration.
+    if (previous_ma == 2500 and target_ma == 4400
+            and arm.get("current_limit_ma") == 2500 and arm.get("roll_current_limit_ma") == 4400):
+        arm["current_limit_ma"] = target_ma
+        del arm["roll_current_limit_ma"]
+
+
 def _robot_config(
     state: InstallState,
     source: Path,
     *,
     robot_host: RobotHostSettings | None = None,
     robot_profile: RobotProfile | None = None,
+    previous_robot_current_ma: int | None = None,
 ) -> dict[str, Any]:
     raw = _read_yaml(source)
     runtime = dict(raw.get("runtime") or {})
@@ -808,9 +828,11 @@ def _robot_config(
                     "world_frame_offset_xyz", "world_frame_yaw_deg", "leg_sync"):
             if key in (existing.get("go2") or {}):
                 raw["go2"][key] = existing["go2"][key]
+        target_current = raw["arm"].get("current_limit_ma")
         for section in ("arm", "mapping", "safety"):
             if isinstance(existing.get(section), Mapping):
                 raw[section].update(existing[section])
+        migrate_robot_current(raw["arm"], previous_robot_current_ma, target_current)
         raw["camera"].update({key: value for key, value in (existing.get("camera") or {}).items()
                               if key not in {"topic", "right_topic"}})
         if raw["camera"].get("backend") == "zed":

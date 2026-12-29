@@ -47,7 +47,8 @@ arm:
   command_direction: [1, 1, 1, -1]
   motor_direction: [1, 1, 1, -1]
   baudrate: 1000000
-  current_limit_ma: 2500
+  # Software trip threshold on |Present Current| for XM540 IDs 1–4.
+  current_limit_ma: 4400
   claw_contact_load_permille: 250
   claw_contact_stall_s: 0.05
   claw_stall_position_ticks: 3

@@ -6,7 +6,8 @@
 
 `simulation.arm.control_mode`의 기본값은 `ideal`이다. 명령한 팔 자세를 매 물리 스텝에 유지한다. `position`은 위치 서보 시험용이며 기존 설치에서 명시한 값은 유지된다.
 
-UI는 전류 절댓값이 `current_limit_ma`를 초과할 때 빨간색으로 표시한다.
+UI는 Robot이 보고한 축별 한도를 전류 절댓값이 초과할 때 빨간색으로 표시한다.
+기존 호스트 상태만 사용하는 화면은 UI의 `hardware.current_limit_ma`(기본 4,400mA)를 사용한다.
 기존 설치의 `current_yellow_ma`는 호환을 위해 읽지만 표시에는 사용하지 않는다.
 Robot의 전류 차단 기준은 UI 색상과 독립적이다.
 
@@ -519,13 +520,19 @@ Robot 설정 schema 5의 `arm.claw_enabled`는 불리언이며 기본값은 `tru
 그리퍼 상태는 무시한다. 4축·5축 모두 직접 수동 목표를 지원하는 ABI 6이 필요하다.
 4축 모드는 `elesim_arm_set_claw_enabled`로 설정한다.
 
-`arm.roll_current_limit_ma`를 설정하면 ID 2의 소프트웨어 전류 차단 기준만
-바뀐다. 값을 생략하면 ID 1–4 모두에 `arm.current_limit_ma`를 적용한다.
-Robot은 시작할 때 값을 읽고 ARM 라이브러리에 전달한다. 이 설정은
-서보의 제어 모드와 EEPROM 보호 설정에 영향을 주지 않는다.
-Pilot의 `wrap_grasp.yaml`에 있는 `abort_roll_current_ma`는 실물 Wrap RL과
-Robot에서 실행하는 Wrap Demo의 ID 2 중단 기준이다. 나머지 축과 Sim Wrap
-Demo는 기본 설정을 사용한다.
+Robot의 `arm.current_limit_ma` 기본값은 ID 1–4 공통 4,400mA다.
+`arm.roll_current_limit_ma`를 지정하면 ID 2에만 해당 값을 적용한다.
+Robot은 전류 절댓값이 한도를 초과하면 고장을 기록하고 팔의 토크를 차단한다.
+ID 5의 추정 부하는 별도로 처리한다. 서보의 제어 모드와 EEPROM 보호 설정은 유지한다.
+[XM540-W150](https://emanual.robotis.com/docs/en/dxl/x/xm540-w150/)과
+[XM540-W270](https://emanual.robotis.com/docs/en/dxl/x/xm540-w270/)의 사양에서
+4.4A는 12V 스톨 토크 측정 조건이다. 이 값으로 연속 운전 가능 여부를 판단할 수 없다.
+
+Pilot의 Wrap RL과 Wrap Demo도 네 축 모두 전류 절댓값이 4,400mA를 초과하면
+중단한다. 실물에서 Robot이 더 낮은 축별 한도를 보고하면 그 값을 우선한다.
+Pilot과 Robot의 기본 한도가 같아 Robot의 토크 차단에 앞서 Pilot이 먼저 중단한다는
+보장은 없다. 실물에서 `wrap_grasp.yaml`의 `abort_roll_current_ma`는
+ID 2에만 적용된다. 파지 판정용 `grasp_current_ma`는 기본 1,500mA다.
 
 `go2.fallback_position_xyz`와 `go2.fallback_rpy`는 원본 좌표계에서 유한한
 세 값으로 지정한다. 단위는 m와 rad이며 기본값은 각각 `[0, 0, 0.32]`와

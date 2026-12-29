@@ -23,6 +23,7 @@ from .configuration import (
     dds_enclave,
     generate_role_configs,
     robot_arm_review,
+    robot_default_current_ma,
     app_keystore_path,
     app_directory,
 )
@@ -216,11 +217,15 @@ class Installer:
             sync_provisioning_required(self.state)
         self._install_ros_interfaces()
         self._install_tools()
+        previous_current = robot_default_current_ma(
+            app_directory(self.state, "robot") / "config/default.yaml"
+        )
         for role in self.state.roles:
             self._install_role(role)
         configs = generate_role_configs(
             self.state,
             robot_host=self.robot_host.config_settings, robot_profile=self.profile,
+            previous_robot_current_ma=previous_current,
         )
         review = robot_arm_review(configs["robot"]) if "robot" in configs else ()
         self._write_wrappers()
@@ -398,6 +403,7 @@ class Installer:
                 for name in (
                     "build.py",
                     "control.cpp",
+                    "current_trace.h",
                     "motion_limits.h",
                     "correction_model.cpp",
                     "vendor/LICENSE",
@@ -467,16 +473,6 @@ class Installer:
         source = runtime / "app"
         target = app_directory(self.state, role)
         self.log(f"[{role}] Deploy files")
-        copy_app_config_tree(
-            root / "payload/config" / role,
-            target / "config",
-            role,
-        )
-        bind_installed_data_paths(
-            target / "config",
-            role,
-            runtime_data_root=self.state.prefix_path / "data",
-        )
         data_root = self.state.prefix_path / "data"
         if role in {"pilot", "sim"}:
             _copy_tree(
@@ -535,6 +531,10 @@ class Installer:
                 )
             )
         self._pip(python, "check")
+        # Keep the previous template available for a retry if dependency
+        # installation or the native build fails before config generation.
+        copy_app_config_tree(root / "payload/config" / role, target / "config", role)
+        bind_installed_data_paths(target / "config", role, runtime_data_root=data_root)
 
     def _install_ros_interfaces(self) -> None:
         root = self.state.source_path

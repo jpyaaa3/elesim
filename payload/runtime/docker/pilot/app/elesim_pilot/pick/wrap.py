@@ -115,14 +115,10 @@ class WrapGraspConfig:
     #: smooth on the bench.  Raising it further only lengthens the ramp -- the
     #: per-step timeout covers the settle wait that follows, not this.
     approach_substep_s: float = 0.06
-    #: Stop the attempt when any motor draws more than this, in mA.
-    #:
-    #: The robot latches a safety fault at `current_limit_ma` (2500) and cuts
-    #: arm torque, which needs a restart to clear -- there is no operator path
-    #: to `clear_fault`.  Stopping first leaves the arm holding position with a
-    #: reason to read, and 1500 mA is comfortably under that latch while still
-    #: above what an unobstructed move draws.  Zero disables the check.
-    abort_current_ma: float = 2400.0
+    #: Match Robot's default software limit. Robot still enforces its local
+    #: limits even if Pilot receives telemetry too late to abort the attempt.
+    #: Zero disables the Pilot threshold. Reported Robot limits still apply.
+    abort_current_ma: float = 4400.0
     abort_roll_current_ma: float | None = None
     #: How close counts as arrived, and whether the arm has to come to rest.
     #:
@@ -147,7 +143,7 @@ class WrapGraspConfig:
     #: The joint limit is 0.6283 (36 deg per node).  Measured on the arm, the
     #: policy commands theta2 all the way there while the object stops it at
     #: about -0.52, and the motor then pushes against that stop: 2238 mA at the
-    #: moment the lift armed, 2755 during it, against the robot's own 2500 mA
+    #: moment the lift armed, 2755 during it, against the then-configured 2500 mA
     #: latch.  There is no way to win that race from here -- the robot monitors
     #: at 20 Hz and publishes telemetry at 10 -- so the load has to stay in a
     #: range this side can act in, which means not commanding past where the arm
@@ -197,7 +193,11 @@ class WrapGraspConfig:
         if limit is not None and (type(limit) not in (float, int) or not math.isfinite(limit) or limit <= 0):
             raise ValueError("abort_roll_current_ma must be a finite positive current")
 
-    def exceeds_abort_current(self, motor_id: str, current_ma: float) -> bool:
+    def exceeds_abort_current(
+        self, motor_id: str, current_ma: float, robot_limit_ma: int | None = None
+    ) -> bool:
+        if robot_limit_ma is not None and robot_limit_ma > 0 and abs(current_ma) > robot_limit_ma:
+            return True
         limit = self.abort_roll_current_ma if motor_id == "2" else None
         if limit is None:
             limit = self.abort_current_ma
@@ -745,10 +745,14 @@ class WrapActions:
             wp[1] = float(roll) * roll_sign
             send(self._clamp_q(wp))
 
-        def currents() -> dict:
+        def current_snapshot() -> tuple[dict[str, int], dict[str, int]]:
             host = self.current_host_state()
-            raw = getattr(host, "motor_currents_ma", None) if host is not None else None
-            return {str(k): int(v) for k, v in dict(raw or {}).items()}
+            raw = getattr(host, "motor_currents_ma", None) or {}
+            limits = getattr(host, "motor_current_limits_ma", None) or {}
+            return {str(k): int(v) for k, v in raw.items()}, limits
+
+        def currents() -> dict:
+            return current_snapshot()[0]
 
         def loaded() -> bool:
             """Whether a bend motor is carrying enough to call this a grasp."""
@@ -763,10 +767,11 @@ class WrapActions:
 
         def overloaded() -> dict:
             """Which motors are over the abort threshold, if any."""
+            readings, limits = current_snapshot()
             return {
                 motor: value
-                for motor, value in currents().items()
-                if cfg.exceeds_abort_current(motor, float(value))
+                for motor, value in readings.items()
+                if cfg.exceeds_abort_current(motor, value, limits.get(motor))
             }
 
         runner = WrapGraspRunner(

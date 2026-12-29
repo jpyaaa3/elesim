@@ -1392,6 +1392,7 @@ def test_oct27_demo_plan_and_feedback_without_hardware(rig, robot):
     assert r._phase == "ready" and not rig.sent, r._reason
     assert r.status()["hug_demo"] and r.status()["hug_diameter_mm"] == 100
     assert r._robot_hug.policy.cfg.abort_roll_current_ma == (4400 if robot else None)
+    assert r._robot_hug.policy.cfg.abort_current_ma == 4400
     if robot:
         rig.h.motor_currents_ma["2"] = -4035
         assert r._robot_hug.checked_currents(rig.h)["2"] == -4035
@@ -1399,6 +1400,12 @@ def test_oct27_demo_plan_and_feedback_without_hardware(rig, robot):
         with pytest.raises(RuntimeError, match="current limit"):
             r._robot_hug.checked_currents(rig.h)
         rig.h.motor_currents_ma["2"] = 0
+        rig.h.motor_currents_ma["3"] = -4400
+        assert r._robot_hug.checked_currents(rig.h)["3"] == -4400
+        rig.h.motor_current_limits_ma = {"3": 2500}
+        with pytest.raises(RuntimeError, match="current limit"):
+            r._robot_hug.checked_currents(rig.h)
+        rig.h.motor_currents_ma["3"] = 0
     np.testing.assert_allclose(r._target, [.368, .16, .55])
     np.testing.assert_allclose(r._plan[0][0], [-.12, 0., -np.deg2rad(34), np.deg2rad(34)])
     rig.s.target_x = -200.

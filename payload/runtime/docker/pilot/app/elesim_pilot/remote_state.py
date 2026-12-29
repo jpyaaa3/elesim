@@ -124,6 +124,7 @@ class RemoteState:
                 "torque_enabled",
                 "claw_current",
                 "motor_currents_ma",
+                "motor_current_limits_ma",
                 "motor_positions_raw",
                 "motor_positions_deg",
                 "safety_fault",
@@ -163,6 +164,7 @@ class RemoteState:
             if "device" in body:
                 for key in (
                     "claw_closed", "claw_load_permille", "claw_current", "motor_currents_ma",
+                    "motor_current_limits_ma",
                     "go2", "go2_fallback", "go2_pose_source", "go2_pose_reason",
                     "go2_base_pos",
                     "go2_base_sim_time_s",
@@ -261,6 +263,7 @@ class RemoteState:
                 claw_closed=data.get("claw_closed") if type(data.get("claw_closed")) is bool else None,
                 claw_load_permille=measured_claw_load(data.get("claw_load_permille")),
                 motor_currents_ma=_number_dict(data.get("motor_currents_ma"), int),
+                motor_current_limits_ma=_number_dict(data.get("motor_current_limits_ma"), int),
                 motor_positions_raw=_number_dict(data.get("motor_positions_raw"), int),
                 motor_positions_deg=_number_dict(data.get("motor_positions_deg"), float),
                 safety_fault=str(data.get("safety_fault", "")),
