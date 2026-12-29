@@ -62,6 +62,9 @@ void* elesim_arm_create(const char* device, const ElesimArmConfig* config,
 int elesim_arm_abi_version();
 int elesim_arm_open(void* handle, char* error, size_t error_size);
 // Additive ABI-5 options; configure only while the bus is closed.
+// Five values in XM540 register order: velocity I/P, position D/I/P.
+int elesim_arm_set_motor_gains(void* handle, int32_t id, const int32_t* gains,
+                               char* error, size_t size);
 int elesim_arm_set_claw_enabled(void* handle, int32_t enabled,
                                 char* error, size_t error_size);
 int elesim_arm_set_roll_current_limit_ma(void* handle, int32_t limit,

@@ -50,7 +50,15 @@ extern "C" int fake_arm_writes() { return dynamixel::arm_writes.load(); }
 extern "C" void fake_time_profile() { dynamixel::registers[3][10] = 4; }
 extern "C" void fake_miss(int id) { dynamixel::missing_id = id; }
 extern "C" void fake_fail_tx() { dynamixel::fail_tx = true; }
+extern "C" void fake_gain_failure(int mode) { dynamixel::gain_failure = mode; }
+extern "C" int fake_enables() { return dynamixel::torque_enables; }
+extern "C" void fake_clear_gains() {
+  for (int id = 1; id <= 4; ++id)
+    for (int addr = 76; addr <= 84; addr += 2) dynamixel::registers[id][addr] = 0;
+}
 extern "C" void fake_reset() {
+  dynamixel::gain_failure = 0;
+  dynamixel::torque_enables = 0;
   dynamixel::fail_tx = false;
   dynamixel::missing_id = 0;
   dynamixel::arm_writes = 0;
@@ -122,6 +130,40 @@ def test_two_degrees_per_mm_keeps_field_travel_limit_and_profile(controller_libr
     assert config.linear_motor_limit_deg == 199.
     assert list(config.profile_velocity)[:4] == [218, 218, 122, 218]
     assert list(config.profile_acceleration)[:4] == [10, 10, 6, 6]
+
+
+def test_gains_are_reapplied_each_cycle_before_torque(controller_library):
+    hardware = load_config(ROOT / "payload/config/robot/default.yaml").arm
+    gains = list(hardware.motor_gains)
+    gains[0] = replace(gains[0], position_p=16383, position_i=258, position_d=301,
+                       velocity_p=460, velocity_i=1550)
+    arm, lib = make_arm(controller_library, hardware=replace(hardware, motor_gains=tuple(gains)))
+    try:
+        for _ in range(2):
+            lib.fake_clear_gains()
+            arm.torque_on_all()
+            for motor in range(1, 5):
+                actual = [lib.fake_read(motor, addr) for addr in (76, 78, 80, 82, 84)]
+                assert actual == ([1550, 460, 301, 258, 16383] if motor == 1
+                                  else [1920, 100, (0, 0, 4, 2)[motor - 1], 0, 1200])
+            arm.torque_off_all()
+    finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("mode, message", [(1, "ID 4"), (2, "ID 4"),
+                                          (3, "gain mismatch ID 4 address 84 expected 1200")])
+def test_gain_failure_prevents_even_first_torque_enable(controller_library, mode, message):
+    arm, lib = make_arm(controller_library)
+    try:
+        lib.fake_gain_failure(mode)
+        with pytest.raises(RuntimeError, match=message):
+            arm.torque_on_all()
+        assert lib.fake_enables() == 0
+        assert all(lib.fake_read(i, 64) == 0 for i in arm.ids)
+        assert not arm.snapshot().torque_enabled
+    finally:
+        arm.close()
 
 
 def test_torque_on_preloads_measured_hold_before_enabling_any_motor(controller_library):

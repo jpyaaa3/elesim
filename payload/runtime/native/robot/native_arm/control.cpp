@@ -28,6 +28,8 @@ struct MissingFeedback : std::runtime_error {
 
 constexpr std::array<uint8_t, 5> kIds{1, 2, 3, 4, 5};
 constexpr uint16_t kTorqueEnable = 64;
+constexpr uint16_t kVelocityIGain = 76;
+using GainBlock = std::array<uint8_t, 10>;
 constexpr uint16_t kOperatingMode = 11;
 constexpr uint16_t kProfileAcceleration = 108;
 constexpr uint16_t kProfileVelocity = 112;
@@ -155,6 +157,19 @@ class ArmController {
       close();
     } catch (...) {
     }
+  }
+
+  void set_motor_gains(int32_t id, const int32_t* gains) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (opened_) throw std::runtime_error("motor gains require a closed bus");
+    if (!gains || id < 1 || id > 4) throw std::invalid_argument("invalid gain configuration");
+    GainBlock block{};
+    for (size_t i = 0; i < block.size() / 2; ++i) {
+      if (gains[i] < 0 || gains[i] > 16383) throw std::invalid_argument("gain out of range");
+      block[2 * i] = static_cast<uint8_t>(gains[i]);
+      block[2 * i + 1] = static_cast<uint8_t>(gains[i] >> 8);
+    }
+    motor_gains_[id - 1] = block;
   }
 
   void set_claw_enabled(bool enabled) {
@@ -330,6 +345,9 @@ class ArmController {
         write4(kIds[index], kProfileAcceleration,
                static_cast<uint32_t>(config_.profile_acceleration[index]));
       }
+      // Mode changes can reset gains. Verify all four axes before enabling any.
+      for (size_t index = 0; index < motor_gains_.size(); ++index)
+        apply_motor_gains(index);
       // Position-mode changes can reset multi-turn encoders. Read afterwards
       // and preload every goal before torque-on so no old goal can cause a jump.
       std::array<int32_t, 5> ticks{};
@@ -618,6 +636,31 @@ class ArmController {
     } catch (const MissingFeedback& missing) {
       begin_hold(missing);
       throw;
+    }
+  }
+
+  void apply_motor_gains(size_t index) {
+    const auto id = kIds[index];
+    if (!motor_gains_[index])
+      throw std::runtime_error("missing motor gains ID " + std::to_string(id));
+    auto expected = *motor_gains_[index];
+    GainBlock actual{};
+    uint8_t error = 0;
+    const int write = packet_->writeTxRx(port_.get(), id, kVelocityIGain, expected.size(),
+                                         expected.data(), &error);
+    check_result(write, error, id);
+    error = 0;
+    const int read = packet_->readTxRx(port_.get(), id, kVelocityIGain, actual.size(),
+                                       actual.data(), &error);
+    check_result(read, error, id);
+    for (size_t offset = 0; offset < actual.size(); offset += 2) {
+      const int requested = expected[offset] | (expected[offset + 1] << 8);
+      const int measured = actual[offset] | (actual[offset + 1] << 8);
+      if (requested != measured)
+        throw std::runtime_error("gain mismatch ID " + std::to_string(id) +
+                                 " address " + std::to_string(kVelocityIGain + offset) +
+                                 " expected " + std::to_string(requested) +
+                                 " read " + std::to_string(measured));
     }
   }
 
@@ -972,6 +1015,7 @@ class ArmController {
 
   std::string device_;
   ElesimArmConfig config_;
+  std::array<std::optional<GainBlock>, 4> motor_gains_{};
   bool manual_profile_verified_ = false;
   int32_t roll_current_limit_ma_ = 0;
   std::unique_ptr<dynamixel::PortHandler> port_;
@@ -1047,6 +1091,10 @@ void* elesim_arm_create(const char* device, const ElesimArmConfig* config,
   return status == 0 ? result : nullptr;
 }
 
+int elesim_arm_set_motor_gains(void* handle, int32_t id, const int32_t* gains,
+                               char* error, size_t size) {
+  return guarded([&] { arm(handle).set_motor_gains(id, gains); }, error, size);
+}
 int elesim_arm_set_claw_enabled(void* handle, int32_t enabled, char* error, size_t size) {
   return guarded([&] {
     if (enabled != 0 && enabled != 1) throw std::invalid_argument("invalid claw option");

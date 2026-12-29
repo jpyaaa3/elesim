@@ -18,7 +18,51 @@ SCHEMA_VERSION = 5
 
 
 @dataclass(frozen=True)
+class MotorGains:
+    position_p: int = 1200
+    position_i: int = 0
+    position_d: int = 0
+    velocity_p: int = 100
+    velocity_i: int = 1920
+
+    def __post_init__(self) -> None:
+        for field in fields(self):
+            value = getattr(self, field.name)
+            if type(value) is not int or not 0 <= value <= 16383:
+                raise ValueError(f"{field.name} must be an integer in 0..16383")
+
+
+def _motor_gains(raw: object) -> tuple[MotorGains, ...]:
+    if not isinstance(raw, Mapping) or len(raw) != 4 or any(
+        type(key) not in (int, str) or str(key) not in ("1", "2", "3", "4") for key in raw
+    ):
+        raise ValueError("arm.motor_gains requires motor IDs 1..4")
+    motors = {int(key): value for key, value in raw.items()}
+    if len(motors) != 4:
+        raise ValueError("arm.motor_gains requires distinct motor IDs")
+    result = []
+    for motor_id in range(1, 5):
+        name = f"arm.motor_gains.{motor_id}"
+        entry = _mapping(motors[motor_id], context=name)
+        if set(entry) != {"position", "velocity"}:
+            raise ValueError(f"{name} requires position and velocity")
+        position = _mapping(entry["position"], context=f"{name}.position")
+        velocity = _mapping(entry["velocity"], context=f"{name}.velocity")
+        if set(position) != {"p", "i", "d"} or set(velocity) != {"p", "i"}:
+            raise ValueError(f"{name} requires position PID and velocity PI")
+        try:
+            result.append(MotorGains(position["p"], position["i"], position["d"],
+                                     velocity["p"], velocity["i"]))
+        except ValueError as exc:
+            raise ValueError(f"{name}: {exc}") from exc
+    return tuple(result)
+
+
+@dataclass(frozen=True)
 class HardwareConfig(PhysicalArmLimits):
+    motor_gains: tuple[MotorGains, ...] = (
+        MotorGains(), MotorGains(), MotorGains(position_d=4), MotorGains(position_d=2),
+    )
     command_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
     motor_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
     baudrate: int = 1_000_000
@@ -34,6 +78,8 @@ class HardwareConfig(PhysicalArmLimits):
     claw_enabled: bool = True
 
     def __post_init__(self) -> None:
+        if len(self.motor_gains) != 4 or not all(isinstance(g, MotorGains) for g in self.motor_gains):
+            raise ValueError("arm.motor_gains requires four MotorGains")
         if type(self.claw_enabled) is not bool:
             raise ValueError("arm.claw_enabled must be a boolean")
         roll_limit = self.roll_current_limit_ma
@@ -357,6 +403,8 @@ def load_config(path: str | Path) -> RobotConfig:
         # it is estimated load, so discard that legacy threshold and use the
         # explicit load-based default instead.
         arm_values.pop("claw_contact_current_ma", None)
+    if "motor_gains" in arm_values:
+        arm_values["motor_gains"] = _motor_gains(arm_values["motor_gains"])
     arm = HardwareConfig(**_values(HardwareConfig, arm_values, context="arm"))
     mapping_values = _values(SimMappingConfig, root.get("mapping"), context="mapping")
     mapping_values.setdefault("linear_u_max", arm.linear_u_max_deg)
@@ -451,6 +499,7 @@ __all__ = [
     "CameraConfig",
     "RgbdWireConfig",
     "HardwareConfig",
+    "MotorGains",
     "RobotConfig",
     "SafetyConfig",
     "load_config",

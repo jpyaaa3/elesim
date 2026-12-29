@@ -28,6 +28,20 @@ dds:
   keystore: ""
   enclave: ""
 arm:
+  # XM540 control table values. ID 5 (XL430 gripper) is configured separately.
+  motor_gains:
+    "1":  # Linear, W150
+      position: {p: 1200, i: 0, d: 0}
+      velocity: {p: 100, i: 1920}
+    "2":  # Roll, W150
+      position: {p: 1200, i: 0, d: 0}
+      velocity: {p: 100, i: 1920}
+    "3":  # Bend1, W270
+      position: {p: 1200, i: 0, d: 4}
+      velocity: {p: 100, i: 1920}
+    "4":  # Bend2, W150
+      position: {p: 1200, i: 0, d: 2}
+      velocity: {p: 100, i: 1920}
   linear_u_max_deg: 260.0
   linear_u_limit_deg: 260.0
   command_direction: [1, 1, 1, -1]

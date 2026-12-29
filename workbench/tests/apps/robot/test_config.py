@@ -256,3 +256,39 @@ def test_invalid_fallback_rejected(value):
     with pytest.raises(ValueError):
         _load_document({"schema_version": 5, "runtime": {"use_go2": False},
                         "go2": {"fallback_rpy": value}})
+
+
+def test_motor_gain_defaults_and_legacy_config():
+    raw = yaml.safe_load((ROOT / "payload/config/robot/default.yaml").read_text())
+    gains = _load_document(raw).arm.motor_gains
+    assert [(g.position_p, g.position_i, g.position_d) for g in gains] == [
+        (1200, 0, 0), (1200, 0, 0), (1200, 0, 4), (1200, 0, 2),
+    ]
+    assert all((g.velocity_p, g.velocity_i) == (100, 1920) for g in gains)
+    raw["arm"]["motor_gains"]["3"]["position"] = {"p": 800, "i": 0, "d": 0}
+    override = _load_document(raw).arm.motor_gains[2]
+    assert (override.position_p, override.position_d) == (800, 0)
+    raw["arm"].pop("motor_gains")
+    assert _load_document(raw).arm.motor_gains == gains
+
+
+@pytest.mark.parametrize("invalid", [-1, 16384, 1.5, True, "800", None])
+def test_motor_gains_reject_invalid_registers(invalid):
+    raw = yaml.safe_load((ROOT / "payload/config/robot/default.yaml").read_text())
+    raw["arm"]["motor_gains"]["3"]["position"]["p"] = invalid
+    with pytest.raises(ValueError, match="motor_gains.3"):
+        _load_document(raw)
+
+
+def test_motor_gain_ids_and_register_layout():
+    raw = yaml.safe_load((ROOT / "payload/config/robot/default.yaml").read_text())
+    axes = raw["arm"]["motor_gains"]
+    axes[2] = axes.pop("2")
+    axes[2]["position"]["i"] = 123
+    assert _load_document(raw).arm.motor_gains[1].position_i == 123
+    axes[2]["velocity"]["d"] = 1
+    with pytest.raises(ValueError, match="velocity PI"):
+        _load_document(raw)
+    axes["5"] = axes.pop(2)
+    with pytest.raises(ValueError, match="motor IDs"):
+        _load_document(raw)

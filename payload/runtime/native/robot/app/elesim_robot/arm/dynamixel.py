@@ -242,6 +242,11 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         ctypes.POINTER(ctypes.c_double),
     ]
     library.elesim_arm_eval_model.restype = ctypes.c_int
+    if hasattr(library, "elesim_arm_set_motor_gains"):
+        library.elesim_arm_set_motor_gains.argtypes = [
+            pointer, ctypes.c_int32, ctypes.POINTER(ctypes.c_int32), error, size,
+        ]
+        library.elesim_arm_set_motor_gains.restype = ctypes.c_int
     for name in ("elesim_arm_set_claw_enabled", "elesim_arm_set_roll_current_limit_ma"):
         option = getattr(library, name, None)
         if option is not None:
@@ -274,6 +279,14 @@ class NativeArm:
             raise RuntimeError(error.value.decode("utf-8", errors="replace"))
         self.claw_enabled = bool(getattr(hardware, "claw_enabled", True))
         try:
+            if not hasattr(self._library, "elesim_arm_set_motor_gains"):
+                raise RuntimeError("motor_gains requires rebuilding the native controller")
+            for motor_id, gain in enumerate(hardware.motor_gains, start=1):
+                # Consecutive 16-bit registers at addresses 76 through 84.
+                values = (ctypes.c_int32 * 5)(
+                    gain.velocity_i, gain.velocity_p, gain.position_d, gain.position_i, gain.position_p,
+                )
+                self._call("elesim_arm_set_motor_gains", motor_id, values)
             if not self.claw_enabled:
                 if not hasattr(self._library, "elesim_arm_set_claw_enabled"):
                     raise RuntimeError("claw_enabled=false requires rebuilding the native controller")
