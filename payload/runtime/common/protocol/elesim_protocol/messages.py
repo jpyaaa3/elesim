@@ -28,17 +28,16 @@ class SimQ:
     theta2_rad: float
 
 
-# Default arm pose at startup / sim reset (control-panel display [u]).
-# Spawn/reset + perception-friendly arm pose (display [u]).
-DEFAULT_START_CONTROL_U = ControlU(
+# Display coordinates. Sim and Pilot start/reset at Home without issuing a move.
+HOME_CONTROL_U = ControlU(u_linear=240.0, u_roll=180.0, u_s1=10.0, u_s2=10.0)
+DEFAULT_START_CONTROL_U = HOME_CONTROL_U
+
+PERCEPTION_READY_CONTROL_U = ControlU(
     u_linear=213.0,
     u_roll=180.0,
     u_s1=85.0,
     u_s2=45.0,
 )
-
-PERCEPTION_READY_CONTROL_U = DEFAULT_START_CONTROL_U
-
 
 # Physical calibration and motor-angle operating limit are independent inputs.
 # 2 motor degrees move the stage 1 mm; 260 degrees allow 130 mm travel.

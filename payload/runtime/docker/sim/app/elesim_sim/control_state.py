@@ -619,6 +619,16 @@ class SimulationStateSource:
     def manipulation_evaluation_status(self):
         with self._lock:return dict(self._hold_report)
 
+    def reset_arm_for_scene(self, q: SimQ) -> None:
+        # UI scene resets can bypass the Pilot's sim_reset command. Discard
+        # the old trajectory before the next physics tick can overwrite Home.
+        with self._lock:
+            self._cancel_timed('scene_reset', invalidate_completed=True)
+            self._hold_evaluation = None
+            self._hold_report = {}
+            self._claw_closed = False
+            self.seed_estimate_q(q)
+
     def seed_estimate_q(self, q: SimQ) -> None:
         with self._lock:
             self._automatic_arm = False

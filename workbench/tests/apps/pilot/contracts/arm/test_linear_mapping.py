@@ -57,8 +57,9 @@ class LinearMotorMappingTests(unittest.TestCase):
         self.assertAlmostEqual(back.u_s1, PERCEPTION_READY_CONTROL_U.u_s1, places=4)
         self.assertAlmostEqual(back.u_s2, PERCEPTION_READY_CONTROL_U.u_s2, places=4)
 
-    def test_default_and_perception_ready_match(self) -> None:
-        self.assertEqual(DEFAULT_START_CONTROL_U, PERCEPTION_READY_CONTROL_U)
+    def test_start_at_home_and_keep_the_camera_ready_preset(self) -> None:
+        self.assertEqual(DEFAULT_START_CONTROL_U, ControlU(240., 180., 10., 10.))
+        self.assertEqual(PERCEPTION_READY_CONTROL_U, ControlU(213., 180., 85., 45.))
 
     def test_default_start_pose_display_u(self) -> None:
         cfg = self._cfg()

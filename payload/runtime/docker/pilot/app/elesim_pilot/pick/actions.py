@@ -22,7 +22,7 @@ from elesim_pilot.gaze.gaze_service import GazeControlService
 from elesim_protocol.tracing import traced_thread_target
 from elesim_protocol import (
     ControlU,
-    DEFAULT_START_CONTROL_U,
+    HOME_CONTROL_U,
     SimMappingConfig,
     SimQ,
     control_u_to_sim_q,
@@ -2141,7 +2141,9 @@ class ControlService(_MotionFeedbackActions):
         self.state.set_u_offset(axis, float(value))
 
     def home_control_goal(self) -> SimQ:
-        preset = self._control_goal(u_linear=240., u_roll=180., u_s1=10., u_s2=10.)
+        home = HOME_CONTROL_U
+        preset = self._control_goal(u_linear=home.u_linear, u_roll=home.u_roll,
+                                    u_s1=home.u_s1, u_s2=home.u_s2)
         return replace(preset, roll_rad=0.0)
 
     def extend_control_goal(self) -> SimQ:

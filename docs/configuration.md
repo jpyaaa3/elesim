@@ -124,7 +124,10 @@ NIC는 호스트가 선택한 private 유선 인터페이스여야 하며 EleSim
 `linear_u_max`와 `linear_u_limit`는 모두 260이며 canonical q 범위는
 `[-0.13, 0]` m다. 더 작은 운용 상한은 환산비를 유지하며
 q 범위를 줄인다. D100 Home은 240°(−120 mm), Extend Arm은 20°(−10 mm)다.
-별도 시뮬레이터 스폰/인지 프리셋 213°는 −106.5 mm에 해당한다.
+Sim 부팅·리셋과 Pilot 초기 상태는 모두 Home을 사용한다. 패널의 Linear,
+Roll, Bend 1, Bend 2 순서로 Home은 `240°, 180°, 10°, 10°`다.
+인식 준비 자세는 `213°, 180°, 85°, 45°`이며 리니어 위치는 −106.5 mm다.
+초기 상태 설정으로 실물 Robot에 이동 명령을 보내지 않는다.
 모델과 설정은 같은 release에서 함께 배포한다.
 
 재구성 모델은 Pilot의 `reconstruction.example.yaml`을 복사해 별도로 구성한다.

@@ -107,10 +107,14 @@ def fixture(bundle, profile, *, initial_q=None, cylinder=True, on_settle_step=No
     sim = SimScene(scene=scene, mover=mover, go2=go2, go2_entity=robot)
     sim.geared_model = model
     if initial_q is None:
-        initial_q = json.loads((ROOT/'payload/data/policies/hug-d100/manifest.json').read_text())['home']
-    mover.set_4dof_instant(*initial_q)
+        start = sim.apply_spawn_arm_pose(mapping)
+    else:
+        mover.set_4dof_instant(*initial_q)
     for _ in range(round(4./params.dt)):
-        mover.control_4dof(*initial_q)
+        if initial_q is None:
+            sim.apply_sim_q(start)
+        else:
+            mover.control_4dof(*initial_q)
         sim.step()
         if on_settle_step is not None:
             on_settle_step(sim, sim.sim_step_count * params.dt)
@@ -144,11 +148,18 @@ def run(out, settings):
         print("DDS ready, initializing Genesis", flush=True)
         sim, obj, target, dt, legs = fixture(bundle, profile)
         mover, robot = sim.mover, sim.go2_entity
-        state.seed_estimate_q(mover.current_4dof_q())
+        # The policy is an independent check. Never use it to seed the scene.
+        home = np.array(json.loads((ROOT/'payload/data/policies/hug-d100/manifest.json').read_text())['home'])
+        spawn = joint_row(state.estimate_q())
+        initial = joint_row(mover.measured_4dof_q())
+        np.testing.assert_allclose(spawn, home, rtol=0, atol=1e-8)
+        assert np.all(abs(initial - home) <= [.001, .015, .015, .015]), initial
+        assert endpoint.first_motion is None
         state.apply_command(dict(command='torque_on'))
         deadline = time.monotonic()+180.
         print('fixture', target, state.physics_profile_status(), flush=True)
-        save(out/'ready.json', dict(target_xyz=target))
+        save(out/'ready.json', dict(target_xyz=target, spawn=spawn.tolist(),
+                                   measured=initial.tolist(), home=home.tolist()))
         def publish():
             tick = sim.sim_step_count
             snapshot = sim.go2.posture_feedback_snapshot()

@@ -1,6 +1,6 @@
 """Simulation-time arm replay, heartbeat and lease revocation tests."""
 import pytest
-from elesim_protocol import SimMappingConfig,SimQ
+from elesim_protocol import SimMappingConfig,SimQ,default_start_sim_q
 from elesim_protocol.timed_arm import validate
 from elesim_sim.control_state import SimulationStateSource
 
@@ -12,6 +12,41 @@ def rig():
     commands=[[home.linear_m,home.roll_rad,home.theta1_rad,home.theta2_rad],[-.1199,0.,-.59,.59],[-.1198,0.,-.59,.59]]
     start=dict(command='target',timed_arm=dict(id='test',operation='start',dt_s=.01,q=commands))
     return s,home,start,now
+
+
+def test_ui_scene_reset_prevents_old_motion_or_closed_claw_overwriting_home():
+    state, measured, start, _ = rig()
+    state.apply_command(start)
+    state.advance_sim_time(1., measured, .01)
+    assert state.timed_arm_active()
+    home = default_start_sim_q(state.mapping)
+    state.reset_arm_for_scene(home)
+    state.advance_sim_time(1.01, home, .01)
+    assert state.timed_arm_status()['reason'] == 'scene_reset'
+    assert not state.timed_arm_active()
+    assert state.physics_arm_command().q == home
+    state.apply_command(dict(command='target', claw_closed=True))
+    assert state.claw_closed()
+    state.reset_arm_for_scene(home)
+    assert not state.claw_closed()
+
+
+def test_scene_reset_discards_completed_grasp_evidence(monkeypatch):
+    from elesim_sim.simulation.hold_evaluation import HoldEvaluation
+
+    state, measured, start, _ = rig()
+    start['timed_arm']['operation'] = 'start_hug'
+    state.apply_command(start)
+    for t in (0., .01, .02):
+        state.advance_sim_time(t, measured, .01)
+    monkeypatch.setattr(HoldEvaluation, 'sample', lambda *args: dict(success=True, tick=2))
+    state.sample_manipulation_evaluation(None, object(), [-.12, 0., -.59, .59], .01)
+    report, evidence = state.timed_feedback()
+    assert report['state'] == 'completed' and evidence['success']
+    state.reset_arm_for_scene(default_start_sim_q(state.mapping))
+    report, evidence = state.timed_feedback()
+    assert report['state'] == 'cancelled' and report['reason'] == 'scene_reset'
+    assert not evidence and not state.manipulation_evaluation_due()
 
 
 @pytest.mark.parametrize("fault", ["impulse", "angular", "linear", "shift", "rotation", "missing"])

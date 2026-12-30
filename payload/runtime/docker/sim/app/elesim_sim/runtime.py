@@ -4049,7 +4049,7 @@ class SimRuntime:
         a = self.app
         start_q = proto.default_start_sim_q(a._proto_cfg)
         if a.state_source is not None:
-            a.state_source.seed_estimate_q(start_q)
+            a.state_source.reset_arm_for_scene(start_q)
         a.sim_scene.reset_environment(mapping_cfg=a._proto_cfg)
         a.sim_scene.hide_mock_objects()
         a.mock_object_state.reset()

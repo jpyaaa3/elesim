@@ -76,6 +76,20 @@ def rig(checker):
               connection=connection, client=client)
 
 
+def test_pilot_starts_and_resets_at_mounted_home_without_sending_a_motion(rig):
+    service = rig.service
+    state = service.state
+    home = [-.12, 0., np.deg2rad(-34.), np.deg2rad(34.)]
+    np.testing.assert_allclose(q_values(service.home_control_goal()), home, atol=1e-10)
+    np.testing.assert_allclose([state.linear, state.roll, state.theta1, state.theta2], home, atol=1e-10)
+    state.set_q(-.07, .1, .2, -.1)
+    state.set_claw_closed(True)
+    service._reset_pilot_readback_after_sim_reset()
+    np.testing.assert_allclose([state.linear, state.roll, state.theta1, state.theta2], home, atol=1e-10)
+    assert not state.claw_closed
+    assert not rig.messages
+
+
 @pytest.mark.parametrize('linear,bend1,bend2,reason', [
     (-.001, .18, .056, 'floor'),
     (-.019815, .381637, -.474031, 'Go2 body'),

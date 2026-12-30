@@ -1801,6 +1801,12 @@ reset, state restoration and measured Robot mirroring. Cameras and mock object
 evaluation follow measured motion. The physics profile records the transmission,
 armature and gains. The dynamics do not include experimental gravity offsets.
 
+Sim spawns and resets the arm at the same Home preset that Pilot uses for
+its initial estimate and reset readback. The perception-ready preset stays
+independent. A scene reset cancels the previous timed arm motion, clears the
+associated grasp evaluation and opens the claw. Initialization sends no
+motion command. Hug still checks the measured start pose before execution.
+
 The PyMPC sampler takes foot origins and world velocities from its existing
 Genesis snapshot. Its force Jacobians, centroidal inertia and momentum share
 Pinocchio's CCRBA traversal. A corrected base twist uses the full foot Jacobian

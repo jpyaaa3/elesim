@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from elesim_protocol import ControlU, control_u_to_sim_q
 from elesim_sim.config import JointLimit, SimParam
 from elesim_sim.config import SimConfig
 from elesim_sim.runtime import GenesisApp, Go2Locomotion, JointLayout, SimMover, SimRuntime, SimScene
@@ -409,7 +410,7 @@ def test_received_respawn_forces_fresh_camera_snapshots_and_feedback() -> None:
         def sim_reset_seq(self) -> int:
             return 1
 
-        def seed_estimate_q(self, q: object) -> None:
+        def reset_arm_for_scene(self, q: object) -> None:
             events.append(("seed_q", q))
 
     class Scene:
@@ -440,6 +441,9 @@ def test_received_respawn_forces_fresh_camera_snapshots_and_feedback() -> None:
     assert runtime._feedback_due(0.0) is True
     hand_eye = next(value for name, value in events if name == "hand_eye")
     observer = next(value for name, value in events if name == "observer")
+    start = next(value for name, value in events if name == "seed_q")
+    assert start == control_u_to_sim_q(ControlU(240., 180., 10., 10.), app._proto_cfg)
+    assert hand_eye["arm_q"] == (start.linear_m, start.roll_rad, start.theta1_rad, start.theta2_rad)
     assert hand_eye["force"] is True
     assert hand_eye["sim_time_s"] == 0.0
     assert observer["force"] is True

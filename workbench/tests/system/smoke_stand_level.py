@@ -6,15 +6,14 @@ No walking, external pose commands, Hug preparation or DDS participants.
 from __future__ import annotations
 
 import argparse
-import json
 import math
 from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from elesim_protocol import default_start_sim_q
-from .hug_sim_scene import ROOT, fixture, joint_row, pose, save, setup
+from elesim_protocol import default_start_sim_q, perception_ready_sim_q
+from .hug_sim_scene import fixture, joint_row, pose, save, setup
 
 
 def ramp(t):
@@ -41,11 +40,13 @@ def sample(sim, t):
 
 def run(start, output):
     _, bundle, profile = setup()
-    home = np.array(json.loads((ROOT / 'payload/data/policies/hug-d100/manifest.json').read_text())['home'])
-    spawn = joint_row(default_start_sim_q(bundle.mapping_config))
-    initial, opposite = (home, spawn) if start == 'home' else (spawn, home)
+    home_q = default_start_sim_q(bundle.mapping_config)
+    home = joint_row(home_q)
+    ready = joint_row(perception_ready_sim_q(bundle.mapping_config))
+    assert not np.allclose(home, ready)
+    initial, opposite = (home, ready) if start == 'home' else (ready, home)
     boot = []
-    sim, _, _, dt, _ = fixture(bundle, profile, initial_q=initial, cylinder=False,
+    sim, _, _, dt, _ = fixture(bundle, profile, initial_q=None if start == 'home' else ready, cylinder=False,
                                 on_settle_step=lambda sim, t: boot.append(sample(sim, t)))
     rows = [boot[-1]]
     for i in range(round(44. / dt)):
@@ -61,7 +62,17 @@ def run(start, output):
                    peak_deg=max(r['tilt_deg'] for r in rows),
                    move_peak_deg=max(r['tilt_deg'] for r in rows if r['t'] >= 20.),
                    min_foot_n=min(min(r['normal_n']) for r in rows))
-    save(output, dict(summary=summary, dt=dt, boot=boot, data=rows))
+    # From the perception pose, exercise a real scene reset with no Home move.
+    reset = None
+    if start == 'perception':
+        sim.reset_environment(mapping_cfg=bundle.mapping_config)
+        reset = dict(command=joint_row(sim.mover.current_4dof_q()).tolist(),
+                     initial=joint_row(sim.mover.measured_4dof_q()).tolist())
+        for _ in range(round(4. / dt)):
+            sim.apply_sim_q(sim._spawn_hold_q)
+            sim.step()
+        reset['settled'] = sample(sim, 4.)
+    save(output, dict(summary=summary, dt=dt, boot=boot, data=rows, reset=reset))
     print(summary, flush=True)
     assert summary['position_lock_s'] is not None
     assert all(r['reference_m'] == rows[0]['reference_m'] for r in rows)
@@ -72,11 +83,16 @@ def run(start, output):
     for t, goal in ((20., initial), (34., opposite), (48., initial)):
         row = min(rows, key=lambda r: abs(r['t'] - t))
         assert np.all(abs(np.array(row['measured']) - goal) <= [.001, .015, .015, .015])
+    if reset is not None:
+        for q in (reset['command'], reset['initial'], reset['settled']['measured']):
+            assert np.all(abs(np.array(q) - home) <= [.001, .015, .015, .015]), q
+        assert reset['settled']['hold_active'] and not reset['settled']['fault']
+        assert reset['settled']['tilt_deg'] < 1.
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--start', required=True, choices=('home', 'spawn'))
+    parser.add_argument('--start', required=True, choices=('home', 'perception'))
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.output.exists():

@@ -1,4 +1,4 @@
-"""Exercise Home as the very first motion of three fresh DDS participants.
+"""Exercise a nontrivial first Home from the perception-ready arm pose.
 
 Run with elesim-dev python3 -m workbench.tests.system.smoke_first_home
 --sros2 --output workbench/evidence/generated/first-home-01
@@ -14,14 +14,14 @@ from .first_motion import ROOT, main, run_scenario
 
 def _sim(output, settings):
     import numpy as np
-    from elesim_protocol import default_start_sim_q
+    from elesim_protocol import perception_ready_sim_q
     from elesim_sim.simulation.arm_clearance import joint_row
     from elesim_sim.telemetry import RuntimeTelemetry
     from .hug_sim_scene import FirstMotionEndpoint, fixture, save, setup
 
     state, bundle, profile = setup()
     state.linear_velocity_enabled = bundle.sim_config.arm_control_mode in {"ideal", "position"}
-    start = joint_row(default_start_sim_q(bundle.mapping_config))
+    start = joint_row(perception_ready_sim_q(bundle.mapping_config))
     goal = np.array(json.loads((ROOT / "payload/data/policies/hug-d100/manifest.json").read_text())["home"])
     tolerance = np.array([.001, .015, .015, .015])
     endpoint = FirstMotionEndpoint(endpoint_id=settings.system_id + "-sim", state=state,
