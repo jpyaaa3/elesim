@@ -1917,7 +1917,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
             if self.mover.hug_servo_active:
                 self.mover.end_hug()
             return self.mover.set_4dof_instant(linear_m, roll_rad, theta1_rad, theta2_rad)
-        if self._force_instant_arm_frames > 0 and not self.mover.hug_servo_active and q_errmodel == self._spawn_hold_q:
+        if self._force_instant_arm_frames > 0 and getattr(self.mover, "control_mode", None) != "position" and not self.mover.hug_servo_active and q_errmodel == self._spawn_hold_q:
             target = self.mover.set_4dof_instant(linear_m, roll_rad, theta1_rad, theta2_rad)
             self._force_instant_arm_frames -= 1
             return target
@@ -2546,6 +2546,7 @@ class SimMover:
         bend_joint_names: Optional[List[str]] = None,
         control_mode: str = 'kinematic',
         position_gains=None,
+        motor_settings=None,
         mapping_cfg=None,
     ):
         self.entity = entity
@@ -2554,6 +2555,10 @@ class SimMover:
         self._ideal_timed_sweep = False
         self._restored_ideal_command = None
         self._stationary_hold = False
+        if n_nodes == 10:
+            if n_seg not in (None, 5):
+                raise ValueError("arm requires two five-node bends")
+            control_mode = "position"
         self.default_control_mode = control_mode
         self.control_mode=control_mode
         self._physical_limits = None
@@ -2594,6 +2599,10 @@ class SimMover:
         if mapping_cfg is None:
             mapping_cfg = build_mapping_config(limit, ArmMappingConfig())
         self.command_rates = command_rates(params, mapping_cfg)
+        self.motors = None
+        if self.n_nodes == 10:
+            from elesim_sim.robot.arm.xm540 import MotorBank, MotorSettings
+            self.motors = MotorBank(params,mapping_cfg,self.command_rates,motor_settings or MotorSettings())
         linear, roll, seg1, seg2 = self.command_rates
         rates = {self._linear_joint_name: linear, self._roll_joint_name: roll}
         rates.update({name: seg1 if i < self.n_seg else seg2 for i, name in enumerate(self._bend_joint_names)})
@@ -2701,8 +2710,16 @@ class SimMover:
         from elesim_sim.robot.arm.actuation import PositionActuator,PositionGains
         prismatic=[self.dofs_idx_local[self._linear_pos]]
         prismatic += [i for i in (self._claw_left_idx,self._claw_right_idx) if i is not None]
+        groups=()
+        if self.n_nodes==10:
+            from elesim_sim.robot.arm.gear_chain import bend_groups, bind_gears
+            bind_gears(self.entity, self._bend_joint_names, self.p)
+            groups=bend_groups(self._bend_pos)
+            self.entity.set_dofs_armature(np.full(10, .01),
+                dofs_idx_local=[self.dofs_idx_local[i] for i in self._bend_pos])
         self._actuator=PositionActuator(self.entity,list(self._direct_dof_indices),prismatic,
-            self.position_gains or PositionGains(), roll_dof=self.dofs_idx_local[self.idx_roll()])
+            self.position_gains or PositionGains(), roll_dof=self.dofs_idx_local[self.idx_roll()],
+            groups=groups, dt=self.p.dt, motors=self.motors)
 
     def rebind_entity(self, entity) -> None:
         indices = [_as_single_dof_index(entity.get_joint(name).dofs_idx_local)
@@ -2903,7 +2920,13 @@ class SimMover:
         q_target = self.target_from_4dof(linear_m, roll, theta1, theta2)
         self._last_q_target = q_target
         self._last_q_target_cmd = (float(linear_m), float(roll), float(theta1), float(theta2))
-        self._q_cmd = self._rate.step(self._q_cmd, q_target, dt=float(self.p.dt))
+        if self.motors is not None:
+            ref = self.motors.step(np.asarray(self.arm_projection.angles(self._q_cmd)),
+                                   np.asarray(self.arm_projection.angles(q_target)))
+            self._q_cmd = self.target_from_4dof(*ref)
+            timed_velocity = self.motors.velocity
+        else:
+            self._q_cmd = self._rate.step(self._q_cmd, q_target, dt=float(self.p.dt))
         self._step_claws()
         if self._actuator is None:self._apply_all_direct(self._q_cmd)
         else:
@@ -3591,10 +3614,12 @@ class RuntimePrep:
             floor_ent = None
 
         t_robot = time.perf_counter()
+        from elesim_sim.robot.arm.gear_chain import GearedModel, bind_gears
+        a.sim_scene.geared_model = GearedModel(urdf_path, a.layout.bend_joint_names)
         if use_go2:
             ent = a.sim_scene.scene.add_entity(
                 _make_urdf_morph(
-                    urdf_path,
+                    str(a.sim_scene.geared_model.path),
                     go2_pos,
                     go2_euler,
                     fixed=diagnostic_base_fixed,
@@ -3613,7 +3638,7 @@ class RuntimePrep:
             go2_entity = None
             ent = a.sim_scene.scene.add_entity(
                 _make_urdf_morph(
-                    urdf_path,
+                    str(a.sim_scene.geared_model.path),
                     arm_pos,
                     arm_euler,
                     fixed=True,
@@ -3621,6 +3646,7 @@ class RuntimePrep:
             )
             print(f"[runtime] arm spawned at {arm_pos} fixed=true from {urdf_path}")
 
+        bind_gears(ent, a.layout.bend_joint_names, a.params)
         apply_robot_colors(ent, a.urdf_export_cfg.part_color_rgba_by_name)
         print(f"[runtime] robot model loaded in {time.perf_counter() - t_robot:.2f}s", flush=True)
 
@@ -3756,6 +3782,7 @@ class RuntimePrep:
         n_nodes = self._detect_n_nodes(ent)
         n_seg = int(a.spawn.n_seg) if a.spawn.n_seg is not None else max(1, n_nodes // 2)
 
+        from elesim_sim.robot.arm.xm540 import MotorSettings
         a.sim_scene.mover = SimMover(
             ent,
             a.params,
@@ -3767,8 +3794,9 @@ class RuntimePrep:
             bend_joint_names=a.layout.bend_joint_names,
             mapping_cfg=a._proto_cfg,
             control_mode=a.cfg.arm_control_mode,
+            motor_settings=MotorSettings.from_config(a.cfg),
             position_gains=PositionGains(a.cfg.arm_kp,a.cfg.arm_kv,a.cfg.arm_linear_kp,
-                a.cfg.arm_linear_kv,a.cfg.arm_force_limit),
+                a.cfg.arm_linear_kv,a.cfg.arm_force_limit,a.cfg.arm_ki,a.cfg.arm_linear_ki),
         )
         a.sim_scene.n_nodes = n_nodes
         a.sim_scene.n_seg = n_seg
@@ -4496,7 +4524,8 @@ class SimRuntime:
                         )
                 perf.section("go2", t_sec)
                 t_sec = time.perf_counter()
-                if q_errmodel is not None:
+                did_step = self.operator.should_step()
+                if q_errmodel is not None and (did_step or getattr(a.state_source, "robot_mirror_active", False)):
                     a.sim_scene.apply_sim_q(
                         q_errmodel,
                         measured=bool(getattr(a.state_source, "robot_mirror_active", False)),
@@ -4522,7 +4551,6 @@ class SimRuntime:
 
                 t_sec = time.perf_counter()
                 sim_time_s = a.sim_scene.sim_time_s(float(a.params.dt))
-                did_step = self.operator.should_step()
                 observer_dirty = self.operator.take_observer_dirty()
                 observer_pre_submitted = False
                 observer_needs_frame = (
@@ -4665,7 +4693,7 @@ class SimRuntime:
                     )
                     mock_state = a.mock_object_state.state
                     if mock_state == "executing" and a.sim_scene.mover is not None:
-                        actual = a.sim_scene.mover.current_4dof_q()
+                        actual = a.sim_scene.mover.measured_4dof_q()
                         a.mock_object_state.observe_q(
                             (actual.linear_m, actual.roll_rad, actual.theta1_rad, actual.theta2_rad)
                         )

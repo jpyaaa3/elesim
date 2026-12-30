@@ -48,6 +48,8 @@ from .messages import (
     ProtocolError,
 )
 from .payloads import (
+    ARM_PATH_CAPABILITY,
+    ARM_STREAM_CAPABILITY,
     CloseSimulationSessionRequest,
     DiscoverRequest,
     LINEAR_VELOCITY_CAPABILITY,
@@ -78,6 +80,7 @@ _MAX_INBOX = 512
 _MAX_RECEIVE_PER_CYCLE = 64
 _MAX_PENDING_INBOUND = 512
 _MAX_PENDING_HEARTBEATS = 512
+_ROBOT_TRAJECTORY_CAPABILITIES = {"arm_stream": ARM_STREAM_CAPABILITY, "arm_path": ARM_PATH_CAPABILITY}
 # Simulation video/session state may survive a short DDS discovery flap.  The
 # motion authority intentionally keeps the shorter safety timeout below.
 _SIMULATION_SESSION_TTL_FACTOR = 3.0
@@ -1425,6 +1428,14 @@ class PeerClient:
             # One-shot requests must not compete with the latest-only setpoint.
             # The receiver still validates the motion lease on either topic.
             motion = command not in {"estop", "torque_on", "torque_off", "ports", "set_motor_tuning", "set_arm_profile"}
+            for field, capability in _ROBOT_TRAJECTORY_CAPABILITIES.items():
+                if field not in body:
+                    continue
+                peer = self.node.resolve(target_id)
+                if (peer is None or peer.descriptor.role != "robot" or
+                        capability not in peer.descriptor.capabilities):
+                    raise DdsTransportError(f"Robot {field.replace('_', ' ')} capability required")
+                motion = False
             if command == "target" and _manual_arm_request(body):
                 peer = self.node.resolve(target_id)
                 if peer is not None and peer.descriptor.role == "robot":
@@ -1857,6 +1868,10 @@ class PeerClient:
         if parsed.linear_velocity_m_s is not None:
             if self.descriptor.role != "sim" or LINEAR_VELOCITY_CAPABILITY not in self.descriptor.capabilities:
                 raise AuthorityError("linear_velocity_m_s requires a capable Sim motion target")
+        for field, capability in _ROBOT_TRAJECTORY_CAPABILITIES.items():
+            if field in parsed.raw and (
+                    self.descriptor.role != "robot" or capability not in self.descriptor.capabilities):
+                raise AuthorityError(f"{field} requires a capable Robot")
         if 'timed_arm' in (request.payload or {}):
             from .timed_arm import CAPABILITY, HOME_CAPABILITY, HUG_CAPABILITY
             if request.payload["timed_arm"]["operation"] == "start_hug" and HUG_CAPABILITY not in self.descriptor.capabilities:

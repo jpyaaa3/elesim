@@ -85,6 +85,7 @@ class SceneCameraSnapshots:
         """Collect render state; RGB-D deadlines require measured geometry."""
 
         entity = self.go2_entity if self.go2_entity is not None else getattr(self.mover, "entity", None)
+        measured = measured or getattr(self.mover, "control_mode", None) == "position"
         if entity is not None and not measured:
             self._seed_camera_joint_cache(entity, self.camera_joint_names)
             self._seed_camera_joint_cache(entity, self.camera_hand_eye_joint_names)

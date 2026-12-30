@@ -48,7 +48,7 @@ arm:
   linear_u_limit_deg: 260.0
   command_direction: [1, 1, 1, -1]
   motor_direction: [1, 1, 1, -1]
-  baudrate: 57600
+  baudrate: 1000000
   # Software trip threshold on |Present Current| for XM540 IDs 1–4.
   current_limit_ma: 4400
   claw_contact_load_permille: 250

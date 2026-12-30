@@ -98,6 +98,27 @@ class PacketHandler {
       registers[id][start+i] = data[i] | (data[i+1] << 8);
     return 0;
   }
+  uint8_t next_id = 1, last_id = 0;
+  int syncReadTx(PortHandler*, uint16_t start, uint16_t length, uint8_t*, uint16_t count) {
+    next_id = 1;
+    last_id = count;
+    return start == 64 && length == 83 ? COMM_SUCCESS : COMM_TX_FAIL;
+  }
+  int rxPacket(PortHandler* port, uint8_t* reply) {
+    if (next_id == missing_id) ++next_id;
+    if (next_id > last_id) return COMM_RX_TIMEOUT;
+    const auto id = next_id++;
+    reply[4] = id;
+    reply[5] = 87;
+    reply[7] = 0x55;
+    const int rc = readTxRx(port, id, 64, 83, reply + 9, reply + 8);
+    if (single_overrun_id == id) {
+      reply[9+132-64] = 0;
+      reply[9+133-64] = 16;
+      single_overrun_id = 0;
+    }
+    return rc;
+  }
   int readTxRx(PortHandler*, uint8_t id, uint16_t start, uint16_t length, uint8_t* data, uint8_t* error) {
     if (missing_id == id) return COMM_RX_TIMEOUT;
     *error = hardware_errors[id] ? 0x80 : 0;

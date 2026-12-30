@@ -1012,3 +1012,74 @@ def test_specialized_timed_start_requires_its_own_sim_capability(operation, capa
 def test_arm_profile_is_not_for_sim():
     _check_motion_delivery("sim", (), {"command": "set_arm_profile", "profile": "normal"},
                            "requires a Robot")
+
+
+@pytest.mark.parametrize("role,capable", [("robot", True), ("robot", False), ("sim", True)])
+def test_robot_stream_reliable_and_capability_fenced(role, capable):
+    from elesim_protocol.payloads import ARM_STREAM_CAPABILITY
+
+    bus = _Bus()
+    pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)
+    caps = ("motion.arm", ARM_STREAM_CAPABILITY) if capable else ("motion.arm",)
+    target = PeerClient(EndpointDescriptor("target-a", role, caps), node_factory=bus.factory)
+    pilot.send("select_target", payload={"target_id": "target-a"})
+    grant, = _messages(target)
+    _messages(pilot)
+    raw = dict(command="target", source="curobo", q=[-.12, 0., 0., 0.],
+               arm_stream=dict(id="run", index=0, count=10, period_us=10000))
+    if role != "robot" or not capable:
+        with pytest.raises(DdsTransportError, match="capability"):
+            pilot.send("motion_command", target_id="target-a", lease_id=grant.lease_id, payload=raw)
+        return
+    topics = []
+    publish = pilot.node.publish
+
+    def record(message, *, motion=False):
+        topics.append(motion)
+        publish(message, motion=motion)
+
+    pilot.node.publish = record
+    pilot.send("motion_command", target_id="target-a", lease_id=grant.lease_id, payload=raw)
+    assert topics == [False]
+    assert _messages(target)[0].payload == raw
+
+
+@pytest.mark.parametrize("role,capable", [("robot", True), ("robot", False), ("sim", True)])
+def test_planned_path_operations_require_capable_robot_at_both_ends(role, capable):
+    from elesim_protocol.payloads import ARM_PATH_CAPABILITY, ARM_STREAM_CAPABILITY
+
+    bus = _Bus()
+    pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)
+    caps = ("motion.arm", ARM_PATH_CAPABILITY if capable else ARM_STREAM_CAPABILITY)
+    target = PeerClient(EndpointDescriptor("target-a", role, caps), node_factory=bus.factory)
+    pilot.send("select_target", payload={"target_id": "target-a"})
+    grant, = _messages(target)
+    _messages(pilot)
+    publish = pilot.node.publish
+    routes = []
+
+    def record(message, *, motion=False):
+        routes.append(motion)
+        publish(message, motion=motion)
+
+    pilot.node.publish = record
+    point = [-.12, 0., 0., 0.]
+    for operation in (dict(op="chunk", offset=0, count=1, period_us=10000, points=[point]),
+                      dict(op="start", start_q=point), dict(op="keepalive")):
+        raw = dict(command="target", source="curobo", arm_path=dict(id="run", **operation))
+        request = dict(target_id="target-a", lease_id=grant.lease_id, payload=raw)
+        if role != "robot" or not capable:
+            with pytest.raises(DdsTransportError, match="capability"):
+                pilot.send("motion_command", **request)
+            assert not routes
+            # Bypass the sender's discovery check. The receiver must still refuse.
+            publish(pilot._envelope("motion_command", **request))
+            assert not _messages(target)
+            assert "arm_path requires a capable Robot" in _messages(pilot)[0].payload["reason"]
+        else:
+            sent = pilot.send("motion_command", **request)
+            assert routes.pop() is False
+            assert _messages(target)[0].payload == raw
+            publish(sent)
+            assert not _messages(target)
+            assert "stale_sequence" in _messages(pilot)[0].payload["reason"]

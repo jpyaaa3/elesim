@@ -24,6 +24,109 @@ run ID, GPU policy, encoder, simulated/physical hardware와 통과하지 않은 
 gate를 기록한다. Headless simulation은 물리 convergence, SROS2 enforce, NAT,
 TURN relay 또는 display 동작의 증거가 아니다.
 
+## D100 Hug와 가상 모터 동역학
+
+### D100 직렬 송신 시각 재생
+
+[가상 포트 시험](robot-100hz.md)에서 생성한 Robot 179번 폴더를 사용한다.
+개발 설치의 `bin/`에서 실행하며 출력 경로는 새 폴더를 지정한다.
+
+```bash
+./elesim-dev env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 python3 -u -m workbench.research.experiments.mobile_manipulation.d100_xm540 \
+  --serial workbench/evidence/generated/serial_fe251010a00{1,3,4,5,6,7} \
+  --output workbench/evidence/generated/d100-serial-replay
+./elesim-dev python3 -m workbench.research.analysis.d100_serial_report workbench/evidence/generated/d100-serial-replay
+```
+
+전체 사전 전송의 경우 `pilot.json`과 `robot.json`의 메시지 ID와 내용을 대조하고
+묶음을 연결해 2,001개 관절 목표를 원본과 비교한다. 적재 완료, 별도 시작 명령,
+실행 완료와 목표 쓰기마다 네 축의 Profile Velocity가 0임을 확인한다.
+Jetson에서 시작 명령을 적용한 직후를 0초로 두고 같은 장비의 Sync Write
+관측 시각과 정수 틱을 사용한다. hckang의 단조 시각은 Jetson 시각과 빼지 않는다.
+동일한 틱이 이어지면 마지막 송신 목표를 유지한다. 추종 검사는 송신 틱을 환산한
+목표와 그 틱으로 바뀐 시점의 반올림 전 관절 목표 양쪽에 적용한다.
+`acks.json`에 기록한 Pilot 일시 정지와 정시 대조는 일반 실행과 따로 집계한다.
+
+위 명령은 보정 전 기록을 사용한다. 40틱 보정 후 재측정한 기록을 재생하려면
+`--serial`에 `workbench/evidence/generated/serial_8d88d880900{1,2,3,4,5,6}`을
+지정하고 새 출력 폴더를 사용한다.
+
+179번은 전체 업로드를 Pilot의 40틱 보정 경로 및 보정 전 경로와 대조해
+해당 버전을 선택한다. 두 버전의 기록은 별도 실행으로 재생한다. 새 Pilot의
+송신 기록을 그대로 재생할 때는 `--bend2-bias`나 `--bend-end`를 사용하지 않는다.
+보정된 기록에 이 옵션을 주거나 두 버전에 모두 해당하지 않는 경로는 거부한다.
+여러 묶음으로 나눠 실행할 때는 처음 한 번만 정시 대조를 포함하고 이후
+묶음에 `--skip-nominal`을 붙일 수 있다.
+
+구형 단일 호스트 표본 전송 기록은 별도 실행에서 `--serial` 인자에 지정한다.
+이때만 `pilot.json`의 첫 송신 시각을 0초로 사용하고 표본별 송신 시각으로 Pilot 목표를
+복원한다. 두 방식 모두 초기 자세는 `expected.npy`의 첫 행이다. 모터 4의 반전을
+되돌린 후 기존 Sim의 모터 환산식으로 q를 복원한다. 원본 Pilot 경로, 변경 틱의
+순서와 개수, 역환산된 레지스터 값이 일치해야 한다. 재생 중에는 패킷 도착 후
+첫 물리 계산 시점부터 다음 패킷까지 목표를 유지한다. 두 변경 목표가 한 시점에
+겹치면 재생을 거부한다. 정시 대조는 같은 목표 틱을 원경로의 10 ms 시간표로 보낸다.
+
+기존 10 ms × 4 서브스텝의 물리 간격을 2.5 ms × 1로 노출한다. 가상 모터,
+접촉 판정도 2.5 ms마다 갱신하므로 이전 10 ms 제어 결과와 수치가 다를 수 있다.
+사전 전송은 실제 기록과 같은 `step`으로 목표 틱을 직접 지령하고 기준 속도를
+0으로 둔다. 구형 기록은 같은 PID와 전류 한도에서 XM540 가속·제동 계산을 쓰는
+`profile`도 함께 실행한다. 첫 20초 내의 추종 한도는 두 기준 모두 8 mm 및 0.12 rad다.
+5초 연속 유지, 접촉과 본체 안정성 검사를 별도로 적용한다. 추종 초과 이후의
+거동은 진단용으로만 수집한다. 실제 DDS 폐루프 정지 동작을 재현하지 않는다.
+
+### D100 원통의 접촉과 미끄러짐 측정
+
+위 시험과 같은 입력으로 접촉 계측을 켜고, 계측 전 재생 폴더를 분석기의 두 번째
+인자로 지정한다. 각 기록의 자세와 판정 JSON이 이전 결과와 일치해야 한다.
+
+```bash
+./elesim-dev env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 python3 -u -m workbench.research.experiments.mobile_manipulation.d100_xm540 \
+  --contact-trace --serial workbench/evidence/generated/serial_fe251010a00{1,3,4,5,6,7} \
+  --output workbench/evidence/generated/d100-contact-replay
+./elesim-dev env OPENBLAS_NUM_THREADS=1 python3 -m workbench.research.analysis.d100_contact \
+  workbench/evidence/generated/d100-contact-replay workbench/evidence/generated/d100-serial-replay
+```
+
+매 2.5 ms마다 같은 접촉 위치에서 원통과 팔 표면의 이동을 각각 복원한다.
+상대 이동의 접선 성분을 법선력으로 가중 평균해 양쪽별로 누적한다.
+추가 조임은 시작 시점에 맞닿은 양쪽 링크의 표식 간 거리 감소량이다.
+원통 상승은 월드 Z, 자전과 유지 판정용 중심 변위는 그리퍼 밑판 기준이다.
+`settling.csv`는 마지막 목표 반영부터 종료까지, `crossings.csv`는 각 유지 기준점부터
+10 mm 초과까지 집계한다. `contacts.html`에서 시점별 접촉력과 변위를 확인한다.
+
+### D100 179번 마지막 Bend 조임 비교
+
+위 접촉 계측의 `--serial`과 `--contact-trace`를 사용한다. 각 조건은 새 출력 폴더를
+지정한다. 일반 5건은 a001·a003·a004·a005·a006이다. a007과 정시 대조는
+별도로 집계한다. 나눠 실행할 때는 첫 묶음 외에 `--skip-nominal`을 붙인다.
+
+- `--bend-end 1269`는 11.24~14.69초의 두 Bend 목표를 12.69초까지 당긴다.
+  100 Hz에서 원본 표본을 고르고 중복을 제외한 모터 목표 쌍의 순서를 검증한다.
+  `--bend2-only`를 추가하면 Bend1은 그대로 두고 Bend2만 앞당긴다.
+- `--bend2-bias N`은 원래 시각을 유지한다. Bend2에 11.24~11.92초 동안
+  반 코사인 곡선으로 N틱만큼 조임을 더한다. 13.92~14.60초에 같은 방식으로
+  보정을 풀어 원래 목표로 돌아온다. ID 4의 방향 반전과 정수 반올림을 반영한다.
+
+모든 조건에서 원본 업로드와 실측 송신 틱을 먼저 대조한다. 기존 표본 번호의
+송신 시각은 보존하고 새로 생긴 송신 시각은 양쪽 실측 시각을 선형 보간한다.
+정시 대조는 10 ms 격자를 쓴다. 변경 궤적의 통신 시간을 새로 실측한 시험은 아니다.
+
+```bash
+./elesim-dev env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 python3 -u -m workbench.research.experiments.mobile_manipulation.d100_xm540 \
+  --contact-trace --bend2-bias 40 --serial workbench/evidence/generated/serial_fe251010a00{1,3,4,5,6,7} \
+  --output workbench/evidence/generated/d100-bend-trial
+./elesim-dev env OPENBLAS_NUM_THREADS=1 python3 -m workbench.research.analysis.d100_bend_timing \
+  workbench/evidence/generated/d100-contact-replay workbench/evidence/generated/d100-bend-trial \
+  --csv workbench/evidence/generated/d100-bend-trial/comparison.csv \
+  --html workbench/evidence/generated/d100-bend-trial/report.html
+```
+
+첫 인자는 원본 접촉 계측 폴더다. 뒤에 변경 조건 폴더를 여러 개 지정할 수 있다.
+첫 변경 직전까지 관절·링크·원통 위치를 원본과 비교한다. 미변경 축의 모든 목표,
+종료 자세, PID와 전류 한도도 확인한다. `node3`가 법선력 1 N을 넘은 시점과
+이후 최소 힘을 구하고 같은 14.70~20초 구간의 중심 이동을 비교한다.
+파지 판정에는 기존 Sim의 10 mm·5초 조건을 그대로 적용한다.
+
 ## SEE 두 시점 촬영 비교
 
 저장된 scan 폴더의 첫 관절 자세, 팔 베이스와 렌즈를 사용한다. 두 방식은

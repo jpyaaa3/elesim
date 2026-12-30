@@ -270,8 +270,8 @@ def test_native_install_records_host_uninstaller_and_exact_systemd_hashes(
     monkeypatch.setenv("ELESIM_HOST_USER", "robot-owner")
     monkeypatch.setenv("ELESIM_OPERATOR_HOME", str(robot_home))
     monkeypatch.setenv("ELESIM_UNITREE_ROS2_WS", str(unitree_workspace))
-    # Exercise review of an explicit speed different from the 57,600 bps default.
-    monkeypatch.setenv("ELESIM_ROBOT_BAUDRATE", "1000000")
+    # Exercise review of a legacy speed different from the 1 Mbps default.
+    monkeypatch.setenv("ELESIM_ROBOT_BAUDRATE", "57600")
     state = local_state(roles=("robot",), dds=DdsSettings(interface="tailscale0"))
     messages = []
     installer = Installer(state, log=messages.append)

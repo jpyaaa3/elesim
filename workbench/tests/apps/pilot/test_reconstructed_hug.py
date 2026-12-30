@@ -62,7 +62,7 @@ def test_changed_model_is_rejected(tmp_path):
     with pytest.raises(ValueError,match='checksum'):HugModel(tmp_path/'m')
 
 
-def test_packaged_hug_accepts_the_shipped_planning_and_physics_models():
+def test_packaged_hug_accepts_the_shipped_urdf_hashes_with_original_dynamics():
     assets = ROOT / 'payload/data/models'
     model = HugModel(MODEL)
     model.validate_robot(assets / 'planning/zed-mini/arm.urdf')
@@ -80,6 +80,9 @@ def test_physics_contract_rejects_kinematic_or_mirroring_sim():
         reason = 'source-matched' if 'mirroring' in replacement else 'physics differ'
         with pytest.raises(ValueError, match=reason):
             model.validate_physics(dict(profile, **replacement))
+    with pytest.raises(ValueError, match=r'(?=.*gains)(?=.*command_slew_per_s)'):
+        model.validate_physics(dict(profile, gains={"model": "xm540_mode5_12v_v1"},
+                                    command_slew_per_s=[.05, 1., .3, .3]))
     changed=copy.deepcopy(profile)
     changed['urdf_options']['decompose_robot_error_threshold']=float('inf')
     with pytest.raises(ValueError, match='physics differ'):

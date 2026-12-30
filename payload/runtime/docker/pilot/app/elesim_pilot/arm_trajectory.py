@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 import os
 import multiprocessing
 from multiprocessing.connection import wait
@@ -21,6 +21,7 @@ import numpy as np
 import yaml
 
 from elesim_protocol import CAPABILITY_ARM_WITHOUT_CLAW, linear_effective_q_bounds
+from elesim_protocol.payloads import ARM_PATH_CAPABILITY, ARM_PATH_CHUNK_SIZE, ARM_STREAM_CAPABILITY
 from elesim_pilot.operator import current_request_id
 from elesim_pilot.trajectory_store import TrajectoryStore, validate_replay
 from elesim_pilot.robot.arm.iklib.kinematics import _ReachModel, base_world_transform_from_context
@@ -47,6 +48,100 @@ _CUROBO_STAGE_TIMEOUTS_S = {
 
 class StaleArmMeasurement(RuntimeError):
     """The selected endpoint is connected but its sample needs refreshing."""
+
+
+@dataclass
+class _RobotPath:
+    """Upload progress is distinct from execution progress (ArmTrajectory._index)."""
+
+    id: str
+    progress_at: float
+    sent: int = 0
+    received: int = 0
+    started: bool = False
+    ready: bool = False
+
+    def observe(self, runner: ArmTrajectory, now, measured):
+        raw = runner.connection.trajectory_telemetry
+        positions, _ = runner._plan
+        if raw.get("arm_profile") != "normal":
+            raise RuntimeError("Robot changed arm profile during trajectory")
+        if runner._manual_hug_plan:
+            measured_planning_start(measured, runner._robot_hug.bounds)
+        if not self.started and np.any(np.abs(measured-runner._start) > [.001, .015, .015, .015]):
+            raise RuntimeError("measured start moved during upload; replan")
+        if now-self.progress_at > 3.:
+            raise RuntimeError("Robot did not confirm path progress within 3 seconds")
+        report = raw.get("arm_path", {})
+        if report.get("id") != self.id:
+            if self.received:
+                raise RuntimeError("Robot lost the prepared path")
+            return  # Telemetry from a previous run cannot authorize a start.
+        state = report["state"]
+        received, consumed = report["received"], report["consumed"]
+        if state == "aborted":
+            raise RuntimeError("Robot aborted the prepared path")
+        if (not self.received <= received <= self.sent or not runner._index <= consumed <= received
+                or (state != "loading" and received != len(positions))
+                or (state in ("running", "completed") and not self.started)
+                or (state == "loading" and self.ready)
+                or (runner._phase == "settling" and state != "completed")):
+            raise RuntimeError("inconsistent Robot path progress")
+        if received > self.received or consumed > runner._index:
+            self.progress_at = now
+        self.received = received
+        if state == "ready":
+            self.ready = True
+        if consumed > runner._index:
+            # Compare this measurement with the Robot's actual progress,
+            # never the end of a chunk or a prediction from the Pilot clock.
+            runner._index = consumed
+            runner._last = positions[consumed-1].copy()
+            runner.state.set_q(*map(float, runner._last))
+            runner.connection.state_sink.remember_trajectory_q(runner._last.tolist())
+        if state == "completed" and runner._phase == "executing":
+            runner._phase, runner._settling_at = "settling", now
+            runner._next_at = min(now, runner._next_at)
+
+    def tick(self, runner: ArmTrajectory, now, measured, base):
+        positions, dt = runner._plan
+        if not self.ready:
+            # Yield to DDS at least every four chunks to bound the backlog
+            # ahead of an operator stop or lease release.
+            while self.sent < min(len(positions), self.received + 4*ARM_PATH_CHUNK_SIZE):
+                if runner._consume_cancel():
+                    return
+                runner._feedback(torque=True)
+                points = positions[self.sent:self.sent+ARM_PATH_CHUNK_SIZE].tolist()
+                runner.connection.send_arm_path(dict(
+                    op="chunk", id=self.id, offset=self.sent, count=len(positions),
+                    period_us=round(dt*1e6), points=points), runner._route)
+                self.sent += len(points)
+            runner._stage = f"Robot received {self.received}/{len(positions)} samples"
+            runner._next_at = now
+            return
+        if not self.started:
+            if runner._manual_hug_plan:
+                from .robot_hug import require_home
+                require_home(measured, positions[0])
+                runner._robot_hug.validate(base, before_start=True)
+            if (runner._digest() != runner._digest_at_plan or runner.clock()-runner._prepared_at > 120
+                    or runner._busy()):
+                raise RuntimeError("plan expired or changed during upload; replan")
+            operation = dict(op="start", id=self.id, start_q=runner._start.tolist())
+        else:
+            operation = dict(op="keepalive", id=self.id)
+        runner._feedback(torque=True)
+        if runner.clock() - runner._next_at > _TRAJECTORY_MAX_TICK_STALL_S:
+            raise RuntimeError("Arm trajectory missed the control deadline")
+        if runner._consume_cancel():
+            return
+        runner.connection.send_arm_path(operation, runner._route)
+        if not self.started:
+            self.started = True
+            runner._execution_started_at = self.progress_at = runner.clock()
+        runner._next_at = runner.clock() + .025
+        runner._stage = "Robot executing prepared trajectory"
 
 
 def _planning_world(path, digest):
@@ -574,6 +669,7 @@ class ArmTrajectory(_ResidentPlanner):
         self._plan_kind = 'curobo'
         self._hug_diameter_mm = None
         self._robot_hug = None
+        self._path: _RobotPath | None = None
 
     @property
     def _manual_hug_plan(self):
@@ -805,7 +901,7 @@ class ArmTrajectory(_ResidentPlanner):
                 or self.clock()-self._prepared_at > 120):
             return None
         positions, dt = self._plan
-        # Bounded visual samples; the full execution path remains private to Pilot.
+        # Only a bounded visual sample is published to the UI.
         indices = np.unique(np.linspace(0, len(positions)-1, min(96, len(positions))).astype(int))
         return {"plan_id": self._plan_id,
                 "times_s": (indices*dt).tolist(),
@@ -1187,6 +1283,23 @@ class ArmTrajectory(_ResidentPlanner):
         self._next_at = self.clock()
         self._execution_started_at = self._next_at
         self._timed_hug_sent = False
+        self._stream_id = ""
+        self._path = None
+        positions, dt = self._plan
+        capabilities = next((d.get("capabilities", ()) for d in self.connection.endpoints
+                             if d.get("endpoint_id") == self._route[0]), ())
+        if (self._plan_kind in ("robot-hug", "curobo")
+                and not (self._manual_hug_plan and self._robot_hug.demo)
+                and self.connection.trajectory_telemetry.get("arm_profile") == "normal"
+                and 10000 <= round(dt * 1e6) <= 100000 and 1 <= len(positions) <= 100000):
+            if ARM_PATH_CAPABILITY in capabilities:
+                self._path = _RobotPath(uuid.uuid4().hex, self._next_at)
+                self._stage = "Uploading prepared Robot trajectory"
+                self.connection.arm_stream_active = True
+            elif ARM_STREAM_CAPABILITY in capabilities:
+                self._stream_id = uuid.uuid4().hex
+                self._stream_report = 0
+                self.connection.arm_stream_active = True
         self._last_settle_feedback = None
         self._wait_started_at = None
         self._settle_stable_samples = 0
@@ -1209,6 +1322,10 @@ class ArmTrajectory(_ResidentPlanner):
         return True
 
     def _cancel(self, reason, *, release=True):
+        if getattr(self, "_stream_id", "") or self._path:
+            self.connection.arm_stream_active = False
+            self._stream_id = ""
+            self._path = None
         moving = self._phase in {"executing", "settling"}
         planning = self._phase == "planning"
         self._generation += 1
@@ -1343,6 +1460,8 @@ class ArmTrajectory(_ResidentPlanner):
             if self._plan_kind == "reconstructed-hug":
                 self._tick_reconstructed_hug(now, measured)
                 return
+            if self._path:
+                self._path.observe(self, now, measured)
             error = np.abs(measured-self._last)
             self._tracking = {"measured_q":measured.tolist(), "commanded_q":self._last.tolist(),
                               "error":error.tolist(), "waiting":False}
@@ -1385,7 +1504,28 @@ class ArmTrajectory(_ResidentPlanner):
             if now-self._execution_started_at > max(20., duration*4+8):
                 raise RuntimeError("execution exceeded bounded feedback-following timeout")
             advance = True
-            if self._phase == "settling":
+            stream_id = getattr(self, "_stream_id", "")
+            settling = self._phase == "settling"
+            if self._path and not settling:
+                self._path.tick(self, now, measured, base)
+                return
+            if stream_id:
+                report = self.connection.trajectory_telemetry.get("arm_stream", {})
+                if report.get("id") == stream_id and report["received"] > self._stream_report:
+                    self._stream_report = report["received"]
+                    # Robot skips late clock slots. Let excess queued samples drain
+                    # without losing a waypoint or speeding up after the pause.
+                    depth = report["received"] - report["consumed"]
+                    if not settling and depth > 6:
+                        self._next_at = now + min(.06, (depth - 4) * dt)
+                        return
+            if settling:
+                if stream_id:
+                    if report.get("id") != stream_id or report.get("consumed") != len(positions):
+                        if now - self._settling_at > 3.:
+                            raise RuntimeError("Robot did not confirm the final arm stream sample")
+                        self._next_at = now + dt
+                        return
                 if np.all(self._tracking["goal_error"] <= limits):
                     stamp = self.connection.telemetry_received_at
                     if stamp != self._last_settle_feedback:
@@ -1393,6 +1533,10 @@ class ArmTrajectory(_ResidentPlanner):
                         self._settle_stable_samples += 1
                     if self._settle_stable_samples >= _TRAJECTORY_GOAL_SETTLE_STABLE_SAMPLES:
                         self._phase, self._plan_id = "completed", ""
+                        if stream_id or self._path:
+                            self.connection.arm_stream_active = False
+                            self._stream_id = ""
+                            self._path = None
                         self._completion_id = "" if self._returning or self._plan_kind != "curobo" else uuid.uuid4().hex
                         self._stage = ("Returned to start. Load the saved path again." if self._returning
                                        else "Measured goal stable within tracking tolerance")
@@ -1406,6 +1550,10 @@ class ArmTrajectory(_ResidentPlanner):
                 else:
                     self._settle_stable_samples = 0
                     self._stage = "Settling measured goal within tracking tolerance"
+                if self._path:
+                    # Robot holds the final command. No servo goal replay.
+                    self._next_at = now + dt
+                    return
                 q = positions[-1]
             else:
                 if demo:
@@ -1455,7 +1603,17 @@ class ArmTrajectory(_ResidentPlanner):
                 raise RuntimeError("Arm trajectory missed the control deadline")
             if self._consume_cancel():
                 return
-            self.connection.send_trajectory_q(q.tolist(), self._route)
+            if stream_id:
+                # Pauses and settling must not append duplicates or override the FIFO.
+                if not advance or settling:
+                    self._next_at += dt
+                    return
+                self.connection.send_trajectory_q(q.tolist(), self._route, stream={
+                    "id": stream_id, "index": self._index - 1, "count": len(positions),
+                    "period_us": round(dt * 1e6),
+                })
+            else:
+                self.connection.send_trajectory_q(q.tolist(), self._route)
             self._last = q.copy()
             self.state.set_q(*map(float, q))
             self._next_at += dt

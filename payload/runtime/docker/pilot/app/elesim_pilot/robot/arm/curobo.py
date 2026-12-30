@@ -78,6 +78,11 @@ def load_planning_model(model_dir: Path):
     joint_names = list(metadata["joint_names"])
     if len(joint_names) != 4 or len(set(joint_names)) != 4:
         raise CuRoboError("planning model must have exactly four independent axes")
+    from .transmission import planning_joints
+    try:
+        planning_joints(model_dir / "arm.urdf", joint_names)
+    except ValueError as exc:
+        raise CuRoboError(str(exc)) from exc
     bounds = np.asarray(metadata["q_bounds"], dtype=float)
     if bounds.shape != (4, 2) or not np.isfinite(bounds).all():
         raise CuRoboError("invalid planning bounds")

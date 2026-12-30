@@ -27,6 +27,8 @@ class YamlConfigContractTests(unittest.TestCase):
         pc = load_app_config(str(config), mode="pc")
         jetson = load_app_config(str(config), mode="jetson")
 
+        self.assertEqual(pc.hardware_config.baudrate, 1_000_000)
+        self.assertEqual(jetson.hardware_config.baudrate, 1_000_000)
         self.assertTrue(pc.sim_config.use_hardware)
         self.assertTrue(jetson.sim_config.use_hardware)
         self.assertEqual(pc.sim_param.dt, jetson.sim_param.dt)

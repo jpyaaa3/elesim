@@ -54,7 +54,14 @@ simulation:
     roll_rate: .inf
     bend_rate: .inf
   arm:
-    control_mode: ideal
+    control_mode: position
+    # IDs 1..4. The compliant preset uses the native B gains and a 4000 mA cap.
+    motor_profile: normal
+    position_pid: [[1200, 0, 0], [1200, 0, 0], [1200, 0, 4], [1200, 0, 2]]
+    goal_current_ma: [4400, 4400, 4400, 4400]
+    # Generic actuator compatibility and gripper settings.
+    ki: 0.0
+    linear_ki: 0.0
     kp: 200.0
     kv: 20.0
     linear_kp: 2000.0

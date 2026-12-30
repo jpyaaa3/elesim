@@ -18,6 +18,7 @@ from elesim_protocol import (
     motor_deg_to_sim_q,
     sim_q_to_motor_deg,
 )
+from elesim_protocol.payloads import validate_arm_path, validate_arm_stream
 from elesim_robot.arm.dynamixel import (
     DXL_CURRENT_UNIT_MA,
     load_hardware,
@@ -36,6 +37,40 @@ class ArmSnapshot:
     currents_ma: dict[int, int]
     q: SimQ
     claw_load_permille: int | None = None
+
+
+@dataclass
+class ArmPath:
+    """Lease-local upload metadata. Only the native controller keeps the points."""
+
+    id: str
+    count: int
+    period_us: int
+    received: int = 0
+    consumed: int = 0
+    state: str = "loading"
+    expires_at: float = 0.
+
+    @property
+    def active(self) -> bool:
+        return self.state in ("loading", "ready", "running")
+
+    def refresh(self, hw, now: float) -> None:
+        if not self.active:
+            return
+        consumed = hw.stream_consumed()
+        if consumed < 0:
+            self.state = "aborted"
+        elif self.state == "running":
+            self.consumed = consumed
+            if consumed == self.count:
+                self.state = "completed"
+        elif now >= self.expires_at:
+            self.state = "aborted"
+            hw.discard_path()
+
+    def progress(self):
+        return dict(id=self.id, received=self.received, consumed=self.consumed, state=self.state)
 
 
 class RobotRuntime:
@@ -62,6 +97,9 @@ class RobotRuntime:
         self.imu_reader = TeensyReader(imu_device) if imu_device else None
 
         self.torque_enabled = False
+        self._stream_id = ""
+        self._stream_received = self._stream_total = 0
+        self._path: ArmPath | None = None
         self._arm_profile = "unknown"
         self.active_lease = ""
         self.pilot_id = ""
@@ -126,6 +164,7 @@ class RobotRuntime:
         self.stop_motion()
 
     def _clear_lease(self) -> None:
+        self._path = None
         self.pilot_id = ""
         self.active_lease = ""
         self.last_seq = -1
@@ -150,6 +189,7 @@ class RobotRuntime:
             self._raise_failures("GO2 stop", failures)
 
     def stop_motion(self) -> None:
+        self._path = None
         go2_failure: Optional[Exception] = None
         try:
             self._stop_go2()
@@ -175,6 +215,7 @@ class RobotRuntime:
     def _stop_safety_components(self, *, stop_go2: bool = True) -> list[tuple[str, Exception]]:
         """Stop GO2 and disable arm torque while collecting all failures."""
 
+        self._path = None
         failures: list[tuple[str, Exception]] = []
         if stop_go2:
             try:
@@ -245,6 +286,8 @@ class RobotRuntime:
         now = self.clock()
         self._enforce_go2_deadman(now)
         self._monitor_hardware(now)
+        if self._path is not None:
+            self._path.refresh(self.hw, now)
         if self.go2 is not None:
             self.go2.tick_cmd(now)
 
@@ -430,6 +473,10 @@ class RobotRuntime:
             except OSError:
                 return False, "port_listing_failed"
             return True, "ports: " + (", ".join(ports[:16]) or "none")
+        if (command in {"set_imu_model", "set_arm_profile", "set_motor_tuning"}
+                and ((self._path and self._path.active) or
+                     (self._stream_id and 0 <= self.hw.stream_consumed() < self._stream_total))):
+            return False, "arm_stream_active"
         if command == "set_imu_model":
             selection_id = payload.get("selection_id")
             if (
@@ -457,6 +504,7 @@ class RobotRuntime:
         if command == "target":
             return self._apply_target(payload)
         if command == "torque_on":
+            self._path = None
             if self.hw is not None:
                 if getattr(self.hw, "native_safety", False) is not True:
                     self.hw.set_operating_modes()
@@ -574,7 +622,103 @@ class RobotRuntime:
         self._arm_profile = "custom"
         return True, "motor_tuning_applied"
 
+    def _check_start(self, start_q) -> None:
+        # Recheck after upload, including the time spent waiting for the explicit start.
+        sample = self.hw.snapshot()
+        if (not sample.valid or not sample.torque_enabled or sample.fault or
+                not 0 <= self.clock() - sample.sampled_at <= .15 or
+                (sample.model_id, sample.model_version) != ("identity", 1)):
+            raise ValueError("arm path needs fresh measured feedback and identity correction")
+        measured = self._arm_snapshot_from_native(sample).q
+        values = (measured.linear_m, measured.roll_rad, measured.theta1_rad, measured.theta2_rad)
+        if any(abs(a-b) > limit for a, b, limit in zip(values, start_q, (.001, .015, .015, .015))):
+            raise ValueError("arm path start moved")
+
+    def _path_command(self, payload):
+        if (not self.torque_enabled or self._arm_profile != "normal" or
+                getattr(self.hw, "native_safety", False) is not True):
+            return False, "arm_path_requires_normal_native_torque"
+        path = self._path
+        try:
+            data = validate_arm_path(payload)
+            if path:
+                path.refresh(self.hw, self.clock())
+            op, key = data["op"], data["id"]
+            if op == "chunk" and data["offset"] == 0:
+                if path and (path.active or key == path.id):
+                    return False, "arm_path_busy_or_duplicate"
+                if self._stream_id and 0 <= self.hw.stream_consumed() < self._stream_total:
+                    return False, "arm_stream_active"
+                path = ArmPath(key, data["count"], data["period_us"])
+            elif not path or path.id != key:
+                return False, "arm_path_unknown"
+            if op == "chunk":
+                if (path.state != "loading" or data["offset"] != path.received or
+                        data["count"] != path.count or data["period_us"] != path.period_us):
+                    raise ValueError("arm path out of sequence")
+                for point in data["points"]:
+                    q, reason = self._parse_q(point)
+                    if q is None:
+                        raise ValueError(reason)
+                self.hw.load_path(data["points"], offset=path.received, count=path.count,
+                                  period_us=path.period_us)
+                path.received += len(data["points"])
+                path.expires_at = self.clock() + 5.
+                if path.received == path.count:
+                    path.state = "ready"
+                self._stream_id = ""
+                self._path = path
+            elif op == "start":
+                if path.state != "ready":
+                    raise ValueError("arm path not ready")
+                self._check_start(data["start_q"])
+                self.hw.start_path()
+                path.state = "running"
+            elif path.state == "running":
+                self.hw.keepalive_path()
+            elif path.state != "completed":
+                raise ValueError("arm path not running")
+            return True, f"arm_path_{path.state}"
+        except (RuntimeError, ValueError) as exc:
+            if path and path.active:
+                path.state = "aborted"
+                self.hw.discard_path()
+            return False, f"arm_path_rejected: {exc}"[:512]
+
+    def _enqueue_target(self, payload):
+        if not self.torque_enabled or self._arm_profile != "normal" or not hasattr(self.hw, "enqueue_q"):
+            return False, "arm_stream_requires_normal_native_torque"
+        try:
+            stream = validate_arm_stream(payload)
+            q, reason = self._parse_q(payload["q"])
+            if q is None:
+                raise ValueError(reason)
+            first = stream["index"] == 0
+            if first and stream["id"] == self._stream_id:
+                raise ValueError("duplicate arm stream start")
+            if not first and stream["id"] != self._stream_id:
+                raise ValueError("unexpected arm stream id")
+            self.hw.enqueue_q(payload["q"], index=stream["index"], count=stream["count"],
+                              period_us=stream["period_us"])
+            self._path = None
+            self._stream_id = stream["id"]
+            self._stream_received = stream["index"] + 1
+            self._stream_total = stream["count"]
+            return True, "arm_stream_accepted"
+        except (RuntimeError, ValueError) as exc:
+            # A delayed continuation cannot replace a newer manual goal with hold.
+            if self._stream_id and 0 <= self.hw.stream_consumed() < self._stream_total:
+                self.stop_motion()
+            return False, f"arm_stream_rejected: {exc}"[:512]
+
     def _apply_target(self, payload: dict[str, Any]) -> tuple[bool, str]:
+        if "arm_path" in payload:
+            return self._path_command(payload)
+        if (self._path and self._path.active and ("q" in payload or "arm_stream" in payload)
+                and payload.get("source") != "manual_arm"):
+            return False, "arm_path_active"
+        if "arm_stream" in payload:
+            return self._enqueue_target(payload)
         if "u" in payload:
             return False, "legacy_u_not_supported"
 
@@ -619,6 +763,7 @@ class RobotRuntime:
                 else:
                     send_q = self.hw.command_q
                 send_q((q.linear_m, q.roll_rad, q.theta1_rad, q.theta2_rad))
+                self._path = None
             else:
                 motor = sim_q_to_motor_deg(q, self.mapping)
                 self.hw.command_4dof_deg(
@@ -710,6 +855,16 @@ class RobotRuntime:
         }
         if self.hw is not None and getattr(self.hw, "native_safety", False):
             native_state = self.hw.snapshot()
+            if self._path is not None:
+                self._path.refresh(self.hw, self.clock())
+                result["arm_path"] = self._path.progress()
+                if native_state.valid:
+                    self._arm_snapshot = self._arm_snapshot_from_native(native_state)
+            if self._stream_id:
+                consumed = self.hw.stream_consumed()
+                if consumed >= 0:
+                    result["arm_stream"] = dict(id=self._stream_id, consumed=consumed,
+                                                received=self._stream_received)
             result["imu_model"] = {"id": native_state.model_id, "version": native_state.model_version}
             result["imu_feedback_connected"] = native_state.imu_valid
             axes = getattr(native_state, "torque_by_id", None)

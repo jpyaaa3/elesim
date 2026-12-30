@@ -153,7 +153,9 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         "motion_command", ("pilot",), ("robot", "sim"),
         qos="best-effort-motion-depth-1 or reliable-control", authority="target owner motion lease",
         notes=(
-            "estop, torque_on, torque_off, ports, set_motor_tuning, set_arm_profile and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; other commands use best-effort-motion-depth-1; "
+            "estop, torque_on, torque_off, ports, set_motor_tuning, set_arm_profile, Robot arm_stream (robot.arm_stream.v1), "
+            "Robot arm_path (robot.arm_path.v1) and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; other commands use best-effort-motion-depth-1; "
+            "arm_path uses exclusive source=curobo target operations: chunk (1..128 q4 points, 1..100000 total, 10000..100000 us), start with start_q and keepalive, fenced by id and lease; "
             "validated MotionCommandRequest; estop remains local-safe; "
             "simulation.home_gait.diagonal.v1 permits four signed diagonal primitives; simulation.home_gait.local_brake.v1 permits a fixed world XY brake circle for one translation; optional home_gait_segment identifies one authorized direction; optional home_gait requires simulation.home_gait.v1 on a mobile Sim base and arm hold; "
             "optional linear_velocity_m_s on an arm-only q target requires Sim capability "
@@ -190,6 +192,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
             "for RGB-D pairing; measurement_monotonic_s retains its existing freshness meaning; "
             "optional go2_base_sim_time_s records the nonnegative physics time of this measured Sim base pose; "
             "Robot go2_pose_source is measured, unavailable, last_valid or configured_default. "
+            "Optional Robot arm_stream reports id, received and consumed counts. Optional Robot arm_path reports id, received, consumed and state (loading/ready/running/completed/aborted). "
             "Only measured supplies go2. Optional go2_fallback and go2_pose_reason are diagnostic only. "
             "Sim go2_controller_fault is an additive 0..512 character locomotion fault string; "
             "empty clears it after explicit controller reset and grants no motion authority; "

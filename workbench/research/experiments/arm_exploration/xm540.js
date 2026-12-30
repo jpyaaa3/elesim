@@ -18,6 +18,8 @@ const XM540 = (()=>{
       if(profile.length!==4 || !profile.every(pair=>pair.length===2 &&
           pair.every(n=>Number.isInteger(n)&&n>=0&&n<=16383)))throw Error("invalid virtual PD");
       this.profile=profile.map(pair=>pair.slice());
+      this.caps=q.map(()=>cap); // raw units, adjustable for offline load studies
+      this.biasA=q.map(()=>0); // ideal current feedforward for comparison only
       this.scale=options.scale===undefined?1:options.scale;
       this.dScale=options.dScale===undefined?1:options.dScale;
       this.lag=options.lag===undefined?.002:options.lag;
@@ -53,7 +55,7 @@ const XM540 = (()=>{
       // I = 0. D acts on velocity tracking error. Test alternate scalings
       // separately; the device's internal differentiation is not documented.
       const u=p/128*(m.ref-enc)+d/16*this.dScale*(m.rate/speedUnit-m.rpmRaw);
-      m.requested=clip(Math.round(this.scale*u),-cap,cap);
+      m.requested=clip(Math.round(this.scale*u+this.biasA[i]/unit),-this.caps[i],this.caps[i]);
       // At 12 V, approximate the speed-dependent voltage headroom. Backdrive
       // can exceed the free speed, so do not clip the mechanical velocity.
       const rpmFrac=r*v/m.free;

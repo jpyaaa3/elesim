@@ -72,7 +72,7 @@ constexpr int kTickMax = 4095;
 constexpr double kCurrentUnitMa = 2.69;
 constexpr int kDefaultGoalCurrentMa = 4400;
 constexpr uint16_t kMaxCurrentRaw = 2047;
-constexpr auto kControlPeriod = std::chrono::milliseconds(5);
+constexpr auto kControlPeriod = std::chrono::milliseconds(10);
 
 // Keep complete replies separate from the four-axis scan. A scan can fail
 // after a good diagnostic reply, or stop before the gripper is reached.
@@ -222,6 +222,19 @@ int tick_for_degrees(double degrees, int direction, double low, double high) {
   return direction < 0 ? kTickMax - tick : tick;
 }
 
+// Only prepared Robot paths enter this queue. Times are local monotonic
+// offsets, so a Pilot/Robot clock offset cannot shift a motor deadline.
+struct ArmStream {
+  using Clock = std::chrono::steady_clock;
+  using Point = std::array<double, 4>;
+  std::array<Point, 16> points{};
+  std::vector<Point> path;
+  int received = 0, consumed = 0, count = 0, period_us = 0;
+  Clock::time_point due{}, expires{}, wait_since{};
+  bool staged() const { return !path.empty() && due == Clock::time_point{}; }
+  bool active() const { return !staged() && consumed < count; }
+};
+
 class ArmController {
  public:
   ArmController(std::string device, const ElesimArmConfig& config)
@@ -288,8 +301,11 @@ class ArmController {
     if (ma != -1 && limits.exceeds_current(ma, current_limit_ma(id)))
       throw std::invalid_argument("Goal Current exceeds motor current limit ID " + std::to_string(id));
 
+    if (stream_.staged()) stream_ = {};
+    if (step_profile_) hold_locked();
     apply_tuning_locked(id, pid ? &gains : nullptr, ma == -1 ? std::nullopt :
                         std::optional<uint16_t>(desired));
+    normal_tuning_ = false;
   }
 
   void set_arm_profile(bool compliant) {
@@ -317,10 +333,13 @@ class ArmController {
         std::copy_n(motor_gains_[i]->begin() + 4, 6, gains[i].begin());
       }
     }
+    if (stream_.staged()) stream_ = {};
+    if (step_profile_) hold_locked();
     // Validate every cap before the first write. A bus fault during the
     // sequence enters the same hold/shutdown path as single-axis tuning.
     for (size_t i = 0; i < gains.size(); ++i)
       apply_tuning_locked(kIds[i], &gains[i], currents[i]);
+    normal_tuning_ = !compliant;
   }
 
   void apply_tuning_locked(uint8_t id, const std::array<uint8_t, 6>* gains,
@@ -393,13 +412,98 @@ class ArmController {
     stop_monitor_ = true;
     if (monitor_.joinable()) monitor_.join();
     std::lock_guard<std::mutex> guard(mutex_);
+    stream_ = {};
     if (opened_) {
       port_->closePort();
       opened_ = false;
     }
   }
 
-  void command_q(const double* raw, bool manual = false) {
+  int consumed() {
+    std::lock_guard<std::mutex> guard(mutex_);
+    return stream_.count ? stream_.consumed : -1;
+  }
+
+  void load_path(const double* points, int rows, int offset, int count, int period_us) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    require_open();
+    require_healthy();
+    if (!torque_enabled_ || !normal_tuning_ || stream_.active())
+      throw std::runtime_error("arm path requires idle normal torque");
+    if (!points || rows < 1 || rows > 128 || count < 1 || count > 100000 ||
+        offset < 0 || offset > count - rows || period_us < 10000 || period_us > 100000)
+      throw std::invalid_argument("invalid arm path chunk");
+    if (offset == 0) {
+      if (stream_.staged()) throw std::runtime_error("arm path already staged");
+      stream_ = {};
+      stream_.path.reserve(count);
+      stream_.period_us = period_us;
+      stream_.count = count;
+    } else if (!stream_.staged() || stream_.received != offset ||
+               stream_.period_us != period_us || stream_.count != count) {
+      throw std::runtime_error("arm path out of sequence");
+    }
+    // Reserve once, validate at most one chunk under the bus lock. Nothing
+    // touches the servo registers or the active mode while staging.
+    const auto imu = current_imu_locked();
+    try {
+      for (int row = 0; row < rows; ++row) {
+        ArmStream::Point q;
+        std::copy_n(points + 4 * row, 4, q.begin());
+        map_q(config_, q);
+        const auto degrees = map_q(config_, elesim_arm::correct_q(q, imu, model_));
+        if (degrees[0] > config_.linear_motor_limit_deg + 1e-9)
+          throw std::invalid_argument("linear limit exceeded");
+        for (size_t i = 0; i < 4; ++i) checked_tick(i, degrees[i]);
+        stream_.path.push_back(q);
+      }
+    } catch (...) {
+      stream_ = {};
+      throw;
+    }
+    stream_.received += rows;
+  }
+
+  void start_path() {
+    std::lock_guard<std::mutex> guard(mutex_);
+    require_open();
+    require_healthy();
+    if (!torque_enabled_ || !normal_tuning_ || !stream_.staged() ||
+        stream_.received != stream_.count)
+      throw std::runtime_error("no complete arm path ready");
+    const auto start = measured_degrees();
+    if (!commanded_degrees_) write_arm_degrees(start);  // Cancel an outstanding manual goal.
+    commanded_degrees_ = start;
+    theoretical_q_.reset();
+    select_motion_profile(true);
+    stream_.due = ArmStream::Clock::now();
+    stream_.expires = stream_.due + std::chrono::milliseconds(150);
+  }
+
+  void keepalive_path() {
+    std::lock_guard<std::mutex> guard(mutex_);
+    require_open();
+    require_healthy();
+    if (stream_.path.empty() || stream_.staged())
+      throw std::runtime_error("arm path not started");
+    if (!stream_.active()) return;  // Final telemetry can cross a keepalive.
+    const auto now = ArmStream::Clock::now();
+    if (now >= stream_.expires) {
+      hold_locked();
+      throw std::runtime_error("arm path expired");
+    }
+    stream_.expires = now + std::chrono::milliseconds(150);
+  }
+
+  void discard_path() {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (stream_.path.empty()) return;
+    if (stream_.active()) hold_locked();
+    else stream_ = {};
+  }
+
+  void command_q(const double* raw, bool manual = false, int index = -1,
+                 int count = 0, int period_us = 0) {
     if (raw == nullptr) throw std::invalid_argument("missing q");
     std::array<double, 4> theoretical{};
     std::copy(raw, raw + 4, theoretical.begin());
@@ -409,19 +513,37 @@ class ArmController {
     const auto corrected =
         elesim_arm::correct_q(theoretical, current_imu_locked(), model_);
     const auto degrees = map_q(config_, corrected);
-    // Reject an unreachable automatic endpoint before the first slew step.
-    if (torque_enabled_ && !manual) {
+    // Reject unreachable endpoints before changing the active motion profile.
+    if (torque_enabled_) {
       for (size_t i = 0; i < degrees.size(); ++i) checked_tick(i, degrees[i]);
     }
     if (manual) {
       if (!torque_enabled_) throw std::runtime_error("arm torque is off");
-      verify_manual_profile();
+      select_motion_profile(false);
       // The servo owns the entire move. Never let an older streamed goal
       // overwrite this write or use the endpoint as a measured start.
+      stream_ = {};
       theoretical_q_.reset();
       commanded_degrees_.reset();
       write_arm_degrees(degrees);
       return;
+    }
+    if (index >= 0) {
+      if (!stream_.path.empty() && (stream_.active() || stream_.staged()))
+        throw std::runtime_error("arm path busy");
+      if (!normal_tuning_) throw std::runtime_error("arm stream requires normal tuning");
+      if (!torque_enabled_ || count < 1 || count > 100000 || index >= count ||
+          period_us < 10000 || period_us > 100000)
+        throw std::runtime_error("invalid arm stream");
+      if (index == 0) {
+        if (stream_.active()) throw std::runtime_error("arm stream busy");
+      } else if (!stream_.active() || stream_.received != index ||
+                 stream_.period_us != period_us || stream_.count != count ||
+                 ArmStream::Clock::now() >= stream_.expires) {
+        throw std::runtime_error("arm stream expired or out of sequence");
+      }
+      if (stream_.received - stream_.consumed >= int(stream_.points.size()))
+        throw std::runtime_error("arm stream overflow");
     }
     if (torque_enabled_ && !commanded_degrees_) {
       // Cancel the servo's outstanding final goal even if the first
@@ -431,7 +553,23 @@ class ArmController {
       commanded_degrees_ = start;
       last_control_at_ = std::chrono::steady_clock::now();
     }
-    theoretical_q_ = theoretical;
+    if (torque_enabled_) select_motion_profile(normal_tuning_);
+    if (index < 0) {
+      stream_ = {};
+      theoretical_q_ = theoretical;
+      return;
+    }
+    const auto now = ArmStream::Clock::now();
+    if (index == 0) {
+      theoretical_q_.reset();
+      stream_ = {};
+      stream_.period_us = period_us;
+      stream_.count = count;
+      stream_.due = now + 3 * kControlPeriod;
+    }
+    stream_.points[index % stream_.points.size()] = theoretical;
+    ++stream_.received;
+    stream_.expires = now + std::chrono::milliseconds(150);
   }
 
   void select_model(const char* id, int32_t version,
@@ -462,6 +600,8 @@ class ArmController {
               candidate.outputs.begin());
     candidate = elesim_arm::compile_program(candidate);
     std::lock_guard<std::mutex> guard(mutex_);
+    if (!stream_.path.empty() && (stream_.staged() || stream_.active()))
+      throw std::runtime_error("arm path busy");
     if (candidate.requires_imu && !current_imu_locked().valid) {
       throw std::runtime_error("IMU sample unavailable for selected model");
     }
@@ -577,6 +717,8 @@ class ArmController {
       last_control_at_ = std::chrono::steady_clock::now();
       for (uint8_t id : ids_) write1(id, kTorqueEnable, 1);
       for (uint8_t id : ids_) verify_torque(id, 1);
+      normal_tuning_ = true;
+      step_profile_ = false;
       torque_enabled_ = true;
     } catch (...) {
       try {
@@ -596,12 +738,18 @@ class ArmController {
   void safe_hold() {
     std::lock_guard<std::mutex> guard(mutex_);
     require_open();
+    hold_locked();
+  }
+
+  void hold_locked() {
+    stream_ = {};
     theoretical_q_.reset();
     last_corrected_q_.reset();
     if (!torque_enabled_ || communication_hold_) return;
     const auto degrees = measured_degrees();
     write_arm_degrees(degrees);
     commanded_degrees_ = degrees;
+    if (step_profile_) select_motion_profile(false);
     last_control_at_ = std::chrono::steady_clock::now();
   }
 
@@ -748,6 +896,7 @@ class ArmController {
 
     observed_.fill(0);
     torque_enabled_ = false;
+    stream_ = {};
     theoretical_q_.reset();
     last_corrected_q_.reset();
     commanded_degrees_.reset();
@@ -793,6 +942,11 @@ class ArmController {
         limits[axis] = current_limit_ma(kIds[axis]);
     }
     auto report = window.format_window(limits);
+    const auto skipped = skipped_slots_.exchange(0);
+    if (skipped) {
+      if (!report.empty()) report += '\n';
+      report += "[robot-arm] control period_ms=10 skipped_slots=" + std::to_string(skipped);
+    }
     if (diagnostics.count) {
       if (!report.empty()) report += '\n';
       report += diagnostics.format();
@@ -975,24 +1129,41 @@ class ArmController {
     }
   }
 
-  void verify_manual_profile() {
-    if (manual_profile_verified_) return;
-    // Drive Mode bit 2 changes the velocity register to a duration in ms.
-    // Check once per torque cycle before delegating motion to the servos.
-    for (int i = 0; i < 4; ++i) {
-      uint8_t mode = 0, error = 0;
-      uint32_t velocity = 0;
-      int result = packet_->read1ByteTxRx(port_.get(), kIds[i], kDriveMode, &mode, &error);
-      check_motion_io(result, error, kIds[i]);
-      result = packet_->read4ByteTxRx(port_.get(), kIds[i], kProfileVelocity, &velocity, &error);
-      check_motion_io(result, error, kIds[i]);
-      if ((mode & 4) || !velocity || velocity != static_cast<uint32_t>(config_.profile_velocity[i]) ||
-          velocity * (0.229 * 6.0) > config_.max_motor_velocity_deg_s[i]) {
-        throw std::runtime_error("manual arm needs a bounded velocity profile on ID " +
-                                 std::to_string(kIds[i]));
+  // In velocity-based Drive Mode, Profile Velocity=0 selects Step Instruction.
+  // Leave acceleration intact. Only the locally slew-limited controller may
+  // send motion goals in this state. The bus mutex covers the entire handoff.
+  void select_motion_profile(bool step) {
+    if (step == step_profile_ && (step || manual_profile_verified_)) return;
+    try {
+      for (int i = 0; i < 4; ++i) {
+        const auto id = kIds[i];
+        if (read_register<uint8_t>(id, kDriveMode) & 4)
+          throw std::runtime_error("arm needs a velocity profile on ID " + std::to_string(id));
       }
+      for (int i = 0; i < 4; ++i) {
+        const auto id = kIds[i];
+        const uint32_t velocity = step ? 0 : config_.profile_velocity[i];
+        if (step != step_profile_) {
+          uint8_t error = 0;
+          const int rc = packet_->write4ByteTxRx(port_.get(), id, kProfileVelocity,
+                                                velocity, &error);
+          check_feedback(rc, error, id);
+        }
+        if (read_register<uint32_t>(id, kProfileVelocity) != velocity ||
+            (!step && (!velocity || velocity * (0.229 * 6.0) > config_.max_motor_velocity_deg_s[i] ||
+                       read_register<uint32_t>(id, kProfileAcceleration) !=
+                           static_cast<uint32_t>(config_.profile_acceleration[i]))))
+          throw MissingFeedback("motion profile readback mismatch ID " + std::to_string(id));
+      }
+      step_profile_ = step;
+      manual_profile_verified_ = !step;
+    } catch (const MissingFeedback& error) {
+      begin_hold(error);
+      throw;
+    } catch (const std::exception& error) {
+      trip_fault_locked(error.what());
+      throw;
     }
-    manual_profile_verified_ = true;
   }
 
   void verify_torque(uint8_t id, uint8_t expected) {
@@ -1010,6 +1181,7 @@ class ArmController {
 
   void torque_off_locked() {
     manual_profile_verified_ = false;
+    stream_ = {};
     theoretical_q_.reset();
     last_corrected_q_.reset();
     commanded_degrees_.reset();
@@ -1062,6 +1234,10 @@ class ArmController {
 
   void read_positions(std::array<int32_t, 5>& ticks) {
     read_position_group(ticks);
+    confirm_positions(ticks);
+  }
+
+  void confirm_positions(std::array<int32_t, 5>& ticks) {
     if (!torque_enabled_) return;
     // EEPROM limits constrain goals. They are not a trip threshold for
     // measured overshoot. Confirm a genuinely multi-turn reading using a
@@ -1092,6 +1268,11 @@ class ArmController {
     uint8_t error = 0;
     const int rc = packet_->readTxRx(port_.get(), id, kTorqueEnable, sizeof(axis.data),
                                     axis.data, &error);
+    return accept_axis(index, axis, rc, error);
+  }
+
+  AxisFeedback accept_axis(size_t index, const AxisFeedback& axis, int rc, uint8_t error) {
+    const auto id = ids_[index];
     const auto previous = observed_[index];
     observed_[index] = -1;
     const double now = monotonic_seconds();
@@ -1132,27 +1313,50 @@ class ArmController {
 
   void sample_locked() {
     std::array<int32_t, 5> ticks{};
-    read_positions(ticks);
+    // GroupSyncRead hides individual status errors. Use the same instruction
+    // with SDK CRC/unstuffing, retaining IDs and error bytes on partial scans.
+    constexpr uint16_t width = sizeof(AxisFeedback::data);
+    std::array<AxisFeedback, 5> axes{};
+    std::array<uint8_t, 5> errors{};
+    std::array<bool, 5> seen{};
+    std::array<uint8_t, 1024 + 7> reply{};  // SDK maximum length plus header
+    int rc = packet_->syncReadTx(port_.get(), kTorqueEnable, width, ids_.data(), ids_.size());
+    for (size_t n = 0; rc == COMM_SUCCESS && n < ids_.size(); ++n) {
+      rc = packet_->rxPacket(port_.get(), reply.data());
+      if (rc != COMM_SUCCESS) break;
+      const auto id = reply[4];
+      const int length = reply[5] | (reply[6] << 8);
+      if (!id || id > ids_.size() || seen[id-1] || reply[7] != 0x55) {
+        rc = COMM_RX_CORRUPT;
+        break;
+      }
+      if (length != width + 4) {
+        if (length >= 4 && reply[8]) check_result(rc, reply[8], id);
+        rc = COMM_RX_CORRUPT;
+        break;
+      }
+      const size_t index = id - 1;
+      seen[index] = true;
+      errors[index] = reply[8];
+      std::copy_n(reply.data() + 9, width, axes[index].data);
+      ticks[index] = static_cast<int32_t>(axes[index].dword(kPresentPosition));
+    }
+
     elesim_arm::CurrentReading reading;
-    reading.roll_tick = ticks[1];
+    if (seen[1]) reading.roll_tick = ticks[1];
     reading.torque_enabled = torque_enabled_;
     int32_t claw_load_permille = -1;
-    // Replace one effort read per cycle with a full diagnostic read.
-    const auto probe = diagnostic_index_;
-    diagnostic_index_ = (probe + 1) % ids_.size();
+    uint8_t missing = 0;
     for (size_t index = 0; index < ids_.size(); ++index) {
       const auto id = ids_[index];
-      uint16_t raw = 0;
-      if (index == probe) {
-        raw = read_axis(index).word(kPresentCurrent);
-      } else {
-        uint8_t error = 0;
-        const int rc = packet_->read2ByteTxRx(port_.get(), id, kPresentCurrent, &raw, &error);
-        if (rc != COMM_SUCCESS || (error & 0x7f))
-          diagnostics_.record(monotonic_seconds(), id, rc, error, {});
-        check_feedback(rc, error, id);
+      if (!seen[index]) {
+        observed_[index] = -1;
+        diagnostics_.record(monotonic_seconds(), id, rc, 0, {});
+        if (!missing) missing = id;
+        continue;
       }
-      const auto effort = static_cast<int16_t>(raw);
+      accept_axis(index, axes[index], COMM_SUCCESS, errors[index]);
+      const auto effort = static_cast<int16_t>(axes[index].word(kPresentCurrent));
       if (id == 5) {
         claw_load_permille = std::min(1000, std::abs(effort));
       } else {
@@ -1160,11 +1364,14 @@ class ArmController {
         if (over_limit(id, reading)) return;
       }
     }
-    if (observed_[probe] != int(torque_enabled_)) {
+    if (missing) check_feedback(rc, 0, missing);
+    for (auto id : ids_) {
+      if (observed_[id-1] == int(torque_enabled_)) continue;
       if (!torque_enabled_) throw std::runtime_error("unexpected torque ON ID " +
-                                                    std::to_string(ids_[probe]));
-      throw MissingFeedback("unexpected torque OFF ID " + std::to_string(ids_[probe]));
+                                                    std::to_string(id));
+      throw MissingFeedback("unexpected torque OFF ID " + std::to_string(id));
     }
+    confirm_positions(ticks);
     snapshot_.sampled_monotonic_s = monotonic_seconds();
     std::copy(ticks.begin(), ticks.end(), snapshot_.ticks);
     for (size_t index = 0; index < reading.ma.size(); ++index)
@@ -1203,6 +1410,7 @@ class ArmController {
 
   void begin_hold(const MissingFeedback& error) {
     if (communication_hold_) return;
+    stream_ = {};
     theoretical_q_.reset();
     commanded_degrees_.reset();
     last_corrected_q_.reset();
@@ -1315,14 +1523,90 @@ class ArmController {
     }
   }
 
+  bool path_tracking_ready(ArmStream::Clock::time_point now) {
+    // Mirror Pilot's measured following guard at the servo, independent of
+    // network latency. Compare in q units against the last consumed sample.
+    constexpr double limits[] = {0.008, 0.12, 0.12, 0.12};
+    bool wait = false;
+    for (size_t i = 0; i < 4; ++i) {
+      const int raw = snapshot_.ticks[i];
+      const int oriented = config_.motor_direction[i] < 0 ? kTickMax - raw : raw;
+      const double low = config_.motor_min_deg[i], high = config_.motor_max_deg[i];
+      const double ratio = std::clamp((oriented * 360. / kTickMax - low) / (high - low), 0., 1.);
+      const double span = config_.q_max[i] - config_.q_min[i];
+      const double q = i == 0 ? config_.q_max[i] - ratio * span : config_.q_min[i] + ratio * span;
+      if (stream_.consumed &&
+          std::abs(q - stream_.path[stream_.consumed - 1][i]) > limits[i]) {
+        std::cerr << "[robot-arm] tracking limit ID " << int(kIds[i])
+                  << " after " << stream_.consumed << " samples\n";
+        hold_locked();
+        return false;
+      }
+      wait |= std::abs(q - stream_.path[stream_.consumed][i]) > .90 * limits[i];
+    }
+    if (now < stream_.due) return false;
+    if (!wait) {
+      stream_.wait_since = {};
+      return true;
+    }
+    if (stream_.wait_since == ArmStream::Clock::time_point{}) stream_.wait_since = now;
+    if (now - stream_.wait_since > std::chrono::seconds(3)) {
+      std::cerr << "[robot-arm] tracking timeout after " << stream_.consumed << " samples\n";
+      hold_locked();
+    }
+    return false;
+  }
+
+  void stream_step() {
+    const auto now = ArmStream::Clock::now();
+    if (now >= stream_.expires) {
+      hold_locked();
+      return;
+    }
+    if (!stream_.path.empty() && !path_tracking_ready(now)) return;
+    if (now < stream_.due || stream_.consumed == stream_.received) return;
+    const auto& q = stream_.path.empty()
+                        ? stream_.points[stream_.consumed % stream_.points.size()]
+                        : stream_.path[stream_.consumed];
+    const auto goal = map_q(config_, elesim_arm::correct_q(q, current_imu_locked(), model_));
+    const auto next = elesim_arm::limit_motor_step(
+        *commanded_degrees_, goal, config_.max_motor_velocity_deg_s,
+        std::chrono::duration<double>(kControlPeriod).count());
+    bool changed = false;
+    for (size_t i = 0; i < 4; ++i)
+      changed |= checked_tick(i, next[i]) != checked_tick(i, (*commanded_degrees_)[i]);
+    if (changed) write_arm_degrees(next);
+    commanded_degrees_ = next;
+    if (next != goal) return;  // Keep the same target until the slew limit permits it.
+    ++stream_.consumed;
+    if (!stream_.active()) select_motion_profile(false);
+    // At most one waypoint per control slot. Discard accumulated time debt.
+    stream_.due = std::max(stream_.due, now - kControlPeriod) +
+                  std::chrono::microseconds(stream_.period_us);
+  }
+
   void monitor_loop() {
     const auto telemetry_period = std::chrono::duration<double>(config_.monitor_period_s);
     auto next_telemetry = std::chrono::steady_clock::now();
+    auto deadline = next_telemetry;
     while (!stop_monitor_) {
-      std::this_thread::sleep_for(kControlPeriod);
+      // Advance on the original grid, skipping slots consumed by serial
+      // timeouts or synchronous torque/profile transactions.
+      deadline += kControlPeriod;
+      const auto before_sleep = std::chrono::steady_clock::now();
+      if (before_sleep >= deadline) {
+        const auto missed = (before_sleep - deadline) / kControlPeriod + 1;
+        skipped_slots_ += missed;
+        deadline += missed * kControlPeriod;
+      }
+      std::this_thread::sleep_until(deadline);
       if (stop_monitor_) break;
       std::lock_guard<std::mutex> guard(mutex_);
       if (!opened_) continue;
+      if (std::chrono::steady_clock::now() >= deadline + kControlPeriod) {
+        ++skipped_slots_;
+        continue;
+      }
       if (communication_hold_) {
         try {
           probe_hold_axis();
@@ -1335,7 +1619,7 @@ class ArmController {
       const auto now = std::chrono::steady_clock::now();
       const double elapsed_s = std::chrono::duration<double>(now - last_control_at_).count();
       last_control_at_ = now;
-      if (now >= next_telemetry) {
+      if (torque_enabled_ || now >= next_telemetry) {
         next_telemetry = now +
             std::chrono::duration_cast<std::chrono::steady_clock::duration>(
                 telemetry_period);
@@ -1354,13 +1638,19 @@ class ArmController {
           continue;
         }
       }
-      if (!fault_.empty() || !torque_enabled_ || !theoretical_q_ || !commanded_degrees_) continue;
+      if (!fault_.empty() || !torque_enabled_ || !commanded_degrees_) continue;
       try {
+        if (stream_.active()) {
+          stream_step();
+          continue;
+        }
+        if (!theoretical_q_) continue;
         const auto corrected = elesim_arm::correct_q(
             *theoretical_q_, current_imu_locked(), model_);
         const auto next = elesim_arm::limit_motor_step(
             *commanded_degrees_, map_q(config_, corrected),
-            config_.max_motor_velocity_deg_s, elapsed_s);
+            config_.max_motor_velocity_deg_s,
+            std::min(elapsed_s, std::chrono::duration<double>(kControlPeriod).count()));
         if (*commanded_degrees_ != next) {
           write_arm_degrees(next);
           commanded_degrees_ = next;
@@ -1380,6 +1670,8 @@ class ArmController {
   std::array<std::optional<GainBlock>, 4> motor_gains_{};
   std::array<std::optional<int32_t>, 4> startup_current_ma_{};
   std::array<AxisLimits, 5> limits_{};
+  bool normal_tuning_ = false;
+  bool step_profile_ = false;
   bool manual_profile_verified_ = false;
   int32_t roll_current_limit_ma_ = 0;
   elesim_arm::CurrentTrace<32> current_trace_;
@@ -1392,12 +1684,12 @@ class ArmController {
   std::vector<uint8_t> ids_ = std::vector<uint8_t>(kIds.begin(), kIds.end());
   std::mutex mutex_;
   std::thread monitor_;
+  std::atomic<uint64_t> skipped_slots_{0};
   std::atomic<bool> stop_monitor_{false};
   bool opened_ = false;
   bool torque_enabled_ = false;  // command authorization, never a measurement
   std::array<int32_t, 5> observed_{-1,-1,-1,-1,-1};
   std::array<double, 5> next_log_{};
-  size_t diagnostic_index_ = 0;
   bool communication_hold_ = false;
   size_t probe_index_ = 0;
   std::array<bool, 5> held_{};
@@ -1410,6 +1702,7 @@ class ArmController {
   int32_t claw_contact_hold_tick_ = 0;
   bool claw_closing_ = false;
   bool claw_contact_hold_ = false;
+  ArmStream stream_;
   std::optional<std::array<double, 4>> theoretical_q_;
   std::optional<std::array<double, 4>> last_corrected_q_;
   std::optional<std::array<double, 4>> commanded_degrees_;
@@ -1506,6 +1799,30 @@ int elesim_arm_open(void* handle, char* error, size_t size) {
 }
 int elesim_arm_manual_q(void* handle, const double* q, char* error, size_t size) {
   return guarded([&] { arm(handle).command_q(q, true); }, error, size);
+}
+
+int elesim_arm_enqueue(void* handle, const double* q, int32_t index, int32_t count,
+                       int32_t period_us, char* error, size_t size) {
+  return guarded([&] {
+    if (index < 0) throw std::invalid_argument("negative arm stream index");
+    arm(handle).command_q(q, false, index, count, period_us);
+  }, error, size);
+}
+int elesim_arm_load_path(void* handle, const double* points, int32_t rows, int32_t offset,
+                         int32_t count, int32_t period_us, char* error, size_t size) {
+  return guarded([&] { arm(handle).load_path(points, rows, offset, count, period_us); }, error, size);
+}
+int elesim_arm_start_path(void* handle, char* error, size_t size) {
+  return guarded([&] { arm(handle).start_path(); }, error, size);
+}
+int elesim_arm_keepalive_path(void* handle, char* error, size_t size) {
+  return guarded([&] { arm(handle).keepalive_path(); }, error, size);
+}
+int elesim_arm_discard_path(void* handle, char* error, size_t size) {
+  return guarded([&] { arm(handle).discard_path(); }, error, size);
+}
+int elesim_arm_consumed(void* handle) {
+  return handle ? arm(handle).consumed() : -1;
 }
 
 int elesim_arm_command_q(void* handle, const double* q, char* error, size_t size) {

@@ -16,6 +16,7 @@ from elesim_pilot.operator import OperatorDispatcher
 from elesim_pilot.pick import ControlClient
 from elesim_pilot.robot.arm.manual_collision import ManualArmCollision
 from elesim_pilot.runtime import build_control_runtime
+from elesim_sim.robot.arm.gear_chain import GearedModel, bind_gears
 from elesim_sim.runtime import JointLimit, SimMover, SimParam
 
 
@@ -24,14 +25,28 @@ def main():
     config = str(root / 'payload/config/pilot/config.yaml')
     models = root / 'payload/data/models'
     gs.init(backend=gs.cpu, logging_level='warning')
-    scene = gs.Scene(show_viewer=False, sim_options=gs.options.SimOptions(dt=.01, gravity=(0, 0, 0)))
+    scene = gs.Scene(show_viewer=False, sim_options=gs.options.SimOptions(dt=.01, substeps=4, gravity=(0, 0, 0)))
     scene.add_entity(gs.morphs.Plane())
-    robot = scene.add_entity(gs.morphs.URDF(file=str(models/'assemblies/zed-mini/robot.physics.urdf'),
+    model = models/'assemblies/zed-mini/robot.physics.urdf'
+    names = ['j_wedge_node0']+[f'j_node{i}_node{i+1}' for i in range(9)]
+    geared = GearedModel(model,names)
+    robot = scene.add_entity(gs.morphs.URDF(file=str(geared.path),
                                             pos=(0, 0, .30), fixed=True, merge_fixed_links=False))
+    bind_gears(robot,names,SimParam(dt=.01,substeps=4))
     scene.build()
-    mover = SimMover(robot, SimParam(dt=.01, bend_rate=1., roll_rate=2.), JointLimit(-90, 90, 36), 10,
+    mover = SimMover(robot, SimParam(dt=.01, substeps=4, bend_rate=1., roll_rate=2.), JointLimit(-90, 90, 36), 10,
                      linear_joint_name='j_plate_housing', roll_joint_name='j_housing_wedge',
                      bend_joint_names=['j_wedge_node0']+[f'j_node{i}_node{i+1}' for i in range(9)])
+    # Keep exact reference checks. For measured position in this zero-gravity
+    # fixture the URDF static friction can balance a residual Kp * error.
+    tolerance = 1e-5 + np.array([1., .06, .30, .30])/mover.motors.kp
+    half_tick = .5/np.abs(mover.motors.scale)
+
+    def settled(now, target):
+        ref = q_values(mover.current_4dof_q())
+        return (np.all(np.abs(ref-target) <= half_tick+1e-5)
+                and np.all(np.abs(now-target) <= tolerance+half_tick))
+
     client = ControlClient(cfg=load_app_config(config).mapping_config)
     service = build_control_runtime(config, client).service
     client.target_changed('sim')
@@ -99,14 +114,13 @@ def main():
                 if sent:
                     mover.control_4dof(*sent[-1]['q'])
                 scene.step()
-                mover.reapply_last_kinematic_pose()
                 now = q_values(mover.measured_4dof_q())
-                if facade._home_return is None and (not sent or np.allclose(now, home, atol=1e-5)):
+                if facade._home_return is None and (not sent or settled(now, home)):
                     break
             assert facade._home_return is None
             if label == 'saved_detour':
                 assert len(sent) >= 2 and len(transitions) == len(sent)
-                np.testing.assert_allclose(now, home, atol=1e-5)
+                assert settled(now, home), (now, home)
             else:
                 assert not sent
                 np.testing.assert_allclose(now, start, atol=1e-5)
@@ -118,21 +132,29 @@ def main():
             assert len(sent) == 1 and reply['ok'], reply
             np.testing.assert_allclose(sent[0]['q'], goal, atol=1e-6)
         target = sent[0]['q'] if sent else start
-        for step in range(200):
+        # Verify the reference starts immediately. Under a finite acceleration
+        # the first tick may still be inside static friction.
+        motion_tick = None
+        # Rest-to-rest triangular/trapezoidal travel plus 0.5 s settling.
+        distance = np.abs(target-start)
+        accel, speed = mover.motors.accel, mover.motors.speed
+        peak = np.minimum(speed, np.sqrt(distance*accel))
+        duration = 2*peak/accel + np.maximum(0., distance-peak**2/accel)/speed
+        for step in range(int(np.ceil((max(duration)+.5)/mover.motors.dt))):
             if sent:
                 mover.control_4dof(*target)
             scene.step()
-            # Match the Sim runtime's post-physics restore for a kinematic arm.
-            mover.reapply_last_kinematic_pose()
             now = q_values(mover.measured_4dof_q())
             if step == 0:
                 first = now-start
-                assert (np.max(abs(first)) > 1e-5) == (obstacle is None)
-            # Genesis joint readback after a physics step has micrometre-scale
-            # residuals. Use the same absolute tolerance for arrival and assertion.
-            if np.allclose(now, target, rtol=0, atol=1e-5):
+                assert bool(np.max(abs(q_values(mover.current_4dof_q())-start))>1e-5)==(obstacle is None)
+            if motion_tick is None and np.max(abs(now-start))>1e-5:
+                motion_tick=step+1
+            if settled(now, target):
                 break
-        np.testing.assert_allclose(now, target, rtol=0, atol=1e-5)
+        print(label,"first measured motion",motion_tick,"residual",now-target)
+        assert (motion_tick is not None) == (obstacle is None)
+        assert settled(now, target), (now, target)
         print(json.dumps(dict(case=label, published=len(sent), decision_ms=decision_ms,
                               first_tick_dq=first.tolist(), final_q=now.tolist(), ticks=step+1)), flush=True)
 

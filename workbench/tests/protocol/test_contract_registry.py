@@ -13,6 +13,16 @@ def test_every_declared_peer_message_has_one_contract() -> None:
         assert contract.message_type == name
 
 
+def test_planned_robot_path_is_a_capability_gated_motion_command():
+    from elesim_protocol.payloads import ARM_PATH_CAPABILITY
+
+    contract = DDS_CONTRACTS["motion_command"]
+    assert ARM_PATH_CAPABILITY == "robot.arm_path.v1"
+    assert ARM_PATH_CAPABILITY in contract.notes
+    assert "reliable-control" in contract.qos
+    assert "arm_path" in DDS_CONTRACTS["telemetry"].notes
+
+
 def test_robot_presentation_extends_telemetry_without_a_new_wire_shape() -> None:
     contract = DDS_CONTRACTS["telemetry"]
     assert "sim" in contract.receiver_roles

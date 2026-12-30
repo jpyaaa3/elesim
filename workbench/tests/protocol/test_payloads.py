@@ -581,3 +581,69 @@ def test_robot_arm_profile_telemetry():
         validate_routed_payload("telemetry", {"arm_profile": profile})
     with pytest.raises(ProtocolError):
         validate_routed_payload("telemetry", {"arm_profile": True})
+
+
+def test_robot_arm_stream_schema():
+    meta = dict(id="run", index=1, count=2, period_us=10000)
+    raw = dict(command="target", source="curobo", q=[-.12, 0, 0, 0], arm_stream=meta)
+    assert MotionCommandRequest.from_payload(raw).raw == raw
+    for fields in (dict(source="manual_arm"), dict(go2_vel=[0, 0, 0]), dict(command="torque_on")):
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**raw, **fields})
+    for bad in (dict(index=True), dict(count=1), dict(period_us=9999), dict(id=1), dict(extra=0)):
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**raw, "arm_stream": {**meta, **bad}})
+
+
+def test_robot_path_chunks_are_bounded_and_exclusive():
+    from elesim_protocol.payloads import ARM_PATH_CHUNK_SIZE, validate_arm_path
+
+    point = [-.1, 0., .1, -.1]
+    assert ARM_PATH_CHUNK_SIZE == 128
+    chunk = dict(id="run", op="chunk", offset=99872, count=100000, period_us=100000,
+                 points=[point] * 128)
+    raw = dict(command="target", source="curobo", arm_path=chunk)
+    assert validate_arm_path(raw) == chunk
+    parsed = validate_routed_payload("motion_command", raw)
+    assert parsed.q is None and parsed.raw == raw
+    for extra in (dict(command="torque_on"), dict(source="manual_arm"), dict(q=point),
+                  dict(arm_stream={}), dict(timed_arm={}), dict(go2_vel=[0.]*3), dict(claw_closed=True)):
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**raw, **extra})
+    for invalid in (dict(count=100001), dict(count=0), dict(offset=-1), dict(offset=99873),
+                    dict(offset=True), dict(count=1.0), dict(period_us=9999), dict(period_us=100001),
+                    dict(id=1), dict(id="x y"), dict(id=" x"), dict(id="x"*129), dict(extra=0),
+                    dict(points=[]), dict(points=[point]*129, offset=0), dict(points=[point, point[:-1]]),
+                    dict(points=[point, [True]*4]), dict(points=[[math.nan]*4]),
+                    dict(points=[[10**400]*4]), dict(points=None)):
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**raw, "arm_path": {**chunk, **invalid}})
+    for key in chunk:
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**raw, "arm_path": {k: v for k, v in chunk.items() if k != key}})
+
+
+def test_robot_path_start_and_keepalive_cannot_supply_waypoints():
+    point = [-.1, 0., .1, -.1]
+    raw = dict(command="target", source="curobo")
+    start = dict(id="run", op="start", start_q=point)
+    keepalive = dict(id="run", op="keepalive")
+    for op in (start, keepalive):
+        assert MotionCommandRequest.from_payload({**raw, "arm_path": op}).raw["arm_path"] == op
+    for bad in ({**start, "points": [point]}, {**start, "start_q": [math.inf]*4},
+                dict(id="run", op="start"), dict(op="keepalive"), dict(id="run", op="resume"),
+                {**keepalive, "start_q": point}, {**keepalive, "offset": 0}):
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**raw, "arm_path": bad})
+
+
+def test_robot_path_progress_is_bounded_by_received_count():
+    for state, consumed in (("loading", 0), ("ready", 0), ("running", 1), ("completed", 2), ("aborted", 1)):
+        report = dict(id="run", state=state, received=2, consumed=consumed)
+        assert validate_routed_payload("telemetry", {"arm_path": report}).raw["arm_path"] == report
+    running = dict(id="run", state="running", received=2, consumed=1)
+    for bad in (dict(received=0), dict(received=100001), dict(consumed=3), dict(consumed=False),
+                dict(consumed=-1), dict(id=""), dict(id=123), dict(state="ready"), dict(state="loading"),
+                dict(state="completed"), dict(state="unknown"), dict(extra=42)):
+        with pytest.raises(ProtocolError):
+            TelemetryPayload.from_payload({"arm_path": {**running, **bad}})

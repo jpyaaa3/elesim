@@ -187,6 +187,9 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
     abi.restype = ctypes.c_int
     if abi() != 6 or not all(hasattr(library, name) for name in (
         "elesim_arm_set_startup_current", "elesim_arm_set_motor_tuning", "elesim_arm_set_profile",
+        "elesim_arm_enqueue", "elesim_arm_consumed",
+        "elesim_arm_load_path", "elesim_arm_start_path", "elesim_arm_keepalive_path",
+        "elesim_arm_discard_path",
     )):
         raise RuntimeError("Robot C++ arm ABI mismatch; rebuild the native controller")
     pointer = ctypes.c_void_p
@@ -201,6 +204,9 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         "elesim_arm_safe_hold",
         "elesim_arm_clear_fault",
         "elesim_arm_close",
+        "elesim_arm_start_path",
+        "elesim_arm_keepalive_path",
+        "elesim_arm_discard_path",
     ):
         function = getattr(library, name)
         function.argtypes = [pointer, error, size]
@@ -208,6 +214,18 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
     for function in (library.elesim_arm_command_q, library.elesim_arm_manual_q):
         function.argtypes = [pointer, ctypes.POINTER(ctypes.c_double), error, size]
         function.restype = ctypes.c_int
+    library.elesim_arm_enqueue.argtypes = [
+        pointer, ctypes.POINTER(ctypes.c_double), ctypes.c_int32, ctypes.c_int32,
+        ctypes.c_int32, error, size,
+    ]
+    library.elesim_arm_enqueue.restype = ctypes.c_int
+    library.elesim_arm_load_path.argtypes = [
+        pointer, ctypes.POINTER(ctypes.c_double), ctypes.c_int32, ctypes.c_int32,
+        ctypes.c_int32, ctypes.c_int32, error, size,
+    ]
+    library.elesim_arm_load_path.restype = ctypes.c_int
+    library.elesim_arm_consumed.argtypes = [pointer]
+    library.elesim_arm_consumed.restype = ctypes.c_int
     library.elesim_arm_select_model.argtypes = [
         pointer, ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(_ArmProgram), error, size,
     ]
@@ -352,7 +370,8 @@ class NativeArm:
     def _log_currents(self) -> None:
         output = ctypes.create_string_buffer(32 * 1024)
         while True:
-            self._log_stop.wait(1.0)
+            # Five replies per 10 ms scan. Drain before the 256-entry ring wraps.
+            self._log_stop.wait(0.4)
             with self._log_lock:
                 if not self._handle:
                     return
@@ -389,6 +408,30 @@ class NativeArm:
     def command_q(self, q: tuple[float, float, float, float]) -> None:
         values = (ctypes.c_double * 4)(*q)
         self._call("elesim_arm_command_q", values)
+
+    def enqueue_q(self, q, *, index: int, count: int, period_us: int) -> None:
+        self._call("elesim_arm_enqueue", (ctypes.c_double * 4)(*q), index, count, period_us)
+
+    def load_path(self, points, *, offset: int, count: int, period_us: int) -> None:
+        if (not all(type(i) is int for i in (offset, count, period_us))
+                or not 1 <= len(points) <= 128 or not 1 <= count <= 100000
+                or not 0 <= offset <= count-len(points) or not 10000 <= period_us <= 100000
+                or any(len(row) != 4 for row in points)):
+            raise ValueError("invalid arm path chunk")
+        values = (ctypes.c_double * (4 * len(points)))(*(v for row in points for v in row))
+        self._call("elesim_arm_load_path", values, len(points), offset, count, period_us)
+
+    def start_path(self) -> None:
+        self._call("elesim_arm_start_path")
+
+    def keepalive_path(self) -> None:
+        self._call("elesim_arm_keepalive_path")
+
+    def discard_path(self) -> None:
+        self._call("elesim_arm_discard_path")
+
+    def stream_consumed(self) -> int:
+        return self._library.elesim_arm_consumed(self._handle)
 
     def manual_q(self, q: tuple[float, float, float, float]) -> None:
         values = (ctypes.c_double * 4)(*q)

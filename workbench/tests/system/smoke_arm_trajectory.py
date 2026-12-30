@@ -39,7 +39,8 @@ def context():
 
 
 class FixturePlanner:
-    def __init__(self, model_dir, *, world):
+    def __init__(self, model_dir, *, world, body_from_plate=None):
+        assert body_from_plate is None, "this fixture uses a standalone arm"
         from elesim_pilot.robot.arm.iklib.kinematics import _ReachModel
         c = context()
         self.model = _ReachModel(context=c, limit=c["limit"])

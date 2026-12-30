@@ -335,7 +335,8 @@ int Protocol2PacketHandler::rxPacket(PortHandler *port, uint8_t *rxpacket, bool 
       {
         if (rxpacket[PKT_RESERVED] != 0x00 ||
 //           rxpacket[PKT_ID] > 0xFC || // FAST protocol responds with a broadcast ID
-           DXL_MAKEWORD(rxpacket[PKT_LENGTH_L], rxpacket[PKT_LENGTH_H]) > RXPACKET_MAX_LEN ||
+           DXL_MAKEWORD(rxpacket[PKT_LENGTH_L], rxpacket[PKT_LENGTH_H]) < 4 ||
+           DXL_MAKEWORD(rxpacket[PKT_LENGTH_L], rxpacket[PKT_LENGTH_H]) > RXPACKET_MAX_LEN - 7 ||
            rxpacket[PKT_INSTRUCTION] != 0x55)
         {
           // remove the first byte in the packet
@@ -462,15 +463,25 @@ int Protocol2PacketHandler::txRxPacket(PortHandler *port, uint8_t *txpacket, uin
     // HEADER0 HEADER1 HEADER2 RESERVED ID LENGTH_L LENGTH_H INST ERROR CRC16_L CRC16_H
   }
 
-  // rx packet
+  // EleSim: a delayed Sync Read status may precede a short write ACK.
+  // Receive into full storage before matching the response to this request.
+  uint8_t status[RXPACKET_MAX_LEN];
   do {
-    result = rxPacket(port, rxpacket);
-  } while (result == COMM_SUCCESS && txpacket[PKT_ID] != rxpacket[PKT_ID]);
+    result = rxPacket(port, status);
+  } while (result == COMM_SUCCESS && txpacket[PKT_ID] != status[PKT_ID]);
 
-  if (result == COMM_SUCCESS && txpacket[PKT_ID] == rxpacket[PKT_ID])
+  if (result == COMM_SUCCESS)
   {
+    const uint16_t expected = txpacket[PKT_INSTRUCTION] == INST_READ
+        ? DXL_MAKEWORD(txpacket[PKT_PARAMETER0+2], txpacket[PKT_PARAMETER0+3])
+        : (txpacket[PKT_INSTRUCTION] == INST_PING ? 3 : 0);
+    const uint16_t length = DXL_MAKEWORD(status[PKT_LENGTH_L], status[PKT_LENGTH_H]);
+    if (length != expected + 4)
+      return COMM_RX_CORRUPT;
+    for (uint16_t i = 0; i < length + 7; ++i)
+      rxpacket[i] = status[i];
     if (error != 0)
-      *error = (uint8_t)rxpacket[PKT_ERROR];
+      *error = status[PKT_ERROR];
   }
 
   return result;
@@ -723,6 +734,10 @@ int Protocol2PacketHandler::readRx(PortHandler *port, uint8_t id, uint16_t lengt
   do {
     result = rxPacket(port, rxpacket);
   } while (result == COMM_SUCCESS && rxpacket[PKT_ID] != id);
+
+  if (result == COMM_SUCCESS &&
+      DXL_MAKEWORD(rxpacket[PKT_LENGTH_L], rxpacket[PKT_LENGTH_H]) != length + 4)
+    result = COMM_RX_CORRUPT;
 
   if (result == COMM_SUCCESS && rxpacket[PKT_ID] == id)
   {

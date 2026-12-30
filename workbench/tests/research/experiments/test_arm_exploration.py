@@ -126,3 +126,40 @@ def test_virtual_xm540_registers_and_release():
       assert(pd.settleMs!==null && pd.settleMs<250);
     }
     """)
+
+
+def test_gravity_current_and_compliance_caps():
+    rows = json.loads(subprocess.check_output(["node", "gravity_study.js"], cwd=LAB, timeout=60))
+    upright, side = rows[0], rows[-1]
+    assert upright["straight"][2] < 0 and upright["straight"][3] > 0
+    assert side["straight"][2:] == [0, 0]
+    assert side["curved"][1] > 0
+    for row in rows:
+        for load in ([1] * 4, rows[0]["trials"][10]["loadFactor"]):
+            tests = [x for x in row["trials"] if x["loadFactor"] == load
+                     and x["tipN"] == 0 and x["scale"] == 1]
+            caps = {x["limit"]: x for x in tests if x["ff"] == 0}
+            assert all(not any(v["clipped"]) for v in caps.values())
+            assert len({v["end"] for v in caps.values()}) == 1
+            ideal = next(x for x in tests if x["ff"] == 1)
+            assert ideal["end"] <= caps[4]["end"]
+
+
+def test_mode5_goal_offset_preserves_external_compliance():
+    rows = json.loads(node('require("./offset_study")'))
+    for load in ("nominal", "heavy"):
+        for roll in (0, 45, 90):
+            for force in (-5, 5):
+                modes = {r["mode"]: r for r in rows if r["roll"] == roll and r["load"] == load
+                         and r["force"] == force and r["scale"] == r["estimate"] == 1}
+                fixed = modes["fixed"]
+                assert abs(fixed["base"]) < 6
+                assert fixed["deflection"] * force > 0
+                assert abs(fixed["deflection"]) > 3 * abs(modes["normal"]["deflection"])
+                assert fixed["t90ms"] and fixed["t90ms"] <= 2000
+                assert fixed["clipped"] == 0
+                if roll == 90:
+                    assert fixed["offset"] == [0, 0]
+                else:
+                    assert abs(modes["off"]["base"]) > abs(fixed["base"])
+    assert next(r for r in rows if r["estimate"] == "urdf")["base"] > 100

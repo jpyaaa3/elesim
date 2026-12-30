@@ -90,7 +90,7 @@ class HardwareConfig(PhysicalArmProfile):
     u_offset_roll: float = 0.0
     u_offset_s1: float = 0.0
     u_offset_s2: float = 0.0
-    baudrate: int = 57600
+    baudrate: int = 1_000_000
     linear_u_max_deg: float = proto.LINEAR_U_MAX_DEG
     linear_u_limit_deg: float = proto.LINEAR_U_MAX_DEG
     current_yellow_ma: int = 0  # Accepted for existing installations only.

@@ -1184,14 +1184,48 @@ def test_d100_profiles_bound_to_the_replayed_commands(rig):
     bind_robot_d100(model)
     assert len(model.capture.rows) == 68
     for row in model.capture.rows:
+        reference = robot_d100_commands(model, row, apply_closure=False)
+        assert (reference[:, 2] + .5*reference[:, 3]).min() >= -.56000001
+        assert hashlib.sha256(reference.astype("<f4").tobytes()).hexdigest() == row["servo_sha256"]
         q = robot_d100_commands(model, row)
+        if row["point"] != 179:
+            np.testing.assert_array_equal(q, reference)
         assert np.all(np.asarray(row["radii_mm"]) <= old[row["point"]]["radii_mm"])
         assert np.all(abs(np.diff(q,axis=0)) <= np.array(model.meta["max_step"])+1e-7)
         np.testing.assert_allclose(q[:, :2], model.commands(row)[:, :2], atol=1e-7)
-        assert (q[:, 2] + .5*q[:, 3]).min() >= -.56000001
     with pytest.raises(ValueError, match="targets differ"):
         robot_d100_commands(model, dict(row, servo_sha256="wrong"))
     assert len(HugModel(policy).capture.rows) == len(old)
+
+
+def test_d100_179_preload_matches_replayed_bend2_stroke(rig, monkeypatch):
+    from elesim_pilot import robot_hug
+
+    policy, _ = _robot_hug_fixture(rig)
+    model = robot_hug.HugModel(policy)
+    unbound = next(row for row in model.capture.rows if row["point"] == 179)
+    original = model.commands(unbound)
+    robot_hug.bind_robot_d100(model)
+    row = next(row for row in model.capture.rows if row["point"] == 179)
+    reference = robot_hug.robot_d100_commands(model, row, apply_closure=False)
+    path = robot_hug.robot_d100_commands(model, row)
+    np.testing.assert_array_equal(model.commands(row), original)
+    np.testing.assert_array_equal(robot_hug.robot_d100_commands(model, unbound), reference)
+    np.testing.assert_array_equal(robot_hug.robot_d100_commands(model, row), path)
+    np.testing.assert_array_equal(path[:, :3], reference[:, :3])
+    np.testing.assert_array_equal(path[:1125], reference[:1125])
+    np.testing.assert_array_equal(path[1460:], reference[1460:])
+    # Each of five coupled hinges carries a fifth of the shaft angle.
+    ticks = (reference[:, 3] - path[:, 3]) * (5 * 4095 / (2 * np.pi))
+    np.testing.assert_allclose(ticks[[1124, 1158, 1426, 1460]], [0, 20, 20, 0])
+    np.testing.assert_allclose(ticks[1192:1393], 40.)
+    assert (np.diff(ticks[1124:1193]) > 0).all()
+    assert (np.diff(ticks[1392:1461]) < 0).all()
+    with pytest.raises(ValueError, match="tested Robot profile"):
+        robot_hug.robot_d100_commands(model, dict(row, servo_sha256="wrong"))
+    monkeypatch.setattr(robot_hug, "ROBOT_D100_179_CLOSURE_SHA256", "wrong")
+    with pytest.raises(ValueError, match="tested closure profile"):
+        robot_hug.robot_d100_commands(model, row)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
@@ -1211,6 +1245,10 @@ def test_d100_servo_path_requires_separate_execute(rig, monkeypatch):
     assert r._phase == "ready" and not rig.sent, r._reason
     np.testing.assert_array_equal(rig.entry[0], measured)
     assert len(rig.entry) > 1
+    assert r._robot_hug.point == 179
+    # The path certified before execution must be the corrected Genesis trial.
+    assert hashlib.sha256(rig.validated.astype("<f8").tobytes()).hexdigest() == (
+        "099369def7a13032a3fdad66863df4e9efc80f7ccd0f02f9edab593a7913f480")
     np.testing.assert_array_equal(rig.validated, r._plan[0])
     assert r._robot_hug.guard is None
     assert "D100 servo" in r._stage
@@ -1687,3 +1725,193 @@ def test_worker_never_caches_changed_world_under_previous_digest(rig, monkeypatc
     assert 'world changed' in results[0]['error']
     assert [item['type'] for item in results[1:]] == ['home', 'home']
     assert worlds == [{'cuboid': {}}, {}]
+
+
+def test_planned_stream_waits_for_native_consumption_and_new_measurements(rig):
+    from elesim_protocol.payloads import ARM_STREAM_CAPABILITY
+
+    r, c = rig.r, rig.c
+    c.endpoints[0]["capabilities"] = [ARM_STREAM_CAPABILITY]
+    c.trajectory_telemetry["arm_profile"] = "normal"
+    c.send_trajectory_q = lambda q, route, stream: rig.sent.append(stream)
+    r.execute_arm_trajectory("plan")
+
+    def advance():
+        rig.time[0] = c.telemetry_received_at = r._next_at
+        r.tick()
+
+    for _ in range(3):
+        advance()
+    stream_id = rig.sent[0]["id"]
+    assert rig.sent == [dict(id=stream_id, count=3, period_us=50000, index=i) for i in range(3)]
+    rig.h.q = SimQ(-.0996, 0., 0., 0.)
+    for stale in (dict(id="old", received=3, consumed=3),
+                  dict(id=stream_id, received=3, consumed=2)):
+        c.trajectory_telemetry["arm_stream"] = stale
+        for _ in range(4):
+            advance()
+        assert r.status()["phase"] == "settling"
+    c.trajectory_telemetry["arm_stream"] = dict(id=stream_id, received=3, consumed=3)
+    for _ in range(3):
+        advance()
+    assert r.status()["phase"] == "completed"
+    assert len(rig.sent) == 3 and not c.arm_stream_active
+
+
+@pytest.fixture
+def prepared_path(rig):
+    from elesim_protocol.payloads import ARM_PATH_CAPABILITY, ARM_STREAM_CAPABILITY
+
+    r, c = rig.r, rig.c
+    c.endpoints[0]["capabilities"] = [ARM_PATH_CAPABILITY, ARM_STREAM_CAPABILITY]
+    c.trajectory_telemetry["arm_profile"] = "normal"
+    rig.commanded = []
+    c.state_sink.remember_trajectory_q = rig.commanded.append
+
+    def record(path, route):
+        assert route == ("robot", "boot", "lease")
+        rig.sent.append(path)
+
+    def report(state, received=3, consumed=0, *, ident=None, elapsed=.025, fresh=True):
+        c.trajectory_telemetry["arm_path"] = dict(
+            state=state, received=received, consumed=consumed, id=ident or rig.sent[0]["id"])
+        rig.time[0] += elapsed
+        if fresh:
+            c.telemetry_received_at = rig.time[0]
+        r.tick()
+
+    c.send_arm_path = record
+    rig.report = report
+    return rig
+
+
+def test_prepared_path_bounded_chunks_and_start_fence(prepared_path):
+    rig = prepared_path
+    r = rig.r
+    positions = np.linspace(r._start, [-.05, 0., 0., 0.], 2001)
+    r._plan = positions, .01
+    r.execute_arm_trajectory("plan")
+    r.tick()
+    rig.report("ready", received=2001, ident="stale")
+    assert len(rig.sent) == 4 and not rig.commanded and not r._index
+    for n in [512, 1024, 1536]:
+        rig.report("loading", received=n)
+        assert r._index == 0 and r.active
+    chunks = rig.sent.copy()
+    assert [x["offset"] for x in chunks] == list(range(0, 2001, 128))
+    assert all(x["op"] == "chunk" and x["count"] == 2001 and x["period_us"] == 10000
+               and x["id"] == chunks[0]["id"] for x in chunks)
+    np.testing.assert_array_equal([q for x in chunks for q in x["points"]], positions)
+    rig.report("loading", received=2001)
+    assert rig.sent == chunks
+    rig.report("ready", received=2001)
+    assert rig.sent[-1] == dict(op="start", id=chunks[0]["id"], start_q=r._start.tolist())
+    assert not rig.commanded and r._index == 0
+    assert r._execution_started_at == rig.time[0]
+    rig.report("ready", received=2001, elapsed=.03)
+    assert rig.sent[-1] == dict(op="keepalive", id=chunks[0]["id"])
+    assert not rig.commanded
+    rig.h.q = SimQ(*positions[1000])
+    rig.report("running", received=2001, consumed=1001)
+    assert r._index == 1001 and rig.commanded == [positions[1000].tolist()]
+    assert r._tracking["error"] == [0.]*4
+    r.cancel_arm_trajectory()
+    assert not rig.c.arm_stream_active and rig.released == [r._route]
+    r.tick()
+    assert len(rig.sent) == 19
+
+
+def test_prepared_path_requires_native_completion_and_fresh_measurements(prepared_path):
+    rig = prepared_path
+    r = rig.r
+    r.execute_arm_trajectory("plan")
+    r.tick()
+    rig.report("ready")
+    rig.report("running", consumed=2)
+    rig.h.q = SimQ(*r._plan[0][-1])
+    for _ in range(3):
+        rig.report("running", consumed=2)
+    assert r._index == 2 and r._phase == "executing"
+    count = len(rig.sent)
+    rig.report("completed", consumed=3)
+    rig.report("completed", consumed=3, elapsed=.06, fresh=False)
+    rig.report("completed", consumed=3, elapsed=.06)
+    assert r._phase == "settling"
+    rig.report("completed", consumed=3, elapsed=.06)
+    assert r._phase == "completed" and len(rig.sent) == count
+    assert not rig.c.arm_stream_active and not rig.released
+    assert rig.commanded[-1] == r._plan[0][-1].tolist()
+
+
+@pytest.mark.parametrize("failure", [
+    "moved", "stale", "profile", "abort", "incomplete", "early", "expired",
+    "tracking", "regression", "lease", "cancel", "timeout", "world",
+])
+def test_prepared_path_fails_closed(prepared_path, failure):
+    rig = prepared_path
+    r, c = rig.r, rig.c
+    r.execute_arm_trajectory("plan")
+    r.tick()
+    if failure == "moved":
+        rig.h.q = SimQ(-.098, 0., 0., 0.)
+    elif failure == "stale":
+        c.telemetry_received_at -= .5
+    elif failure == "profile":
+        c.trajectory_telemetry["arm_profile"] = "compliant"
+    elif failure == "expired":
+        r._prepared_at -= 121.
+    elif failure == "world":
+        r.world_path.write_text("changed")
+    elif failure == "lease":
+        c.lease_id = "another"
+    elif failure == "cancel":
+        r.request_cancel()
+    elif failure in {"regression", "tracking"}:
+        rig.report("ready")
+        rig.report("running", consumed=2)
+    count = len(rig.sent)
+    if failure == "tracking":
+        rig.h.q = SimQ(-.0998, .121, 0., 0.)
+        rig.report("running", consumed=2)
+    elif failure == "regression":
+        rig.report("running", consumed=1)
+    elif failure == "stale":
+        rig.report("ready", fresh=False)
+    elif failure == "abort":
+        rig.report("aborted")
+    elif failure == "incomplete":
+        rig.report("ready", received=2)
+    elif failure == "early":
+        rig.report("running", consumed=1)
+    elif failure == "timeout":
+        for _ in range(32):
+            rig.report("loading", received=1, elapsed=.1)
+    else:
+        rig.report("ready")
+    assert len(rig.sent) == count and not c.arm_stream_active
+    assert rig.released == [r._route]
+    assert r._phase == ("cancelled" if failure == "cancel" else "failed")
+
+
+@pytest.mark.parametrize("profile", ["compliant", "custom", "unknown"])
+def test_prepared_path_preserves_non_normal_execution(prepared_path, profile):
+    rig = prepared_path
+    rig.c.trajectory_telemetry["arm_profile"] = profile
+    rig.r.execute_arm_trajectory("plan")
+    rig.r.tick()
+    assert rig.sent == [(rig.r._plan[0][0].tolist(), rig.r._route)]
+
+
+def test_prepared_path_keepalive_without_fresh_progress_then_revoke(prepared_path):
+    rig = prepared_path
+    r = rig.r
+    r.execute_arm_trajectory("plan")
+    r.tick()
+    rig.report("ready")
+    while rig.time[0] - rig.c.telemetry_received_at < .4 and r.active:
+        rig.time[0] += .025
+        r.tick()
+    assert [m["op"] for m in rig.sent[:2]] == ["chunk", "start"]
+    assert all(m["op"] == "keepalive" for m in rig.sent[2:])
+    assert 12 <= len(rig.sent[2:]) <= 14
+    assert r._phase == "failed" and rig.released == [r._route]

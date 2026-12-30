@@ -7,7 +7,7 @@ import types
 from dataclasses import fields, replace
 from typing import Any, Mapping, Union, get_args, get_origin, get_type_hints
 
-from elesim_protocol.arm_speed import ArmSpeedProfile
+from elesim_protocol.arm_speed import PhysicalArmLimits
 from elesim_sim.robot.arm.rates import command_rates
 from elesim_sim.config.defaults import build_mapping_config, default_app_config_bundle
 from elesim_sim.config.schema import (
@@ -87,9 +87,9 @@ def _register(
 
 
 
-_register("sim_param", "robot.arm.speed", _field_names(ArmSpeedProfile))
-_register("sim_param", "simulation.physics", _field_names(SimParam) - _field_names(ArmSpeedProfile))
-_register('sim_config','simulation.arm',{'arm_control_mode','arm_kp','arm_kv',
+_register("sim_param", "robot.arm.speed", _field_names(PhysicalArmLimits))
+_register("sim_param", "simulation.physics", _field_names(SimParam) - _field_names(PhysicalArmLimits))
+_register('sim_config','simulation.arm',{'arm_motor_profile','arm_position_pid','arm_goal_current_ma','arm_control_mode','arm_kp','arm_kv','arm_ki','arm_linear_ki',
     'arm_linear_kp','arm_linear_kv','arm_force_limit','arm_friction'},strip_prefix='arm_')
 _register('sim_config','simulation.physics',{'floor_friction'})
 _register(
@@ -336,8 +336,10 @@ def build_bundle_from_yaml(data: Mapping[str, Any], *, config_dir: str) -> AppCo
         raise ConfigValidationError('simulation.arm.control_mode must be ideal, position or kinematic')
     from elesim_sim.robot.arm.actuation import PositionGains
     try:
+        from elesim_sim.robot.arm.xm540 import MotorSettings
+        MotorSettings.from_config(sim_config)
         PositionGains(sim_config.arm_kp,sim_config.arm_kv,sim_config.arm_linear_kp,
-            sim_config.arm_linear_kv,sim_config.arm_force_limit)
+            sim_config.arm_linear_kv,sim_config.arm_force_limit,sim_config.arm_ki,sim_config.arm_linear_ki)
         if not all(.01<=x<=5 for x in (sim_config.arm_friction,sim_config.floor_friction)):
             raise ValueError('friction must be in .01..5')
     except ValueError as exc:raise ConfigValidationError(str(exc)) from exc

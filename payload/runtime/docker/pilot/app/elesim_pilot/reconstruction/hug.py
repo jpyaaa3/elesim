@@ -113,7 +113,10 @@ class HugModel:
                 for k,v in wanted.items())
         if profile.get('arm_control_mode') == 'ideal' and self.meta.get('allow_ideal_arm') is True:
             required = dict(required, arm_control_mode='ideal')
-        if not check(required,profile):raise ValueError('Sim physics differ from the hug model contract')
+        mismatches = [key for key, value in required.items() if not check({key: value}, profile)]
+        if mismatches:
+            raise ValueError('Sim physics differ from the hug model contract (' +
+                             ', '.join(mismatches) + ')')
 
     def _kernel(self, payload, body):
         code='const INPUT='+json.dumps(payload)+';\n'+self.kernel+body

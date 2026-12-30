@@ -196,7 +196,10 @@ def _run() -> None:
                 format=config.rgbd.format,
             )
 
+    from elesim_protocol.payloads import ARM_PATH_CAPABILITY, ARM_STREAM_CAPABILITY
     capabilities = [CAPABILITY_MOTION_ARM]
+    if str(args.device).strip() or config.device:
+        capabilities.extend((ARM_STREAM_CAPABILITY, ARM_PATH_CAPABILITY))
     if not config.arm.claw_enabled:
         capabilities.append(CAPABILITY_ARM_WITHOUT_CLAW)
     if camera_enabled:

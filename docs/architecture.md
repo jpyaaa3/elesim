@@ -140,6 +140,14 @@ Genesis 명령은 부하에 따른 추종 오차가 없으면 그리퍼가 하�
 기존 반경 중 작은 것을 사용한다. 다른 지름, Demo Mode, Sim 및 모터 게인은
 이 프로필을 사용하지 않는다.
 
+이 중 Robot D100의 179번은 원래 서보 경로의 지문을 확인한 뒤 Bend2만
+일시적으로 더 조인다. 100 Hz 표본 1124~1192에서 반 코사인으로 0→40틱,
+1192~1392에서 40틱 유지, 1392~1460에서 40→0틱이다. 4095틱이 모터
+한 바퀴이고 마디당 보정은 이 각도의 1/5이다. 위 식은 보정 전 참조에
+적용되며 이 구간에서 최종 목표의 b1 + 0.5 b2는 최저 약 −0.56614 rad다.
+보정 후 목표열의 지문도 확인하며, 이 목표열을 cuRobo 사전 검사와 실행에
+동일하게 사용한다. 원래 캡처 반경이나 파지·추종 판정은 바꾸지 않는다.
+
 고정 Robot Hug는 계획 시점의 실측 시작점과 10 ms 간격의 2,001개 목표를
 상주 CUDA 작업자에게 전달한다. 작업자는 각 축이 서로 다른 시점에 도착할 수
 있도록 시작점부터 첫 목표까지 축별로 정책의 최대 스텝 이하로 나누고, 축별
@@ -156,11 +164,54 @@ DDS 스레드가 확보한 최신 상태다. 새 실측을 기다리거나 추�
 예정 시각에서 250 ms를 초과했거나 종료 요청을 확인하면 해당 목표를 보내지 않고
 기존 경로의 제어권 해제를 요청한다. Robot의 로컬 보호와 정지는 별도로 동작한다.
 
+일반 프로필의 Robot이 `robot.arm_path.v1`을 광고하면 고정 cuRobo 및 일반 Robot
+Hug 계획을 먼저 전부 적재한다. 10~100 ms 간격, 100,000개 이내의 준비된 경로가
+대상이다. Pilot은 reliable-control로 한 번에 최대 128개씩 전송하고, 수신 확인을
+기다리는 표본은 512개로 제한한다. Robot은 제어권과 실행 ID, 순번, 간격, 관절
+범위와 실제 모터 한계를 검사하고 C++ 메모리에 저장한다. 이때 프로파일이나
+Goal Position을 변경하지 않는다. 마지막 수신 후 5초 안에 다음 묶음이나 시작
+명령이 오지 않으면 적재를 폐기한다.
+
+Pilot은 모든 표본과 일치하는 `ready` 응답을 확인하고 시작 조건을 다시 검사한 뒤
+별도의 `start`를 보낸다. Robot도 시작 자세를 다시 확인한다. 그 뒤 Robot의 100 Hz
+제어 루프가 직접 표본을 꺼낸다. Pilot이 보내는 25 ms 주기의 `keepalive`에는
+목표값이 없다. 이 신호가 150 ms 동안 없으면 C++에서 측정 자세를 유지하고 경로를
+폐기한다. 수동 인계, 제어권 회수, 통신 폴트와 토크 차단도 이전 경로를 무효화한다.
+Pilot은 Robot이 실제 처리한 순번으로 진행도와 추종 오차를 계산하고 마지막 표본 처리
+보고와 실측 안정화 조건을 모두 확인한다.
+
+이전 Robot이 `robot.arm_stream.v1`만 지원하는 경우에는 표본마다 실행 ID와 순번,
+총 개수와 간격을 붙여 보낸다. 이 범위 밖의 경로, 실시간 Wrap Demo, 순응 프로필은
+기존 방식을 유지한다. 아래 16칸 버퍼 설명은 `arm_stream`에만 해당한다.
+Pilot은 버퍼 사용 중 DDS 대기 시간을 2 ms로 줄인다. Robot이 보고한 미처리 표본이
+6개를 넘으면 4개 수준까지 줄어들도록 다음 송신을 최대 60 ms 늦춘다.
+
+Native Robot은 실행별 16칸 순환 버퍼에 순서대로 저장한다. 첫 표본 수신 30 ms 뒤부터
+로컬 단조 시계로 한 제어 주기에 최대 한 표본씩 처리한다. 같은 모터 틱은 중복
+송신하지 않는다. 속도 제한으로 목표까지 여러 주기가 필요하면 해당 목표를 유지한다.
+통신 폴트, 토크 OFF, 제어권 해제 및 수동 인계 시 버퍼를 비운다. 진행 중 150 ms 동안
+추가 표본이 없거나 순번 오류 또는 버퍼 초과가 발생하면 실행을 중단하고 실측 자세를
+유지한다. 입력 복구로 이전 경로가 재개되지 않는다. Pilot은 같은 실행 ID의 최종
+표본 처리 보고와 기존 실측 안정화 조건을 모두 확인한다.
+
+Native Robot은 일반 게인으로 자동 목표를 처리할 때 ID 1~4의 속도 기반
+Drive Mode를 확인하고 Profile Velocity(112)를 0으로 써서 읽어 확인한다.
+시간 지정 경로와 기존 자동 `command_q` 모두 Robot의 축별 속도 제한을 거친다.
+Profile Acceleration(108), PID, 전류 상한과 그리퍼는 이 전환에서 바꾸지 않는다.
+시간 지정 경로의 마지막 표본, 실측 유지, 수동 인계에서 설정된 축별 속도를
+복원하고 속도와 가속도를 검증한다. 종료 표식이 없는 자동 명령은 유지 또는
+인계까지 0을 유지한다. 자동 실행 중 게인을 바꾸면 먼저 실측 유지로 전환한다.
+순응 및 개별 튜닝은 기존 프로파일을 사용한다. 전환 중 응답 누락이나 값 불일치가
+발생하면 명령을 폐기하고 통신 유지 상태로 진입한다. 토크 재활성화 시 설정을 다시 쓴다.
+
 고정 Robot Hug는 CPU 충돌 검사기를 생성하지 않는다. 실행 중에는
 관절 한계, 추종 오차, 실측값의 신선도, 토크, 하드웨어 오류, 제어권, Go2 정지와
 포획 영역, 제어 주기 지연을 감시한다. 한계를 넘으면 추가 송신을 중단하고
-원래 경로의 lease를 해제한다. 추종 여유가 부족할 때는 기존 목표를 재송신하며
-최대 3초간 진행을 보류한다. cuRobo 표본 사이의 연속 이동과 실측 궤적의
+원래 경로의 lease를 해제한다. 사전 적재 경로에서는 Robot이 실측과 직전 명령을
+8 mm 및 축별 0.12 rad 한도로 비교한다. 다음 표본이 한도의 90%보다 멀면 최대
+3초까지 진행을 보류한다. 표본별 전송에서는 Pilot이 이 보류를 담당한다.
+`arm_stream` 사용 중에는 같은 표본을 추가하지 않으며 Robot의 150 ms 만료가
+먼저 적용될 수 있다. 기존 경로 전송 방식에서는 마지막 목표를 재송신한다. cuRobo 표본 사이의 연속 이동과 실측 궤적의
 충돌 여유는 이 방식으로 보장하지 않는다.
 
 Wrap Demo의 CPU 검사에서 충돌구로 자기 분리를 입증하지 못하면 Pilot이 planning 모델의
@@ -187,7 +238,7 @@ marker를 렌더한다. Hand-eye RGB-D는 제외한다.
 
 Robot의 Python DDS/runtime은 lease, 명령 검증과 deadman을 맡는다. 승인된 이론 q는
 Jetson 프로세스 안의 C++ arm controller로 전달한다. 자동 조작에서는 로컬
-주기(명목상 5 ms)마다 이론 q와 최신 IMU sample을 `correction_model.cpp`의
+주기(명목상 10 ms)마다 이론 q와 최신 IMU sample을 `correction_model.cpp`의
 고정 크기 계산 그래프에 넣고, 보정 q의 범위를 검사한 뒤 Dynamixel SDK로
 모터 목표를 쓴다. Pilot의 `config/imu_models/*.json`은 계산식과 catalog의
 원천이다. UI는 Pilot snapshot에서 목록을 조회하고 선택만 요청하며 로컬
@@ -213,8 +264,12 @@ accuracy·BNO timestamp도 raw 진단 값으로 전달한다. 초기 all-zero qu
 옛 sag JSON과 Pilot/Sim의 q 기반 sag 계산은 제거되었다.
 Pilot은 선택 ID가 포함된 Robot telemetry를 확인하기 전까지 적용 완료로 표시하지
 않으며, 선택 명령은 미확인 상태에서 재전송한다. 토크 해제와 safe hold는 보관한 목표를 지운다.
-전류·위치 감시는 별도 설정 주기로 실행하며, Jetson의 스케줄링과 버스 지연 때문에
-5 ms는 보장된 마감 시간이 아니다.
+Native 루프는 단조 시계의 10 ms 절대 시각에 맞춘다. 토크 ON 중 매 주기
+감시를 먼저 수행한다. 정상 응답 후 자동 목표가 변할 때만 Sync Write를 보낸다.
+수동 목표는 요청 시 한 번 전송한다. 토크 OFF 동안에는 감시 설정
+`monitor_period_s`(기본 50 ms)를 적용한다. 지연된 주기는 건너뛰고
+`skipped_slots`에 기록하며 자동 목표의 한 번 이동량은 최대 10 ms분이다.
+동기식 토크·게인 전환, SDK 타임아웃 및 USB 지연은 주기를 넘길 수 있다.
 
 Robot은 토크 활성화 요청마다 전 축 토크 OFF와 장착 모델을 확인한다.
 ID 1~4는 Current-based Position Control(모드 5), ID 5는 Position Control(모드 3)을
@@ -242,9 +297,9 @@ Drive Mode 비트 3과 기존 단일 회전 좌표계를 바꾸는 Homing Offset
 토크와 모드, 전류를 확인하고 위치 PID(80~85)와 Goal Current 중 요청한 항목을
 기록하고 대조한다. 전류 상한을 낮출 때는 PID보다 먼저, 높일 때는 PID 검증 후에
 변경한다. 정상 처리 중에는 토크, 위치 목표, 속도 PI와 다른 축에 쓰지 않는다.
-57,600 bps에서 한 축의 PID와 전류 상한을 함께 바꿀 때 정상 경로의 송수신은
+1 Mbps에서 한 축의 PID와 전류 상한을 함께 바꿀 때 정상 경로의 송수신은
 최소 246바이트다. 상태·모드 조회 134바이트, PID 쓰기·대조 60바이트,
-전류 쓰기·대조 52바이트로 직렬 전송에만 약 42.7 ms가 걸린다. 응답 대기와
+전류 쓰기·대조 52바이트로 직렬 전송에만 약 2.46 ms가 걸린다. 응답 대기와
 버스 경합 등은 별도다. 이 명령은 동작 단계 전환에 사용하며 고주기 제어용으로
 연속 전송하지 않는다.
 
@@ -262,18 +317,22 @@ Robot의 Dynamixel 목표 송신 실패, 위치·전류 조회 중 응답 시간
 모든 축의 토크 OFF와 정상 측정을 확인해야 명시적으로 fault를 해제할 수 있다.
 과전류, 하드웨어 경보, 비상정지는 자세 유지보다 우선한다.
 
-평상시 매 감시 주기에 한 축씩 순환하여 전류·부하 조회를 주소 64~146 상세 조회로
-대체한다. 통신 유지 상태에서는 매번 해당 축을 상세 조회한다. Robot 저널에는
+평상시 주소 64~146을 ID 1~4와 설치된 ID 5에 한 번의 Sync Read로 요청한다.
+SDK의 CRC·스터핑 처리를 거친 상태 패킷의 ID, 길이, 중복, 개별 오류를 확인한다.
+불완전한 응답으로 새 자세를 발행하지 않는다. 토크 전환, 수동에서 자동으로의
+인계 및 단일 회전 범위 이탈 재확인 시에는 별도 위치 조회를 사용한다.
+1 Mbps, 8N1에서 5축 조회와 4축 목표 송신은 스터핑 전 19 + 5×94 + 34 =
+523바이트로 선로에서 5.23 ms를 차지한다. 통신 유지 상태에서는 매번 해당 축을 상세 조회한다. Robot 저널에는
 축별 토크 변화와 함께 정상 응답 시 약 1초 간격으로 전압(0.1 V), 온도(°C),
 Realtime Tick(ms), Hardware Error Status, 위치·목표 tick 및 전류·부하 원시값을 남긴다.
 ID 1~4는 같은 응답에서 위치 PID와 Goal Current 원시값도 기록한다.
 짧은 전압 강하는 놓칠 수 있으며 Realtime Tick은 32768 ms마다 순환한다.
 추가 버스 요청 없이 상세 조회마다 같은 응답의 진단값을 보관한다. 전류 로그
-스레드가 약 1초마다 별도 줄 `[robot-arm] diagnostics samples=`에 출력한다.
+스레드가 약 0.4초마다 별도 줄 `[robot-arm] diagnostics samples=`에 출력한다.
 `recent`의 각 행은 `|`로 구분한다. 순서대로 호스트 단조 시각(ms), ID, SDK 결과,
 패킷 오류, 실제 토크, 부호 있는 전류(mA), 그리퍼 부하(‰), 입력 전압(0.1 V),
-Realtime Tick(ms), 온도(°C), Hardware Error Status 원시값이다. 실패한 개별
-전류 조회도 기록하며 읽지 못한 값과 해당 없는 값은 `-`다. 최근 256건을
+Realtime Tick(ms), 온도(°C), Hardware Error Status 원시값이다. 실패한 축의
+응답도 기록하며 읽지 못한 값과 해당 없는 값은 `-`다. 최근 256건을
 초과하면 생략 건수를 `omitted`에 남긴다. 축마다 측정 시각이 다르므로
 다른 시각의 전압을 전류 표본에 채워 넣지 않는다.
 
@@ -281,8 +340,8 @@ Realtime Tick(ms), 온도(°C), Hardware Error Status 원시값이다. 실패한
 ON/OFF/UNKNOWN으로 구분하며 fault 메시지에 함께 표시한다. 기존 torque_enabled는
 ON으로 확인된 축이 하나라도 있는지를 표시한다. false만으로 전 축 OFF를 보장할 수 없다.
 
-Native Robot은 토크 상태와 무관하게 기존 감시 주기(기본 50ms)에 읽은 ID 1~4의
-전류를 재사용한다. 별도 출력 스레드가 약 1초마다 표본이 있는 구간을
+Native Robot은 감시 주기에 읽은 ID 1~4의 전류를 재사용한다.
+별도 출력 스레드가 약 0.4초마다 표본이 있는 구간을
 `[robot-arm] current samples=`로 저널에 보낸다. `max_abs_ma`는 축별 최대 절댓값,
 `limit_ma`는 적용 한도다. `recent`는 구간 시작부터의 ms, 네 축의 부호 있는 mA,
 Roll 위치 tick과 토크 상태를 담는다. 통신 유지 중 단일 축 측정이나 즉시 차단으로
@@ -1677,29 +1736,47 @@ The D100 physical evaluator reports evidence separately. The parent cannot mark
 command completion as verified success. Existing Robot control is excluded from
 both the parent and timed-arm transport/runtime acceptance.
 
-Sim-only defaults to prescribed arm positions (`ideal`). Each accepted reference is
-reached at the end of its control tick. For a moving reference, each Genesis
-substep starts at the interpolated joint pose with the matching joint velocity.
-The solver bounds joint travel to that substep's interval. An unchanged
-reference holds equal joint limits and zero velocity. The Sim image patches the
-pinned Genesis 1.4.5 forward integrator with a prescribed mode for scalar joints.
-In a supported single-environment scene a repeated ideal arm and claw command
-selects this mode on those DOFs. The integrator projects their position and
-velocity before its normal link/geometry update. A new command releases the
-hold before moving, including the handoff to the grasp servo. Unpatched engines
-retain the post-step restoration. The PyMPC sampler takes foot origins and
-world velocities from its existing Genesis snapshot. Its force Jacobians,
-centroidal inertia and momentum share Pinocchio's CCRBA traversal; a corrected
-base twist uses the full foot Jacobian for velocity. The physical robot
-URDF, object dynamics, and contact evaluation remain active. Capture contacts
-before restoring the joints because Genesis clears contacts on a position write.
-For D100 playback, Pilot requests `start_hug`. Sim restores the original joint limits and seeds the position servo from individual measured joints on the first admitted physics tick. The final grasp remains servo-held. After replay stops, supported floor contact, separation from the robot and a stationary arm permit relocking the measured joint positions. Scene reset restores the configured mode. Explicit `position` selects the dynamic servo. Robot mirroring applies measured q. The model builder publishes physical URDF
-variants with actuator limits and camera collision, preserving planning URDFs.
-Runtime and research share position gains, contact-face/assembly classification
-and loaded-hold math through Sim-owned reusable modules; runtime never imports
-workbench. Foot-material updates do not overwrite arm friction. Physics-profile
-telemetry fences replay against model, integrator, material and actuator drift.
-This compatibility fence does not establish free-body transfer success.
+Pilot sends four references. Each bend coordinate is the angle of one node.
+Both the CPU collision checker and cuRobo verify the planning URDF's two
+five-node gear trains. Only explicit calibrated residual estimation may supply
+nonuniform internal angles to FK. It does not drive the simulator.
+
+Sim imports a private copy of the physical URDF with eight unit-ratio mimic
+equalities. The original bundle stays immutable. The copy survives scene edits.
+Each section uses one driven hinge and four passive followers. A 0.01 kg m²
+armature on each bend hinge and equality time constant of 2.4 substeps
+regularize the numerical solve. Only the driver receives the combined effort.
+The four XM540 models use the same calibrated shaft travel as Pilot. Their
+default ratios are 2°/mm for Linear, 2:1 for Roll and 5:1 per Bend hinge.
+Virtual work scales shaft effort by this ratio and servo gains by its square.
+The reference rounds the endpoint to the native 0–4095 scale and advances
+with bounded velocity and acceleration, retaining velocity on retarget.
+
+The 12 V endpoints come from ROBOTIS [W150](https://emanual.robotis.com/docs/en/dxl/x/xm540-w150/)
+and [W270](https://emanual.robotis.com/docs/en/dxl/x/xm540-w270/).
+Sim assumes a linear torque-speed envelope, constant stall torque per amp,
+and one output count per current count after P/128, I/65536 and D/16 scaling.
+The assumed integral time base is 1 ms and derivative input uses 0.229 rpm
+units. The model does not reproduce the firmware current loop, thermal limits,
+battery sag, backlash or individual transmission losses. The controller uses
+position PID and the reference derivative. No independent velocity PI loop
+is added. The envelope updates once per physics tick from measured speed.
+Genesis evaluates position and velocity errors during
+integration. Sim accumulates optional integral effort at the physics tick,
+limits windup and clears it on disable or rebind. Manual targets, timed paths,
+Home and Hug share this actuator. Pose writes are reserved for initial state,
+reset, state restoration and measured Robot mirroring. Cameras and mock object
+evaluation follow measured motion. The physics profile records the transmission,
+armature and gains. The dynamics do not include experimental gravity offsets.
+
+The PyMPC sampler takes foot origins and world velocities from its existing
+Genesis snapshot. Its force Jacobians, centroidal inertia and momentum share
+Pinocchio's CCRBA traversal. A corrected base twist uses the full foot Jacobian
+for velocity. Capture contacts before restoring mirrored joints because
+Genesis clears contacts on a position write. Runtime and research share
+contact-face classification and loaded-hold math through Sim-owned modules.
+Foot-material updates do not overwrite arm friction. A matching replay profile
+alone does not establish free-body transfer success.
 
 Pilot evaluates placements at the measured full body transform (including height,
 roll and pitch). Scan/search/transport arm interpolation consumes simulation-time

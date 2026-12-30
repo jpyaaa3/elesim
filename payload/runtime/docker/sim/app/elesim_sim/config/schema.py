@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Optional
 
 import elesim_protocol.messages as proto
-from elesim_protocol.arm_speed import ArmSpeedProfile
+from elesim_protocol.arm_speed import PhysicalArmLimits
 
+from elesim_sim.robot.arm.xm540 import NORMAL
 from elesim_sim.robot.arm.joint_defs import JointLimit
 from elesim_sim.robot.go2.locomotion.config import Go2LocomotionConfig
 
@@ -25,7 +26,7 @@ DEFAULT_BUILD_DIR = str(_default_build_dir())
 
 
 @dataclass(frozen=True)
-class SimParam(ArmSpeedProfile):
+class SimParam(PhysicalArmLimits):
     dt: float = 0.01
     substeps: int = 1
     realtime: bool = True
@@ -62,7 +63,12 @@ class SimConfig:
     use_hardware: bool = False
     use_go2: bool = False
     hug_cylinder_mm: int = 100
-    arm_control_mode: str = 'ideal'
+    arm_control_mode: str = 'position'
+    arm_motor_profile: str = 'normal'
+    arm_position_pid: tuple[tuple[int,int,int], ...] = NORMAL
+    arm_goal_current_ma: tuple[int,int,int,int] = (4400,4400,4400,4400)
+    arm_ki: float = 0.
+    arm_linear_ki: float = 0.
     arm_kp: float = 200.
     arm_kv: float = 20.
     arm_linear_kp: float = 2000.
@@ -104,6 +110,11 @@ class SimConfig:
     perf_log_path: str = ""
     scene_manifest: str = ""
     scene_import_root: str = ""
+
+    def __post_init__(self):
+        # Installed configurations may still contain the old prescribed modes.
+        if self.arm_control_mode in {"ideal", "kinematic"}:
+            object.__setattr__(self, "arm_control_mode", "position")
 
 
 @dataclass(frozen=True)

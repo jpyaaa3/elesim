@@ -1126,3 +1126,46 @@ def test_arm_profile_restores_installed_override_and_resets_on_activation(contro
         assert bend1() == expected
     finally:
         arm.close()
+
+
+@pytest.mark.parametrize("action", ["revoke", "timeout", "manual", "torque_off", "gap", "fault"])
+def test_buffered_arm_cannot_resume_old_path(controller_library, action):
+    arm, lib = make_arm(controller_library)
+    runtime = RobotRuntime(mapping=SimMappingConfig(), hardware_config=HardwareConfig())
+    runtime.hw = arm
+
+    def send(seq, **payload):
+        return runtime.apply(make_envelope("motion_command", "pilot-a", target_id="robot-a",
+                                           payload=payload, seq=seq, lease_id="lease-a"))
+
+    def append(index):
+        return send(index+2, command="target", source="curobo", q=[-.09, .02*index, 0., 0.],
+                    arm_stream=dict(id="test", index=index, count=20, period_us=10000))
+
+    try:
+        runtime.grant_lease("pilot-a", "lease-a")
+        assert send(1, command="torque_on")[0]
+        for i in range(6):
+            assert append(i)[0]
+        if action == "revoke":
+            runtime.revoke_lease()
+        elif action == "manual":
+            arm.manual_q((-.06, -.5, 0., 0.))
+        elif action == "torque_off":
+            arm.torque_off_all()
+        elif action == "fault":
+            lib.fake_miss(2)
+            wait_until(lambda: arm.snapshot().communication_hold)
+            lib.fake_miss(0)
+        elif action == "gap":
+            assert not append(7)[0]
+        else:
+            wait_until(lambda: arm.stream_consumed() < 0)
+        assert arm.stream_consumed() == -1
+        writes = lib.fake_arm_writes()
+        time.sleep(.08)
+        assert lib.fake_arm_writes() == writes
+        assert not append(8)[0]
+        assert lib.fake_arm_writes() == writes
+    finally:
+        runtime.close()

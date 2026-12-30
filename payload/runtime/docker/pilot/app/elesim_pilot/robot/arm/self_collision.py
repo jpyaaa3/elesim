@@ -11,7 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 import time
-import xml.etree.ElementTree as ET
+from .transmission import planning_joints
 
 import numpy as np
 from scipy.spatial.distance import cdist
@@ -64,7 +64,7 @@ class ArmSelfCollision:
         active = {n:i for i,n in enumerate(meta['joint_names'])}
         self.joints = []
         ancestry = {self.base:[]}
-        for j in ET.parse(root/'arm.urdf').getroot().findall('joint'):
+        for j in planning_joints(root/'arm.urdf', meta['joint_names']):
             parent,child = j.find('parent').get('link'),j.find('child').get('link')
             origin = j.find('origin')
             xyz = np.fromstring(origin.get('xyz','0 0 0') if origin is not None else '0 0 0',sep=' ')

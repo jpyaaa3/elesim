@@ -10,6 +10,7 @@ import numpy as np
 
 from elesim_pilot.arm_trajectory import q_values
 from elesim_pilot.mobile_manipulation.runtime import SimPorts
+from elesim_sim.robot.arm.gear_chain import GearedModel, bind_gears
 from elesim_sim.runtime import JointLimit, SimMover, SimParam
 
 
@@ -18,10 +19,13 @@ def main():
     gs.init(backend=gs.cpu, logging_level='warning')
     scene = gs.Scene(show_viewer=False, sim_options=gs.options.SimOptions(dt=.01, substeps=4, gravity=(0, 0, 0)))
     scene.add_entity(gs.morphs.Plane())
-    robot = scene.add_entity(gs.morphs.URDF(file=str(model), pos=(0, 0, .30),
+    names = ['j_wedge_node0']+[f'j_node{i}_node{i+1}' for i in range(9)]
+    geared = GearedModel(model,names)
+    robot = scene.add_entity(gs.morphs.URDF(file=str(geared.path), pos=(0, 0, .30),
                                             fixed=True, merge_fixed_links=False))
+    bind_gears(robot,names,SimParam(dt=.01,substeps=4))
     scene.build()
-    mover = SimMover(robot, SimParam(dt=.01, bend_rate=.3, roll_rate=2.), JointLimit(-90, 90, 36), 10,
+    mover = SimMover(robot, SimParam(dt=.01, substeps=4, bend_rate=.3, roll_rate=2.), JointLimit(-90, 90, 36), 10,
                      control_mode='position', linear_joint_name='j_plate_housing',
                      roll_joint_name='j_housing_wedge',
                      bend_joint_names=['j_wedge_node0'] + [f'j_node{i}_node{i+1}' for i in range(9)])

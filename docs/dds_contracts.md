@@ -262,7 +262,8 @@ checking remains active for both claws and every other modeled arm link.
 Robot 미러 중 Sim motion을 거부한다. 계약 registry, payload 검사와 four-process
 smoke의 `sim:presentation-route`가 같은 surface를 다룬다.
 
-연속 `motion_command`는 latest command 성격의 depth-1 best effort다. Estop과 local
+기본 연속 `motion_command`는 latest command 성격의 depth-1 best effort다.
+Robot의 순번 지정 `arm_stream`과 전체 궤적 실행용 `arm_path`는 reliable-control로 전송한다. Estop과 local
 deadman은 이 carrier나 DDS discovery callback에 의존하지 않는다.
 
 Sim telemetry의 선택적 `go2_controller_fault`는 최대 512자 문자열이다. GO2
@@ -770,3 +771,39 @@ v6 `operator_result.result`의 기존 가변 서비스 스냅샷에 선택적 �
 포함한다. 목표를 줄였으면 `clipped`와 원래 경로의 차단 사유 `limit`을 포함한다.
 실측 접촉이나 Robot 수신 확인을 뜻하지 않는다.
 저장된 명령 배열, 권한 토큰, 파일 경로는 UI가 전달하지 않는다.
+
+### Robot 자동 팔 경로
+
+Protocol 6의 선택 확장 `robot.arm_path.v1`은 미리 계산한 팔 궤적을 전송하고
+Robot에서 실행한다. 기존 `motion_command`와 telemetry에 필드를 추가하며
+DDS IDL과 major는 유지한다. Pilot은 해당 기능을 광고한 Robot에만 보내고
+수신 측도 역할과 기능을 확인한다. Sim은 수신 대상에서 제외한다.
+
+명령은 `command=target`, `source=curobo`, `arm_path` 세 필드만 갖는다.
+모든 작업은 기존 boot, lease, sequence 검사를 거치며 reliable-control을 사용한다.
+`arm_path`에는 공백 없는 실행별 문자열 `id`(1~128자)와 아래의 `op` 및 해당 작업의
+추가 필드만 넣는다.
+
+| op | 추가 필드 | 의미 |
+|---|---|---|
+| `chunk` | `offset`, `count`, `period_us`, `points` | 0부터 센 시작 순번, 경로 전체 표본 수(1~100,000), 표본 간격(10,000~100,000 μs), 연속된 1~128개 q4 표본 |
+| `start` | `start_q` | 전송 완료를 확인한 뒤 계획 시작 자세와 함께 별도 실행 요청 |
+| `keepalive` | 없음 | 실행 ID에 대한 감시 신호로 사용하며 표본은 보내지 않는다 |
+
+각 q4는 유한한 네 수의 배열이다. `offset + len(points)`는 `count` 이하여야 한다.
+Robot은 표본 순서와 범위를 검증한다. 각 ACK는 해당 명령의 수락 여부를 뜻한다.
+수신을 마친 경로는 `start`를 받기 전까지 대기한다. 기존 제어권 해제는 중단을 요청한다.
+
+Robot telemetry의 선택 필드 `arm_path`는 `id`, `received`(수락한 표본 수),
+`consumed`(로컬 제어기가 처리한 표본 수), `state`로 구성된다. `received`는
+1~100,000이며 `consumed`는 0부터 `received`까지다. `loading`, `ready`에서는
+처리 수가 0이고 `running` 동안 증가한다. `completed`는 전 표본 처리 완료를
+의미하며 실측 도달 판정은 별도다. `aborted`는 해당 실행의 중단을 나타낸다.
+
+Protocol 6의 선택 확장 `robot.arm_stream.v1`은 이 기능을 광고한 Robot과
+기존 lease에서만 사용한다. `target`의 `source=curobo`, `q`와 함께 전송하는
+`arm_stream`은 실행별 `id`, 0부터 시작하는 `index`, `count`, `period_us`를 갖는다.
+주기는 10,000~100,000 μs, 개수는 1~100,000이다. 전송은 reliable-control을 쓰며
+기존 boot, lease, sequence 검사를 유지한다. 수동 명령과 Sim의 timed_arm은 독립적이다.
+ACK는 수락을 뜻한다. Robot telemetry의 선택 필드 `arm_stream`은 `id`, `received`(수락한 표본 수)와
+`consumed`(로컬 제어기가 처리한 순차 표본 수)를 담는다. 엔코더 도달은 별도로 확인한다.

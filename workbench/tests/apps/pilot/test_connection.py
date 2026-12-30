@@ -753,3 +753,28 @@ def test_new_robot_boot_never_inherits_previous_arm_velocity():
         assert value.measured_arm_matches_route(value.motion_route())
         assert value.arm_command_status()["measured"] == q
         assert value.measured_arm_velocity is None
+
+
+def test_robot_path_send_requires_capable_same_boot_and_returns_envelope():
+    from elesim_protocol.payloads import ARM_PATH_CAPABILITY
+
+    value, sink, endpoint = connection()
+    value.active_target, value.lease_id = "robot-a", "lease-a"
+    peer = dict(endpoint_id="robot-a", instance_id="boot-a", role="robot")
+    value.endpoints = [peer]
+    value._known_robots["robot-a"] = peer
+    value._active_endpoint = endpoint
+    value._connection_thread_ident = threading.get_ident()
+    route = ("robot-a", "boot-a", "lease-a")
+    path = dict(op="keepalive", id="demo")
+    with pytest.raises(RuntimeError, match="prepared paths"):
+        value.send_arm_path(path, route)
+    peer["capabilities"] = [ARM_PATH_CAPABILITY]
+    sent = value.send_arm_path(path, route)
+    assert sent.message_id and sent.lease_id == "lease-a"
+    assert sent.payload == {"command": "target", "source": "curobo", "arm_path": path}
+    assert not sink.commanded
+    peer["instance_id"] = "other"
+    with pytest.raises(RuntimeError, match="route fence"):
+        value.send_arm_path(path, route)
+    assert len(endpoint.sent) == 1

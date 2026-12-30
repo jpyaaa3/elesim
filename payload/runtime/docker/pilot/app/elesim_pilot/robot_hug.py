@@ -59,6 +59,7 @@ def require_measurements(host, raw):
 MAX_SHIFT_M = .020
 MAX_ANGLE_RAD = np.deg2rad(1.)
 ROBOT_D100_SHA256 = "d8e143077971ea8d74cda3ae16a83e25a69e40d4ed7cab887199197e45c13b80"
+ROBOT_D100_179_CLOSURE_SHA256 = "e8fdad96808c6d3911ec1b1d70165e4cb70357d9b10c5de8d1662cbe68c7ecc4"
 
 
 def bind_robot_d100(model):
@@ -78,7 +79,22 @@ def bind_robot_d100(model):
     model.capture = CaptureTable(rows, model.meta)
 
 
-def robot_d100_commands(model, row):
+def _apply_d100_179_closure(path, dt):
+    """Briefly increase Bend2 preload so node3 takes load earlier during the lift."""
+    if path.shape != (2001, 4) or dt != .01:
+        raise ValueError("D100 179 closure requires the tested 100 Hz trajectory")
+    # The verified 179 profile ramps up from 11.24 to 11.92 s and releases
+    # from 13.92 to 14.60 s, well before the final hold. The native mapping
+    # spans 4095 ticks per shaft turn, divided over five equal hinges.
+    sample = np.arange(len(path))
+    phase = np.clip(np.minimum(sample - 1124, 1460 - sample) / 68., 0., 1.)
+    ticks = 40. * .5 * (1. - np.cos(np.pi * phase))
+    path[:, 3] -= ticks / (5 * 4095 / (2 * np.pi))
+    if sha256(path.astype("<f4").tobytes()).hexdigest() != ROBOT_D100_179_CLOSURE_SHA256:
+        raise ValueError("D100 179 targets differ from the tested closure profile")
+
+
+def robot_d100_commands(model, row, *, apply_closure=True):
     """Convert the D100 position-servo reference into bounded Robot targets."""
     # The Genesis servo lags the closing reference under load. A Robot target
     # must remain clear even if the driver reaches it without that lag.
@@ -92,6 +108,10 @@ def robot_d100_commands(model, row):
     path[:, 3] += excess
     if "servo_sha256" in row and sha256(path.astype("<f4").tobytes()).hexdigest() != row["servo_sha256"]:
         raise ValueError("D100 targets differ from the tested Robot profile")
+    # Only this bound Robot profile has been replayed with the extra preload.
+    # Keep the original servo digest for reproducing the capture calibration.
+    if apply_closure and row["point"] == 179 and "servo_sha256" in row:
+        _apply_d100_179_closure(path, model.meta["dt_s"])
     return path
 
 

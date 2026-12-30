@@ -4,7 +4,26 @@
 의미와 ownership을 설명하며, 실제 값은 `install-state.json`, 생성 YAML,
 `elesim-status`를 확인한다.
 
-`simulation.arm.control_mode`의 기본값은 `ideal`이다. 명령한 팔 자세를 매 물리 스텝에 유지한다. `position`은 위치 서보 시험용이며 기존 설치에서 명시한 값은 유지된다.
+Sim의 `simulation.arm.control_mode`는 `position`이다. 기존 설정의 `ideal`과
+`kinematic`도 불러올 때 `position`으로 해석하며 설치된 파일은 수정하지 않는다.
+10마디 팔의 `simulation.arm.motor_profile`은 Sim 시작 시 선택한다.
+`normal`은 `position_pid`의 [P, I, D]와 `goal_current_ma`를 ID 1~4 순서로
+읽는다. `compliant`는 Robot의 B안 게인을 쓰며 축별 설정과 4000 mA 중 작은
+값을 적용한다. 설치된 Robot의 변경값을 Sim이 실시간으로 읽지는 않는다.
+
+| ID | 축 | XM540 | 일반 P/I/D | 순응 P/I/D |
+|---|---|---|---|---|
+| 1 | Linear | W150 | 1200/0/0 | 110/0/8 |
+| 2 | Roll | W150 | 1200/0/0 | 950/0/55 |
+| 3 | Bend1 | W270 | 1200/0/4 | 400/0/360 |
+| 4 | Bend2 | W150 | 1200/0/2 | 100/0/90 |
+
+위치 P는 1~16383, I와 D는 0~16383, 전류는 3~4400 mA 범위의 정수다.
+기본 4400 mA와 순응 4000 mA는 2.69 mA 단위로 내림하여 각각 1635와
+1486으로 쓴다. 실물 EEPROM의 추가 제한은 개별 확인이 필요하다.
+기존 `kp/ki/kv`, `linear_kp/linear_ki/linear_kv`, `force_limit`은 범용
+서보용이다. 클로는 기존 직동 게인과 힘 한도를 유지한다.
+
 
 UI는 Robot이 보고한 축별 한도를 전류 절댓값이 초과할 때 빨간색으로 표시한다.
 기존 호스트 상태만 사용하는 화면은 UI의 `hardware.current_limit_ma`(기본 4,400mA)를 사용한다.
@@ -19,8 +38,11 @@ ID 5 그리퍼는 제외한다. 기존 YAML에 이 항목 전체가 없으면 �
 명시한 게인은 보존한다. XM540 출고 위치 PID를 쓰려면 네 축에 800/0/0을 지정한다.
 항목을 명시할 때는 네 축의 게인을 모두 입력한다.
 
-Robot의 `arm.baudrate` 기본값은 다섯 모터가 공유하는 57,600 bps다. 기존 설치에
+Robot의 `arm.baudrate` 기본값은 다섯 모터가 공유하는 1,000,000 bps다. 기존 설치에
 명시한 통신 속도는 그대로 사용하며 모터의 EEPROM 통신 속도는 변경하지 않는다.
+기존 버스의 속도를 전환할 때는 Robot 서비스를 정지하고, ID 1~5의
+Baud Rate(8)를 모두 4로 설정한 뒤 1 Mbps에서 각 ID의 응답을 확인한다.
+Robot의 설치 설정도 같은 값으로 맞춘 후 서비스를 시작한다.
 Robot은 시작 시 YAML을 읽고 토크를 켤 때마다 ID 1~4를 모드 5로 설정한다.
 모터별로 `position`, `velocity`와 같은 단계에 선택 항목 `goal_current_ma`를
 지정할 수 있다. 생략하면 4,400 mA와 해당 축의 소프트웨어 차단 기준, 장치의
@@ -502,10 +524,10 @@ descriptor/heartbeat, SROS2 permission, RGB-D/WebRTC media는 별도 live gate�
 
 Sim arm position commands use independently configured velocity profiles. Set
 `robot.arm.speed.profile_vel_{linear,roll,seg1,seg2}` in Sim YAML to match
-effective Robot register settings (Robot defaults 218, 218, 122, 218 and Sim
-defaults 240, 240, 60, 60). The corresponding
+effective Robot register settings. Both default to 218, 218, 122, 218.
+The matching `profile_acc_*` defaults are 10, 10, 6, 6. The corresponding
 software ceilings are `max_linear_m_s`, `max_roll_rad_s` and `max_bend_rad_s`
-(Sim defaults 0.20, 3.5 and 1.0). Sim applies the axis calibration and integer
+(Sim defaults 0.20, 3.5 and 1.046). Sim applies the axis calibration and integer
 register limit. Explicit lower `simulation.physics.roll_rate` or `bend_rate`
 values further restrict Sim. Robot and Sim have separate installation configs.
 
@@ -540,6 +562,10 @@ Robot 설정 schema 5의 `arm.claw_enabled`는 불리언이며 기본값은 `tru
 단독 그리퍼 명령은 `claw_not_installed`로 거절한다. 팔 관절 목표에 포함된
 그리퍼 상태는 무시한다. 4축·5축 모두 직접 수동 목표를 지원하는 ABI 6이 필요하다.
 4축 모드는 `elesim_arm_set_claw_enabled`로 설정한다.
+
+Native Robot의 정상 토크 ON 상태에서는 10 ms마다 Sync Read를 시도한다.
+`safety.monitor_period_s`(기본 0.05초)는 토크 OFF 시의 조회와 Python 안전 감시
+주기에 적용된다. 1 Mbps에서의 패킷 예산과 지연 처리는 [구조 문서](architecture.md)를 참조한다.
 
 Robot의 `arm.current_limit_ma` 기본값은 ID 1–4 공통 4,400mA다.
 `arm.roll_current_limit_ma`를 지정하면 ID 2에만 해당 값을 적용한다.

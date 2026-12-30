@@ -79,6 +79,16 @@ int elesim_arm_set_roll_current_limit_ma(void* handle, int32_t limit,
                                          char* error, size_t error_size);
 int elesim_arm_manual_q(void* handle, const double* q,
                         char* error, size_t error_size);
+int elesim_arm_enqueue(void* handle, const double* q, int32_t index, int32_t count,
+                       int32_t period_us, char* error, size_t size);
+// A chunk contains rows consecutive four-axis q vectors. Upload cannot move
+// the arm. Only a complete path can be started, once, on the local clock.
+int elesim_arm_load_path(void* handle, const double* points, int32_t rows, int32_t offset,
+                         int32_t count, int32_t period_us, char* error, size_t size);
+int elesim_arm_start_path(void* handle, char* error, size_t size);
+int elesim_arm_keepalive_path(void* handle, char* error, size_t size);
+int elesim_arm_discard_path(void* handle, char* error, size_t size);
+int elesim_arm_consumed(void* handle);
 int elesim_arm_command_q(void* handle, const double* q,
                          char* error, size_t error_size);
 int elesim_arm_select_model(void* handle, const char* model_id, int32_t version,

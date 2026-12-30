@@ -104,7 +104,10 @@ def _sha256(raw: object, *, name: str, allow_empty: bool = False) -> str:
 def _finite(raw: object, *, name: str) -> float:
     if isinstance(raw, bool) or not isinstance(raw, Real):
         raise ProtocolError(f"{name} must be a finite number")
-    value = float(raw)
+    try:
+        value = float(raw)
+    except OverflowError as exc:
+        raise ProtocolError(f"{name} must be a finite number") from exc
     if not math.isfinite(value):
         raise ProtocolError(f"{name} must be a finite number")
     return value
@@ -398,6 +401,74 @@ class MotorTuningRequest:
         return cls(motor_id, position, current)
 
 
+ARM_STREAM_CAPABILITY = "robot.arm_stream.v1"
+ARM_PATH_CAPABILITY = "robot.arm_path.v1"
+ARM_PATH_CHUNK_SIZE = 128
+_ARM_PATH_MAX_COUNT = 100_000
+
+
+def _validate_path_id(data: Mapping[str, Any]) -> None:
+    path_id = data.get("id")
+    if not isinstance(path_id, str) or path_id != _identifier(path_id, name="arm path id"):
+        raise ProtocolError("invalid arm path id")
+
+
+def validate_arm_path(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate a single planned-path operation. Robot owns ordering and admission."""
+    if set(raw) != {"command", "source", "arm_path"} or (
+            raw["command"] != "target" or raw["source"] != "curobo"):
+        raise ProtocolError("arm_path requires an exclusive planned arm target")
+    data = _object(raw["arm_path"], context="arm_path")
+    _validate_path_id(data)
+    op = data.get("op")
+    if op == "chunk":
+        _unknown(data, {"op", "id", "offset", "count", "period_us", "points"}, context="arm_path chunk")
+        count = _integer(data.get("count"), name="count", minimum=1, maximum=_ARM_PATH_MAX_COUNT)
+        offset = _integer(data.get("offset"), name="offset", minimum=0, maximum=count-1)
+        _integer(data.get("period_us"), name="period_us", minimum=10000, maximum=100000)
+        points = data.get("points")
+        if not isinstance(points, list) or not 1 <= len(points) <= min(ARM_PATH_CHUNK_SIZE, count-offset):
+            raise ProtocolError("arm_path chunk size out of bounds")
+        for point in points:
+            _vector(point, 4, name="arm_path point")
+    elif op == "start":
+        _unknown(data, {"op", "id", "start_q"}, context="arm_path start")
+        _vector(data.get("start_q"), 4, name="arm_path start_q")
+    elif op == "keepalive":
+        _unknown(data, {"op", "id"}, context="arm_path keepalive")
+    else:
+        raise ProtocolError("invalid arm_path operation")
+    return data
+
+
+def _validate_arm_path_progress(raw: object) -> None:
+    progress = _object(raw, context="arm_path progress")
+    _unknown(progress, {"id", "received", "consumed", "state"}, context="arm_path progress")
+    _validate_path_id(progress)
+    received = _integer(progress.get("received"), name="received", minimum=1, maximum=_ARM_PATH_MAX_COUNT)
+    consumed = _integer(progress.get("consumed"), name="consumed", minimum=0, maximum=received)
+    state = progress.get("state")
+    if state not in ("loading", "ready", "running", "completed", "aborted"):
+        raise ProtocolError("invalid arm_path state")
+    if (state in ("loading", "ready") and consumed) or (state == "completed" and consumed != received):
+        raise ProtocolError("arm_path progress inconsistent with state")
+
+
+def validate_arm_stream(raw):
+    if set(raw) != {"command", "source", "q", "arm_stream"} or (
+            raw["command"] != "target" or raw["source"] != "curobo"):
+        raise ProtocolError("arm_stream requires an exclusive planned arm target")
+    data = _object(raw["arm_stream"], context="arm_stream")
+    _unknown(data, {"id", "index", "count", "period_us"}, context="arm_stream")
+    if not isinstance(data.get("id"), str) or data["id"] != _identifier(data["id"], name="arm stream id"):
+        raise ProtocolError("invalid arm stream id")
+    count = _integer(data.get("count"), name="count", minimum=1, maximum=100000)
+    _integer(data.get("index"), name="index", minimum=0, maximum=count-1)
+    _integer(data.get("period_us"), name="period_us", minimum=10000, maximum=100000)
+    _vector(raw["q"], 4, name="motion q")
+    return data
+
+
 @dataclass(frozen=True)
 class MotionCommandRequest:
     command: str
@@ -413,6 +484,10 @@ class MotionCommandRequest:
         command = str(raw.get("command", "")).strip()
         if not command or len(command) > 128 or any(character.isspace() for character in command):
             raise ProtocolError("motion command must contain 1..128 non-whitespace characters")
+        if "arm_stream" in raw:
+            validate_arm_stream(raw)
+        if "arm_path" in raw:
+            validate_arm_path(raw)
         if "u" in raw:
             raise ProtocolError("legacy u motor targets are not supported by protocol v6")
         if raw.get("source") == "manual_arm" and (
@@ -500,6 +575,14 @@ class TelemetryPayload:
     @classmethod
     def from_payload(cls, payload: object) -> "TelemetryPayload":
         raw = _object(payload, context="telemetry")
+        if "arm_path" in raw:
+            _validate_arm_path_progress(raw["arm_path"])
+        if "arm_stream" in raw:
+            progress = _object(raw["arm_stream"], context="arm stream progress")
+            _unknown(progress, {"id", "consumed", "received"}, context="arm stream progress")
+            _identifier(progress.get("id"), name="arm stream id")
+            received = _integer(progress.get("received"), name="received", minimum=1, maximum=100000)
+            _integer(progress.get("consumed"), name="consumed", minimum=0, maximum=received)
         if "arm_profile" in raw and raw["arm_profile"] not in (
             "normal", "compliant", "custom", "unknown",
         ):

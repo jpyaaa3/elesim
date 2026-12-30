@@ -366,7 +366,17 @@ Sim의 Stand와 Lie는 현재 위치와 방향을 유지한다. 4DOF의 Home은 
 Go2와 ZED Mini를 사용하는 Sim은 팔이 몸통·머리 또는 바닥에 20 mm 이내로
 접근하는 명령을 거부한다. 팔을 뻗은 상태의 고정발 이동 안정성은 검증되지 않았다.
 
+Sim의 팔은 수동 조작과 자동 경로 모두 위치 서보로 움직인다. 중력과 접촉으로
+목표와 실측 자세가 달라질 수 있다. 각 Bend의 다섯 마디는 같은 각도로 움직인다.
+기존 `ideal`과 `kinematic` 설정도 [위치 서보 설정](docs/configuration.md)을 따른다.
+Sim 시작 설정 `simulation.arm.motor_profile`에서 일반(`normal`)과 순응(`compliant`)을
+선택한다. 실물 Robot 미러에서는 수신한 자세를 표시한다.
+
 ### Sim 원기둥 감싸기 (D50~D200)
+
+> 아래 절차는 정책의 물리 조건이 Sim과 일치할 때만 실행할 수 있다.
+> 기존 Hug 정책의 게인과 이동 속도 조건은 XM540 모델과 다르므로 해당
+> 정책을 쓰는 Sim 실행은 Pilot의 사전 검사에서 거부된다.
 
 1. Sim 설정 원본 [config.yaml](payload/config/sim/config.yaml)에서
    `simulation.runtime.hug_cylinder_mm`를 50~200 사이 5 mm 단위 정수로 지정한다.

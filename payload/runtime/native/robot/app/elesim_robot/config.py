@@ -76,7 +76,7 @@ class HardwareConfig(PhysicalArmLimits):
     )
     command_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
     motor_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
-    baudrate: int = 57_600
+    baudrate: int = 1_000_000
     linear_u_max_deg: float = LINEAR_U_MAX_DEG
     linear_u_limit_deg: float = LINEAR_U_MAX_DEG
     current_limit_ma: int = 4400

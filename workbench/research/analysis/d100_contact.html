@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D100 · 마지막 명령 이후의 움직임</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f5;color:#162f3c;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}
+main{max-width:1060px;margin:auto;padding:32px 18px}section{background:white;border:1px solid #dae4e6;border-radius:14px;padding:20px;margin-top:16px}
+h1,h2,p{margin:0 0 10px}h1{font-size:clamp(23px,4vw,34px);letter-spacing:-1.2px}h2{font-size:19px}
+small,p{color:#4b626e}small{font-size:13px}button,select{font:inherit;font-size:14px;color:inherit;border:1px solid #b9cdd1;border-radius:8px;padding:7px 10px;background:white;cursor:pointer}
+button:hover{background:#e4f3ef}input{width:100%;accent-color:#00786c;cursor:pointer;margin:15px 0}
+.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.right{margin-left:auto}.layout{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:center}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metrics div{padding:12px;background:#f0f5f5;border-radius:8px}
+strong{display:block;font-size:22px}.ok{color:#00786c}.bad{color:#bd5029}svg{width:100%;display:block}text{font:13px system-ui;fill:#465f69}
+table{border-collapse:collapse;width:100%;white-space:nowrap;margin:10px 0 14px;font-size:14px}
+td,th{padding:9px 7px;text-align:right;border-bottom:1px solid #e3e9eb}td:first-child,th:first-child{text-align:left}
+thead{background:#f2f6f6}#clock{font-weight:700;font-size:21px}#note{min-height:50px;margin:8px 0 0;font-size:14px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}section{padding:14px}main{padding:20px 10px}.right{margin:0}button{padding:6px}}
+</style>
+<main>
+<small>EleSim　 /　 GENESIS　 /　 D100 HUG　179</small>
+<h1>마지막 명령 이후, 원통은 어떻게 움직였나</h1>
+<p>지름 100 mm · 질량 300 g · 정지 기립 Go2 · 일반 게인 · 2.5 ms 물리 계산</p>
+<section>
+<div class="line"><select id="pick" aria-label="기록 선택"></select><b id="status"></b><span class="right" id="clock"></span></div>
+<div class="layout">
+<div>
+<svg viewBox="0 0 416 360" id="picture" role="img" aria-label="원통의 XZ 단면과 접촉력"></svg>
+<small>월드 XZ 투영도. 점선은 마지막 목표 시점의 원통이다. 색 선은 접촉 위치에서의 원통 단면 접선, 화살표는 각 링크가 원통에 가한 합력이다. 중력은 생략했다.</small>
+</div>
+<div>
+<div class="metrics">
+<div><small>원통 중심 상승</small><strong id="lift"></strong></div>
+<div><small>팔 양쪽 표식 간격 감소</small><strong id="close"></strong></div>
+<div><small>그리퍼 기준 자전</small><strong id="spin"></strong></div>
+<div><small>판정 기준점과의 거리</small><strong id="shift"></strong></div>
+</div>
+<table><thead><tr><th>접촉 링크</th><th>수평력 X</th><th>수직력 Z</th></tr></thead><tbody id="forces"></tbody></table>
+<b>접촉면에서 실제로 미끄러진 누적 거리</b>
+<p id="travel"></p>
+</div>
+</div>
+<input type="range" id="time" aria-label="마지막 목표 이후 관측 시각" min="0" value="0">
+<div class="line" id="marks"></div><p id="note"></p>
+</section>
+<section><h2>기록별 비교</h2>
+<p>마지막 모터 목표가 적용된 시점부터 20초까지의 변화다. 행의 기록을 누르면 위에서 비교할 수 있다.</p>
+<div style="overflow:auto"><table><thead><tr><th>기록</th><th>추가 조임</th><th>상승</th><th>자전</th><th>팔 쪽 미끄러짐</th><th>그리퍼 쪽</th><th>최장 유지</th></tr></thead><tbody id="cases"></tbody></table></div>
+<small>추가 조임은 마지막 목표 시점에 접촉했던 양쪽 표면에 표식을 두고 같은 두 표식의 간격이 얼마나 줄었는지 측정한 값이다. 미끄러짐은 매 스텝 두 표면의 상대 이동 중 접선 성분의 크기를 법선력으로 가중 평균해 누적했다. 자전과 별개의 측정값이다.</small>
+<p></p><small>유지 판정은 그리퍼 좌표계에서 원통 중심이 기준점에서 10 mm 넘게 움직이면 초기화된다. 표시한 node3의 1 N은 하중 분담 시점을 비교하기 위한 기준이다. 실제 팔의 힘이나 제어 한도를 뜻하지 않는다.</small>
+</section></main>
+<script>
+const runs=/*CAPTURES*/;
+const el=id=>document.getElementById(id), slider=el('time'), pick=el('pick');
+const names=['node2','node3','그리퍼 밑판'],colors=['#007c73','#a76400','#4061b0'];
+const label=r=>r.id==='nominal'?'정시 대조':r.id.slice(-4)+(r.pause_ms?' · Pilot 일시 정지':'');
+const mm=v=>v.toFixed(2)+' mm', deg=v=>v.toFixed(2)+'°', sec=v=>v.toFixed(4)+'초';
+function draw(){
+ const run=runs[+pick.value], a=run.data[+slider.value], [t,x,z,gap,spin,sl1,sl2,shift]=a;
+ const cx=208+2.34*x,cz=180-2.34*z;
+ let s='<circle cx="208" cy="180" r="117" stroke="#758a96" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>';
+ s+='<circle cx="'+cx+'" cy="'+cz+'" r="117" fill="#cadee566" stroke="#5b7483" stroke-width="2"/>';
+ s+='<path d="M208 180 L'+cx+' '+cz+'" stroke="#344d5a" stroke-width="2"/><circle cx="'+cx+'" cy="'+cz+'" r="4" fill="#213c49"/>';
+ s+='<path d="M20 288V331H65" stroke="#81949a" fill="none"/><text x="12" y="280">Z ↑</text><text x="70" y="336">X →</text>';
+ let table='';
+ names.forEach((name,i)=>{
+  const [px,pz,fx,fz,load]=a.slice(8+5*i,13+5*i), color=colors[i];
+  table+='<tr><td style="color:'+color+'">'+name+'</td><td>'+fx.toFixed(2)+' N</td><td>'+fz.toFixed(2)+' N</td></tr>';
+  if(load<.01)return;
+  const u=208+px*2.34, v=180-pz*2.34, b=Math.atan2(v-cz,u-cx)*180/Math.PI,theta=Math.atan2(-fz,fx)*180/Math.PI;
+  const len=2.5*Math.hypot(fx,fz);
+  s+='<g transform="translate('+u+' '+v+')" stroke="'+color+'" fill="'+color+'"><path transform="rotate('+b+')" d="M0 -32V32" stroke-width="5" stroke-linecap="round"/><circle r="4"/>';
+  s+='<g transform="rotate('+theta+')"><path d="M0 0H'+len+'" stroke-width="3"/><path transform="translate('+len+' 0)" d="M0 0l-9 -4v8Z"/></g></g>';
+  s+='<text style="font-weight:700;fill:'+color+'" x="'+(i===2?18:337)+'" y="'+(v+5)+'">'+name+'</text>';
+ });
+ el('picture').innerHTML=s;el('forces').innerHTML=table;
+ el('clock').textContent=sec(t);el('lift').textContent=mm(z);el('close').textContent=mm(gap);el('spin').textContent=deg(spin);el('shift').textContent=mm(shift);
+ el('travel').textContent='팔 쪽 '+mm(sl1)+'　/　그리퍼 쪽 '+mm(sl2);
+ el('note').textContent=(run.events.length?'마지막 목표 이후 '+run.events.map(sec).join(', ')+'에 중심 이동이 10 mm를 넘어 기준점을 다시 잡았다. ':'마지막 목표 이후 유지 시간 초기화 없음. ')+(run.node3?'node3의 법선력은 '+sec(run.node3)+'에 처음으로 1 N을 넘었다.':'');
+}
+function select(i){
+ pick.value=i; const run=runs[i], data=run.data;
+ slider.max=data.length-1;
+ el('status').className=run.success?'ok':'bad';el('status').textContent=run.success?'5초 유지 통과':'5초 유지 미달';
+ const marks=el('marks');marks.replaceChildren();
+ const add=(label,j)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{slider.value=j;draw()};marks.append(b)};
+ add('마지막 목표',0);
+ for(const t of run.events)add('유지 시간 초기화',data.findIndex(a=>Math.abs(a[0]-t)<1e-6));
+ if(run.node3>data[0][0])add('node3 하중 분담',data.findIndex(a=>Math.abs(a[0]-run.node3)<1e-6));
+ add('20초 종료',data.length-1);slider.value=data.length-1;draw();
+}
+runs.forEach((r,i)=>{
+ const o=document.createElement('option');o.textContent=label(r);o.value=i;pick.append(o);
+ const a=r.data[r.data.length-1],tr=document.createElement('tr');
+ tr.innerHTML='<td><button>'+label(r)+'</button></td>'+[mm(a[3]),mm(a[2]),deg(a[4]),mm(a[5]),mm(a[6])].map(v=>'<td>'+v+'</td>').join('')+'<td class="'+(r.success?'ok':'bad')+'">'+r.held.toFixed(3)+' s</td>';
+ tr.querySelector('button').onclick=()=>{select(i);window.scrollTo(0,0)};el('cases').append(tr);
+});
+pick.onchange=()=>select(+pick.value);slider.oninput=draw;select(Math.max(0,runs.findIndex(r=>!r.success)));
+</script></html>

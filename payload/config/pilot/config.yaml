@@ -201,7 +201,7 @@ robot:
       arm_latency_log_path: ''
       arm_servo_thread_enable: false
       arm_servo_thread_hz: 120.0
-      baudrate: 57600
+      baudrate: 1000000
       command_direction:
       - 1
       - 1
