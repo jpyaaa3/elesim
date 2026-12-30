@@ -60,6 +60,15 @@ prefix를 광고한다. descriptor와 같은 endpoint/boot의 heartbeat가 확�
 전에는 peer를 live authority로 취급하지 않는다. startup queue는 heartbeat
 timeout 동안 최대 512 envelope만 보관한다.
 
+UI와 Sim은 상대의 endpoint와 boot가 하나로 확인되면 양쪽에서 해당 부팅의
+`control` 송신기를 미리 만든다. UI는 수신기가 연결된 뒤 세션 열기 요청을
+발행한다. Sim은 응답 방향의 연결을 확인한 뒤 요청을 세션 권한 검사에 넘긴다.
+따라서 장면 준비 중 거절과 세션 허가 모두 같은 경로로 전달된다.
+연결 대기는 세션 열기에만 적용하며 노드당 최대 64건을 한 heartbeat timeout
+이내로 보관한다. DDS 루프는 다른 메시지를 계속 처리한다. 대상 부팅이
+만료되거나 모호해지면 대기 건을 폐기한다. Protocol 6의 wire, QoS,
+세션 권한과 구동 명령 처리는 유지한다.
+
 수신 pump는 대기 중인 ROS callback을 최대 64개 처리한 뒤 검증된 envelope을
 최대 64개 전달한다. 첫 callback만 지정된 시간만큼 기다리고 나머지는 nonblocking
 처리한다. Humble의 cached ready-generator가 끝났을 때 한 번의 새 nonblocking
@@ -634,6 +643,7 @@ test server는 DDS endpoint가 아니다. 일반 IPv4 NAT/CGNAT/symmetric NAT은
 ```bash
 elesim-dev python3 workbench/tools/quality/check.py --group required
 elesim-dev python3 workbench/tests/system/smoke_topology.py
+elesim-dev python3 -m workbench.tests.system.smoke_sim_session_start
 ```
 
 

@@ -1,5 +1,18 @@
 # 구현 상태와 수용시험
 
+## UI와 Sim의 첫 세션 요청 · 2026-12-30
+
+[부팅 조건별 결과와 로그](../workbench/evidence/generated/session-match-20261230-2147/result.md) ·
+[SROS2 재현 시험](../workbench/tests/system/smoke_sim_session_start.py)
+
+UI와 Sim이 상대 부팅 ID를 확인하면 양방향 제어 송신기를 미리 준비한다.
+준비된 Sim 통신 프로세스와 실제 UI의 첫 연결은 시간 초과 2회와 15.06초에서
+시간 초과 없이 19ms로 줄었다. 노트북에서 CPU Genesis와 UI를 함께 두 번
+시작했을 때 준비 중 응답 34회와 46회 이후 세션이 열리고 양쪽 영상이 도착했다.
+두 번 모두 세션 요청 시간 초과는 없었다. 장면 빌드 중 생존 신호가 각 한 번
+만료된 뒤 복구됐다. 장시간 컴파일에 의한 통신 정지는 여전히 가능하다.
+CPU 시험은 임시로 acados를 선택하고 Home 보행을 껐다. 운영 GPU와 실물은 미검증이다.
+
 ## Sim 부팅·리셋 Home 및 첫 D100 Hug · 2026-12-30
 
 [시험 절차](research.md#부팅-직후-첫-동작-시험) ·

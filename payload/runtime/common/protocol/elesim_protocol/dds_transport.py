@@ -24,6 +24,7 @@ import uuid
 from collections import deque
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Optional
 
@@ -374,6 +375,13 @@ class DiscoveredPeer:
     topic_prefix: str
 
 
+@dataclass(frozen=True)
+class _PendingSessionOpen:
+    peer: DiscoveredPeer
+    deadline: float
+    release: Callable[[], None]
+
+
 def _float_to_ros_time(message: Any, value: float) -> None:
     seconds = max(0.0, float(value))
     whole = int(seconds)
@@ -482,6 +490,7 @@ class DdsPeerNode:
         ] = {}
         self._inbox_lock = threading.Lock()
         self._publishers: dict[tuple[str, bool], Any] = {}
+        self._pending_opens: deque[_PendingSessionOpen] = deque()
         self._closed = False
         self._heartbeat_sequence = 0
         self._last_announcement_at: Optional[float] = None
@@ -639,7 +648,11 @@ class DdsPeerNode:
             self._last_heartbeat_at = now
         expired = self.directory.expire(now=now)
         for identity in expired:
-            self._wire_descriptors.pop(identity, None)
+            peer = self._wire_descriptors.pop(identity, None)
+            if peer is not None and self._session_peer(peer):
+                writer = self._publishers.pop((peer.topic_prefix, False), None)
+                if writer is not None:
+                    self._node.destroy_publisher(writer)
             self._diagnostic(
                 "discovery",
                 dedupe=f"lost:{identity.endpoint_id}:{identity.boot_id}",
@@ -649,6 +662,8 @@ class DdsPeerNode:
             )
         self._expire_pending_inbound(now)
         self._expire_pending_heartbeats(now)
+        if self._pending_opens:
+            self._flush_session_opens()
         self.spin_once(timeout_s=0.0)
 
     def wait_for_activity(self, *, timeout_s: float) -> bool:
@@ -776,17 +791,68 @@ class DdsPeerNode:
             raise ProtocolError("DDS trace context exceeds 16 KiB")
         message.payload_json = payload_json
         message.trace_json = trace_json
+        opening = (
+            not motion
+            and envelope.message_type == "open_simulation_session"
+            and self.descriptor.role == "ui"
+        )
+        if opening and not self._session_peer(target):
+            raise DdsTransportError("invalid simulation session peer or control topic")
+        publisher = self._publisher_for(target, motion=motion)
+        if opening and self._defer_open(target, partial(publisher.publish, message)):
+            return
+        publisher.publish(message)
+
+    def _publisher_for(self, target: DiscoveredPeer, *, motion: bool = False) -> Any:
         key = (target.topic_prefix, bool(motion))
         publisher = self._publishers.get(key)
         if publisher is None:
             topic = f"{target.topic_prefix}/{'motion' if motion else 'control'}"
-            publisher = self._node.create_publisher(
-                self._RosPeerEnvelope,
-                topic,
-                self._motion_qos if motion else self._control_qos,
-            )
+            try:
+                publisher = self._node.create_publisher(
+                    self._RosPeerEnvelope,
+                    topic,
+                    self._motion_qos if motion else self._control_qos,
+                )
+            except (RuntimeError, ValueError) as exc:
+                raise DdsTransportError(f"cannot create DDS publisher for {topic}: {exc}") from exc
             self._publishers[key] = publisher
-        publisher.publish(message)
+        return publisher
+
+    def _session_peer(self, peer: DiscoveredPeer) -> bool:
+        if (self.descriptor.role, peer.descriptor.role) not in (("ui", "sim"), ("sim", "ui")):
+            return False
+        # Only prepare a writer for the boot-specific inbox, never an
+        # arbitrary topic supplied by a discovery announcement.
+        boot_key = ros_name_component(peer.identity.boot_id, fallback="boot")
+        return peer.topic_prefix == f"{self.settings.namespace}/peers/{peer.node_key}/{boot_key}"
+
+    def _defer_open(self, peer: DiscoveredPeer, release: Callable[[], None]) -> bool:
+        # A live descriptor says nothing about association on the separate
+        # VOLATILE control topic. Never block the DDS pump waiting for DDS.
+        if self._publisher_for(peer).get_subscription_count():
+            return False
+        if len(self._pending_opens) >= _MAX_RECEIVE_PER_CYCLE:
+            raise DdsTransportError("too many simulation session opens awaiting DDS matching")
+        self._pending_opens.append(_PendingSessionOpen(
+            peer, self.clock() + self.settings.heartbeat_timeout_s, release,
+        ))
+        return True
+
+    def _flush_session_opens(self) -> None:
+        for _ in range(len(self._pending_opens)):
+            pending = self._pending_opens.popleft()
+            peer = pending.peer
+            if self.clock() >= pending.deadline or self.describe(peer.identity) != peer:
+                self._diagnostic(
+                    "control", dedupe=f"unmatched:{peer.identity.boot_id}",
+                    state="session-open-discarded", endpoint=peer.identity.endpoint_id,
+                    boot=peer.identity.boot_id,
+                )
+            elif self._publisher_for(peer).get_subscription_count():
+                pending.release()
+            else:
+                self._pending_opens.append(pending)
 
     def receive(self, timeout_ms: int = 0) -> Iterator[tuple[Envelope, PeerIdentity]]:
         # One callback per pump lets a short control computation accumulate a
@@ -813,6 +879,23 @@ class DdsPeerNode:
                 if not self._inbox:
                     return
                 item = self._inbox.popleft()
+            if self.descriptor.role == "sim" and item[0].message_type == "open_simulation_session":
+                # Wait before allocating a session, so a grant or a scene-not-ready
+                # error can reach this UI and status cannot overtake the grant.
+                ui = self.describe(item[1])
+                if ui is None or not self._session_peer(ui):
+                    continue
+                try:
+                    if self._defer_open(ui, partial(self._enqueue_inbox, item)):
+                        continue
+                except DdsTransportError as exc:
+                    # The Sim IPC child returns the entire batch atomically.
+                    # A failed UI writer must not discard unrelated commands.
+                    self._diagnostic(
+                        "control", dedupe=f"open:{ui.identity.boot_id}",
+                        state="session-open-discarded", reason=str(exc),
+                    )
+                    continue
             yield item
 
     def inject_local(self, envelope: Envelope, source: Optional[PeerIdentity] = None) -> None:
@@ -826,6 +909,7 @@ class DdsPeerNode:
         if self._closed:
             return
         self._closed = True
+        self._pending_opens.clear()
         self._ready_handler = None
         self._idle_probe = None
         try:
@@ -1005,6 +1089,16 @@ class DdsPeerNode:
             return
 
     def _mark_peer_ready(self, identity: PeerIdentity) -> None:
+        peer = self._wire_descriptors[identity]
+        if self._session_peer(peer) and self.describe(identity) is not None:
+            try:
+                self._publisher_for(peer)
+            except DdsTransportError as exc:
+                # Discovery must survive a peer outside our SROS2 permissions.
+                self._diagnostic(
+                    "control", dedupe=f"prepare:{identity.boot_id}",
+                    state="writer-unavailable", endpoint=identity.endpoint_id, reason=str(exc),
+                )
         self._diagnostic(
             "discovery",
             dedupe=f"ready:{identity.endpoint_id}:{identity.boot_id}",

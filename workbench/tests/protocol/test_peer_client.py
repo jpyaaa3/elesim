@@ -19,7 +19,7 @@ from elesim_protocol import (
     PeerIdentity,
     make_envelope,
 )
-from elesim_protocol.dds_transport import DiscoveredPeer, peer_node_key
+from elesim_protocol.dds_transport import DiscoveredPeer, peer_node_key, ros_name_component
 
 
 class _Bus:
@@ -252,6 +252,7 @@ def test_dds_inbox_drops_oldest_item_at_fixed_bound() -> None:
 
 def test_dds_receive_caps_one_pump_pass() -> None:
     node = object.__new__(DdsPeerNode)
+    node.descriptor = EndpointDescriptor("robot-a", "robot")
     node._inbox = deque()
     node._inbox_lock = threading.Lock()
     node.spin_once = lambda *, timeout_s: None
@@ -277,6 +278,7 @@ def test_dds_receive_caps_one_pump_pass() -> None:
 def _callback_burst_node(events,*,expire_ready_generator=False):
     class NoReady(RuntimeError):pass
     node=object.__new__(DdsPeerNode);node._closed=False;node._executor_timeout_errors=(NoReady,)
+    node.descriptor = EndpointDescriptor("pilot-a", "pilot")
     node._ready_handler = None
     node._inbox=deque();node._inbox_lock=threading.Lock();pending=deque(events);waits=[];expired=[False]
     class Handler:
@@ -487,14 +489,30 @@ def test_peer_client_local_reply_queue_uses_max_pending_bound() -> None:
     assert [message.payload["index"] for message in client._local_queue] == [1, 2]
 
 
-def test_heartbeat_waiting_for_descriptor_is_replayed_once_descriptor_arrives() -> None:
+def _session_node(role):
     now = [10.0]
     node = object.__new__(DdsPeerNode)
     node.clock = lambda: now[0]
-    node.identity = PeerIdentity("ui-a", "boot-ui")
+    node.wall_clock = node.clock
+    node.identity = PeerIdentity(role + "-a", "boot-" + role)
+    node.descriptor = EndpointDescriptor(node.identity.endpoint_id, role)
+    node._closed = False
+    node._last_announcement_at = node._last_heartbeat_at = now[0]
+    node.spin_once = lambda *, timeout_s: False
+    node._publishers = {}
+    node._pending_opens = deque()
+    node._control_qos = object()
+    node._RosPeerEnvelope = lambda: SimpleNamespace(timestamp=SimpleNamespace())
+    sent, destroyed = [], []
+    writer = SimpleNamespace(get_subscription_count=lambda: 0, publish=sent.append)
+    node._node = SimpleNamespace(
+        create_publisher=lambda carrier, topic, qos: writer,
+        destroy_publisher=destroyed.append,
+    )
     node.settings = SimpleNamespace(
         heartbeat_timeout_s=3.5,
         security_profile="trusted-network",
+        namespace="/elesim/v6",
     )
     node.directory = PeerDirectory(heartbeat_timeout_s=3.5)
     node._wire_descriptors = {}
@@ -503,16 +521,28 @@ def test_heartbeat_waiting_for_descriptor_is_replayed_once_descriptor_arrives() 
     node._inbox = deque()
     node._pending_inbound = deque()
     node._inbox_lock = threading.Lock()
+    return node, now, writer, sent, destroyed
+
+
+def _session_descriptor(role, boot=None):
+    source = PeerIdentity(role + "-a", boot or "boot-" + role)
+    prefix = f"/elesim/v6/peers/{peer_node_key(source.endpoint_id)}/{ros_name_component(source.boot_id)}"
+    descriptor = SimpleNamespace(
+        protocol_major=6,
+        peer=SimpleNamespace(endpoint_id=source.endpoint_id, boot_id=source.boot_id),
+        role=role, capabilities=[], streams=[], descriptor_revision=1,
+        service_prefix=prefix, topic_prefix=prefix, interface_hash="elesim-v6",
+    )
+    return descriptor, SimpleNamespace(peer=descriptor.peer, descriptor_revision=1, sequence=1)
+
+
+def test_heartbeat_waiting_for_descriptor_is_replayed_once_descriptor_arrives() -> None:
+    node, now, writer, _, _ = _session_node("ui")
     diagnostics: list[dict[str, object]] = []
     node._diagnostic = lambda _channel, **fields: diagnostics.append(fields)
 
-
     source = PeerIdentity("sim-a", "boot-sim")
-    heartbeat = SimpleNamespace(
-        peer=SimpleNamespace(endpoint_id=source.endpoint_id, boot_id=source.boot_id),
-        descriptor_revision=1,
-        sequence=1,
-    )
+    descriptor, heartbeat = _session_descriptor("sim")
     waiting = make_envelope("telemetry", source.endpoint_id, target_id="ui-a", seq=1)
     node._defer_inbound(waiting, source)
     node._on_heartbeat(heartbeat)
@@ -522,23 +552,111 @@ def test_heartbeat_waiting_for_descriptor_is_replayed_once_descriptor_arrives() 
         item.get("state") == "heartbeat-before-descriptor" for item in diagnostics
     )
 
-    descriptor = SimpleNamespace(
-        protocol_major=6,
-        peer=SimpleNamespace(endpoint_id=source.endpoint_id, boot_id=source.boot_id),
-        role="sim",
-        capabilities=[],
-        streams=[],
-        descriptor_revision=1,
-        service_prefix="/elesim/v6/peers/sim_a/boot_sim",
-        topic_prefix="/elesim/v6/peers/sim_a/boot_sim",
-        interface_hash="elesim-v6",
-    )
+    assert not node._publishers
     node._on_descriptor(descriptor)
 
+    assert node._publishers == {(descriptor.topic_prefix, False): writer}
     assert node.directory.resolve("sim-a", now=now[0]) is not None
     assert any(item.get("state") == "ready" for item in diagnostics)
     assert node._pending_heartbeats == {}
     assert list(node._inbox) == [(waiting, source)]
+
+
+def test_session_open_waits_for_each_direction_without_blocking_other_traffic():
+    ui, _, forward, sent, _ = _session_node("ui")
+    sim, _, reverse, _, _ = _session_node("sim")
+    for node, other in ((ui, "sim"), (sim, "ui")):
+        descriptor, heartbeat = _session_descriptor(other)
+        node._on_descriptor(descriptor)
+        assert not node._publishers
+        node._on_heartbeat(heartbeat)
+        assert list(node._publishers) == [(descriptor.topic_prefix, False)]
+
+    opening = make_envelope("open_simulation_session", "ui-a", target_id="sim-a")
+    ui.publish(opening)
+    ui.heartbeat()
+    assert not sent
+    forward.get_subscription_count = lambda: 1
+    ui.heartbeat()
+    ui.heartbeat()
+    assert [msg.message_id for msg in sent] == [opening.message_id]
+    sim._on_envelope(sent[0], motion=False)
+    other = make_envelope("ack", "pilot-a", target_id="sim-a")
+    sim.inject_local(other, PeerIdentity("pilot-a", "boot-pilot"))
+    assert [msg for msg, _ in sim.receive()] == [other]
+    reverse.get_subscription_count = lambda: 1
+    sim.heartbeat()
+    assert [msg.message_id for msg, _ in sim.receive()] == [opening.message_id]
+    sim.heartbeat()
+    assert not list(sim.receive())
+
+
+@pytest.mark.parametrize("stale", ["expired", "overlap", "deadline"])
+def test_unmatched_open_is_discarded_before_late_match(stale):
+    ui, now, writer, sent, destroyed = _session_node("ui")
+    descriptor, heartbeat = _session_descriptor("sim")
+    ui._on_descriptor(descriptor)
+    ui._on_heartbeat(heartbeat)
+    ui.publish(make_envelope("open_simulation_session", "ui-a", target_id="sim-a"))
+    if stale == "overlap":
+        new, new_heartbeat = _session_descriptor("sim", "another-boot")
+        ui._on_descriptor(new)
+        ui._on_heartbeat(new_heartbeat)
+        assert len(ui._publishers) == 1
+    else:
+        now[0] += 3.6
+        ui._last_announcement_at = ui._last_heartbeat_at = now[0]
+        if stale == "deadline":
+            heartbeat.sequence += 1
+            ui._on_heartbeat(heartbeat)
+    writer.get_subscription_count = lambda: 1
+    ui.heartbeat()
+    assert not sent and not ui._pending_opens
+    assert destroyed == ([writer] if stale == "expired" else [])
+
+
+def test_session_prewarm_skips_pilot_and_unrelated_topic():
+    ui, _, _, _, _ = _session_node("ui")
+    pilot, beat = _session_descriptor("pilot")
+    ui._on_descriptor(pilot)
+    ui._on_heartbeat(beat)
+    sim, beat = _session_descriptor("sim")
+    sim.topic_prefix = pilot.topic_prefix
+    ui._on_descriptor(sim)
+    ui._on_heartbeat(beat)
+    with pytest.raises(DdsTransportError):
+        ui.publish(make_envelope("open_simulation_session", "ui-a", target_id="sim-a"))
+    assert not ui._publishers
+
+
+def test_sim_session_writer_failure_preserves_rest_of_batch():
+    sim, _, _, _, _ = _session_node("sim")
+    def denied(*args):
+        raise RuntimeError("not permitted")
+
+    sim._node.create_publisher = denied
+    ui, beat = _session_descriptor("ui")
+    sim._on_descriptor(ui)
+    sim._on_heartbeat(beat)
+    sim.inject_local(make_envelope("open_simulation_session", "ui-a", target_id="sim-a"),
+                     PeerIdentity("ui-a", "boot-ui"))
+    other = make_envelope("ack", "pilot-a", target_id="sim-a")
+    sim.inject_local(other, PeerIdentity("pilot-a", "boot-pilot"))
+    assert [msg for msg, _ in sim.receive()] == [other]
+    assert not sim._pending_opens
+
+
+def test_unmatched_session_open_limit():
+    ui, _, _, sent, _ = _session_node("ui")
+    descriptor, beat = _session_descriptor("sim")
+    ui._on_descriptor(descriptor)
+    ui._on_heartbeat(beat)
+    opening = make_envelope("open_simulation_session", "ui-a", target_id="sim-a")
+    for _ in range(64):
+        ui.publish(opening)
+    with pytest.raises(DdsTransportError, match="too many simulation session opens"):
+        ui.publish(opening)
+    assert len(ui._pending_opens) == 64 and not sent
 
 
 def test_direct_discovery_motion_lease_and_fenced_command() -> None:
