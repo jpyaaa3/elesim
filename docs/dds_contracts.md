@@ -269,6 +269,12 @@ Robot 미러 중 Sim motion을 거부한다. 계약 registry, payload 검사와 
 smoke의 `sim:presentation-route`가 같은 surface를 다룬다.
 
 기본 연속 `motion_command`는 latest command 성격의 depth-1 best effort다.
+Sim의 `timed_arm` 중 `start`, `start_home`, `start_hug`, `cancel`은
+제어권 획득에 사용한 기존 reliable/volatile 제어 채널로 전송한다.
+이렇게 하면 첫 동작에서 새 동작 채널의 구독 연결이 끝나기 전에 시작 명령이
+유실되는 문제를 피할 수 있다. 주기적인 `keepalive`는 기존 depth-1 동작 채널을
+사용한다. 두 채널에서 같은 boot, lease, sequence 검사를 적용하고 Sim은 궤적 ID를
+대조한다. 기존 토픽과 봉투를 그대로 사용하므로 프로토콜 v6과 ROSIDL을 유지한다.
 Robot의 순번 지정 `arm_stream`과 전체 궤적 실행용 `arm_path`는 reliable-control로 전송한다. Estop과 local
 deadman은 이 carrier나 DDS discovery callback에 의존하지 않는다.
 

@@ -26,17 +26,32 @@ TURN relay 또는 display 동작의 증거가 아니다.
 
 ## D100 Hug와 가상 모터 동역학
 
-### 일반 Hug 버튼과 Sim 179번 통합 시험
+### 부팅 직후 첫 동작 시험
 
 Node.js가 PATH에 있는 개발 설치의 `bin/`에서 다음을 실행한다. 매번 새 결과
 디렉터리를 지정한다.
 
 ```bash
-./elesim-dev python3 -m workbench.tests.system.smoke_d100_ui \
+./elesim-dev python3 -m workbench.tests.system.smoke_first_home --sros2 \
+  --output workbench/evidence/generated/first-home-01
+./elesim-dev python3 -m workbench.tests.system.smoke_d100_ui --sros2 \
   --output workbench/evidence/generated/hug-ui-01
 ```
 
-시험은 별도 시스템 ID와 CycloneDDS 도메인 179를 사용한다. UI는 헤드리스
+각 시험은 별도 시스템 ID와 새 UI·Pilot·Sim 프로세스를 사용한다. CycloneDDS는
+루프백으로 격리한다. `--sros2`는 도메인 79에 임시 역할별 인증서를 발급한다.
+옵션을 생략하면 도메인 179에서 trusted-network로 실행한다. Sim의 초기 자세와
+토크는 장면 생성 시 설정한다. 첫 동작 전 별도 팔 명령을 보내지 않는다.
+두 시험은 `sim.json`의 `first_motion`과 실행 ID를 대조하고 제어권 유지를 확인한다.
+
+Home 시험은 기본 부팅 자세에서 UI의 Home 서비스를 한 번 호출한다.
+첫 동작은 `start_home`이어야 한다. 본체 움직임으로 Pilot이 남은 구간을 재검사하면
+중단한 궤적 ID와 지점을 `recertified_after`에 기록한다. 같은 제어권에서 실측
+복귀까지 완료하고 추종 오차가 직선축 1 mm, 회전축 각각 0.015 rad 이내여야 한다.
+
+### 일반 Hug 버튼과 Sim 179번 통합 시험
+
+Hug 시험의 첫 동작은 `start_hug`여야 한다. UI는 헤드리스
 ImGui로 실제 패널에 클릭을 한 번 전달한다. 원통 중심은 사용자가 알고 입력한
 값으로 취급한다. Pilot은 실제 서비스로 시작한다. CPU Genesis 장면에는 장착형
 팔을 단 자유 본체, 바닥, 높이 1.1 m·지름 100 mm·질량 300 g 원통을 둔다.

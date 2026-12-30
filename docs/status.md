@@ -1,5 +1,24 @@
 # 구현 상태와 수용시험
 
+## Sim 부팅 직후 첫 Home과 D100 Hug · 2026-12-30
+
+[재현 절차](research.md#부팅-직후-첫-동작-시험) ·
+[Home 측정](../workbench/evidence/generated/first-command-20261230-172117/home-03/sim.json) ·
+[Hug UI](../workbench/evidence/generated/first-command-20261230-172117/hug-02/ui.json) ·
+[Hug 측정](../workbench/evidence/generated/first-command-20261230-172117/hug-02/sim.json) ·
+[전송 반복 시험](../workbench/evidence/generated/first-command-20261230-172117/delivery.json)
+
+로컬 CPU Genesis와 SROS2 루프백에서 UI·Pilot·Sim을 시험마다 새로 시작했다.
+각 시험의 첫 동작은 각각 `start_home`과 `start_hug`였다. 첫 요청의 응답 시간
+초과나 제어권 재획득은 없었다. Home은 기립 본체의 자세 변화로 69번 지점에서
+남은 구간을 재검사한 뒤 같은 제어권으로 복귀했다. 최대 추종 오차는 직선축
+0.557 mm와 회전축 0.811°였다. D100 179번은 2,001개 표본과 40틱 보정 지문이
+일치했고 7.93초 연속 유지로 통과했다.
+
+별도의 통신 시험은 합성 91점과 2,001점 시작 요청마다 Pilot·Sim 프로세스를
+교체했다. 두 종류 모두 시작 및 취소 12회씩 수신했다. 이 반복 횟수는 통신
+시험에 한정한다. 수정본의 hckang 현장 배포와 실물 구동은 검증하지 않았다.
+
 ## 일반 Sim Hug와 Robot 자동조작의 D100 179번 대조
 
 [재현 절차](research.md#일반-hug-버튼과-sim-179번-통합-시험) ·

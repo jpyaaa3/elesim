@@ -13,7 +13,7 @@ import time
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from elesim_protocol import DdsRuntimeSettings, SimulationStatusPayload
+from elesim_protocol import SimulationStatusPayload
 from elesim_sim.config import load_app_config
 from elesim_sim.control_state import SimulationStateSource
 from elesim_sim.endpoint import SimEndpoint
@@ -31,6 +31,21 @@ MODELS = ROOT/'payload/data/models'
 ASSEMBLY = MODELS/'assemblies/zed-mini'
 URDF = ASSEMBLY/'robot.physics.urdf'
 BENDS = ['j_wedge_node0']+[f'j_node{i}_node{i+1}' for i in range(9)]
+
+
+class FirstMotionEndpoint(SimEndpoint):
+    """Record the first leased motion before the normal Sim handler processes it."""
+
+    first_motion = None
+
+    def handle_envelope(self, client, message):
+        if self.first_motion is None and message.message_type == "motion_command":
+            body = message.payload
+            timed = body.get("timed_arm", {})
+            self.first_motion = dict(operation=timed.get("operation", body["command"]),
+                                     id=timed.get("id", ""))
+            print("First DDS motion", self.first_motion, flush=True)
+        super().handle_envelope(client, message)
 
 
 def save(path, data):
@@ -55,7 +70,7 @@ def setup():
     return state, bundle, profile
 
 
-def fixture(bundle, profile):
+def fixture(bundle, profile, *, initial_q=None, cylinder=True):
     import genesis as gs
     from elesim_sim.runtime import Go2Locomotion, JointLimit, SimMover, SimScene, _set_go2_initial_leg_pose
 
@@ -70,8 +85,10 @@ def fixture(bundle, profile):
                              merge_fixed_links=False, visualization=False, **profile['urdf_options']))
     bind_gears(robot, BENDS, params)
     friction = profile['friction']
-    obj = scene.add_entity(gs.morphs.Cylinder(radius=.05, height=1.1, pos=(2.,2.,.55), fixed=False),
-                           material=gs.materials.Rigid(rho=.3/(np.pi*.05**2*1.1), friction=friction['floor']))
+    obj = None
+    if cylinder:
+        obj = scene.add_entity(gs.morphs.Cylinder(radius=.05, height=1.1, pos=(2.,2.,.55), fixed=False),
+                               material=gs.materials.Rigid(rho=.3/(np.pi*.05**2*1.1), friction=friction['floor']))
     scene.build()
     floor.set_friction(friction['floor'])
     apply_link_friction(robot, arm=friction['arm'], feet=friction['feet'])
@@ -89,16 +106,19 @@ def fixture(bundle, profile):
                      linear_joint_name='j_plate_housing', roll_joint_name='j_housing_wedge', bend_joint_names=BENDS)
     sim = SimScene(scene=scene, mover=mover, go2=go2, go2_entity=robot)
     sim.geared_model = model
-    home = json.loads((ROOT/'payload/data/policies/hug-d100/manifest.json').read_text())['home']
-    mover.set_4dof_instant(*home)
+    if initial_q is None:
+        initial_q = json.loads((ROOT/'payload/data/policies/hug-d100/manifest.json').read_text())['home']
+    mover.set_4dof_instant(*initial_q)
     for _ in range(round(4./params.dt)):
-        mover.control_4dof(*home)
+        mover.control_4dof(*initial_q)
         sim.step()
     assert robot.get_vel().norm().item()<.01 and robot.get_ang().norm().item()<.05
     p, r = pose(robot)
-    print('Home base xyz and rpy (degrees)', p, Rotation.from_matrix(r).as_euler('xyz', degrees=True),
+    print('Initial base xyz and rpy (degrees)', p, Rotation.from_matrix(r).as_euler('xyz', degrees=True),
           'stage', go2.locomotion_stage, 'fault', go2.fault_reason, flush=True)
     assert go2.locomotion_stage == 'stand' and not go2.fault_reason
+    if obj is None:
+        return sim, None, None, params.dt, legs
     node = neutral_frame(URDF, 'node0')
     # Reproduce the previous PTY replay's measured offset from node0.
     axis = p+r @ (node[:3, 3]+node[:3, :3] @ [.051, .102, 0.])
@@ -110,11 +130,10 @@ def fixture(bundle, profile):
     return sim, obj, target.tolist(), params.dt, legs
 
 
-def run(out, system):
+def run(out, settings):
     state, bundle, profile = setup()
-    settings = DdsRuntimeSettings(system_id=system, domain_id=179,
-        rmw_implementation='rmw_cyclonedds_cpp', security_profile='trusted-network')
-    endpoint = SimEndpoint(endpoint_id='hug-sim', state=state, streams={}, settings=settings)
+    endpoint = FirstMotionEndpoint(endpoint_id=settings.system_id + "-sim", state=state,
+                                   streams={}, settings=settings)
     telemetry = RuntimeTelemetry(endpoint.publish_telemetry)
     rows, measured, references, bases, speeds = [], [], [], [], []
 
@@ -182,6 +201,7 @@ def run(out, system):
         ticks[:, 3] = 4095 - ticks[:, 3]
         rms = [np.sqrt(np.mean(np.square(speeds[max(i-4,0):i+1]), axis=0)) for i in range(len(speeds))]
         report = dict(timed_arm=timed, evaluation=ev, target_xyz=target, count=len(rows),
+                      first_motion=endpoint.first_motion,
                       physics_sha256=profile['sha256'],
                       plan_sha256=hashlib.sha256(np.asarray(rows,dtype='<f4').tobytes()).hexdigest(),
                       ticks_sha256=hashlib.sha256(ticks.tobytes()).hexdigest(),

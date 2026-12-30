@@ -1009,6 +1009,51 @@ def test_specialized_timed_start_requires_its_own_sim_capability(operation, capa
     _check_motion_delivery("sim", caps, body, None if capable else reason)
 
 
+@pytest.mark.parametrize("operation", ["start", "start_home", "start_hug"])
+def test_first_sim_trajectory_uses_lease_channel_and_rejects_late_motion_after_cancel(operation):
+    from elesim_protocol.timed_arm import CAPABILITY, HOME_CAPABILITY, HUG_CAPABILITY
+
+    bus = _Bus()
+    pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)
+    sim = PeerClient(EndpointDescriptor("sim-a", "sim", ("motion.arm", CAPABILITY, HOME_CAPABILITY,
+                                                         HUG_CAPABILITY)), node_factory=bus.factory)
+    publish = pilot.node.publish
+    routes = []
+
+    def record(message, *, motion=False):
+        routes.append("motion" if motion else "control")
+        publish(message, motion=motion)
+
+    pilot.node.publish = record
+    pilot.send("select_target", payload={"target_id": "sim-a"})
+    grant, = _messages(sim)
+    selected, = _messages(pilot)
+    assert selected.lease_id == grant.lease_id
+
+    def send(**fields):
+        return pilot.send("motion_command", target_id="sim-a", lease_id=grant.lease_id,
+                          payload={"command": "target", **fields})
+
+    source = {"source": "slider"} if operation == "start_home" else {}
+    start = send(**source, timed_arm=dict(id="path", operation=operation, dt_s=.01, q=[[0.] * 4] * 2))
+    assert routes == ["control", "control"]
+    assert [msg.message_id for msg in _messages(sim)] == [start.message_id]
+
+    # A latest-only keepalive may arrive after the reliable cancellation.
+    keepalive = send(**source, timed_arm=dict(id="path", operation="keepalive"))
+    cancel = send(**source, timed_arm=dict(id="path", operation="cancel"))
+    assert routes[-2:] == ["motion", "control"]
+    sim.node.queue.reverse()
+    assert [msg.message_id for msg in _messages(sim)] == [cancel.message_id]
+    error, = _messages(pilot)
+    assert error.payload["reply_to"] == keepalive.message_id
+    assert "stale_sequence" in error.payload["reason"]
+
+    slider = send(source="slider", q=[-.1, 0., 0., 0.])
+    assert routes[-1] == "motion"
+    assert [msg.message_id for msg in _messages(sim)] == [slider.message_id]
+
+
 def test_arm_profile_is_not_for_sim():
     _check_motion_delivery("sim", (), {"command": "set_arm_profile", "profile": "normal"},
                            "requires a Robot")

@@ -606,12 +606,16 @@ class PilotConnection:
                 or message.lease_id != self.lease_id
             ):
                 return
+            # The owner also sends target_released on lease expiry and shutdown.
+            reason = payload.get("reason") or "unspecified"
+            state = "released" if message_type == "target_released" and reason == "released" else "lost"
             self._diagnostic(
                 "target",
-                dedupe=f"lost:{self.active_target}",
-                state="lost",
+                dedupe=f"{state}:{self.active_target}",
+                state=state,
                 source=self.pilot_id,
                 target=self.active_target or "none",
+                reason=reason,
             )
             self.active_target = ""
             self._lease_reply_route = None

@@ -287,6 +287,31 @@ def test_pilot_discovers_and_reselects_after_target_loss() -> None:
     assert value.lease_id == "lease-b"
 
 
+@pytest.mark.parametrize(("kind", "reason"), [
+    ("target_lost", "target_peer_lost"),
+    ("target_released", "lease_expired"),
+    ("target_released", "peer_closed"),
+])
+def test_voluntary_release_does_not_hide_subsequent_loss(capsys, kind, reason):
+    value, sink, endpoint = connection()
+    for event, cause, lease in (("target_released", "released", "lease-a"), (kind, reason, "lease-b")):
+        value.handle_envelope(
+            endpoint, envelope("target_selected", {"target_id": "robot-a", "lease_id": lease},
+                               source_id="robot-a", lease_id=lease),
+        )
+        value.handle_envelope(
+            endpoint, envelope(event, {"target_id": "robot-a", "reason": cause},
+                               source_id="robot-a", lease_id=lease),
+        )
+        assert value.active_target == value.lease_id == ""
+        assert endpoint.sent[-1] == ("discover", {"payload": {}})
+    output = capsys.readouterr().out
+    assert "event=target state=released source=pilot-a target=robot-a reason=released" in output
+    assert f"event=target state=lost source=pilot-a target=robot-a reason={reason}" in output
+    assert "lease-a" not in output and "lease-b" not in output
+    assert sink.targets == ["robot-a", "", "robot-a", ""]
+
+
 def test_queued_old_lease_loss_does_not_clear_new_grant() -> None:
     value, sink, endpoint = connection()
     value.handle_envelope(

@@ -155,7 +155,9 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         qos="best-effort-motion-depth-1 or reliable-control", authority="target owner motion lease",
         notes=(
             "estop, torque_on, torque_off, ports, set_motor_tuning, set_arm_profile, Robot arm_stream (robot.arm_stream.v1), "
-            "Robot arm_path (robot.arm_path.v1) and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; other commands use best-effort-motion-depth-1; "
+            "Robot arm_path (robot.arm_path.v1) and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; "
+            "Sim timed_arm start, start_home, start_hug and cancel use reliable-control. "
+            "Sim timed_arm keepalive and other continuous targets use best-effort-motion-depth-1. "
             "arm_path uses exclusive source=curobo target operations: chunk (1..128 q4 points, 1..100000 total, 10000..100000 us), start with start_q and keepalive, fenced by id and lease; "
             "validated MotionCommandRequest; estop remains local-safe; "
             "simulation.home_gait.diagonal.v1 permits four signed diagonal primitives; simulation.home_gait.local_brake.v1 permits a fixed world XY brake circle for one translation; optional home_gait_segment identifies one authorized direction; optional home_gait requires simulation.home_gait.v1 on a mobile Sim base and arm hold; "

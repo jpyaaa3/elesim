@@ -1428,6 +1428,11 @@ class PeerClient:
             # One-shot requests must not compete with the latest-only setpoint.
             # The receiver still validates the motion lease on either topic.
             motion = command not in {"estop", "torque_on", "torque_off", "ports", "set_motor_tuning", "set_arm_profile"}
+            # The lease handshake already matched the control writer. A new
+            # motion writer can miss its first sample, so only periodic
+            # keepalives may use it for a validated Sim timed trajectory.
+            if "timed_arm" in body and body["timed_arm"]["operation"] != "keepalive":
+                motion = False
             for field, capability in _ROBOT_TRAJECTORY_CAPABILITIES.items():
                 if field not in body:
                     continue
