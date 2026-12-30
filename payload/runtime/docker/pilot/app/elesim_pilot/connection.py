@@ -35,6 +35,8 @@ from elesim_protocol import (
 )
 from elesim_protocol.tracing import current_trace_context, message_span, sampled_span
 
+from .remote_state import measured_claw_load
+
 
 @dataclass(frozen=True)
 class _Submission:
@@ -114,6 +116,7 @@ class PilotConnection:
         self.simulation_status_handler: Optional[
             Callable[[SimulationStatusPayload], None]
         ] = None
+        self.arm_stream_active = False
         self.control_tick: Optional[Callable[[], None]] = None
         self.on_closing: Optional[Callable[[], None]] = None
         self.motion_guard: Optional[Callable[[dict[str, Any]], bool]] = None
@@ -290,7 +293,8 @@ class PilotConnection:
                           owner=self.pilot_id if data.get("lease_active") is True else None,
                           torque=data.get("torque_enabled"),
                           limits=data.get("motor_current_limits_ma", {}),
-                          currents=data.get("motor_currents_ma", {}))
+                          currents=data.get("motor_currents_ma", {}),
+                          claw_load_permille=measured_claw_load(data.get("claw_load_permille")))
         if self._last_arm_send and self._last_arm_send[0] == route:
             status["sent"] = dict(self._last_arm_send[1])
         return status
@@ -328,7 +332,7 @@ class PilotConnection:
         if 'q' in payload:
             self.state_sink.remember_trajectory_q(payload['q'])
 
-    def send_trajectory_q(self, q: list[float], route: tuple[str, str, str], *, source="curobo") -> None:
+    def _require_trajectory_route(self, route):
         if threading.get_ident() != self._connection_thread_ident or self._active_endpoint is None:
             raise RuntimeError("trajectory samples must be sent on the DDS thread")
         if self.active_target != self.desired_target or self.active_target not in {
@@ -337,10 +341,16 @@ class PilotConnection:
             raise RuntimeError("trajectory control target is no longer selectable")
         if self.motion_route() != route or not all(route):
             raise RuntimeError("trajectory route fence changed")
+
+    def send_trajectory_q(self, q: list[float], route: tuple[str, str, str], *, source="curobo", stream=None) -> None:
+        self._require_trajectory_route(route)
         if source not in {"curobo", "object_scan", "reconstructed_hug"}:
             raise ValueError("invalid trajectory source")
+        payload = {"command": "target", "source": source, "q": q}
+        if stream is not None:
+            payload["arm_stream"] = stream
         sent = self._active_endpoint.send("motion_command", target_id=route[0], lease_id=route[2],
-                                   payload=self._motion_payload({"command": "target", "source": source, "q": q}))
+                                          payload=self._motion_payload(payload))
         self._remember_send(sent, q, source)
         self.state_sink.remember_trajectory_q(q)
 
@@ -461,7 +471,7 @@ class PilotConnection:
                     # Target updates are coalesced to the latest value; poll
                     # twice per former cycle so an operator slider does not
                     # wait behind a 20 ms DDS receive timeout.
-                    messages = tuple(endpoint.receive(timeout_ms=10))
+                    messages = tuple(endpoint.receive(timeout_ms=2 if self.arm_stream_active else 10))
                     self.state_sink.peer_connected(bool(endpoint.registered))
                     for message in messages:
                         self.handle_envelope(endpoint, message)

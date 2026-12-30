@@ -17,6 +17,7 @@ from elesim_protocol import (
     motor_deg_to_sim_q,
     sim_q_to_motor_deg,
 )
+from elesim_protocol.payloads import validate_arm_stream
 from elesim_robot.arm.dynamixel import (
     DXL_CURRENT_UNIT_MA,
     load_hardware,
@@ -61,9 +62,12 @@ class RobotRuntime:
         self.imu_reader = TeensyReader(imu_device) if imu_device else None
 
         self.torque_enabled = False
+        self._stream_id = ""
+        self._stream_received = self._stream_total = 0
         self.active_lease = ""
         self.pilot_id = ""
         self.last_seq = -1
+        self._communication_hold = False
         self.safety_fault = ""
         self._imu_model_selection_id = ""
 
@@ -126,6 +130,8 @@ class RobotRuntime:
         self.pilot_id = ""
         self.active_lease = ""
         self.last_seq = -1
+        self._stream_id = ""
+        self._stream_received = self._stream_total = 0
         self._imu_model_selection_id = ""
 
     def _stop_go2(self) -> None:
@@ -159,7 +165,8 @@ class RobotRuntime:
         try:
             self.hw.safe_hold_arm()
         except Exception as exc:
-            self._trip_safety_fault(f"arm safe hold failed: {exc!r}")
+            if not self._native_hold_active():
+                self._trip_safety_fault(f"arm safe hold failed: {exc!r}")
         if go2_failure is not None:
             raise go2_failure
 
@@ -182,12 +189,28 @@ class RobotRuntime:
                 self.hw.torque_off_all()
             except Exception as exc:
                 failures.append(("arm torque disable", exc))
-        self.torque_enabled = False
+        if self.hw is not None and getattr(self.hw, "native_safety", False) is True:
+            try:
+                self.torque_enabled = self.hw.snapshot().torque_enabled
+            except Exception as exc:
+                failures.append(("arm torque verification", exc))
+        else:
+            self.torque_enabled = False
         return failures
 
+    def _native_hold_active(self) -> bool:
+        # A native fault may race a command between two status ticks.
+        if getattr(self.hw, "native_safety", False) is True:
+            try:
+                self._monitor_hardware(self.clock(), force=True)
+            except Exception:
+                return False
+        return self._communication_hold
+
     def _trip_safety_fault(self, reason: str, *, stop_idle_go2: bool = False) -> None:
-        if self.safety_fault:
+        if self.safety_fault and not self._communication_hold:
             return
+        self._communication_hold = False
         self.safety_fault = str(reason)
         # Say why, on the way down.  This latch disables arm torque, and until
         # now it did so silently: the operator saw the arm go limp mid-motion
@@ -244,9 +267,19 @@ class RobotRuntime:
             sample = self.hw.snapshot()
             self.torque_enabled = sample.torque_enabled
             self._read_failures = sample.read_failures
-            if sample.valid:
-                self._arm_snapshot = self._arm_snapshot_from_native(sample)
-            if sample.fault and not self.safety_fault:
+            self._arm_snapshot = self._arm_snapshot_from_native(sample) if sample.valid else None
+            if sample.fault and getattr(sample, "communication_hold", False) is True:
+                if not self.safety_fault:
+                    self._communication_hold = True
+                    self.safety_fault = sample.fault
+                    print(f"[robot] {sample.fault}", flush=True)
+                    if self._go2_motion_active:
+                        try:
+                            self._stop_go2()
+                        except Exception as exc:
+                            self.safety_fault += f"; GO2 stop failed: {exc!r}"
+                            print(f"[robot] {self.safety_fault}", flush=True)
+            elif sample.fault:
                 self._trip_safety_fault(sample.fault)
             return
         period = float(self.safety.monitor_period_s)
@@ -381,6 +414,8 @@ class RobotRuntime:
                     "go2_vel", "go2_sport_pose", "go2_obstacles_avoid_enable",
                 ))
             )
+            if not go2_command and command in {"target", "torque_on"} and self._native_hold_active():
+                return False, self.safety_fault
             self._trip_safety_fault(f"hardware command failed: {exc!r}", stop_idle_go2=go2_command)
             return False, self.safety_fault
 
@@ -393,6 +428,9 @@ class RobotRuntime:
             except OSError:
                 return False, "port_listing_failed"
             return True, "ports: " + (", ".join(ports[:16]) or "none")
+        if (command == "set_imu_model"
+                and self._stream_id and 0 <= self.hw.stream_consumed() < self._stream_total):
+            return False, "arm_stream_active"
         if command == "set_imu_model":
             selection_id = payload.get("selection_id")
             if (
@@ -432,6 +470,7 @@ class RobotRuntime:
                 return False, "torque_must_be_off"
             if self.hw is not None and getattr(self.hw, "native_safety", False) is True:
                 self.hw.clear_fault()
+            self._communication_hold = False
             self.safety_fault = ""
             self._read_failures = 0
             self._monitor_hardware(self.clock(), force=True)
@@ -448,6 +487,7 @@ class RobotRuntime:
             if self.hw is None or getattr(self.hw, "native_safety", False) is not True:
                 return False, "native_arm_unavailable"
             motor_id = self.hw.reboot_faulted_motor()
+            self._communication_hold = False
             self.safety_fault = ""
             self._read_failures = 0
             self._read_error = ""
@@ -474,7 +514,34 @@ class RobotRuntime:
             return True, "go2_velocity"
         return False, "unsupported_command"
 
+    def _enqueue_target(self, payload):
+        if not self.torque_enabled or self.hardware_config.baudrate != 1000000 or not hasattr(self.hw, "enqueue_q"):
+            return False, "arm_stream_requires_1mbps_native_torque"
+        try:
+            stream = validate_arm_stream(payload)
+            q, reason = self._parse_q(payload["q"])
+            if q is None:
+                raise ValueError(reason)
+            first = stream["index"] == 0
+            if first and stream["id"] == self._stream_id:
+                raise ValueError("duplicate arm stream start")
+            if not first and stream["id"] != self._stream_id:
+                raise ValueError("unexpected arm stream id")
+            self.hw.enqueue_q(payload["q"], index=stream["index"], count=stream["count"],
+                              period_us=stream["period_us"])
+            self._stream_id = stream["id"]
+            self._stream_received = stream["index"] + 1
+            self._stream_total = stream["count"]
+            return True, "arm_stream_accepted"
+        except (RuntimeError, ValueError) as exc:
+            # A delayed continuation cannot replace a newer manual goal with hold.
+            if self._stream_id and 0 <= self.hw.stream_consumed() < self._stream_total:
+                self.stop_motion()
+            return False, f"arm_stream_rejected: {exc}"[:512]
+
     def _apply_target(self, payload: dict[str, Any]) -> tuple[bool, str]:
+        if "arm_stream" in payload:
+            return self._enqueue_target(payload)
         if "u" in payload:
             return False, "legacy_u_not_supported"
 
@@ -615,8 +682,20 @@ class RobotRuntime:
         }
         if self.hw is not None and getattr(self.hw, "native_safety", False):
             native_state = self.hw.snapshot()
+            if self._stream_id:
+                consumed = self.hw.stream_consumed()
+                if consumed >= 0:
+                    result["arm_stream"] = dict(id=self._stream_id, consumed=consumed,
+                                                received=self._stream_received)
             result["imu_model"] = {"id": native_state.model_id, "version": native_state.model_version}
             result["imu_feedback_connected"] = native_state.imu_valid
+            axes = getattr(native_state, "torque_by_id", None)
+            if axes and self.safety_fault:
+                # Preserve the wire schema while disambiguating partial shutdown.
+                labels = {True: "ON", False: "OFF", None: "UNKNOWN"}
+                states = ", ".join(f"{key}={labels[value]}" for key, value in axes.items())
+                result["safety_fault"] = f"{self.safety_fault}; torque [{states}]"
+                result["torque_enabled"] = native_state.torque_enabled
         if self._read_error:
             result["read_error"] = self._read_error
         if self.imu_reader is not None:

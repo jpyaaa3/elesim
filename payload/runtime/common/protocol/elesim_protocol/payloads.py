@@ -297,6 +297,10 @@ class OperatorViewSnapshot:
             command = trajectory.get("arm_command")
             if isinstance(command, Mapping) and "lease_reply" in command and type(command["lease_reply"]) is not bool:
                 raise ProtocolError("operator view arm_command.lease_reply must be a boolean")
+            if isinstance(command, Mapping):
+                load = command.get("claw_load_permille")
+                if load is not None and (type(load) is not int or not 0 <= load <= 1000):
+                    raise ProtocolError("operator view arm_command.claw_load_permille must be 0..1000 or null")
         return cls(
             state={str(key): value for key, value in state.items()},
             service={str(key): value for key, value in service.items()},
@@ -370,6 +374,24 @@ class MockHugExecutionRequest:
         return payload
 
 
+ARM_STREAM_CAPABILITY = "robot.arm_stream.v1"
+
+
+def validate_arm_stream(raw):
+    if set(raw) != {"command", "source", "q", "arm_stream"} or (
+            raw["command"] != "target" or raw["source"] != "curobo"):
+        raise ProtocolError("arm_stream requires an exclusive planned arm target")
+    data = _object(raw["arm_stream"], context="arm_stream")
+    _unknown(data, {"id", "index", "count", "period_us"}, context="arm_stream")
+    if not isinstance(data.get("id"), str) or data["id"] != _identifier(data["id"], name="arm stream id"):
+        raise ProtocolError("invalid arm stream id")
+    count = _integer(data.get("count"), name="count", minimum=1, maximum=100000)
+    _integer(data.get("index"), name="index", minimum=0, maximum=count-1)
+    _integer(data.get("period_us"), name="period_us", minimum=10000, maximum=100000)
+    _vector(raw["q"], 4, name="motion q")
+    return data
+
+
 @dataclass(frozen=True)
 class MotionCommandRequest:
     command: str
@@ -388,6 +410,8 @@ class MotionCommandRequest:
         if "u" in raw:
             raise ProtocolError("legacy u motor targets are not supported by protocol v6")
         body = demo_motion_body(raw) if "demo_sample_s" in raw or raw.get("source") == "demo_sport" else raw
+        if "arm_stream" in body and body is raw:
+            validate_arm_stream(body)
         if body.get("source") == "manual_arm" and (
             command != "target" or body.keys() != {"command", "source", "q"}
         ):
@@ -467,6 +491,12 @@ class TelemetryPayload:
     @classmethod
     def from_payload(cls, payload: object) -> "TelemetryPayload":
         raw = _object(payload, context="telemetry")
+        if "arm_stream" in raw:
+            progress = _object(raw["arm_stream"], context="arm stream progress")
+            _unknown(progress, {"id", "consumed", "received"}, context="arm stream progress")
+            _identifier(progress.get("id"), name="arm stream id")
+            received = _integer(progress.get("received"), name="received", minimum=1, maximum=100000)
+            _integer(progress.get("consumed"), name="consumed", minimum=0, maximum=received)
         if "motor_current_limits_ma" in raw:
             limits = _object(raw["motor_current_limits_ma"], context="arm current limits")
             if set(limits) != {"1", "2", "3", "4"}:

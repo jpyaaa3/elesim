@@ -185,7 +185,10 @@ class DemoPanel(ControlPanel):
             imgui.push_style_color(imgui.COLOR_TEXT, *(RED if self.fault else AMBER), 1.)
             imgui.text_wrapped(self.fault or self.path["blocked"])
             if self.fault:
-                imgui.text_wrapped("Arm torque OFF requested. Verify at the robot.")
+                if self.fault.startswith("communication hold:"):
+                    imgui.text_wrapped("Communication hold. Support the arm and verify each motor at the robot.")
+                else:
+                    imgui.text_wrapped("Arm torque OFF requested. Verify at the robot.")
             imgui.pop_style_color()
         if self.error or self.link.last_error:
             imgui.text_wrapped(self.error or self.link.last_error)
@@ -338,6 +341,8 @@ class DemoPanel(ControlPanel):
                         imgui.text("Hold contact %.0f%%    Slip %.1f mm" %
                                    (100*proof["held_fraction"], 1000*proof["held_slip_m"]))
             else:
+                load = command.get("claw_load_permille")
+                imgui.text("Gripper load   " + ("--" if load is None else f"{load/10:.1f}%"))
                 currents = command.get("currents", {})
                 imgui.text("mA   " + "    ".join(str(currents.get(str(i), "--")) for i in range(1, 5)))
         else:

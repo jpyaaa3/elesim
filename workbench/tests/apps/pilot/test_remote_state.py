@@ -138,6 +138,11 @@ def test_estimated_gripper_load_is_separate_from_motor_current():
     snapshot = state.snapshot(tx_seq=0)
     assert snapshot.claw_load_permille == 375
     assert snapshot.motor_currents_ma == {"1": 120}
+    state.accept_telemetry({"device": "arm", "claw_load_permille": 0})
+    assert state.snapshot(tx_seq=0).claw_load_permille == 0
+    assert state.snapshot(tx_seq=0).motor_currents_ma == {}
+    state.accept_telemetry({"device": "arm"})
+    assert state.snapshot(tx_seq=0).claw_load_permille is None
 
 
 def test_target_switch_clears_previous_robot_measurements() -> None:

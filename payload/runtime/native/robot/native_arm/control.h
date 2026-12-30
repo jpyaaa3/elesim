@@ -68,6 +68,9 @@ int elesim_arm_set_roll_current_limit_ma(void* handle, int32_t limit,
                                          char* error, size_t error_size);
 int elesim_arm_manual_q(void* handle, const double* q,
                         char* error, size_t error_size);
+int elesim_arm_enqueue(void* handle, const double* q, int32_t index, int32_t count,
+                       int32_t period_us, char* error, size_t size);
+int elesim_arm_consumed(void* handle);
 int elesim_arm_command_q(void* handle, const double* q,
                          char* error, size_t error_size);
 int elesim_arm_select_model(void* handle, const char* model_id, int32_t version,
@@ -88,6 +91,11 @@ int elesim_arm_snapshot(void* handle, ElesimArmSnapshot* snapshot,
 // Additive diagnostic read. A 32 KiB buffer holds one window, empty if no new samples.
 int elesim_arm_take_current_log(void* handle, char* output, size_t capacity,
                                 char* error, size_t error_size);
+int elesim_arm_snapshot_with_hold(void* handle, ElesimArmSnapshot* snapshot,
+                                  char* fault, size_t fault_size, int32_t* holding);
+// Five entries in ID order, -1 unknown, 0 off, 1 on.
+int elesim_arm_snapshot_axes(void* handle, ElesimArmSnapshot* snapshot, char* fault,
+                             size_t fault_size, int32_t* holding, int32_t* torque_by_id);
 int elesim_arm_close(void* handle, char* error, size_t error_size);
 void elesim_arm_destroy(void* handle);
 

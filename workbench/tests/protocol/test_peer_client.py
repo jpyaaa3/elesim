@@ -997,3 +997,33 @@ def test_specialized_timed_start_requires_its_own_sim_capability(operation, capa
     caps = ("simulation.timed_arm.v1", capability) if capable else ("simulation.timed_arm.v1",)
     body = {"timed_arm": {"id": "home", "operation": operation, "dt_s": .01, "q": [[0.] * 4] * 2}}
     _check_motion_delivery("sim", caps, body, None if capable else reason)
+
+
+@pytest.mark.parametrize("role,capable", [("robot", True), ("robot", False), ("sim", True)])
+def test_robot_stream_reliable_and_capability_fenced(role, capable):
+    from elesim_protocol.payloads import ARM_STREAM_CAPABILITY
+
+    bus = _Bus()
+    pilot = PeerClient(EndpointDescriptor("pilot-a", "pilot"), node_factory=bus.factory)
+    caps = ("motion.arm", ARM_STREAM_CAPABILITY) if capable else ("motion.arm",)
+    target = PeerClient(EndpointDescriptor("target-a", role, caps), node_factory=bus.factory)
+    pilot.send("select_target", payload={"target_id": "target-a"})
+    grant, = _messages(target)
+    _messages(pilot)
+    raw = dict(command="target", source="curobo", q=[-.12, 0., 0., 0.],
+               arm_stream=dict(id="run", index=0, count=10, period_us=10000))
+    if role != "robot" or not capable:
+        with pytest.raises(DdsTransportError, match="capability"):
+            pilot.send("motion_command", target_id="target-a", lease_id=grant.lease_id, payload=raw)
+        return
+    topics = []
+    publish = pilot.node.publish
+
+    def record(message, *, motion=False):
+        topics.append(motion)
+        publish(message, motion=motion)
+
+    pilot.node.publish = record
+    pilot.send("motion_command", target_id="target-a", lease_id=grant.lease_id, payload=raw)
+    assert topics == [False]
+    assert _messages(target)[0].payload == raw

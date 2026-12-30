@@ -110,7 +110,8 @@ def hardware_report(config, *, device="", camera=None, library_path=None, demo=F
                   imu_device=config.imu_device, camera=config.camera.backend if camera else None,
                   go2=active, issues=issues)
     if demo:
-        report.update(current_limit_ma=arm.current_limit_ma, roll_current_limit_ma=arm.roll_current_limit_ma)
+        report.update(current_limit_ma=arm.current_limit_ma, roll_current_limit_ma=arm.roll_current_limit_ma,
+                      arm_stream=arm.baudrate == 1000000)
     for key in ("device", "imu_device"):
         name = report[key]
         if name and (not Path(name).is_char_device() or not os.access(name, os.R_OK | os.W_OK)):
@@ -210,7 +211,10 @@ def _run() -> None:
                 format=config.rgbd.format,
             )
 
+    from elesim_protocol.payloads import ARM_STREAM_CAPABILITY
     capabilities = [CAPABILITY_MOTION_ARM]
+    if config.arm.baudrate == 1000000 and (str(args.device).strip() or config.device):
+        capabilities.append(ARM_STREAM_CAPABILITY)
     if not config.arm.claw_enabled:
         capabilities.append(CAPABILITY_ARM_WITHOUT_CLAW)
     if camera_enabled:

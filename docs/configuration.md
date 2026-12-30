@@ -508,6 +508,8 @@ Robot 설정 schema 5의 `arm.claw_enabled`는 불리언이며 기본값은 `tru
 단독 그리퍼 명령은 `claw_not_installed`로 거절한다. 팔 관절 목표에 포함된
 그리퍼 상태는 무시한다. 4축·5축 모두 직접 수동 목표를 지원하는 ABI 6이 필요하다.
 4축 모드는 `elesim_arm_set_claw_enabled`로 설정한다.
+demo는 ABI 6에서도 enqueue, consumed 및 snapshot_axes 심볼을 추가로
+검사하므로 네이티브 라이브러리와 Robot 패키지를 함께 갱신한다.
 
 `arm.roll_current_limit_ma`를 설정하면 ID 2의 소프트웨어 전류 차단 기준만
 바뀐다. 값을 생략하면 ID 1–4 모두에 `arm.current_limit_ma`를 적용한다.

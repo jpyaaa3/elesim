@@ -174,6 +174,10 @@ def test_decoded_video_does_not_imply_live_mirror():
 def test_headless_imgui_draws_operator_states(monkeypatch):
     imgui = pytest.importorskip("imgui")
     labels = []
+    plain, warnings = [], []
+    draw_plain, draw_warning = imgui.text, imgui.text_wrapped
+    monkeypatch.setattr(imgui, "text", lambda msg: plain.append(msg) or draw_plain(msg))
+    monkeypatch.setattr(imgui, "text_wrapped", lambda msg: warnings.append(msg) or draw_warning(msg))
     draw_text = imgui.text_colored
 
     def record_label(text, *args, **kwargs):
@@ -196,7 +200,7 @@ def test_headless_imgui_draws_operator_states(monkeypatch):
         assert not hasattr(panel, "servoing")
         for size in ((1280, 800), (680, 500)):
             io.display_size = size
-            for phase in ("idle", "ready", "executing", "failed", "safety-stop", "offline"):
+            for phase in ("idle", "ready", "executing", "failed", "safety-stop", "hold", "offline"):
                 limits = {str(i): 4400 for i in range(1, 5)}
                 if phase == "ready":
                     limits.update({"1": 2500, "3": 2500, "4": 2500})
@@ -206,22 +210,32 @@ def test_headless_imgui_draws_operator_states(monkeypatch):
                     control_mapping=decode_value(encode_value(SimMappingConfig())),
                     current_control_u=ControlU(240., 180., 10., 10.),
                     arm_trajectory=dict(phase=phase, plan_id="b"*32, waypoint=23, waypoints=2001,
-                                        arm_command=dict(fresh=phase != "failed", limits=limits),
+                                        arm_command=dict(fresh=phase != "failed", limits=limits,
+                                                         measured=[0.]*4, claw_load_permille={
+                                                             "idle": 0, "ready": 250}.get(phase)),
                                         demo_generation="a"*32))
-                if phase == "safety-stop":
+                if phase in ("safety-stop", "hold"):
                     session._service["current_host_state"].safety_fault = (
                         "motor current limit exceeded: ID 2 measured 2859 mA (limit 2500 mA)")
+                    if phase == "hold":
+                        session._service["current_host_state"].safety_fault = "communication hold: ID 2"
                     session._service["demo_ticket"] = ""
                     del session._service["arm_trajectory"]["demo_generation"]
                 for tab in panel._workspace_tabs:
                     before = len(labels)
+                    warnings.clear()
                     panel._workspace_tab_request = tab
                     imgui.new_frame()
                     panel._draw_controls_window()
                     imgui.render()
                     assert imgui.get_draw_data().total_vtx_count
-                    if phase in ("safety-stop", "offline", "failed"):
+                    if phase == "hold":
+                        assert any("Communication hold" in msg for msg in warnings)
+                        assert not any("OFF requested" in msg for msg in warnings)
+                    if phase in ("safety-stop", "hold", "offline", "failed"):
                         assert len(labels) == before
+        assert {s for s in plain if s.startswith("Gripper load")} == {
+            "Gripper load   0.0%", "Gripper load   25.0%", "Gripper load   --"}
         assert set(labels) == {"Arm limit  4400 mA", "Arm limit  2500/4400/2500/2500 mA"}
     finally:
         imgui.destroy_context(context)

@@ -113,6 +113,8 @@ class NativeArmState:
     model_id: str
     model_version: int
     imu_valid: bool
+    communication_hold: bool = False
+    torque_by_id: dict[int, bool | None] | None = None
 
 
 def _native_config(
@@ -182,7 +184,9 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         raise RuntimeError("Robot C++ arm ABI mismatch; rebuild the native controller")
     abi.argtypes = []
     abi.restype = ctypes.c_int
-    if abi() != 6:
+    if abi() != 6 or not all(hasattr(library, name) for name in (
+        "elesim_arm_enqueue", "elesim_arm_consumed", "elesim_arm_snapshot_axes",
+    )):
         raise RuntimeError("Robot C++ arm ABI mismatch; rebuild the native controller")
     pointer = ctypes.c_void_p
     error = ctypes.c_void_p
@@ -203,6 +207,13 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
     for function in (library.elesim_arm_command_q, library.elesim_arm_manual_q):
         function.argtypes = [pointer, ctypes.POINTER(ctypes.c_double), error, size]
         function.restype = ctypes.c_int
+    library.elesim_arm_enqueue.argtypes = [
+        pointer, ctypes.POINTER(ctypes.c_double), ctypes.c_int32, ctypes.c_int32,
+        ctypes.c_int32, error, size,
+    ]
+    library.elesim_arm_enqueue.restype = ctypes.c_int
+    library.elesim_arm_consumed.argtypes = [pointer]
+    library.elesim_arm_consumed.restype = ctypes.c_int
     library.elesim_arm_select_model.argtypes = [
         pointer, ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(_ArmProgram), error, size,
     ]
@@ -216,6 +227,17 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
     if hasattr(library, "elesim_arm_take_current_log"):
         library.elesim_arm_take_current_log.argtypes = [pointer, pointer, size, error, size]
         library.elesim_arm_take_current_log.restype = ctypes.c_int
+    if hasattr(library, "elesim_arm_snapshot_axes"):
+        library.elesim_arm_snapshot_axes.argtypes = [
+            *library.elesim_arm_snapshot.argtypes, ctypes.POINTER(ctypes.c_int32),
+            ctypes.POINTER(ctypes.c_int32),
+        ]
+        library.elesim_arm_snapshot_axes.restype = ctypes.c_int
+    if hasattr(library, "elesim_arm_snapshot_with_hold"):
+        library.elesim_arm_snapshot_with_hold.argtypes = [
+            *library.elesim_arm_snapshot.argtypes, ctypes.POINTER(ctypes.c_int32),
+        ]
+        library.elesim_arm_snapshot_with_hold.restype = ctypes.c_int
     library.elesim_arm_reboot_faulted_motor.argtypes = [
         pointer, ctypes.POINTER(ctypes.c_int32), error, size,
     ]
@@ -313,7 +335,8 @@ class NativeArm:
     def _log_currents(self) -> None:
         output = ctypes.create_string_buffer(32 * 1024)
         while True:
-            self._log_stop.wait(1.0)
+            # Five replies per 10 ms scan. Drain before the 256-entry ring wraps.
+            self._log_stop.wait(0.4)
             with self._log_lock:
                 if not self._handle:
                     return
@@ -345,6 +368,12 @@ class NativeArm:
     def command_q(self, q: tuple[float, float, float, float]) -> None:
         values = (ctypes.c_double * 4)(*q)
         self._call("elesim_arm_command_q", values)
+
+    def enqueue_q(self, q, *, index: int, count: int, period_us: int) -> None:
+        self._call("elesim_arm_enqueue", (ctypes.c_double * 4)(*q), index, count, period_us)
+
+    def stream_consumed(self) -> int:
+        return self._library.elesim_arm_consumed(self._handle)
 
     def manual_q(self, q: tuple[float, float, float, float]) -> None:
         values = (ctypes.c_double * 4)(*q)
@@ -386,7 +415,21 @@ class NativeArm:
             raise RuntimeError("Robot C++ arm controller is closed")
         result = _ArmSnapshot()
         fault = ctypes.create_string_buffer(512)
-        if self._library.elesim_arm_snapshot(self._handle, ctypes.byref(result), fault, len(fault)) != 0:
+        holding = ctypes.c_int32()
+        args = (self._handle, ctypes.byref(result), fault, len(fault))
+        extended = getattr(self._library, "elesim_arm_snapshot_with_hold", None)
+        axes = getattr(self._library, "elesim_arm_snapshot_axes", None)
+        torque = None
+        if axes is not None:
+            values = (ctypes.c_int32 * 5)()
+            rc = axes(*args, ctypes.byref(holding), values)
+            torque = {key: None if value < 0 else bool(value)
+                      for key, value in zip(self.ids, values)}
+        elif extended is not None:
+            rc = extended(*args, ctypes.byref(holding))
+        else:
+            rc = self._library.elesim_arm_snapshot(*args)
+        if rc != 0:
             raise RuntimeError(fault.value.decode("utf-8", errors="replace"))
         return NativeArmState(
             sampled_at=float(result.sampled_monotonic_s),
@@ -397,6 +440,8 @@ class NativeArm:
             read_failures=int(result.read_failures),
             fault=fault.value.decode("utf-8", errors="replace"),
             valid=bool(result.valid),
+            communication_hold=bool(holding.value),
+            torque_by_id=torque,
             model_id=result.model_id.decode("ascii", errors="replace"),
             model_version=int(result.model_version),
             imu_valid=bool(result.imu_valid),

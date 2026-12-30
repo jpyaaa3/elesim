@@ -31,6 +31,10 @@
   Robot이 기존 전용 IPC로 전달한다. UI에는 Unitree SDK와 전용망이 필요 없다.
   기동 시 `stand_on_start`와 `gait_on_start`는 모두 `none`이다.
   종료 시에는 `shutdown_mode: stop`으로 StopMove를 요청한다.
+  팔의 `baudrate` 기본값은 57600이다. 다섯 모터가 이미 1000000으로
+  설정된 구성에서만 1 Mbps를 지정한다. 설치기는 모터 설정을 바꾸지 않는다.
+  1 Mbps에서는 토크 ON 중 100 Hz로 일괄 읽기를 시도하고 고정 D100 목표를
+  순서대로 처리한다. 57600에서는 기존 개별 읽기와 목표 전송을 사용한다.
   로컬 `check robot` 성공은 장치의 동작 확인을 대신하지 않는다.
 
 ## 검증과 패키징

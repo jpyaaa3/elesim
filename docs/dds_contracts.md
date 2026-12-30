@@ -6,6 +6,19 @@
 registry다. 새 메시지·field·QoS는 구현보다 먼저 protocol/schema 결정을
 기록하고 registry, validator, contract test, process smoke를 함께 바꾼다.
 
+### Demo 고정 경로의 순차 전송
+Protocol 6의 선택 확장 `robot.arm_stream.v1`을 지원하는 Robot에 한해
+실측 시각을 포함한 자동 q 목표를 reliable-control로 보낸다. `arm_stream`은
+실행 id, index(0부터), count와 period_us다. Robot은 같은 id의 received,
+consumed를 보고한다. 수동, Sim, Sport에는 적용하지 않는다. 제어권·실측
+검사를 유지하며 상태의 그리퍼 부하(‰)는 전류와 구분한다.
+
+1 Mbps 구성에서 Robot의 16칸 버퍼는 첫 목표 수신 후 30 ms부터
+제어 주기(10 ms)당 최대 한 목표를 처리한다. 속도 제한으로 한 번에
+도달하지 못하면 같은 목표를 유지한다. 처리 중 150 ms 동안 새 목표가
+없으면 남은 버퍼를 버리고 위치 유지를 요청한다. Pilot은 마지막 목표의
+처리 보고와 실측 수렴을 모두 확인한다. 취소 시 버퍼를 폐기한다.
+
 ### Demo 실측 왕복 지연 제한
 
 Protocol 6의 기존 motion_command에 전용 Robot capability

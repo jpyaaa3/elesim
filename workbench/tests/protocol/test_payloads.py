@@ -532,3 +532,15 @@ def test_origin_request_requires_exact_identity_bounded_ttl_and_no_pose_override
     assert _simulation_command("reset_mirror_origin", args).arguments == args
     with pytest.raises(ProtocolError):
         _simulation_command("reset_mirror_origin", {**args, **patch})
+
+
+def test_robot_arm_stream_schema():
+    meta = dict(id="run", index=1, count=2, period_us=10000)
+    raw = dict(command="target", source="curobo", q=[-.12, 0, 0, 0], arm_stream=meta)
+    assert MotionCommandRequest.from_payload(raw).raw == raw
+    for fields in (dict(source="manual_arm"), dict(go2_vel=[0, 0, 0]), dict(command="torque_on")):
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**raw, **fields})
+    for bad in (dict(index=True), dict(count=1), dict(period_us=9999), dict(id=1), dict(extra=0)):
+        with pytest.raises(ProtocolError):
+            MotionCommandRequest.from_payload({**raw, "arm_stream": {**meta, **bad}})

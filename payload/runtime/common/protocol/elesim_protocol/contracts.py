@@ -105,6 +105,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
                "plan_reconstructed_hug(target_id) prepares a Sim-only path from the completed local scan; "
                "save_arm_trajectory(name, completion_id) and load_arm_trajectory(id) use Pilot-local files. "
                "Loading only prepares replay or a separate return. Optional arm_residual, manual_clearance, arm_command and planner_startup are diagnostic. Optional arm_command.lease_reply is a boolean grant receipt only. "
+               "Optional arm_command.claw_load_permille is estimated gripper load (0..1000 or null). "
                "Optional arm_trajectory.failure_origin links a failed action to request_id and failed_utc. "
                "execution uses execute_arm_trajectory(plan_id); no mesh bytes or model paths in the intent; "
                "additive plan/start/cancel_mobile_manipulation orchestrates Sim-only observation and placement; "
@@ -155,7 +156,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         "motion_command", ("pilot",), ("robot", "sim"),
         qos="best-effort-motion-depth-1 or reliable-control", authority="target owner motion lease",
         notes=(
-            "estop, torque_on, torque_off, ports and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; other commands use best-effort-motion-depth-1; "
+            "estop, torque_on, torque_off, ports, Robot arm_stream (robot.arm_stream.v1) and standalone Robot manual_arm q, legacy slider, Home and gripper goals use reliable-control; other commands use best-effort-motion-depth-1; "
             "validated MotionCommandRequest; estop remains local-safe; "
             "arm.demo-measured.v1 echoes demo_sample_s on Demo torque-on, standalone arm or claw targets; "
             "motion.demo-sport.v1 adds standalone demo_sport targets with the same echo. "
@@ -194,6 +195,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
             "for RGB-D pairing; measurement_monotonic_s retains its existing freshness meaning; "
             "optional go2_base_sim_time_s records the nonnegative physics time of this measured Sim base pose; "
             "Robot go2_pose_source is measured, unavailable, last_valid or configured_default. "
+            "Optional Robot arm_stream reports id, received and consumed counts. "
             "Only measured supplies go2. Optional go2_fallback and go2_pose_reason are diagnostic only. "
             "Sim go2_controller_fault is an additive 0..512 character locomotion fault string; "
             "empty clears it after explicit controller reset and grants no motion authority; "

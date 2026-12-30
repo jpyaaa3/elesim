@@ -475,12 +475,9 @@ def _fmt_ma(value: object) -> str:
 
 
 def _fmt_load(value: object) -> str:
-    if value is None:
+    if type(value) is not int or not 0 <= value <= 1000:
         return "-"
-    try:
-        return f"{int(value) / 10.0:.0f}%"
-    except (TypeError, ValueError):
-        return "-"
+    return f"{value / 10:g}%"
 
 
 def _current_color(panel, value: object) -> tuple[float, float, float] | None:
@@ -626,38 +623,38 @@ def _draw_hardware_brief(panel) -> None:
         go2_torque_values,
     )
 
+    feedback = host if host_text == "Online" else None
+    claw_load = getattr(feedback, "claw_load_permille", None)
     if arm:
+        # Keep measurements bound to the same live Robot route as the arm diagnostics.
         _draw_arm_command(panel, arm)
-    current_values = (
-        _motor_current(host, "linear", "1"),
-        _motor_current(host, "roll", "2"),
-        _motor_current(host, "seg1", "s1", "3"),
-        _motor_current(host, "seg2", "s2", "4"),
-        _motor_current(host, "claw", "gripper", "5"),
-    )
-    if arm:
         limits = arm.get("limits", {})
-        currents = arm.get("currents")
+        currents = arm.get("currents") if arm.get("fresh") else None
         current_values = tuple(currents.get(str(i)) if isinstance(currents, dict)
-                               and type(currents.get(str(i))) is int else None for i in range(1, 6))
+                               and type(currents.get(str(i))) is int else None for i in range(1, 5))
         colors = tuple(_CURRENT_RED_COLOR if v is not None and str(i) in limits
                        and abs(v) > limits[str(i)] else None
                        for i, v in enumerate(current_values, 1))
         _line("Current limits", "IDs 1-4 | " + " / ".join(
             _fmt_ma(limits.get(str(i))) for i in range(1, 5)))
+        # Older Pilots only put the load in HostState. An explicit null cancels that fallback.
+        claw_load = arm.get("claw_load_permille", claw_load) if arm.get("fresh") else None
     else:
+        current_values = (
+            _motor_current(feedback, "1", "linear"),
+            _motor_current(feedback, "2", "roll"),
+            _motor_current(feedback, "3", "seg1", "s1"),
+            _motor_current(feedback, "4", "seg2", "s2"),
+        )
         colors = tuple(_current_color(panel, value) for value in current_values)
     _draw_columns_table(
         panel,
         "hardware_current_table",
-        ("Linear", "Roll", "Seg1", "Seg2", "Gripper"),
-        tuple(_fmt_ma(value) for value in current_values),
-        colors=colors,
+        ("Linear", "Roll", "Seg1", "Seg2", "Grip load"),
+        tuple(_fmt_ma(value) for value in current_values) + (_fmt_load(claw_load),),
+        colors=colors + (None,),
         center=True,
     )
-    claw_load = getattr(host, "claw_load_permille", None) if not arm or arm.get("fresh") else None
-    if claw_load is not None:
-        _line("Gripper estimated load", _fmt_load(claw_load))
 
     reply_reason = str(getattr(host, "reply_reason", "") or "").strip()
     reply_ok = bool(getattr(host, "reply_ok", True)) if host is not None else True

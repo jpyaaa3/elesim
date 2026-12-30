@@ -1680,3 +1680,34 @@ def test_worker_never_caches_changed_world_under_previous_digest(rig, monkeypatc
     assert 'world changed' in results[0]['error']
     assert [item['type'] for item in results[1:]] == ['home', 'home']
     assert worlds == [{'cuboid': {}}, {}]
+
+
+def test_planned_stream_waits_for_native_consumption_and_new_measurements(rig):
+    from elesim_protocol.payloads import ARM_STREAM_CAPABILITY
+
+    r, c = rig.r, rig.c
+    c.endpoints[0]["capabilities"] = [ARM_STREAM_CAPABILITY]
+    c.trajectory_telemetry["arm_profile"] = "normal"
+    c.send_trajectory_q = lambda q, route, stream: rig.sent.append(stream)
+    r.execute_arm_trajectory("plan")
+
+    def advance():
+        rig.time[0] = c.telemetry_received_at = r._next_at
+        r.tick()
+
+    for _ in range(3):
+        advance()
+    stream_id = rig.sent[0]["id"]
+    assert rig.sent == [dict(id=stream_id, count=3, period_us=50000, index=i) for i in range(3)]
+    rig.h.q = SimQ(-.0996, 0., 0., 0.)
+    for stale in (dict(id="old", received=3, consumed=3),
+                  dict(id=stream_id, received=3, consumed=2)):
+        c.trajectory_telemetry["arm_stream"] = stale
+        for _ in range(4):
+            advance()
+        assert r.status()["phase"] == "settling"
+    c.trajectory_telemetry["arm_stream"] = dict(id=stream_id, received=3, consumed=3)
+    for _ in range(3):
+        advance()
+    assert r.status()["phase"] == "completed"
+    assert len(rig.sent) == 3 and not c.arm_stream_active

@@ -66,6 +66,10 @@ def demo_motion_body(payload):
             if (body.keys() == {"command", "source", "go2_sport_pose"}
                     and body["go2_sport_pose"] in SPORT_POSES):
                 return body
+        if body.get("source") == "curobo" and body.keys() == {"command", "source", "q", "arm_stream"}:
+            from .payloads import validate_arm_stream
+            validate_arm_stream(body)
+            return body
         if (body.get("source") in ("manual_arm", "curobo")
                 and body.keys() == {"command", "source", "q"}):
             return body
