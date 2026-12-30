@@ -172,6 +172,12 @@ with a complete encoder/body snapshot when the body was sampled last.
 Body freshness, cancellation acknowledgement and the execution deadline use
 wall time. A physics clock reset starts a fresh stability interval.
 
+Mounted Sim also reports the existing optional v6 `go2_leg_q` field with
+the body sample. It holds twelve finite measured joint angles in radians.
+Pilot discards previous leg angles on a new body sample without leg data.
+This adds no wire type or authority. Mounted arm planning requires the
+measurement even when the body is stationary.
+
 The integrated floor/scan/completion path retains protocol v6 and operator-view
 schema 1. Optional scan status adds `predicted_points` and bounded
 `model_execution` diagnostics (floor application and actual completion metadata).
@@ -667,6 +673,20 @@ is accepted; scene epoch/revision and stationary base are pinned. No mesh/model
 paths are accepted from UI. Older Pilots reject the unknown operation. Wire and
 operator-view schema versions remain unchanged; no new authority is granted.
 
+For the normal mounted XM540 profile, the stationary Sim `start_manual_hug`
+reply reserves a plan ID while Pilot checks the capture asynchronously. An
+acknowledgement alone does not imply dispatch. Operator view schema 1 can carry
+optional `arm_trajectory.sim_hold` with `success` and `hold_s` after playback.
+It requires the original Sim boot and lease and the same completed plan ID
+and final tick in both playback and evaluation. Older clients can ignore it.
+
+An executing, locally guarded 100 Hz Sim Hug can include
+`timed_arm.stand_rms_50ms`, a pair of nonnegative finite RMS body speeds
+(m/s, rad/s) over the last five physics ticks. Only a matching running Sim
+plan can use this optional v6 measurement. Raw velocity fields remain
+instantaneous, including during contact. A missing pair falls back to the
+instantaneous speed checks. No changes to Robot, leases or command QoS.
+
 Mobile manipulation adds protocol-v6 / operator-view-schema-1 operations
 `plan_mobile_manipulation(target_id, task_profile)`, `start_mobile_manipulation(plan_id)`
 and `cancel_mobile_manipulation()`. `plan` performs preflight only; an explicit
@@ -701,7 +721,9 @@ bytes, Genesis version, integration step/substeps, actuator mode/gains/slew,
 body fixed/free mode and arm/floor/foot materials with a SHA-256 digest. It
 contains no object truth or authority. Pilot checks the required model dynamics
 before a hug; missing/mismatched profiles or Robot mirroring reject it. A profile
-change cancels an active timed path. Kinematic mode cannot start timed replay.
+change cancels an active timed path. The profile digest includes
+`gains.automatic_goal` (`step_ticks_v1` for normal XM540 automatic commands,
+`profile` for compliant commands). A matching profile alone grants no motion.
 The evaluation exposes only derived D100 contact/clearance/retention success metrics,
 not object positions to Pilot planning. The active cylinder is fixture-selected;
 these metrics are simulation evaluation, not physical Robot sensing. Success

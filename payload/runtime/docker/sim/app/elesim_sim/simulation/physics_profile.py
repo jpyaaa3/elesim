@@ -23,7 +23,8 @@ def make_profile(config,params,locomotion,urdf,*,command_rates,fixed_base=False,
                                      else 'linear_substeps_v1')
     settings = MotorSettings.from_config(config)
     data['gains'] = dict(model="xm540_mode5_12v_v1", motors=list(MODELS),
-        profile=settings.profile, position_pid=[list(row) for row in settings.gains],
+        profile=settings.profile, automatic_goal=settings.automatic_goal,
+        position_pid=[list(row) for row in settings.gains],
         current_raw=list(settings.current_raw), velocity_raw=list(params.arm_velocity),
         acceleration_raw=list(params.arm_acceleration), max_rates=list(command_rates),
         claw=[config.arm_linear_kp,config.arm_linear_ki,config.arm_linear_kv,config.arm_force_limit])

@@ -1087,6 +1087,13 @@ class _StandTransitions:
         if self._sim_time-self._stand_check_started > 2.:
             self._pose_fault(q[7:19], RuntimeError(f'Go2 did not settle into a supported level stand: tilt={tilt.round(3)}, loads={loads.round(1)}, quiet={quiet}, releveled={self._stand_releveled}'))
 
+    def enable_supported_stand(self) -> None:
+        # A fresh boot can reach Hug without the trim or walking handoff that
+        # normally arms this loop. Keep any pre-existing support reference.
+        if (self._pose_stage == "stand" and not self._faulted
+                and self._command_shaper.target.is_idle(1e-9)):
+            self._stance_hold_enabled = True
+
     def _hold_standing_body(self, nominal):
         if not getattr(self, '_stance_hold_enabled', False):
             return nominal

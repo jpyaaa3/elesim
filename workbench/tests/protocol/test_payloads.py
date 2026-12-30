@@ -33,6 +33,22 @@ from elesim_protocol.payloads import (
 )
 
 
+def test_sim_stand_rms_requires_two_nonnegative_finite_speeds():
+    raw = dict(timed_arm=dict(stand_rms_50ms=[.002, .02]))
+    assert TelemetryPayload.from_payload(raw).raw == raw
+    for invalid in ([.0], [False, .0], [-.001, .01], [.1, float("nan")]):
+        with pytest.raises(ProtocolError, match="stand_rms_50ms"):
+            TelemetryPayload.from_payload(dict(timed_arm=dict(stand_rms_50ms=invalid)))
+
+
+def test_measured_go2_legs_are_an_optional_finite_twelve_vector():
+    legs = [i / 10 for i in range(12)]
+    assert TelemetryPayload.from_payload({'go2_leg_q': legs}).raw['go2_leg_q'] == legs
+    for invalid in (legs[:-1], legs+[0.], legs[:-1]+[float('nan')], legs[:-1]+[True]):
+        with pytest.raises(ProtocolError, match='go2_leg_q'):
+            TelemetryPayload.from_payload({'go2_leg_q': invalid})
+
+
 @pytest.mark.parametrize('reason', ['', 'touchdown timeout after 0.30s: FR', 'x'*512])
 def test_optional_go2_controller_fault_survives_open_telemetry(reason):
     value = TelemetryPayload.from_payload({'go2_controller_fault':reason})

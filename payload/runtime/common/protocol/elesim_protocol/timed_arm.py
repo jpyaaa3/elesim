@@ -5,6 +5,8 @@ CAPABILITY = 'simulation.timed_arm.v1'
 HUG_CAPABILITY = "simulation.timed_hug.v1"
 HOME_CAPABILITY = "simulation.timed_home.v1"
 MAX_SAMPLES = 2401
+# Mounted Sim Hug measures stationarity over one planted-stance control cycle.
+STAND_SPEED_LIMITS = (.01, .05)  # body translation (m/s), rotation (rad/s)
 
 
 def validate(raw):

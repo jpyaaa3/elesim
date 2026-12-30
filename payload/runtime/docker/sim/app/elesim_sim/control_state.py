@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from collections import deque
 import math
 import copy
 import threading
 import time
 from numbers import Real
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, NamedTuple, Optional
 
 import numpy as np
 from elesim_protocol.messages import diagonal_direction
@@ -68,6 +69,15 @@ class MirrorOrigin:
         return (c * dx + s * dy, -s * dx + c * dy, z), (roll, pitch, angle)
 
 
+class PhysicsArmCommand(NamedTuple):
+    q: SimQ
+    linear_velocity_m_s: float
+    roll_velocity_rad_s: float
+    timed_velocity: tuple[float, ...] | None
+    automatic: bool
+    measured: bool
+
+
 class SimulationStateSource:
     """Latest-value command mailbox shared by protocol and simulation threads."""
 
@@ -86,6 +96,7 @@ class SimulationStateSource:
         self.clock = clock
         self._lock = threading.RLock()
         self._q = default_start_sim_q(mapping)
+        self._automatic_arm = False
         self.home_gait_enabled = home_gait_enabled
         self._gait_segment = None
         self._gait_brake_circle = None
@@ -219,6 +230,7 @@ class SimulationStateSource:
             self._robot_mirror_active = False
             if parsed.q is not None:
                 self._q = SimQ(*parsed.q)
+                self._automatic_arm = body.get("source") in ("curobo", "ik", "object_scan", "reconstructed_hug")
                 self._linear_velocity_m_s = velocity or 0.0
                 self._linear_velocity_deadline = self.clock() + 0.5
             if parsed.go2_velocity is not None:
@@ -290,7 +302,10 @@ class SimulationStateSource:
         return q, linear, roll
 
     def physics_arm_reference(self):
-        """Read position and its matching velocity under the same lease lock."""
+        return self.physics_arm_command()[:4]
+
+    def physics_arm_command(self) -> PhysicsArmCommand:
+        """Snapshot the target, its drive profile and mirror status under one lock."""
         with self._lock:
             if self.clock() >= self._linear_velocity_deadline:
                 self._linear_velocity_m_s = 0.
@@ -298,9 +313,11 @@ class SimulationStateSource:
             timed_velocity = None
             if self._timed_arm is not None and self.clock() < self._linear_velocity_deadline:
                 timed_velocity = self._timed_arm.get('velocity')
-            return self._q, self._linear_velocity_m_s, self._roll_velocity_rad_s, timed_velocity
+            return PhysicsArmCommand(self._q, self._linear_velocity_m_s, self._roll_velocity_rad_s,
+                                     timed_velocity, self._automatic_arm, self._robot_mirror_active)
 
     def _cancel_timed(self, reason, *, invalidate_completed=False):
+        self._automatic_arm = False
         if self._timed_arm is not None or (
             (invalidate_completed or self._final_sample_pending) and self._timed_report.get("state") == "completed"
         ):
@@ -316,7 +333,9 @@ class SimulationStateSource:
         if raw['operation'] not in {'start','start_home','start_hug'}:
             if self._timed_report.get('id') != raw['id']:
                 raise ValueError('timed arm id mismatch')
-            if raw['operation'] == 'cancel':self._cancel_timed('operator_cancelled')
+            if raw['operation'] == 'cancel':
+                if self._timed_arm is not None or self._final_sample_pending:
+                    self._cancel_timed('operator_cancelled')
             elif self._timed_arm is not None:self._timed_arm['heartbeat'] = self.clock()
             return
         if self._timed_arm is not None or self._final_sample_pending:raise ValueError('timed arm already active')
@@ -339,6 +358,7 @@ class SimulationStateSource:
         if np.abs(np.diff(q[:,0])).sum()>TRAVEL_BUDGET_M+1e-9:
             raise ValueError('timed arm exceeds linear motor travel budget')
         self._timed_serial += 1
+        self._automatic_arm = False
         self._home_evaluation = raw['operation'] == 'start_home'
         self._hold_evaluation = None
         self._hold_report = {}
@@ -361,7 +381,30 @@ class SimulationStateSource:
                 return False
         return True
 
-    def advance_sim_time(self, sim_time_s, measured_q, physics_dt, *, begin_hug=None):
+    def _check_hug_stand(self, task, read_body):
+        from scipy.spatial.transform import Rotation
+        from elesim_protocol.timed_arm import STAND_SPEED_LIMITS
+
+        position, quat, linear, angular = read_body()
+        if not np.isfinite(np.concatenate((position, quat, linear, angular))).all():
+            raise ValueError("Invalid Go2 body measurement")
+        rotation = Rotation.from_quat(np.roll(quat, -1))
+        mount = position + rotation.apply(self.arm_clearance.mount)
+        start, attitude = task.setdefault('stand_reference', (mount, rotation))
+        if (np.linalg.norm(mount - start) > .002
+                or (attitude.inv() * rotation).magnitude() > np.deg2rad(.25)):
+            raise ValueError("Hug arm base moved beyond 2 mm or 0.25 degrees")
+        # Sample on the physics thread. DDS is latest-only and may see either
+        # the peak or the trough of a brief reaction to cylinder contact.
+        squares = task.setdefault('stand_squares', deque(maxlen=5))
+        squares.append((np.dot(linear, linear), np.dot(angular, angular)))
+        speeds = np.sqrt(np.mean(squares, axis=0))
+        self._timed_report['stand_rms_50ms'] = speeds.tolist()
+        if np.any(speeds > STAND_SPEED_LIMITS):
+            raise ValueError("Go2 speed exceeded stationary limits during Hug")
+
+    def advance_sim_time(self, sim_time_s, measured_q, physics_dt, *, begin_hug=None, hold_for_hug=None,
+                         read_body=None):
         """Called before physics commands, never from the DDS thread."""
         with self._lock:
             task=self._timed_arm
@@ -444,12 +487,27 @@ class SimulationStateSource:
                 self._cancel_timed('tracking_error');self._q=measured_q;return
             if not self._timed_clearance_ok(measured_q, task['commands'][index]):
                 return
+            if (task['operation'] == 'start_hug' and read_body is not None
+                    and self.arm_clearance is not None and physics_dt == .01
+                    and self._physics_profile.get('gains', {}).get('automatic_goal') == 'step_ticks_v1'):
+                try:
+                    self._check_hug_stand(task, read_body)
+                except (RuntimeError, ValueError) as exc:
+                    self._cancel_timed('go2_not_stationary')
+                    self._timed_report['detail'] = str(exc)
+                    self._q = measured_q
+                    return
             if first_sample and task['operation'] == 'start_hug' and self._physics_profile['arm_control_mode'] == 'ideal':
                 if begin_hug is None:
                     self._cancel_timed('hug_actuator_unavailable')
                     return
                 begin_hug()
                 self._hug_servo_active = True
+            if first_sample and task['operation'] == 'start_hug' and hold_for_hug is not None:
+                hold_for_hug()
+            # Bind the profile when the sample is admitted, including the last
+            # one which detaches the timed task before the physics step.
+            self._automatic_arm = True
             self._q=SimQ(*task['commands'][index]);self._timed_report.update(state='executing',tick=index)
             if index==len(task['commands'])-1:
                 self._timed_report['state']='completed';self._timed_arm=None
@@ -473,6 +531,8 @@ class SimulationStateSource:
             if not object_present:
                 # A cylinder added later cannot provide evidence for an earlier tick.
                 self._hold_sample_key = key
+                if self._final_sample_pending:
+                    self._automatic_arm = False
                 self._final_sample_pending = False
                 return False
             return key != self._hold_sample_key
@@ -533,6 +593,8 @@ class SimulationStateSource:
             self._evaluated_timed_report = report
             if self._timed_report['state'] == 'completed':
                 self._hold_evaluation = None
+                if self._final_sample_pending:
+                    self._automatic_arm = False
             if result.get('forbidden'):
                 self._cancel_timed('physical_contact_fault' if result.get('physical_fault') else 'forbidden_object_contact')
                 self._q=stop_pose
@@ -559,6 +621,7 @@ class SimulationStateSource:
 
     def seed_estimate_q(self, q: SimQ) -> None:
         with self._lock:
+            self._automatic_arm = False
             self._robot_mirror_active = False
             self._hug_servo_active = False
             self._q = q

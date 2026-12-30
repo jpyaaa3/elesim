@@ -53,6 +53,42 @@ def test_servo_integrates_once_per_command_and_never_drives_followers():
     assert not servo.integral.any()
     entity.set_dofs_position.assert_not_called()
 
+
+def test_automatic_step_drives_servo_from_measurement_without_moving_the_joints():
+    from types import SimpleNamespace
+    from elesim_protocol import SimQ
+    from elesim_sim.config import JointLimit, SimParam
+    from elesim_sim.runtime import SimMover, SimScene
+
+    joints = ['j_plate_housing', 'j_housing_wedge', *NAMES]
+    entity = Mock(_solver=None)
+    entity.equalities = [
+        SimpleNamespace(name=f'mimic_{joint}_to_{master}', set_sol_params=Mock())
+        for master, *followers in bend_groups(NAMES) for joint in followers
+    ]
+    entity.get_joint.side_effect = lambda name: SimpleNamespace(dofs_idx_local=joints.index(name))
+    actual = np.zeros(12)
+    entity.get_dofs_position.return_value = actual
+    entity.get_dofs_velocity.return_value = np.zeros(4)
+    mover = SimMover(entity, SimParam(dt=.01), JointLimit(-90., 90., 36.), 10,
+                     roll_joint_name='j_housing_wedge', bend_joint_names=NAMES)
+    scene = SimScene(mover=mover)
+    # Handoff interrupts a manual move while the servo is behind its reference.
+    scene.apply_sim_q(SimQ(-.06, -.5, -.25, .25))
+    actual[:2] = [-.11, .2]
+    scene.apply_sim_q(SimQ(-.1096, .209, .0028, -.0028), automatic=True)
+    target, velocity = entity.control_dofs_position_velocity.call_args.args
+    np.testing.assert_array_equal(velocity, np.zeros(12))
+    np.testing.assert_allclose(target[:2], [-.1096, .209], atol=.0004)
+    for group, expected in zip(bend_groups(range(2, 12)), (.0028, -.0028)):
+        np.testing.assert_allclose(np.array(target)[list(group)], expected, atol=.00016)
+    entity.set_dofs_position.assert_not_called()
+    entity.set_dofs_velocity.assert_not_called()
+    scene.apply_sim_q(SimQ(-.06, .5, .25, -.25))
+    assert mover.motors.automatic_reference is None
+    assert np.any(entity.control_dofs_position_velocity.call_args.args[1])
+
+
 def test_servo_profile_configuration(tmp_path):
     from elesim_sim.config import load_app_config
     from elesim_sim.config.yaml_schema import ConfigValidationError

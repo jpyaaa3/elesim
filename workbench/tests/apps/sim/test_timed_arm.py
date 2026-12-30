@@ -14,6 +14,40 @@ def rig():
     return s,home,start,now
 
 
+@pytest.mark.parametrize("fault", ["impulse", "angular", "linear", "shift", "rotation", "missing"])
+def test_stand_guard_uses_five_physics_samples_but_rejects_pose_jump_immediately(fault):
+    import numpy as np
+    from types import SimpleNamespace
+    from scipy.spatial.transform import Rotation
+
+    state, home, start, _ = rig()
+    state.arm_clearance = SimpleNamespace(mount=np.zeros(3), check=lambda q: None,
+                                          check_target=lambda *args: None)
+    state.set_physics_profile(dict(arm_control_mode="position", gains=dict(automatic_goal="step_ticks_v1")))
+    start["timed_arm"].update(operation="start_hug", q=start["timed_arm"]["q"][:1] * 12)
+    state.apply_command(start)
+    def body():
+        if fault == "missing" and i == 5:
+            raise ValueError("missing body")
+        rot = Rotation.from_euler("y", .251 if fault == "rotation" and i == 5 else 0., degrees=True)
+        pos = np.array([.00201 if fault == "shift" and i == 5 else 0., 0., 0.])
+        v = .011 if fault == "linear" and i >= 5 else 0.
+        w = .07 if (fault == "angular" and i >= 5) or (fault == "impulse" and i == 5) else 0.
+        return pos, np.roll(rot.as_quat(), 1), np.array([v, 0., 0.]), np.array([0., w, 0.])
+    for i in range(11):
+        state.advance_sim_time(i*.01, home, .01, read_body=body)
+        report = state.timed_arm_status()
+        if fault == "impulse" and i == 5:
+            assert report["stand_rms_50ms"][1] == pytest.approx(.07 / np.sqrt(5))
+        if report["state"] == "cancelled":
+            break
+    if fault == "impulse":
+        assert report["state"] == "executing" and report["stand_rms_50ms"] == [0., 0.]
+    else:
+        assert report["reason"] == "go2_not_stationary"
+        assert i == {"angular": 7, "linear": 9}.get(fault, 5)
+
+
 def test_uses_simulation_time_not_network_poll_rate():
     s,home,start,now=rig();s.apply_command(start)
     s.advance_sim_time(10.,home,.01);assert s.estimate_q()==home
@@ -21,6 +55,48 @@ def test_uses_simulation_time_not_network_poll_rate():
     now[0]=.2;s.advance_sim_time(10.02,s.estimate_q(),.01)
     assert s.timed_arm_status()['state']=='completed'
     assert s.estimate_q().linear_m==pytest.approx(-.1198)
+
+
+@pytest.mark.parametrize('operation', ['start', 'start_hug', 'start_home'])
+def test_admitted_sample_carries_profile_through_terminal_physics_step(operation):
+    state, home, start, _ = rig()
+    start['timed_arm']['operation'] = operation
+    state.apply_command(start)
+    assert not state.physics_arm_command().automatic
+    for tick in range(3):
+        state.advance_sim_time(.01*tick, state.estimate_q(), .01)
+        command = state.physics_arm_command()
+        assert command.q == SimQ(*start['timed_arm']['q'][tick])
+        assert command.automatic == (operation != 'start_home')
+        assert not command.measured
+        state.manipulation_evaluation_due(object_present=False)
+    assert state.timed_arm_status()['state'] == 'completed'
+    assert not state.physics_arm_command().automatic
+    state.apply_command(dict(command='target', source='curobo', q=start['timed_arm']['q'][1]))
+    state.apply_command(dict(command='target', timed_arm=dict(id='test', operation='cancel')))
+    assert state.physics_arm_command().automatic  # A stale cancel cannot alter a new command.
+    state.apply_command(dict(command='target', source='slider', q=start['timed_arm']['q'][0]))
+    assert not state.physics_arm_command().automatic
+    assert state.physics_arm_command().q == home
+
+
+def test_automatic_profile_belongs_to_arm_target_and_clears_on_handoff():
+    state, _, start, _ = rig()
+    q = start['timed_arm']['q'][0]
+    state.apply_command(dict(command='target', source='curobo', q=q))
+    state.apply_command(dict(command='target', source='target', claw_closed=False))
+    assert state.physics_arm_command().automatic
+    state.revoke_control()
+    assert not state.physics_arm_command().automatic
+    state.apply_command(start)
+    state.advance_sim_time(0., state.estimate_q(), .01)
+    assert state.physics_arm_command().automatic
+    state.apply_command(dict(command='target', timed_arm=dict(id='test', operation='cancel')))
+    assert not state.physics_arm_command().automatic
+    state.apply_command(dict(command='target', source='curobo', q=q))
+    state.apply_robot_telemetry(dict(q=q))
+    mirrored = state.physics_arm_command()
+    assert mirrored.measured and not mirrored.automatic
 
 
 @pytest.mark.parametrize('failure,reason', [
@@ -366,16 +442,19 @@ def test_completed_tick_without_cylinder_cannot_acquire_evidence_from_later_spaw
     ("start_hug", 0., 1), ("start_hug", .01, 0),
     ("start_home", 0., 0), ("start", 0., 0),
 ])
-def test_only_admitted_hug_enters_servo_once(op, offset, calls):
+@pytest.mark.parametrize("mode", ["position", "ideal"])
+def test_only_admitted_hug_enters_servo_once(op, offset, calls, mode):
     state, home, request, _ = rig()
-    state.set_physics_profile(dict(arm_control_mode="ideal"))
+    state.set_physics_profile(dict(arm_control_mode=mode))
     request["timed_arm"]["operation"] = op
     state.apply_command(request)
-    entered = []
+    entered, hold = [], []
     measured = SimQ(home.linear_m + offset, home.roll_rad, home.theta1_rad, home.theta2_rad)
     for t in (0., .01):
-        state.advance_sim_time(t, measured, .01, begin_hug=lambda: entered.append(True))
-    assert len(entered) == calls
+        state.advance_sim_time(t, measured, .01, begin_hug=lambda: entered.append(True),
+                               hold_for_hug=lambda: hold.append(True))
+    assert len(entered) == (calls if mode == "ideal" else 0)
+    assert len(hold) == calls
 
 
 @pytest.mark.parametrize('outcome', ['ok', 'collision', 'read_failure'])

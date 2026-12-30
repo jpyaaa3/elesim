@@ -616,6 +616,13 @@ class TelemetryPayload:
                     _vector(fallback[key], 3, name=key)
         if 'go2_controller_fault' in raw:
             _text(raw['go2_controller_fault'], name='go2_controller_fault', maximum=512, allow_empty=True)
+        if 'go2_leg_q' in raw:
+            _vector(raw['go2_leg_q'], 12, name='go2_leg_q')
+        playback = raw.get('timed_arm')
+        if isinstance(playback, dict) and 'stand_rms_50ms' in playback:
+            speeds = _vector(playback['stand_rms_50ms'], 2, name='stand_rms_50ms')
+            if min(speeds) < 0:
+                raise ProtocolError('negative stand_rms_50ms')
         if 'go2_base_sim_time_s' in raw:
             if _finite(raw['go2_base_sim_time_s'], name='go2_base_sim_time_s') < 0:
                 raise ProtocolError('negative go2_base_sim_time_s')

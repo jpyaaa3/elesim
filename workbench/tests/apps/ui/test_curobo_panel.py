@@ -60,6 +60,19 @@ def capture_status(monkeypatch):
     return messages
 
 
+@pytest.mark.parametrize("robot,hold,summary", [
+    (False, dict(success=True, hold_s=5.29), "Sim hold passed (5.29 s)"),
+    (False, dict(success=False, hold_s=2.), "Sim hold failed (2.00 s)"),
+    (False, None, "Grasp unverified"),
+    (True, dict(success=True, hold_s=5.29), "Grasp unverified"),
+])
+def test_hug_completion_distinguishes_playback_and_sim_contact(monkeypatch, robot, hold, summary):
+    messages = capture_status(monkeypatch)
+    status = dict(hug_diameter_mm=100, robot_hug_target=robot, sim_hold=hold)
+    ik._draw_trajectory_report(NS(), status, "completed", False)
+    assert f"Hug 100 mm | completed | {summary}" in messages
+
+
 def test_request_error_is_kept_after_callback_and_other_snapshots(monkeypatch):
     messages = capture_status(monkeypatch)
     callbacks = {}

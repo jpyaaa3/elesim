@@ -66,6 +66,47 @@ def test_reversal_carries_speed_and_stops_at_encoder_goal():
     assert not m.velocity.any()
 
 
+def test_automatic_handoff_matches_registers_and_restores_manual_profile():
+    m = bank()
+    home = np.array([-.12, 0., -np.deg2rad(34.), np.deg2rad(34.)])
+
+    def ticks(q):
+        oriented = np.rint((q - m.origin)*m.scale + m.base_ticks).astype(int)
+        oriented[3] = 4095 - oriented[3]
+        return oriented
+
+    # Roll at zero maps to 2047.5 ticks. Both modes must round to even.
+    q = home.copy()
+    for _ in range(20):
+        q = m.step(q, home)
+    np.testing.assert_array_equal(ticks(q), [2730, 2048, 114, 114])
+    q = m.step(q, home, automatic=True)
+    np.testing.assert_array_equal(ticks(q), [2730, 2048, 114, 114])
+    following = home + [.0004, .009, .0028, -.0028]
+    q = m.step(q, following, automatic=True)
+    np.testing.assert_array_equal(ticks(q), [2721, 2059, 123, 123])
+    assert not m.velocity.any()
+    manual = m.step(q, home)
+    assert m.automatic_reference is None
+    assert m.velocity.any() and np.all(abs(m.velocity) <= m.accel*m.dt + 1e-9)
+    assert not np.array_equal(ticks(manual), ticks(home))
+
+
+def test_automatic_large_jump_keeps_software_slew_and_compliance_keeps_profile():
+    m = bank()
+    start = np.array([-.11, -.2, -.1, -.1])
+    direct = m.step(start, m.high, automatic=True)
+    assert np.all(abs(direct-start) <= m.speed*m.dt + .5/abs(m.scale))
+    assert not m.velocity.any()
+    m.reset()
+    assert m.automatic_reference is None
+    soft = bank('compliant')
+    profiled = soft.step(start, m.high, automatic=True)
+    np.testing.assert_allclose(profiled, bank('compliant').step(start, m.high))
+    assert np.all(profiled < direct)
+    assert soft.automatic_reference is None
+
+
 def test_installation_limits_do_not_teleport_an_outside_reference():
     from dataclasses import replace
 
@@ -103,6 +144,8 @@ def test_profile_overrides_and_identity(tmp_path):
                             command_rates=rates)
     normal, compliant = describe('normal'), describe('compliant')
     assert normal['sha256'] != compliant['sha256']
+    assert normal['gains']['automatic_goal'] == 'step_ticks_v1'
+    assert compliant['gains']['automatic_goal'] == 'profile'
     assert normal['gains']['position_pid'][2] == [812, 4, 12]
     assert compliant['gains']['position_pid'][2] == list(COMPLIANT[2])
     assert compliant['gains']['current_raw'][2] == 190000//269

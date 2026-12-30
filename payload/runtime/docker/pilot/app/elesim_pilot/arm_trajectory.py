@@ -21,13 +21,13 @@ import numpy as np
 import yaml
 
 from elesim_protocol import CAPABILITY_ARM_WITHOUT_CLAW, linear_effective_q_bounds
+from elesim_protocol.timed_arm import STAND_SPEED_LIMITS
 from elesim_protocol.payloads import ARM_PATH_CAPABILITY, ARM_PATH_CHUNK_SIZE, ARM_STREAM_CAPABILITY
 from elesim_pilot.operator import current_request_id
 from elesim_pilot.trajectory_store import TrajectoryStore, validate_replay
 from elesim_pilot.robot.arm.iklib.kinematics import _ReachModel, base_world_transform_from_context
 
-_GO2_STATIONARY_LINEAR_SPEED_MPS = 0.01
-_GO2_STATIONARY_ANGULAR_SPEED_RADPS = 0.05
+_GO2_STATIONARY_LINEAR_SPEED_MPS, _GO2_STATIONARY_ANGULAR_SPEED_RADPS = STAND_SPEED_LIMITS
 # The GO2 pose estimate jitters by roughly 0.6 mm / 0.1 deg while standing
 # still. A 10 um element-wise matrix comparison treated that sensor noise as
 # real base motion and made every prepared path unexecutable.
@@ -668,6 +668,7 @@ class ArmTrajectory(_ResidentPlanner):
         self._plan_validator = None
         self._plan_kind = 'curobo'
         self._hug_diameter_mm = None
+        self._completed_sim_hug_id = ""
         self._robot_hug = None
         self._path: _RobotPath | None = None
 
@@ -761,7 +762,58 @@ class ArmTrajectory(_ResidentPlanner):
             if pending:
                 self._terminate_curobo_process(expected=process)
 
-    def prepare_hug_trajectory(self, positions, dt, target, validator, *, diameter_mm=None):
+    def start_sim_hug(self, solve, dt, target, base, validator, diameter):
+        """Run the bounded geometry solver off the receive loop. No worker may send motion."""
+        if self.active or self._busy() or (self._worker and self._worker.is_alive()):
+            raise RuntimeError('Stop other workflows before preparing hug')
+        kind = 'reconstructed-hug'
+        route = self.route(plan_kind=kind)
+        self._feedback(plan_kind=kind, torque=True)
+        digest = self._hug_digest()
+        self.connection.clear_pending_motion()
+        self._generation += 1
+        generation = self._generation
+        self._plan_kind, self._plan_validator = kind, validator
+        self._route, self._digest_at_plan = route, digest
+        self._target, self._base = list(target), np.array(base, copy=True)
+        self._plan, self._plan_id, self._completion_id = None, uuid.uuid4().hex, ""
+        self._target_dir = self._direction_error_deg = self._planned_xyz = None
+        self._returning, self._index, self._tracking = False, 0, None
+        self._started_at, self._finished_at, self._execution_started_at = self.clock(), None, None
+        self._phase, self._reason, self._hug_diameter_mm = "planning", "", diameter
+        self._request_id = current_request_id.get()
+        self._stage = "Checking Sim D100 capture"
+
+        def worker():
+            try:
+                result = solve(), dt
+            except Exception as exc:
+                result = str(exc) or type(exc).__name__
+            with self._lock:
+                if generation == self._generation:
+                    self._result = generation, result
+
+        self._worker = threading.Thread(target=worker, name="sim-hug-plan", daemon=True)
+        self._worker.start()
+        return dict(phase=self._phase, plan_id=self._plan_id, diameter_mm=diameter)
+
+    def _admit_sim_hug(self, positions, dt):
+        # A pending click is bound to the original frame, target and lease.
+        # Check them before prepare_hug_trajectory sets the operator target.
+        if self.route() != self._route or self._hug_digest() != self._digest_at_plan:
+            raise RuntimeError("Sim route or model changed during Hug preparation")
+        current = [self.state.target_x, self.state.target_y, self.state.target_z]
+        if not np.allclose(current, self._target, atol=1e-7, rtol=0):
+            raise RuntimeError("Target XYZ changed during Hug preparation")
+        host = self._feedback(torque=True)
+        require_stable_arm_base(self._base, base_world_transform_from_context(self._context(host)))
+        self._worker = None
+        self._phase = "idle"
+        self.prepare_hug_trajectory(positions, dt, self._target, self._plan_validator,
+                                    diameter_mm=self._hug_diameter_mm, plan_id=self._plan_id)
+        self.execute_arm_trajectory(self._plan_id)
+
+    def prepare_hug_trajectory(self, positions, dt, target, validator, *, diameter_mm=None, plan_id=None):
         """Admit a reconstructed-target path to the existing measured executor."""
         if self.active or self._busy() or (self._worker and self._worker.is_alive()):
             raise RuntimeError('Stop other workflows before preparing hug')
@@ -795,7 +847,7 @@ class ArmTrajectory(_ResidentPlanner):
         self._tracking = None
         self._index = 0
         self._started_at = self._finished_at = None
-        self._phase, self._plan_id = 'ready', uuid.uuid4().hex
+        self._phase, self._plan_id = 'ready', plan_id or uuid.uuid4().hex
         self._stage = 'Reconstructed hug ready; grasp outcome unverified'
         self._prepared_at = self.clock()
         self._planned_xyz = list(target)
@@ -820,6 +872,30 @@ class ArmTrajectory(_ResidentPlanner):
         self._failure_origin = (dict(request_id=self._request_id, failed_utc=stamp)
                                 if self._request_id else None)
         print(f"[curobo] {stamp} request={self._request_id!r} {stage}: {self._reason}", flush=True)
+
+    def _sim_hold(self):
+        """Only the same Sim's final evaluated sample can attest to the hold."""
+        if (self._phase != "completed" or self._plan_kind != "reconstructed-hug"
+                or not self._completed_sim_hug_id):
+            return None
+        try:
+            if self.route() != self._route:
+                return None
+        except RuntimeError:
+            return None
+        packet = self.connection.trajectory_telemetry
+        playback, evidence = packet.get("timed_arm"), packet.get("manipulation_evaluation")
+        if (not isinstance(playback, dict) or not isinstance(evidence, dict)
+                or playback.get("state") != "completed"
+                or playback.get("id") != self._completed_sim_hug_id
+                or evidence.get("id") != self._completed_sim_hug_id
+                or playback.get("tick") != self._index or evidence.get("tick") != self._index):
+            return None
+        seconds = evidence.get("hold_s")
+        if (type(seconds) not in (int, float) or not np.isfinite(seconds) or seconds < 0
+                or type(evidence.get("success")) is not bool):
+            return None
+        return dict(success=evidence["success"] and seconds >= 5., hold_s=seconds)
 
     def status(self):
         plan = self._plan
@@ -855,7 +931,9 @@ class ArmTrajectory(_ResidentPlanner):
                            for d in self.connection.endpoints)
         robot_selected = any(d.get('role') == 'robot' and d.get('endpoint_id') == self.connection.active_target
                              for d in self.connection.endpoints)
+        hold = self._sim_hold()
         return dict(available=self.world_path is not None, phase=self._phase,
+                    **({"sim_hold": hold} if hold is not None else {}),
                     **({"failure_origin": dict(self._failure_origin)}
                        if self._phase == "failed" and self._failure_origin else {}),
                     planner_startup=self._startup_snapshot(),
@@ -888,7 +966,7 @@ class ArmTrajectory(_ResidentPlanner):
                     current_xyz=self._current_xyz,
                     goal_q=None if plan is None else plan[0][-1].tolist(),
                     world="Robot Hug: self, floor and Go2 body. Clear the workspace." if self._plan_kind == 'robot-hug' else
-                    "Sim C-hug. Grasp outcome is unverified." if self._plan_kind == 'reconstructed-hug' else "unconfigured" if self.world_path is None else (
+                    "Sim C-hug. Playback and contact evaluation are separate." if self._plan_kind == 'reconstructed-hug' else "unconfigured" if self.world_path is None else (
                         "Go2 body + floor + 20 mm target + self collision"
                         + ("" if getattr(self, "_empty_world", False) else " + static file")
                         if getattr(self.service, "_go2_arm_mount", None) is not None else
@@ -967,13 +1045,21 @@ class ArmTrajectory(_ResidentPlanner):
             leg_q = getattr(s, "go2_leg_q", None)
             if leg_q is None or len(leg_q) != 12:
                 raise RuntimeError("measured 12-joint GO2 state is required for arm planning")
-        for key, label, limit, unit in (
+        # Only a matching, locally guarded Sim replay supplies a physics-rate
+        # window. Planning, initial dispatch and Robot still use instantaneous speeds.
+        report = raw.get("timed_arm")
+        rms = None
+        if (kind == "reconstructed-hug" and self._phase == "executing"
+                and self._timed_hug_sent and isinstance(report, dict)
+                and report.get("id") == self._plan_id and report.get("state") == "executing"):
+            rms = report.get("stand_rms_50ms")
+        for axis, (key, label, limit, unit) in enumerate((
             ("go2_base_lin_vel_body", "linear", _GO2_STATIONARY_LINEAR_SPEED_MPS, "m/s"),
             ("go2_base_ang_vel", "angular", _GO2_STATIONARY_ANGULAR_SPEED_RADPS, "rad/s"),
-        ):
+        )):
             values = getattr(s, key, None)
-            if values is not None:
-                speed = float(np.linalg.norm(values))
+            if values is not None or rms is not None:
+                speed = float(np.linalg.norm(values)) if rms is None else float(rms[axis])
                 if speed > limit:
                     raise RuntimeError(
                         f"measured GO2 base {label} speed {speed:.4f} {unit} "
@@ -1336,7 +1422,7 @@ class ArmTrajectory(_ResidentPlanner):
         if planning:
             self._finished_at = self.clock()
         self.connection.clear_pending_motion()
-        if planning and not self._manual_hug_plan:
+        if planning and self._plan_kind == "curobo":
             self._terminate_curobo_process()
             # The isolated worker has been killed and its channel closed, so
             # do not make the operator wait for the monitor thread's next poll.
@@ -1389,7 +1475,7 @@ class ArmTrajectory(_ResidentPlanner):
                 raise RuntimeError("Sim did not acknowledge the hug")
             return
         if report["state"] == "cancelled":
-            raise RuntimeError("Sim stopped the hug: " + report.get("reason", "cancelled"))
+            raise RuntimeError("Sim stopped the hug: " + (report.get("detail") or report.get("reason", "cancelled")))
         if now-self._execution_started_at > (len(positions)-1)*dt*4+8:
             raise RuntimeError("Sim hug exceeded playback timeout")
         index = report["tick"]
@@ -1411,6 +1497,7 @@ class ArmTrajectory(_ResidentPlanner):
             self._last_settle_feedback = stamp
             self._settle_stable_samples += 1
             if self._settle_stable_samples >= _TRAJECTORY_GOAL_SETTLE_STABLE_SAMPLES:
+                self._completed_sim_hug_id = self._plan_id
                 self._phase, self._plan_id = "completed", ""
                 self._stage = "Sim hug trajectory completed"
             return
@@ -1427,6 +1514,14 @@ class ArmTrajectory(_ResidentPlanner):
             self._finished_at = self.clock()
             if isinstance(result[1], str):
                 self._record_failure(f"Planning failed during {self._stage or 'preflight'}", result[1])
+            elif self._plan_kind == 'reconstructed-hug':
+                request = self._request_id
+                try:
+                    self._admit_sim_hug(*result[1])
+                except Exception as exc:
+                    self._record_failure("Sim Hug preflight failed", exc)
+                finally:
+                    self._request_id = request
             else:
                 if len(result[1]) in (3, 4):
                     self._returning = len(result[1]) == 4 and result[1][3]

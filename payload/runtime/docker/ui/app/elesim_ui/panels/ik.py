@@ -302,7 +302,12 @@ def _draw_trajectory_report(panel, status, phase, active):
         summary.append(f"{status.get('duration_s', 0):.2f} s")
     elif hug is not None:
         if phase == "completed":
-            summary.append("Grasp unverified")
+            hold = status.get("sim_hold")
+            if hold and not status.get("robot_hug_target"):
+                outcome = "passed" if hold["success"] else "failed"
+                summary.append(f"Sim hold {outcome} ({hold['hold_s']:.2f} s)")
+            else:
+                summary.append("Grasp unverified")
     elif not available:
         summary.append("Unavailable")
     elif status.get("blocked_reason"):

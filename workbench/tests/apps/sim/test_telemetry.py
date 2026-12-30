@@ -72,3 +72,32 @@ def test_atomic_step_feedback_discards_failed_partial_read():
     packet, = packets
     assert packet['measurement_time_s'] == packet['go2_base_timestamp_s']
     assert packet['sim_step_count'] == 11
+
+
+def test_mounted_leg_positions_share_the_measured_pose_and_canonical_leg_order():
+    from types import SimpleNamespace
+    import pytest
+
+    packets = []
+    telemetry = RuntimeTelemetry(packets.append)
+    base = SimpleNamespace(get_pos=lambda: np.array([0., 0., .3]),
+                           get_quat=lambda: np.array([1., 0., 0., 0.]),
+                           get_vel=lambda: np.zeros(3), get_ang=lambda: np.zeros(3))
+    indices = list(range(17, 5, -1))
+    q = np.arange(25) / 10
+    entity = SimpleNamespace(get_link=lambda _: base,
+                             get_dofs_position=lambda dofs_idx_local: q[dofs_idx_local])
+    snapshot = SimpleNamespace(position=q.copy(), base_fields=lambda _: (
+        base.get_pos(), base.get_quat(), base.get_vel(), base.get_ang()))
+    for source in (None, snapshot):
+        with telemetry.frame() as frame:
+            frame.send_actual_tip(None, arm_q=SimQ(0, 0, 0, 0))
+            frame.send_go2_base(entity, snapshot=source, leg_dof_indices=indices)
+        packet = packets[-1]
+        assert packet['go2_leg_q'] == q[indices].tolist()
+        assert packet['go2_base_timestamp_s'] == packet['measurement_time_s']
+    snapshot.position[indices[0]] = np.nan
+    with pytest.raises(ValueError, match="measured Go2"):
+        with telemetry.frame() as frame:
+            frame.send_go2_base(entity, snapshot=snapshot, leg_dof_indices=indices)
+    assert len(packets) == 2

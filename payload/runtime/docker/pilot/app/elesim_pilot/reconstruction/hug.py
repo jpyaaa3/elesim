@@ -247,40 +247,110 @@ const out=[];for(const q of INPUT.points){const m=model(...q,INPUT.D,-90),p=coll
 DEMO_PRESET = "oct27-wrap-100"
 
 
-def prepare_stationary_hug(executor, model_root, base, fit, validate_scene):
+# The frozen interpolation manifest is shared by Robot and all diameter layers.
+# Admit the *stationary* #179 servo path separately, without changing the
+# physics contract for mobile interpolation, other points or older Sim builds.
+# Sim hashes the complete mounted 10 ms × 4 profile (including the normal XM540
+# gains, current and rate limits, step_ticks_v1 and the coupled transmission).
+D100_179_PHYSICS_SHA256 = '1dd74d8146466257f43add6820bc0f6f56bcb065bbbe01bc0e09ae609fb1b34c'
+
+
+def _validate_d100_179_physics(profile):
+    if not isinstance(profile, dict) or profile.get('mirroring') is not False:
+        raise ValueError('A source-matched physical Sim profile is required')
+    data = {k: v for k, v in profile.items() if k not in ('mirroring', 'sha256')}
+    digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    if digest != D100_179_PHYSICS_SHA256 or profile.get('sha256') != digest:
+        raise ValueError('Sim physics differ from D100 #179 (mounted normal XM540 step goals required)')
+
+
+def _d100_179_commands(model, xy, allowance):
+    from ..robot_hug import bind_robot_d100, robot_d100_commands
+
+    bind_robot_d100(model)
+    # Use the same winner as Robot. Forcing planned_point=179 here could mask
+    # another command with a larger measured margin in an overlapping fan.
+    row = model.capture_solution(xy, allowance, diameter=100)
+    if row is None or row['point'] != 179:
+        raise ValueError('XM540 Sim Hug requires a D100 target selecting capture point 179')
+    path = robot_d100_commands(model, row)
+    if (np.any(abs(np.diff(path, axis=0)) > np.asarray(model.meta['max_step']) + 1e-7)
+            or abs(np.diff(path[:, 0])).sum() > TRAVEL_BUDGET_M + 1e-9):
+        raise ValueError('Invalid D100 #179 step or linear travel')
+    return path, dict(row, duration_s=model.meta['episode_s'], scope=model.meta['scope'],
+                      physical_success_verified=False)
+
+
+def prepare_stationary_hug(executor, model_root, base, fit, validate_scene, *, execute=False):
     """Resolve one upright cylinder with the same policy and checks for both input sources."""
     from elesim_pilot.robot.arm.iklib.kinematics import _forward_link_tf, base_world_transform_from_context
 
     model = HugModel(model_root)
     model.validate_robot(executor.model_dir/'arm.urdf')
-    model.validate_physics(executor.connection.trajectory_telemetry.get('physics_profile'))
+    profile = executor.connection.trajectory_telemetry.get('physics_profile')
+    servo = isinstance(profile, dict) and 'arm_transmission' in profile
+    validate_physics = _validate_d100_179_physics if servo else model.validate_physics
+    validate_physics(profile)
     host = executor._feedback(plan_kind="reconstructed-hug")
     context = executor._context(host)
     origin, rotation = _forward_link_tf(context, [0., 0., 0., 0.])['node0']
-    if not np.allclose(rotation[:,2], [0.,0.,1.], atol=.01):
+    if servo:
+        # Use Robot's absolute mounted-frame test for the shared servo path.
+        # The separate drift guard still binds motion to the measured start.
+        from ..robot_hug import require_frame
+        require_frame(base)
+    elif not np.allclose(rotation[:,2], [0.,0.,1.], atol=.01):
         raise RuntimeError('Hug requires a level arm base')
     # Stationary capture has no walking or arrival budget. Reserve
     # a millimetre for base drift and monitor it in the original mesh frame.
     local = np.asarray(rotation).T @ (np.asarray(fit['center_world_m'])-origin)
-    commands, report = model.resolve([-local[1]*1000., local[0]*1000.+144.5],
-        diameter_mm=fit['diameter_mm'], allowance_mm=1.+fit['residual_m']*1000)
-    # D100 interpolation and wide policies both use float32 training limits.
-    # Apply the same roundoff bound as the anchor loader before strict admission.
-    bounded = np.clip(commands, model.meta['lower'], model.meta['upper'])
-    if np.any(np.abs(bounded - commands) > 1e-7):
-        raise ValueError('Hug policy exceeds its joint limits')
-    commands = bounded
-    if 'commands_sha256' in report:
-        report['execution_sha256'] = hashlib.sha256(commands.astype('<f8').tobytes()).hexdigest()
+    xy = [-local[1]*1000., local[0]*1000.+144.5]
+    allowance = 1. + fit['residual_m']*1000
+    if servo and (not np.isclose(fit['diameter_mm'], 100., atol=1e-8, rtol=0)
+                  or abs(fit['center_world_m'][2] - model.meta['height_m'] / 2) > .015):
+        raise ValueError('XM540 Sim Hug requires an upright D100 cylinder on the floor')
+
+    def solve():
+        if servo:
+            commands, report = _d100_179_commands(model, xy, allowance)
+        else:
+            commands, report = model.resolve(xy, diameter_mm=fit['diameter_mm'], allowance_mm=allowance)
+        # Both policies use float32 training limits. Apply the anchor loader's
+        # roundoff bound before strict admission.
+        bounded = np.clip(commands, model.meta['lower'], model.meta['upper'])
+        if np.any(np.abs(bounded - commands) > 1e-7):
+            raise ValueError('Hug policy exceeds its joint limits')
+        if servo or 'commands_sha256' in report:
+            report['execution_sha256'] = hashlib.sha256(bounded.astype('<f8').tobytes()).hexdigest()
+        return bounded, report
+
+    check_drift = servo
 
     def unchanged():
-        if 'commands_sha256' in report:
+        if check_drift:
             feedback = executor._feedback(plan_kind='reconstructed-hug')
             current_base = base_world_transform_from_context(executor._context(feedback))
-            check_stationary_capture(base, current_base, fit['center_world_m'])
-        model.validate_physics(executor.connection.trajectory_telemetry.get('physics_profile'))
+            if servo:
+                require_frame(current_base)
+                # The original point must still cover the target after measured
+                # base motion. Never blend or change commands after preparation.
+                center = np.asarray(fit['center_world_m'])
+                now = current_base[:3, :3].T @ (center - current_base[:3, 3])
+                then = base[:3, :3].T @ (center - base[:3, 3])
+                delta = rotation.T @ base[:3, :3] @ (now - then)
+                moved = xy + 1000 * np.array([-delta[1], delta[0]])
+                if model.capture.select(moved, allowance, planned_point=179) is None:
+                    raise RuntimeError('Sim Hug left D100 capture region 179')
+            else:
+                check_stationary_capture(base, current_base, fit['center_world_m'])
+        validate_physics(executor.connection.trajectory_telemetry.get('physics_profile'))
         validate_scene()
 
+    if execute and servo:
+        return executor.start_sim_hug(lambda: solve()[0], model.meta['dt_s'],
+                                      fit['center_world_m'], base, unchanged, fit['diameter_mm'])
+    commands, report = solve()
+    check_drift = servo or 'commands_sha256' in report
     prepared = executor.prepare_hug_trajectory(
         commands, model.meta['dt_s'], fit['center_world_m'], unchanged,
         diameter_mm=fit['diameter_mm'])
@@ -323,7 +393,9 @@ def start_manual_hug(executor, scan, model_root, target_xyz, diameter_mm, *, rob
     if demo:
         return executor.plan_robot_hug(model_root, None, 100, demo=True, validate_scene=unchanged)
     fit = dict(center_world_m=list(target_xyz), diameter_mm=diameter_mm, residual_m=0.)
-    prepared = prepare_stationary_hug(executor, model_root, base, fit, unchanged)
+    prepared = prepare_stationary_hug(executor, model_root, base, fit, unchanged, execute=True)
+    if prepared.get('phase') == 'planning':
+        return {'plan_id': prepared['plan_id'], 'diameter_mm': diameter_mm}
     try:
         executor.execute_arm_trajectory(prepared['plan_id'])
     except Exception:

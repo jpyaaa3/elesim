@@ -180,6 +180,8 @@ class RemoteState:
             if ("go2_base_timestamp_s" in body
                     and body["go2_base_timestamp_s"] != self._data.get("go2_base_timestamp_s")):
                 self._data.pop("go2_base_sim_time_s", None)
+                # A base-only frame must not inherit legs from an older pose.
+                self._data.pop("go2_leg_q", None)
             # Legacy Sim publishes the joint sample, then the body from the same
             # physics step. A newer joint stamp means the base is still from the
             # preceding step; its clock must never advance with the arm alone.

@@ -128,24 +128,23 @@ Demo Mode에서 Pilot은 10월 27일 Wrap 정책과 인터페이스의 SHA-256�
 테이블의 후보를 검사한다. 1 mm 여유와 실측 Home, 정지한 Go2, 관절 한계,
 장착형 cuRobo의 자기 충돌·Plate·몸체·지면 검사를 요구한다. 외부 장애물 모델이 있는
 월드는 지원하지 않는다. 계획은 별도 스레드에서 수행하고 실행 전에는 일회용
-계획 ID와 지름을 확인한다. Robot으로는 기존 lease를 사용하는
-4축 target만 전송한다. Sim의 timed_arm과 물리 프로필 검사는 그대로 유지한다.
+계획 ID와 지름을 확인한다. 지원하는 Robot에는 기존 lease로 전체 궤적을
+미리 전송한다. Sim은 물리 프로필을 검사하고 `timed_arm`으로 전체 경로를 받는다.
 
-수동 Robot D100의 일반 계획에만 별도 위치 서보용 목표를 생성한다. 기존
+일반 Robot D100과 정지 상태의 XM540 Sim D100 179번은 같은 위치 서보용 목표를 생성한다. 기존
 Genesis 명령은 부하에 따른 추종 오차가 없으면 그리퍼가 하우징에 접근한다.
 따라서 마디당 굽힘각 b1, b2에 대해 e = max(0, −0.56 − b1 − 0.5 b2)를
 계산하고 (b1 + e/2, b2 + e)를 목표로 쓴다. 단위는 rad다. 두 축의 굽힘을
 함께 줄이는 계수와 한계는 D100의 자유 몸체 재생으로 선정했다. 모델과
 경로 해시를 검증하고 각 방향에서 보정 경로가 연속으로 통과한 표본 반경과
-기존 반경 중 작은 것을 사용한다. 다른 지름, Demo Mode, Sim 및 모터 게인은
-이 프로필을 사용하지 않는다.
+기존 반경 중 작은 것을 사용한다. 다른 지름과 Demo Mode에는 이 보정을 적용하지 않는다.
 
-이 중 Robot D100의 179번은 원래 서보 경로의 지문을 확인한 뒤 Bend2만
+이 중 D100의 179번은 원래 서보 경로의 지문을 확인한 뒤 Bend2만
 일시적으로 더 조인다. 100 Hz 표본 1124~1192에서 반 코사인으로 0→40틱,
 1192~1392에서 40틱 유지, 1392~1460에서 40→0틱이다. 4095틱이 모터
 한 바퀴이고 마디당 보정은 이 각도의 1/5이다. 위 식은 보정 전 참조에
 적용되며 이 구간에서 최종 목표의 b1 + 0.5 b2는 최저 약 −0.56614 rad다.
-보정 후 목표열의 지문도 확인하며, 이 목표열을 cuRobo 사전 검사와 실행에
+보정 후 목표열의 지문도 확인하며, Robot에서는 이 목표열을 cuRobo 사전 검사와 실행에
 동일하게 사용한다. 원래 캡처 반경이나 파지·추종 판정은 바꾸지 않는다.
 
 고정 Robot Hug는 계획 시점의 실측 시작점과 10 ms 간격의 2,001개 목표를
@@ -1577,11 +1576,31 @@ checks separate from the offline interpolation study.
 The Manual tab's Grasp & Hug panel can start a stationary Sim attempt directly
 from world XYZ and a selected diameter. It shares the upright cylinder policy
 resolver and timed executor with reconstructed C-hug. The projected horizontal
-centre in the zero-pose node0 frame selects the path. D100 uses three-anchor
-interpolation. Other diameters use their own measured capture tables.
+centre in the zero-pose node0 frame selects the path. The legacy profile uses
+three-anchor D100 interpolation and separate capture tables for other diameters.
+The mounted XM540 profile admits only the exact normal-mode D100 #179 digest,
+with the Robot capture table and Bend2 closure. A cancellable worker computes
+the path for the UI click. The DDS thread rechecks the original boot, lease,
+epoch, model, target, profile, measured Home and capture region before upload.
+The existing Sim tracking and physical hold tests still run on each physics tick.
+The new profile uses the Robot absolute tilt check (1°) at admission and
+during execution. The legacy interpolation retains its level-axis test.
+At the first admitted Hug sample, idle Go2 stand control can engage its
+existing planted-foot feedback after confirming all four contacts. It never
+sets the base pose or commands a step.
+
+The mounted Sim samples actual velocity each 10 ms. During replay it tests
+the RMS magnitudes over the last five samples, one 50 ms stance update.
+This accepts some brief contact impulses that the instantaneous guard
+would reject. It also catches sustained motion missed by latest-only DDS.
+The first sample has no padding. Speed limits remain 0.01 m/s and 0.05 rad/s.
+The local check rejects an instantaneous 2 mm or 0.25° mount excursion above
+the limit regardless of speed, in addition to the Pilot's own pose check.
+Preflight, Robot and other commands retain instantaneous speed checks.
 The operator supplies the centre, so there is no scan residual or automatic
 parking. A rejected target sends no trajectory. The UI reports playback and
-leaves physical grasp outcome unverified.
+shows the final Sim hold only if the plan and sample match. Robot grasp
+outcome remains unverified.
 
 ### Mobile observation and cylinder C-hug workflow
 
@@ -1749,8 +1768,12 @@ regularize the numerical solve. Only the driver receives the combined effort.
 The four XM540 models use the same calibrated shaft travel as Pilot. Their
 default ratios are 2°/mm for Linear, 2:1 for Roll and 5:1 per Bend hinge.
 Virtual work scales shaft effort by this ratio and servo gains by its square.
-The reference rounds the endpoint to the native 0–4095 scale and advances
-with bounded velocity and acceleration, retaining velocity on retarget.
+Manual and compliant references round the endpoint to the native 0–4095
+scale and retain velocity when retargeting. In automatic normal mode the
+first step starts at measured position. Each subsequent step limits the
+unrounded reference at the configured axis speed before native tick conversion.
+There is no second acceleration profile or velocity feedforward. The physical
+servo still tracks the quantized position under torque and speed limits.
 
 The 12 V endpoints come from ROBOTIS [W150](https://emanual.robotis.com/docs/en/dxl/x/xm540-w150/)
 and [W270](https://emanual.robotis.com/docs/en/dxl/x/xm540-w270/).

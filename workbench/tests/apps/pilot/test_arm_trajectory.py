@@ -1100,6 +1100,255 @@ def _robot_hug_fixture(rig):
     return policy, target
 
 
+def _servo_sim_hug_fixture(rig):
+    import json
+    from elesim_protocol.arm_speed import PhysicalArmLimits, physical_joint_rates
+
+    policy, _ = _robot_hug_fixture(rig)
+    profile = json.loads((policy / "manifest.json").read_text())["required_physics"]
+    limits = PhysicalArmLimits()
+    profile.update(
+        arm_transmission="equal_angle_2x5_v1", bend_armature=.01,
+        command_slew_per_s=[.05, 1., .3, .3],
+        gains=dict(model="xm540_mode5_12v_v1", profile="normal", automatic_goal="step_ticks_v1",
+                   motors=["XM540-W150", "XM540-W150", "XM540-W270", "XM540-W150"],
+                   position_pid=[[1200, 0, 0], [1200, 0, 0], [1200, 0, 4], [1200, 0, 2]],
+                   current_raw=[1635]*4, velocity_raw=list(limits.arm_velocity),
+                   acceleration_raw=list(limits.arm_acceleration),
+                   max_rates=list(physical_joint_rates(limits, rig.c.mapping)),
+                   claw=[2000., 0., 200., 100.]))
+    encoded = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
+    profile.update(sha256=hashlib.sha256(encoded).hexdigest(), mirroring=False)
+    rig.c.trajectory_telemetry.update(q_source="simulated", physics_profile=profile)
+    rig.c.endpoints[0].update(role="sim", capabilities=[])
+    rig.c.send_workflow_motion = lambda payload, route: rig.sent.append(payload["timed_arm"])
+    rig.h.claw_closed = False
+    rig.s.set_target = lambda *args: None
+    sim = NS(paused=False, epoch=1)
+    base = rig.r._context(rig.h)["base_world_T"].copy()
+    scan = NS(route=lambda: rig.r.route(plan_kind="reconstructed-hug"),
+              _checked_feedback=lambda: (None, base, sim), simulation_status=lambda: sim)
+    return policy, scan, profile
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+def test_manual_sim_servo_hug_dispatches_exact_robot_path_and_fences_changes(rig):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+    from elesim_pilot.robot_hug import HugModel, bind_robot_d100, robot_d100_commands
+
+    policy, scan, profile = _servo_sim_hug_fixture(rig)
+    model = HugModel(policy)
+    # The approval applies only to the stationary servo command, never to
+    # arbitrary interpolation or the mobile application's original policy.
+    with pytest.raises(ValueError, match="physics differ"):
+        model.validate_physics(profile)
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = .407, .102, .55
+    result = start_manual_hug(rig.r, scan, policy, [.407, .102, .55], 100)
+    assert result["plan_id"] and result["diameter_mm"] == 100
+    assert rig.r.status()["phase"] == "planning" and not rig.sent
+    rig.r._worker.join(timeout=10)
+    assert not rig.r._worker.is_alive() and not rig.sent
+    # Preparation may outlast the feedback window. DDS kept receiving samples.
+    rig.time[0] = rig.c.telemetry_received_at = 10.5
+    rig.r.tick()
+    assert rig.r._phase == "executing" and len(rig.sent) == 1, rig.r._reason
+    upload = rig.sent[0]
+    assert upload["id"] == result["plan_id"]
+    assert upload["operation"] == "start_hug" and upload["dt_s"] == .01
+    path = np.asarray(upload["q"], dtype="<f8")
+    assert path.shape == (2001, 4)
+    bind_robot_d100(model)
+    row = model.capture_solution([-102., 195.5], 1.)
+    assert row["point"] == 179
+    np.testing.assert_array_equal(path, robot_d100_commands(model, row))
+    assert hashlib.sha256(path.tobytes()).hexdigest() == (
+        "099369def7a13032a3fdad66863df4e9efc80f7ccd0f02f9edab593a7913f480")
+    # Keeping the previous digest cannot conceal a mode change.
+    profile["gains"]["automatic_goal"] = "profile"
+    rig.r.tick()
+    assert rig.r.status()["phase"] == "failed"
+    assert rig.released and len(rig.sent) == 1
+
+
+@pytest.mark.parametrize(("target", "diameter"), [
+    ([.407, .102, .55], 180),
+    ([.407, .102, .2], 100),
+])
+def test_manual_sim_servo_hug_rejects_other_cylinders_before_planning(rig, target, diameter):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+
+    policy, scan, _ = _servo_sim_hug_fixture(rig)
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = target
+    with pytest.raises(ValueError, match="upright D100"):
+        start_manual_hug(rig.r, scan, policy, target, diameter)
+    assert not rig.sent and rig.r._phase == "idle" and rig.r._worker is None
+
+
+def test_only_matching_executing_sim_hug_uses_local_stand_window(rig):
+    _servo_sim_hug_fixture(rig)
+    r = rig.r
+    r._plan_kind, r._phase, r._plan_id = "reconstructed-hug", "executing", "a"
+    rig.h.go2_base_ang_vel = [0., .07, 0.]
+    report = dict(id="a", state="executing", stand_rms_50ms=[.0, .04])
+    rig.c.trajectory_telemetry["timed_arm"] = report
+    r._timed_hug_sent = False
+    with pytest.raises(RuntimeError, match="stationary limit"):
+        r._feedback()
+    r._timed_hug_sent = True
+    assert r._feedback() is rig.h
+    for changes in (dict(id="other"), dict(state="completed"), dict(stand_rms_50ms=[0., .051])):
+        rig.c.trajectory_telemetry["timed_arm"] = dict(report, **changes)
+        with pytest.raises(RuntimeError, match="stationary limit"):
+            r._feedback()
+
+
+@pytest.mark.parametrize("condition", ["match", "short", "failed", "plan", "tick", "boot", "missing"])
+def test_sim_hold_requires_matching_terminal_evidence(rig, condition):
+    _servo_sim_hug_fixture(rig)
+    r = rig.r
+    r._plan_kind = "reconstructed-hug"
+    r._route = r.route()
+    r._phase, r._completed_sim_hug_id, r._index = "completed", "a", 2000
+    raw = rig.c.trajectory_telemetry
+    raw["timed_arm"] = dict(state="completed", id="a", tick=2000)
+    raw["manipulation_evaluation"] = dict(
+        id="b" if condition == "plan" else "a", tick=1999 if condition == "tick" else 2000,
+        success=condition != "failed", hold_s=4.99 if condition == "short" else 5.)
+    if condition == "boot":
+        rig.c.endpoints[0]["instance_id"] = "new-boot"
+    if condition == "missing":
+        del raw["manipulation_evaluation"]
+    if condition in ("match", "short", "failed"):
+        assert r.status()["sim_hold"]["success"] == (condition == "match")
+    else:
+        assert "sim_hold" not in r.status()
+
+
+def test_manual_sim_servo_hug_rejects_tilt_before_planning(rig):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+
+    policy, scan, _ = _servo_sim_hug_fixture(rig)
+    target = [.407, .102, .55]
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = target
+    angle = np.deg2rad(2.)
+    base = rig.r._context(rig.h)["base_world_T"]
+    base[:3, :3] = [[1., 0., 0.], [0., np.cos(angle), -np.sin(angle)],
+                    [0., np.sin(angle), np.cos(angle)]]
+    scan._checked_feedback()[1][:] = base
+    with pytest.raises(RuntimeError, match="base tilt"):
+        start_manual_hug(rig.r, scan, policy, target, 100)
+    assert not rig.sent and rig.r._phase == "idle" and rig.r._worker is None
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
+def test_manual_sim_servo_hug_wrong_capture_fails_without_sending(rig):
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+
+    policy, scan, _ = _servo_sim_hug_fixture(rig)
+    target = [.514, .1001, .55]
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = target
+    start_manual_hug(rig.r, scan, policy, target, 100)
+    assert rig.r._phase == "planning" and not rig.sent
+    rig.r._worker.join(timeout=10)
+    rig.r.tick()
+    assert not rig.sent and rig.r._phase == "failed"
+    assert "capture point 179" in rig.r._reason
+
+
+@pytest.mark.parametrize("change", [
+    "target", "source", "stale", "boot", "lease", "epoch", "profile", "home", "cancel",
+])
+def test_manual_sim_servo_hug_rechecks_before_automatic_start(rig, monkeypatch, change):
+    from threading import Event
+    from elesim_pilot.reconstruction.hug import HugModel, start_manual_hug
+
+    policy, scan, profile = _servo_sim_hug_fixture(rig)
+    target = [.407, .102, .55]
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = target
+    solving, release = Event(), Event()
+
+    def delayed_solver(self, payload, body):
+        solving.set()
+        assert release.wait(timeout=5)
+        return None  # No collision at the original target.
+
+    monkeypatch.setattr(HugModel, "_kernel", delayed_solver)
+    start_manual_hug(rig.r, scan, policy, target, 100)
+    worker = rig.r._worker
+    try:
+        assert solving.wait(timeout=5)
+        rig.r.tick()
+        assert rig.r.status()["phase"] == "planning" and not rig.sent
+        if change == "target":
+            rig.s.target_x += .01
+        elif change == "source":
+            rig.c.trajectory_telemetry["q_source"] = "measured"
+        elif change == "stale":
+            rig.time[0] += .351
+        elif change == "boot":
+            rig.c.endpoints[0]["instance_id"] = "new-boot"
+        elif change == "lease":
+            rig.c.lease_id = "new-lease"
+        elif change == "epoch":
+            scan.simulation_status().epoch += 1
+        elif change == "profile":
+            profile["gains"]["profile"] = "compliant"
+        elif change == "home":
+            rig.h.q = SimQ(-.10, 0., 0., 0.)
+        else:
+            generation = rig.r._generation
+            rig.r.cancel_arm_trajectory()
+            assert rig.r._generation != generation
+    finally:
+        release.set()
+        worker.join(timeout=10)
+    assert not worker.is_alive()
+    rig.r.tick()
+    assert not rig.sent
+    assert rig.r._phase == ("cancelled" if change == "cancel" else "failed"), rig.r._reason
+    if change == "stale":
+        assert "fresh measured" in rig.r._reason
+
+
+def test_stationary_sim_servo_hug_preparation_still_requires_execute(rig, monkeypatch):
+    from elesim_pilot.reconstruction.hug import HugModel, prepare_stationary_hug
+
+    policy, scan, _ = _servo_sim_hug_fixture(rig)
+    target = [.407, .102, .55]
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = target
+    monkeypatch.setattr(HugModel, "_kernel", lambda *_: None)
+    prepared = prepare_stationary_hug(
+        rig.r, policy, scan._checked_feedback()[1],
+        dict(center_world_m=target, diameter_mm=100, residual_m=0.), lambda: None)
+    rig.r.tick()
+    assert rig.r._phase == "ready" and not rig.sent and rig.r._worker is None
+    assert prepared["point"] == 179 and prepared["plan_id"] == rig.r._plan_id
+    assert prepared["execution_sha256"] == hashlib.sha256(
+        rig.r._plan[0].astype("<f8").tobytes()).hexdigest()
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("mirroring", True), ("dt_s", .0025), ("arm_transmission", "independent"),
+    ("model_sha256", "a"*64), ("command_slew_per_s", [.05, 1., .28, .28]),
+    ("automatic_goal", "profile"), ("profile", "compliant"), ("current_raw", [1486]*4),
+])
+def test_manual_sim_servo_hug_rejects_unverified_physics_before_dispatch(rig, key, value):
+    import json
+    from elesim_pilot.reconstruction.hug import start_manual_hug
+
+    policy, scan, profile = _servo_sim_hug_fixture(rig)
+    parameters = profile["gains"] if key in profile["gains"] else profile
+    parameters[key] = value
+    # Even a self-consistent descriptor from a different Sim must be refused.
+    data = {k: v for k, v in profile.items() if k not in ("mirroring", "sha256")}
+    encoded = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+    profile["sha256"] = hashlib.sha256(encoded).hexdigest()
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = .407, .102, .55
+    with pytest.raises(ValueError, match="physics differ|source-matched"):
+        start_manual_hug(rig.r, scan, policy, [.407, .102, .55], 100)
+    assert not rig.sent and rig.r._phase == "idle"
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
 def test_robot_hug_offline_checked_path_requires_execute_and_measured_feedback(rig):
     from elesim_pilot.reconstruction.hug import start_manual_hug

@@ -11,6 +11,12 @@ Sim의 `simulation.arm.control_mode`는 `position`이다. 기존 설정의 `idea
 읽는다. `compliant`는 Robot의 B안 게인을 쓰며 축별 설정과 4000 mA 중 작은
 값을 적용한다. 설치된 Robot의 변경값을 Sim이 실시간으로 읽지는 않는다.
 
+일반 모드에서 자동 궤적은 축별 속도 한도를 적용하고 Goal Position을
+모터 틱으로 반올림한다. 이때 추가 가감속 프로파일은 사용하지 않는다.
+수동 조작으로 돌아오면 원래 프로파일이 복원된다. 순응 설정도 가감속을 유지한다.
+정지 상태의 D100 179번은 기본 일반 모드, 10 ms 주기, 물리 서브스텝 4회 등
+검증된 전체 물리 설정이 일치해야 한다.
+
 | ID | 축 | XM540 | 일반 P/I/D | 순응 P/I/D |
 |---|---|---|---|---|
 | 1 | Linear | W150 | 1200/0/0 | 110/0/8 |
@@ -522,7 +528,7 @@ descriptor/heartbeat, SROS2 permission, RGB-D/WebRTC media는 별도 live gate�
 `elesim-instance <system> status`의 `gpu.cuda_visible_devices`, device request, `sim.video.*`,
 `dds.*`를 함께 읽어 host/container 설정을 혼동하지 않는다.
 
-Sim arm position commands use independently configured velocity profiles. Set
+Sim manual arm position commands use independently configured velocity profiles. Set
 `robot.arm.speed.profile_vel_{linear,roll,seg1,seg2}` in Sim YAML to match
 effective Robot register settings. Both default to 218, 218, 122, 218.
 The matching `profile_acc_*` defaults are 10, 10, 6, 6. The corresponding

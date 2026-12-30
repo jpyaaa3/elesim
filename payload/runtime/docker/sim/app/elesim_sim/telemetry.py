@@ -86,6 +86,7 @@ class RuntimeTelemetry:
         sim_step_count: Optional[int] = None,
         home_gait=None,
         snapshot=None,
+        leg_dof_indices=None,
         go2_controller_fault: str = '',
         go2_locomotion_stage: str = 'unknown',
     ) -> tuple[np.ndarray, np.ndarray]:
@@ -121,6 +122,16 @@ class RuntimeTelemetry:
             "go2_controller_fault": str(go2_controller_fault)[:512],
             "go2_locomotion_stage": go2_locomotion_stage,
         }
+        if leg_dof_indices is not None:
+            # Mounted planning needs the measured leg positions at the same
+            # instant as the base. Camera and stand targets can be stale.
+            indices = list(leg_dof_indices)
+            legs = (snapshot.position[indices] if snapshot is not None else
+                    to_numpy_1d(go2_entity.get_dofs_position(dofs_idx_local=indices)))
+            values = np.asarray(legs, dtype=float).reshape(12)
+            if not np.isfinite(values).all():
+                raise ValueError("invalid measured Go2 leg positions")
+            payload["go2_leg_q"] = values.tolist()
         if sim_time_s is not None:
             payload["go2_base_sim_time_s"] = float(sim_time_s)
         if home_gait is not None:

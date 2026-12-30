@@ -26,6 +26,30 @@ TURN relay 또는 display 동작의 증거가 아니다.
 
 ## D100 Hug와 가상 모터 동역학
 
+### 일반 Hug 버튼과 Sim 179번 통합 시험
+
+Node.js가 PATH에 있는 개발 설치의 `bin/`에서 다음을 실행한다. 매번 새 결과
+디렉터리를 지정한다.
+
+```bash
+./elesim-dev python3 -m workbench.tests.system.smoke_d100_ui \
+  --output workbench/evidence/generated/hug-ui-01
+```
+
+시험은 별도 시스템 ID와 CycloneDDS 도메인 179를 사용한다. UI는 헤드리스
+ImGui로 실제 패널에 클릭을 한 번 전달한다. 원통 중심은 사용자가 알고 입력한
+값으로 취급한다. Pilot은 실제 서비스로 시작한다. CPU Genesis 장면에는 장착형
+팔을 단 자유 본체, 바닥, 높이 1.1 m·지름 100 mm·질량 300 g 원통을 둔다.
+Home에서 토크가 켜지고 그리퍼가 열린 상태로 시작한다. Sim의 기립 제어기를 쓰며
+보행 최적화, 영상 송출과 cuRobo GPU 시작은 시험 범위 밖이다.
+
+`ui.json`에는 요청·응답 ID, 단계, 패널에 그린 결과가 있다. `sim.json`에는
+실행 ID, 마지막 물리 판정, 명령·모터 목표 지문, 최대 추종 오차, 본체 순간
+속도와 50 ms RMS 최대값이 있다. `trajectory.npz`에는 매 제어 주기의 목표,
+모터 기준값, 실측 관절과 본체 상태를 저장한다. 마지막 접촉 평가 성공과
+연속 5초 이상 유지, UI 표시, 전 구간의 목표 지문과 전 축 모터 틱을 확인한다.
+실제 Robot 또는 실물 센서에 접속하지 않는다.
+
 ### D100 직렬 송신 시각 재생
 
 [가상 포트 시험](robot-100hz.md)에서 생성한 Robot 179번 폴더를 사용한다.

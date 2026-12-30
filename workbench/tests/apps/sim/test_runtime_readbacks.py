@@ -10,6 +10,25 @@ from elesim_sim.runtime import GenesisApp, Go2Locomotion, JointLayout, SimMover,
 from elesim_sim.robot.go2.locomotion.kinematics import GO2_STAND_Q
 
 
+@pytest.mark.parametrize("condition", ["stand", "mirror", "posture", "walk", "motion", "fault"])
+def test_hug_requests_support_only_in_idle_stand(condition):
+    from elesim_sim.robot.go2.pympc_controller import PyMpcGenesisController
+
+    go2 = Go2Locomotion.__new__(Go2Locomotion)
+    go2._mirror = condition == "mirror"
+    go2._posture_hold = "stand_down" if condition == "posture" else ""
+    go2._posture_transition = None
+    ctl = go2._controller = PyMpcGenesisController.__new__(PyMpcGenesisController)
+    ctl._pose_stage = "walk" if condition == "walk" else "stand"
+    ctl._faulted = condition == "fault"
+    ctl._command_shaper = SimpleNamespace(target=SimpleNamespace(is_idle=lambda _: condition != "motion"))
+    ctl._stance_hold_enabled = False
+    original = ctl._stance_hold = object()
+    go2.hold_for_hug()
+    assert ctl._stance_hold_enabled == (condition == "stand")
+    assert ctl._stance_hold is original
+
+
 def test_dynamic_sphere_moves_in_place_and_rebuilds_for_style_changes():
     from unittest.mock import Mock
     from elesim_sim.runtime import MarkerSet
@@ -269,7 +288,9 @@ def test_arm_mirror_restores_measured_q_before_rendering(
     measured = np.array([-.055, 0., -.539, .565])
     actual = measured.copy()
     drawn = []
-    def set_pose(*values, linear_velocity_m_s=0.0, roll_velocity_rad_s=0.0, transport_hold=False):
+    def set_pose(*values, linear_velocity_m_s=0.0, roll_velocity_rad_s=0.0, transport_hold=False,
+                 automatic=False):
+        assert not automatic
         actual[:] = values
     def draw(**_kwargs):
         drawn.append(actual.copy())

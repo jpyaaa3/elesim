@@ -611,6 +611,10 @@ class Go2Locomotion:
             pass
         return np.array([1.0, 0.0, 0.0, 0.0], dtype=float)
 
+    @property
+    def leg_dof_indices(self):
+        return tuple(self._leg_dof_idxs)
+
     def _read_leg_q(self) -> np.ndarray:
         if len(self._leg_dof_idxs) <= 0:
             return np.asarray(self._kin.stand_q, dtype=float).reshape(-1).copy()
@@ -908,6 +912,22 @@ class Go2Locomotion:
         if getattr(self, '_flat_cts', None) is not None and self._flat_cts.active:
             return 'walk'
         return str(getattr(self._controller, 'locomotion_stage', 'unknown'))
+
+    def hold_for_hug(self) -> None:
+        if (self._mirror or self._posture_hold or self._posture_transition is not None
+                or self.locomotion_stage != "stand"):
+            return
+        enable = getattr(self._controller, "enable_supported_stand", None)
+        if enable is not None:
+            enable()
+
+    def hug_body_state(self):
+        if self._mirror or self.fault_reason or self.locomotion_stage != "stand":
+            raise ValueError("Hug requires a supported stationary Go2")
+        snapshot = self.posture_feedback_snapshot()
+        if snapshot is None:
+            raise ValueError("Hug requires measured Go2 feedback")
+        return snapshot.base_fields(self._entity)
 
     def set_command_source(self, source: str) -> None:
         if self._controller is not None and hasattr(self._controller, "_command_source"):
@@ -1905,7 +1925,9 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         self._force_instant_arm_frames = int(hold_instant_frames)
         return start_q
 
-    def apply_sim_q(self, q_errmodel: proto.SimQ, *, measured: bool = False, linear_velocity_m_s: float = 0.0, roll_velocity_rad_s: float = 0.0, timed_velocity=None) -> Optional[np.ndarray]:
+    def apply_sim_q(self, q_errmodel: proto.SimQ, *, measured: bool = False, automatic: bool = False,
+                    linear_velocity_m_s: float = 0.0, roll_velocity_rad_s: float = 0.0,
+                    timed_velocity=None) -> Optional[np.ndarray]:
         self._arm_mirror_active = bool(measured)
         if self.mover is None:
             return None
@@ -1924,6 +1946,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         self._force_instant_arm_frames = 0
         return self.mover.control_4dof(linear_m, roll_rad, theta1_rad, theta2_rad,
             linear_velocity_m_s=linear_velocity_m_s, roll_velocity_rad_s=roll_velocity_rad_s,
+            automatic=automatic,
             **({'timed_velocity': timed_velocity} if timed_velocity is not None else {}),
             transport_hold=self.go2 is not None and self.go2.locomotion_stage in
                 ('to_ready', 'ready_hold', 'walk', 'to_stand'))
@@ -2891,7 +2914,9 @@ class SimMover:
 
         return np.array([vals[n] for n in self.joint_names], dtype=float)
 
-    def control_4dof(self, linear_m: float, roll: float, theta1: float, theta2: float, *, linear_velocity_m_s: float = 0.0, roll_velocity_rad_s: float = 0.0, transport_hold: bool = False, timed_velocity=None):
+    def control_4dof(self, linear_m: float, roll: float, theta1: float, theta2: float, *,
+                     linear_velocity_m_s: float = 0.0, roll_velocity_rad_s: float = 0.0,
+                     transport_hold: bool = False, timed_velocity=None, automatic: bool = False):
         if self._handoff_first_tick:
             self._handoff_first_tick = False
             return self._q_cmd.copy()
@@ -2921,8 +2946,15 @@ class SimMover:
         self._last_q_target = q_target
         self._last_q_target_cmd = (float(linear_m), float(roll), float(theta1), float(theta2))
         if self.motors is not None:
-            ref = self.motors.step(np.asarray(self.arm_projection.angles(self._q_cmd)),
-                                   np.asarray(self.arm_projection.angles(q_target)))
+            position = self._q_cmd
+            if (automatic and self.motors.automatic_reference is None
+                    and self.motors.settings.automatic_goal == 'step_ticks_v1'):
+                # A manual endpoint may still be in flight when automation takes over.
+                position = self.get_dofs_position()
+            previous = np.asarray(self.arm_projection.angles(position))
+            goal = np.asarray(self.arm_projection.angles(q_target))
+            ref = (self.motors.step(previous, goal, automatic=True) if automatic
+                   else self.motors.step(previous, goal))
             self._q_cmd = self.target_from_4dof(*ref)
             timed_velocity = self.motors.velocity
         else:
@@ -4481,8 +4513,11 @@ class SimRuntime:
                 a.sim_scene.mover.set_claw_closed(claw_closed)
                 if a.state_source is not None and not self.operator.paused and a.state_source.timed_arm_active():
                     a.state_source.advance_sim_time(a.sim_scene.sim_time_s(float(a.params.dt)),
-                        a.sim_scene.mover.measured_4dof_q(), float(a.params.dt), begin_hug=a.sim_scene.mover.begin_hug)
-                q_errmodel, linear_velocity, roll_velocity, timed_velocity = a.state_source.physics_arm_reference() if a.state_source is not None else (None, 0.0, 0.0, None)
+                        a.sim_scene.mover.measured_4dof_q(), float(a.params.dt), begin_hug=a.sim_scene.mover.begin_hug,
+                        hold_for_hug=getattr(a.sim_scene.go2, "hold_for_hug", None),
+                        read_body=getattr(a.sim_scene.go2, "hug_body_state", None))
+                arm = a.state_source.physics_arm_command() if a.state_source is not None else None
+                q_errmodel = arm.q if arm is not None else None
                 perf.section("poll", t_sec)
                 t_sec = time.perf_counter()
                 if a.sim_scene.go2 is not None:
@@ -4525,13 +4560,14 @@ class SimRuntime:
                 perf.section("go2", t_sec)
                 t_sec = time.perf_counter()
                 did_step = self.operator.should_step()
-                if q_errmodel is not None and (did_step or getattr(a.state_source, "robot_mirror_active", False)):
+                if q_errmodel is not None and (did_step or arm.measured):
                     a.sim_scene.apply_sim_q(
                         q_errmodel,
-                        measured=bool(getattr(a.state_source, "robot_mirror_active", False)),
-                        linear_velocity_m_s=0.0 if self.operator.paused else linear_velocity,
-                        roll_velocity_rad_s=0.0 if self.operator.paused else roll_velocity,
-                        timed_velocity=None if self.operator.paused else timed_velocity,
+                        measured=arm.measured,
+                        automatic=arm.automatic,
+                        linear_velocity_m_s=0.0 if self.operator.paused else arm.linear_velocity_m_s,
+                        roll_velocity_rad_s=0.0 if self.operator.paused else arm.roll_velocity_rad_s,
+                        timed_velocity=None if self.operator.paused else arm.timed_velocity,
                     )
                     # The joint values the sim is actually driving.  Neither the panel
                     # nor the log showed these, so a pose found by hand could not be
@@ -4633,6 +4669,7 @@ class SimRuntime:
                                 sim_step_count=sim_step_count,
                                 home_gait=getattr(a.sim_scene.go2, '_home_gait', None),
                                 snapshot=feedback_snapshot,
+                                leg_dof_indices=getattr(a.sim_scene.go2, 'leg_dof_indices', None),
                                 go2_controller_fault=getattr(a.sim_scene.go2, 'fault_reason', ''),
                                 go2_locomotion_stage=getattr(a.sim_scene.go2, 'locomotion_stage', 'unknown'),
                             )

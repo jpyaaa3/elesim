@@ -6,6 +6,16 @@ from elesim_pilot.remote_state import RemoteState
 from elesim_protocol import SimMappingConfig
 
 
+def test_mounted_leg_sample_expires_on_next_unpaired_base_pose():
+    state = RemoteState(SimMappingConfig())
+    state.target_changed('sim')
+    body = dict(go2_base_pos=[0., 0., .3], go2_base_timestamp_s=10., q_source='simulated')
+    state.accept_telemetry(dict(body, go2_leg_q=list(range(12))))
+    assert state.snapshot(tx_seq=0).go2_leg_q == tuple(range(12))
+    state.accept_telemetry(dict(body, go2_base_timestamp_s=11.))
+    assert state.snapshot(tx_seq=0).go2_leg_q is None
+
+
 @pytest.mark.parametrize('legacy', [False, True])
 def test_home_physics_clock_stays_with_body_when_next_joint_arrives(legacy):
     state = RemoteState(SimMappingConfig())
