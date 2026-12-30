@@ -1087,9 +1087,17 @@ class _StandTransitions:
         if self._sim_time-self._stand_check_started > 2.:
             self._pose_fault(q[7:19], RuntimeError(f'Go2 did not settle into a supported level stand: tilt={tilt.round(3)}, loads={loads.round(1)}, quiet={quiet}, releveled={self._stand_releveled}'))
 
+    def _reset_standing_reference(self) -> None:
+        # Enable feedback at boot and reset. Reference capture still waits for
+        # four loaded feet and a quiet body, never the airborne spawn pose.
+        self._standing_q = self._kin.stand_q.copy()
+        self._stance_hold_enabled = True
+        self._stance_hold = None
+        self._stance_hold_sample = None
+
     def enable_supported_stand(self) -> None:
-        # A fresh boot can reach Hug without the trim or walking handoff that
-        # normally arms this loop. Keep any pre-existing support reference.
+        # Preserve the heading, support reference and accumulated load trim
+        # when Hug starts after a settled stand.
         if (self._pose_stage == "stand" and not self._faulted
                 and self._command_shaper.target.is_idle(1e-9)):
             self._stance_hold_enabled = True
@@ -1109,11 +1117,14 @@ class _StandTransitions:
         if not np.all(self._normal_contact_forces(snapshot=snapshot) > 5.):
             return nominal if hold is None else hold.command
         rotation = Rotation.from_quat(q[3:7])
+        speed = np.linalg.norm(dq[:3])
+        spin = np.linalg.norm(dq[3:6])
+        settled = speed < .001 and spin < .01
         if hold is None:
-            if np.linalg.norm(dq[:3]) < .01 and np.linalg.norm(dq[3:6]) < .05:
-                self._stance_hold = PlantedStanceHold(nominal, q[:3], rotation)
+            if speed < .01 and spin < .05:
+                self._stance_hold = PlantedStanceHold(nominal, q[:3], rotation, settled=settled)
             return nominal
-        return hold.update(q[:3], rotation, elapsed, self._foot_lower, self._foot_upper)
+        return hold.update(q[:3], rotation, elapsed, self._foot_lower, self._foot_upper, settled=settled)
 
 
 class _WalkingState:
@@ -2062,10 +2073,7 @@ class PyMpcGenesisController(_StandTransitions, _WalkingState, _LegTorques):
         self._config = config
         self._pose_transition = JointPoseTransition(float(config.pose_transition_s))
         self._pose_transition.reset(self._kin.stand_q)
-        self._standing_q=self._kin.stand_q.copy()
-        self._stance_hold_enabled = False
-        self._stance_hold = None
-        self._stance_hold_sample = None
+        self._reset_standing_reference()
         self._pose_stage = "stand"
         self._metrics = metrics
         self._contact_diagnostics = (
@@ -2299,10 +2307,7 @@ class PyMpcGenesisController(_StandTransitions, _WalkingState, _LegTorques):
         self._stand_trim_anchor=None;self._trim_since=None;self._trim_needs_step=False
         self._reverse_start = False
         self._pose_transition.reset(self._kin.stand_q)
-        self._standing_q=self._kin.stand_q.copy()
-        self._stance_hold_enabled = False
-        self._stance_hold = None
-        self._stance_hold_sample = None
+        self._reset_standing_reference()
         if hasattr(self,'_prepared_q'):del self._prepared_q
         self._faulted = False
         self._fault_reason = ''

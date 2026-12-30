@@ -70,7 +70,7 @@ def setup():
     return state, bundle, profile
 
 
-def fixture(bundle, profile, *, initial_q=None, cylinder=True):
+def fixture(bundle, profile, *, initial_q=None, cylinder=True, on_settle_step=None):
     import genesis as gs
     from elesim_sim.runtime import Go2Locomotion, JointLimit, SimMover, SimScene, _set_go2_initial_leg_pose
 
@@ -112,6 +112,8 @@ def fixture(bundle, profile, *, initial_q=None, cylinder=True):
     for _ in range(round(4./params.dt)):
         mover.control_4dof(*initial_q)
         sim.step()
+        if on_settle_step is not None:
+            on_settle_step(sim, sim.sim_step_count * params.dt)
     assert robot.get_vel().norm().item()<.01 and robot.get_ang().norm().item()<.05
     p, r = pose(robot)
     print('Initial base xyz and rpy (degrees)', p, Rotation.from_matrix(r).as_euler('xyz', degrees=True),

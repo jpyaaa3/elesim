@@ -1,4 +1,4 @@
-"""Keep the simulated body at an observed pose with planted leg references."""
+"""Level the simulated body with planted leg references."""
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -31,11 +31,13 @@ def _bounded(delta, limit):
 
 
 class PlantedStanceHold:
-    """Bounded pose feedback around the supported, measured stand."""
+    """Hold measured position and heading with zero world roll and pitch."""
 
-    def __init__(self, q, position, rotation):
-        self.position = np.asarray(position, float).copy()
-        self.rotation = rotation
+    def __init__(self, q, position, rotation, *, settled=True):
+        self.position = np.asarray(position, float).copy() if settled else None
+        # Capture heading once, without treating load-induced tilt as a setpoint.
+        forward = rotation.as_matrix()[:, 0]
+        self.rotation = Rotation.from_euler("z", np.arctan2(forward[1], forward[0]))
         self.command = np.asarray(q, float).copy()
         self.feet = np.array([foot_position_body(i, leg) for i, leg in enumerate(self.command.reshape(4, 3))])
         self.shift = np.zeros(3)
@@ -43,8 +45,13 @@ class PlantedStanceHold:
         self.integral_shift = np.zeros(3)
         self.integral_turn = np.zeros(3)
 
-    def update(self, position, rotation, dt, lower, upper):
-        translation_error = self.rotation.inv().apply(self.position - position)
+    def update(self, position, rotation, dt, lower, upper, *, settled=True):
+        # The legs still compress after touchdown. Start leveling immediately,
+        # but reserve the 6 mm translation trim for subsequent load changes.
+        if self.position is None and settled:
+            self.position = np.asarray(position, float).copy()
+        translation_error = (np.zeros(3) if self.position is None else
+                             self.rotation.inv().apply(self.position - position))
         rotation_error = (rotation.inv() * self.rotation).as_rotvec()
         # The arm's changing load can shift a static PD stance slowly. Use
         # an integral with bounded speed and amplitude to remove that bias.

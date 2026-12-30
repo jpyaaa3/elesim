@@ -1266,7 +1266,15 @@ PyMPC의 stand↔ready 위치 제어 인계에서는 현재 관절 FK와 몸통 
 관절 목표는 실제 URDF 한계와 기존 여유를 통과해야 하며, 해가 없으면 현재
 관절을 유지하고 fault를 고정한다. Startup 보조 PD도 같은 준비 목표를 따른다.
 몸통 pose를 직접 이동시키거나 접촉·마찰·gain·성공 판정 한도를 바꾸지 않는다.
-한 번 계산한 정지 목표는 계속 유지하여 중력에 의한 처짐을 따라가지 않는다.
+기본 PyMPC `jax_mppi`의 기립 보정은 부팅과 리셋 때 켜진다. 네 발이 각각
+5 N을 넘게 지지하고 몸통 속도가 10 mm/s, 각속도가 0.05 rad/s 미만이면
+그때의 yaw를 유지하고 월드 roll·pitch는 0°를 목표로 한다. 착지 직후 다리가
+하중을 받으며 내려가는 동안에도 수평 보정은 동작한다. 속도가 1 mm/s,
+각속도가 0.01 rad/s 미만이 되면 몸통 위치도 한 번만 기록한다.
+20 Hz로 고정된 발 기준점에서 다리 IK를 다시 풀며 병진 보정은 6 mm,
+회전 보정은 0.025 rad로 제한한다. 한 발이라도 지지 조건을 잃으면 마지막
+목표를 유지한다. 이동 명령은 기립 기준을 해제하고 Hug는 기존 기준과 누적
+보정량을 유지한다. Hug 진입과 실행 중의 판정은 계속 실측 자세를 사용한다.
 
 PyMPC CPU 착지 계획은 현재 수평 COM 속도와 각 발의 남은 swing 시간으로 몸통
 이동을 예측하고, 기존 목표속도 기반 반 stance 보폭에 더한다. GPU는 현재
@@ -1585,9 +1593,10 @@ epoch, model, target, profile, measured Home and capture region before upload.
 The existing Sim tracking and physical hold tests still run on each physics tick.
 The new profile uses the Robot absolute tilt check (1°) at admission and
 during execution. The legacy interpolation retains its level-axis test.
-At the first admitted Hug sample, idle Go2 stand control can engage its
-existing planted-foot feedback after confirming all four contacts. It never
-sets the base pose or commands a step.
+Default Go2 stand control enables planted-foot feedback at boot and reset.
+The first admitted Hug sample preserves the leveled stand reference and its
+integrators. The separate Hug drift check starts from the measured mount.
+Neither loop sets the base pose or commands a step.
 
 The mounted Sim samples actual velocity each 10 ms. During replay it tests
 the RMS magnitudes over the last five samples, one 50 ms stance update.

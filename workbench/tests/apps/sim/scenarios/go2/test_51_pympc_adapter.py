@@ -1091,9 +1091,15 @@ def test_controller_reset_preempts_command_and_resets_solver_and_bridge():
     controller._touchdowns = np.ones((4, 3))
     controller._last_contacts = np.zeros(4)
     controller._fault_reason = 'old controller failure'
+    controller._stance_hold_enabled = False
+    controller._stance_hold = object()
+    controller._stance_hold_sample = 42.
 
     controller.reset()
 
+    assert controller._stance_hold_enabled
+    assert controller._stance_hold is None and controller._stance_hold_sample is None
+    np.testing.assert_array_equal(controller._standing_q, controller._kin.stand_q)
     assert controller._cmd == Go2Command()
     assert controller._command_shaper.reset.call_count == 1
     assert controller._bridge.reset.call_count == 1

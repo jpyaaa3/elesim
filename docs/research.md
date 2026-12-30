@@ -49,6 +49,29 @@ Home 시험은 기본 부팅 자세에서 UI의 Home 서비스를 한 번 호출
 중단한 궤적 ID와 지점을 `recertified_after`에 기록한다. 같은 제어권에서 실측
 복귀까지 완료하고 추종 오차가 직선축 1 mm, 회전축 각각 0.015 rad 이내여야 한다.
 
+### 기립 중 팔 하중 이동 시험
+
+같은 개발 설치에서 두 초기 자세를 각각 새 CPU Genesis 프로세스로 실행한다.
+
+```bash
+for start in home spawn; do
+  ./elesim-dev bash -c '
+    export PYTHONPATH="$PWD/payload/runtime/common/protocol:$PWD/payload/runtime/docker/sim/app:$PYTHONPATH"
+    export CUDA_VISIBLE_DEVICES="" ELESIM_RESIDUAL_CALIBRATION=""
+    export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+    exec python3 -m workbench.tests.system.smoke_stand_level --start "$1" \
+      --output "workbench/evidence/generated/level-$1-01.json"
+  ' level "$start"
+done
+```
+
+자유 본체에 원통 없이 기본 기립을 적용하고 매 물리 스텝마다 월드 수직축에
+대한 몸통 기울기, 네 발의 수직력, 관절 실측값과 보정량을 기록한다. 처음
+4초의 착지는 따로 기록한다. 20초부터 3초간 반대 자세로 이동하고 34초부터
+3초간 복귀한다. 두 자세는 Home과 기본 부팅 자세다. 4~48초에 기립 기준이
+고정되고 각 발의 수직력이 5 N을 넘으며 기울기가 1° 미만인지 확인한다.
+20·34·48초에 실측 팔 자세도 대조한다. D100 파지는 아래 UI 시험으로 확인한다.
+
 ### 일반 Hug 버튼과 Sim 179번 통합 시험
 
 Hug 시험의 첫 동작은 `start_hug`여야 한다. UI는 헤드리스

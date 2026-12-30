@@ -80,10 +80,11 @@ def test_held_body_corrects_pose_at_bounded_rate_without_moving_the_foot_referen
 
 def test_body_hold_arms_only_at_rest_on_measured_support():
     c,_=walking()
-    c._stance_hold_enabled=True;c._stance_hold=None;c._stance_hold_sample=None
     c._state_reader=None
     c._foot_lower=np.full((4,3),-np.pi);c._foot_upper=np.full((4,3),np.pi)
     nominal=np.array([GO2_STAND_Q[n] for n in GO2_LEG_JOINTS])
+    c._kin.stand_q = nominal
+    c._reset_standing_reference()
     base=np.r_[np.zeros(3),[0.,0.,0.,1.],nominal]
     dq=np.zeros(18);normal=np.array([20.,0.,20.,20.])
     c._bridge.read_pin_q_dq=lambda **kw:(base,dq)
@@ -98,6 +99,60 @@ def test_body_hold_arms_only_at_rest_on_measured_support():
     assert c._stance_hold is not None
     base[0]=.002;c._sim_time+=.05
     assert not np.allclose(c._hold_standing_body(nominal),nominal)
+
+
+@pytest.mark.parametrize("yaw", [1.2, -2.9])
+def test_first_support_levels_the_body_without_resetting_heading_or_position(yaw):
+    nominal = np.array([GO2_STAND_Q[n] for n in GO2_LEG_JOINTS])
+    position = np.array([.8, -.2, .295])
+    measured = Rotation.from_euler("xyz", [.008, -.018, yaw])
+    hold = PlantedStanceHold(nominal, position, measured)
+    np.testing.assert_array_equal(hold.position, position)
+    np.testing.assert_allclose(hold.rotation.as_euler("xyz"), [0., 0., yaw], atol=1e-12)
+    np.testing.assert_array_equal(hold.command, nominal)
+    limit = np.full((4, 3), np.pi)
+    hold.update(position, measured, .05, -limit, limit)
+    assert hold.turn[0] < 0. and hold.turn[1] > 0.
+    assert np.linalg.norm(hold.turn) <= .08 * .05 + 1e-12
+    np.testing.assert_array_equal(hold.shift, np.zeros(3))
+
+
+def test_legs_level_while_settling_then_hold_one_position_through_hug():
+    c, _ = walking()
+    c._state_reader = None
+    c._foot_upper = np.full((4, 3), np.pi)
+    c._foot_lower = -c._foot_upper
+    nominal = c._kin.stand_q = np.array([GO2_STAND_Q[n] for n in GO2_LEG_JOINTS])
+    c._reset_standing_reference()
+    c._pose_stage = "stand"
+    base = np.r_[0., 0., .305, Rotation.from_euler("y", .01).as_quat(), nominal]
+    dq = np.zeros(18)
+    dq[2] = -.004
+    c._bridge.read_pin_q_dq = lambda **kw: (base, dq)
+    loads = np.full(4, 35.)
+    c._normal_contact_forces = lambda **kw: loads
+
+    def sample(height):
+        base[2] = height
+        c._sim_time += .05
+        c._hold_standing_body(nominal)
+
+    sample(.305)
+    sample(.301)
+    hold = c._stance_hold
+    assert hold.turn[1] < 0. and hold.position is None
+    np.testing.assert_array_equal(hold.shift, np.zeros(3))
+    dq[2] = 0.
+    loads[0] = 0.
+    sample(.299)
+    assert hold.position is None
+    loads[0] = 35.
+    sample(.297)
+    c.enable_supported_stand()
+    dq[2] = -.005
+    sample(.295)
+    assert c._stance_hold is hold
+    assert hold.position[2] == .297 and hold.shift[2] > 0.
 
 
 def test_held_crawl_stays_in_gait_after_exhausting_planted_workspace():
