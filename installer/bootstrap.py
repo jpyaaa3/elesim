@@ -213,7 +213,7 @@ _BOOTSTRAP_PROTOCOL_PYTHON_FILES = frozenset(
         "authority",
         "contracts",
         "dds_transport",
-        "demo",
+        "exhibition",
         "encoded_rgbd",
         "hug_linear",
         "imu_model",

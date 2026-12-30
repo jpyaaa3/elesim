@@ -36,13 +36,13 @@ def test_native_refresh_keeps_field_limits_and_only_fills_missing_speeds(local_s
     assert [arm[key] for key in velocities] == [218, 218, 122, 218]
     accelerations = ("profile_acc_linear", "profile_acc_roll", "profile_acc_seg1", "profile_acc_seg2")
     assert [arm[key] for key in accelerations] == [10, 10, 6, 6]
-    assert arm["current_limit_ma"] == 2500 and arm.get("roll_current_limit_ma") is None
+    assert arm["current_limit_ma"] == 4400 and arm.get("roll_current_limit_ma") is None
     assert fresh["mapping"]["linear_q_min_m"] == -0.13
 
     # The field installation inherited the first two velocities from its old
     # Python package. Only the Bend velocities were explicit in installed.yaml.
     del arm["profile_vel_linear"], arm["profile_vel_roll"]
-    arm.update(baudrate=57600, roll_current_limit_ma=4400, profile_vel_seg1=60,
+    arm.update(baudrate=57600, current_limit_ma=2500, roll_current_limit_ma=4400, profile_vel_seg1=60,
                profile_vel_seg2=60, linear_u_max_deg=259.0, linear_u_limit_deg=199.0,
                max_bend_rad_s=1.0)
     fresh["mapping"].update(linear_u_max=259.0, linear_u_limit=199.0, linear_q_min_m=-0.23)
