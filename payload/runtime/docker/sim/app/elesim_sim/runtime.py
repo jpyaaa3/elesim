@@ -4969,6 +4969,7 @@ def run_runtime(
     *,
     config_path: Optional[str] = None,
     config_mode: Optional[str] = None,
+    exhibition_bundle=None,
     argv: Optional[list[str]] = None,
     model_bundle: str = "",
     state_source: Optional[Any] = None,
@@ -5033,7 +5034,7 @@ def run_runtime(
         command_line = ["--config", str(config_path), *command_line]
     args = ap.parse_args(command_line if (argv is not None or config_path is not None) else None)
 
-    bundle = load_app_config(args.config, mode=args.mode)
+    bundle = exhibition_bundle or load_app_config(args.config, mode=args.mode)
     sim_cfg = _select_compute_backend(bundle.sim_config, force_cpu=bool(args.cpu))
     if args.scene_manifest:
         manifest = Path(args.scene_manifest).expanduser().absolute()

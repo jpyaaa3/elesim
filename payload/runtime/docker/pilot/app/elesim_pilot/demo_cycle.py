@@ -6,7 +6,7 @@ import time
 
 import numpy as np
 
-from elesim_protocol.demo import (
+from elesim_protocol.exhibition import (
     ARM_CURRENT_LIMIT_MA,
     D100_FORWARD as FORWARD, D100_OUTBOUND as OUTBOUND, D100_RETURN as RETURN,
     D100_STILL_FROM as STILL_FROM, D100_XY as FIXTURE_XY,

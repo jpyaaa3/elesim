@@ -35,6 +35,7 @@ def _config(*, camera_enabled: bool) -> SimpleNamespace:
 
 def _patch_startup(monkeypatch: pytest.MonkeyPatch, *, camera_enabled: bool) -> None:
     monkeypatch.setattr(FakeClient, "latest", None)
+    monkeypatch.setattr(robot_main, "managed_robot", lambda config: config)
     args = SimpleNamespace(
         config="unused.yaml",
         id="",
@@ -97,12 +98,15 @@ def test_bridge_start_failure_closes_runtime_and_dds_peer(monkeypatch: pytest.Mo
     assert FakeClient.latest.close_count == 1
 
 
-@pytest.mark.parametrize("demo", [False, True])
-def test_demo_logs_currents_before_any_pilot_connection(monkeypatch, demo):
-    config = Path(__file__).resolve().parents[4] / "payload/config/robot/default.yaml"
+@pytest.mark.parametrize("system", ["demo_robot", "elesim_demo"])
+def test_demo_logs_currents_before_any_pilot_connection(monkeypatch, system, tmp_path):
+    import yaml
+    source = Path(__file__).resolve().parents[4] / "payload/config/robot/default.yaml"
+    data = yaml.safe_load(source.read_text())
+    data["dds"]["system_id"] = system
+    config = tmp_path / "installed.yaml"
+    config.write_text(yaml.safe_dump(data))
     args = ["elesim_robot.main", "--config", str(config)]
-    if demo:
-        args.append("--demo")
     monkeypatch.setattr("sys.argv", args)
     monkeypatch.setattr(robot_main, "create_go2_client_if_enabled", lambda *a, **kw: None)
     monkeypatch.setattr(robot_main, "CameraPublisherProcess", lambda *a, **kw: None)
@@ -111,8 +115,8 @@ def test_demo_logs_currents_before_any_pilot_connection(monkeypatch, demo):
     class Runtime:
         def __init__(self, **kwargs):
             arm = kwargs["hardware_config"]
-            assert arm.current_limit_ma == (4400 if demo else 2500)
-            assert arm.roll_current_limit_ma == (4400 if demo else None)
+            assert arm.current_limit_ma == 4400
+            assert arm.roll_current_limit_ma == 4400
             self.hw = SimpleNamespace(start_current_log=lambda: events.append("current"))
 
         def open(self):
@@ -129,7 +133,7 @@ def test_demo_logs_currents_before_any_pilot_connection(monkeypatch, demo):
     monkeypatch.setattr(robot_main, "PeerClient", OfflineClient)
     monkeypatch.setattr(robot_main, "RobotRuntime", Runtime)
     robot_main._run()
-    assert events == (["open", "current", "heartbeat", "close"] if demo else ["open", "heartbeat", "close"])
+    assert events == ["open", "current", "heartbeat", "close"]
 
 
 @pytest.mark.parametrize("stop_fails", [False, True], ids=["clean-stop", "stop-also-fails"])
@@ -140,6 +144,7 @@ def test_camera_start_failure_stops_camera_and_closes_runtime_and_peer(
     _patch_startup(monkeypatch, camera_enabled=True)
 
     class OpenRuntime:
+        hw = None
         latest: "OpenRuntime | None" = None
 
         def __init__(self, **_kwargs) -> None:
@@ -187,7 +192,10 @@ def test_camera_start_failure_stops_camera_and_closes_runtime_and_peer(
     assert FailingCamera.latest.kwargs["right_topic"] == "/elesim/robot/rgbd/right"
     assert FailingCamera.latest.kwargs["rotate_180"] is True
     assert FakeClient.latest.descriptor.role == "robot"
-    assert set(FakeClient.latest.descriptor.capabilities) == {"motion.arm", "motion.go2", "motion.go2.sit.v1", "stream.rgbd"}
+    assert set(FakeClient.latest.descriptor.capabilities) == {
+        "motion.arm", "motion.go2", "motion.go2.sit.v1", "stream.rgbd",
+        "arm.demo-measured.v1", "motion.demo-sport.v1",
+    }
     assert FakeClient.latest.descriptor.streams["rgbd_right"].endpoint == "/elesim/robot/rgbd/right"
     assert OpenRuntime.latest is not None
     assert OpenRuntime.latest.open_count == 1
@@ -204,6 +212,7 @@ def test_transient_dds_loss_keeps_robot_safety_loop_alive(
     events = []
 
     class RuntimeWithSafetyLoop:
+        hw = None
         latest: "RuntimeWithSafetyLoop | None" = None
 
         def __init__(self, **_kwargs) -> None:
@@ -250,3 +259,35 @@ def test_transient_dds_loss_keeps_robot_safety_loop_alive(
     assert FlakyClient.receive_count == 2
     assert FlakyClient.latest.close_count == 1
     assert RuntimeWithSafetyLoop.latest.close_count == 1
+
+
+@pytest.mark.parametrize("system", ["demo", "demo_sim", "elesim_demo_sim", "elesim_demo_trial", "other"])
+def test_managed_roles_reject_non_robot_graph_before_io(monkeypatch, tmp_path, system):
+    import yaml
+    from elesim_robot.go2 import unitree_bridge_daemon as bridge
+    source = Path(__file__).resolve().parents[4] / "payload/config/robot/default.yaml"
+    raw = yaml.safe_load(source.read_text())
+    raw["dds"]["system_id"] = system
+    installed = tmp_path / "installed.yaml"
+    installed.write_text(yaml.safe_dump(raw))
+    monkeypatch.setattr("sys.argv", ["role", "--config", str(installed)])
+    monkeypatch.setattr(robot_main, "RobotRuntime", lambda **kw: pytest.fail("opened Robot"))
+    monkeypatch.setattr(bridge, "_ensure_workspace_environment", lambda *a, **kw: pytest.fail("started Unitree"))
+    monkeypatch.setattr(bridge.signal, "signal", lambda *_: None)
+    for role in (robot_main, bridge):
+        with pytest.raises(ValueError, match="requires demo_robot"):
+            role._run()
+
+
+def test_managed_robot_preserves_site_settings_and_prevents_posture_changes():
+    from dataclasses import replace
+    from elesim_robot.exhibition import managed_robot
+    cfg = robot_main.load_config(Path(__file__).resolve().parents[4] / "payload/config/robot/default.yaml")
+    cfg = replace(cfg, dds=replace(cfg.dds, system_id="demo_robot"),
+                  arm=replace(cfg.arm, current_limit_ma=2500, baudrate=57600),
+                  go2=replace(cfg.go2, shutdown_mode="damp", stand_on_start="stand_up"))
+    active = managed_robot(cfg)
+    assert active.go2.shutdown_mode == "stop"
+    assert active.go2.stand_on_start == active.go2.gait_on_start == "none"
+    assert active.arm.baudrate == 57600
+    assert active.arm.current_limit_ma == active.arm.roll_current_limit_ma == 2500

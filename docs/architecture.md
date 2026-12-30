@@ -7,6 +7,14 @@
 [`setup.md`](setup.md), 다중 호스트 배포는 [`deployment.md`](deployment.md),
 wire 계약은 [`dds_contracts.md`](dds_contracts.md)를 따른다.
 
+## 관리형 시연본
+
+관리자는 main의 일반 앱 진입점과 인스턴스별 설정을 사용한다. 이 브랜치의
+Pilot·UI는 그 진입점에서 전시용 제어기와 패널을 실행한다. Sim의 독립 장면
+또는 실측 미러 선택은 렌더러와 DDS가 같은 설정을 사용한다. Robot과 전용
+Unitree 브리지는 장치 접근 전에 실물 시스템 ID를 검사한다. 장비별 포트,
+도메인, 엔드포인트 인증과 장치 소유권은 기존 운영 도구의 책임이다.
+
 ## 1. 배포 모델
 
 EleSim은 네 개의 독립 애플리케이션으로 나뉜다. monorepo의 공통 소스는 개발

@@ -23,6 +23,14 @@ TICKET_TTL_S = .5
 MEASURED_ARM = "arm.demo-measured.v1"
 MAX_MEASUREMENT_AGE_S = .35
 SIM_SYSTEM = "elesim_demo_sim"
+ROBOT_SYSTEMS = frozenset({"demo_robot", "elesim_demo"})
+
+
+def motion_target(system_id: str) -> str:
+    """The instance manager writes a Sim target even on Robot deployments."""
+    return "robot-go2" if system_id in ROBOT_SYSTEMS else "sim-default"
+
+
 SIM_CAPABILITY = "simulation.demo_d100.v2"
 # Pinned forward samples in little-endian binary32 wire order. Both ends
 # verify the same outbound leg before deriving the shorter return.

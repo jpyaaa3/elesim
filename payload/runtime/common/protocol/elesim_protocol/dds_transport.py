@@ -1221,7 +1221,7 @@ def _authority_fence(
 def _manual_arm_request(body: Mapping[str, object]) -> bool:
     # Only standalone operator goals. Never queue a streamed trajectory or base velocity.
     if "demo_sample_s" in body:
-        from .demo import demo_motion_body
+        from .exhibition import demo_motion_body
         body = demo_motion_body(body)
         if body.get("source") == "demo_sport":
             return "go2_sport_pose" in body or not any(body["go2_vel"])
@@ -1866,7 +1866,7 @@ class PeerClient:
         parsed = MotionCommandRequest.from_payload(request.payload or {})
         command = parsed.command
         if "demo_sample_s" in parsed.raw:
-            from .demo import MEASURED_ARM, SPORT_CAPABILITY
+            from .exhibition import MEASURED_ARM, SPORT_CAPABILITY
             if self.descriptor.role != "robot" or MEASURED_ARM not in self.descriptor.capabilities:
                 raise AuthorityError("Demo commands require a measured-motion Robot")
             if parsed.raw.get("source") == "demo_sport" and SPORT_CAPABILITY not in self.descriptor.capabilities:
@@ -1882,7 +1882,7 @@ class PeerClient:
                 raise AuthorityError(f"{field} requires a capable Robot")
         if 'timed_arm' in (request.payload or {}):
             from .timed_arm import CAPABILITY, HOME_CAPABILITY, HUG_CAPABILITY
-            from .demo import SIM_CAPABILITY
+            from .exhibition import SIM_CAPABILITY
             if request.payload["timed_arm"]["operation"] == "start_d100" and SIM_CAPABILITY not in self.descriptor.capabilities:
                 raise AuthorityError("D100 requires an isolated demo Sim")
             if request.payload["timed_arm"]["operation"] == "start_hug" and HUG_CAPABILITY not in self.descriptor.capabilities:

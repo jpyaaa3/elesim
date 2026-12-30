@@ -1,7 +1,7 @@
 # 배포와 릴리스
 
-> demo 브랜치에서 배포할 때는 [고정 시연본 설치](demo-deployment.md)를 따른다.
-> 아래는 기반 릴리스와 연구 환경에 적용한다.
+> 관리형 시연본은 [인스턴스별 설치와 실행](demo-deployment.md)을 따른다.
+> 공통 관리 도구는 main에서 받고 demo는 앱의 추적 브랜치로 지정한다.
 
 현재 배포는 container runtime 역할, 선택적 all-project 개발 attachment, native
 Jetson Robot의 세 경계를 갖는다. 설치·로컬 lifecycle은

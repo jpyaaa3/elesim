@@ -1,7 +1,7 @@
 """Additive v6 Sim-only bounded timed-arm proposal; never creates authority."""
 import math
 
-from .demo import D100_FORWARD
+from .exhibition import D100_FORWARD
 
 CAPABILITY = 'simulation.timed_arm.v1'
 HUG_CAPABILITY = "simulation.timed_hug.v1"

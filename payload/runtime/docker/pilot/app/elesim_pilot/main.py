@@ -968,19 +968,8 @@ def _run() -> None:
 
 
 def main() -> None:
-    with graceful_sigterm():
-        configure_tracing("elesim-pilot-agent", local_log=True)
-        try:
-            with span(
-                "elesim_pilot.main.main",
-                attributes={
-                    "code.function.name": "elesim_pilot.main.main",
-                    "elesim.flow.id": "pilot.lifecycle",
-                },
-            ):
-                _run()
-        finally:
-            shutdown_tracing()
+    from .exhibition import main as run_exhibition
+    run_exhibition()
 
 
 if __name__ == "__main__":

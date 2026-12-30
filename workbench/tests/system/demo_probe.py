@@ -8,7 +8,7 @@ import os
 from statistics import median
 import time
 
-from elesim_protocol.demo import AXES, SIM_CAPABILITY, SIM_SYSTEM, TICKET_TTL_S
+from elesim_protocol.exhibition import AXES, SIM_CAPABILITY, SIM_SYSTEM, TICKET_TTL_S
 from elesim_ui.config import load_config
 from elesim_ui.demo_session import DemoSession
 from elesim_ui.peer_runtime import UiPeerHub
@@ -313,7 +313,7 @@ def run():
     parser.add_argument("--stereo", action="store_true")
     parser.add_argument("--faults", nargs="*", choices=("stale","silent","restart","ui"), default=[])
     args = parser.parse_args()
-    cfg = load_config("/demo/runtime.yaml")
+    cfg = load_config("/opt/elesim/config/installed.yaml")
     if args.sim_only:
         if (os.environ.get("ELESIM_DEMO_SIM_ONLY") != "1" or cfg.dds.system_id != SIM_SYSTEM
                 or cfg.dds.domain_id != 44 or cfg.endpoint_id != "ui-main"
@@ -332,7 +332,7 @@ def run():
         stack.callback(sim.close)
         previews = ()
         if args.stereo:
-            from elesim_ui.demo import robot_previews
+            from elesim_ui.exhibition import robot_previews
             previews = robot_previews(cfg, hub, stack)
         (SimTrial if args.sim_only else Trial)(hub, session, sim, previews).run(args)
 

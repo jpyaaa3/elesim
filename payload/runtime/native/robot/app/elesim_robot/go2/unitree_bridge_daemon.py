@@ -146,6 +146,8 @@ def _run() -> None:
             pass
         return
 
+    from elesim_robot.exhibition import managed_robot
+    config = managed_robot(config)
     assert config.go2.ros_domain_id is not None  # Enforced by schema v4.
     _ensure_workspace_environment(config.go2.ros_workspace, config_path=args.config)
     _apply_unitree_environment(

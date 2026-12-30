@@ -1,7 +1,7 @@
 # 구성 참조
 
-> 시연본에서는 [site.yaml](demo-deployment.md) 한 파일을 편집한다.
-> 아래의 역할별 설정은 시연본이 자체 설치 경로에 생성한다.
+> 관리형 시연본은 [인스턴스별 설치와 실행](demo-deployment.md)을 따른다.
+> 공통 관리 도구는 main에서 받고 demo는 앱의 추적 브랜치로 지정한다.
 
 설치된 구성은 source default와 분리된 prefix 아래 생성된다. 이 문서는 필드의
 의미와 ownership을 설명하며, 실제 값은 `install-state.json`, 생성 YAML,

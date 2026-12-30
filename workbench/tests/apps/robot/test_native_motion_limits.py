@@ -214,7 +214,10 @@ def test_periodic_current_log_includes_idle_and_motion_before_off(controller_lib
         arm.close()
     tail = capfd.readouterr().err
     assert tail.count("current samples=") == tail.count("current trace samples=") == 1
-    assert ",0,2859,-,-,1777,1" in tail and "-2152" not in tail
+    # The torque-cycle trace can still contain the earlier peak when fewer
+    # than 32 scans completed. Only the drained periodic window must be new.
+    periodic = next(line for line in tail.splitlines() if "[robot-arm] current samples=" in line)
+    assert ",0,2859,-,-,1777,1" in periodic and "-2152" not in periodic
 
 
 def test_log_drains_once_after_fault_and_reports_roll_override(controller_library):
@@ -322,12 +325,12 @@ def await_fault(arm, lib):
 
 
 def test_demo_limits_survive_hold_sliders_home_and_time(controller_library, capfd):
-    from elesim_robot.demo import demo_profile
+    from elesim_robot.exhibition import demo_profile
     from elesim_robot.runtime import RobotRuntime
 
     normal = load_config(ROOT / "payload/config/robot/default.yaml")
     config = demo_profile(normal)
-    assert normal.arm.roll_current_limit_ma is None and normal.arm.current_limit_ma == 2500
+    assert normal.arm.roll_current_limit_ma is None and normal.arm.current_limit_ma == 4400
     assert config.arm.current_limit_ma == config.arm.roll_current_limit_ma == 4400
     assert demo_profile(config) == config
     robot = RobotRuntime(mapping=config.mapping, hardware_config=config.arm, safety_config=config.safety)
@@ -369,8 +372,9 @@ def test_demo_limits_survive_hold_sliders_home_and_time(controller_library, capf
     finally:
         arm.close()
 
-    # A later research launch keeps its own default.
-    arm, lib = make_arm(controller_library, hardware=normal.arm)
+    # A stricter site setting must survive the exhibition profile.
+    lower = demo_profile(replace(normal, arm=replace(normal.arm, current_limit_ma=2500)))
+    arm, lib = make_arm(controller_library, hardware=lower.arm)
     try:
         arm.torque_on_all()
         lib.fake_set_load_raw(2, 988)
@@ -382,7 +386,7 @@ def test_demo_limits_survive_hold_sliders_home_and_time(controller_library, capf
 @pytest.mark.parametrize("axis", [1, 2, 3, 4])
 @pytest.mark.parametrize("sign", [-1, 1])
 def test_demo_each_axis_uses_full_limit_and_logs_trip(controller_library, capfd, axis, sign):
-    from elesim_robot.demo import demo_profile
+    from elesim_robot.exhibition import demo_profile
 
     config = demo_profile(load_config(ROOT / "payload/config/robot/default.yaml"))
     arm, lib = make_arm(controller_library, hardware=config.arm)

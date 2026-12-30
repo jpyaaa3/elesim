@@ -13,7 +13,7 @@ from numbers import Real
 from typing import Any, Mapping, Optional
 
 from .contracts import contract_for
-from .demo import DEMO_CONTROL, DemoCommand, check_id, demo_motion_body
+from .exhibition import DEMO_CONTROL, DemoCommand, check_id, demo_motion_body
 from .imu_model import ImuModelDefinition
 from .messages import ENDPOINT_ROLES, EndpointDescriptor, ProtocolError
 from .operator import OPERATOR_OPERATIONS, OPERATOR_VIEW_SCHEMA_VERSION
@@ -231,7 +231,7 @@ class OperatorIntentRequest:
         if not isinstance(kwargs, Mapping):
             raise ProtocolError("operator kwargs must be an object")
         if operation == "view_snapshot" and "displayed_ticket" in kwargs:
-            from .demo import check_id
+            from .exhibition import check_id
             if name or args or set(kwargs) != {"displayed_ticket"}:
                 raise ProtocolError("unexpected demo snapshot arguments")
             check_id(kwargs["displayed_ticket"], "displayed_ticket")

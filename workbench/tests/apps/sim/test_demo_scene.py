@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from elesim_protocol import SimMappingConfig
-from elesim_protocol.demo import D100_XY, SIM_SYSTEM
+from elesim_protocol.exhibition import D100_XY, SIM_SYSTEM
 from elesim_sim.demo import DemoEvaluation, DemoSimState
 from elesim_sim.endpoint import SimEndpoint
 
@@ -59,7 +59,7 @@ def test_sim_only_refuses_other_workflows(fields):
 def test_local_path_matches_endpoint_and_rejects_changes(tmp_path):
     from elesim_sim.demo import load_d100
     import hashlib
-    from elesim_protocol.demo import D100_FORWARD
+    from elesim_protocol.exhibition import D100_FORWARD
     outbound, reverse = load_d100()
     assert outbound.shape == (2001, 4) and reverse.shape == (1469, 4)
     np.testing.assert_array_equal(reverse, outbound[:1469][::-1])
@@ -101,3 +101,22 @@ def test_grip_does_not_prove_upright_release():
     assert result["released"] and result["best_hold_s"] == pytest.approx(5.)
     assert result["held_fraction"] == 1. and result["held_slip_m"] == 0.
     assert not ev.update(**frame, physical_fault=True)["released"]
+
+
+@pytest.mark.parametrize("system,mirror", [("demo", ""), ("demo_sim", ""), ("arbitrary", ""),
+                                            ("demo_robot", "robot-go2"), ("elesim_demo", "robot-go2")])
+def test_managed_sim_scene(system, mirror):
+    from pathlib import Path
+    from dataclasses import replace
+    from elesim_sim.main import exhibition_scene
+    from elesim_sim.config import load_app_config, load_runtime_role_config
+    root = Path(__file__).resolve().parents[4] / "payload/config/sim"
+    role = load_runtime_role_config(root / "runtime.yaml")
+    role = replace(role, dds=replace(role.dds, system_id=system))
+    scene, role = exhibition_scene(load_app_config(root / "config.yaml", mode="remote"), role)
+    assert role.mirror_robot_id == mirror
+    assert scene.go2_locomotion_config.mirror_from_host is bool(mirror)
+    assert not scene.go2_locomotion_config.home_gait_enabled
+    assert scene.sim_config.sim_camera_enable and scene.sim_config.sim_observer_camera_enable
+    with pytest.raises(ValueError, match="mirror"):
+        exhibition_scene(scene, replace(role, mirror_robot_id="wrong-robot"))

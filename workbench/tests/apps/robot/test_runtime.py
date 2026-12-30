@@ -361,7 +361,7 @@ def test_only_explicit_manual_goals_use_direct_write():
 
 def test_demo_robot_requires_its_own_recent_sample_on_this_lease():
     from dataclasses import replace
-    from elesim_robot.demo import DemoAdmission
+    from elesim_robot.exhibition import DemoAdmission
     clock = FakeClock()
     gate = DemoAdmission(clock)
     robot, _ = runtime(clock=clock)
@@ -415,7 +415,7 @@ def test_demo_robot_checks_private_network_and_profile():
     from dataclasses import replace
     from pathlib import Path
     from elesim_robot.config import load_config
-    from elesim_robot.demo import demo_profile
+    from elesim_robot.exhibition import demo_profile
     cfg = load_config(Path(__file__).resolve().parents[4] / "payload/config/robot/default.yaml")
     demo = demo_profile(cfg)
     assert cfg.arm.roll_current_limit_ma is None
@@ -751,7 +751,7 @@ def test_native_arm_fault_preserves_stationary_go2_posture(driving: bool) -> Non
 
 def test_demo_sport_uses_bridge_without_enabling_arm_and_still_expires():
     from dataclasses import replace
-    from elesim_robot.demo import DemoAdmission
+    from elesim_robot.exhibition import DemoAdmission
     clock, go2, poses = FakeClock(), FakeGo2(), []
     go2.call_sport_pose = poses.append
     robot, _ = runtime(clock=clock, go2=go2)

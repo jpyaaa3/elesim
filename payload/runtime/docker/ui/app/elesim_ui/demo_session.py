@@ -1,7 +1,7 @@
 """Demo UI intents use only the latest view of the selected Pilot boot."""
 from __future__ import annotations
 
-from elesim_protocol.demo import DEMO_CONTROL, STOP_ACTIONS, TICKET_TTL_S, DemoCommand
+from elesim_protocol.exhibition import DEMO_CONTROL, STOP_ACTIONS, TICKET_TTL_S, DemoCommand
 from .operator_session import OperatorSession
 
 

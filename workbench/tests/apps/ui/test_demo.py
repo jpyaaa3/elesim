@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from elesim_protocol import SimMappingConfig, ControlU, decode_value, encode_value
-from elesim_ui.demo import DemoPanel, DemoSession, video_label
+from elesim_ui.exhibition import DemoPanel, DemoSession, video_label
 from elesim_ui.sim_session import UiSimSession
 
 

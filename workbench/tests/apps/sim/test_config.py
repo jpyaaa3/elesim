@@ -19,8 +19,8 @@ def test_sim_configs_load_with_role_owned_schema() -> None:
     assert bundle.sim_config.sim_observer_camera_width == 1280
     assert bundle.sim_config.sim_observer_camera_height == 720
     assert bundle.sim_config.sim_observer_camera_fov_deg == 40.0
-    assert bundle.sim_config.sim_observer_camera_pos == (3.5, 0.5, 2.5)
-    assert bundle.sim_config.sim_observer_camera_lookat == (0.0, 0.0, 0.5)
+    assert bundle.sim_config.sim_observer_camera_pos == (1.28, 1.48, 1.02)
+    assert bundle.sim_config.sim_observer_camera_lookat == (0.16, 0.04, 0.53)
     assert bundle.sim_config.perf_log_enable is False
     assert bundle.sim_config.genesis_performance_mode is False
     assert bundle.sim_config.camera_execution == "async_process"

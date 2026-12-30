@@ -12,8 +12,8 @@ from elesim_protocol import (
     CAPABILITY_GO2_SIT, CAPABILITY_MOTION_GO2, ControlU, OperatorViewSnapshot, control_u_to_sim_q,
     linear_motor_u_limit, sim_q_to_control_u,
 )
-from elesim_protocol.demo import (
-    AXES, DEMO_CONTROL, MEASURED_ARM, SIM_CAPABILITY, SIM_SYSTEM, STOP_ACTIONS,
+from elesim_protocol.exhibition import (
+    AXES, DEMO_CONTROL, MEASURED_ARM, SIM_CAPABILITY, STOP_ACTIONS,
     SPORT_CAPABILITY, TICKET_TTL_S, DemoCommand, require_arm_profile,
 )
 from elesim_protocol.payloads import OperatorIntentRequest
@@ -38,7 +38,7 @@ class DemoConnection(PilotConnection):
         if not self.desired_target or not ui_id:
             raise ValueError("Demo requires explicit Robot and UI endpoints")
         self.motion_id = self.desired_target
-        self.sim_only = getattr(self.dds_settings, "system_id", "") == SIM_SYSTEM
+        self.sim_only = self.motion_id == "sim-default"
         self.ui_id = ui_id
         self.operator_boot = ""
         self._sample_boot = ""

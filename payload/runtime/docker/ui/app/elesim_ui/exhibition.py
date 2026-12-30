@@ -13,7 +13,7 @@ import glfw
 import imgui
 
 from elesim_protocol import SimMappingConfig
-from elesim_protocol.demo import ARM_CURRENT_LIMIT_MA, AXES, SPORT_LIMITS, TICKET_TTL_S
+from elesim_protocol.exhibition import motion_target, ARM_CURRENT_LIMIT_MA, AXES, SPORT_LIMITS, TICKET_TTL_S
 from .config import load_config
 from .control_panel import ControlPanel
 from .demo_session import DemoSession
@@ -404,9 +404,11 @@ def robot_previews(cfg, hub, stack):
 
 def main():
     parser = argparse.ArgumentParser(description="EleSim Demo UI")
-    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--config", type=Path, default=Path("/opt/elesim/config/installed.yaml"))
     args = parser.parse_args()
     cfg = load_config(args.config)
+    if (cfg.endpoint_id, cfg.pilot_id, cfg.sim_id) != ("ui-main", "pilot-main", "sim-default"):
+        raise ValueError("D100 requires the standard UI, Pilot and Sim endpoints")
     with ExitStack() as stack:
         hub = UiPeerHub(endpoint_id=cfg.endpoint_id, settings=cfg.dds)
         stack.callback(hub.close)
@@ -416,12 +418,11 @@ def main():
         sim = UiSimSession(ui_id=cfg.endpoint_id, sim_id=cfg.sim_id, peer=hub.channel("sim"))
         stack.callback(sim.close)
 
-        from elesim_protocol.demo import SIM_SYSTEM
-        sim_only = cfg.dds.system_id == SIM_SYSTEM
+        sim_only = motion_target(cfg.dds.system_id) == "sim-default"
         left, right = (None, None) if sim_only else robot_previews(cfg, hub, stack)
         view = SimView(sim, zed_preview=left, zed_right_preview=right, fixed_layout=True)
         view.state.camera_source = "sim"
-        panel = DemoPanel(session, view, trial=cfg.dds.system_id == "elesim_demo_trial", sim_only=sim_only)
+        panel = DemoPanel(session, view, sim_only=sim_only)
         panel.run(window_title="EleSim Demo")
 
 

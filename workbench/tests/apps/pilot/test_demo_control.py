@@ -88,7 +88,7 @@ def demo(manual_library):
 
 def test_sport_is_manual_only_and_robot_capability_and_route_bound(demo):
     from elesim_protocol import CAPABILITY_GO2_SIT, CAPABILITY_MOTION_GO2
-    from elesim_protocol.demo import SPORT_CAPABILITY
+    from elesim_protocol.exhibition import SPORT_CAPABILITY
     c = demo._connection
     caps = c.endpoints[0]["capabilities"]
     def press(action, **kwargs):
@@ -118,7 +118,7 @@ def test_reset_on_robot_is_refused_even_with_a_fresh_display(demo):
 
 def test_sim_only_never_selects_a_robot_or_a_standard_sim():
     from elesim_protocol import DdsRuntimeSettings
-    from elesim_protocol.demo import SIM_CAPABILITY, SIM_SYSTEM
+    from elesim_protocol.exhibition import SIM_CAPABILITY, SIM_SYSTEM
     link = ControlClient()
     c = DemoConnection(pilot_id="pilot-main", initial_target="sim-default", ui_id="ui-main",
                        mapping=link.cfg, state_sink=link,
@@ -512,3 +512,27 @@ def test_calibrated_path_set_respects_mounted_urdf_speeds(tmp_path):
     changed.write_bytes(urdf.read_bytes()+b" ")
     with pytest.raises(ValueError, match="configured arm model"):
         model.validate_robot(changed)
+
+
+@pytest.mark.parametrize("system,target", [
+    ("demo", "sim-default"), ("user_sim", "sim-default"),
+    ("demo_robot", "robot-go2"), ("elesim_demo", "robot-go2"),
+])
+def test_instance_manager_initial_sim_target_is_bound_before_discovery(manual_library, tmp_path, system, target):
+    import yaml
+    from elesim_pilot.exhibition import build
+    folder = ROOT / "config/pilot"
+    config = yaml.safe_load((folder / "runtime.yaml").read_text())
+    config["runtime"]["active_target"] = "sim-default"
+    config["dds"]["system_id"] = system
+    runtime = tmp_path / "runtime.installed.yaml"
+    runtime.write_text(yaml.safe_dump(config))
+    connection, path, control = build(folder / "config.yaml", runtime, library=manual_library)
+    try:
+        assert connection.motion_id == connection.desired_target == target
+        assert connection.sim_only is (target == "sim-default")
+        assert not connection.motion_targets
+    finally:
+        path.request_cancel()
+        connection.close()
+        control.close()

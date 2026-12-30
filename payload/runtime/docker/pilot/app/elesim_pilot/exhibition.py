@@ -5,7 +5,7 @@ import argparse
 from pathlib import Path
 
 from elesim_protocol.tracing import configure_tracing, shutdown_tracing
-from elesim_protocol.demo import SIM_SYSTEM
+from elesim_protocol.exhibition import motion_target
 from .config import load_runtime_role_config
 from .demo_control import DemoArm, DemoConnection, DemoControl
 from .demo_cycle import DemoTrajectory
@@ -18,15 +18,15 @@ from .shutdown import graceful_sigterm
 
 def build(config, runtime_config, *, library=LIBRARY):
     role = load_runtime_role_config(str(runtime_config))
-    sim_only = role.dds.system_id == SIM_SYSTEM
-    target = "sim-default" if sim_only else "robot-go2"
-    if (role.role, role.endpoint_id, role.active_target) != ("pilot", "pilot-main", target):
+    target = motion_target(role.dds.system_id)
+    sim_only = target == "sim-default"
+    if (role.role, role.endpoint_id) != ("pilot", "pilot-main") or role.active_target not in ("sim-default", target):
         raise ValueError(f"Demo Pilot requires pilot-main and {target}")
     bundle, context = load_solver_context(str(config))
     link = ControlClient(cfg=bundle.mapping_config)
     wire = {} if sim_only else role.rgbd["wire"]
     connection = DemoConnection(
-        pilot_id=role.endpoint_id, initial_target=role.active_target, ui_id="ui-main",
+        pilot_id=role.endpoint_id, initial_target=target, ui_id="ui-main",
         mapping=bundle.mapping_config, state_sink=link, dds_settings=role.dds,
         rgbd_topic=wire.get("topic", ""), rgbd_right_topic=wire.get("right_topic", ""),
     )

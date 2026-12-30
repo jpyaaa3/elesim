@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Mapping, Optional
 
-from elesim_protocol.demo import SIM_CAPABILITY, SIM_SYSTEM, coherent_mount
+from elesim_protocol.exhibition import SIM_CAPABILITY, motion_target, coherent_mount
 from elesim_protocol import (
     CAPABILITY_MOTION_ARM,
     CAPABILITY_MOTION_GO2,
@@ -107,7 +107,7 @@ class SimEndpoint:
         scene_rebuild_enabled: bool = False,
         demo: bool = False,
     ) -> None:
-        self.sim_only = demo and getattr(settings, "system_id", "") == SIM_SYSTEM
+        self.sim_only = demo and settings is not None and motion_target(settings.system_id) == "sim-default"
         if demo and not self.sim_only and not mirror_robot_id.strip():
             raise ValueError("Demo Sim needs a configured Robot endpoint")
         if self.sim_only and (mirror_robot_id or not getattr(state, "sim_only", False)):

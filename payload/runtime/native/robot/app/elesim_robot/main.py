@@ -30,8 +30,8 @@ from elesim_robot.camera.process import CameraPublisherProcess
 from elesim_robot.config import load_config
 from elesim_robot.go2 import create_go2_client_if_enabled
 from elesim_robot.runtime import RobotRuntime
-from elesim_protocol.demo import MEASURED_ARM, SPORT_CAPABILITY
-from elesim_robot.demo import DemoAdmission, demo_profile
+from elesim_protocol.exhibition import MEASURED_ARM, SPORT_CAPABILITY
+from elesim_robot.exhibition import DemoAdmission, managed_robot
 from elesim_protocol.tracing import (
     configure_tracing,
     current_trace_context,
@@ -151,7 +151,6 @@ def _parser() -> argparse.ArgumentParser:
         default=os.environ.get("ELESIM_ROBOT_CONFIG", str(PROJECT_CONFIG)),
     )
     parser.add_argument("--check-hardware", action="store_true", help="inspect without opening devices or DDS")
-    parser.add_argument("--demo", action="store_true", help="fixed measured-arm exhibition profile")
     parser.add_argument("--id", default="")
     parser.add_argument("--device", default="")
     parser.add_argument("--rgbd-topic", default="")
@@ -161,14 +160,12 @@ def _parser() -> argparse.ArgumentParser:
 
 def _run() -> None:
     args = _parser().parse_args()
-    config = load_config(args.config)
-    demo = DemoAdmission() if getattr(args, "demo", False) else None
-    if demo:
-        if args.id or args.device or args.rgbd_topic or args.camera is not None:
-            raise ValueError("Configure Demo hardware in the installation profile")
-        config = demo_profile(config)
+    config = managed_robot(load_config(args.config))
+    demo = DemoAdmission()
+    if args.id or args.device or args.rgbd_topic or args.camera is not None:
+        raise ValueError("Configure Demo hardware in the installation profile")
     if getattr(args, "check_hardware", False):
-        report = hardware_report(config, device=args.device, camera=args.camera, demo=bool(demo))
+        report = hardware_report(config, device=args.device, camera=args.camera, demo=True)
         print(json.dumps(report, ensure_ascii=False))
         if report["issues"]:
             raise SystemExit(1)
@@ -219,8 +216,7 @@ def _run() -> None:
         capabilities.append(CAPABILITY_ARM_WITHOUT_CLAW)
     if camera_enabled:
         capabilities.append(CAPABILITY_STREAM_RGBD)
-    if demo:
-        capabilities.extend((MEASURED_ARM, SPORT_CAPABILITY))
+    capabilities.extend((MEASURED_ARM, SPORT_CAPABILITY))
     if config.use_go2:
         capabilities.append(CAPABILITY_MOTION_GO2)
     if config.go2.is_active(use_go2=config.use_go2):
@@ -271,7 +267,7 @@ def _run() -> None:
         )
 
         runtime.open()
-        if demo and runtime.hw is not None:
+        if runtime.hw is not None:
             runtime.hw.start_current_log()
             print(f"[robot] demo current limits: ID 2 "
                   f"{config.arm.roll_current_limit_ma} mA, ID 1/3/4 "
@@ -304,7 +300,7 @@ def _run() -> None:
                         elif message.message_type == "lease_revoked":
                             runtime.revoke_lease()
                         elif message.message_type == "motion_command":
-                            ok, reason = demo.apply(runtime, message) if demo else runtime.apply(message)
+                            ok, reason = demo.apply(runtime, message)
                             client.send(
                                 "ack",
                                 target_id=message.source_id,
@@ -324,8 +320,7 @@ def _run() -> None:
                         state["camera"] = camera.status()
                     publish_mirror_telemetry(client, state)
                     if runtime.pilot_id:
-                        if demo:
-                            demo.observe(runtime.active_lease, state)
+                        demo.observe(runtime.active_lease, state)
                         client.send(
                             "telemetry",
                             target_id=runtime.pilot_id,

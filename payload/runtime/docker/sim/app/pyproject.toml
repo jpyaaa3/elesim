@@ -30,7 +30,7 @@ where = ["."]
 include = ["elesim_sim*"]
 
 [tool.setuptools.package-data]
-"elesim_sim" = ["demo_d100.f32"]
+"elesim_sim" = ["upright_332.f32"]
 "elesim_sim.robot.go2.home_gait" = ["*.npz", "pivot.pt", "diagonal_cts.pt", "planted.pt"]
 "elesim_sim.simulation.genesis" = ["stationary_joints.patch", "rigid_substeps.patch", "frozen_import.patch"]
 

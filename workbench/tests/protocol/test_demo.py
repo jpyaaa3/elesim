@@ -1,12 +1,12 @@
 import pytest
 
-from elesim_protocol.demo import DemoCommand
+from elesim_protocol.exhibition import DemoCommand
 from elesim_protocol.messages import ProtocolError
 from elesim_protocol.payloads import OperatorIntentRequest, OperatorViewSnapshot, SimulationStatusPayload
 
 
 def test_d100_is_exact_and_distinct_from_generic_timed_arm():
-    from elesim_protocol.demo import D100_FORWARD
+    from elesim_protocol.exhibition import D100_FORWARD
     from elesim_protocol.timed_arm import validate
     start = dict(id="123", operation="start_d100", sample_s=1., path_sha256=D100_FORWARD)
     assert validate(start) == start
@@ -124,3 +124,15 @@ def test_measured_motion_uses_existing_manual_and_stream_qos():
                   dict(go2_vel=[0., 0., 0.])):
         with pytest.raises(ProtocolError):
             MotionCommandRequest.from_payload(dict(manual, **patch))
+
+
+@pytest.mark.parametrize("system", ["demo", "demo_sim", "custom", "DEMO_ROBOT", "demo_robot_2", "elesim_demo_trial"])
+def test_ordinary_systems_default_to_simulation(system):
+    from elesim_protocol.exhibition import motion_target
+    assert motion_target(system) == "sim-default"
+
+
+@pytest.mark.parametrize("system", ["demo_robot", "elesim_demo"])
+def test_explicit_hardware_systems(system):
+    from elesim_protocol.exhibition import motion_target
+    assert motion_target(system) == "robot-go2"

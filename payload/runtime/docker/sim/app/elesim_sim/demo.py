@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from elesim_protocol import ControlU, control_u_to_sim_q
-from elesim_protocol.demo import (
+from elesim_protocol.exhibition import (
     D100_FORWARD, D100_OUTBOUND, D100_RETURN, D100_STILL_FROM, D100_XY, MAX_MEASUREMENT_AGE_S,
 )
 from elesim_protocol.timed_arm import validate
@@ -17,7 +17,7 @@ from .control_state import SimulationStateSource
 from .simulation.hold_evaluation import HoldEvaluation, array
 
 
-def load_d100(path=Path(__file__).with_name("demo_d100.f32")):
+def load_d100(path=Path(__file__).with_name("upright_332.f32")):
     """Load only the immutable commands certified independently by Pilot."""
     data = path.read_bytes()
     if len(data) != 16 * D100_OUTBOUND or hashlib.sha256(data).hexdigest() != D100_FORWARD:

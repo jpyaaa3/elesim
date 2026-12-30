@@ -35,24 +35,8 @@ _DEFAULT_CONFIG = _default_config()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="EleSim desktop operator UI")
-    parser.add_argument("--config", default=str(_DEFAULT_CONFIG))
-    parser.add_argument("--pilot-id", default="")
-    parser.add_argument("--sim-id", default="")
-    parser.add_argument("--no-webrtc", action="store_true")
-    args = parser.parse_args()
-    configure_protocol_tracing("elesim-ui")
-    try:
-        with span(
-            "elesim_ui.main.main",
-            attributes={
-                "code.function.name": "elesim_ui.main.main",
-                "elesim.flow.id": "ui.lifecycle",
-            },
-        ):
-            _run(args)
-    finally:
-        shutdown_protocol_tracing()
+    from .exhibition import main as run_exhibition
+    run_exhibition()
 
 
 def _run(args: argparse.Namespace) -> None:

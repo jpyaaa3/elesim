@@ -30,7 +30,7 @@ def settings(system):
 
 def config():
     from elesim_robot.config import load_config
-    from elesim_robot.demo import demo_profile
+    from elesim_robot.exhibition import demo_profile
     cfg = demo_profile(load_config(ROOT / "payload/config/robot/default.yaml"))
     return replace(cfg, arm=replace(cfg.arm, baudrate=1000000))
 
@@ -46,8 +46,8 @@ def ticks(path, cfg):
 
 
 def robot(system, folder, home, stop):
-    from elesim_protocol.demo import MEASURED_ARM
-    from elesim_robot.demo import DemoAdmission
+    from elesim_protocol.exhibition import MEASURED_ARM
+    from elesim_robot.exhibition import DemoAdmission
     gate = DemoAdmission()
     from elesim_robot.arm.dynamixel import NativeArm
     from elesim_robot.main import publish_mirror_telemetry

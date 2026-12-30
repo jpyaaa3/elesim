@@ -18,7 +18,7 @@ from elesim_protocol import (
     MEDIA_KIND_RGBD, MEDIA_SECURITY_NONE, MEDIA_TRANSPORT_DDS, MediaStreamDescriptor,
     encoded_frame_from_rgbd,
 )
-from elesim_protocol.demo import MEASURED_ARM, SPORT_CAPABILITY, MAX_MEASUREMENT_AGE_S, demo_motion_body
+from elesim_protocol.exhibition import MEASURED_ARM, SPORT_CAPABILITY, MAX_MEASUREMENT_AGE_S, demo_motion_body
 from elesim_protocol.rgbd import RgbdFrame, RgbdIntrinsics
 
 
@@ -26,7 +26,7 @@ HOME = [-.12, 0., -math.radians(34.), math.radians(34.)]
 
 
 def trial_settings():
-    raw = yaml.safe_load(Path("/demo/runtime.yaml").read_bytes())
+    raw = yaml.safe_load(Path("/opt/elesim/config/runtime.installed.yaml").read_bytes())
     if (os.environ.get("ELESIM_DEMO_TRIAL") != "1" or raw["dds"]["system_id"] != "elesim_demo_trial"
             or raw["dds"]["domain_id"] != 43 or raw["runtime"]["endpoint_id"] != "pilot-main"):
         raise RuntimeError("Fixture requires a dedicated rehearsal Pilot")

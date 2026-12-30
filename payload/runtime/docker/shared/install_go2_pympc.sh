@@ -17,7 +17,7 @@ git -C /opt/acados submodule update --init --recursive --depth 1
 cmake -S /opt/acados -B /opt/acados/build -DCMAKE_BUILD_TYPE=Release \
   -DACADOS_INSTALL_DIR=/opt/acados \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-cmake --build /opt/acados/build --parallel 4
+cmake --build /opt/acados/build --parallel "${ELESIM_BUILD_JOBS:-2}"
 cmake --install /opt/acados/build
 mkdir -p /opt/acados/bin
 curl --fail --location --silent --show-error \

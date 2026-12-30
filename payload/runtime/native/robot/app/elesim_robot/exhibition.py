@@ -6,15 +6,23 @@ from dataclasses import replace
 import math
 import time
 
-from elesim_protocol.demo import (
-    ARM_CURRENT_LIMIT_MA, MAX_MEASUREMENT_AGE_S, coherent_mount, demo_motion_body, require_arm_profile,
+from elesim_protocol.exhibition import (
+    ARM_CURRENT_LIMIT_MA, ROBOT_SYSTEMS, MAX_MEASUREMENT_AGE_S, coherent_mount, demo_motion_body, require_arm_profile,
 )
 from elesim_protocol.messages import ProtocolError
-from elesim_robot.config import HardwareConfig
+
+
+def managed_robot(config):
+    """Both native services must reject non-hardware graphs before opening devices."""
+    if config.dds.system_id not in ROBOT_SYSTEMS:
+        raise ValueError("Robot requires demo_robot or elesim_demo")
+    profile = demo_profile(config)
+    return replace(profile, go2=replace(profile.go2, stand_on_start="none", gait_on_start="none",
+                                        shutdown_mode="stop", stop_on_zero_vel=True))
 
 
 def demo_profile(config):
-    """Resolve the same arm limits for direct --demo and installed demo launches."""
+    """Enforce the mounted configuration and preserve stricter site thresholds."""
     require_arm_profile(config.arm, config.mapping)
     if config.dds.system_id in ("elesim_demo_trial", "elesim_demo_sim") or config.dds.domain_id in (43, 44):
         raise ValueError("Robot is not allowed in the rehearsal graph")
@@ -28,11 +36,7 @@ def demo_profile(config):
             or config.dds.network_interface == config.go2.network_interface
             or config.dds.domain_id == config.go2.ros_domain_id):
         raise ValueError("Demo DDS and private Unitree must use separate interfaces and domains")
-    # Direct --demo can receive the shared research template. Installed
-    # launches already have the demo limit in their generated runtime.yaml.
     current = config.arm.current_limit_ma
-    if current == HardwareConfig.current_limit_ma:
-        current = ARM_CURRENT_LIMIT_MA
     roll = config.arm.roll_current_limit_ma
     if roll is not None and roll > ARM_CURRENT_LIMIT_MA:
         raise ValueError("Roll current limit exceeds the demo profile")

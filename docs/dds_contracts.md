@@ -6,6 +6,14 @@
 registry다. 새 메시지·field·QoS는 구현보다 먼저 protocol/schema 결정을
 기록하고 registry, validator, contract test, process smoke를 함께 바꾼다.
 
+### 관리형 D100의 대상 선택
+
+시스템 ID가 `demo_robot` 또는 `elesim_demo`인 경우에만 Pilot이
+`robot-go2`를 타깃으로 고정한다. 다른 시스템은 `sim-default`의
+`simulation.demo_d100.v2`와 `simulation.timed_arm.v1`을 모두 확인한다.
+발견 결과에 따라 두 대상을 교체하지 않는다. 이 선택 규칙은 protocol 6의
+기존 wire 형식과 권한 검사를 바꾸지 않는다.
+
 ### Demo 고정 경로의 순차 전송
 Protocol 6의 선택 확장 `robot.arm_stream.v1`을 지원하는 Robot에 한해
 실측 시각을 포함한 자동 q 목표를 reliable-control로 보낸다. `arm_stream`은

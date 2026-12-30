@@ -22,7 +22,7 @@ def read_report(path):
 def run():
     import genesis as gs
     import torch
-    from elesim_protocol.demo import D100_XY
+    from elesim_protocol.exhibition import D100_XY
     from elesim_sim.robot.arm.actuation import configure_position_gains
     from elesim_sim.robot.go2.locomotion.kinematics import GO2_STAND_Q
     from elesim_sim.simulation.materials import apply_link_friction

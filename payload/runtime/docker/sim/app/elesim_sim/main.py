@@ -100,6 +100,17 @@ def _webrtc_descriptor(endpoint_id: str, stream: str) -> MediaStreamDescriptor:
     )
 
 
+def exhibition_scene(bundle, role):
+    from dataclasses import replace
+    from elesim_protocol.exhibition import motion_target
+
+    mirror = "" if motion_target(role.dds.system_id) == "sim-default" else "robot-go2"
+    if role.mirror_robot_id and role.mirror_robot_id != mirror:
+        raise ValueError("Configured mirror conflicts with the D100 instance")
+    locomotion = replace(bundle.go2_locomotion_config, mirror_from_host=bool(mirror), home_gait_enabled=False)
+    return replace(bundle, go2_locomotion_config=locomotion), replace(role, mirror_robot_id=mirror)
+
+
 def _run() -> None:
     startup_begin = time.perf_counter()
     from elesim_sim.config import load_app_config, load_runtime_role_config
@@ -120,10 +131,9 @@ def _run() -> None:
 
     parser = argparse.ArgumentParser(description="EleSim distributed Genesis agent")
     parser.add_argument("--config", default=str(_CONFIG_ROOT / "config.yaml"))
-    parser.add_argument("--mode", default=None, help="select a profile from the application YAML")
+    parser.add_argument("--mode", default="remote", help="select a profile from the application YAML")
     parser.add_argument("--runtime-config", default=str(_CONFIG_ROOT / "runtime.yaml"))
     parser.add_argument("--model-bundle", default="")
-    parser.add_argument("--demo", action="store_true", help="Fixed exhibition profile")
     parser.add_argument("--id", default="")
     args, sim_args = parser.parse_known_args()
 
@@ -132,15 +142,12 @@ def _run() -> None:
     if role.role != "sim":
         raise ValueError(f"runtime role must be sim, got {role.role!r}")
     endpoint_id = str(args.id).strip() or role.endpoint_id
-    from elesim_protocol.demo import SIM_SYSTEM
-    sim_only = args.demo and role.dds.system_id == SIM_SYSTEM
-    if args.demo and (bool(role.mirror_robot_id) == sim_only or "--viewer" in sim_args or
-                      bundle.sim_config.enable_viewer or not bundle.sim_config.sim_camera_enable
-                      or not bundle.sim_config.sim_observer_camera_enable):
-        parser.error("Demo requires remote cameras and a Robot mirror only on the Robot graph")
-    if sim_only and (endpoint_id != "sim-default" or bundle.go2_locomotion_config.mirror_from_host
-                     or bundle.sim_config.hug_cylinder_mm != 100):
-        parser.error("Sim-only requires the independent D100 scene")
+    bundle, role = exhibition_scene(bundle, role)
+    sim_only = not role.mirror_robot_id
+    if (endpoint_id != "sim-default" or "--viewer" in sim_args or bundle.sim_config.enable_viewer
+            or not bundle.sim_config.sim_camera_enable or not bundle.sim_config.sim_observer_camera_enable
+            or bundle.sim_config.hug_cylinder_mm != 100):
+        parser.error("D100 requires sim-default, remote cameras and the 100 mm cylinder")
     turn_provider = load_turn_credential_provider(role.turn)
 
     # aiortc defaults to software libx264.  Tie the media-worker default to
@@ -265,9 +272,8 @@ def _run() -> None:
         webrtc_session_close_handler=None if media is None else media.close_session,
         simulation_session_ready_provider=simulation_session_ready,
         turn_credential_provider=turn_provider,
-        demo=args.demo,
-        scene_rebuild_enabled=(not args.demo and not bundle.sim_config.genesis_performance_mode
-            and bundle.sim_config.camera_execution == "async_process"),
+        demo=True,
+        scene_rebuild_enabled=False,
     )
     telemetry = RuntimeTelemetry(endpoint.publish_telemetry)
     try:
@@ -287,6 +293,7 @@ def _run() -> None:
         run_runtime(
             config_path=args.config,
             config_mode=args.mode,
+            exhibition_bundle=bundle,
             argv=sim_args,
             model_bundle=model_bundle,
             state_source=state,

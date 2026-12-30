@@ -9,9 +9,9 @@ from contextlib import ExitStack
 import os
 import time
 
-from elesim_protocol.demo import SIM_CAPABILITY, SIM_SYSTEM, TICKET_TTL_S
+from elesim_protocol.exhibition import SIM_CAPABILITY, SIM_SYSTEM, TICKET_TTL_S
 from elesim_ui.config import load_config
-from elesim_ui.demo import DemoPanel
+from elesim_ui.exhibition import DemoPanel
 from elesim_ui.demo_session import DemoSession
 from elesim_ui.peer_runtime import UiPeerHub
 from elesim_ui.sim_session import SIMULATION_STREAMS, UiSimSession
@@ -108,7 +108,7 @@ class Screen(DemoPanel):
 
 
 def main():
-    cfg = load_config("/demo/runtime.yaml")
+    cfg = load_config("/opt/elesim/config/installed.yaml")
     if (cfg.dds.system_id != SIM_SYSTEM or cfg.dds.domain_id != 44 or cfg.endpoint_id != "ui-main"
             or os.environ.get("ELESIM_DEMO_SIM_ONLY") != "1"):
         raise RuntimeError("The visible rehearsal only runs in isolated Sim-only mode")

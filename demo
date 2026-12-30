@@ -1,5 +1,0 @@
-#!/usr/bin/python3 -B
-from installer.demo.cli import entry
-
-if __name__ == "__main__":
-    entry()
