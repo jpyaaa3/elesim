@@ -303,30 +303,22 @@ def test_blocked_native_or_unknown_status_before_first_build(cluster):
     assert all(op == "inspect" for _,op,_ in cluster.calls)
 
 
-def test_batch_after_last_workspace_removed(tmp_path, capsys):
-    (tmp_path / "maintenance").mkdir()
-    (tmp_path / "maintenance/instance-updates.enabled").touch()
-    args = ["--prefix", str(tmp_path), "update"]
-    assert update.main(args) == 0
-    assert not capsys.readouterr().out
-    assert update.main([*args, "--plan"]) == 0
-    assert json.loads(capsys.readouterr().out)["scope"] == "installation"
+@pytest.mark.parametrize("options", [[], ["--plan"], ["--all"], ["--all", "--plan"]])
+def test_update_requires_system_even_with_tracking_policy(cluster, options):
+    cluster.open().track("main", True)
+    cluster.calls.clear()
+    with pytest.raises(SystemExit) as error:
+        update.main(["--prefix", str(cluster.state.prefix_path), "update", *options])
+    assert error.value.code == 2
+    assert not cluster.calls
 
 
-def test_batch_skips_legacy_and_excluded_but_direct_still_allowed(cluster, monkeypatch, capsys):
+def test_direct_update_still_allowed_for_legacy_exclusion(cluster, capsys):
     args = ["--prefix", str(cluster.state.prefix_path)]
-    assert update.main([*args, "update", "--plan"]) == 0
-    assert json.loads(capsys.readouterr().out)["scope"] == "installation"
     assert update.main([*args, "overwrite", "", "c"]) != 0
     assert not capsys.readouterr().out
     assert update.main([*args, "track", "demo", "--branch", "main", "--exclude-from-all"]) == 0
     assert not json.loads(capsys.readouterr().out)["enabled"]
-    assert update.main([*args, "update", "--plan"]) == 0
-    install, instance = map(json.loads, capsys.readouterr().out.splitlines())
-    assert install["scope"] == "installation"
-    assert instance["status"] == "skipped"
-    assert update.main([*args, "update"]) == 0
-    assert json.loads(capsys.readouterr().out)["status"] == "skipped"
     assert cluster.open().run("update")["status"] == "selected"
 
 

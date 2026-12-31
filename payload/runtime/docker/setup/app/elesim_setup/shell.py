@@ -212,27 +212,20 @@ def render_operator_wrapper(
     # manager code via the caller's cwd or an attached developer checkout.
     root = shlex.quote(str(prefix or bin_dir.parent))
     version_entry = f"{_version_interpreter()} --prefix {root}"
+    connection_args = " [<system-id>] [--port <port>]" if scoped else ""
     versions = (
-        '  _update-tracked)\n'
-        '    (( $# == 0 )) || usage_error\n'
-        f'    exec {version_entry} update ;;\n'
         '  create|freeze|track|overwrite|versions|rollback|recover-update|discard-update)\n'
         '    [[ ${1:-} == -h || ${1:-} == --help || ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]] || usage_error\n'
         f'    exec {version_entry} "$action" "$@" ;;\n'
         if scoped else ""
     )
     update = (
-        '    if [[ ${1:-} == --installation ]]; then shift; (( $# == 0 )) || usage_error\n'
-        '    elif [[ ${1:-} == --plan || ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]]; then\n'
+        '    if [[ ${1:-} =~ ^[a-z][a-z0-9_]{0,62}$ ]]; then\n'
         f'      exec {version_entry} update "$@"\n'
-        '    elif (( $# == 0 )); then\n'
-        f'      instance_policies=({root}/connections/*/versions.json)\n'
-        f'      if [[ -e {root}/maintenance/instance-updates.enabled || '
-        '-e ${instance_policies[0]:-} || -L ${instance_policies[0]:-} ]]; then\n'
-        # The install replaces this wrapper and its pinned management interpreter.
-        '        "$bin_dir/elesim" update --installation\n'
-        '        exec "$bin_dir/elesim" _update-tracked\n'
-        '      fi\n'
+        '    fi\n'
+        '    if [[ ${1:-} != --installation ]]; then\n'
+        "      printf '%s\\n' 'Specify one system-id to update an instance.' >&2\n"
+        '      usage_error\n'
         '    fi\n'
         if scoped else ""
     )
@@ -266,8 +259,8 @@ def render_operator_wrapper(
         "  printf '%s\\n' 'Usage:'\n"
         + ("  printf '%s\\n' '  elesim {up|down|logs|info|remove} <system> [options]'\n" if scoped else
            "  printf '%s\\n' '  elesim {up|down|logs|info} [options]'\n")
-        + ("  printf '%s\\n' '  elesim list [--json]' '  elesim create <system> --from <source> (--branch <branch> | --commit <commit>) [--without-robot]' '  elesim freeze <system>' '  elesim remove <system> --all-hosts' '  elesim track <system> --branch <branch> [--exclude-from-all]' '  elesim update [<system>] [--plan] | update --installation' '  elesim overwrite <system> <commit> [--plan]' '  elesim {versions|rollback|recover-update|discard-update} <system>' '  elesim role <system> <pilot|sim|ui> <logs|restart|recover>'\n" if scoped else "")
-        + "  printf '%s\\n' '  elesim connections [options]' '  elesim uninstall [options]' '  elesim update' '  elesim tailscale {login|status} [options]'\n"
+        + ("  printf '%s\\n' '  elesim list [--json]' '  elesim create <system> --from <source> (--branch <branch> | --commit <commit>) [--without-robot]' '  elesim freeze <system>' '  elesim remove <system> --all-hosts' '  elesim track <system> --branch <branch> [--exclude-from-all]' '  elesim update <system-id> [--plan]' '  elesim overwrite <system> <commit> [--plan]' '  elesim {versions|rollback|recover-update|discard-update} <system>' '  elesim role <system> <pilot|sim|ui> <logs|restart|recover>'\n" if scoped else "")
+        + f"  printf '%s\\n' '  elesim connections{connection_args} [options]' '  elesim uninstall [options]' '  elesim update --installation' '  elesim tailscale {{login|status}} [options]'\n"
         '}\n'
         'usage_error() { usage >&2; exit 64; }\n'
         'require_backend() {\n'
@@ -296,18 +289,26 @@ def render_operator_wrapper(
         + lifecycle
         + '    ;;\n'
         '  connections|uninstall)\n'
-        '    require_backend "elesim-$action"\n'
+        + ('    if [[ $action == connections && $# -gt 0 && $1 != -* ]]; then\n'
+           '      [[ $1 =~ ^[a-z][a-z0-9_]{0,62}$ ]] || usage_error\n'
+           '      (( $# == 1 )) || [[ $2 == -* ]] || usage_error\n'
+           '      for arg in "${@:2}"; do\n'
+           '        case $arg in --system|--system=*) usage_error ;; esac\n'
+           '      done\n'
+           '      set -- --system "$@"\n'
+           '    fi\n' if scoped else "")
+        + '    require_backend "elesim-$action"\n'
         '    exec "$bin_dir/elesim-$action" "$@" ;;\n'
         '  update)\n'
         + update
-        + '    (( $# == 0 )) || usage_error\n'
+        + '    [[ $# == 1 && ${1:-} == --installation ]] || usage_error\n'
         '    require_backend elesim-update\n'
         + ('    require_backend elesim-tailscale\n    "$bin_dir/elesim-tailscale" update\n' if tailscale else '')
         + '    exec "$bin_dir/elesim-update" ;;\n'
         '  tailscale)\n'
         '    case ${1:-} in\n'
         '      login|status) ;;\n'
-        "      update) printf '%s\\n' 'Use elesim update to update Tailscale and EleSim together.' >&2; exit 64 ;;\n"
+        "      update) printf '%s\\n' 'Use elesim update --installation to update Tailscale and EleSim together.' >&2; exit 64 ;;\n"
         '      *) usage_error ;;\n'
         '    esac\n'
         '    require_backend elesim-tailscale\n'

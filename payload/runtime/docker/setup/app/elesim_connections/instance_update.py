@@ -666,10 +666,7 @@ def _parser():
     for action in ("update", "overwrite", "track", "rollback", "versions", "recover-update",
                    "discard-update", "create", "freeze", "remove", "up", "down", "status", "_version-host"):
         sub = commands.add_parser(action)
-        if action == "update":
-            sub.add_argument("system", nargs="?")
-        else:
-            sub.add_argument("system")
+        sub.add_argument("system", metavar="system-id")
         if action in {"overwrite", "_version-host"}:
             sub.add_argument("value")
         if action == "versions":
@@ -702,9 +699,6 @@ def _execute(args, system):
         if getattr(args, "hosts", False):
             return {"system": system, "hosts": co.host_versions()}
         return co.versions()
-    if args.system is None and not co.data["enabled"]:
-        reason = "frozen" if co.data.get("frozen") else "legacy or excluded"
-        return {"system": system, "status": "skipped", "reason": reason}
     if co.data.get("removal") and args.action != "remove":
         raise ValueError("interrupted removal; repeat remove --all-hosts")
     if co.data.get("creating") and args.action not in {"down", "status", "recover-update", "discard-update", "remove"}:
@@ -746,8 +740,6 @@ def _execute(args, system):
             return co.discard()
         if args.action == "track":
             return co.track(args.branch, not args.exclude_from_all)
-        if args.system is None and not co.data["enabled"]:
-            return {"system": system, "status": "skipped", "reason": "legacy or excluded"}
         try:
             return co.run(args.action, getattr(args, "value", None), review=args.review)
         except Exception as exc:
@@ -771,31 +763,15 @@ def main(argv=None):
                 result = HostUpdate(prefix, args.system).execute(request)
             print("ELESIM: " + json.dumps(result, sort_keys=True))
             return 0
-        if getattr(args, "review", None) is not None and (
-                args.system is None or not re.fullmatch("[a-f0-9]{64}", args.review)):
+        if getattr(args, "review", None) is not None and not re.fullmatch("[a-f0-9]{64}", args.review):
             raise ValueError("review requires one instance and its exact plan digest")
-        if args.system is not None:
-            validate_system_id(args.system)
-            systems = [args.system]
-        else:
-            if args.plan:
-                print(json.dumps(dict(status="plan", action="update", scope="installation",
-                                      changes=["installation"], instances=[])), flush=True)
-            connections = secure_absolute(prefix / "connections")
-            # The tracking marker can outlive the last versioned workspace.
-            if not any(connections.glob("*/versions.json")):
-                return 0
-            systems = sorted(p.parent.name for p in connections.glob("*/topology.json"))
-        if not systems:
-            raise ValueError("no saved operator topology")
-        failed = False
-        for system in systems:
-            try:
-                print(json.dumps(_execute(args, system), sort_keys=True), flush=True)
-            except Exception as exc:
-                print(f"[{system}] {exc}", file=sys.stderr)
-                failed = True
-        return int(failed)
+        validate_system_id(args.system)
+        try:
+            print(json.dumps(_execute(args, args.system), sort_keys=True), flush=True)
+        except Exception as exc:
+            print(f"[{args.system}] {exc}", file=sys.stderr)
+            return 1
+        return 0
     except Exception as exc:
         print(f"version request failed: {exc}", file=sys.stderr)
         return 1

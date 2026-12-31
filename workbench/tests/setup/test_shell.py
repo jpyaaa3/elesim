@@ -28,11 +28,12 @@ def test_operator_routes_system_and_preserves_arguments(tmp_path, action, mapped
 
 
 @pytest.mark.parametrize("sidecar,status", [(False, 0), (True, 0), (True, 17)])
-def test_operator_update_orders_backends_and_stops_on_failure(tmp_path, sidecar, status):
-    write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=True, tailscale=sidecar))
+@pytest.mark.parametrize("scoped", [True, False])
+def test_operator_update_orders_backends_and_stops_on_failure(tmp_path, sidecar, status, scoped):
+    write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=scoped, tailscale=sidecar))
     write_executable(tmp_path / "elesim-update", '#!/bin/bash\nprintf "source-update\\n"\n')
     write_executable(tmp_path / "elesim-tailscale", f'#!/bin/bash\nprintf "tailscale-%s\\n" "$1"\nexit {status}\n')
-    result = subprocess.run([tmp_path / "elesim", "update"], capture_output=True, text=True)
+    result = subprocess.run([tmp_path / "elesim", "update", "--installation"], capture_output=True, text=True)
     assert result.returncode == status
     assert result.stdout.splitlines() == (["tailscale-update"] if sidecar else []) + ([] if status else ["source-update"])
 
@@ -76,47 +77,40 @@ def scoped_operator(tmp_path, monkeypatch):
     return run, prefix
 
 
-def test_operator_update_installs_before_tracking(scoped_operator):
+@pytest.mark.parametrize("policy", ["none", "marker", "versions"])
+@pytest.mark.parametrize("args", [("update",), ("update", "--plan"), ("update", "--all"),
+                                  ("update", "--all", "--plan"), ("_update-tracked",)])
+def test_update_requires_one_system_before_any_backend(scoped_operator, tmp_path, policy, args):
     run, prefix = scoped_operator
-    installation = "tailscale update\ninstallation\n"
-    assert run("update") == installation
-    assert run("update", "--installation") == installation
-    track = ["track", "demo", "--branch", "feature/$(touch injected);'x'", "--exclude-from-all"]
-    assert json.loads(run(*track)) == ["--prefix", str(prefix), *track]
-    output = run("update")
-    assert output.startswith(installation)
-    assert json.loads(output[len(installation):]) == ["--prefix", str(prefix), "update"]
-    assert run("update", "--installation") == installation
+    if policy == "marker":
+        run("track", "exhibition", "--branch", "main")
+    if policy == "versions":
+        path = prefix / "connections/exhibition/versions.json"
+        path.parent.mkdir(parents=True)
+        path.write_text("{}")
+    result = subprocess.run([tmp_path / "separate bin/elesim", *args], cwd=tmp_path,
+                            capture_output=True, text=True)
+    assert result.returncode == 64
+    assert "update <system-id> [--plan]" in result.stderr
+    assert not result.stdout
 
 
-@pytest.mark.parametrize("install_status", [0, 17])
-def test_update_reloads_manager_only_after_success(scoped_operator, tmp_path, install_status):
-    _, prefix = scoped_operator
-    (prefix / "maintenance/instance-updates.enabled").touch()
-    bin_dir = tmp_path / "separate bin"
-    write_executable(bin_dir / "new-manager", '#!/bin/bash\necho "new $*"\nexit 19\n')
-    write_executable(bin_dir / "elesim-update", (
-        '#!/bin/bash\nset -e\ncd "$(dirname "$0")"\n'
-        'echo installation\nmv new-manager elesim\n'
-        f'exit {install_status}\n'
-    ))
-    result = subprocess.run([bin_dir / "elesim", "update"], cwd=tmp_path,
-                            capture_output=True, text=True, timeout=10)
-    assert result.returncode == (install_status or 19)
-    assert result.stdout == "tailscale update\ninstallation\n" + (
-        "" if install_status else "new _update-tracked\n"
-    )
+def test_native_update_requires_explicit_installation(tmp_path):
+    write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=False))
+    result = subprocess.run([tmp_path / "elesim", "update"], capture_output=True, text=True)
+    assert result.returncode == 64 and "update --installation" in result.stderr
 
 
 @pytest.mark.parametrize("arguments", [
-    ("update", "--plan"), ("update", "demo"), ("update", "demo", "--plan"),
+    ("track", "exhibition", "--branch", "feature/$(touch injected);'x'", "--exclude-from-all"),
+    ("update", "exhibition"), ("update", "demo"), ("update", "demo", "--plan"),
     ("overwrite", "demo", "a"), ("overwrite", "demo", "AbC123", "--plan"),
     ("rollback", "demo"), ("rollback", "demo", "--plan"), ("versions", "demo"),
 ])
 def test_operator_version_actions_skip_install_backends(scoped_operator, arguments):
     run, prefix = scoped_operator
     assert json.loads(run(*arguments)) == ["--prefix", str(prefix), *arguments]
-    assert run("update") == "tailscale update\ninstallation\n"
+    assert run("update", "--installation") == "tailscale update\ninstallation\n"
 
 
 @pytest.mark.parametrize("arguments", [
@@ -134,6 +128,35 @@ def test_operator_rejects_invalid_update_before_mutation(tmp_path, arguments):
     assert not calls.exists(), f"Invalid {arguments} invoked {calls.read_text()}"
     assert not (tmp_path / "injected").exists()
     assert result.returncode == 64, result.stderr
+
+
+@pytest.mark.parametrize("args,expected", [
+    ([], []),
+    (["--port", "8765"], ["--port", "8765"]),
+    (["test"], ["--system", "test"]),
+    (["test", "--port", "8765"], ["--system", "test", "--port", "8765"]),
+    (["demo_2", "--port=8765"], ["--system", "demo_2", "--port=8765"]),
+    (["--system", "test"], ["--system", "test"]),
+    (["--system=test"], ["--system=test"]),
+])
+def test_connections_positional_system(tmp_path, args, expected):
+    write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=True))
+    write_executable(tmp_path / "elesim-connections", '#!/bin/bash\nfor arg; do echo "$arg"; done\n')
+    result = subprocess.run([tmp_path / "elesim", "connections", *args],
+                            capture_output=True, text=True, check=True)
+    assert result.stdout.splitlines() == expected
+
+
+@pytest.mark.parametrize("args", [
+    [""], ["../demo"], ["Demo"], ["test", "demo"], ["test", "--system", "demo"],
+    ["test", "--port", "8765", "--system=demo"],
+])
+def test_connections_rejects_invalid_or_duplicate_system_before_launch(tmp_path, args):
+    write_executable(tmp_path / "elesim", render_operator_wrapper(tmp_path, scoped=True))
+    result = subprocess.run([tmp_path / "elesim", "connections", *args],
+                            capture_output=True, text=True)
+    assert result.returncode == 64
+    assert "connections [<system-id>] [--port <port>]" in result.stderr
 
 
 def test_operator_native_info_and_remove(tmp_path):
@@ -279,14 +302,12 @@ def test_role_router_preserves_system_and_rejects_legacy_install(tmp_path):
     assert subprocess.run(args).returncode == 64
 
 
-def test_missing_marker_still_updates_tracked_instances(scoped_operator):
+def test_saved_policy_does_not_expand_installation_scope(scoped_operator):
     run, prefix = scoped_operator
     policy = prefix / "connections/demo/versions.json"
     policy.parent.mkdir(parents=True)
     policy.write_text("{}")
-    first, second, batch = run("update").splitlines()
-    assert (first, second) == ("tailscale update", "installation")
-    assert json.loads(batch) == ["--prefix", str(prefix), "update"]
+    assert run("update", "--installation") == "tailscale update\ninstallation\n"
     for args in (("freeze", "demo"), ("remove", "demo", "--all-hosts"),
                  ("create", "main", "--from", "demo", "--branch", "main", "--without-robot")):
         assert json.loads(run(*args)) == ["--prefix", str(prefix), *args]

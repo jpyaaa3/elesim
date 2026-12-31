@@ -431,7 +431,7 @@ UI에서 NVIDIA GLX 대신 llvmpipe가 감지되면 Connections에서 UI만 CPU�
 저장할 수 있다. 새 옵션 없이 재등록하면 이전 역할별 GPU 선택을 유지한다.
 
 ```bash
-elesim connections
+elesim connections [<system-id>] [--port <port>]
 elesim up <system>
 elesim down <system>
 elesim logs <system>
@@ -439,13 +439,14 @@ elesim info <system>
 elesim remove <system>
 elesim tailscale login
 elesim tailscale status
-elesim update
+elesim update <system-id> [--plan]
+elesim update --installation
 elesim uninstall
 ```
 
 각 명령은 기존 설치 wrapper로 전달된다. `info`는 instance `status`에 연결된다.
 `remove`는 기존 instance 제거 규칙을 적용하며 설치 전체 제거는 `uninstall`이다.
-Native Robot과 legacy 설치는 scoped instance가 없으므로 `up/down/logs/info`를
+Native Robot과 legacy 설치에서 갱신은 `update --installation`만 지원한다. scoped instance가 없으므로 `up/down/logs/info`를
 ID 없이 사용하고 `remove`는 지원하지 않는다. Native Robot 설치에는 연결 관리자와
 Tailscale sidecar wrapper가 없으므로 해당 명령은 사용할 수 없다.
 
@@ -468,9 +469,9 @@ EleSim만 갱신하며 host Tailscale은 변경하지 않는다. 기존 개별 w
 | --- | --- |
 | `./elesim create main --from demo --branch main --without-robot` | Robot을 제외하고 새 DDS 도메인과 엔드포인트로 등록한다. 실행은 별도다. |
 | `./elesim create replay --from main --commit 66a1ce0d` | 브랜치 추적 없이 지정한 버전으로 만든다. |
-| `./elesim freeze demo` | 선택한 핀과 브랜치를 유지하고 직접·전체 update에서 제외한다. track으로 재개한다. |
+| `./elesim freeze demo` | 선택한 핀과 브랜치를 유지하고 update에서 제외한다. track으로 재개한다. |
 | `./elesim track demo --branch feature/ik` | 원격 브랜치를 확인하고 추적 정책만 저장한다. 기존 실행본을 유지한다. |
-| `./elesim track demo --branch main --exclude-from-all` | 직접 지정한 갱신만 허용한다. |
+| `./elesim track demo --branch main --exclude-from-all` | 구형 관리 도구의 전체 갱신 제외 정책을 저장한다. |
 | `./elesim update demo --plan` | 원격 HEAD와 현재 호스트별 버전, 동작 상태, 보안 세대, 대기 SHA와 차단 사유를 조회한다. |
 | `./elesim update demo` | 브랜치에서 한 번 확정한 SHA로 모두 준비한다. 전부 정지했을 때만 선택한다. |
 | `./elesim overwrite demo 66a1ce0d --plan` | 지정한 커밋과 현재 배포를 비교한다. 실제 교체할 때만 `--plan`을 뺀다. |
@@ -496,19 +497,15 @@ EleSim만 갱신하며 host Tailscale은 변경하지 않는다. 기존 개별 w
 복사한다. 검토와 적용은 각각 별도로 누른다. 축약 입력은 원격 저장소에서 유일성을
 검사한다. Git SHA가 입증되지 않은 기존 등록은 임의의 Git 커밋으로 복원하지 않는다.
 
-운영자 호스트에서 `./elesim update --plan`은 설치 범위를 먼저 표시하고 저장된 정책이
-있으면 시스템별 계획을 이어서 출력한다. 설치나 사이드카를 변경하지 않는다.
-`./elesim update`는 이 호스트의 설치마법사·연결관리자와 기본 릴리스를 갱신한 뒤
-새 관리 코드로 추적 중인 시스템을 차례로 처리한다. 설치 갱신이 실패하면 여기서 멈춘다.
-각 인스턴스는 자체 추적 브랜치를 따른다. 원격 호스트의 공통 도구는 각 호스트에서 갱신한다.
-미등록·제외 시스템은 건너뛴다. 한 시스템이 실패해도 나머지를 처리한 후 실패 코드를 반환한다.
+운영자 호스트에서 `./elesim update <system-id> [--plan]`은 지정한 시스템 하나만
+처리한다. 시스템 ID가 없는 `update`, `update --plan`, `update --all`은 설치 상태나
+등록 정책에 관계없이 거부한다. 원격 호스트의 공통 도구는 각 호스트에서 갱신한다.
 선택을 끝내려면 [대기·복구 절차](deployment.md#인스턴스-버전-교체와-복구)를 따른다.
 
 ### Update
 
-인스턴스 관리가 가능한 컨테이너 설치에서 공통 갱신만 실행하려면
-`./elesim update --installation`을 사용한다. 정책 저장 후 기본 명령이 설치 갱신을
-건너뛰던 이전 버전에서는 이 명령으로 한 번 갱신한 뒤부터 `./elesim update`를 쓴다.
+로컬 설치마법사·연결관리자와 기본 릴리스는 `./elesim update --installation`으로
+갱신한다. 이 명령은 추적 중인 시스템을 순회하지 않는다.
 하위 `elesim-update`는 인스턴스 선택과 서비스 재시작을 수행하지 않는다.
 
 공유 GPU 서버에서 Pilot·Sim의 릴리스 예열에만 GPU 한 장을 쓰려면
@@ -966,9 +963,12 @@ DDS UDP discovery 증거가 아니며, SSH/Tailscale nc는 DDS traffic을 relay�
 같이 `elesim-connections`로 유지되며, 두 패키지 중 어느 쪽도 다른 runtime
 deployment 구현을 import하지 않는다.
 
-`elesim-connections`는 인자 없이 편집 화면을 연다. 시스템 ID는 화면에서
+`./elesim connections`는 인자 없이 편집 화면을 연다. 시스템 ID는 화면에서
 정하며 저장하면 `connections/<system-id>/topology.json`에 기록된다.
-기존 시스템을 바로 열려면 `elesim-connections --system <id>`를 사용한다.
+기존 시스템을 바로 열려면 `./elesim connections <system-id>`를 사용한다.
+예를 들어 `./elesim connections test --port 8765`는 로컬 8765번 포트에서
+`test` 설정을 연다. 포트를 생략하면 자동으로 선택한다. 기존 `--system <id>`
+형식도 지원하며 시스템 ID는 한 번만 지정한다.
 명시적으로 선택한 workspace는 다른 시스템 ID로 저장할 수 없다.
 화면을 열거나 저장하는 것만으로 runtime을 시작하지 않는다.
 연결 관리자 실행은 설치 ID, Compose 프로젝트와 빌드 지문이 일치하는 Tools
@@ -1158,7 +1158,7 @@ Pilot 설정을 대조한다. 전류 차단 기준은 Robot이 보고하는 네 
 
 #### 2°/mm 장비의 기존 설정 이행
 
-기존 장비의 환산비와 속도를 한 번 교정하면 이후 `./elesim update`에서
+기존 장비의 환산비와 속도를 한 번 교정하면 이후 `./elesim update --installation`에서
 명시된 설정을 보존한다. 신규 설치의 `payload/config/robot/default.yaml`은
 260°에 130 mm를 사용한다. 장비별 최대각과 운용 한도가 다르면 아래처럼
 두 값을 따로 유지한다. 예시는 리니어 원점 0°, 전진 끝 0 m인 장비에 해당한다.
