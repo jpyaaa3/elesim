@@ -299,6 +299,12 @@ an outside standoff is not accepted as a completed plan. These existing snapshot
 fields and operator/wire shapes are unchanged (protocol v6). Target collision
 checking remains active for both claws and every other modeled arm link.
 
+전용 Sim 조작 클라이언트는 기존 `service_call`의 kwargs에 선택 인자
+`expected_sim=[endpoint_id, boot_id]`를 보낸다. Pilot은 서비스 실행 직전에
+`--sim-only` 고정 대상과 현재 Sim 부팅 ID, 활성 제어권을 확인한다.
+이는 호출 범위를 좁히며 제어권을 부여하지 않는다. 기존 UI 호출과 DTO·QoS는 그대로여서
+protocol v6을 유지한다. 미지원 Pilot에 이 인자를 제거하고 재시도하지 않는다.
+
 현재 UI가 사용하는 `view_snapshot`, `service_call`, `state_call`, `state_set`만
 지원한다. UI가 snapshot cache에서 읽는 조회 메서드, `snapshot`과
 `service_get` 우회 조회는 제거한다. Envelope/응답 구조와 현재 UI 동작은

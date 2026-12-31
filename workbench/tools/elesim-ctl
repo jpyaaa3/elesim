@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Operate one Sim via a persistent headless UI session. Clients need only Python."""
+import argparse
+import base64
+from contextlib import closing, ExitStack
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import stat
+import sys
+import time
+
+from sim_operator import Pilot, add_commands
+
+# A curl-installed client lives outside the development checkout.
+ROOT = Path(__file__).resolve().parents[2]
+if not (ROOT / "payload/runtime").is_dir():
+    ROOT = Path(os.environ.get("ELESIM_ROOT", ".")).expanduser().resolve()
+SOCKET = ROOT / "workbench/evidence/generated/.elesim-ctl/session.sock"
+STREAMS = ("observer", "hand_eye_preview")
+COMMANDS = {
+    "pause": {}, "resume": {}, "step": {"count": int}, "reset": {},
+    "speed": {"scale": float}, "orbit": {"dx": float, "dy": float},
+    "pan": {"dx": float, "dy": float}, "zoom": {"delta": float}, "reset-view": {},
+}
+WIRE = {"speed": "set_speed", "reset-view": "reset_view"}
+
+
+def parse():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    add_commands(sub)
+    server = sub.add_parser("serve", help="occupy the configured UI identity until close")
+    server.add_argument("--pilot", action="store_true", help="enable a dedicated --sim-only Pilot")
+    server.add_argument(
+        "--config", type=Path, required=True, help="UI YAML for a dedicated UI endpoint")
+    sub.add_parser("status")
+    sub.add_parser("close", help="close only the control session")
+    capture = sub.add_parser("capture")
+    capture.add_argument("stream", choices=STREAMS)
+    capture.add_argument("output", type=Path, help="new PNG file")
+    for name, fields in COMMANDS.items():
+        cmd = sub.add_parser(name)
+        for field, converter in fields.items():
+            cmd.add_argument(field, type=converter)
+    return vars(parser.parse_args())
+
+
+def read(sock, limit):
+    with sock.makefile("rb") as stream:
+        line = stream.readline(limit)
+    if not line.endswith(b"\n"):
+        raise ValueError("oversized or incomplete local message")
+    data = json.loads(line)
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object")
+    return data
+
+
+def send(sock, data):
+    sock.sendall(json.dumps(data, allow_nan=False).encode() + b"\n")
+
+
+class Control:
+    def __init__(self, sim, config, pilot):
+        self.pilot = pilot
+        self.sim = sim
+        self.cfg = config
+        self.pin = None
+
+    def snapshot(self, *, allow_pin=False):
+        s = self.sim.snapshot
+        boot = self.sim.active_sim_boot_id
+        if not (s.session_id and boot and s.status and s.active_sim_id == self.cfg.sim_id):
+            raise RuntimeError(s.last_error or "waiting for Sim session and status")
+        identity = (boot, s.session_id)
+        if self.pin is None and not allow_pin:
+            raise RuntimeError("run status first to identify the Sim")
+        if self.pin is None:
+            self.pin = identity
+        if self.pin != identity:
+            raise RuntimeError("Sim boot or session changed. Close and reconnect explicitly.")
+        return s
+
+    def execute(self, action, **args):
+        before = self.snapshot(allow_pin=action == "status")
+        reply = dict(ok=True, system=self.cfg.dds.system_id, sim=before.active_sim_id,
+                     boot=self.pin[0], action=action)
+        deadline = time.monotonic() + 10
+        if action in ("pilot", "arm", "go2"):
+            if self.pilot is None:
+                raise RuntimeError("start serve with --pilot")
+            reply.update(self.pilot.execute(action, self.pin[0], self.snapshot, **args))
+        elif action == "capture":
+            import cv2
+            stream = args["stream"]
+            if stream not in STREAMS:
+                raise ValueError("unknown stream")
+            version = self.sim.frame_version(stream)
+            while time.monotonic() < deadline:
+                self.snapshot()
+                current = self.sim.frame_version(stream)
+                frame = self.sim.frame(stream) if current is not None and current != version else None
+                if frame is not None:
+                    ok, png = cv2.imencode(".png", frame.copy())
+                    if not ok:
+                        raise RuntimeError("PNG encoding failed")
+                    reply.update(stream=stream, png=base64.b64encode(png).decode())
+                    break
+                time.sleep(.03)
+            else:
+                raise TimeoutError("no fresh WebRTC frame")
+        elif action in COMMANDS:
+            command = WIRE.get(action, action)
+            if action == "step" and not before.status.paused:
+                raise ValueError("pause before stepping")
+            rid = self.sim.send_command(command, args, expected_session_id=before.session_id)
+            if not rid:
+                raise RuntimeError(self.sim.last_error or "command not queued")
+            while time.monotonic() < deadline:
+                snap = self.snapshot()
+                ack = snap.last_result
+                if ack and ack.request_id == rid and ack.session_id == before.session_id and ack.command == command:
+                    if not ack.ok:
+                        raise RuntimeError(ack.reason or "Sim rejected command")
+                    state = snap.status
+                    # A step ACK means queued. Report the first observed advance,
+                    # leaving the exact duration check to the caller with the model dt.
+                    observed = {
+                        "pause": state.paused,
+                        "resume": not state.paused,
+                        "speed": state.speed == args.get("scale"),
+                        "reset": state.epoch != before.status.epoch,
+                        "step": state.paused and state.sim_time_s > before.status.sim_time_s,
+                    }
+                    if observed.get(action, True):
+                        reply.update(request_id=rid, reason=ack.reason)
+                        break
+                time.sleep(.02)
+            else:
+                raise TimeoutError(f"{rid} outcome uncertain. Check status before retrying.")
+        elif action != "status":
+            raise ValueError("unknown action")
+        snap = self.snapshot()
+        state = snap.status
+        return dict(reply, epoch=state.epoch, paused=state.paused, speed=state.speed,
+                    sim_time_s=state.sim_time_s, streams=snap.connected_streams,
+                    pending=snap.pending_commands)
+
+
+def serve(config, enable_pilot):
+    sys.path[:0] = [str(ROOT / "payload/runtime" / path)
+                    for path in ("common/protocol", "docker/ui/app")]
+    from elesim_ui.config import load_config
+    from elesim_ui.sim_session import UiSimSession
+
+    cfg = load_config(config)
+    if not cfg.sim_id.strip():
+        raise ValueError("explicit Sim endpoint required")
+    with socket.socket(socket.AF_UNIX) as server:
+        server.bind(str(SOCKET))
+        try:
+            server.listen(4)
+            with ExitStack() as stack:
+                pilot = peer = None
+                if enable_pilot:
+                    from elesim_ui.operator_session import OperatorSession
+                    from elesim_ui.peer_runtime import UiPeerHub
+                    hub = stack.enter_context(closing(UiPeerHub(endpoint_id=cfg.endpoint_id, settings=cfg.dds)))
+                    peer = hub.channel("sim")
+                    session = stack.enter_context(closing(OperatorSession(
+                        ui_id=cfg.endpoint_id, pilot_id=cfg.pilot_id, peer=hub.channel("operator"))))
+                    pilot = Pilot(session, cfg)
+                sim = stack.enter_context(closing(UiSimSession(
+                    ui_id=cfg.endpoint_id, sim_id=cfg.sim_id, settings=cfg.dds, peer=peer)))
+                ctl = Control(sim, cfg, pilot)
+                print(f"Serving {cfg.endpoint_id} -> {cfg.sim_id} on {SOCKET}", flush=True)
+                while True:
+                    client, _ = server.accept()
+                    with client:
+                        client.settimeout(3)
+                        stop = False
+                        try:
+                            request = read(client, 4096)
+                            if time.monotonic() > request.pop("expires"):
+                                raise TimeoutError("local request expired before dispatch")
+                            stop = request == {"action": "close"}
+                            response = {"ok": True, "closed": True} if stop else ctl.execute(**request)
+                        except Exception as exc:
+                            response = dict(ok=False, error=str(exc))
+                        try:
+                            send(client, response)
+                        except OSError:
+                            pass
+                        if stop:
+                            return
+        finally:
+            SOCKET.unlink(missing_ok=True)
+
+
+def main():
+    args = parse()
+    if not (ROOT / "payload/runtime").is_dir():
+        raise ValueError("run from the EleSim checkout or set ELESIM_ROOT")
+    folder = SOCKET.parent
+    if args["action"] == "serve":
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = folder.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise PermissionError(f"expected a private control directory owned by this user: {folder}")
+    if args["action"] == "serve":
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+        serve(args["config"], args["pilot"])
+        return 0
+    output = args.pop("output", None)
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(15)
+        client.connect(str(SOCKET))
+        send(client, dict(args, expires=time.monotonic() + 3))
+        reply = read(client, 32 * 1024 * 1024)
+    if output and reply["ok"]:
+        data = base64.b64decode(reply.pop("png"), validate=True)
+        with output.open("xb") as f:
+            f.write(data)
+        reply["output"] = str(output)
+    print(json.dumps(reply, ensure_ascii=False))
+    return 0 if reply["ok"] else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (OSError, ValueError, RuntimeError, ImportError) as error:
+        print(json.dumps(dict(ok=False, error=str(error))), file=sys.stderr)
+        sys.exit(1)

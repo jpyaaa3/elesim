@@ -628,13 +628,19 @@ class UiSimSession(_SessionMedia):
             with self._lock:
                 self._last_ik_target = signature
 
-    def send_command(self, command: str, arguments: Mapping[str, Any] | None = None) -> str:
+    def send_command(
+        self, command: str, arguments: Mapping[str, Any] | None = None,
+        *, expected_session_id: str | None = None,
+    ) -> str:
         command_name = str(command).strip()
         if command_name in {"load_scene", "clear_scene"} and not self.supports_scene_rebuild:
             self._set_error("selected Sim does not support runtime scene rebuild")
             return ""
         with self._lock:
             session_id = self._session_id
+        if expected_session_id is not None and session_id != expected_session_id:
+            self._set_error("simulation session changed before submission")
+            return ""
         if not session_id:
             self._set_error("simulation session is not connected")
             return ""

@@ -1,5 +1,30 @@
 # 구현 상태와 수용시험
 
+## Pilot을 통한 Sim 직접 조작
+
+[운용 스킬](../workbench/skills/elesim/SKILL.md)의 전용 Pilot과 UI 클라이언트로
+로컬 GPU Genesis에서 GO2 탑재 팔을 조작했다. 같은 Sim boot에서 Roll 표시값
+180.01 → 205.48 → 180.03, 실측 Roll 약 0.0001 → 0.2224 → 0.0002 rad와
+그리퍼 닫힘·열림을 확인했다. GO2 엎드림·기립 시 높이는 0.1594 → 0.3022 m였다.
+기립 뒤 호스트 2초간 몸체 vx 0.2 m/s를 요청했다. 영속도 명령 후 정착 표본에서
+기준 대비 월드 x +0.1269 m, y −0.0172 m이고 몸체 선속도는 거의 0이었다.
+배속·거리 추종 성능이나 실물 동작의 수용시험은 아니다. 토크 해제 후 전용 프로세스를 종료했다.
+로컬 증거는 `workbench/evidence/generated/ctl-4qnjnkt5/`다.
+
+UI, 프로토콜, 실제 RMW topology와 네 역할 격리 릴리스 검증을 통과했다.
+Pilot 전체에서 수동 슬라이더 충돌 검사 한 건이 100 ms 예산을 초과했고 같은 기준의
+수동 예측·연결·운영자 검사 재실행에서 통과했다. 전체 게이트 통과 판정은 보류한다.
+확장 검사에서 SLAM 테스트 24개의 행렬 누락과 ArmTrajectory 줄 수 초과, 연구 검사 실패가 있다.
+
+## 로컬 Sim 직접 조작
+
+기준 34bcef0a와 작업 트리의 [elesim-ctl](../workbench/skills/elesim/SKILL.md)을 설치 개발 환경에서 확인했다.
+로컬 loopback DDS, Genesis 1.4.5, 고정 팔, GO2 비활성, RTX 3050 Laptop과 640×360 WebRTC 두 스트림을 사용했다.
+일시정지 중 10틱과 25틱은 각각 0.10초, 0.25초 진행했다. 속도 설정·재개·리셋 시 epoch 증가,
+관찰 카메라 회전·확대·이동 및 두 스트림 캡처를 확인했다. 첫 상태 조회 전 조작, 실행 중 스텝과 121틱은 거부됐다.
+UI 검사와 실 RMW 4프로세스 topology를 통과했다. 로컬 증거는 `workbench/evidence/generated/ctl-rfaamimr/`에 있다.
+전용 Sim 세션의 확인 범위이며 Pilot 동작, 실물 Robot, 다중 호스트·SROS2·TURN은 이번에 검증하지 않았다.
+
 ## Robot Roll 다회전
 
 기본 매핑은 ID 2 모터 −180°~540°, 관절 −180°~180°다. Pilot 수동 검사와

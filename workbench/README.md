@@ -6,6 +6,45 @@
 벤치의 입력·GPU·격리·판정 방식은 [benchmarks 문서](../docs/benchmarks.md)가 소유한다.
 이 목록의 보조 도구는 개별 진단/원자료 준비/그림 생성에 사용한다.
 
+## Sim 직접 조작
+
+동일 버전의 EleSim 개발 checkout과 설치 전용 개발 환경이 필요하다. checkout 내 도구를
+직접 사용하거나 호스트에서 Git, curl, Python 3.10 이상으로 CLI와 Codex 스킬을 설치할 수 있다.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jpyaaa3/elesim/main/workbench/tools/install-ctl.py | python3 -I -
+```
+
+설치기는 main의 커밋 하나를 해석해서 사용자 홈에 CLI와 스킬만 다운로드한다.
+`ELESIM_CTL_REV`에 40자리 SHA를 지정하면 해당 버전을 사용한다.
+`~/.local/bin/elesim-ctl`과 `${CODEX_HOME:-$HOME/.codex}/skills/elesim`에 연결하고
+이 설치기가 관리하지 않는 기존 링크가 있으면 중단한다. 설치 후 checkout 루트에서
+`elesim-ctl --help`를 확인한다. 다른 위치에서는 ELESIM_ROOT에 checkout 경로를 지정한다.
+이 명령은 Sim이나 Pilot을 설치하거나 시작하지 않는다.
+
+저장소의 [elesim-ctl](tools/elesim-ctl)은 UI 역할로 Sim에 접속한다. 같은 UI ID를 쓰는
+GUI와 동시에 실행하지 않는다. [조작 스킬](skills/elesim/SKILL.md)에 독립된 로컬 Sim 설정과
+기동 절차가 있다. 설치된 전용 UI 설정을 쓸 때는 개발 환경 안에서 읽을 수 있는 경로를 준다.
+
+```bash
+# 호스트에서 설치 전용 개발 환경으로 실행하고 전경에 둔다.
+"$DEV" python3 workbench/tools/elesim-ctl serve --config "$UI_CONFIG"
+
+# 같은 저장소를 공유하는 호스트의 별도 터미널
+workbench/tools/elesim-ctl status
+workbench/tools/elesim-ctl capture observer workbench/evidence/generated/observer-01.png
+workbench/tools/elesim-ctl close
+```
+
+첫 status로 대상과 부팅 ID를 확인한다. 계정 전용 Unix 소켓은 checkout당 하나다.
+캡처는 기존 파일을 덮어쓰지 않는다. close는 조작 세션만 닫는다.
+
+가상 팔과 GO2는 위 스킬의 독립 환경으로 전용 Pilot을 `--sim-only`로 실행하고
+조작 서버에 `--pilot`을 추가한다. `elesim-ctl status`와 `elesim-ctl pilot`으로 먼저 대상을 확인한다.
+예를 들어 `elesim-ctl arm torque on` 후 피드백에서 토크를 확인하고 `elesim-ctl arm set roll 205`를 보낸다.
+`elesim-ctl go2 stand`로 기립을 확인한 뒤 `elesim-ctl go2 walk --vx 0.2 --seconds 2`로 전진을 요청한다.
+각 호출 후 `elesim-ctl pilot`의 최신 실측값으로 동작과 정지를 판정한다.
+
 ## 평소 실행하는 명령
 
 저장소 루트에서, 현재 설치의 준비된 `bin/elesim-dev` 안에서 실행한다.

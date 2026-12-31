@@ -749,6 +749,14 @@ def test_command_backlog_counts_inflight_commands_and_stays_bounded() -> None:
     assert session.snapshot.pending_commands == 8
 
 
+def test_operator_cannot_enqueue_against_a_replaced_session() -> None:
+    session, _ = open_session()
+    assert not session.send_command("pause", expected_session_id="previous-session")
+    assert session.snapshot.pending_commands == 0
+    assert session.send_command("pause", expected_session_id=session.snapshot.session_id)
+    assert session.snapshot.pending_commands == 1
+
+
 def test_successful_command_result_releases_inflight_tracking() -> None:
     session, endpoint = open_session()
 

@@ -111,6 +111,41 @@ def test_close_does_not_report_disconnected_until_callback_thread_stops():
     assert sink.connected == [False]
 
 
+def test_sim_only_pilot_refuses_redirection_and_replacement_boot():
+    from types import SimpleNamespace
+    from elesim_pilot.main import _ControlFacade
+
+    link = PilotConnection(pilot_id="pilot-a", initial_target="sim-a", sim_only=True,
+                           mapping=SimMappingConfig(), state_sink=StateSink())
+    endpoint = Endpoint()
+    sim = EndpointDescriptor("sim-a", "sim", instance_id="first").to_dict()
+    def discover(*peers):
+        link.handle_envelope(endpoint, envelope("endpoint_list", {"endpoints": list(peers)}))
+
+    discover(dict(sim, endpoint_id="sim-b"))
+    assert not endpoint.sent
+    discover(sim)
+    assert endpoint.sent[-1][0] == "select_target"
+    facade = SimpleNamespace(_connection=link)
+    expected = ["sim-a", "first"]
+    with pytest.raises(RuntimeError):
+        _ControlFacade.require_sim_route(facade, expected)
+    link.handle_envelope(endpoint, envelope("target_selected", {"target_id": "sim-a", "lease_id": "lease"},
+                                          source_id="sim-a", source_boot_id="first", lease_id="lease"))
+    _ControlFacade.require_sim_route(facade, expected)
+    with pytest.raises(RuntimeError):
+        _ControlFacade.require_sim_route(facade, ["sim-a", "second"])
+    discover(dict(sim, instance_id="second"))
+    assert not link.motion_targets
+    with pytest.raises(RuntimeError):
+        _ControlFacade.require_sim_route(facade, expected)
+    discover(sim, EndpointDescriptor("robot-a", "robot", instance_id="third").to_dict())
+    assert not link.motion_targets
+    assert link.desired_target == "sim-a"
+    with pytest.raises(ValueError):
+        link.select_target("robot-a")
+
+
 def test_robot_discovery_stays_selected_after_loss_and_never_falls_back_to_sim():
     value, sink, endpoint = connection()
     sim = EndpointDescriptor("sim-a", "sim").to_dict()

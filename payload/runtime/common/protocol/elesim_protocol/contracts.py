@@ -108,6 +108,7 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
         "operator_intent", ("ui",), ("pilot",),
         authority="pilot workflow",
         notes=("view_snapshot reads; allowlisted service_call/state_call/state_set writes; "
+               "optional service_call kwarg expected_sim=[endpoint_id, boot_id] requires a pinned Sim-only Pilot; "
                "set_arm_profile selects a Robot arm preset through Pilot; "
                "additive v6 arm trajectory prepare/execute/cancel and Pilot floor reference confirm/reset/export; "
                "floor status is an optional service snapshot value; no Robot motion is issued by calibration; "

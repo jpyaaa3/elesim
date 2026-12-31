@@ -49,6 +49,8 @@ class OperatorDispatcher:
                 result = self._view_snapshot()
             elif operation == "service_call" and name in SERVICE_CALLS:
                 self._reject_during_sim_reset(name)
+                if "expected_sim" in kwargs:
+                    self.service.require_sim_route(kwargs.pop("expected_sim"))
                 if name == "send_go2_velocity":
                     kwargs["teleop"] = True
                 token = current_request_id.set(request_id)

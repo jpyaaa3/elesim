@@ -82,6 +82,7 @@ class PilotConnection:
         *,
         pilot_id: str,
         initial_target: str,
+        sim_only: bool = False,
         mapping: SimMappingConfig,
         state_sink: Any,
         dds_settings: Optional[DdsRuntimeSettings] = None,
@@ -93,6 +94,10 @@ class PilotConnection:
     ) -> None:
         self.pilot_id = str(pilot_id)
         self.desired_target = str(initial_target)
+        self.sim_only_target = self.desired_target if sim_only else None
+        self.sim_only_boot = None
+        if sim_only and not self.desired_target:
+            raise ValueError("--sim-only needs an explicit Sim target")
         self.mapping = mapping
         self.state_sink = state_sink
         self.dds_settings = dds_settings
@@ -224,6 +229,12 @@ class PilotConnection:
 
     @property
     def motion_targets(self) -> list[dict[str, Any]]:
+        if self.sim_only_target is not None:
+            peers = [d for d in self.endpoints if d.get("endpoint_id") == self.sim_only_target]
+            if self._known_robots or len(peers) != 1 or peers[0].get("role") != "sim":
+                return []
+            boot = peers[0].get("instance_id")
+            return peers if boot and self.sim_only_boot in (None, boot) else []
         # Retain discovered Robots across network loss. Losing hardware must
         # not silently redirect the operator's controls to a virtual robot.
         if self._known_robots:
@@ -554,6 +565,13 @@ class PilotConnection:
             self._sync_sim_presentation(endpoint)
             return
         if message_type == "target_selected":
+            if self.sim_only_target is not None and (
+                not self.motion_targets or not self.sim_only_boot
+                or message.source_id != self.sim_only_target
+                or message.source_boot_id != self.sim_only_boot
+                or payload.get("target_id") != self.sim_only_target
+            ):
+                return
             self.telemetry_received_at = None
             self._measurement_stamp = None
             self._measured_arm_q = self.measured_arm_velocity = None
@@ -795,6 +813,10 @@ class PilotConnection:
         now: Optional[float] = None,
     ) -> None:
         candidates = self.motion_targets
+        if self.sim_only_target is not None:
+            if not candidates:
+                return
+            self.sim_only_boot = candidates[0]["instance_id"]
         candidate_ids = {str(d['endpoint_id']) for d in candidates}
         if self.desired_target not in candidate_ids and candidates:
             self.clear_pending_motion()

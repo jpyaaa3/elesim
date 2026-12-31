@@ -174,6 +174,11 @@ def test_telemetry_q_is_a_canonical_four_vector() -> None:
 
 
 def test_operator_intent_requires_known_operation_and_request_id() -> None:
+    guarded = OperatorIntentRequest.from_payload({
+        "request_id": "sim-command", "operation": "service_call", "name": "torque_on",
+        "kwargs": {"expected_sim": ["sim-a", "boot-a"]},
+    })
+    assert guarded.kwargs == {"expected_sim": ["sim-a", "boot-a"]}
     parsed = OperatorIntentRequest.from_payload(
         {"request_id": "request-a", "operation": "view_snapshot", "name": ""}
     )

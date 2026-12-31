@@ -49,7 +49,10 @@ Robot과 Sim은 자기 motion lease의 유일한 authority다. Sim은 UI
 simulation session의 유일한 authority다. discovery, `ROS_DOMAIN_ID`, static
 peer는 이 권한을 부여하지 않는다.
 
-Pilot은 발견한 Robot을 제어 대상으로 우선하며 네트워크 단절 뒤에도 그
+개발용 `elesim-ctl serve --pilot`은 UI 역할에서 하나의 UiPeerHub를 통해 UiSimSession과
+OperatorSession을 유지한다. 별도 전용 Pilot의 `--sim-only` 모드는 설정한 Sim ID와
+첫 선택 요청의 부팅 ID를 고정하며 Robot 발견 시 제어 대상 목록을 비운다. 일반 Pilot은
+발견한 Robot을 제어 대상으로 우선하며 네트워크 단절 뒤에도 그
 Robot을 기억한다. Robot을 잃었다고 Sim으로 자동 전환하지 않는다. Robot 없는
 graph에서는 Sim 제어가 가능하다. 측정 HostState와 마지막 명령 q는 별도로
 보관해 한 축을 조작할 때 다른 축의 목표가 측정 처짐으로 바뀌지 않게 한다.

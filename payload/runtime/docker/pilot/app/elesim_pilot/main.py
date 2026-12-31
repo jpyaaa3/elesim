@@ -597,6 +597,14 @@ class _ControlFacade:
             print(f"[pilot] Home return stopped: {exc}", flush=True)
             self._cancel_home(exc)
 
+    def require_sim_route(self, expected):
+        link = self._connection
+        route = link.motion_route()
+        if (not link.sim_only_target or not link.sim_only_boot or not link.motion_targets
+                or expected != [link.sim_only_target, link.sim_only_boot]
+                or tuple(expected) != route[:2] or not route[2]):
+            raise RuntimeError("requires --sim-only Pilot with the exact active Sim boot and lease")
+
     def guard_operator_intent(self, operation, name):
         if self._home_return is not None and operation != 'view_snapshot':
             if operation == 'service_call' and name in {'torque_off', 'reset_simulation', 'cancel_arm_trajectory'}:
@@ -860,6 +868,8 @@ def _run() -> None:
     parser.add_argument("--runtime-config", default=str(_CONFIG_ROOT / "runtime.yaml"))
     parser.add_argument("--id", default="")
     parser.add_argument("--target", default="")
+    parser.add_argument("--sim-only", action="store_true",
+                        help="pin the configured Sim endpoint and its first boot, never select Robot")
     parser.add_argument("--scan-models", default="", help="Pilot-local scan model API 1 YAML")
     parser.add_argument("--scan-output-root", default="", help="immutable scene exchange root; defaults to XDG cache/scene-imports")
     parser.add_argument("--trajectory-dir", default=os.environ.get("ELESIM_TRAJECTORY_DIR", ""))
@@ -877,6 +887,7 @@ def _run() -> None:
         pilot_id=pilot_id,
         mapping=bundle.mapping_config,
         initial_target=target_id,
+        sim_only=args.sim_only,
         state_sink=link,
         dds_settings=role.dds,
         rgbd_topic=str(
