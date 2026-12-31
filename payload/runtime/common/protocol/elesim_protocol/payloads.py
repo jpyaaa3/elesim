@@ -567,6 +567,33 @@ class MotionCommandRequest:
                    linear_velocity_m_s=linear_velocity, raw=raw)
 
 
+def validate_slam_arm_samples(
+    payload: object,
+) -> tuple[tuple[float, float, float, float, float, float], ...]:
+    """Validate one source-local batch without comparing clocks across hosts."""
+    if not isinstance(payload, Mapping) or payload.get("q_source") != "measured":
+        raise ProtocolError("slam_arm_samples requires q_source=measured")
+    samples = payload.get("slam_arm_samples")
+    if not isinstance(samples, (list, tuple)) or not 1 <= len(samples) <= 16:
+        raise ProtocolError("slam_arm_samples requires 1..16 samples")
+    rows = []
+    low, high = math.inf, -math.inf
+    for sample in samples:
+        wall, mono, linear, roll, bend1, bend2 = _vector(sample, 6, name="slam_arm_samples row")
+        if not (0 < wall < 1e12 and 0 < mono < 1e12):
+            raise ProtocolError("invalid slam_arm_samples timestamp")
+        if rows and (wall <= rows[-1][0] or mono <= rows[-1][1]):
+            raise ProtocolError("slam_arm_samples clocks must both increase")
+        offset = wall - mono
+        low, high = min(low, offset), max(high, offset)
+        rows.append((wall, mono, linear, roll, bend1, bend2))
+    if rows[-1][0] - rows[0][0] > .5 or rows[-1][1] - rows[0][1] > .5:
+        raise ProtocolError("slam_arm_samples exceeds 0.5 seconds")
+    if high >= low + .002:
+        raise ProtocolError("slam_arm_samples clock offset changed by at least 2 ms")
+    return tuple(rows)
+
+
 @dataclass(frozen=True)
 class TelemetryPayload:
     q: Optional[tuple[float, float, float, float]]
@@ -575,6 +602,20 @@ class TelemetryPayload:
     @classmethod
     def from_payload(cls, payload: object) -> "TelemetryPayload":
         raw = _object(payload, context="telemetry")
+        if "slam_arm_samples" in raw:
+            validate_slam_arm_samples(raw)
+        if "slam_gravity" in raw:
+            level = _object(raw["slam_gravity"], context="SLAM gravity")
+            _unknown(level, {"seq", "stamp", "calibration_id", "up_optical"}, context="SLAM gravity")
+            _integer(level.get("seq"), name="camera sequence", minimum=0, maximum=2**64 - 1)
+            if not 0 < _finite(level.get("stamp"), name="camera time") < 1e12:
+                raise ProtocolError("invalid camera time")
+            key = level.get("calibration_id")
+            if not isinstance(key, str) or not key or len(key) > 128 or any(c.isspace() for c in key):
+                raise ProtocolError("invalid camera calibration")
+            up = _vector(level.get("up_optical"), 3, name="optical up")
+            if abs(math.hypot(*up) - 1.) > 1e-5:
+                raise ProtocolError("expected a unit up direction")
         if "arm_path" in raw:
             _validate_arm_path_progress(raw["arm_path"])
         if "arm_stream" in raw:
@@ -1376,4 +1417,5 @@ __all__ = [
     "WebRtcSignalPayload",
     "_validate_registered_payload",
     "validate_routed_payload",
+    "validate_slam_arm_samples",
 ]

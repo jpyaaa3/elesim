@@ -46,13 +46,15 @@ def array(value):
     return value.detach().cpu().numpy().reshape(-1)
 
 
-def replay(scene, robot, leg_ids, policy, method, case, *, forward_speed=None):
+def replay(scene, robot, leg_ids, policy, method, case, *, forward_speed=None, velocity_command=None):
     previous = np.zeros(12)
     policy.reset()
     trace = []
     for tick in range(650):
         command = COMMANDS[case] if 100 <= tick < 400 else (0, 0, 0)
-        if forward_speed is not None and 100 <= tick < 400:
+        if velocity_command is not None and 100 <= tick < 400:
+            command = velocity_command
+        elif forward_speed is not None and 100 <= tick < 400:
             command = (forward_speed, 0, 0)
         elif case == 12 and 100 <= tick < 500:
             command = TRANSITION[(tick - 100) // 100]
@@ -87,6 +89,7 @@ def replay(scene, robot, leg_ids, policy, method, case, *, forward_speed=None):
 
 
 def build_plant(urdf, lanes=0):
+    global trial_floor
     scene = gs.Scene(
         sim_options=gs.options.SimOptions(dt=.01, substeps=4),
         rigid_options=gs.options.RigidOptions(constraint_solver=gs.constraint_solver.Newton,
@@ -95,6 +98,7 @@ def build_plant(urdf, lanes=0):
         show_viewer=False,
     )
     floor = scene.add_entity(gs.morphs.Plane())
+    trial_floor = floor
     robot = scene.add_entity(gs.morphs.URDF(file=str(urdf), visualization=False, pos=(0, 0, .32),
                              fixed=False, merge_fixed_links=False, default_armature=0.,
                              decompose_robot_error_threshold=.15))

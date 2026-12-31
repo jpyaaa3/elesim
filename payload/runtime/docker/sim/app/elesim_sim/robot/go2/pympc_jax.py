@@ -104,6 +104,11 @@ class _MppiInputLayout:
             parts.append((slice(offset, end), shape))
             offset = end
         self.parts = tuple(parts)
+        # The first fourteen fields are contiguous in packet order. Assign the
+        # record directly so strided inputs need no intermediate flat copies.
+        self.common_shapes = shapes[:-3]
+        self.common_dtype = np.dtype([(str(i), np.float32, shape)
+                                      for i, shape in enumerate(shapes[:-3])])
 
     def pack(self, values) -> np.ndarray:
         if len(values) != len(self.parts):
@@ -122,7 +127,10 @@ class _MppiInputLayout:
         # three input layouts then share one GPU executable and one upload.
         start = self.parts[-3][0].start
         packet = np.empty(self.parts[-1][0].stop, dtype=np.float32)
-        np.concatenate([np.asarray(v).reshape(-1) for v in common], out=packet[:start])
+        # Structured assignment would silently broadcast a short field.
+        if tuple(v.shape for v in common) != self.common_shapes:
+            raise ValueError('invalid compact MPPI input shapes')
+        packet[:start].view(self.common_dtype)[0] = common
         maps, offsets, limits = (packet[span].reshape(shape) for span, shape in self.parts[-3:])
         raw_map, final_map, raw_bias, final_bias, cap = fields
         maps[:, :, :3] = raw_map
@@ -269,6 +277,12 @@ class JaxMppiSolver:
             # landings; a post-solve clamp would predict a different wrench.
             minimum = jp.where(loads > 0.,
                                jp.minimum(force_floor/jp.maximum(loads, 1e-6), force_cap), 0.)
+            # Only the full sample batch uses TF32. Keep the seed, warm start,
+            # weighted result and explicit precision overrides on their JAX path.
+            if (batch_project is not None and force.shape == (4096, 12, 4, 3)
+                    and jax.config.jax_default_matmul_precision is None):
+                return batch_project(motor_maps, force, loads, motor_offsets, motor_limits,
+                                     contacts, minimum, jp.array([friction, force_cap], dtype=jp.float32))
             z = jp.clip(force[..., 2], minimum, force_cap)
             xy = jp.clip(force[..., :2], -friction*z[..., None], friction*z[..., None])
             bounded = jp.concatenate((xy, z[..., None]), axis=-1) * contacts[..., None]
@@ -334,6 +348,8 @@ class JaxMppiSolver:
             return total
 
         batch_score = getattr(self, "_batch_score", None) or jax.vmap(score, in_axes=(None,)*15 + (0,))
+        score_weighted = getattr(batch_score, "weighted", None)
+        batch_project = getattr(batch_score, "project", None)
 
         def initial_forces(x, reference, feet, contacts, loads, mass, inertia, force_floor,
                            motor_maps, motor_offsets, motor_limits):
@@ -410,7 +426,10 @@ class JaxMppiSolver:
                                    motor_maps, motor_offsets, motor_limits)
                 # Keep an improving weighted update. Selecting a single lucky
                 # noisy rollout injects force/yaw jitter into the physical gait.
-                weighted_cost = score(*scoring_inputs, weighted, unroll=min(6, horizon))
+                if score_weighted is None:
+                    weighted_cost = score(*scoring_inputs, weighted, unroll=min(6, horizon))
+                else:
+                    weighted_cost = score_weighted(*scoring_inputs, weighted[None])[0]
                 # The fresh feedback seed is a deterministic candidate too.
                 # Do not discard it when averaging noisy trajectories makes
                 # a worse solution than that available recovery trajectory.
@@ -487,8 +506,9 @@ class JaxMppiSolver:
                     or np.any(motor_limits <= 0.)):
                 raise ValueError('support motor constraints must have finite horizon shapes and positive limits')
             host_packet = self._input_layout.pack((*values, motor_maps, motor_offsets, motor_limits))
-        packet = self._jax.device_put(host_packet, self.device)
-        solution, key, feedback = self._optimize(packet, mean, self._key)
+        # The JIT is bound to the solver device. Submit the owned packet
+        # directly so placement and execution share a single dispatch.
+        solution, key, feedback = self._optimize(host_packet, mean, self._key)
         # Transfer asynchronously; only an accepted prediction advances the RNG and warm start.
         if hasattr(feedback, "copy_to_host_async"):
             feedback.copy_to_host_async()

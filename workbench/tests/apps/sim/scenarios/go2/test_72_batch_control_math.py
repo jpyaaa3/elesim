@@ -183,14 +183,33 @@ def test_body_uses_one_current_inverse_and_one_vector_batch(monkeypatch):
     monkeypatch.setattr(module, 'Rot', CountedRotation)
     # Prebuilt-runtime isolation tests reload this module in the full suite.
     # Spy on the class owned by that same module instance.
-    bridge = module.GenesisPinBridge(Entity(), list(range(12)))
+    entity = Entity()
+    bridge = module.GenesisPinBridge(entity, list(range(12)))
     bridge.read_pin_q_dq(dt=.01)
     assert len(inverses) == 1
     assert batches == [(2, 3)]
     inverses.clear(); batches.clear()
     bridge.read_pin_q_dq(dt=.01)
-    assert len(inverses) == 2  # Current inverse plus the prior pose's inverse.
+    assert len(inverses) == 1  # Live angular readback needs no rotation delta.
+    assert batches == [(3, 3)]
+    inverses.clear(); batches.clear()
+    entity.values['ang'][5] = 0.
+    bridge.read_pin_q_dq(dt=.01)
+    assert len(inverses) == 2
     assert batches == [(4, 3)]
+
+
+@pytest.mark.parametrize('speed', [np.nextafter(.02, 0.), .02, np.nextafter(.02, 1.), np.nan])
+def test_angular_batch_hint_preserves_body_threshold_and_pose_history(speed):
+    entity = Entity()
+    bridge = GenesisPinBridge(entity, list(range(12)))
+    previous = None
+    for yaw in (0., .1, .2):
+        entity.values['quat'][5] = Rotation.from_euler('z', yaw).as_quat()[[3, 0, 1, 2]]
+        entity.values['ang'][5] = [speed, 0., 0.]
+        expected, previous = scalar_body_feedback(entity, previous, .01)
+        _, dq = bridge.read_pin_q_dq(dt=.01)
+        assert dq[:6].tobytes() == expected.tobytes()
 
 
 @pytest.mark.parametrize('dt', [0., -.01, np.nan, np.inf])
@@ -203,3 +222,68 @@ def test_invalid_dt_does_not_advance_the_retained_rotation(dt):
     with pytest.raises(ValueError, match='dt must be finite and positive'):
         bridge.read_pin_q_dq(dt=dt)
     assert bridge.base_rotation is before
+
+
+@pytest.mark.parametrize("motion", [.03, .05])
+@pytest.mark.parametrize("speed", [0., np.nextafter(.02, 0.), .02, .5, np.nan, np.inf])
+@pytest.mark.parametrize("case", ["below", "equal", "above", "invalid", "missing"])
+def test_twist_fallback_preserves_thresholds_and_invalid_readbacks(motion, speed, case):
+    measured = np.array([speed, 0., 0.])
+    value = {"below": np.nextafter(motion, 0.), "equal": motion,
+             "above": np.nextafter(motion, np.inf), "invalid": np.nan, "missing": None}[case]
+    estimate = None if value is None else np.array([value, 0., 0.])
+    expected = case not in ("invalid", "missing") and (
+        not np.isfinite(speed) or (speed < .02 and case == "above"))
+    actual, used = GenesisPinBridge._prefer_pose_difference(measured, estimate, min_motion=motion)
+    assert used == expected
+    assert actual is (estimate if expected else measured)
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 4])
+def test_stance_solve_rank_changes_and_strided_inputs(count):
+    from elesim_sim.robot.go2.pympc_controller import _stance_lstsq
+
+    rng = np.random.default_rng(500 + count)
+    matrices = rng.normal(size=(2 * count, 3, 3))[::2]
+    rhs = rng.normal(size=(count, 6))[:, ::2]
+    matrices[0] = np.diag([1., 0., 1.e-3])
+    for value in (0., .001, np.nextafter(.001, 1.), np.nextafter(.001, 0.)):
+        matrices[0, 2, 2] = value
+        expected = np.stack([np.linalg.lstsq(a, b, rcond=.001)[0]
+                             for a, b in zip(matrices, rhs, strict=True)])
+        result = _stance_lstsq(matrices, rhs)
+        assert result.shape == (count, 3)
+        assert result.tobytes() == expected.tobytes()
+        assert not np.shares_memory(result, rhs)
+
+
+def test_heading_reuse_keeps_scaled_and_unscaled_commands_separate():
+    from elesim_sim.robot.go2.pympc_controller import _horizontal_command, _yaw_matrix
+
+    rng = np.random.default_rng(581)
+    for yaw in [0., -0., np.pi, -np.pi, *rng.uniform(-np.pi, np.pi, 128)]:
+        rotation = Rotation.from_euler("z", yaw)
+        matrix = _yaw_matrix(float(yaw))
+        assert not matrix.flags.writeable
+        for scale in (0., .4, 1.):
+            vx, vy = rng.normal(size=2)
+            command = SimpleNamespace(vx=vx, vy=vy)
+            body = np.array((vx, vy, 0.))
+            np.testing.assert_array_equal(matrix @ (scale * body),
+                                          rotation.as_matrix() @ (scale * body))
+            assert _horizontal_command(yaw, command).tobytes() == rotation.apply(body).tobytes()
+
+
+def test_support_changes_and_braking_still_trigger_immediate_force_solve():
+    from itertools import product
+
+    c, _ = controller()
+    c._solve_stride = 2
+    states = np.array(list(product((0., 1.), repeat=4)))
+    for previous, contacts, pending, tick in product(states, states, (False, True), (0, 1)):
+        c._step_i = tick
+        c._last_contacts = previous
+        c._brake_force_pending = pending
+        changed = not np.array_equal(previous, contacts)
+        expected = bool(contacts.any()) and (pending or tick == 0 or changed)
+        assert c._force_solve_due(contacts) == expected

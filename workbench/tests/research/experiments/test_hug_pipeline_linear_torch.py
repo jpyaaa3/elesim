@@ -11,6 +11,30 @@ import numpy as np
 @unittest.skipUnless(importlib.util.find_spec('torch') and importlib.util.find_spec('tensordict'),
                      'Torch/tensordict unavailable')
 class LinearAdapterTests(unittest.TestCase):
+    def test_reverse_home_forwards_policy_actions_after_selected_reset(self):
+        import torch
+        from workbench.tests.research.experiments.hug_cpu_env import home_env
+        from workbench.research.experiments.hug_pipeline.environment import ReverseHomeEnv
+        from workbench.research.experiments.hug_pipeline.task import LinearHugEnv
+        from workbench.research.experiments.hug_pipeline.environment import LinearResetBank
+        self.assertIs(ReverseHomeEnv.core_env_class, LinearHugEnv)
+        self.assertIs(ReverseHomeEnv.reset_bank_class, LinearResetBank)
+        env = object.__new__(ReverseHomeEnv)
+        env.__dict__.update(home_env().__dict__)
+        env.set_mode("fixed", 2)
+        env.reset()
+        self.assertEqual(env.core.velocity[:, 0].tolist(), [2.75] * 4)
+        expected = torch.linspace(-1, 1, 16).reshape(4, 4)
+        observed = []
+        step = env.core.step
+        def record(actions):
+            observed.append(actions.clone())
+            return step(actions)
+        env.core.step = record
+        env.step(expected.clone())
+        self.assertEqual(len(observed), 1)
+        torch.testing.assert_close(observed[0], expected)
+
     def env(self):
         import torch
         from workbench.research.experiments.hug_pipeline.task import LinearHugEnv

@@ -272,3 +272,20 @@ def test_changed_gather_bindings_take_inline_path(capture, monkeypatch, change):
     assert scene._capture_camera_pose(**opts) is inline.return_value
     inline.assert_called_once_with(**opts)
     reader.enqueue.assert_not_called()
+
+
+@pytest.mark.parametrize("nodes", [1, 4, 5, 6, 8])
+def test_arm_projection_preserves_segment_reductions(nodes):
+    projection = ArmProjection(0, 1, tuple(range(2, 2 + 2 * nodes)), nodes)
+    rng = np.random.default_rng(57)
+    for count in (nodes, 2 * nodes - 1, 2 * nodes):
+        for _ in range(32):
+            values = rng.normal(size=2 + count)
+            expected = [values[0], values[1], np.mean(values[2:2 + nodes]),
+                        np.mean(values[2 + nodes:]) if count > nodes else 0.]
+            actual = projection.angles(values)
+            assert np.asarray(actual).tobytes() == np.asarray(expected).tobytes()
+    if nodes == 5:
+        values = [0., 0., 1e16, 1., -1e16, 3., -2.] + [-0.] * 5
+        expected = [0., 0., np.mean(values[2:7]), np.mean(values[7:])]
+        assert np.asarray(projection.angles(values)).tobytes() == np.asarray(expected).tobytes()

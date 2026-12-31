@@ -74,11 +74,24 @@ class Plant:
         if final_goal_filter is not None:
             goal=final_goal_filter(goal)
         feet,loads = [],[]
-        for _ in range(2):
+        for substep in range(2):
             q,dq = self.joints()
-            torque = np.clip(kp*(goal-q)-kd*dq,np.clip(23.5*(-1-dq/30),-23.5,0),
+            demand=kp*(goal-q)-kd*dq
+            if getattr(final_goal_filter,"motor_feedforward",None) is not None:
+                demand+=final_goal_filter.motor_feedforward(substep,q)
+            brake=getattr(final_goal_filter,"precision_brake",None)
+            if brake is not None:
+                demand=brake.effort(len(final_goal_filter.log)-1,substep,q,dq,demand)
+            recorder=getattr(self,'brake_recording',None)
+            if recorder is not None:recorder.record(demand)
+            finish=getattr(self,'stand_finish',None)
+            if finish is not None:
+                demand=finish.effort(q,dq,demand)
+            torque = np.clip(demand,np.clip(23.5*(-1-dq/30),-23.5,0),
                              np.clip(23.5*(1-dq/30),0,23.5))
             self.robot.control_dofs_force(torque,dofs_idx_local=self.legs)
+            if finish is not None:
+                finish.hand_to_stand()
             self.scene.step()
             if after_step is not None:
                 after_step()
@@ -345,9 +358,14 @@ def collect(plant, agent, cases, motion, brake, warmup, *, evaluation, explorati
             if joint_anchor:
                 initial_joint = planted_joint if tick>=0 else torch.zeros(lanes,12)
                 task = torch.cat((task,initial_joint),dim=1)
-            if getattr(agent.actor,'forward_scale',None) is not None:
+            mirrored_planted=getattr(agent.actor,'issued_lateral',False)
+            if mirrored_planted or getattr(agent.actor,'forward_scale',None) is not None:
                 forward=trim & (cases[:,1]>0) & (cases[:,2]==0) & (tick>=0)
                 task=torch.cat((task,torch.as_tensor(forward,dtype=task.dtype)[:,None]),dim=1)
+            if mirrored_planted:
+                lateral=trim & (cases[:,1]==0) & (tick>=0)
+                issued_y=np.where(lateral,cases[:,2],0.)
+                task=torch.cat((task,torch.as_tensor(issued_y,dtype=task.dtype)[:,None]),dim=1)
         if tick < 0 and idle_actor is not None:
             # The integrated controller starts idle on the original CTS forward-task slot.
             idle_task = torch.zeros(lanes,6)

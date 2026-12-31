@@ -5,6 +5,22 @@
 현재 유지하는 도구는 [Workbench 목록](../workbench/README.md)에서 확인한다.
 옛 실행기·결과 전용 그림은 [로컬 archive](../workbench/archive/README.md)에 보관한다.
 
+## 다직경 원기둥의 감싸기 명령 보간
+
+[실험 도구와 실행법](../workbench/research/experiments/hug_diameter/README.md)은
+고정 질량 원기둥의 직경을 바꾸고, 정렬된 4축 명령을 대응되는 C형 감싸기 자세
+사이에서 보간한다. 입력은 솔버 XY와 직경이며 단위는 mm다. 명목, 자유 몸체,
+정지 피드백, 위치·직경 오차를 따로 검증한다. 고정 몸체의 기존 성공 표본 조회는
+블라인드 평가와 분리한다. 연구 결과를 Pilot이 자동으로 읽지 않는다.
+수용 범위와 미검증 조건은 [현재 상태](status.md)를 참조한다.
+
+[50~250 mm 확장 연구](../workbench/research/experiments/hug_diameter/WIDE.md)는
+같은 솔버 좌표에서 지름에 따라 접근, 양면 접촉, 들기, 안착 동작을 선택한다.
+새 조회기 `wide_library.resolve`는 몸체를 고정한 경우와 정지 피드백을 쓰는
+자유 몸체에서 동일한 명령을 검증한 표본을 기본으로 반환한다. 검증 근거가
+없는 위치의 연구용 생성은 별도 옵션으로 구분한다. 결과를 재현할 때는
+기하 해, 명령 파일, 물리 결과와 검증에 사용한 제어식의 해시를 함께 확인한다.
+
 ## 실행 경계
 
 - runner/catalog: `workbench/tools/bench/` ([명령·판정·측정 범위](benchmarks.md))
@@ -23,6 +39,49 @@ elesim-dev python3 -m workbench.tools.bench list
 run ID, GPU policy, encoder, simulated/physical hardware와 통과하지 않은 수동
 gate를 기록한다. Headless simulation은 물리 convergence, SROS2 enforce, NAT,
 TURN relay 또는 display 동작의 증거가 아니다.
+
+## 12월 22일 Go2 엔진 재현
+
+`go2_gen2_matching_engine.py`는 12월 22일에 고정한 엔진 파일과 패치 해시를 검사한다.
+CPU 서브스텝 최적화가 포함된 설치는 이 기준과 다르다. 해당 연구를 재현할 때는 기존 기준 설치를 사용한다.
+빌드 입력을 복원하려면 별도 작업 폴더로 Sim의 세 패치 파일을 복사하고 그 안에서
+[`go2_gen2_dec22_engine.patch`](../workbench/research/experiments/go2_gen2_dec22_engine.patch)를 `patch --batch --forward --fuzz=0 -p0`의 표준 입력으로 적용한다.
+복원한 파일은 `go2_gen2_matching_engine.PATCHES`와 대조한다. 이 과정은 설치된 엔진을 변경하지 않는다.
+
+## HugCapture
+
+[전용 솔버와 재현 명령](../workbench/research/experiments/hugcapture/README.md)은
+아래의 병렬 재생 자료에서 출발한다. 위험도 선별과 실제 관측을 분리한다.
+결과 디렉터리는 `workbench/evidence/generated/hugcapture/`다.
+
+## D100 보간삼각형 병렬 재생
+
+Pilot 환경에서 패키지의 `HugModel`과 Node.js로 후보를 생성한다. q3·q4 삼각형을
+8분할한 45점에 대해 XY 역변환을 확인한 뒤 세 NPZ 명령을 보간한다. 각 관절 자세의
+최소 요구 마찰계수 해가 rank 0이다. 동일 자세에 다른 원기둥 중심이 있어도 버리지
+않고 별도 환경에 배치한다. 각 환경에서 XY 오차는 0 mm다.
+
+```bash
+runner=workbench/research/experiments/mobile_manipulation/d100_grid.py
+out=workbench/evidence/generated/d100-grid
+python3 "$runner" prepare "$out"
+```
+
+Sim 환경으로 실행기와 `cases.json`, `commands.npy`를 전달한다. 지정 GPU에서
+아래 명령의 표준출력을 보존한다. 기본 URDF 경로는 설치판 컨테이너 기준이며
+다른 경로는 `--urdf`로 지정한다. Genesis 버전과 물리 모델 해시가 일치해야 한다.
+
+```bash
+python3 "$runner" replay "$out" > "$out/run.log"
+python3 "$runner" summarize "$out"
+```
+
+고정 높이 0.32 m의 몸체, Stand 다리, Home 팔, 열린 그리퍼와 직립한 자유 원기둥으로
+시작한다. 위치 서보로 10 ms마다 명령을 주고 네 서브스텝 후 Sim의 `HoldEvaluation`에
+환경별 접촉과 관절 실측을 전달한다. 각 환경의 첫 성공 또는 실패를 기록한다.
+`results.csv`의 hold_s는 종료 시점의 연속 유지 시간이며 best_hold_s는 실행 중
+최장 시간이다. `results.json`에는 접촉 오류 상세가 담긴다. 자유 몸체의 흔들림,
+실제 주차·인식 오차, DDS·UI 경로는 이 검사에 포함되지 않는다.
 
 ## D100 Hug와 가상 모터 동역학
 
@@ -193,6 +252,29 @@ Jetson에서 시작 명령을 적용한 직후를 0초로 두고 같은 장비�
 종료 자세, PID와 전류 한도도 확인한다. `node3`가 법선력 1 N을 넘은 시점과
 이후 최소 힘을 구하고 같은 14.70~20초 구간의 중심 이동을 비교한다.
 파지 판정에는 기존 Sim의 10 mm·5초 조건을 그대로 적용한다.
+
+### 명령을 고정한 D100 오차 시험
+
+위와 같은 입력으로 `d100_grid.py`와 `d100_offsets.py`를 같은 폴더에 두고 Sim에서
+`python3 "$runner" offsets "$out" > "$sweep/run.log"`를 실행한다. 별도 결과 폴더
+`$sweep`을 먼저 만든다. rank 0만 골라 0 mm 대조와 반경 2·5·10·15·20·30 mm,
+솔버 좌표 +x부터 +y 방향으로 22.5° 간격을 동시에 재생한다. 배치 접촉 검사는
+Sim의 contact_metrics와 HoldTracker를 사용한다. 원래 명령은 재계산하지 않는다.
+저장소 루트에서 `python3 -m workbench.research.analysis.d100_tolerance "$sweep" "$out"`
+으로 기존 대조 파일과 비교하고 CSV·SVG·HTML을 생성한다. 전 방향 반경은 작은
+반경부터 첫 실패 직전까지 모두 통과한 표본 기준이다. 사이 구간은 보증하지 않는다.
+
+### 자유 몸체 비교
+
+같은 폴더에 `d100_body.py`를 추가하고 `offsets` 대신 `free`를 사용한다.
+명령과 다리 Stand 목표 및 게인(90/6)은 고정 시험과 같다. 고정을 풀고
+400틱 안정화한 뒤 실측 몸체의 node0 좌표계로 원기둥을 배치한다.
+보행·주차 제어기는 실행하지 않는다. 매 10 ms마다 최초 실측 몸체 대비
+병진 3 mm, 회전 0.5°, 명목 원기둥 축의 솔버 좌표 변화 4 mm 초과를
+기록한다. 실제 위치 오차는 명목 축에 더하지 않는다. 첫 초과 시점부터
+물리 판정까지도 오프라인에서만 계속 실행한다. `trials.csv`의 body_stop_tick
+값이 −1이면 종료까지 초과하지 않았다. `body.csv`에서 stop은 초과, clear는
+미초과이며 뒤에 붙는 결과는 끝까지 재생한 물리 판정이다. 초과 사유는 중복 가능하다.
 
 ## SEE 두 시점 촬영 비교
 

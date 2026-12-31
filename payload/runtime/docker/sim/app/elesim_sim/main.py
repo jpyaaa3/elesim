@@ -102,7 +102,25 @@ def _webrtc_descriptor(endpoint_id: str, stream: str) -> MediaStreamDescriptor:
 
 def _run() -> None:
     startup_begin = time.perf_counter()
-    from elesim_sim.config import load_app_config, load_runtime_role_config
+    from elesim_sim.config import load_app_config
+    from elesim_sim.simulation.physics_cpu import worker_affinity
+
+    parser = argparse.ArgumentParser(description="EleSim distributed Genesis agent")
+    parser.add_argument("--config", default=str(_CONFIG_ROOT / "config.yaml"))
+    parser.add_argument("--mode", default=None, help="select a profile from the application YAML")
+    parser.add_argument("--runtime-config", default=str(_CONFIG_ROOT / "runtime.yaml"))
+    parser.add_argument("--model-bundle", default="")
+    parser.add_argument("--id", default="")
+    args, sim_args = parser.parse_known_args()
+    bundle = load_app_config(args.config, mode=args.mode)
+    cfg = bundle.sim_config
+    with worker_affinity(cfg.physics_core, isolate_workers=cfg.physics_isolate_workers):
+        _run_configured(args, sim_args, bundle, startup_begin)
+
+
+def _run_configured(args, sim_args, bundle, startup_begin) -> None:
+    from elesim_sim.config import load_runtime_role_config
+    from elesim_sim.config.schema import static_physics_arrays
     from elesim_sim.control_state import SimulationStateSource
     from elesim_sim.endpoint import SimEndpoint
     from elesim_sim.model_bundle import resolve_camera_profile_bundle
@@ -118,15 +136,6 @@ def _run() -> None:
     from elesim_sim.turn import load_turn_credential_provider
     from elesim_sim.vision.frame_hub import FrameHub
 
-    parser = argparse.ArgumentParser(description="EleSim distributed Genesis agent")
-    parser.add_argument("--config", default=str(_CONFIG_ROOT / "config.yaml"))
-    parser.add_argument("--mode", default=None, help="select a profile from the application YAML")
-    parser.add_argument("--runtime-config", default=str(_CONFIG_ROOT / "runtime.yaml"))
-    parser.add_argument("--model-bundle", default="")
-    parser.add_argument("--id", default="")
-    args, sim_args = parser.parse_known_args()
-
-    bundle = load_app_config(args.config, mode=args.mode)
     role = load_runtime_role_config(args.runtime_config)
     if role.role != "sim":
         raise ValueError(f"runtime role must be sim, got {role.role!r}")
@@ -249,8 +258,9 @@ def _run() -> None:
         webrtc_session_close_handler=None if media is None else media.close_session,
         simulation_session_ready_provider=simulation_session_ready,
         turn_credential_provider=turn_provider,
-        scene_rebuild_enabled=(not bundle.sim_config.genesis_performance_mode
-            and bundle.sim_config.camera_execution == "async_process"),
+        scene_rebuild_enabled=(bundle.sim_config.camera_execution == "async_process"
+            and not static_physics_arrays(bundle.sim_config, force_cpu="--cpu" in sim_args)),
+        lidar_enabled=getattr(bundle.sim_config, "lidar_hz", 0.) > 0,
     )
     telemetry = RuntimeTelemetry(endpoint.publish_telemetry)
     try:

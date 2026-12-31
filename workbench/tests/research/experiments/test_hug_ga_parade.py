@@ -31,7 +31,7 @@ def test_record_cleans_up_on_failure_and_only_writes_raw_frames(tmp_path,monkeyp
     frame=np.zeros((2,3,3),np.uint8)
     previous=lambda env:observed.append(env)
     env=SimpleNamespace(s={'dt':.01},tick_monitor=previous,scene=SimpleNamespace(cameras={'parade':SimpleNamespace(render=lambda:(frame,))}))
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="^stop$"):
         with record(env,tmp_path/'parade.mp4'):
             for _ in range(12):env.tick_monitor(env)
             raise RuntimeError('stop')

@@ -5,6 +5,7 @@ Sim import root are accepted; the wire carries a relative manifest reference.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 import hashlib
 import os
@@ -12,7 +13,9 @@ from pathlib import Path
 import time
 
 from elesim_protocol import SimulationCommandRequest
-from elesim_protocol.scene_artifact import SceneArtifact
+from elesim_protocol.environment_artifact import EnvironmentArtifact
+
+from .scene_artifact import scene_morphs, verify_scene_revision
 
 
 WARMUP_NAME = "elesim_nonconvex_warmup"
@@ -62,7 +65,9 @@ def import_root(configured=""):
 def load_candidate(root, reference, expected_revision=""):
     args = SimulationCommandRequest._arguments("load_scene", {
         "manifest": reference, "expected_revision": expected_revision})
-    artifact = SceneArtifact.load(Path(root) / args["manifest"])
+    artifact = verify_scene_revision(Path(root) / args["manifest"])
+    if isinstance(artifact, EnvironmentArtifact) and not expected_revision:
+        raise ValueError("runtime environment import requires an expected revision")
     if expected_revision and artifact.revision != expected_revision:
         raise ValueError("scene artifact revision differs from the requested revision")
     return artifact
@@ -115,7 +120,8 @@ class SceneRollbackError(RuntimeError):
 
 
 class SceneRebuilder:
-    def __init__(self, scene, genesis, imported_entities=None, *, editor_factory=None):
+    def __init__(self, scene, genesis, imported_entities=None, *, editor_factory=None,
+                 floor_enabled=False):
         if editor_factory is None:
             from genesis.engine.interactive_scene import InteractiveScene
 
@@ -124,25 +130,41 @@ class SceneRebuilder:
         self.scene, self.genesis = scene, genesis
         self.editor = editor_factory(scene)
         imported = {id(value) for value in (imported_entities or {}).values()}
-        self.base_names = tuple(entity.name for entity in scene.entities if id(entity) not in imported)
         self.current_kwargs = {entity.name: entity_kwargs(entity) for entity in scene.entities}
+        self.base_kwargs = {e.name: self.current_kwargs[e.name] for e in scene.entities
+                            if id(e) not in imported}
+        self.floor_name = None
+        if floor_enabled:
+            self.floor_name = next((name for name, options in self.base_kwargs.items()
+                                    if isinstance(options["morph"], genesis.morphs.Plane)), None)
+            if self.floor_name is None:
+                # Cold startup inside an environment skipped the Plane. Keep
+                # its recipe for clear_scene and subsequent object-only scenes.
+                self.floor_name = "elesim_default_floor"
+                self.base_kwargs = {self.floor_name: dict(morph=genesis.morphs.Plane()),
+                                    **self.base_kwargs}
         self.last_timings = {}
 
+    @property
+    def base_names(self):
+        return tuple(name for name in self.base_kwargs if name in self.current_kwargs)
+
     def desired(self, artifact):
-        desired = {name: self.current_kwargs[name] for name in self.base_names}
+        desired = self.base_kwargs.copy()
+        if isinstance(artifact, EnvironmentArtifact) and self.floor_name is not None:
+            del desired[self.floor_name]
         names = {}
-        for obj in artifact.objects if artifact else ():
-            name = "scene_" + obj.object_id
+        for key, morph in scene_morphs(self.genesis, artifact) if artifact is not None else ():
+            name = "scene_" + key
             if name in desired:
                 raise ValueError("scene object name conflicts with a runtime entity")
-            names[obj.object_id] = name
-            desired[name] = dict(morph=self.genesis.morphs.Mesh(file=str(obj.mesh_file),
-                pos=(0., 0., 0.), scale=1., fixed=True, collision=True,
-                file_meshes_are_zup=True, align=False, decimate=False,
-                convexify=False, watertighten=None))
+            names[key] = name
+            desired[name] = dict(morph=morph)
         return desired, names
 
-    def replace(self, artifact, *, rebind, cameras, authorized=lambda: True, validate=lambda: None):
+    def replace(self, artifact, *, rebind, cameras, authorized=lambda: True, validate=lambda: None,
+                commit_guard=nullcontext, before_rollback=lambda: None):
+        """Prepare cameras privately. Only the caller may publish after this returns."""
         desired, names = self.desired(artifact)
         old = self.current_kwargs
         state = {entity.name: EntityState.read(entity) for entity in self.scene.entities}
@@ -177,12 +199,15 @@ class SceneRebuilder:
             self.last_timings['cameras_s'] = time.monotonic() - camera_started
             if not authorized():
                 raise PermissionError("simulation session changed before scene activation")
+            with commit_guard(entities):
+                self.current_kwargs = desired
         except Exception as error:
             try:
+                self.current_kwargs = old
+                before_rollback()
                 build(old)
                 cameras(None, None)  # Restore the previously committed camera revision.
             except Exception as rollback_error:
                 raise SceneRollbackError(f"scene rollback failed: {rollback_error}") from error
             raise RuntimeError(f"scene rebuild failed; previous scene restored: {error}") from error
-        self.current_kwargs = desired
         return entities, time.monotonic() - started

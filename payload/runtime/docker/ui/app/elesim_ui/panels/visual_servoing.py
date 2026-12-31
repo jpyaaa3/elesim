@@ -213,6 +213,8 @@ def _reconstruction(c, v):
         try:
             imgui.text_wrapped('Bundle reference relative to the Sim import directory, e.g. scan-1/scene.json.')
             _, c.scene_reference = imgui.input_text('Bundle##vs-bundle',c.scene_reference,513)
+            imgui.text_wrapped('For a textured environment, paste the manifest SHA-256 from the export report.')
+            _, c.scene_digest = imgui.input_text('SHA-256##vs-digest',c.scene_digest,129)
             _action(c,'Load staged bundle','load_scene',explain=True)
             imgui.same_line()
             _action(c,'Clear imported scene','clear_scene')

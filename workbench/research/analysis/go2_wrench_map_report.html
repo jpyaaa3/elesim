@@ -1,0 +1,61 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Go2 · 렌치 지도</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f2f5f6;color:#142f42;font:15px/1.6 system-ui,sans-serif;max-width:1200px;padding:24px}h1{margin:6px 0;font-size:30px}small,p{color:#4b6271}section{border-radius:15px;padding:18px 20px;background:white;margin-top:16px}label{font-size:13px;font-weight:600;display:grid;gap:4px}select{font:inherit;color:inherit;background:white;padding:8px;border:1px solid #b4c4cb;border-radius:6px}.row{display:flex;gap:14px;flex-wrap:wrap;align-items:end}.panes{display:grid;grid-template-columns:3fr 2fr;gap:20px}canvas{width:100%;display:block}.kpi{font-weight:750;color:#007663;font-size:32px}b{font-weight:700}.item{display:inline-block;font-size:13px;margin-right:12px}#detail{font:13px/1.6 ui-monospace,monospace;min-height:40px}button{cursor:pointer;background:#12465a;color:white;border:0;padding:10px;border-radius:6px}h2{font-size:17px;margin:0}p{margin:6px 0}@media(max-width:850px){.panes{grid-template-columns:1fr}body{padding:12px}section{padding:14px}}
+</style>
+<small>ELESim &nbsp; / &nbsp; GO2 &nbsp; · &nbsp; 오프라인 분석</small>
+<h1>몸통에 전달되는 힘과 모멘트</h1>
+<p>몸통 원점에서 바라본 +X 전방 · +Y 왼쪽 · +Z 위쪽. 점을 선택하면 여섯 성분을 모두 볼 수 있습니다.</p>
+<section><div class="row">
+<label>자료<select id="layer"></select></label><label>가로축<select id="axisX"></select></label><label>세로축<select id="axisY"></select></label>
+<label>대표점 수<select id="count"></select></label><label>허용 오차<select id="tol"><option value="0">볼록껍질 내부</option><option>1</option><option selected>2</option><option>4</option><option>8</option></select></label>
+<button id="reset">추천 보기</button></div></section>
+<div class="panes">
+<section><h2>두 축으로 본 분포</h2><small id="legend"></small><canvas id="scatter" width="1100" height="740"></canvas><div id="detail"></div></section>
+<section><h2>여섯 성분을 동시에 맞춘 표본 비율</h2><div class="kpi" id="value"></div><small id="test"></small>
+<canvas id="line" width="830" height="500"></canvas><div id="phase"></div>
+<p id="about"></p></section>
+</div>
+<section><h2>읽는 법</h2><p>분포는 전체 자료를 일정 간격으로 줄여 표시합니다. 주황색 테두리는 대표점이고, 점선은 비교용 95%입니다. 보행과 충격의 점은 첫 분할에서 고른 대표점이며 오른쪽 값은 네 분할 중 최저 비율입니다. 축을 바꿔도 여섯 성분의 오차는 같습니다.</p>
+<p>등가 오차는 힘의 오차와 모멘트 오차를 0.20m로 나눈 값을 함께 제곱합한 뒤 제곱근을 취합니다. 2는 순수 힘 2N 또는 순수 모멘트 0.4N·m와 같습니다. 내부 판정의 수치 허용치는 0.00001입니다. 보행 성공률이나 실제 센서 추정 정확도를 측정한 값은 아닙니다.</p>
+<p>팔 운동은 몸통을 고정한 모델 계산입니다. 보행 자료는 공개 시뮬레이션을 역산했습니다. 충격은 실제 링크 자세에 힘을 가정한 기하 계산입니다. 합산과 접지 분석은 별도 보고서에 있습니다.</p></section>
+<script>
+const D=/*DATA*/, by=id=>document.getElementById(id), colors=['#137762','#366db8','#8f4bb2','#bf6527','#35868e','#c1445d'];
+const axes=['Fx  (N)','Fy  (N)','Fz  (N)','Mx  (N·m)','My  (N·m)','Mz  (N·m)'];
+function options(id,labels){labels.forEach((v,i)=>by(id).add(new Option(v,i)))}
+options('layer',D.series.map(s=>s.name)); options('axisX',axes); options('axisY',axes); options('count',D.order);
+const pct=v=>(v*100).toFixed(1)+'%';
+const ko={G:'그리퍼',H:'감싸기',0:'무부하',first_move:'첫 이동',first_stop:'중간 정지',final_stop:'최종 정지',switch:'전환',restart:'재출발',arm:'팔',plate:'판',housing:'하우징',body:'몸통',front_leg:'앞다리',rear_leg:'뒷다리'};
+let hit=[];
+function config(){
+ const k=+by('layer').value;by('axisX').value=[2,2,0,1][k];by('axisY').value=[4,4,4,3][k];by('count').value=D.order.indexOf(['12','14','38','170'][k]);by('tol').value=2;draw()
+}
+function grid(id,xs,ys,xname,yname){
+ const c=by(id),ctx=c.getContext('2d'),W=c.width,H=c.height,l=107,r=W-37,t=42,b=H-78;
+ ctx.clearRect(0,0,W,H);ctx.font='22px system-ui';ctx.strokeStyle='#dce6ec';ctx.fillStyle='#496479';ctx.lineWidth=1.4;
+ let X=x=>l+(r-l)*(x-xs[0])/(xs.at(-1)-xs[0]),Y=y=>b-(b-t)*(y-ys[0])/(ys.at(-1)-ys[0]);
+ function line(x,y,a,h){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,h);ctx.stroke()}
+ xs.forEach(x=>{line(X(x),t,X(x),b);ctx.textAlign='center';ctx.fillText(id==='line'?Math.round(2**x):+x.toFixed(2),X(x),b+31)});
+ ys.forEach(y=>{line(l,Y(y),r,Y(y));ctx.textAlign='right';ctx.fillText(+y.toFixed(2),l-10,Y(y)+6)});
+ ctx.textAlign='center';ctx.fillText(xname,(l+r)/2,H-14);ctx.textAlign='left';ctx.fillText(yname,l,t-15);
+ return {ctx,X,Y,line}
+}
+function draw(){
+ const k=+by('layer').value,s=D.series[k],a=+by('axisX').value,i=+by('count').value,t=by('tol').value,N=+D.order[i];
+ if(a===+by('axisY').value)by('axisY').value=(a+3)%6;
+ let b=+by('axisY').value, rows=s.x.concat(s.a.slice(0,N));
+ function ticks(j){let v=rows.map(p=>p[j]),u=Math.min(...v),h=Math.max(...v)-u||1;return Array.from({length:6},(_,n)=>u+h*(n*.22-.05))}
+ const {ctx,X,Y}=grid('scatter',ticks(a),ticks(b),axes[a],axes[b]);
+ hit=[];rows.forEach((v,j)=>{let x=X(v[a]),y=Y(v[b]),is=j>=s.x.length;ctx.globalAlpha=is?1:.45;ctx.fillStyle=is?'white':colors[s.g[j]];ctx.beginPath();ctx.arc(x,y,is?7:4,0,7);ctx.fill();if(is){ctx.lineWidth=3;ctx.strokeStyle='#e67a12';ctx.stroke()}hit.push({x,y,v,name:is?'대표점 '+(1+j-s.x.length):ko[s.labels[s.g[j]]]})});ctx.globalAlpha=1;
+ by('detail').textContent='점을 선택해 6축 수치를 확인하세요.';
+ by('legend').innerHTML=s.labels.map((label,h)=>'<span class="item" style="color:'+colors[h]+'">● '+ko[label]+'</span>').join('')+' <span style="color:#d46700">○ 대표점</span>';
+ let series=s.curves[t];by('value').textContent=pct(series[i]);by('test').textContent=k<2?'분리한 팔 경로 8개 · 43,750표본':'출발 명령 8종 교차 비교 · 최저값';
+ let p=grid('line',[0,1,2,3,4,5,6,7,8],[0,25,50,75,100],'대표점 수 (로그 눈금)','%');
+ p.ctx.setLineDash([7,6]);p.ctx.strokeStyle='#bc651c';p.line(p.X(0),p.Y(95),p.X(8),p.Y(95));p.ctx.setLineDash([]);
+ let prev;series.forEach((y,j)=>{let a=p.X(Math.log2(+D.order[j])),b=p.Y(100*y);p.ctx.lineWidth=4;p.ctx.strokeStyle='#147666';if(prev)p.line(...prev,a,b);prev=[a,b];p.ctx.beginPath();p.ctx.arc(a,b,j===i?10:4,0,7);p.ctx.fillStyle=j===i?'#d46700':'#147666';p.ctx.fill()});
+ by('phase').textContent=k===2?'가장 낮은 동작 구간   '+pct(D.phase[t][i]):'';
+ by('about').textContent=['상부 자체 4.5kg 포함. 물체 0~3kg, 기하 검증을 거친 32개 경로.','같은 팔 경로를 속도 또는 가속도 한계까지 단축한 모델 계산.','0.5kg 파지와 1kg 감싸기 등. 몸통 가속에 따른 반작용 포함.','6구역에서 9,216개 반사인 펄스의 최대 힘 시점을 표시. 충격을 받은 후의 반응은 포함하지 않음.'][k]
+}
+by('scatter').onclick=e=>{let r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)*1100/r.width,y=(e.clientY-r.top)*740/r.height;let d=Infinity,best;hit.forEach(v=>{let n=Math.hypot(x-v.x,y-v.y);if(n<=d){d=n;best=v}});by('detail').textContent=best.name+' · F [ '+best.v.slice(0,3).join(', ')+' ] N   M [ '+best.v.slice(3).join(', ')+' ] N·m'};
+by('layer').onchange=config;by('reset').onclick=config;['count','tol','axisX','axisY'].forEach(k=>by(k).onchange=draw);by('layer').value=2;config();
+</script></html>

@@ -77,7 +77,7 @@ def collision_parts(root, bundle):
     return parts
 
 
-def preparation_envelope(*, max_step_deg=.5):
+def preparation_envelope(*, max_step_deg=.5, node0_frame=False):
     mechanism = load_mechanism()
     config = load_config()
     root = ET.parse(BUNDLE/'robot.urdf').getroot()
@@ -91,7 +91,15 @@ def preparation_envelope(*, max_step_deg=.5):
     frame = fk(root, 'housing')
     vertices = housing['vertices'] @ frame[:3, :3].T + frame[:3, 3]
     body_center = (vertices.min(0)+vertices.max(0))/2
-    if not np.allclose((fk(root, 'node0')[:3, 3]-body_center)[:2], [.1445, 0], atol=1e-8):
+    node0 = fk(root, 'node0')
+    origin = body_center.copy()
+    if node0_frame:
+        # The shipped D100 solver and hug_pipeline.make_case put node0 at
+        # (0, 144.5) mm even when the housing mesh changes behind the arm.
+        if not np.allclose(node0[:3, :3], np.eye(3), atol=1e-8):
+            raise ValueError('Unsupported node0 rotation')
+        origin[:2] = node0[:2, 3] - [.1445, 0]
+    elif not np.allclose((node0[:3, 3]-body_center)[:2], [.1445, 0], atol=1e-8):
         raise ValueError('Mapper frame changed; rebuild analytic mounting constants too')
     moving = {f'node{i}' for i in range(10)} | {'housing', 'wedge', 'gripper_base', 'gripper_claw_left', 'gripper_claw_right', 'camera'}
     leg_positions = {f'{leg}_{joint}_joint': angle for leg in ('FL', 'FR', 'RL', 'RR')
@@ -107,7 +115,7 @@ def preparation_envelope(*, max_step_deg=.5):
             angles = (np.arange(32)+.5)*2*math.pi/32
             radius = part['sphere']/math.cos(math.pi/32)
             world = world[0]+np.c_[radius*np.cos(angles), radius*np.sin(angles), np.zeros(32)]
-        return hull(np.c_[-(world[:, 1]-body_center[1]), world[:, 0]-body_center[0]]*1000)
+        return hull(np.c_[-(world[:, 1]-origin[1]), world[:, 0]-origin[0]]*1000)
     # A rotated vector's second derivative is bounded by length*(sum |dq|)^2.
     # Summing all fixed chain lengths is deliberately conservative. Linear is
     # the first moving axis, so its affine translation adds no curvature.
@@ -140,8 +148,11 @@ def preparation_envelope(*, max_step_deg=.5):
                 model_sha256=asset_digest(), home_command=home.tolist(), extend_command=extend.tolist(),
                 command_units=['linear_m', 'roll_rad', 'q3_per_node_rad', 'q4_per_node_rad'],
                 home_total_deg=(np.degrees(home[2:])*5).tolist(),
-                frame='map x=-world Y, y=world X; nominal housing centre',
-                body_center_world_m=body_center.tolist(), leg_pose_rad=list(config.scene.go2.leg_pose_rad),
+                frame=('map x=-world Y, y=world X; node0 at (0, 144.5) mm' if node0_frame
+                       else 'map x=-world Y, y=world X; nominal housing centre'),
+                body_center_world_m=origin.tolist(), leg_pose_rad=list(config.scene.go2.leg_pose_rad),
+                **({'housing_center_world_m': body_center.tolist(), 'solver_origin_offset_mm': 144.5}
+                   if node0_frame else {}),
                 clearance_mm=1., sampling_padding_mm=padding, intervals=count,
                 chain_radius_bound_m=chain_length, total_joint_delta_rad=angular_change,
                 construction='Per-part convex XY hull over linear interpolation Home→Extend Arm; curvature-bound padding; circumscribed URDF primitives',
@@ -205,8 +216,10 @@ def main(argv=None):
     parser.add_argument('mapper', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--node0-frame', action='store_true',
+                        help='Use D100/Pilot map origin 144.5 mm behind neutral node0')
     args = parser.parse_args(argv)
-    data = preparation_envelope()
+    data = preparation_envelope(node0_frame=args.node0_frame)
     old = args.mapper.read_bytes()
     updated = rebuild(old.decode(), data).encode()
     args.output.parent.mkdir(parents=True, exist_ok=True)

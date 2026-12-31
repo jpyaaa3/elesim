@@ -1,0 +1,44 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -362,6 +362,7 @@
+             from go2_compound_finish import LoadedFinish
+             finish = LoadedFinish(gait.ref,stand)
+     release = None
++    receive_ramp = None
+     event_stop = case.get('event_stop',False)
+     if event_stop:
+         if not finish or reg or policy or path in ('A','B'):
+@@ -531,6 +532,12 @@
+                         if last[2] and 'turn_swing_speed' in case:
+                             finish.swing_speed = case['turn_swing_speed']
+                         finish.prepare_release(sensed)
++                        if case.get('receive_ramp'):
++                            if (case.get('split') != 'development' or not instrumented_domain(case)
++                                    or 'evidence' in case or case.get('switch') or not last[2]):
++                                raise ValueError('Expected one forward-turn development stop')
++                            from go2_robust_receive_ramp import ReceiveRamp
++                            receive_ramp = ReceiveRamp(sensed, finish, domain.sensor.indices[k,1])
+                     elif (case.get('reverse_stop') and last[0]<0
+                           and (not last[2] or case.get('reverse_turn'))):
+                         finish=RepairFinish(gait.ref,stand,case['reverse_stop'])
+@@ -575,7 +582,10 @@
+             if age>=0 and hasattr(finish,'ramp_factor'):
+                 if getattr(finish,'departing',None) is not None:
+                     finish.observe_release(age,sensed)
+-                actual=last*finish.ramp_factor(age)
++                factor_cmd = finish.ramp_factor(age)
++                if receive_ramp is not None:
++                    factor_cmd = receive_ramp.step(age, sensed, domain.sensor.indices[k,1], factor_cmd)
++                actual=last*factor_cmd
+             if not k%2 and entry is None and not (policy and k<n):
+                 if case.get('reflect_current') and release is None and np.any(u):
+                     # CTS stores the five frames in physical coordinates. Mirror
+@@ -701,6 +711,8 @@
+         costs.append(np.array([(obs-start)*1000,(after-before)*1000,step_ms,(captured-phys)*1000,(done-captured)*1000]))
+         cycle_ms.append((clock()-cycle_start)*1000)
+     name=case['name']
++    if receive_ramp is not None:
++        evidence['receive_trace'] = np.asarray(receive_ramp.trace)
+     if actor is not None and not instrumented_domain(case) and not case.get('dynamic'):
+         evidence['rl_arm_source'] = np.asarray(arm_history[:len(writes)]).reshape(-1, 24)
+     with (out/(name+'.partial')).open('wb') as file:

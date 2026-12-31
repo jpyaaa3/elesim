@@ -122,3 +122,77 @@ def test_wide_hug_paths_clear_body_and_floor(envelope):
                 state.apply_target(dict(command='target', timed_arm=dict(
                     id=f'd{d}',operation='start_hug',dt_s=.01,q=path.tolist())))
                 assert state.timed_arm_active()
+
+
+@pytest.mark.parametrize("roll", [-2.0, 0., .74])
+def test_manual_clearance_matches_batched_boxes(envelope, roll):
+    rows = [q(a, b) for a, b in [(-95, 135), (90, -90), (65, 40), (45, 45)]]
+    for row in rows:
+        row[1] = roll
+    body, floor = envelope.gaps(rows)
+    for i, row in enumerate(rows):
+        single_body, single_floor = envelope.gaps([row])
+        np.testing.assert_array_equal(single_body, body[i:i+1])
+        np.testing.assert_array_equal(single_floor, floor[i:i+1])
+
+
+@pytest.mark.parametrize("distance, count", [(0., 1), (.004, 1), (.004001, 2), (.012, 3)])
+def test_manual_interpolation_includes_exact_endpoint(envelope, monkeypatch, distance, count):
+    samples = []
+    monkeypatch.setattr(envelope, "check", samples.extend)
+    target = [distance, 0., 0., 0.]
+    envelope.check_target(SimQ(0., 0., 0., 0.), target)
+    np.testing.assert_array_equal(samples, np.linspace(np.zeros(4), target, count + 1)[1:])
+
+
+def test_manual_single_sample_still_blocks_collision(envelope):
+    target = q(90, -90)
+    with pytest.raises(ValueError, match="blocked near Go2 body"):
+        envelope.check_target(SimQ(*target), target)
+
+
+def test_floor_plane_matches_wxyz_rotation_and_owns_sample():
+    from scipy.spatial.transform import Rotation
+
+    clearance = ArmClearance.__new__(ArmClearance)
+    rng = np.random.default_rng(57)
+    for _ in range(128):
+        quaternion = rng.normal(size=8)[::2]
+        position = rng.normal(size=3)
+        expected = Rotation.from_quat(np.roll(quaternion, -1)).as_matrix()[2]
+        height = position[2]
+        clearance.update_base(position, quaternion)
+        position.fill(0.)
+        quaternion.fill(0.)
+        assert clearance.floor_plane[0] == height
+        np.testing.assert_array_equal(clearance.floor_plane[1], expected)
+    prior = clearance.floor_plane
+    with pytest.raises(ValueError):
+        clearance.update_base([0., 0., .32], np.zeros(4))
+    assert clearance.floor_plane is prior
+
+
+def test_single_pose_matches_vector_path_on_tilted_floor(envelope, monkeypatch):
+    rng = np.random.default_rng(904)
+    poses = rng.uniform([-.13, -3., -.67, -.67], [.13, 3., .67, .67], size=(256, 4))
+    plane = (.27, np.array([.36, -.48, .8]))
+    expected = np.stack(envelope.gaps(poses, plane=plane), axis=1)
+    for backend in (envelope._distances, None):
+        monkeypatch.setattr(envelope, "_distances", backend)
+        actual = np.array([[gap.item() for gap in envelope.gaps([pose], plane=plane)] for pose in poses])
+        assert expected.tobytes() == actual.tobytes()
+
+
+def test_single_pose_keeps_floor_limit_and_rejects_invalid_plane(envelope, monkeypatch):
+    pose = q(-95, 135)
+    up = np.array([0., 0., 1.])
+    _, floor = envelope.gaps([pose, pose], plane=(0., up))
+    boundary = .020 - floor[0]
+    for height in (boundary - 1e-10, boundary, boundary + 1e-10, np.nan):
+        monkeypatch.setattr(envelope, "floor_plane", (height, up))
+        reference = envelope.gaps([pose, pose])[1][0]
+        if not np.isfinite(reference) or reference <= .020:
+            with pytest.raises(ValueError, match="blocked near floor"):
+                envelope.check([pose])
+        else:
+            envelope.check([pose])

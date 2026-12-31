@@ -162,10 +162,16 @@ class Go2CommandShaper:
         if distance == 0. and dw == 0.:
             # Stable also as w approaches zero: avoid subtracting cos(theta)
             # from one or dividing the displacement by a small yaw rate.
-            along = times*np.sinc(headings/np.pi)
-            across = .5*times*headings*np.sinc(headings/(2.*np.pi))**2
-            return np.c_[along*current[0]-across*current[1],
-                         across*current[0]+along*current[1]], headings
+            if w == 0.:
+                # sinc(0) is exactly one. Keep the cross term for signed zero.
+                along, across = times, .5*times*headings
+            else:
+                along = times*np.sinc(headings/np.pi)
+                across = .5*times*headings*np.sinc(headings/(2.*np.pi))**2
+            travel = np.empty((len(times), 2))
+            travel[:, 0] = along*current[0]-across*current[1]
+            travel[:, 1] = across*current[0]+along*current[1]
+            return travel, headings
         if w == 0. and dw == 0.:
             ramp = np.minimum(times, linear_ramp)
             scale = self.linear_accel_mps2*ramp*(times-.5*ramp)/max(distance, 1e-12)

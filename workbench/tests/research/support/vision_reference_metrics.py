@@ -21,6 +21,11 @@ def evaluate(truth_directory,prediction_directory):
                 "unobservable":{"before":[],"after":[],"surface":[]}}
     frames=[]
     by_name={row["name"]:row for row in predicted["frames"]}
+    expected = {row["name"] for row in truth["frames"]}
+    if len(by_name) != len(predicted["frames"]) or len(expected) != len(truth["frames"]):
+        raise ValueError("duplicate blind replay frame name")
+    if expected != set(by_name):
+        raise ValueError(f"missing frames {expected - by_name.keys()}, unexpected frames {by_name.keys() - expected}")
     for row in truth["frames"]:
         summary=by_name[row["name"]]
         if not summary["floor_valid"]:

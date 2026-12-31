@@ -222,8 +222,9 @@ def test_mppi_packed_motor_constraints_are_owned_and_validated(rows):
     from elesim_sim.robot.go2.pympc_solver import MotorBounds
 
     layout = _MppiInputLayout(12)
-    common = tuple(np.full(shape, i) for i, (_, shape) in enumerate(layout.parts[:-3]))
     rng = np.random.default_rng(752)
+    common = tuple(np.asfortranarray(rng.normal(size=shape)) if shape else np.float32(i)
+                   for i, (_, shape) in enumerate(layout.parts[:-3]))
     bounds = MotorBounds(
         rng.normal(size=(rows, 4, 3, 3)), rng.normal(size=(4, 3, 3)),
         rng.normal(size=(4, 3)), rng.normal(size=(rows, 4, 3)), rng.uniform(1, 30, (4, 3)),
@@ -232,6 +233,11 @@ def test_mppi_packed_motor_constraints_are_owned_and_validated(rows):
     expected = layout.pack((*common, *bounds.expanded(np, 12)))
     assert packet.flags.owndata and packet.dtype == np.float32
     assert packet.nbytes == 6972
+    assert packet.tobytes() == expected.tobytes()
+    common[3].fill(-1.)
+    # A single stage could broadcast into all twelve without a shape check.
+    with pytest.raises(ValueError, match="invalid compact"):
+        layout.pack_compact((*common[:3], common[3][:1], *common[4:]), bounds, 12)
     bounds.limits[0, 0] = 0.
     with pytest.raises(ValueError, match="invalid compact"):
         layout.pack_compact(common, bounds, 12)

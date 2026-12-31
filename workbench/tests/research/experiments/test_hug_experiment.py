@@ -1,5 +1,6 @@
 """Host-only checks: these do not impersonate Genesis or prove grasp success."""
-import copy
+import subprocess
+import sys
 import json
 import math
 from pathlib import Path
@@ -68,11 +69,15 @@ def test_configure_world_position_and_immutable_context(tmp_path):
         cfg.load_experiment(path)
 
 
-@pytest.mark.parametrize('changes', [dict(dt=0), dict(hold_steps=1.5), dict(friction=.2),
-                                      dict(height_m=.2), dict(start_bend_rad=1), dict(unknown=1)])
-def test_bad_experiment_settings_fail_offline(tmp_path, changes):
-    with pytest.raises(ValueError):
-        cfg.configure(pilot(tmp_path), changes)
+@pytest.mark.parametrize('changes, reason', [
+    (dict(dt=0), 'dt must be positive'), (dict(hold_steps=1.5), 'hold_steps must be integer'),
+    (dict(friction=.2), 'insufficient simulation friction'), (dict(height_m=.2), 'Cylinder does not span'),
+    (dict(start_bend_rad=1), 'start_bend_rad exceeds'), (dict(unknown=1), 'Unknown/missing settings'),
+])
+def test_bad_experiment_settings_fail_offline(tmp_path, changes, reason):
+    path = pilot(tmp_path)
+    with pytest.raises(ValueError, match=reason):
+        cfg.configure(path, changes)
 
 
 def test_hold_phase_is_constant_after_endpoint_adjustment():
@@ -95,7 +100,18 @@ def test_hold_phase_is_constant_after_endpoint_adjustment():
 
 def test_configure_cli_never_imports_training_stack(tmp_path):
     destination = tmp_path/'experiment.json'
-    assert main(['configure', '--pilot', str(pilot(tmp_path)), '--output', str(destination)]) == 0
+    # A fresh interpreter prevents earlier Torch tests from hiding an eager import.
+    probe = """
+import sys
+from workbench.research.experiments.hug_interpolation.experiment import main
+if main(sys.argv[1:]) != 0: raise RuntimeError('configure failed')
+loaded = {'torch', 'genesis', 'rsl_rl'}.intersection(sys.modules)
+if loaded:
+    raise RuntimeError(f'configure imported training dependencies {sorted(loaded)}')
+"""
+    result = subprocess.run([sys.executable, '-c', probe, 'configure', '--pilot', str(pilot(tmp_path)),
+                             '--output', str(destination)], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, (result.args, result.stdout, result.stderr)
     assert cfg.load_experiment(destination)['readiness'] == 'configured-not-physics-tested'
 
 

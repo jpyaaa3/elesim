@@ -6,6 +6,7 @@ import time
 
 import threading
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Iterable
 
@@ -85,12 +86,23 @@ class SimulationOperatorMailbox:
 
     def is_current(self, command: SimulationOperatorCommand) -> bool:
         with self._lock:
-            return not self._session_enforced or (
-                bool(command.session_id) and self._session == (command.ui_id, command.session_id))
+            return not self._session_enforced or self._owns_locked(command)
+
+    def _owns_locked(self, command: SimulationOperatorCommand) -> bool:
+        return bool(command.session_id) and self._session == (command.ui_id, command.session_id)
 
     def owns(self, command: SimulationOperatorCommand) -> bool:
         with self._lock:
-            return bool(command.session_id) and self._session == (command.ui_id, command.session_id)
+            return self._owns_locked(command)
+
+    @contextmanager
+    def scene_commit(self, command: SimulationOperatorCommand):
+        """Serialize the main thread's metadata swap with session replacement."""
+        with self._lock:
+            if not self._owns_locked(command):
+                raise PermissionError("simulation session changed before scene activation")
+            # No rendering, transport or mailbox calls under this lock.
+            yield
 
     def enqueue(self, command: SimulationOperatorCommand) -> bool:
         with self._lock:

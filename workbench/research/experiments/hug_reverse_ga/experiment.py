@@ -38,19 +38,30 @@ def search(plan,output,backend):
     from .criteria import REASONS
     case=plan['cases'][0];n=plan['population']
     save(output/'provenance.json',dict(plan=plan,violation_columns=REASONS))
-    env=create_env(plan,case,output/'assets',n_envs=n,backend=backend)
-    with record(env,output/'initial-grasp.mp4'):
+    compact=plan.get('compact',False)
+    # The legacy parade factory substitutes its own rigid solver. Keep the
+    # calibrated fixture's explicitly pinned solver for every GA lane.
+    parade=not compact and 'fixture' not in plan.get('simulation_context',{})
+    if parade:
+        env=create_env(plan,case,output/'assets',n_envs=n,backend=backend)
+    else:
+        from workbench.research.experiments.hug_c.environment import HugEnv
+        env=HugEnv(plan,case,output/'assets',n_envs=n,backend=backend,auto_reset=False)
+    with record(env,output/'initial-grasp.mp4') if parade else nullcontext():
         passed=admit(env,output/'admission')
     if not passed:return dict(status='initial_grasp_invalid',generations_evaluated=0)
     state=env.scene.scene.get_state();baseline=sample(env)
     lower,upper,rate=arrays(env);start=np.asarray(case['goal_command']);home=np.asarray(plan['home'])
     steps=round(20/env.s['dt']);rng=np.random.default_rng(plan['seed'])
     population=seed_population(n,plan['knots'],start,home,lower,upper,rng)
+    if plan.get('guided_ga'):
+        from .search import seed_release_schedules
+        seed_release_schedules(population,start,home,lower,upper,rng)
     for generation in range(plan['generations']):
         folder=output/f'generation-{generation:04d}';folder.mkdir()
         paths=decode(population,start,home,lower,upper,rate,steps)
-        np.savez_compressed(folder/'candidates.npz',genomes=population,commands=paths)
-        record_generation=(generation==0 or due(generation+1,plan['parade_every']))
+        np.savez_compressed(folder/'candidates.npz',genomes=population,**({} if compact else dict(commands=paths)))
+        record_generation=parade and (generation==0 or due(generation+1,plan['parade_every']))
         with record(env,folder/'parade.mp4') if record_generation else nullcontext():
             reports=evaluate(env,paths,folder,state,baseline)
         best=max(range(n),key=lambda i:quality(reports[i]))
@@ -63,7 +74,7 @@ def search(plan,output,backend):
         save(output/'progress.json',progress);print(json.dumps(progress),flush=True)
         if reports[best]['success']:
             # A short successful search must still have a full-population parade.
-            if not record_generation:
+            if parade and not record_generation:
                 parade_folder=output/'final-population';parade_folder.mkdir()
                 with record(env,parade_folder/'parade.mp4'):
                     evaluate(env,paths,parade_folder,state,baseline)
@@ -75,7 +86,7 @@ def search(plan,output,backend):
                     replay_results.append(False);continue
                 replay_state=env.scene.scene.get_state();replay_baseline=sample(env)
                 replay_paths=np.repeat(paths[best:best+1],n,axis=0)
-                with record(env,folder/'replay.mp4'):
+                with record(env,folder/'replay.mp4') if parade else nullcontext():
                     replay=evaluate(env,replay_paths,folder,replay_state,replay_baseline)
                 replay_results.append(all(r['success'] for r in replay))
             verified=all(replay_results)

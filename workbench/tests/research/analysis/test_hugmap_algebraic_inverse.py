@@ -20,7 +20,7 @@ class AlgebraicInverseTests(unittest.TestCase):
     def test_both_roots_and_degenerate_equation(self):
         roots=inv.angle_roots(lambda a:np.cos(a)-np.cos(.2),1)
         np.testing.assert_allclose(roots,[-1.,1.],atol=1e-12)
-        with self.assertRaises(ArithmeticError):inv.angle_roots(lambda a:0.,3)
+        with self.assertRaisesRegex(ArithmeticError, 'Degenerate contact equation'):inv.angle_roots(lambda a:0.,3)
 
     def test_cached_polynomials_match_physical_residual(self):
         center=np.array([-.1,.2]);radius=.075

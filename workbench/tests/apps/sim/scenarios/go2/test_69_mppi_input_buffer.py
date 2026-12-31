@@ -1,6 +1,4 @@
 """Input transport changes must preserve MPPI arithmetic and device state."""
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 
@@ -9,16 +7,20 @@ from elesim_sim.robot.go2.pympc_solver import PyMpcForceSolver
 from workbench.tests.apps.sim.scenarios.go2.test_53_pympc_gpu import cpu_math, standing
 
 
-def test_each_solve_uploads_one_host_buffer_and_keeps_mean_and_key_on_device(cpu_math):
+def test_each_solve_submits_one_host_buffer_and_keeps_mean_and_key_on_device(cpu_math, monkeypatch):
     adapter = PyMpcForceSolver(backend='jax_mppi', solver_factory=lambda: cpu_math)
     uploads = []
-    put = cpu_math._jax.device_put
+    optimize = cpu_math._optimize
 
-    def record(value, device):
-        uploads.append(value)
-        return put(value, device)
+    def record(packet, mean, key):
+        # The device-bound JIT places its host argument during dispatch.
+        assert mean is (cpu_math._zero_mean if cpu_math._mean is None else cpu_math._mean)
+        assert key is cpu_math._key
+        assert mean.device == key.device == cpu_math.device
+        uploads.append(packet)
+        return optimize(packet, mean, key)
 
-    cpu_math._jax = SimpleNamespace(device_put=record)
+    monkeypatch.setattr(cpu_math, '_optimize', record)
     for time in (0., .02, .04):
         uploads.clear()
         adapter.solve(standing(time=time))

@@ -161,6 +161,7 @@ def _robot_process(barrier: Any, stop: Any, results: Any) -> None:
                                 "reason": "smoke",
                             },
                         )
+                        mono, wall = time.monotonic(), time.time()
                         peer.send(
                             "telemetry",
                             target_id=message.source_id,
@@ -170,7 +171,11 @@ def _robot_process(barrier: Any, stop: Any, results: Any) -> None:
                                 "q_source": "measured",
                                 "torque_enabled": False,
                                 "lease_active": True,
-                                "measurement_monotonic_s": time.monotonic(),
+                                "measurement_monotonic_s": mono,
+                                "slam_arm_samples": [
+                                    [wall-.01, mono-.01, -.101, 0., 0., 0.],
+                                    [wall, mono, -.1, 0., 0., 0.],
+                                ],
                                 "motor_current_limits_ma": dict.fromkeys("1234", 2500),
                                 "motor_currents_ma": {"1": 0, "2": -12},
                                 **({
@@ -291,6 +296,9 @@ def _controller_process(barrier: Any, stop: Any, results: Any) -> None:
                             assert feedback["motor_currents_ma"] == {"1": 0, "2": -12}
                             assert feedback["lease_active"] is True and feedback["torque_enabled"] is False
                             assert feedback["q_source"] == "measured"
+                            rows = feedback["slam_arm_samples"]
+                            assert len(rows) == 2 and rows[1][1] == feedback["measurement_monotonic_s"]
+                            assert list(rows[1][2:]) == list(feedback["q"])
                             _report(results, "pilot:arm-feedback")
                         if (
                             model_requested

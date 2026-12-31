@@ -130,12 +130,12 @@ class HugmapTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output=Path(tmp)/'cancelled.json'
             stop=threading.Event()
-            timer=threading.Timer(1.5,stop.set)
-            timer.start()
-            try:
-                result=h.run_map(h.Config(),output,stop=stop,workers=2)
-            finally:
-                timer.cancel()
+            def cancel_after_solve(progress):
+                if progress['unique_solves']:
+                    stop.set()
+
+            result=h.run_map(h.Config(),output,stop=stop,workers=2,progress=cancel_after_solve)
+            self.assertGreater(result['visited'], 0)
             data=json.loads(output.read_text())
             self.assertEqual(result['status'],'cancelled')
             self.assertEqual(result['visited'],len(data['results']))
@@ -166,7 +166,7 @@ class RollPolicyTests(unittest.TestCase):
         doc=dict(metadata=h.map_metadata(h.Config(10,10),1),results=[row],summary={})
         h.SavedMapData(doc)
         row['roll_solutions'][1]['seg2_deg']=20
-        with self.assertRaises(ValueError):h.SavedMapData(doc)
+        with self.assertRaisesRegex(ValueError,'away-from-ZED'):h.SavedMapData(doc)
 
     def test_standalone_matches_research_policy(self):
         from workbench.research.analysis.hugmap_band_functions import evaluate
@@ -195,18 +195,29 @@ class SavedMapValidationTests(unittest.TestCase):
         self.assertEqual(h.SavedMapData(doc).count,0)
 
     def test_invalid_documents(self):
-        for field,value in [('schema_version',99),('schema','newhug')]:
-            doc=self.document();doc['metadata'][field]=value
-            with self.assertRaises(ValueError):h.SavedMapData(doc)
-        for key,value in [('mu_min',float('nan')),('mu_min',-.1),('seg1_deg',None),
-                          ('theta_deg',float('inf')),('x_mm',3),('status','bogus')]:
-            doc=self.document();doc['results'][0][key]=value
-            with self.assertRaises(ValueError):h.SavedMapData(doc)
+        for field, value in [('schema_version', 99), ('schema', 'newhug')]:
+            doc = self.document()
+            doc['metadata'][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'schema version'):
+                h.SavedMapData(doc)
+        for key, value, reason in [
+            ('mu_min', float('nan'), 'mu_min must be a finite number'),
+            ('mu_min', -.1, 'mu_min cannot be negative'),
+            ('seg1_deg', None, 'seg1_deg must be a finite number'),
+            ('theta_deg', float('inf'), 'theta_deg must be a finite number'),
+            ('x_mm', 3, 'grid resolution'), ('status', 'bogus', 'Unknown result status'),
+        ]:
+            doc = self.document()
+            doc['results'][0][key] = value
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, reason):
+                h.SavedMapData(doc)
         for key in ('metadata','summary','results'):
             doc=self.document();doc[key]=None
-            with self.assertRaises(ValueError):h.SavedMapData(doc)
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key + ' must be'):
+                h.SavedMapData(doc)
         doc=self.document();doc['results'].append(doc['results'][0].copy())
-        with self.assertRaises(ValueError):h.SavedMapData(doc)
+        with self.assertRaisesRegex(ValueError, 'Duplicate pose'):
+            h.SavedMapData(doc)
 
     def test_ascii_and_no_cli_reader_option(self):
         self.assertTrue(Path(h.__file__).read_text().isascii())
@@ -268,6 +279,7 @@ class DiameterTableTests(unittest.TestCase):
             self.assertEqual(again['computed_this_run'],0)
             self.assertEqual(again['resumed_visited'],3)
 
+    @patch.object(h, '_WORKER_STOP', None)
     def test_radius_is_explicit_and_shared_by_worker_geometry(self):
         center=h.local_center(-100,340)
         old_radius=h.RADIUS
@@ -287,7 +299,7 @@ class DiameterTableTests(unittest.TestCase):
             path=Path(tmp)/'table.json';h.run_table(h.Config(1000,1000),path,50,50,5,workers=1)
             doc=json.loads(path.read_text());doc['metadata']['constraints']['clearance_mm']=0
             path.write_text(json.dumps(doc));original=path.read_bytes()
-            with self.assertRaises(ValueError):h.run_table(h.Config(),path,workers=1,resume=True)
+            with self.assertRaisesRegex(ValueError,'constraints is incompatible'):h.run_table(h.Config(),path,workers=1,resume=True)
             self.assertEqual(path.read_bytes(),original)
             with self.assertRaises(FileExistsError):h.run_table(h.Config(),path,workers=1)
 
@@ -307,10 +319,10 @@ class DiameterTableTests(unittest.TestCase):
             path=Path(tmp)/'table.json'
             with h.TableCheckpoint(path,False) as writer:
                 writer.save({'value':'first'})
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(ValueError,'Another process'):
                     with h.TableCheckpoint(path,True):pass
                 with patch.object(h.os,'replace',side_effect=OSError('simulated failure')):
-                    with self.assertRaises(OSError):writer.save({'value':'second'})
+                    with self.assertRaisesRegex(OSError,'simulated failure'):writer.save({'value':'second'})
                 self.assertEqual(json.loads(path.read_text()),{'value':'first'})
             with h.TableCheckpoint(path,True) as writer:writer.save({'value':'third'})
             self.assertEqual(json.loads(path.read_text()),{'value':'third'})
@@ -319,15 +331,17 @@ class DiameterTableTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'table.json';reference=Path(tmp)/'reference.json'
             cfg=h.Config(250,250);stop=threading.Event()
-            timer=threading.Timer(1,stop.set);timer.start()
-            try:h.run_table(cfg,path,100,110,10,stop=stop,workers=2)
-            finally:timer.cancel()
+            partial = h.run_table(cfg,path,100,110,10,stop=stop,workers=2,progress=lambda _: stop.set())
+            self.assertEqual(partial['status'], 'cancelled')
+            self.assertGreater(partial['visited'], 0)
+            self.assertLess(partial['visited'], partial['total'])
             resumed=h.run_table(cfg,path,workers=2,resume=True)
             self.assertEqual(resumed['status'],'complete')
+            self.assertEqual(resumed['resumed_visited'], partial['visited'])
             h.run_table(cfg,reference,100,110,10,workers=1)
             a=json.loads(path.read_text());b=json.loads(reference.read_text())
             key=lambda r:(r['x_mm'],r['y_mm'],r['theta_deg'])
-            for x,y in zip(a['maps'],b['maps']):
+            for x,y in zip(a['maps'],b['maps'],strict=True):
                 self.assertEqual(x['diameter_mm'],y['diameter_mm'])
                 self.assertEqual(sorted(x['results'],key=key),sorted(y['results'],key=key))
             # Resuming one partially saved batch must retain warm-start behavior.

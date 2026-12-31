@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import time
 import subprocess
+import shutil
 import sys
 import re
 import numpy as np
@@ -41,7 +42,8 @@ def load(directory):
     from .contracts import shared
     directory=Path(directory);p=json.loads((directory/'plan.json').read_text())
     if (p.get('schema')!='hug-pipeline-ppo' or p.get('version')!=3 or p['source_sha256']!=digest()
-        or p['shared_context']!=shared(p['settings']) or p['simulation_context']!=dict(p['shared_context'],case_sha256=canonical(p['case']))
+        or p['shared_context']!=shared(p['settings'],d100_physics='fixture' in p['shared_context'])
+        or p['simulation_context']!=dict(p['shared_context'],case_sha256=canonical(p['case']))
         or p['reference_path_sha256']!=sha(directory/'reference-path.npz')
         or p['home']!=list(load_mechanism().presets['home'])):raise ValueError('PPO plan/model/source mismatch')
     validate_settings(p['settings']);schedule_validate(p['curriculum']);smooth_validate(p['smoothness'])
@@ -52,6 +54,7 @@ def load(directory):
     ga=p['reverse_plan']
     if (p.get('reference_direction')!='grasp-to-home' or p.get('scripted_episode_actions') is not False
         or ga['settings']!=p['settings'] or ga['home']!=p['home']
+        or ga.get('simulation_context',{}).get('fixture')!=p['shared_context'].get('fixture')
         or ga['cases']!=[dict(p['case'],start_command=p['case']['goal_command'])]):
         raise ValueError('Reverse evidence/case mismatch')
     end=validate_path(path,ga);ticks=p['pool_ticks']
@@ -71,21 +74,28 @@ def create_env(plan,path,output,num_envs,backend):
     return ReverseHomeEnv(plan,path,output,num_envs=num_envs,backend=backend)
 
 
-def train(plan_dir,output,*,num_envs,iterations,backend,resume=None,study_root=None):
+def train(plan_dir,output,*,num_envs,iterations,backend,resume=None,study_root=None,
+          verified_stop=False,progress_video=True):
     from workbench.research.experiments.hug_c.experiment import runner
     from .policy import export_policy
+    from .verified_stop import VerifiedStop, verify_checkpoint
     from workbench.research.experiments.wrap_grasp.train import set_seed
     from workbench.research.experiments.hug_home_rl.experiment import bind_checkpoint,resume as restore
     plan,path=load(plan_dir);output.mkdir(parents=True,exist_ok=False);started=time.monotonic()
     set_seed(plan['curriculum']['seed']);env=create_env(plan,path,output,num_envs,backend)
     learner=runner(env,output);bind_checkpoint(learner,env,plan)
     if resume:restore(learner,env,plan,resume)
-    if study_root is not None:
+    if verified_stop and study_root is None:
+        raise ValueError('Verified stopping requires a pinned study')
+    if study_root is not None and (progress_video or verified_stop):
         paired_save=learner.save
         def report_checkpoint(file,*args,**kwargs):
             result=paired_save(file,*args,**kwargs)
             match=re.fullmatch(r'model_(\d+)\.pt',Path(file).name)
-            if match and int(match[1])>0 and int(match[1])%500==0:
+            if verified_stop and match:
+                verify_checkpoint(learner,env,plan,file,study_root,output)
+            if (progress_video and match and int(match[1])>0 and int(match[1])%500==0
+                    and not (output/('progress-'+match[1])).exists()):
                 directory=output/('progress-'+match[1]);directory.mkdir()
                 policy=directory/'policy.npz'
                 export_policy(learner.alg.get_policy(),policy,dict(env.metadata(),shared_context=plan['shared_context'],case_sha256=canonical(plan['case'])))
@@ -97,11 +107,24 @@ def train(plan_dir,output,*,num_envs,iterations,backend,resume=None,study_root=N
             return result
         learner.save=report_checkpoint
     save(output/'run.json',dict(initialization='resume' if resume else 'cold',num_envs=num_envs,iterations=iterations,
-        resume=str(resume) if resume else None,scripted_episode_actions=False))
+        resume=str(resume) if resume else None,scripted_episode_actions=False,verified_stop=verified_stop))
     learner.save(str(output/'model_initial.pt'))
-    if iterations>0:learner.learn(num_learning_iterations=iterations,init_at_random_ep_len=False)
-    learner.save(str(output/'model_final.pt'))
-    export_policy(learner.alg.get_policy(),output/'policy.npz',dict(env.metadata(),
-        shared_context=plan['shared_context'],case_sha256=canonical(plan['case']),checkpoint_sha256=sha(output/'model_final.pt')))
-    save(output/'completion.json',dict(status='training_budget_finished',elapsed_s=time.monotonic()-started,
-        curriculum=env.schedule.state_dict(),home_verified=False))
+    try:
+        if resume and verified_stop:
+            verify_checkpoint(learner,env,plan,resume,study_root,output)
+        if iterations>0:learner.learn(num_learning_iterations=iterations,init_at_random_ep_len=False)
+    except VerifiedStop as verified:
+        # Preserve the actual actor and checkpoint bytes evaluated by the worker.
+        for suffix in ('','.curriculum.json'):
+            shutil.copyfile(str(verified.checkpoint)+suffix,output/('model_final.pt'+suffix))
+        shutil.copyfile(verified.policy,output/'policy.npz')
+        status='verified_home_stop'
+    else:
+        learner.save(str(output/'model_final.pt'))
+        export_policy(learner.alg.get_policy(),output/'policy.npz',dict(env.metadata(),
+            shared_context=plan['shared_context'],case_sha256=canonical(plan['case']),checkpoint_sha256=sha(output/'model_final.pt')))
+        status='training_budget_finished'
+    result=dict(status=status,elapsed_s=time.monotonic()-started,updates=env.schedule.steps//16,
+        curriculum=env.schedule.state_dict(),home_verified=status=='verified_home_stop')
+    save(output/'completion.json',result)
+    return result

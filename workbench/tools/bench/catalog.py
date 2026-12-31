@@ -13,7 +13,13 @@ ROOT = Path(__file__).resolve().parents[3]
 EXPERIMENTS = "workbench.research.experiments."
 ANALYSIS = "workbench.research.analysis."
 SCHEMA_VERSION = 1
-FAMILIES = ("walking", "sim-performance", "visual-calibration", "multiview", "completion")
+FAMILIES = ("walking", "sim-performance", "visual-calibration", "multiview", "completion", "slam")
+_SLAM_SCOPE = {
+    "clock": "offline, all frames", "backend": "analytical room", "hardware": False,
+    "dds": False, "webrtc": False, "physics": False, "truth": "producer/evaluator only",
+    "timings": "tracker steps only", "gate": "replay integrity and full frame coverage only",
+    "quality_acceptance": "pending independent thresholds",
+}
 
 
 def source_closure(*modules: str) -> tuple[Path, ...]:
@@ -139,6 +145,12 @@ CATALOG = (
             "truth": "producer/evaluator only", "motion": "kinematic; fixed base; six fixtures", "cameras": True}),
     Recipe("multiview-compare", "multiview", "Fewer captures with paired quality and collision gates",
            ("baseline", "candidate"), {}, {"clock": "wall", "replay": True, "hardware": False}),
+    Recipe("slam-room", "slam", "Generate an analytical room, track a moving wrist and score independently",
+           ("data",), {"mode": "rgbd", "case": "S02", "count": 21, "seed": 17, "noise": False,
+                       "initial_tilt_deg": None, "imu": False},
+           _SLAM_SCOPE),
+    Recipe("slam-replay", "slam", "Re-run Pilot on the same observations with a separate truth directory",
+           ("data", "sensors", "truth"), {"mode": "rgbd"}, {**_SLAM_SCOPE, "replay": True}),
     Recipe("completion-adapointr", "completion", "Sensor-only AdaPoinTr inference, then independent evaluation",
            ("clouds", "truth", "vendor", "checkpoint", "model_config"),
            {"profile": "pcn", "normalization": "observed-radius", "seed": 0},
@@ -154,6 +166,8 @@ def _parameters(recipe: Recipe, values: dict) -> dict:
         raise ValueError(f"unused/unknown parameters: {sorted(unknown)}")
     params = {**recipe.defaults, **values}
     choices = {"backend": ("analytic", "genesis"), "view_policy": ("information", "angular"),
+               "mode": ("rgbd", "stereo", "lidar", "fixed"),
+               "case": tuple(f"S{i:02d}" for i in range(1, 8)),
                'base':('fixed','free'),'locomotion':('configured','raibert'),
                "profile": ("pcn", "shapenet55", "projected55"),
                "normalization": ("observed-radius", "center-only", "native"),
@@ -175,6 +189,12 @@ def _parameters(recipe: Recipe, values: dict) -> dict:
             if (not isinstance(value, list) or len(value) != 3 or
                     any(type(v) not in (float, int) or not math.isfinite(v) for v in value)):
                 raise ValueError("command must be three finite numbers")
+        elif name == "initial_tilt_deg":
+            import math
+            if value is not None and (params["case"] != "S05" or not isinstance(value, list)
+                    or len(value) != 2
+                    or any(type(v) not in (float, int) or not math.isfinite(v) for v in value)):
+                raise ValueError("initial_tilt_deg requires two finite angles for S05")
         elif name == "arm_q":
             import math
             if value is not None and (not isinstance(value, list) or len(value) != 4
@@ -186,7 +206,7 @@ def _parameters(recipe: Recipe, values: dict) -> dict:
                     (type(default) is int and type(value) is not int) or
                     (value < 0 if name in ("seed", "parking_distance") else value <= 0)):
                 raise ValueError(f"invalid numeric parameter: {name}={value}")
-    for name, lower, upper in (("poses", 4, 128), ("error_seeds", 1, 4),
+    for name, lower, upper in (("poses", 4, 128), ("error_seeds", 1, 4), ("count", 3, 5000),
                                ("max_views", 4, 24), ("candidates", 100, 30000)):
         if name in params and not lower <= params[name] <= upper:
             raise ValueError(f"{name} must be {lower}..{upper}")
@@ -276,6 +296,29 @@ def build(name: str, inputs: dict[str, str], parameters: dict | None = None) -> 
         stage("evaluate", ANALYSIS + "arm_scan_compare", ["{baseline}", "{candidate}", "--output",
               "{run}/evaluation/result.json"], inputs=recipe.inputs, phase="evaluate", writes=("evaluation",))
         result = "evaluation/result.json"
+    elif name in ("slam-room", "slam-replay"):
+        if name == "slam-room":
+            stage("generate", EXPERIMENTS + "slam.generate",
+                  ["{run}/capture/room", "--data", "{data}", "--case", p["case"],
+                   "--count", p["count"], "--seed", p["seed"], *(["--noise"] if p["noise"] else []),
+                   *(["--initial-tilt-deg", *p["initial_tilt_deg"]] if p["initial_tilt_deg"] else []),
+                   *(["--imu"] if p["imu"] else [])],
+                  inputs=("data",), writes=("capture",))
+            sensors, truth = "{run}/capture/room/sensors", "{run}/capture/room/evaluation"
+        else:
+            sensors, truth = "{sensors}", "{truth}"
+        stage("track", EXPERIMENTS + "slam.replay",
+              [sensors, "{run}/predictions/run", "--data", "{data}", "--mount", ".315", "0", ".087",
+               "--mode", p["mode"]],
+              inputs=("data",) if name == "slam-room" else ("data", "sensors"),
+              reads=("capture/room/sensors",) if name == "slam-room" else (),
+              writes=("predictions",))
+        stage("evaluate", ANALYSIS + "slam_score",
+              [truth + "/truth.npz", "{run}/predictions/run/estimate.npz", "{run}/evaluation/score.json"],
+              inputs=() if name == "slam-room" else ("truth",), phase="evaluate",
+              reads=("predictions", "capture/room/evaluation") if name == "slam-room" else ("predictions",),
+              writes=("evaluation",))
+        result, gate = "evaluation/score.json", "slam-coverage"
     elif name == "completion-adapointr":
         stage("infer", EXPERIMENTS + "adapointr_infer", ["{clouds}", "{run}/predictions", "--vendor",
               "{vendor}", "--checkpoint", "{checkpoint}", "--checkpoint-sha256", "{checkpoint_sha256}",

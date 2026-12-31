@@ -17,6 +17,8 @@ from elesim_protocol import (
 
 from elesim_protocol.rgbd import RgbdFrame, RgbdIntrinsics
 
+from .arm_history import CameraArmHistory
+
 
 class CameraPublisherThread:
     def __init__(
@@ -37,6 +39,7 @@ class CameraPublisherThread:
         jpeg_quality: int = 85,
         camera_factory: Optional[Callable[..., Any]] = None,
         publisher_factory: Callable[..., Any] = DdsRgbdPublisher,
+        arm_history: CameraArmHistory | None = None,
     ) -> None:
         self.topic = str(topic)
         self.endpoint_id = str(endpoint_id)
@@ -63,6 +66,7 @@ class CameraPublisherThread:
             camera_factory = RealSenseCamera
         self._camera_factory = camera_factory
         self._publisher_factory = publisher_factory
+        self._arm_history = arm_history
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
         self._thread: Optional[threading.Thread] = None
@@ -70,6 +74,7 @@ class CameraPublisherThread:
         self._error = ""
         self._frames_published = 0
         self._last_frame_at = 0.0
+        self._slam_gravity = None
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -80,6 +85,7 @@ class CameraPublisherThread:
             self._error = ""
             self._frames_published = 0
             self._last_frame_at = 0.0
+            self._slam_gravity = None
         self._thread = threading.Thread(target=self._run, name="robot-rgbd", daemon=True)
         self._thread.start()
 
@@ -96,6 +102,7 @@ class CameraPublisherThread:
                 "error": self._error,
                 "frames_published": self._frames_published,
                 "last_frame_at": self._last_frame_at,
+                "slam_gravity": self._slam_gravity,
             }
 
     def _run(self) -> None:
@@ -123,6 +130,11 @@ class CameraPublisherThread:
                     settings=self.dds_settings,
                 )
             camera.start()
+            calibration_id = (
+                camera.optical_calibration_id(rotate_180=self.rotate_180)
+                if self._encoded and hasattr(camera, "optical_calibration_id") else ""
+            )
+            observe_up = getattr(camera, "static_up_optical", None) if calibration_id else None
             seq = 0
             while not self._stop_event.is_set():
                 source = camera.capture(timeout_ms=1000)
@@ -133,19 +145,27 @@ class CameraPublisherThread:
                     if source.depth_raw is not None
                     else None
                 )
+                stamp = float(getattr(source, "ts", 0.0) or time.time())
+                arm_q = None
+                if (self._arm_history is not None and calibration_id
+                        and getattr(source, "image_timestamp", False)):
+                    arm_q = self._arm_history.at(stamp)
+                up = observe_up(source, arm_q) if observe_up is not None else None
                 raw_frame = RgbdFrame(
                     color_bgr=color,
                     depth_raw=depth,
                     depth_scale=source.depth_scale,
                     intrinsics=self._orient_intrinsics(source.intrinsics),
                     seq=seq,
-                    ts=float(getattr(source, "ts", 0.0) or time.time()),
+                    ts=stamp,
+                    arm_q=arm_q,
                 )
                 frame = (
                     encoded_frame_from_rgbd(
                         raw_frame,
                         source_id=self.endpoint_id,
                         source_boot_id=self.boot_id,
+                        calibration_id=calibration_id,
                         color_codec=self._color_codec,
                         depth_codec=self._depth_codec,
                         jpeg_quality=self._jpeg_quality,
@@ -168,21 +188,28 @@ class CameraPublisherThread:
                         intrinsics=self._orient_intrinsics(right_intrinsics),
                         seq=seq,
                         ts=raw_frame.ts,
+                        arm_q=arm_q,
                     )
                     right_publisher.publish(
                         encoded_frame_from_rgbd(
                             right_frame,
                             source_id=self.endpoint_id,
                             source_boot_id=self.boot_id,
+                            calibration_id=calibration_id,
                             color_codec=self._color_codec,
                             depth_codec=self._depth_codec,
                             jpeg_quality=self._jpeg_quality,
                         )
                     )
-                if published:
-                    with self._lock:
+                with self._lock:
+                    self._slam_gravity = None
+                    if published:
                         self._frames_published += 1
                         self._last_frame_at = time.time()
+                        if up is not None and arm_q is not None:
+                            self._slam_gravity = dict(
+                                seq=seq, stamp=stamp, calibration_id=calibration_id, up_optical=up,
+                            )
         except Exception as exc:
             with self._lock:
                 self._error = repr(exc)

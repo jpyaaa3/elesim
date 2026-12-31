@@ -9,6 +9,7 @@ def compatible(study,case,old):
     from workbench.research.experiments.hug_reverse_ga.prepare import digest
     if (old.get('schema')!='hug-reverse-ga-plan' or old.get('version')!=1 or old.get('source_sha256')!=digest()
         or old['settings']!=study['settings'] or old['home']!=study['home']
+        or old['simulation_context'].get('fixture')!=study['shared_context'].get('fixture')
         or old['simulation_context']['model_sha256']!=study['shared_context']['model_sha256']):return False
     fields=('diameter_mm','q_deg','xy_mm','feature','root','goal_command','object_xyz_m','roll_deg','band')
     return all(old['cases'][0].get(k)==case.get(k) for k in fields)

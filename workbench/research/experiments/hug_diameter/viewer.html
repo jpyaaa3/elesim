@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>EleSim · 원기둥 감싸기 실험</title>
+<style>
+:root {
+  color-scheme:dark;
+  --ink:#ecf2f8; --soft:#a9bccd; --line:#30425a; --panel:#121f32; --back:#0b1524;
+  --ok:#43dfb7; --fail:#ff806c; --skip:#f9c260; --accent:#a7a2ff; --band:#88a5c1;
+}
+* { box-sizing:border-box }
+body {
+  margin:0; background:var(--back); color:var(--ink); font:14px/1.55 system-ui,"Malgun Gothic",sans-serif;
+  font-variant-numeric:tabular-nums; word-break:keep-all;
+}
+main { max-width:1440px; padding:24px clamp(14px,3vw,50px) 48px; margin:auto }
+body, button, select { letter-spacing:-.01em }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(22px,2vw,30px); letter-spacing:-.045em }
+h2, summary { font-size:16px; font-weight:650; letter-spacing:-.025em }
+p,label,small,footer { color:var(--soft); font-size:13px }
+button,select {
+  border-radius:6px; font:inherit; border:1px solid #415573; background:var(--panel); color:var(--ink);
+  padding:6px 10px; max-width:100%;
+}
+button,select,summary,input { cursor:pointer }
+button:hover,select:hover { background-color:#233853; border-color:var(--accent) }
+:focus-visible { outline:2px solid var(--skip); outline-offset:3px }
+header,.row,nav,.legend { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.spread,header { justify-content:space-between }
+header { margin-bottom:22px; align-items:end }
+.brand { font:600 12px/1.2 ui-monospace,monospace; letter-spacing:.13em; color:var(--ok); margin-bottom:8px }
+.brand svg { width:28px; height:24px }
+nav { gap:12px; align-items:end; margin-bottom:16px }
+nav label { flex:1 1 100px; min-width:100px }
+nav label:has(#split),nav label:has(#method) { flex:2 1 224px }
+nav label:has(#layer),nav label:has(#offset) { flex:1.5 1 170px }
+nav select { display:block; margin-top:5px; width:100%; font-size:14px }
+.scrub { display:flex; gap:14px; align-items:center; margin-bottom:15px; padding-block:8px }
+.scrub label { color:var(--ink); font-weight:600 }
+#diameter { font-weight:650; font-size:19px; color:var(--ok); min-width:100px; background:var(--back) }
+.track { flex:1; min-width:50px; position:relative; padding-bottom:15px }
+input { width:100%; accent-color:var(--ok); margin:0; vertical-align:middle }
+#ticks { position:absolute; left:7px; right:7px; top:21px }
+#ticks span { position:absolute; transform:translate(-50%); font-size:12px; color:var(--soft) }
+.grid { display:grid; grid-template-columns:minmax(0,1.95fr) minmax(0,1fr) minmax(228px,.85fr); gap:1px;
+  background:var(--line); border-radius:12px; border:1px solid var(--line); overflow:hidden }
+article { min-width:0; background:var(--panel); padding:18px }
+article .row { min-height:32px }
+article button { padding:3px 8px; font-size:12px }
+canvas { width:100%; height:clamp(305px,26vw,390px); display:block }
+#space { touch-action:none; cursor:grab }
+#space:active { cursor:grabbing }
+#xy { cursor:crosshair }
+#summary { display:grid; align-content:start; gap:10px }
+.hero { font-size:36px; line-height:1.2; letter-spacing:-.045em; font-weight:650 }
+dl { margin:0; display:grid; grid-template-columns:1fr auto; column-gap:6px; font-size:13px }
+dt { color:var(--soft) }
+dd { margin:0; text-align:right; font-weight:600 }
+dt,dd { padding:5px 0; border-bottom:1px solid #28394f }
+#area { font-size:19px; font-weight:600 }
+.ok { color:var(--ok) } .fail { color:var(--fail) } .skip { color:var(--skip) }
+.band { color:var(--band) } .accent { color:var(--accent) }
+.legend { gap:8px 18px; margin:14px 0 6px; font-size:13px; color:var(--soft) }
+.legend b { font-size:16px; margin-right:4px }
+#note { font-size:12px; margin-bottom:18px }
+section,details,footer { border-top:1px solid var(--line); padding:18px 0 }
+section p,details p { margin:5px 0 12px }
+details p { max-width:92ch }
+.scroll { overflow:auto; max-height:440px; padding:3px 0 6px }
+table { border-spacing:4px; border-collapse:separate; font-size:13px; text-align:center;
+  margin:0 -4px; white-space:nowrap; min-width:100% }
+th { color:var(--soft); font-weight:500; padding:4px 6px; text-align:left }
+thead th { text-align:center; position:sticky; top:0; z-index:2; background:var(--back) }
+th:first-child { text-align:left; left:0; position:sticky; background:var(--back); min-width:105px }
+td { padding:0; color:var(--soft) }
+td button { display:block; width:100%; min-width:72px; border:0; border-radius:5px; padding:9px;
+  font-size:14px; color:#fff; font-weight:600; line-height:1.35 }
+td small { font-size:12px; color:#fff; font-weight:400 }
+td button:hover,td button:focus-visible { filter:brightness(1.17); outline:2px solid var(--ink) }
+td button.selected { outline:2px solid var(--ink); outline-offset:-2px }
+#records td { color:var(--ink); background:var(--panel); padding:5px 8px }
+#records tr:hover td { background:#2b4058 }
+#tip {
+  position:fixed; z-index:4; max-width:min(390px,90vw); background:#f0f5fb; color:var(--back);
+  padding:10px 14px; border-radius:7px; box-shadow:0 5px 26px #0004; font-size:13px;
+  white-space:pre-line; pointer-events:none; overflow-wrap:anywhere;
+}
+[hidden] { display:none!important }
+@media(max-width:970px) {
+  .grid { grid-template-columns:1.45fr 1fr }
+  #summary { grid-column:1/-1; grid-template-columns:1fr 1.3fr 1fr; align-items:start; gap:20px }
+  #summary .hero { font-size:28px }
+  nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)) }
+}
+@media(max-width:660px) {
+  nav { grid-template-columns:1fr 1fr }
+  nav label:has(#split),nav label:has(#method) { grid-column:1/-1 }
+  nav select { padding:7px 4px; font-size:13px }
+  .grid { display:block; background:none }
+  article { border-bottom:1px solid var(--line); padding:14px }
+  #summary { grid-template-columns:1fr 1.2fr; gap:12px }
+  #summary div:last-child { grid-column:1/-1 }
+  #ticks span:not(.major) { display:none }
+  .scrub { display:grid; grid-template-columns:auto 1fr auto; gap:6px; margin-bottom:12px }
+  .track { grid-area:2/1/3/-1 }
+  .scrub > label { display:none }
+  #diameter { text-align:center; width:100% }
+  #space { height:280px }
+  .legend { gap:5px 12px }
+}
+@media(max-width:390px) {
+  nav label:has(#layer) { grid-column:1/-1 }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="brand row">
+      <svg viewBox="0 0 28 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+        <path d="M2 12 13 2 26 7Z M2 17 13 7 26 12Z M2 22 13 12 26 17Z"/>
+      </svg> ELE<span style="margin-left:-10px;color:var(--ink)">SIM</span> / HUG
+    </div>
+    <h1>원기둥 감싸기 실험</h1>
+  </div>
+  <p id="scope"></p>
+</header>
+<noscript>이 HTML을 보려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+<nav aria-label="실험 조건">
+  <label>평가 집합<select id="split"></select></label>
+  <label>몸체<select id="body"></select></label>
+  <label>접촉해<select id="rank"></select></label>
+  <label>실험 방법<select id="method"></select></label>
+  <label>기하 비교 기준<select id="layer"></select></label>
+  <label id="condition">지도에 표시할 오차<select id="offset"></select></label>
+</nav>
+<div class="scrub">
+  <label for="diameter">원기둥 직경</label>
+  <button id="prev" aria-label="이전 직경">←</button>
+  <select id="diameter" aria-label="원기둥 직경 mm"></select>
+  <button id="next" aria-label="다음 직경">→</button>
+  <div class="track"><input type="range" id="slider" min="0" step="1" aria-label="원기둥 직경 mm"><div id="ticks"></div></div>
+</div>
+<div class="grid">
+  <article>
+    <div class="row spread">
+      <h2>굽힘각과 직경</h2>
+      <div class="row"><button id="top">평면 보기</button><button id="reset">시점 초기화</button></div>
+    </div>
+    <canvas id="space" tabindex="0" aria-label="q3, q4, 직경의 3차원 분포" aria-describedby="rotation"></canvas>
+    <p id="rotation">드래그 또는 방향키로 회전 · q₃, q₄는 세그먼트별 총굽힘각</p>
+  </article>
+  <article>
+    <div class="row spread"><h2>물체 중심 위치</h2><small>XY · mm</small></div>
+    <canvas id="xy" tabindex="0" aria-label="솔버 XY 면적과 물리 재생 결과. Enter 키로 확대 및 복원"></canvas>
+    <p id="resolution"></p>
+  </article>
+  <article id="summary" aria-live="polite">
+    <div><div class="row"><h2 id="metric"></h2></div><div class="hero" id="rate"></div><p id="ratio"></p></div>
+    <dl id="counts"></dl>
+    <div><p>삼각형이 덮는 XY 유효 면적</p><div class="accent" id="area"></div><p id="fraction"></p></div>
+  </article>
+</div>
+<div class="legend">
+  <span><b class="band">■</b>기하 유효</span><span><b class="accent">■</b>삼각형 내부</span>
+  <span><b>◇</b>학습 대표점</span><span><b class="ok">●</b>5초 유지</span>
+  <span><b class="fail">✕</b>물리 실패</span><span><b class="skip">△</b>미지원</span>
+  <span><b>○</b>결과 누락</span>
+</div>
+<p id="note"></p>
+<section>
+  <div class="row spread"><h2>직경별 물리 재생 성공률</h2><small>성공 / 재생 · 중단 기준 초과 / 감시</small></div>
+  <p>선택한 평가 집합, 몸체, 접촉해 조건의 모든 오차를 합산합니다. 칸을 선택하면 해당 방법과 직경을 위에 표시합니다.</p>
+  <div class="scroll" id="comparison"></div>
+</section>
+<section>
+  <h2>실패와 미지원 사유</h2>
+  <p id="why"></p>
+  <div class="scroll" id="reasons"></div>
+</section>
+<section>
+  <h2>오차 허용도</h2>
+  <p id="tolNote"></p>
+  <div class="scroll" id="tolerance"></div>
+</section>
+<details>
+  <summary id="recordTitle">표본별 상세 결과</summary>
+  <p>좌표를 계산할 수 없는 표본도 포함합니다. 여러 번 재생한 지점은 지도에서 겹칠 수 있습니다.</p>
+  <div class="scroll" id="records"></div>
+</details>
+<footer>
+  <p id="bounds"></p>
+  <p>보간삼각형과 기하 유효 격자는 정적 후보 영역입니다. 직경 사이의 연속성, 동작 전체의 충돌 회피, 실물 성공은 이 그림만으로 확인할 수 없습니다.</p>
+</footer>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<script type="application/json" id="data"><!-- DATA --></script>
+<script>/* VIEWER_JS */</script>
+</body>
+</html>

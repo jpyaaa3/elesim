@@ -99,6 +99,7 @@ class UnitreeRos2Bridge:
         self._spin_error = ""
         self._context: Any = None
         self._executor: Any = None
+        self._lidar = None
 
     def start(self) -> None:
         if self._started:
@@ -158,6 +159,16 @@ class UnitreeRos2Bridge:
             )
         )
 
+    def start_lidar(self, *, boot_id: str, expected_uid: int) -> None:
+        from .lidar_bridge import PrivateLidar
+
+        if not self._started or self._cfg.lidar is None or self._lidar is not None:
+            raise RuntimeError("private LiDAR requires a running, configured bridge")
+        lidar = PrivateLidar(self._cfg.lidar, self._cfg.lidar_socket_path,
+                             context=self._context, expected_uid=expected_uid, boot_id=boot_id)
+        lidar.start()
+        self._lidar = lidar
+
     def stop(self) -> None:
         if not self._started:
             return
@@ -168,6 +179,12 @@ class UnitreeRos2Bridge:
             except Exception:
                 pass
         self._stop_event.set()
+        if self._lidar is not None:
+            try:
+                self._lidar.close()
+            except Exception as exc:
+                print(f"[go2_bridge] LiDAR cleanup failed: {exc}", flush=True)
+            self._lidar = None
         if self._spin_thread is not None:
             self._spin_thread.join(timeout=2.0)
             self._spin_thread = None

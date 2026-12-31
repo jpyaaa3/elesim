@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 import hashlib
 import json
 
@@ -94,6 +95,9 @@ class SimCameraPublisher:
     def publish(self, frame: SimCameraFrame) -> bool:
         if not self._encoded:
             return bool(self._publisher.publish(frame))
+        # Omit depth before the codec sees it, including any legacy zero view.
+        if not self._send_depth and frame.depth_raw is not None:
+            frame = replace(frame, depth_raw=None)
         calibration_id = str(frame.calibration_id)
         if self._calibration_id:
             intrinsics = frame.intrinsics
@@ -107,21 +111,10 @@ class SimCameraPublisher:
             source_id=self._endpoint_id,
             source_boot_id=self._boot_id,
             color_codec=self._color_codec,
-            depth_codec=self._depth_codec if bool(frame.depth_raw is not None and self._send_depth) else "raw",
+            depth_codec=self._depth_codec,
             jpeg_quality=self._jpeg_quality,
             calibration_id=calibration_id,
         )
-        if not self._send_depth:
-            from dataclasses import replace
-
-            encoded = replace(
-                encoded,
-                has_depth=False,
-                depth_codec="",
-                depth_encoding="",
-                depth_payload=b"",
-                depth_scale=0.0,
-            )
         return bool(self._publisher.publish(encoded))
 
     def close(self) -> None:

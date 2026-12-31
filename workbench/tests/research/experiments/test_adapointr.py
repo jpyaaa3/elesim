@@ -27,9 +27,15 @@ def test_padding_uses_observed_points_and_never_invents_zero_geometry():
     np.testing.assert_array_equal(points,np.random.default_rng(4).normal(size=(131,3)).astype(np.float32))
 
 
-@pytest.mark.parametrize('points',[np.zeros((100,3)),np.zeros((20,3)),np.ones((200,4)),np.full((200,3),np.nan)])
-def test_unsupported_observations_are_refused(points):
-    with pytest.raises(ValueError):normalize_partial(points)
+@pytest.mark.parametrize('points, reason', [
+    pytest.param(np.zeros((100, 3)), 'degenerate', id='coincident'),
+    pytest.param(np.arange(60).reshape(20, 3), 'unsupported', id='too-few'),
+    pytest.param(np.ones((200, 4)), 'unsupported', id='wrong-dimension'),
+    pytest.param(np.full((200, 3), np.nan), 'unsupported', id='nonfinite'),
+])
+def test_unsupported_observations_are_refused(points, reason):
+    with pytest.raises(ValueError, match=reason):
+        normalize_partial(points)
 
 
 def test_input_preparation_splits_objects_without_reading_truth(tmp_path):
@@ -49,9 +55,13 @@ def test_input_preparation_splits_objects_without_reading_truth(tmp_path):
     result=prepare(sensors,predictions,tmp_path/'inputs',max_captures=2)
     assert len(result['captures'])==2 and len(result['inputs'])==2
     assert not result['truth_access'] and not result['object_catalog_access']
+    clouds = []
     for item in result['inputs']:
         cloud=np.load(tmp_path/'inputs'/item['file'],allow_pickle=False)
         assert len(cloud)==256 and np.ptp(cloud[:,0])<.02
+        clouds.append(cloud)
+    # Returning the first object twice would also satisfy both per-cloud bounds.
+    np.testing.assert_allclose(sorted(c[:, 0].mean() for c in clouds), [.0105, .0425])
     assert not list(tmp_path.glob('**/truth*'))
 
 

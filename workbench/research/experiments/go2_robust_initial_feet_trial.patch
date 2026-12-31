@@ -1,0 +1,26 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -425,6 +425,11 @@
+             s=terrain.audit(k,s)
+         else:
+             sensed=domain.observe(k,s) if domain else s
++        if k==0 and case.get('initial_feet'):
++            if case['split']!='development' or 'evidence' in case or not sensed.planted():
++                raise ValueError('Expected planted development start')
++            local=sensed.rot.apply((sensed.feet-sensed.pos[:,None])[0])
++            evidence['initial_xy']=local[:,:2].copy()
+         if routes is not None:
+             if instrumented_domain(case):
+                 capture_tick = domain.sensor.capture_tick
+@@ -618,7 +623,11 @@
+                 load_tick = domain.sensor.indices[k, 1] if instrumented_domain(case) else capture_tick
+                 landing_loads.observe(k, load_tick, sensed.loads[0])
+                 finish.landing_loads = landing_loads
++            if age==24 and case.get('initial_feet'):
++                finish.initial_xy=evidence['initial_xy']
+             landing = finish.command(sensed,tau) if finish and age>=24 else None
++            if case.get('initial_feet') and finish and hasattr(finish,'initial_targets'):
++                evidence['initial_targets']=finish.initial_targets
+             if floor_return is not None:
+                 floor_trace[k,1:] = floor_return.losses, floor_return.scale
+             if landing is not None:

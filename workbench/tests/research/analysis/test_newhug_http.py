@@ -26,7 +26,8 @@ def server():
         assert 'http://127.0.0.1:' in line, process.stderr.read() if process.poll() is not None else line
         base = line.split('http://', 1)[1].strip()
         base = 'http://' + base
-        page = urllib.request.urlopen(base).read().decode()
+        with urllib.request.urlopen(base, timeout=10) as response:
+            page = response.read().decode()
         token = re.search(r'const TOKEN="([^"]+)"', page).group(1)
         yield base, token
     finally:
@@ -50,6 +51,15 @@ def request(server, path, data=None, *, authorized=True):
                                  data=json.dumps(data).encode() if data is not None else None, headers=headers)
     with urllib.request.urlopen(req, timeout=15) as response:
         return json.load(response)
+
+
+def rejected(server, path, data, reason):
+    with pytest.raises(urllib.error.HTTPError) as error:
+        request(server, path, data)
+    with error.value as response:
+        assert response.code == 400
+        message = json.load(response)['error']
+        assert reason in message, (path, data, message)
 
 
 def complete(server, job):
@@ -83,18 +93,12 @@ def test_api_records_filters_and_regathers_without_losing_originals(server):
     assert band['band_m'][0] < band['band_m'][1]
     assert band['consensus']['support_fraction'] == .6
     assert request(server, '/api/status')['result']['needle_map']['needles'] == needles
-    with pytest.raises(urllib.error.HTTPError) as error:
-        request(server, '/api/gather', dict(job='stale'))
-    assert error.value.code == 400
-    with pytest.raises(urllib.error.HTTPError) as error:
-        request(server, '/api/solve', dict(settings=dict(body_clearance_m=-.001)))
-    assert error.value.code == 400
+    rejected(server, '/api/gather', dict(job='stale'), 'current job')
+    rejected(server, '/api/solve', dict(settings=dict(body_clearance_m=-.001)), 'Body clearance')
 
 
 def test_cancel_saves_partial_map_and_bad_iterations_fail_before_work(server):
-    with pytest.raises(urllib.error.HTTPError) as error:
-        request(server, '/api/solve', dict(needle_settings=dict(iterations=0)))
-    assert error.value.code == 400
+    rejected(server, '/api/solve', dict(needle_settings=dict(iterations=0)), 'Map iterations')
     job = request(server, '/api/solve', dict(shape='circle', width_mm=100,
                   needle_settings=dict(iterations=5000)))['job']
     request(server, '/api/cancel', {})
@@ -111,9 +115,7 @@ def test_cutoff_updates_both_views_restores_known_solutions_and_fences_stale_upd
     r = request(server, '/api/cutoff', dict(job=job, operating_mu=0., revision=2))
     assert r['candidates'] == r['needle_map']['needles'] == r['needle_map']['gathered']['needles'] == []
     assert request(server, '/api/gather', dict(job=job))['needles'] == []
-    with pytest.raises(urllib.error.HTTPError) as error:
-        request(server, '/api/cutoff', dict(job=job, operating_mu=.8, revision=1))
-    assert error.value.code == 400
+    rejected(server, '/api/cutoff', dict(job=job, operating_mu=.8, revision=1), 'Stale cutoff revision')
     r = request(server, '/api/cutoff', dict(job=job, operating_mu=.5, revision=3))
     assert r['needle_map']['needles'] == initial['needle_map']['needles']
     assert 'normal_error_deg' not in r['settings']
@@ -121,9 +123,7 @@ def test_cutoff_updates_both_views_restores_known_solutions_and_fences_stale_upd
     widened = request(server, '/api/cutoff', dict(job=job, operating_mu=1., revision=4))
     assert widened['search']['additional_search_needed']
     assert widened['search']['search_mu_limit'] == .5
-    with pytest.raises(urllib.error.HTTPError) as error:
-        request(server, '/api/cutoff', dict(job='stale', operating_mu=.5))
-    assert error.value.code == 400
+    rejected(server, '/api/cutoff', dict(job='stale', operating_mu=.5), 'current job')
 
 
 def test_page_javascript_with_real_api(server):
@@ -133,3 +133,4 @@ def test_page_javascript_with_real_api(server):
     source = Path(__file__).with_name('newhug_ui_smoke.cjs')
     result = subprocess.run([node, str(source), server[0]], text=True, capture_output=True, timeout=25)
     assert result.returncode == 0, result.stdout+result.stderr
+    assert 'arm view passed' in result.stdout, 'Node exited before the last UI assertion'

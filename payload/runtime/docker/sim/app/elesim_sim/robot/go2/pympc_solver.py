@@ -7,6 +7,7 @@ Genesis owns the plant, foot kinematics and torque actuation.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from pathlib import Path
 from typing import Callable
 
@@ -83,10 +84,23 @@ class PyMpcInput:
 
 
 def _finite_array(name: str, value: np.ndarray, shape: tuple[int, ...]) -> np.ndarray:
-    result = np.asarray(value, dtype=float)
-    if result.shape != shape or not np.all(np.isfinite(result)):
+    result = np.array(value, dtype=float, copy=True, order="C")
+    # For the short state vectors, avoid allocating a mask and dispatching
+    # a NumPy reduction per field. Check the owned float64 copy in both cases.
+    if result.shape != shape or not (
+        all(map(isfinite, result.tolist())) if result.ndim == 1 and result.size <= 12
+        else np.isfinite(result).all()
+    ):
         raise ValueError(f"PyMPC {name} must be finite with shape {shape}, got {result.shape}")
-    return result.copy()
+    return result
+
+
+def _symmetric_inertia(inertia: np.ndarray) -> bool:
+    # The input has already been checked for shape and finiteness. Match
+    # allclose(I, I.T) in both directions for every off-diagonal pair.
+    a, b, c = inertia.tolist()
+    return all(abs(x - y) <= 1e-9 + 1e-6 * min(abs(x), abs(y))
+               for x, y in ((a[1], b[0]), (a[2], c[0]), (b[2], c[1])))
 
 
 def support_load_horizon(contacts: np.ndarray, current: np.ndarray, dt: float) -> np.ndarray:
@@ -102,17 +116,26 @@ def support_load_horizon(contacts: np.ndarray, current: np.ndarray, dt: float) -
         raise ValueError("PyMPC contacts must have four legs and a nonempty horizon")
     if not np.all(np.isfinite(contact)) or np.any((contact != 0.) & (contact != 1.)):
         raise ValueError("PyMPC contact schedule must be binary")
+    return _loads_for_binary_contacts(contact, current, dt)
+
+
+def _loads_for_binary_contacts(contact, current, dt):
     load = _finite_array("support_loads", current, (4,))
-    if np.any((load < 0.) | (load > 1.)):
+    if ((load < 0.) | (load > 1.)).any():
         raise ValueError("PyMPC support_loads must be within [0, 1]")
     if not np.isfinite(dt) or dt <= 0.:
         raise ValueError("PyMPC support load horizon dt must be positive")
-    result = np.zeros((contact.shape[1], 4), dtype=float)
-    result[0] = contact[:, 0] * load
-    for stage in range(1, contact.shape[1]):
-        result[stage] = np.where(contact[:, stage] == 1.,
-                                 np.minimum(1., result[stage - 1] + dt / 0.06), 0.)
-    return result
+    # A stage has only four values. Keep the sequential float64 ramp and
+    # avoid dispatching several NumPy operations at every prediction step.
+    increment = float(dt) / 0.06
+    stages = contact.T.tolist()
+    previous = (contact[:, 0] * load).tolist()
+    stages[0] = previous
+    for index in range(1, len(stages)):
+        previous = [min(1., value + increment) if active else 0.
+                    for active, value in zip(stages[index], previous)]
+        stages[index] = previous
+    return np.asarray(stages, dtype=float)
 
 
 def project_support_motor_limits(array, force, loads, maps, offsets, limits):
@@ -135,6 +158,47 @@ def project_support_motor_limits(array, force, loads, maps, offsets, limits):
     upper = array.minimum(1., array.min(high, axis=-1))
     scale = array.where(upper >= lower, array.maximum(0., upper), 0.)
     return force*scale[..., None]
+
+
+def clip_contact_forces(forces: np.ndarray, contacts: np.ndarray, friction: float, cap: float) -> None:
+    """Bound an owned four-foot force array in place after solving or filtering."""
+    # Both the solver output and the filtered forces pass through here.
+    # For four feet, checking the owned doubles directly costs less than
+    # building masks and dispatching separate normal and tangent ufuncs.
+    if (forces.dtype == np.float64 and forces.shape == (4, 3) and contacts.shape == (4,)
+            and type(friction) is float and type(cap) is float and 0. < cap < np.inf):
+        rows = forces.tolist()
+        for row, active in zip(rows, contacts.tolist()):
+            if not active:
+                row[:] = (0., 0., 0.)
+                continue
+            x, y, z = row
+            normal = min(z, cap)
+            limit = friction * normal
+            if not (normal > 0. and 0. < limit < np.inf):
+                break
+            row[2] = normal
+            row[0] = min(max(x, -limit), limit)
+            row[1] = min(max(y, -limit), limit)
+        else:
+            forces[:] = rows
+            return
+
+    # Keep the original scalar rounding on non-double inputs and the sign
+    # of zero when the friction interval collapses on an unloaded foot.
+    if forces.dtype != np.float64 or ((contacts != 0) & (forces[:, 2] <= 0)).any():
+        for i, foot in enumerate(forces):
+            if contacts[i] == 0:
+                foot[:] = 0.
+                continue
+            normal = float(np.clip(foot[2], 0., cap))
+            foot[2] = normal
+            foot[:2] = np.clip(foot[:2], -friction * normal, friction * normal)
+        return
+    np.clip(forces[:, 2], 0., cap, out=forces[:, 2])
+    limits = friction * forces[:, 2:3]
+    np.clip(forces[:, :2], -limits, limits, out=forces[:, :2])
+    forces[contacts == 0] = 0.
 
 
 class NoFiniteTrajectory(RuntimeError):
@@ -327,13 +391,13 @@ class PyMpcForceSolver:
         preview = (_finite_array("preview_footholds_world", sample.preview_footholds_world, (4, 3))
                    if sample.preview_footholds_world is not None else footholds)
         contacts = _finite_array("contacts", sample.contacts, (4, self.horizon))
-        if np.any((contacts != 0.0) & (contacts != 1.0)):
+        if ((contacts != 0.0) & (contacts != 1.0)).any():
             raise ValueError("PyMPC contact schedule must be binary")
         inertia = _finite_array("inertia_body", sample.inertia_body, (3, 3))
         mass = float(sample.mass_kg)
         if (not np.isfinite(mass) or mass <= 0
-                or not np.allclose(inertia, inertia.T, rtol=1e-6, atol=1e-9)
-                or np.min(np.linalg.eigvalsh(inertia)) <= 0):
+                or not _symmetric_inertia(inertia)
+                or np.linalg.eigvalsh(inertia).min() <= 0):
             raise ValueError("PyMPC mass and body inertia must be positive")
 
         state = dict(position=pos, linear_velocity=vel, orientation=rpy, angular_velocity=omega)
@@ -370,18 +434,18 @@ class PyMpcForceSolver:
             reference["support_force_floor_n"] = floor
             if sample.landing_search is not None:
                 search = _finite_array("landing_search", sample.landing_search, (4,))
-                if np.any((search != 0.) & (search != 1.)):
+                if ((search != 0.) & (search != 1.)).any():
                     raise ValueError("PyMPC landing_search must be binary")
                 reference["landing_search"] = search
             if sample.hip_offsets_com_body is not None:
                 reference["hip_offsets_com_body"] = _finite_array(
                     "hip_offsets_com_body", sample.hip_offsets_com_body, (4, 3))
             if sample.support_loads is not None:
-                reference["support_loads"] = support_load_horizon(
+                reference["support_loads"] = _loads_for_binary_contacts(
                     contacts, sample.support_loads, self.dt)
             if sample.actuation_scales is not None:
                 scales = _finite_array('actuation_scales', sample.actuation_scales, (self.horizon,))
-                if np.any((scales < 0.) | (scales > 1.)):
+                if ((scales < 0.) | (scales > 1.)).any():
                     raise ValueError('PyMPC actuation_scales must be within [0, 1]')
                 loads = reference.get('support_loads', contacts.T)
                 reference['support_loads'] = loads*scales[:, None]
@@ -419,13 +483,7 @@ class PyMpcForceSolver:
                 f"PyMPC {self.backend} solve failed with status {status_code}"
             )
         grf = _finite_array("GRF", force, (12,)).reshape(4, 3)
-        for index in range(4):
-            if contacts[index, 0] == 0:
-                grf[index] = 0.0
-                continue
-            fz = float(np.clip(grf[index, 2], 0.0, self.max_normal_force_n))
-            grf[index, 2] = fz
-            grf[index, :2] = np.clip(grf[index, :2], -self.friction * fz, self.friction * fz)
+        clip_contact_forces(grf, contacts[:, 0], self.friction, self.max_normal_force_n)
         if status_code == 2 and not self._maxiter_warning_logged:
             print(
                 "[go2_pympc] acados reached its iteration limit; "

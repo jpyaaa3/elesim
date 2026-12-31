@@ -24,7 +24,7 @@ assert.equal(vm.runInContext('solutionRows(maps[0])[0].seg2_deg<0',c),true);
 vm.runInContext('selectMap();draw();canvas.onpointermove({clientX:hits[0].x,clientY:hits[0].y})',c);
 assert(node('detail').textContent.includes('Saved roll: 90 deg'));assert(node('detail').textContent.includes('Displayed roll: -90 deg'));
 assert(vm.runInContext('ranges.seg1_deg[1]',c)>100);
-const bad=JSON.parse(JSON.stringify(doc));bad.results[0].roll_solutions[1].seg2_deg=20;c.bad=bad;assert.throws(()=>vm.runInContext('parseDocument(bad)',c));
+const bad=JSON.parse(JSON.stringify(doc));bad.results[0].roll_solutions[1].seg2_deg=20;c.bad=bad;assert.throws(()=>vm.runInContext('parseDocument(bad)',c),/away-from-ZED/);
 const legacy={metadata:{schema:'hugmap',schema_version:1,object:{shape:'circle',diameter_mm:100},config:{dx_mm:10,dy_mm:10,dtheta_deg:90},constraints:{interest_region:'left_forward_quadrant'}},results:[{x_mm:-110,y_mm:340,theta_deg:0,status:'found',seg1_deg:20,seg2_deg:160,mu_min:.2}]};c.legacy=legacy;node('fitBand').value='both';vm.runInContext('({maps,metadata,ranges}=parseDocument(legacy));selectMap();draw()',c);assert(node('status').textContent.includes('Legacy fixed-roll'));
 """
         result=subprocess.run(['node','-e',js,str(path)],input=json.dumps(document),text=True,capture_output=True,timeout=30)

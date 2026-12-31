@@ -89,28 +89,39 @@ class Trials:
         plant.targets[:] = plant.targets[0].copy()
         self.replay_entries(source, entries)
 
-    def replay_entries(self, source, entries):
+    def replay_entries(self, source, entries, *, midpoint=False):
         """Build a new start bank on the same plant by replaying from its original reset."""
         self.entries = entries
         plant = self.plant
-        self.lanes = np.tile([lane for lane,t in entries], self.batch)
-        self.start = np.tile([t for lane,t in entries], self.batch)
+        if len(entries) not in (4,4*self.batch):
+            raise ValueError('Expected four shared entries or one entry per lane')
+        copies=4*self.batch//len(entries)
+        self.lanes = np.tile([lane for lane,t in entries], copies)
+        self.start = np.tile([t for lane,t in entries], copies)
         self.headings = np.array([-.06,.06])[self.lanes]
         plant.set_heading(self.headings)
         plant.reset()
         warm = int(source['warmup'])
         actions = source['actions']
-        q, dq = None, None
+        q=np.empty_like(plant.robot.get_qpos().cpu().numpy())
+        dq=np.empty_like(plant.robot.get_dofs_velocity().cpu().numpy())
+        midpoint=np.broadcast_to(np.asarray(midpoint,dtype=bool),self.start.shape)
         for tick in range(-warm, max(self.start)+1):
-            take = self.start == tick
-            if take.any():
-                pos = plant.robot.get_qpos().cpu().numpy()
-                vel = plant.robot.get_dofs_velocity().cpu().numpy()
-                if q is None:
-                    q, dq = np.empty_like(pos), np.empty_like(vel)
-                q[take], dq[take] = pos[take], vel[take]
-            if tick < max(self.start):
-                plant.tick(torch.from_numpy(actions[tick+warm,self.lanes]), False)
+            take=self.start==tick
+            early=take&~midpoint
+            late=take&midpoint
+            if early.any():
+                q[early]=plant.robot.get_qpos().cpu().numpy()[early]
+                dq[early]=plant.robot.get_dofs_velocity().cpu().numpy()[early]
+            recorded=False
+            def capture():
+                nonlocal recorded
+                if not recorded:
+                    q[late]=plant.robot.get_qpos().cpu().numpy()[late]
+                    dq[late]=plant.robot.get_dofs_velocity().cpu().numpy()[late]
+                    recorded=True
+            if tick<max(self.start) or late.any():
+                plant.tick(torch.from_numpy(actions[tick+warm,self.lanes]),False,after_step=capture if late.any() else None)
         plant.reset()
         plant.robot.set_qpos(q)
         plant.robot.set_dofs_velocity(dq)

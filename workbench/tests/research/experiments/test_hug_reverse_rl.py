@@ -34,6 +34,7 @@ def verified():
 @pytest.mark.parametrize('change',['search_failed','replay_failed','not_three','bad_candidate','rejected_replay'])
 def test_only_verified_reverse_paths_enter_prepare(change):
     completion,curr,report,replays=verified()
+    require_verified(completion,curr,report,replays)
     if change=='search_failed':completion['status']='budget_exhausted'
     if change=='replay_failed':curr['replays'][1]=False
     if change=='not_three':replays.pop()
@@ -53,8 +54,21 @@ def test_over_budget_completion_cannot_become_curriculum():
     with pytest.raises(ValueError):require_verified(completion,curr,report,replays)
 
 
-@pytest.mark.parametrize('change',['fault','wrong','xy','tilt','nan','slew','command','missing_joint','no_contact','not_home','moving_object','clock'])
-def test_invalid_reset_path_rejected(change):
+@pytest.mark.parametrize('change,reason', [
+    ('fault', 'Rejected samples'),
+    ('wrong', 'Rejected samples'),
+    ('xy', 'Rejected samples'),
+    ('tilt', 'Rejected samples'),
+    ('nan', 'Invalid path array: joint_q'),
+    ('slew', 'Rejected samples'),
+    ('command', 'Rejected samples'),
+    ('missing_joint', 'full individual joint'),
+    ('no_contact', 'not an admitted grasp'),
+    ('not_home', 'continuous terminal Home'),
+    ('moving_object', 'continuous terminal Home'),
+    ('clock', 'physics-tick timestamps'),
+])
+def test_invalid_reset_path_rejected(change,reason):
     path,plan=path_fixture()
     if change in ('fault','wrong'):path[change][100]=True
     if change=='xy':path['object_pos'][100,0]+=.051
@@ -67,7 +81,8 @@ def test_invalid_reset_path_rejected(change):
     if change=='not_home':path['actual'][-1,0]-=.01
     if change=='moving_object':path['object_vel'][-1,0]=.02
     if change=='clock':path['time_s'][10]+=.001
-    with pytest.raises((ValueError,RuntimeError)):validate_path(path,plan)
+    with pytest.raises(ValueError, match=reason):
+        validate_path(path,plan)
 
 
 def test_frontier_starts_exactly_at_grasp_and_needs_full_success():
@@ -104,7 +119,7 @@ def test_checkpoint_restores_frontier_history_and_random_sampling():
     state=json.loads(json.dumps(c.state_dict()));d=Curriculum(4,c.options);d.load_state_dict(state)
     assert np.array_equal(c.sample(100)[0],d.sample(100)[0])
     bad=dict(state,frontier=7)
-    with pytest.raises(ValueError):d.load_state_dict(bad)
+    with pytest.raises(ValueError, match="Invalid curriculum checkpoint"):d.load_state_dict(bad)
 
 
 def test_snapshot_comparison_includes_velocities_and_preserves_other_lanes():
@@ -112,7 +127,7 @@ def test_snapshot_comparison_includes_velocities_and_preserves_other_lanes():
     compare(a,a,dict(object_pos=1e-6,object_vel=1e-6),[0,2])
     compare(a,{k:v[[1,3]] for k,v in a.items()},dict(object_pos=1e-6,object_vel=1e-6),[1,3])
     wrong=dict(a,object_vel=np.ones((4,3)))
-    with pytest.raises(RuntimeError):compare(wrong,a,dict(object_vel=1e-6))
+    with pytest.raises(RuntimeError, match="Physical state mismatch object_vel"):compare(wrong,a,dict(object_vel=1e-6))
 
 
 def test_checkpoint_is_paired_with_ppo_and_rejects_modified_weights(tmp_path):
@@ -122,7 +137,7 @@ def test_checkpoint_is_paired_with_ppo_and_rejects_modified_weights(tmp_path):
     bind_checkpoint(learner,env,plan);checkpoint=tmp_path/'model.pt';learner.save(str(checkpoint))
     resume(learner,env,plan,checkpoint);assert learner.current_learning_iteration==10
     checkpoint.write_bytes(b'other')
-    with pytest.raises(ValueError):resume(learner,env,plan,checkpoint)
+    with pytest.raises(ValueError, match="Checkpoint/curriculum provenance mismatch"):resume(learner,env,plan,checkpoint)
 
 
 def test_prepare_packs_portable_lane_without_gpu(tmp_path):
@@ -140,7 +155,9 @@ def test_prepare_packs_portable_lane_without_gpu(tmp_path):
     np.savez_compressed(source/'run/generation-0000/states.npz',**{k:v if k=='time_s' else v[:,None] for k,v in path.items()},
         active=np.ones((len(path['time_s']),1),bool),metadata_json=np.asarray(json.dumps(dict(case=ga['cases'][0],simulation_context=ga['simulation_context'],direction='grasp-to-home'))))
     (source/'run/admission').mkdir();np.savez_compressed(source/'run/admission/states.npz',**{k:path[k][:1,None] for k in ('touch','floor','fault','wrong')})
-    plan=prepare(source,output);packed,loaded=load_plan(output)
+    plan=prepare(source,output)
+    source.rename(tmp_path/'unavailable')
+    packed,loaded=load_plan(output)
     assert plan==packed and plan['pool_ticks'][0]==0 and plan['pool_ticks'][-1]==501
     assert not plan['physical_reset_pool_validated'] and loaded['joint_q'].shape==(601,12)
     # A portable plan no longer needs access to the original GA source directory.

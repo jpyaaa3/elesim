@@ -39,9 +39,10 @@ def test_blocked_writer_remains_owned_until_join_completes():
             release.wait(2.)
         def flush(self): pass
     sampler = ThreadStackSampler(Sink(),interval_s=.001).start()
-    assert entered.wait(2.)
     try:
-        with pytest.raises(TimeoutError): sampler.close(timeout_s=.001)
+        assert entered.wait(2.)
+        with pytest.raises(TimeoutError, match="stack sampler has not stopped"):
+            sampler.close(timeout_s=.001)
         assert sampler._thread.is_alive()
     finally:
         release.set()

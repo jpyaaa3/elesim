@@ -47,9 +47,28 @@ class Element {
   await get('mu').oninput();
   assert.equal(vm.runInContext('result.needle_map.needles.length', context), originalCount);
   // A late response to an older limit must not restore forbidden candidates.
+  const send = context.fetch;
+  let release;
+  const paused = new Promise(resolve => { release = resolve; });
+  let arrived;
+  const received = new Promise(resolve => { arrived = resolve; });
+  context.fetch = async (path, options) => {
+    const response = await send(path, options);
+    if (path === '/api/cutoff') {
+      arrived(response);
+      await paused;
+    }
+    return response;
+  };
   get('mu').value = '0'; const older = get('mu').oninput();
-  get('mu').value = '.5'; const newer = get('mu').oninput();
-  await Promise.all([older, newer]);
+  const response = await received;
+  assert.equal(response.status, 200, 'older cutoff must succeed before delaying delivery');
+  context.fetch = send;
+  get('mu').value = '.5'; await get('mu').oninput();
+  release();
+  await older;
+  assert.equal(vm.runInContext('result.needle_map.needles.length', context), originalCount,
+    'late zero-cutoff response must not erase restored needles');
   assert.equal(vm.runInContext('result.settings.operating_mu', context), .5);
   assert.equal(vm.runInContext('cutoffPending', context), false);
   get('bandSupport').value = '60';

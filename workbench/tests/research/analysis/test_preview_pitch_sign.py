@@ -1,47 +1,26 @@
-from __future__ import annotations
-
-import json
-import tempfile
-import unittest
-from pathlib import Path
+import pytest
 
 from workbench.tests.research.support.preview_sign_reference import compare_sign_sweep
 
 
-class AnalyzePreviewBPitchSignTests(unittest.TestCase):
-    def test_compare_empty_groups(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            result = compare_sign_sweep(Path(td))
-            self.assertEqual(result["b_pitch_positive"]["count"], 0)
-            self.assertEqual(result["recommendation"], "")
-
-    def test_recommendation_lower_v_rms(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            log_dir = Path(td)
-            for prefix, v_rms in (("exp_gaze_preview_bp05_neutral_forward_001", 0.5), ("exp_gaze_preview_bn05_neutral_forward_001", 0.7)):
-                rid = prefix
-                (log_dir / f"{rid}_summary.json").write_text(
-                    json.dumps({"run_id": rid, "v_rms": v_rms}),
-                    encoding="utf-8",
-                )
-                (log_dir / f"{rid}_meta.json").write_text(
-                    json.dumps(
-                        {
-                            "run_id": rid,
-                            "preview_used_ratio": 0.9,
-                            "preview_fallback_ratio": 0.1,
-                        }
-                    ),
-                    encoding="utf-8",
-                )
-                (log_dir / f"{rid}_camera.csv").write_text(
-                    "preview_term_v\n0.01\n",
-                    encoding="utf-8",
-                )
-                (log_dir / f"{rid}_walking.csv").write_text("wall_time_s,base_pitch,base_roll,tau_max_abs,tau_saturation_ratio,fall_flag\n0,0,0,0,0,0\n", encoding="utf-8")
-            result = compare_sign_sweep(log_dir)
-            self.assertIn("+0.05", result["recommendation"])
+def test_compare_empty_groups(tmp_path):
+    result = compare_sign_sweep(tmp_path)
+    assert result["b_pitch_positive"]["count"] == result["b_pitch_negative"]["count"] == 0
+    assert result["recommendation"] == ""
 
 
-if __name__ == "__main__":
-    unittest.main()
+@pytest.mark.parametrize("positive, negative, expected", [(.5, .7, "+0.05"), (.7, .5, "-0.05")])
+def test_recommendation_lower_v_rms(tmp_path, positive, negative, expected):
+    for sign, error in (("bp05", positive), ("bn05", negative)):
+        run = f"exp_gaze_preview_{sign}_neutral_forward_001"
+        # The sweep discovers summaries, then recomputes RMS from visible camera rows.
+        (tmp_path / f"{run}_summary.json").write_text("{}")
+        (tmp_path / f"{run}_walking.csv").write_text("wall_time_s,base_pitch,base_roll\n0,0,0\n")
+        (tmp_path / f"{run}_camera.csv").write_text(
+            "wall_time_s,target_visible,bbox_scale,u_err,v_err,preview_term_v\n"
+            f"0,1,0.1,0,{error},0.01\n"
+        )
+    result = compare_sign_sweep(tmp_path)
+    assert result["b_pitch_positive"]["v_rms_mean"] == pytest.approx(positive)
+    assert result["b_pitch_negative"]["v_rms_mean"] == pytest.approx(negative)
+    assert expected in result["recommendation"]

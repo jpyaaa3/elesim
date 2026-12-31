@@ -67,7 +67,7 @@ def test_tilt_uses_orientation():
     s=sample();s['object_quat'][0]=[np.cos(np.deg2rad(6)),np.sin(np.deg2rad(6)),0,0]
     mask,_,angle=violations(s,np.array([HOME]),np.array([HOME]),LO,HI,RATE,ORIGIN)
     assert mask[0,3] and np.isclose(angle[0],np.deg2rad(12))
-    with pytest.raises(RuntimeError):tilt([[0,0,0,0]])
+    with pytest.raises(RuntimeError, match="Invalid cylinder quaternion"):tilt([[0,0,0,0]])
 
 
 def test_grasp_loss_and_home_s_shape_legal():
@@ -107,7 +107,7 @@ def test_search_fixed_endpoints_slew_and_searchable_duration():
     slow=p.copy();slow[:,-1,4]=1
     assert not np.allclose(decode(slow,GOAL,HOME,LO,HI,RATE,2000)[:,1000],paths[:,1000])
     p[0,0,0]=np.nan
-    with pytest.raises(ValueError):decode(p,GOAL,HOME,LO,HI,RATE,20)
+    with pytest.raises(ValueError, match="finite normalized"):decode(p,GOAL,HOME,LO,HI,RATE,20)
 
 
 def test_selection_success_over_clean_over_rejected():
@@ -222,16 +222,25 @@ def test_admission_checks_entire_settle_not_only_last_window(tmp_path,monkeypatc
     assert len(calls)==100
 
 
-def test_admission_missing_loaded_contact(tmp_path,monkeypatch):
+@pytest.mark.parametrize("good_ticks", [0, 19, 20])
+def test_admission_requires_final_loaded_contact_window(tmp_path,monkeypatch,good_ticks):
     from types import SimpleNamespace
     from workbench.research.experiments.hug_reverse_ga import physics
-    s=sample(GOAL);s['touch'][:]=0
+    def tick(env, command):
+        nonlocal ticks
+        ticks += 1
+        s = sample(GOAL)
+        if ticks <= 100 - good_ticks:
+            s['touch'][:] = 0
+        return s
+    ticks = 0
     env=SimpleNamespace(num_envs=1,s={'dt':.01},case={'goal_command':GOAL.tolist(),'object_xyz_m':ORIGIN.tolist()},
         experiment={'simulation_context':{}},reset=lambda:None)
-    monkeypatch.setattr(physics,'sample',lambda e:s)
+    monkeypatch.setattr(physics,'sample',lambda e:sample(GOAL))
     monkeypatch.setattr(physics,'arrays',lambda e:(LO,HI,RATE))
-    monkeypatch.setattr(physics,'tick',lambda e,c:s)
-    assert not physics.admit(env,tmp_path/'admission')
+    monkeypatch.setattr(physics,'tick',tick)
+    assert bool(physics.admit(env,tmp_path/'admission')) == (good_ticks == 20)
+    assert ticks == 100
 
 
 def test_evaluate_restores_full_snapshot_and_timeout_not_success(tmp_path,monkeypatch):
@@ -251,8 +260,12 @@ def test_evaluate_restores_full_snapshot_and_timeout_not_success(tmp_path,monkey
     data=np.load(tmp_path/'states.npz');assert len(data['time_s'])==6
 
 
-@pytest.mark.parametrize('admitted,expected',[(False,'initial_grasp_invalid'),(True,'verification_failed')])
-def test_orchestration_admission_and_replay_fail_closed(tmp_path,monkeypatch,admitted,expected):
+@pytest.mark.parametrize('admitted,failed_lane,expected', [
+    (False, None, 'initial_grasp_invalid'),
+    (True, 1, 'verification_failed'),
+    (True, None, 'reverse_path_verified'),
+])
+def test_orchestration_admission_and_replay_fail_closed(tmp_path,monkeypatch,admitted,failed_lane,expected):
     from contextlib import nullcontext
     from types import SimpleNamespace
     from workbench.research.experiments.hug_reverse_ga import experiment,physics
@@ -272,7 +285,8 @@ def test_orchestration_admission_and_replay_fail_closed(tmp_path,monkeypatch,adm
     def evaluate(*args):
         calls.append(1)
         r=Tracker(1,[0.],.01).reports()[0]
-        return [dict(r,success=len(calls)==1)]*2
+        # Only one lane of the second independent replay fails.
+        return [dict(r,success=not (len(calls)==3 and lane==failed_lane)) for lane in range(2)]
     monkeypatch.setattr(physics,'evaluate',evaluate)
     plan=dict(cases=[case],population=2,home=HOME.tolist(),knots=1,seed=42,generations=1,parade_every=10)
     result=experiment.search(plan,tmp_path,'cpu')
@@ -281,10 +295,11 @@ def test_orchestration_admission_and_replay_fail_closed(tmp_path,monkeypatch,adm
     if admitted:
         assert tmp_path/'generation-0000/parade.mp4' in recorded
         assert tmp_path/'final-population/parade.mp4' not in recorded
-    if admitted:
         import json
         data=json.loads((tmp_path/'curriculum.json').read_text())
-        assert data['status']=='verification_failed' and not data['reset_pool_validated']
+        assert data['replays'] == [True, failed_lane is None, True]
+        assert data['status'] == expected
+        assert not data['reset_pool_validated']
 
 
 def test_leg_hold_reissued_for_selected_lanes_without_pose_teleport(monkeypatch):
@@ -368,6 +383,7 @@ def test_staged_commands_freeze_individual_lanes_across_blocks():
     active = np.ones(3, dtype=bool)
     previous = paths[:, 0].copy()
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    step = 0
     for step, (command, issued) in enumerate(_path_commands(paths, active, device), 1):
         expected = np.where(active[:, None], paths[:, step], previous)
         np.testing.assert_array_equal(command, expected)
@@ -377,3 +393,4 @@ def test_staged_commands_freeze_individual_lanes_across_blocks():
         if step == 256:
             active[1] = False
         previous = expected
+    assert step == paths.shape[1] - 1, 'staged commands ended before the final tick'

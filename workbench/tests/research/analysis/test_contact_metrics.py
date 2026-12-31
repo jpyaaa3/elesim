@@ -75,8 +75,9 @@ def test_cli_writes_markdown_and_json_report(tmp_path: Path, monkeypatch: pytest
     assert "MPC contact/slip report" in markdown
 
 
-def test_cli_rejects_path_like_run_id(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_rejects_path_like_run_id(capsys, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.argv", ["analyze_contact_metrics.py", "../escape"])
     with pytest.raises(SystemExit) as error:
         main()
     assert error.value.code == 2
+    assert "run_id must contain" in capsys.readouterr().err

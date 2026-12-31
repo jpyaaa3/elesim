@@ -22,7 +22,23 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Mapping
 
-from .messages import MESSAGE_TYPES, ProtocolError
+from .messages import CAPABILITY_LIDAR, MESSAGE_TYPES, ProtocolError
+
+
+# Dedicated sensor topics never enter PeerEnvelope routing or motion QoS.
+@dataclass(frozen=True)
+class SensorContract:
+    interface: str
+    sender_roles: tuple[str, ...]
+    receiver_roles: tuple[str, ...]
+    topic_suffix: str
+    qos: str = "best_effort/volatile/keep_last_1/lifespan_1s"
+
+
+SENSOR_CONTRACTS = {
+    CAPABILITY_LIDAR: SensorContract("elesim_interfaces/msg/LidarScan", ("robot", "sim"),
+                                     ("pilot",), "lidar"),
+}
 
 
 @dataclass(frozen=True)
@@ -96,6 +112,20 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
                "additive v6 arm trajectory prepare/execute/cancel and Pilot floor reference confirm/reset/export; "
                "floor status is an optional service snapshot value; no Robot motion is issued by calibration; "
                "additive Sim-only start_object_scan/cancel_object_scan with optional object_scan status; "
+               "optional slam_status and start_slam, pause_slam, resume_slam, finish_slam, cancel_slam, "
+               "export_slam are passive Pilot mapping operations with no motion authority; "
+               "start_slam(mode) accepts optional min_scans=3 only when advertised in slam_status.support_options; "
+               "optional third start_slam argument icp_points is restricted to auto/lidar/lidar_inspection and "
+               "advertised slam_status.icp_point_options, with slam_status.icp_points for selected lidar; "
+               "auto requires slam_status.modes advertisement and chooses once before recording; "
+               "lidar_inspection requires explicit advertisement and records optional matched depth for visual "
+               "export only, with inspection_frames, inspection_faces and inspection_reason in slam_status; "
+               "optional requested_mode and selection_reason describe the choice of mode; "
+               "optional recoveries and path_breaks mark verified restarts and unobserved path intervals; "
+               "optional scan_points, pair_skew_ms, tracking_hz, recorded_bytes and accepted_loops "
+               "report input size, photo offset, pose rate, sensor file bytes and graph decisions; "
+               "optional collision_patches, collision_limit, omitted_patch_area_m2, export_placement and "
+               "patch_retry advertise a second export_slam request bound to that placement and scene revision; "
                "start_manual_hug(target_xyz, diameter_mm) starts a Sim-only stationary cylinder policy; "
                "third argument true plans Robot Hug; optional oct27-wrap-100 preset with null XYZ "
                "and diameter 100 plans only for either role, execute_arm_trajectory(plan_id, 100) confirms; "
@@ -192,6 +222,10 @@ DDS_CONTRACTS: Mapping[str, DdsContract] = {
             "timed_arm execution and independent manipulation_evaluation never grant authority or expose object XYZ; "
             "optional timed_arm.stand_rms_50ms is the locally checked Sim body speed pair in m/s and rad/s; "
             "imu_reader schema 1 carries two uncalibrated sensor diagnostics, not correction authority; "
+            "optional Robot slam_gravity associates stationary optical up with one exact camera frame; "
+            "optional Robot slam_arm_samples requires q_source=measured and contains 1..16 strictly ordered "
+            "[wall_s, monotonic_s, linear_m, roll_rad, bend1_rad, bend2_rad] samples spanning at most "
+            "0.5 s with less than 2 ms of clock offset variation for LiDAR self-filtering; "
             "optional Robot measurement_time_s is the arm sample time in the source wall clock "
             "for RGB-D pairing; measurement_monotonic_s retains its existing freshness meaning; "
             "optional go2_base_sim_time_s records the nonnegative physics time of this measured Sim base pose; "
@@ -284,4 +318,5 @@ def validate_registry() -> None:
 
 validate_registry()
 
-__all__ = ["DDS_CONTRACTS", "DdsContract", "contract_for", "validate_registry"]
+__all__ = ["DDS_CONTRACTS", "DdsContract", "SENSOR_CONTRACTS", "SensorContract",
+           "contract_for", "validate_registry"]

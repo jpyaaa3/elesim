@@ -46,7 +46,10 @@ def evaluate_matrix(truth_directory, predictions):
     replay = json.loads((predictions/"result.json").read_text())
     by_name = {row["name"]:row for row in replay["frames"]}
     expected = {row["name"] for row in manifest["frames"]}
-    if expected != set(by_name): raise ValueError("missing or unexpected replay frames")
+    if len(by_name) != len(replay["frames"]) or len(expected) != len(manifest["frames"]):
+        raise ValueError("duplicate matrix frame name")
+    if expected != set(by_name):
+        raise ValueError(f"missing frames {expected - by_name.keys()}, unexpected frames {by_name.keys() - expected}")
     last = {row["case_id"]:row for row in manifest["frames"] if row["repetition"]==2}
     groups = {}; rows = []
     for case in manifest["cases"]:

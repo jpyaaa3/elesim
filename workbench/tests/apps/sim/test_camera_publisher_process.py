@@ -133,6 +133,43 @@ def test_slot_rejects_broadcasts_and_implicit_conversions():
         publisher.close()
 
 
+class _EncodedWriter(_Writer):
+    def publish(self, frame):
+        expected = _frame(frame.seq)
+        assert frame.color_payload == expected.color_bgr.tobytes()
+        assert frame.metadata.arm_q == expected.arm_q
+        assert frame.has_depth == (frame.seq == 3)
+        assert frame.depth_payload == (expected.depth_raw.tobytes() if frame.has_depth else b"")
+        return True
+
+
+def test_encoded_color_only_slot_omits_depth_and_keeps_rgbd_default():
+    for depth in (False, True):
+        publisher = _publisher(_EncodedWriter, wire_format="encoded-rgbd-v1",
+                               color_codec="raw", depth_codec="raw", send_depth=depth)
+        try:
+            assert publisher.diagnostics()["slot_bytes"] == 15 * (5 if depth else 3)
+            if depth:
+                assert publisher.publish(_frame(3))
+            else:
+                assert publisher._depth is None
+                assert publisher.publish(replace(_frame(1), depth_raw=None))
+                assert publisher.publish(replace(_frame(2), depth_raw=np.broadcast_to(np.uint16(0), (3, 5))))
+                with pytest.raises(ValueError, match="intrinsics"):
+                    publisher.publish(replace(_frame(2), intrinsics=replace(_frame(2).intrinsics, width=6)))
+        finally:
+            publisher.close()
+
+
+def test_raw_slot_preserves_shaped_depth_for_legacy_writer():
+    publisher = _publisher(wire_format="raw-rgbd-v1", send_depth=False)
+    try:
+        assert publisher.diagnostics()["slot_bytes"] == 75
+        assert publisher.publish(_frame(1))
+    finally:
+        publisher.close()
+
+
 @pytest.mark.parametrize("seq, error", [(6, TimeoutError), (7, RuntimeError)])
 def test_lost_ack_retires_slot_and_reaps_child(seq, error):
     publisher = _publisher(publish_timeout_s=0.4)

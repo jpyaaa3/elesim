@@ -50,10 +50,11 @@ class TraceFormattingTests(unittest.TestCase):
             {"service": "elesim-host", "event": "span.end", "span": "ok", "error": ""},
             {"service": "elesim-host", "event": "span.end", "span": "bad", "error": "boom"},
             {"service": "elesim-sim", "event": "span.end", "span": "bad", "error": "boom"},
+            {"service": "elesim-host", "event": "span.end", "span": "bad", "error": ""},
+            {"service": "elesim-host", "event": "span.end", "span": "other", "error": "boom"},
         ]
         filtered = filter_records(records, service="elesim-host", query="bad", errors_only=True)
-        self.assertEqual(len(filtered), 1)
-        self.assertEqual(filtered[0]["error"], "boom")
+        self.assertEqual(filtered, [records[1]])
 
 
 if __name__ == "__main__":

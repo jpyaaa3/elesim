@@ -598,3 +598,106 @@ def test_camera_graph_reads_every_deadline_and_rebinds_when_target_changes(monke
     solver._subscribers.add("diagnostic")
     assert scene._camera_visual_state(measured=True)[0] == (2., 1.)
     assert scene._camera_pose_reader is None
+
+
+def test_cpu_measured_camera_uses_named_dofs_and_falls_back_for_mirror(monkeypatch):
+    robot = SimpleNamespace(get_pos=lambda: np.array([9., 0., 0.]),
+                            get_quat=lambda: np.array([1., 0., 0., 0.]),
+                            get_dofs_position=lambda **kwargs: np.array([3., 4.]))
+    scene = SimScene(mover=SimpleNamespace(entity=robot, joint_names=("a", "b")))
+    go2 = scene.go2 = Go2Locomotion.__new__(Go2Locomotion)
+    go2._mirror = False
+    scene.go2_entity = robot
+    scene.camera_joint_names = ("b", "a")
+    monkeypatch.setattr("elesim_sim.vision.sim_camera.scene_snapshot.resolve_single_dof_indices",
+                        lambda *args: (2, 0))
+
+    def capture(entity):
+        assert entity is robot
+        return np.array([7., 0., 0.]), np.array([1., 0., 0., 0.]), np.array([1., 2., 5.])
+
+    go2._controller = SimpleNamespace(_state_reader=SimpleNamespace(read_camera_pose=capture))
+    assert scene._camera_visual_state(measured=True)[:2] == ((5., 1.), (7., 0., 0.))
+    go2._mirror = True
+    assert scene._camera_visual_state(measured=True)[:2] == ((3., 4.), (9., 0., 0.))
+
+
+@pytest.mark.parametrize("count", [1, 2, 5])
+def test_tip_point_batch_preserves_snapshot_order_and_repeated_links(count):
+    from elesim_sim.runtime import gs_geom
+    from scipy.spatial.transform import Rotation
+
+    indices = {"left": 0, "right": 1, "tip": 2}
+    entity = SimpleNamespace(get_link=lambda name: SimpleNamespace(idx_local=indices[name]))
+    scene = SimScene(mover=SimpleNamespace(entity=entity))
+    rng = np.random.default_rng(53)
+    xyz = rng.normal(size=(3, 3))
+    quat = Rotation.random(3, random_state=rng).as_quat()[:, [3, 0, 1, 2]]
+    snapshot = SimpleNamespace(entity=entity, pos=xyz, quat=quat)
+    points = [("left" if i % 2 else "right", rng.normal(size=3)) for i in range(count)]
+    layout = JointLayout(tip_link_name="tip", tip_points=points)
+    for _ in range(2):
+        actual, direction = scene.actual_tip_pose_world(layout, snapshot=snapshot)
+        expected = np.mean([gs_geom.transform_by_trans_quat(
+            local, xyz[indices[name]], quat[indices[name]]) for name, local in points], axis=0)
+        np.testing.assert_array_equal(actual, expected)
+        assert direction is not None
+        xyz[:] += .125
+
+
+def test_tip_snapshot_rebinds_after_link_selection_or_entity_change():
+    calls = []
+
+    def robot(mapping):
+        def get_link(name):
+            calls.append(name)
+            return SimpleNamespace(idx_local=mapping[name])
+        return SimpleNamespace(get_link=get_link)
+
+    entity = robot({"a": 0, "b": 1})
+    scene = SimScene(mover=SimpleNamespace(entity=entity))
+    layout = JointLayout(tip_link_name="a")
+    data = SimpleNamespace(entity=entity, pos=np.array([[1., 2., 3.], [4., 5., 6.]]),
+                           quat=np.array([[1., 0., 0., 0.]]*2))
+
+    def current():
+        return scene.actual_tip_pose_world(layout, snapshot=data)[0]
+
+    np.testing.assert_array_equal(current(), [1., 2., 3.])
+    data.pos[0] *= 2.
+    np.testing.assert_array_equal(current(), [2., 4., 6.])
+    assert calls == ["a"]
+    layout.tip_link_name = "b"
+    np.testing.assert_array_equal(current(), [4., 5., 6.])
+    data.entity = scene.mover.entity = robot({"a": 1, "b": 0})
+    np.testing.assert_array_equal(current(), [2., 4., 6.])
+    assert calls == ["a", "b", "b"]
+
+
+def test_arm_scalar_matches_numpy_at_limits_and_nonfinite_values():
+    from elesim_sim.runtime import _clip_arm_scalar
+
+    for low, high in ((-.12, 0.), (-0., 1.), (-.3, .3), (.1, .1), (.3, -.3),
+                      (np.nan, .3), (-.3, np.nan)):
+        for value in (low, high, np.nextafter(low, -np.inf), np.nextafter(high, np.inf),
+                      -.05, 0., -0., np.nan, np.inf, -np.inf):
+            expected = float(np.clip(float(value), low, high))
+            actual = _clip_arm_scalar(float(value), low, high)
+            assert np.float64(actual).tobytes() == np.float64(expected).tobytes()
+
+
+def test_arm_target_uses_dof_order_and_rate_limited_claws():
+    mover = SimMover.__new__(SimMover)
+    mover.limit = JointLimit(-90., 90., 30.)
+    mover.bend_lim = mover.limit.bend_lim_rad()
+    mover.n_nodes, mover.n_seg = 2, 1
+    mover._linear_joint_name, mover._roll_joint_name = "x", "r"
+    mover._bend_joint_names = ["a", "b"]
+    mover.joint_names = ["b", "r", "x", "a"]
+    target = mover.target_from_4dof(.1, -2., 2., -.15)
+    np.testing.assert_array_equal(target, [-.15, -np.pi / 2, 0., mover.bend_lim])
+    mover._claw_rate, mover.p = .25, SimpleNamespace(dt=.01)
+    mover._claw_left_cmd = mover._claw_right_cmd = 0.
+    mover._claw_left_target, mover._claw_right_target = -.02, .001
+    mover._step_claws()
+    assert (mover._claw_left_cmd, mover._claw_right_cmd) == (-.0025, .001)

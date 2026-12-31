@@ -9,6 +9,9 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from elesim_protocol.dds_transport import peer_node_key
+from elesim_protocol.contracts import SENSOR_CONTRACTS
+from elesim_protocol.lidar import lidar_topic
+from elesim_protocol.messages import CAPABILITY_LIDAR
 
 from elesim_setup._security_storage import EnclaveIdentity, SROS2_ROLES, secure_absolute
 
@@ -81,6 +84,15 @@ def render_role_policy(
         publish.add(
             f"{namespace}/peers/{carrier_keys[target_role]}/*/motion"
         )
+
+    # Only the normalized EleSim sensor may cross the role boundary.
+    # No Unitree topic or wildcard participates in this grant.
+    laser = SENSOR_CONTRACTS[CAPABILITY_LIDAR]
+    if role in laser.sender_roles:
+        publish.add(lidar_topic(namespace, endpoint_id))
+    if role in laser.receiver_roles:
+        subscribe.update(lidar_topic(namespace, endpoints[source])
+                         for source in laser.sender_roles if source in endpoint_keys)
 
     rgbd_topics = {
         target_role: f"/{system_id}/{endpoint_keys[target_role]}/rgbd/frame"

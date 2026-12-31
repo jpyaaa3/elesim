@@ -1333,3 +1333,33 @@ def test_forecast_materialization_leaves_live_gait_and_solver_inputs_unchanged(h
         forced += solve and tick % 3 != 0
         previous = reference[:, 0].copy()
     assert omitted and forced
+
+
+@pytest.mark.parametrize("size", [3, 4, 9, 12, 13])
+def test_solver_checks_owned_vector_for_every_nonfinite_position(size):
+    from elesim_sim.robot.go2.pympc_solver import _finite_array
+
+    source = np.arange(size * 2, dtype=np.float32)[::2]
+    result = _finite_array("vector", source, (size,))
+    assert result.dtype == np.float64 and result.flags.c_contiguous
+    assert not np.shares_memory(source, result)
+    for index in range(size):
+        for bad in (np.nan, np.inf, -np.inf):
+            source[index] = bad
+            with pytest.raises(ValueError, match="finite"):
+                _finite_array("vector", source, (size,))
+        source[index] = 0.
+
+
+def test_solver_inertia_symmetry_preserves_both_relative_tolerances():
+    from elesim_sim.robot.go2.pympc_solver import _symmetric_inertia
+
+    for i, j in ((0, 1), (0, 2), (1, 2)):
+        for x in (0., 1e-7, -0.21, 0.5, 1e20):
+            edge = x + 1e-9 + 1e-6 * abs(x)
+            for y in (x, np.nextafter(edge, x), edge, np.nextafter(edge, np.inf), x + 1.):
+                matrix = np.eye(3)
+                matrix[i, j], matrix[j, i] = x, y
+                for value in (matrix, matrix.T):
+                    assert _symmetric_inertia(value) == np.allclose(
+                        value, value.T, rtol=1e-6, atol=1e-9)

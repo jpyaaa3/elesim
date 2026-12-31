@@ -1,0 +1,40 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -21,6 +21,13 @@
+     """Separate trial provenance from the controller's accessible specification."""
+     case = spec.copy()
+     meta = case.pop('evidence', None)
++    if 'lateral_ramp_probe' in case and (
++            meta is not None or legacy_freeze or case.get('split') != 'development'
++            or case.get('path') != 'D2' or case.get('key') not in ('AQ', 'DE')
++            or not case.get('boot') or not case.get('guarded_landing')
++            or 'train_block' in case or type(case['lateral_ramp_probe']) is not int
++            or case['lateral_ramp_probe'] not in (-2, 0)):
++        raise ValueError('Ramp probes require an exposed lateral development case')
+     if meta is None:
+         return case, dict(plan_hash=worker_hash, freeze=legacy_freeze)
+     if (legacy_freeze or 'train_block' in case or set(meta) != {
+@@ -48,6 +55,12 @@
+     return case, dict(meta, worker_plan_sha256=worker_hash)
+ 
+ 
++def lateral_ramp(age, curvature):
++    """Redistribute deceleration within 240 ms, preserving command integral."""
++    t = min(1., age/24.)
++    return 1.-t + curvature*t*(1.-t)*(1.-2.*t)
++
++
+ def command(key):
+     return np.array([.8*(('W' in key)-('S' in key)), .35*(('A' in key)-('D' in key)),
+                      .8*(('Q' in key)-('E' in key))])
+@@ -572,6 +585,10 @@
+                     last = last+np.array(case['probe'])
+             age=-1 if release is None else k-release
+             actual=last if age<0 else last*max(0.,1.-age/24) if path!='B' else u
++            if age >= 0 and 'lateral_ramp_probe' in case:
++                if last[0] or last[1]*last[2] <= 0 or hasattr(finish,'ramp_factor'):
++                    raise ValueError('Incompatible lateral braking route')
++                actual=last*lateral_ramp(age, case['lateral_ramp_probe'])
+             if age>=0 and hasattr(finish,'ramp_factor'):
+                 if getattr(finish,'departing',None) is not None:
+                     finish.observe_release(age,sensed)

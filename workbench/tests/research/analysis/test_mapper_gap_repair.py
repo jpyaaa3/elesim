@@ -36,7 +36,7 @@ for(const D of [85,100,150,200])for(const roll of [-90,90]){
 }
 console.log(JSON.stringify(report));
 '''
-        report = json.loads(subprocess.check_output(['node'], input=model + kernel + probe, text=True))
+        report = json.loads(subprocess.check_output(['node'], input=model + kernel + probe, text=True, timeout=60))
         self.assertGreater(report['valid'], 500, report)
         self.assertGreater(report['validRecovered'] / report['valid'], .99, report)
         self.assertLess(report['maxError'], 1e-4, report)
@@ -64,7 +64,7 @@ for(const [pixel,seed] of poseSeeds)if(seed.verified){verified++;
 }
 console.log(JSON.stringify({initial,verified,invalid,lost}));
 '''
-        report = json.loads(subprocess.check_output(['node'], input=STUB + script + probe, text=True))
+        report = json.loads(subprocess.check_output(['node'], input=STUB + script + probe, text=True, timeout=60))
         self.assertGreater(report['initial'], 10, report)
         self.assertGreater(report['verified'], 10, report)
         self.assertEqual(report['invalid'], 0, report)

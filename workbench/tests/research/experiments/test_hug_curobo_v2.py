@@ -25,7 +25,10 @@ def test_restore_keeps_exact_coupling_and_excludes_only_plate_collision(tmp_path
     assert root.find("link[@name='gripper_base']").findall('collision')
     assert root.find("link[@name='camera']").findall('collision')
     assert len(root.findall('joint/mimic')) == 8
-    assert hashes and all(len(v) == 64 for v in hashes.values())
+    from hashlib import sha256
+    meshes = {mesh.get('filename') for mesh in root.findall('.//mesh')}
+    assert meshes
+    assert hashes == {name: sha256(Path(name).read_bytes()).hexdigest() for name in meshes}
     names = json.loads((source / 'metadata.json').read_text())['joint_names']
     q = [-.08, -.9, -.3, .4]
     old = urdf_poses(source / 'arm.urdf', names, q)
@@ -153,7 +156,7 @@ def test_task_velocity_mapping_preserves_already_per_node_bends_and_stricter_urd
     rate = [.0005, .01, .003, .003]
     np.testing.assert_allclose(task_velocity_limits([.2, 3.5, 1., 1.], rate), [.05, 1., .3, .3])
     np.testing.assert_allclose(task_velocity_limits([.02, .5, .1, .2], rate), [.02, .5, .1, .2])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='positive finite joint speeds'):
         task_velocity_limits([.2, 3.5, 1., 1.], [0, .01, .003, .003])
 
 

@@ -53,7 +53,7 @@ def test_feasibility_before_genesis_import():
         require_feasible([0,-np.pi/2,0,0],[0,np.pi/2,0,0])
 
 
-def test_budget_disqualifies_but_keeps_evaluating_until_a_hard_stop():
+def roll_trial():
     home=np.zeros(4);t=Tracker(1,[0.],.01)
     s=dict(actual=np.zeros((1,4)),actual_vel=np.zeros((1,4)),
            object_pos=np.zeros((1,3)),object_quat=np.array([[1.,0,0,0]]),
@@ -61,6 +61,11 @@ def test_budget_disqualifies_but_keeps_evaluating_until_a_hard_stop():
            fault=np.zeros(1,bool),wrong=np.zeros(1,bool),contact_force=np.ones(1),
            contact_penetration=np.zeros(1))
     prev=np.zeros((1,4));lo=np.full(4,-10.);hi=np.full(4,10.);rate=np.ones(4)
+    return home, t, s, prev, lo, hi, rate
+
+
+def test_budget_disqualifies_but_keeps_evaluating_until_a_hard_stop():
+    home, t, s, prev, lo, hi, rate = roll_trial()
     for k in range(3):
         cmd=prev.copy();cmd[0,1]+=80/SCALE[1]
         t.update(s,cmd,prev,home,lo,hi,rate,[0,0,0]);prev=cmd
@@ -87,13 +92,7 @@ def test_budget_disqualifies_but_keeps_evaluating_until_a_hard_stop():
 @pytest.mark.parametrize("sign",[1,-1])
 @pytest.mark.parametrize("steps,rejected", [([80,0,-1],True),([90,90,-10,10],False),([90,89.9,-.1],True)])
 def test_initial_roll_direction_lock(sign,steps,rejected):
-    home=np.zeros(4);t=Tracker(1,[0.],.01)
-    s=dict(actual=np.zeros((1,4)),actual_vel=np.zeros((1,4)),
-           object_pos=np.zeros((1,3)),object_quat=np.array([[1.,0,0,0]]),
-           object_vel=np.zeros((1,3)),object_ang=np.zeros((1,3)),floor=np.ones(1,bool),
-           fault=np.zeros(1,bool),wrong=np.zeros(1,bool),contact_force=np.ones(1),
-           contact_penetration=np.zeros(1))
-    prev=np.zeros((1,4));lo=np.full(4,-10.);hi=np.full(4,10.);rate=np.ones(4)
+    home, t, s, prev, lo, hi, rate = roll_trial()
     for step in steps:
         cmd=prev.copy();cmd[0,1]+=sign*step/SCALE[1]
         t.update(s,cmd,prev,home,lo,hi,rate,[0,0,0]);prev=cmd

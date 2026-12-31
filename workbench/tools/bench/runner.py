@@ -37,6 +37,31 @@ def source_identity() -> dict:
                          if (dist := next(iter(importlib.metadata.distributions(name=name)), None))}}
 
 
+def _slam_coverage(plan, work, score):
+    """This development gate is independent of the yet-to-be-frozen accuracy criteria."""
+    replay = json.loads((work / "predictions/run/report.json").read_text())
+    count, tracked = score["frames"], score["tracked"]
+    if (type(count) is not int or type(tracked) is not int or not 0 <= tracked <= count
+            or not 3 <= count <= 5000 or score.get("schema_version") != 1
+            or type(score["max_gap_frames"]) is not int or not 0 <= score["max_gap_frames"] <= count
+            or type(score["surface"]["points"]) is not int or score["surface"]["points"] < 0
+            or type(score["coverage"]) not in (int, float) or score["coverage"] != tracked/count
+            or replay["mode"] != plan["parameters"]["mode"] or replay["frames"] != count
+            or replay["tracked"] != tracked or replay["points"] != score["surface"]["points"]):
+        raise ValueError("inconsistent SLAM replay and evaluation")
+    if plan["name"] == "slam-room":
+        params = plan["parameters"]
+        scene = json.loads((work / "capture/room/evaluation/parameters.json").read_text())
+        if (any(scene[key] != params[key] for key in ("case", "count", "seed", "noise"))
+                or scene.get("imu", False) != params.get("imu", False)
+                or scene.get("initial_tilt_deg") != params.get("initial_tilt_deg")
+                or count != params["count"] or scene["sensors"] != replay["sensor_digest"]):
+            raise ValueError("unexpected SLAM room or sensor digest")
+    accepted = tracked == count and score["max_gap_frames"] == 0 and replay["points"] > 0
+    return {"complete": True, "accepted": accepted, "result": score,
+            "sensor_digest": replay["sensor_digest"], "quality_acceptance": "pending"}
+
+
 def assess(plan: dict, work: Path) -> dict:
     relative = PurePosixPath(plan["result"])
     if relative.is_absolute() or ".." in relative.parts or "\\" in plan["result"]:
@@ -56,6 +81,8 @@ def assess(plan: dict, work: Path) -> dict:
         return {"complete": complete, "accepted": bool(accepted), "summaries": summaries}
     result = json.loads(path.read_text())
     json.dumps(result, allow_nan=False)
+    if plan["gate"] == "slam-coverage":
+        return _slam_coverage(plan, work, result)
     if type(result.get("accepted")) is not bool:
         raise ValueError("evaluator did not declare a boolean accepted result")
     return {"complete": result.get("complete", True) is True, "accepted": result["accepted"],
@@ -148,6 +175,11 @@ def _input_fingerprints(plan: Plan, run: Path) -> dict:
                                    for key, other in inputs.items() if key != "truth"):
             raise ValueError("private truth must be separate from inference inputs")
     fingerprints = {name: inventory(path) for name, path in inputs.items()}
+    if plan.name == "slam-replay":
+        sensor = json.loads((inputs["sensors"] / "manifest.json").read_text())
+        scene = json.loads((inputs["truth"] / "parameters.json").read_text())
+        if sensor["sha256"] != scene["sensors"] or sensor["count"] != scene["count"]:
+            raise ValueError("SLAM sensors and evaluator truth belong to different recordings")
     for name in ("config", "pilot_config"):
         if name in inputs:
             for parent in config_sources(inputs[name])[1:]:
@@ -232,6 +264,10 @@ def run(plan: Plan, destination: Path, executor=None) -> dict:
             if any(record["exit_code"] for record in records) and queue:
                 raise RuntimeError(f"worker failed before evaluation: {stage.name}")
         decision = assess(document, work)
+        if plan.name == "slam-replay":
+            sensor = json.loads((Path(plan.inputs["sensors"]) / "manifest.json").read_text())
+            if decision["sensor_digest"] != sensor["sha256"] or decision["result"]["frames"] != sensor["count"]:
+                raise ValueError("SLAM evaluation did not use the declared recording")
         phase_start = time.monotonic()
         try:
             after = _input_fingerprints(plan, destination)
@@ -277,9 +313,12 @@ def verify(run: Path) -> dict:
         raise ValueError("manifest completion/acceptance must be consistent booleans")
     check_artifacts(run, manifest)
     if manifest.get("complete"):
-        decision = assess(json.loads((run / "plan.json").read_text()), run / "work")
+        plan = json.loads((run / "plan.json").read_text())
+        decision = assess(plan, run / "work")
         if not decision["complete"] or decision["accepted"] != manifest["accepted"]:
             raise ValueError("saved acceptance differs from re-evaluation")
+        if plan["gate"] == "slam-coverage" and manifest.get("decision") != decision:
+            raise ValueError("saved SLAM metrics differ from evaluation")
     return manifest
 
 
@@ -296,5 +335,7 @@ def report(run: Path) -> str:
             f"timings={json.dumps(manifest['timings'])}\n")
     if manifest.get("error"):
         text += manifest["error"] + "\n"
+    if manifest.get("family") == "slam" and manifest["complete"]:
+        text += "metrics=" + json.dumps(manifest["decision"]["result"]) + "\n"
     (run / "report.txt").write_text(text, encoding="utf-8")
     return text

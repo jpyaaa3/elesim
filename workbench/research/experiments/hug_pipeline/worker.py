@@ -9,6 +9,10 @@ from .contracts import load_study,save,canonical
 
 def run(job):
     root=Path(job['root']);study=load_study(root);out=Path(job['output']);kind=job['kind']
+    video=not study.get('compact',False)
+    if study.get('d100_physics') and kind!='ppo-plan':
+        from workbench.research.experiments.hug_c.experiment import check_versions
+        check_versions()
     if kind=='screen':
         from .screen import screen
         screen(root,study,out)
@@ -28,16 +32,19 @@ def run(job):
         return dict(accepted=True,**env.bank.report)
     if kind=='train':
         from .learning import train
-        train(Path(job['plan'])/'plan',out/'training',num_envs=study['budgets']['num_envs'],
+        result=train(Path(job['plan'])/'plan',out/'training',num_envs=study['budgets']['num_envs'],
               iterations=job.get('iterations',study['budgets']['iterations']),backend=study['backend'],
-              resume=Path(job['resume']) if job.get('resume') else None,study_root=root)
-        return dict(accepted=True,home_verified=False,training_budget_finished=True)
+              resume=Path(job['resume']) if job.get('resume') else None,study_root=root,
+              verified_stop=study.get('verified_stop',False),progress_video=video)
+        return dict(accepted=True,home_verified=result['home_verified'],
+                    training_budget_finished=result['status']=='training_budget_finished',
+                    updates=result['updates'])
     if kind in ('policy','progress','replay','aligned','interpolation'):
         from .evaluation import evaluate
         if kind in ('policy','progress'):
-            return evaluate(study,case,out,policy_path=Path(job['policy']),repetitions=1 if kind=='progress' else 3)
+            return evaluate(study,case,out,policy_path=Path(job['policy']),repetitions=1 if kind=='progress' else 3,video=video)
         with np.load(job['trajectory'],allow_pickle=False) as data:commands=data['commands'].copy()
-        return evaluate(study,case,out,commands=commands,repetitions=3,video=kind!='interpolation')
+        return evaluate(study,case,out,commands=commands,repetitions=3,video=video and kind!='interpolation')
     raise ValueError('Unknown worker '+kind)
 
 

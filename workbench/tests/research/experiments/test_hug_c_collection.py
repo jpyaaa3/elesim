@@ -9,25 +9,14 @@ import pytest
 
 from elesim_sim.rl.trajectory import Trajectory
 from workbench.research.experiments.hug_c import collection, configure as cfg
-from workbench.tests.research.experiments.hug_c_fixtures import with_preparation
+from workbench.tests.research.experiments.hug_c_fixtures import synthetic_mapper
 
 
 @pytest.fixture
 def prepared(tmp_path):
     # Embedded DATA deliberately throws. The toy linear XY map is not robot geometry.
     mapper=tmp_path/'mapper.html'
-    mapper.write_text(with_preparation('''const DATA=(()=>{throw Error("stored points are forbidden")})();
-const rot=()=>{};
-function model(q3,q4){if(q3<-25||q4<-25)return {candidates:[]};return {candidates:[{x:q3,y:200-q4,mu:.2,kind:'side',branch:-1}]};}
-let current=[];
-const CONTACT_OVERLAP_TOL_MM=1;
-function collisionGeometry(){return [];}
-function selfCollision(){return false;}
-function objectCollision(){return false;}
-function inverseContactPose(x,y,D,roll,seed){
- const q3=x,q4=200-y;return {q3,q4,c:model(q3,q4).candidates[0]};
-}
-function muLimit(){}'''))
+    mapper.write_text(synthetic_mapper())
     output=tmp_path/'collection'
     plan=collection.prepare_collection(mapper,output,step=10,validation=3,test=4)
     return mapper,output,plan
@@ -41,7 +30,7 @@ def target(plan):
 
 def test_five_independent_diameters_are_only_prepared_not_trained(prepared):
     _,output,plan=prepared
-    assert [p['diameter_mm'] for p in plan['profiles']]==list(collection.DIAMETERS)
+    assert [p['diameter_mm'] for p in plan['profiles']]==[100, 125, 150, 175, 200]
     assert not list(output.rglob('model_*.pt')) and not list(output.rglob('study'))
     ids=[]
     for p in plan['profiles']:
@@ -114,10 +103,15 @@ def test_selects_three_policy_paths_only_after_all_evaluation_gates(prepared):
     assert result['readiness']=='validated-anchor-selection'
     assert len(result['anchors'])==3
     assert all(Path(a['policy_npz']).is_file() and Path(a['trajectory_npz']).is_file() for a in result['anchors'])
-    report=root/'position-robustness.json';bad=json.loads(report.read_text());bad['successes']=2
-    report.write_text(json.dumps(bad))
-    with pytest.raises(ValueError,match='evaluation evidence'):
-        collection.resolve(output/'collection.json',mapper,target(plan),150)
+    for name in ('validation-report', 'position-robustness', 'test-report'):
+        report = root / f'{name}.json'
+        original = report.read_bytes()
+        bad = json.loads(original)
+        bad['successes'] -= 1
+        report.write_text(json.dumps(bad))
+        with pytest.raises(ValueError, match='evaluation evidence'):
+            collection.resolve(output/'collection.json', mapper, target(plan), 150)
+        report.write_bytes(original)
 
 
 def test_collection_run_stops_at_first_failure_and_defaults_to_512(prepared,monkeypatch):

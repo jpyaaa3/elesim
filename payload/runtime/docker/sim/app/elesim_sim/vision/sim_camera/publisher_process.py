@@ -25,12 +25,14 @@ class _Slot:
     width: int
     height: int
     pixels: Any
+    with_depth: bool
 
-    def views(self) -> tuple[np.ndarray, np.ndarray]:
+    def views(self) -> tuple[np.ndarray, np.ndarray | None]:
         # Depth first keeps uint16 aligned even for an odd number of pixels.
         count = self.width * self.height
-        depth = np.frombuffer(self.pixels, np.uint16, count).reshape(self.height, self.width)
-        color = np.frombuffer(self.pixels, np.uint8, offset=2 * count)
+        depth = (np.frombuffer(self.pixels, np.uint16, count).reshape(self.height, self.width)
+                 if self.with_depth else None)
+        color = np.frombuffer(self.pixels, np.uint8, offset=2 * count if self.with_depth else 0)
         return color.reshape(self.height, self.width, 3), depth
 
 
@@ -45,7 +47,9 @@ def _publisher_main(
             return
         try:
             color, depth = slot.views()
-            color.flags.writeable = depth.flags.writeable = False
+            color.flags.writeable = False
+            if depth is not None:
+                depth.flags.writeable = False
             channel.send((True, publisher.bound_endpoint))
             while True:
                 metadata, has_depth = channel.recv()
@@ -85,8 +89,11 @@ class SimCameraPublisherProcess:
         self._lock = threading.Lock()
         self._closed = False
         context = mp.get_context("spawn")
-        self._slot_bytes = width * height * 5
-        slot = _Slot(width, height, context.RawArray("B", self._slot_bytes))
+        # The legacy raw writer always validates a shaped depth array.
+        encoded = str(options.get("wire_format", "")).strip().lower() == "encoded-rgbd-v1"
+        with_depth = not encoded or bool(options.get("send_depth", True))
+        self._slot_bytes = width * height * (5 if with_depth else 3)
+        slot = _Slot(width, height, context.RawArray("B", self._slot_bytes), with_depth)
         self._color, self._depth = slot.views()
         self._channel, child = context.Pipe()
         self._process = context.Process(
@@ -134,8 +141,9 @@ class SimCameraPublisherProcess:
             return True
 
     def _publish(self, frame: SimCameraFrame) -> None:
-        color, depth = frame.color_bgr, frame.depth_raw
-        if (frame.intrinsics.height, frame.intrinsics.width) != self._depth.shape:
+        color = frame.color_bgr
+        depth = frame.depth_raw if self._depth is not None else None
+        if (frame.intrinsics.height, frame.intrinsics.width) != self._color.shape[:2]:
             raise ValueError("RGB-D intrinsics do not match the shared slot")
         if color.shape != self._color.shape or color.dtype != np.uint8:
             raise ValueError("RGB-D slot requires matching uint8 BGR pixels")

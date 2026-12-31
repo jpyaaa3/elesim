@@ -1,0 +1,20 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -547,7 +547,8 @@
+                             from go2_lateral_support import LateralSupport
+                             finish=LateralSupport(gait.ref,stand,support)
+                     else:
+-                        finish=LoadedFinish(gait.ref,stand)
++                        from go2_robust_load_order import LoadOrder
++                        finish=LoadOrder(gait.ref,stand)
+                 if release is not None and np.any(u) and k%2==0 and finish.hold and ready:
+                     entry=release=None
+                     gait.frames.fill(0.)
+@@ -718,6 +719,7 @@
+                             **(correction.export() if correction else {}),
+                             **(robust.export() if robust is not None else {}),
+                             **({'route_log':routes.log} if routes is not None else {}),
++                            order_log=np.asarray(finish.order_log,dtype=float).reshape(-1,9),
+                             **({'landing_log':np.asarray(landing_loads.log).reshape(-1,11)}
+                                if landing_loads is not None else {}),
+                             **(terrain.export() if terrain else {}),

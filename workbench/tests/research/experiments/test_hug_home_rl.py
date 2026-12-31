@@ -70,7 +70,7 @@ def test_window_checkpoint_restores_rng_and_final_home_is_explicit():
     state=json.loads(json.dumps(c.state_dict()));d=WindowCurriculum(4);d.load_state_dict(state)
     a,_=c.sample(1000);b,_=d.sample(1000)
     assert np.array_equal(a,b) and -.1<np.mean(a==-1)-.5<.1
-    with pytest.raises(ValueError):WindowCurriculum(4,dict(overlap_bins=2)).load_state_dict(state)
+    with pytest.raises(ValueError, match="Invalid curriculum checkpoint"):WindowCurriculum(4,dict(overlap_bins=2)).load_state_dict(state)
 
 
 def fixture():
@@ -90,8 +90,21 @@ def test_forward_prefix_starts_at_home_and_has_no_grasp_admission_requirement():
     path,meta,base=fixture();assert validate_prefix(path,meta,base)==110
 
 
-@pytest.mark.parametrize('change',['clock','home','object','velocity','fault','wrong','slew','drift','missing','nan','old_direction','history'])
-def test_bad_forward_prefix_is_rejected(change):
+@pytest.mark.parametrize('change,reason', [
+    ('clock', 'prefix clock'),
+    ('home', 'must start at Home'),
+    ('object', 'nominal object start'),
+    ('velocity', 'nominal object start'),
+    ('fault', 'Unsafe prefix'),
+    ('wrong', 'Unsafe prefix'),
+    ('slew', 'bounds/rate'),
+    ('drift', 'floor-supported object'),
+    ('missing', 'missing prefix fields'),
+    ('nan', 'Invalid prefix array actual_vel'),
+    ('old_direction', 'Prefix provenance'),
+    ('history', 'Prefix provenance'),
+])
+def test_bad_forward_prefix_is_rejected(change,reason):
     path,meta,base=fixture()
     if change=='clock':path['time_s'][2]+=.001
     if change=='home':path['command'][0,0]=0
@@ -104,7 +117,8 @@ def test_bad_forward_prefix_is_rejected(change):
     if change=='nan':path['actual_vel'][2,0]=np.nan
     if change=='old_direction':meta['phase']='grasp-to-home'
     if change=='history':meta['task_history_reset_at_handoff']=False
-    with pytest.raises((ValueError,RuntimeError)):validate_prefix(path,meta,base)
+    with pytest.raises(ValueError, match=reason):
+        validate_prefix(path,meta,base)
 
 
 def prepare_fixture(tmp_path,monkeypatch):
@@ -147,8 +161,14 @@ def test_prepared_plan_is_portable_and_orders_endpoint_to_original_home(tmp_path
     assert path['joint_q'].shape==(111,24) and plan['smoothness']['budget']==1
 
 
-@pytest.mark.parametrize('change',['model','policy','ordering','fault_resigned','budget'])
-def test_plan_tampering_or_resigned_unsafe_prefix_rejected(tmp_path,monkeypatch,change):
+@pytest.mark.parametrize('change,reason', [
+    ('model', 'artifact mismatch'),
+    ('policy', 'artifact mismatch'),
+    ('ordering', 'reset ordering'),
+    ('fault_resigned', 'Unsafe prefix'),
+    ('budget', 'Invalid smoothness budget'),
+])
+def test_plan_tampering_or_resigned_unsafe_prefix_rejected(tmp_path,monkeypatch,change,reason):
     from workbench.research.experiments.hug_home_rl.data import load_plan,sha
     out,plan,_,_=prepare_fixture(tmp_path,monkeypatch)
     if change=='model':(out/'initial-model.pt').write_bytes(b'changed')
@@ -160,4 +180,5 @@ def test_plan_tampering_or_resigned_unsafe_prefix_rejected(tmp_path,monkeypatch,
         path['fault'][3]=True;np.savez_compressed(out/'reference-path.npz',**path)
         plan['reference_path_sha256']=sha(out/'reference-path.npz')
     (out/'plan.json').write_text(json.dumps(plan))
-    with pytest.raises((ValueError,RuntimeError)):load_plan(out)
+    with pytest.raises(ValueError, match=reason):
+        load_plan(out)

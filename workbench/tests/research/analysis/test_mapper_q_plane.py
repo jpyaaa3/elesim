@@ -16,7 +16,7 @@ MAPPER = Path(os.environ.get('HUGMAP_MAPPER_HTML', '/home/user/ws/hugmap/mapper.
 class MapperQPlaneTests(unittest.TestCase):
     def run_probe(self, probe):
         script = re.search(r'<script>(.*?)</script>', MAPPER.read_text(), re.S).group(1)
-        return json.loads(subprocess.check_output(['node'], input=STUB + script + probe, text=True))
+        return json.loads(subprocess.check_output(['node'], input=STUB + script + probe, text=True, timeout=60))
 
     def test_switching_preserves_both_maps_and_scan_position(self):
         result = self.run_probe(r'''

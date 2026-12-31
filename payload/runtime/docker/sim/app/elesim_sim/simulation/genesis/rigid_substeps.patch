@@ -5,11 +5,24 @@
  
  import genesis as gs
 +from quadrants.lang import impl as qd_impl
-+from quadrants.lang._rigid_replay import recording, replay_middle
++from quadrants.lang._rigid_replay import CpuLaunches, cpu_launches, recording, replay_middle
  from genesis.grad.bridge import ReadNode, StepNode
  from genesis.options.morphs import Morph
  from genesis.options.solvers import IPCCouplerOptions, LegacyCouplerOptions, SAPCouplerOptions
-@@ -411,11 +413,57 @@
+@@ -247,4 +249,5 @@
+     def reset(self, state: SimState, envs_idx=None):
++        vars(self).pop("_cpu_launches", None)
+         for solver, solver_state in zip(self._solvers, state):
+             if solver.n_entities > 0:
+                 solver.set_state(0, solver_state, envs_idx)
+@@ -401,4 +404,6 @@
+     def step(self, in_backward=False):
++        previous_cpu = vars(self).pop("_cpu_launches", None)
++        current_cpu = None
+         # Check errno at the very beginning of the step.
+         # This will trigger GPU sync, but it is not a big deal at the point, since we are going to enqueue very large
+         # kernel right away. Moreover, if computations are still not done at this point, then the queue will just
+@@ -411,11 +416,69 @@
          if not in_backward:
              self._steps += 1
  
@@ -63,6 +76,18 @@
 +                            cleared_external = rigid.substep(self.cur_substep_local, batch_index=i)
 +                        self._cur_substep_global += 1
 +                    cleared_external = not prescribed and bool(cleared_external)
++                elif (self._substeps == 4 and not in_backward and gs.device.type == "cpu"
++                      and rigid.n_envs == 0 and not rigid._use_hibernation and not rigid._subscribers
++                      and not rigid._is_backward and "substep" not in vars(rigid)
++                      and not qd_impl.current_cfg().debug and cpu_launches.get() is None):
++                    current_cpu = CpuLaunches(rigid, previous_cpu)
++                    token = cpu_launches.set(current_cpu)
++                    try:
++                        for _ in range(self._substeps):
++                            rigid.substep(self.cur_substep_local)
++                            self._cur_substep_global += 1
++                    finally:
++                        cpu_launches.reset(token)
 +                else:
 +                    for _ in range(self._substeps):
 +                        rigid.substep(self.cur_substep_local)
@@ -70,7 +95,7 @@
              else:
                  inputs = self.process_input(in_backward=in_backward)
                  for _ in range(self._substeps):
-@@ -435,7 +483,7 @@
+@@ -435,12 +498,16 @@
                          self, self.cur_step_global, self._grad_epoch, self._grad_token, *step_inputs.values()
                      )
  
@@ -79,6 +104,16 @@
                  self.rigid_solver.clear_external_force()
  
          with self._step_timer.phase("sensors"):
+             self._sensor_manager.step()
++        if current_cpu is not None:
++            # Publish only after every substep, force clear and sensor succeeds.
++            current_cpu.pending.clear()
++            self._cpu_launches = current_cpu
+-
++
+     def _step_grad(self):
+         self._steps -= 1
+         for _ in range(self._substeps - 1, -1, -1):
 --- genesis/engine/solvers/rigid/collider/collider.py
 +++ genesis/engine/solvers/rigid/collider/collider.py
 @@ -54,6 +54,8 @@

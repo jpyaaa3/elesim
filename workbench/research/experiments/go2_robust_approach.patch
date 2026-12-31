@@ -1,0 +1,23 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -171,6 +171,11 @@
+             raise ValueError('Joint control requires the D2 walking and landing path')
+         switch=Intervention(case['ablate'],n) if 'ablate' in case else None
+         robust=RobustControl(case['robust'],gait.ref['feet'],intervention=switch)
++        if 'approach_probe' in case:
++            if freeze or 'role' in evidence:
++                raise ValueError('No approach probe in registered evaluation')
++            from go2_robust_approach import ApproachProbe
++            robust.actor=ApproachProbe(case)
+     if path=='D1':
+         from go2_compound_residual import ResidualPPO
+         policy=ResidualPPO.load(Path(case['checkpoint']),resume=False)
+@@ -637,6 +642,8 @@
+                 states[-1]=finish.phase
+                 fault=finish.fault
+                 if robust is not None:
++                    if 'approach_probe' in case:
++                        robust.actor.landing(finish)
+                     landing=robust.target(k,sensed,u,landing,True,finish.phase)
+                 robot.control_dofs_position(landing,dofs_idx_local=gait.indices)
+             elif entry is None:

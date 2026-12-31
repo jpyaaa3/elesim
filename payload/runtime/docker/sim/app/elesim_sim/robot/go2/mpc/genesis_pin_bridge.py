@@ -39,6 +39,9 @@ def synchronize_model_inertias(model, entity) -> None:
         model.inertias[joint] = inertia
 
 
+_MIN_TWIST = 0.02
+
+
 class GenesisPinBridge:
     """Sync Genesis GO2 entity state into Pinocchio PinGo2Model q/dq vectors."""
 
@@ -82,18 +85,15 @@ class GenesisPinBridge:
         *,
         min_motion: float,
     ) -> tuple[np.ndarray, bool]:
-        if estimate is None or not np.all(np.isfinite(estimate)):
+        if estimate is None:
             return readback, False
         # Genesis link twist readbacks can stay at zero while poses advance.
         # Keep them when they are meaningful; use the independently measured
         # pose delta when a near-zero readback contradicts clear motion.
-        if (
-            np.all(np.isfinite(readback))
-            and np.linalg.norm(readback) < 0.02
-            and np.linalg.norm(estimate) > min_motion
-        ):
-            return estimate, True
-        if not np.all(np.isfinite(readback)):
+        finite = np.isfinite(readback).all()
+        if finite and np.linalg.norm(readback) >= _MIN_TWIST:
+            return readback, False
+        if np.isfinite(estimate).all() and (not finite or np.linalg.norm(estimate) > min_motion):
             return estimate, True
         return readback, False
 
@@ -125,14 +125,25 @@ class GenesisPinBridge:
         finite_difference_angular = None
         if self._previous_base_pose is not None and elapsed is not None and elapsed > 0.0:
             previous_pos, previous_rot = self._previous_base_pose
-            world_rotation_delta = (rot * previous_rot.inv()).as_rotvec() / elapsed
-            vectors.extend(((pos - previous_pos) / elapsed, world_rotation_delta))
+            vectors.append((pos - previous_pos) / elapsed)
+            # Predict whether we'll need the angular fallback. This is only
+            # a batching hint. The measured body twist below decides validity.
+            if max(abs(ang_world[0]), abs(ang_world[1]), abs(ang_world[2])) < _MIN_TWIST:
+                vectors.append((rot * previous_rot.inv()).as_rotvec() / elapsed)
         # All vectors use this tick's same world-to-body transform. Keep the
         # pose-difference fallback and its thresholds after the shared apply.
-        transformed = rot.inv().apply(np.stack(vectors))
+        inverse = rot.inv()
+        transformed = inverse.apply(np.asarray(vectors))
         vel_body, ang_body = transformed[:2]
-        if len(vectors) == 4:
-            finite_difference_linear, finite_difference_angular = transformed[2:]
+        if len(vectors) >= 3:
+            finite_difference_linear = transformed[2]
+            if len(vectors) == 4:
+                finite_difference_angular = transformed[3]
+            elif not (np.isfinite(ang_body).all() and np.linalg.norm(ang_body) >= _MIN_TWIST):
+                # Nonfinite values and rounding at the threshold can defeat
+                # the hint. Never skip a required pose estimate.
+                delta = (rot * previous_rot.inv()).as_rotvec() / elapsed
+                finite_difference_angular = inverse.apply(delta)
         self._previous_base_pose = (pos.copy(), rot)
 
         vel_body, linear_fallback = self._prefer_pose_difference(

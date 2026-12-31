@@ -304,3 +304,38 @@ def test_feedback_prefetch_failure_leaves_control_read_to_the_fault_handler():
     controller._pose_stage = "walk"
     assert controller.read_walk_snapshot() is None
     controller._state_reader.read.assert_called_once_with()
+
+
+@pytest.mark.parametrize("gap", [False, True])
+def test_payload_snapshot_selects_only_current_arm_links(gap):
+    entity = Entity()
+    links = entity.links[8:15]
+    if gap:
+        links.pop(3)
+    payload = ArmPayloadCompensator(entity, link_names={link.name for link in links})
+    capture = reader(entity)
+    for dx in (0., .1):
+        entity.values["pos"][10, 0] += dx
+        snapshot = capture.read()
+        props = payload._prepare_properties()
+        selected = payload._link_states(props, snapshot=snapshot)
+        assert np.shares_memory(selected[0], snapshot.pos) == (not gap)
+        a, b = payload.measure(snapshot=snapshot), payload.measure()
+        for name in ("com_world", "vel_world", "inertia_world"):
+            assert getattr(a, name).tobytes() == getattr(b, name).tobytes()
+    payload.rebind_entity(Entity())
+    assert payload._properties is None
+
+
+@pytest.mark.parametrize("field", ["pos", "quat"])
+def test_contiguous_payload_rejects_short_snapshot(field):
+    from dataclasses import replace
+    entity = Entity()
+    payload = ArmPayloadCompensator(entity, link_names={link.name for link in entity.links[9:]})
+    snapshot = reader(entity).read()
+    damaged = replace(snapshot, **{field: getattr(snapshot, field)[:10]})
+    with pytest.raises(ValueError, match="payload"):
+        payload.measure(snapshot=damaged)
+    payload.observe_without_dynamics(snapshot=damaged, dt=.01)
+    with pytest.raises(ValueError, match="missing links"):
+        payload._previous_center(payload._prepare_properties())

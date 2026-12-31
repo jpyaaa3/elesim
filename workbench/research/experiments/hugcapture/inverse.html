@@ -1,0 +1,75 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HugCapture · 역포용 지도</title>
+<style>
+body{margin:25px auto;max-width:1040px;padding:0 16px;font:16px/1.65 system-ui;color:#17324a;background:#f4f7fa}
+h1{font-size:26px}h2{margin:8px 0;font-size:22px}main{display:grid;grid-template-columns: minmax(300px,440px) 1fr;gap:25px}
+section{background:white;padding:16px;border-radius:14px}canvas{display:block;width:100%;cursor:crosshair}
+select,input,button{font:inherit;color:inherit;background:white;padding:5px;border:1px solid #c0d0dd;border-radius:6px}
+input[type=number]{width:86px}button,select{cursor:pointer}label{display:inline-block;margin:4px}small{color:#536d80}
+table{width:100%;font-size:14px;text-align:right;border-collapse:collapse}td,th{border-bottom:1px solid #dce5ed;padding:5px}tr[data-id]{cursor:pointer}tr[data-id]:hover,.sel{background:#e3f0fa}
+#list{max-height:260px;overflow:auto}#key{font-size:13px}i{display:inline-block;width:11px;height:11px;margin:0 4px 0 6px}
+@media(max-width:750px){main{grid-template-columns:1fr}}
+</style>
+<h1>HugCapture　/　D100 역포용 지도</h1>
+<p>원기둥의 실제 위치를 클릭하세요. 색은 해당 위치를 감쌀 수 있다고 추정한 서로 다른 명령 수입니다.</p>
+<main><section><canvas width="840" height="1260" id="xy"></canvas><div id="key"></div></section>
+<section><select id="source"><option value="all">전체 · 실측 우선 + 예측</option><option value="full">기본 97조건 전수 실측 정책만</option></select>
+<select id="method"><option value="fan">16방향 다각형</option><option value="disc">전 방향 최소반경 원</option></select>
+<br><label><input type="checkbox" id="dots" checked>명목 중심</label><label><input type="checkbox" id="omit">#212 명령 제외</label>
+<p><label>X <input type="number" id="x" value="-130" step="0.1"></label><label>Y <input type="number" id="y" value="235" step="0.1"></label><button id="go">조회</button></p>
+<h2 id="title"></h2><p id="info"></p><div id="list"></div><p id="detail"></p>
+<small>검은 십자는 물체, 주황 고리는 선택한 정책의 명목 위치, 윤곽은 그 정책의 추정 포용 범위입니다. 표의 Δ는 실제 위치에서 명목 위치를 뺀 값입니다. 같은 보간 가중치는 한 번만 셉니다.</small>
+</section></main>
+<p>좌표는 솔버 mm입니다. 기본 반경 0·2·5·10·15·20·30 mm 중 각 방향의 첫 실패 전까지 인정합니다. 다각형은 인접한 22.5° 방향 경계점을 직선으로 잇고 원은 가장 짧은 반경을 사용합니다. 전수 실측 모드에서도 표본 사이는 추정입니다. 회색은 포함하는 후보를 찾지 못한 곳입니다. 물리적으로 불가능하다는 뜻은 아닙니다.</p>
+<p>자유 몸체에서 중단 여부를 기록하며 끝까지 재생한 물리 판정이 기준입니다. 주차 경로, Pilot 중단 조건, 실물 안전성은 별도입니다.</p>
+<script>
+/*ENGINE*/
+const points=prepare(/*DATA*/),el=id=>document.getElementById(id),ctx=el('xy').getContext('2d');
+const px=x=>80+5*(x-X),py=y=>42+5*(Y-y);
+let subset,disc,counts,hits,x,y;
+el('key').innerHTML=['0','1','2–4','5–9','10–19','20–39','40+'].map((s,i)=>'<i style="background:'+palette[i]+'"></i>'+s).join('');
+function refresh(){
+ const omit=el('omit').checked,full=el('source').value==='full';
+ subset=points.filter(p=>(!omit||p.key!==points[211].key)&&(!full||p.full));
+ disc=el('method').value==='disc';counts=raster(subset,disc);search();
+}
+function search(){
+ x=el('x').valueAsNumber;y=el('y').valueAsNumber;
+ if(!Number.isFinite(x+y))return;
+ hits=query(subset,x,y,disc);
+ el('title').textContent=hits.length?'포용 후보 '+hits.length+'개':'이 위치를 포함하는 후보 없음';
+ el('info').textContent='전수 실측 정책 '+hits.filter(h=>h.p.full).length+'개 포함 · 클릭 위치의 성공을 직접 검증한 수와 다릅니다.';
+ el('list').innerHTML='<table><tr><th>정책</th><th>ΔX</th><th>ΔY</th><th>거리</th><th>실측 수</th></tr>'+hits.map(({p,distance},i)=>'<tr data-id="'+i+'"><td>#'+p.id+'</td><td>'+(x-p.xy[0]).toFixed(1)+'</td><td>'+(y-p.xy[1]).toFixed(1)+'</td><td>'+distance.toFixed(1)+'</td><td>'+p.g.filter(g=>g>=0).length+'/97</td></tr>').join('')+'</table>';
+ draw(0);
+}
+function draw(k){
+ ctx.fillStyle='white';ctx.fillRect(0,0,840,1260);
+ counts.forEach((n,j)=>{ctx.fillStyle=palette[bucket(n)];ctx.fillRect(80+j%W*5,42+Math.floor(j/W)*5,5,5)});
+ ctx.font='23px sans-serif';ctx.textAlign='center';ctx.fillStyle='#18304a';
+ for(let t=-200;t<=-60;t+=20)ctx.fillText(t,px(t),1230);
+ for(let t=140;t<=340;t+=20)ctx.fillText(t,38,py(t)+8);
+ if(el('dots').checked)for(const p of subset){ctx.beginPath();ctx.arc(px(p.xy[0]),py(p.xy[1]),2.6,0,7);ctx.fillStyle='#15263b99';ctx.fill()}
+ el('detail').textContent='';
+ const p=hits[k]?.p;
+ if(p){
+  let [a,b]=p.xy;
+  ctx.beginPath();
+  if(disc)ctx.arc(px(a),py(b),5*Math.min(...p.d),0,2*Math.PI);
+  else for(let [u,v] of p.vertices)ctx.lineTo(px(a+u),py(b+v));
+  ctx.closePath();ctx.lineWidth=7;ctx.strokeStyle='white';ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#132535';ctx.stroke();
+  ctx.beginPath();ctx.arc(px(a),py(b),10,0,7);ctx.strokeStyle='#ff9a14';ctx.lineWidth=6;ctx.stroke();
+  el('detail').textContent='#'+p.id+' 명목 ('+p.xy.join(', ')+') mm · q3, q4 ('+p.q.join(', ')+')° · μ '+p.mu+' · 가중치 '+p.w.join(' / ');
+ }
+ document.querySelectorAll('tr[data-id]').forEach(r=>r.classList.toggle('sel',+r.dataset.id===k));
+ ctx.beginPath();ctx.moveTo(px(x)-16,py(y));ctx.lineTo(px(x)+16,py(y));ctx.moveTo(px(x),py(y)-16);ctx.lineTo(px(x),py(y)+16);
+ ctx.strokeStyle='white';ctx.lineWidth=9;ctx.stroke();ctx.strokeStyle='#111';ctx.lineWidth=5;ctx.stroke();
+}
+el('xy').onclick=e=>{
+ const r=e.target.getBoundingClientRect();
+ el('x').value=(X+((e.clientX-r.left)*840/r.width-80)/5).toFixed(1);
+ el('y').value=(Y-((e.clientY-r.top)*1260/r.height-42)/5).toFixed(1);search();
+};
+el('list').onclick=e=>{let t=e.target.closest('tr[data-id]');if(t)draw(+t.dataset.id)};
+for(const id of ['method','source','omit','dots'])el(id).onchange=refresh;
+el('go').onclick=search;refresh();
+</script></html>

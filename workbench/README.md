@@ -20,6 +20,7 @@ CPU만 필요한 검사는 의존성이 있는 host에서도 부분 검증으로
 | 결과 검증 / 보고 | `python3 -m workbench.tools.bench verify\|report <run-dir>` |
 | 결과 보관 / 수집 / 색인 | `python3 -m workbench.tools.bench pack\|collect\|index ...` |
 | 격리 release 생성 / 검증 | `python3 workbench/tools/release/build.py`, `python3 workbench/tools/release/verify.py dist/releases` |
+| Go2 CPU 물리 재생 대조 | `python3 -m workbench.research.analysis.slam_physics_replay OBSERVED FIRST SECOND` ([입력 형식](../docs/benchmarks.md#손목-카메라-slam-재생)) |
 | UI 배치 미리보기 | `python3 -m workbench.tools.ui_preview --output workbench/evidence/generated/ui-preview.png` |
 | 직접 조작하는 Mock UI | `python3 -m workbench.tools.ui_preview --interactive` |
 
@@ -58,7 +59,19 @@ export GO2_TRIAL_SIM_CONFIG="$PWD/payload/config/sim/config.yaml"
 python3 workbench/research/experiments/go2_stop28.py workbench/evidence/generated/home-stop-run
 ```
 
-기본 동작은 정면 오차가 가장 작았던 `best-heading`이다. `--case least-slip`은 발 밀림이 가장 작았던 동작, `--case all`은 채택된 다섯 출발·정지 조건을 실행한다. 기존 전수 평가 호출 형식은 `SOURCE POLICY OUT`이다.
+기본 동작은 정면 오차가 가장 작았던 `best-heading`이다. `--case least-slip`은 발 밀림이 가장 작았던 동작, `--case all`은 채택된 다섯 출발·정지 조건을 실행한다. 다섯 조건의 기본 제동은 Home 기본 Stand로 인계한다. CSV의 `stand_s`는 기준 관절각·발 위치·몸통 자세를 만족한 1초 구간의 시작 시각이다. `--original-stop`으로 종전 제동을 재생한다. 기존 전수 평가 호출 형식은 `SOURCE POLICY OUT`이다.
+
+## Go2 Home 전진 정지
+
+같은 환경에서 0.8 m/s 전진 보행표를 선택하면 정지 시 첫 대각발쌍 제동과 기본 Stand 복귀 계수를 함께 불러온다. 다음 명령은 출발부터 30주기를 걸은 뒤 정지한다.
+
+```bash
+python3 workbench/research/experiments/go2_forward_mirror.py workbench/evidence/generated/home-forward-stop \
+  --policy workbench/evidence/curated/planning/go2_home_forward_80_regulated.json \
+  --cts-stop workbench/evidence/generated/flat4500-three/go2_cts_150k.pt --cycles 30
+```
+
+`scores.csv`의 `stand_and_brake_pass`가 정지 거리와 경로, 회전, 접지발 밀림, 무릎 높이, 기본 Stand 자세를 함께 판정한다. 같은 명령에 `--original-stop`을 추가하면 첫 발쌍 제동만 적용한 비교 동작을 재생한다. 이 계수는 GPU2 Genesis 평지, Home 4.5 kg 구성에서 보정했다. 보정한 140조건은 종합 통과했고, 추가 20조건은 정시 Stand 19/20, 정밀 제동 종합 0/20이었다.
 
 ## 유지하는 벤치
 
@@ -84,6 +97,7 @@ python3 workbench/research/experiments/go2_stop28.py workbench/evidence/generate
 | --- | --- |
 | `experiments.hug_pipeline` | 솔버→역GA→정방향 검증→Home PPO→보간의 재개 가능한 통합 실행기. [실행 설명](research/experiments/hug_pipeline/README.md) |
 | `experiments.mobile_manipulation` | 실제 Sim 장면의 Home 복귀·물리시간 재생·측정 카메라 상태 검사. DDS/RGB-D 전체 수용검사와 구분하며 [범위·실행 방법](../docs/mobile-manipulation.md)을 따른다. |
+| `experiments.mobile_manipulation.d100_grid` | [D100 보간삼각형 병렬 재생](../docs/research.md#d100-보간삼각형-병렬-재생). 고정 몸체에서 명목 위치별 감싸기·들기·유지 판정 |
 | `experiments.hug_c.prepare`, `.collection`, `.reward_audit` (shared geometry/diagnostics; old training retired) | mapper 전개 필터·후보 전체 물리 검사 후 C형 q3/q4 삼각형 선정; Home 네 축 자유 제어·들어올리기 5초 유지·경로 보간. `collection screen/check`는 학습 없이 검사. [실행 설명](research/experiments/hug_c/README.md) |
 | `experiments.hug_home_rl.experiment` | 검증된 Home→인계 경로로 출발 범위를 역확장하는 PPO, 리프트·유지 중 상한 있는 명령 변화 감점. [실행 설명](research/experiments/hug_home_rl/README.md) |
 | `analysis.export_home_checkpoint` | 새 Home-prefix 체크포인트를 업데이트 없이 정책 NPZ로 내보내어 중간 영상 평가에 사용 |

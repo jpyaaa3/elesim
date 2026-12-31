@@ -24,6 +24,7 @@ SERVICE_CALLS = frozenset(
         "plan_arm_to_target", "execute_arm_trajectory", "cancel_arm_trajectory",
         "confirm_floor_calibration", "reset_floor_calibration", "export_floor_calibration",
         "start_object_scan", "cancel_object_scan",
+        "start_slam", "pause_slam", "resume_slam", "finish_slam", "cancel_slam", "export_slam",
         "plan_reconstructed_hug", "start_manual_hug",
         'plan_mobile_manipulation', 'start_mobile_manipulation', 'cancel_mobile_manipulation',
     }

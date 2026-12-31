@@ -36,7 +36,7 @@ class ViewerTests(unittest.TestCase):
     def test_partial_and_empty_reports_cannot_look_complete(self):
         for data in (dict(schema_version=1,complete=False,rows=[{}]),
                      dict(schema_version=1,complete=True,rows=[])):
-            with self.subTest(data=data),self.assertRaises(ValueError):
+            with self.subTest(data=data),self.assertRaisesRegex(ValueError, 'complete nonempty'):
                 report.build_report(data,'a'*64)
 
     def test_length_sweep_cannot_be_labeled_as_a_fixed_gripper_study(self):
@@ -61,12 +61,24 @@ class ViewerTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'),'Node is optional; numerical report tests still run')
     def test_viewer_script_loads_and_handles_all_selections_without_network(self):
-        page,_,_ = report.build_report(fixture(),'b'*64)
+        data = fixture()
+        found = copy.deepcopy(data['rows'][0])
+        found['case'] = 'candidate'
+        pose = dict(turns=[.4, .8], length_m=.25, terminal_ratio=.155, rotation=0.,
+                    translation=[0., .2], contact_points_local=[[-.1, 0.], [.1, 0.]],
+                    a=.5, mode='tip', search_modes=['tip'], legacy_gate=dict(pass_=True),
+                    metrics=dict(section_angle_margins=dict(minimum_deg=12.), centroid_margin_m=.01,
+                                 body_target_clearance_m=.02, legacy_forward_pass=True, forward_projection_m=.01),
+                    contact_proxies=None, local_recovery=dict(successes=2, trials=6))
+        found['fixed'].update(candidates=[pose], candidate_count=1, legacy_gate_pass_count=1,
+                              status='candidates_found')
+        data['rows'].append(found)
+        page,_,_ = report.build_report(data,'b'*64)
         with tempfile.TemporaryDirectory() as root:
             path = Path(root)/'viewer.html';path.write_text(page)
-            checked = subprocess.run(['node','-e',NODE_PROBE,str(path)],capture_output=True,text=True)
+            checked = subprocess.run(['node','-e',NODE_PROBE,str(path)],capture_output=True,text=True,timeout=15)
         self.assertEqual(checked.returncode,0,checked.stderr)
-        self.assertIn('1 rows rendered',checked.stdout)
+        self.assertIn('2 rows rendered',checked.stdout)
 
 
 NODE_PROBE = r"""
@@ -102,6 +114,7 @@ for(const name of [...new Set(measured.rows.map(r=>r.case))]){
    element('#candidate').value=String(j);context.render();
    assert(element('#plot').innerHTML.includes('polyline'));
    assert(element('#metrics').innerHTML.includes('미검증'));
+   assert(element('#metrics').innerHTML.includes('2/6'));
   }count++;
  }
 }

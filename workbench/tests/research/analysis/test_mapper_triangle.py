@@ -1,5 +1,6 @@
 """Raster/selection parity and real standalone UI event regression, without GPU."""
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -12,7 +13,7 @@ from workbench.research.analysis.benchmark_mapper_gaps import STUB
 
 ROOT=Path(__file__).resolve().parents[4]
 JS=ROOT/'workbench/research/support/hugmap_triangle.js'
-MAPPER=Path('/home/user/ws/hugmap/mapper.html')
+MAPPER=Path(os.environ.get('HUGMAP_MAPPER_HTML', '/home/user/ws/hugmap/mapper.html'))
 STUDY=ROOT/'workbench/evidence/generated/hug-pipeline-gpu2-20261110-v5'
 pytestmark=pytest.mark.skipif(not shutil.which('node'),reason='Node required')
 
@@ -44,6 +45,7 @@ const mesh=T.projectTriangle(INPUT,q=>[{xy_mm:[q[0],q[1]+q[0]**2],feature:'side'
 console.log(JSON.stringify({triangles:Array.from(mesh.triangles_mm),boundary:Array.from(mesh.boundary_mm),count:mesh.valid_triangles}));
 ''',[[-2,-2],[0,-2],[-2,0]])
     assert result['count']==16
+    assert len(result['triangles']) == 6 * result['count']
     boundary=np.array(result['boundary']).reshape(-1,2)
     assert np.min(np.linalg.norm(boundary-[-1,-1],axis=1))<1e-10
     # The curved image of an edge's midpoint differs from its XY chord.
@@ -67,6 +69,7 @@ console.log(JSON.stringify({triangles:Array.from(mesh.triangles_mm),boundary:Arr
 ''',[[-2,-2],[0,-2],[-2,0]])
     triangles=np.array(result['triangles']).reshape(-1,3,2)
     assert len(triangles)>0
+    assert set(triangles[:,0,0] > 50) == {False, True}, 'both contact roots must survive'
     for tri in triangles:
         assert np.ptp(tri[:,0])<=.5+1e-10 and np.ptp(tri[:,1])<=.5+1e-10
         xs=tri[:,0]-(100 if tri[0,0]>50 else 0)
@@ -87,6 +90,7 @@ const mesh=T.project(kernel,100,.4,INPUT.map(q=>({q_deg:q})));
 console.log(JSON.stringify({triangles:Array.from(mesh.triangles_mm),count:mesh.valid_triangles}));
 ''',[[-2,-2],[-.5,-2],[-2,-.5]])
     assert result['count']>0
+    assert len(result['triangles']) == 6 * result['count']
     xy=np.array(result['triangles']).reshape(-1,2)
     assert np.all(xy[:,0]>=-12) and np.all(xy[:,0]<=-10.5)
 
@@ -182,5 +186,6 @@ console.log(JSON.stringify(counts));
     fast=json.loads(subprocess.check_output(['node'],input=STUB+script+probe,text=True,timeout=30))
     old=re.sub(r'60000:\d+,270000:\d+,1000000:\d+','60000:4,270000:9,1000000:14',script)
     slow=json.loads(subprocess.check_output(['node'],input=STUB+old+probe,text=True,timeout=30))
-    assert all(a>b for a,b in zip(fast,slow))
+    assert len(fast) == len(slow) == 3
+    assert all(a>b for a,b in zip(fast,slow)), (fast, slow)
     assert fast==sorted(fast)

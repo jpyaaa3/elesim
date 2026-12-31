@@ -87,6 +87,7 @@ class OperatorDispatcher:
         host_state = self.service.refresh_host_state()
         service = {
             "object_scan": getattr(self.service, "object_scan", {}),
+            "slam_status": getattr(self.service, "slam_status", {}),
             'mobile_manipulation': getattr(self.service, 'mobile_manipulation', {}),
             "arm_trajectory": getattr(self.service, "arm_trajectory", {}),
             "current_host_state": host_state,

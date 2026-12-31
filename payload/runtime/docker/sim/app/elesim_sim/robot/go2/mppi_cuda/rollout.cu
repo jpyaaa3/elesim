@@ -1,8 +1,12 @@
 // Research scorer for the 12-stage Go2 SRBD model. Compile without implicit
 // FMA. The reference uses different XLA reductions for forces, torques and
 // reach. Keep these groupings when comparing results with JAX 0.4.38 on sm_86.
+#ifdef __CUDACC_RTC__
+#define INFINITY __int_as_float(0x7f800000)
+#else
 #include <cmath>
 #include <cuda_runtime.h>
+#endif
 struct V {
   float x, y, z;
 };
@@ -30,7 +34,12 @@ __device__ R rot(V a) {
           {-sp, cp * sr, cp * cr}};
 }
 __device__ float inertia_dot(V a, V b) {
+#ifdef ELESIM_WEIGHTED_SCORE
+  // The scalar XLA rollout rounds each product before accumulation.
+  return dot(a, b);
+#else
   return fmaf(a.z, b.z, fmaf(a.y, b.y, a.x * b.x));
+#endif
 }
 __device__ V mul(R r, V a) {
   return {inertia_dot(r.a, a), inertia_dot(r.b, a), inertia_dot(r.c, a)};
@@ -91,6 +100,9 @@ __device__ float angle(float a) {
   return copysignf(out, y);
 }
 __device__ float sq(float a) { return a * a; }
+#ifdef ELESIM_WEIGHTED_SCORE
+extern "C"
+#endif
 __global__ void kernel(int S, int H, int flags, float dt, const float *x,
                        const float *ref, const float *feet, const float *c,
                        const float *load, const float *mass,
@@ -127,7 +139,12 @@ __global__ void kernel(int S, int H, int flags, float dt, const float *x,
       }
     }
     F = add(add(add(applied[0], applied[1]), applied[2]), applied[3]);
+#ifdef ELESIM_WEIGHTED_SCORE
+    // Scalar and batched XLA reductions pair different legs on sm_86.
+    T = add(add(moments[0], moments[2]), add(moments[1], moments[3]));
+#else
     T = add(add(moments[0], moments[1]), add(moments[2], moments[3]));
+#endif
     V lin = add(scale(F, reciprocal(*mass)), {0.f, 0.f, -9.81f});
     auto mid = advance(state, deriv(state, r, lin, T, I, ii), dt * .5f);
     state = advance(state,
@@ -196,6 +213,7 @@ __global__ void kernel(int S, int H, int flags, float dt, const float *x,
   if (!(flags & 8))
     out[s] = total;
 }
+#ifndef __CUDACC_RTC__
 extern "C" int launch(int s, int h, int flags, float dt, void **p,
                       void *stream) {
 #define A(i) ((float *)p[i])
@@ -204,3 +222,4 @@ extern "C" int launch(int s, int h, int flags, float dt, void **p,
       A(9), A(11), A(12), A(13), A(14), A(15), A(16));
   return int(cudaGetLastError());
 }
+#endif

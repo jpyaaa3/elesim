@@ -9,7 +9,7 @@ import pytest
 
 
 @pytest.fixture(scope="module")
-def replay(tmp_path_factory):
+def helpers(tmp_path_factory):
     # Apply just the added module to stdout. The development wheel can be
     # unpatched and this test must exercise the exact code packed by Sim.
     patch = files("elesim_sim") / "simulation" / "genesis" / "frozen_import.patch"
@@ -22,7 +22,12 @@ def replay(tmp_path_factory):
     ).stdout
     namespace = {}
     exec(compile(source, str(patch), "exec"), namespace)
-    return namespace["replay_middle"]
+    return NS(**namespace)
+
+
+@pytest.fixture(scope="module")
+def replay(helpers):
+    return helpers.replay_middle
 
 
 def first_substep(prescribed=False):
@@ -143,3 +148,67 @@ def test_native_replay_verifies_contexts_and_counts_completed_substeps(replay, p
             post.assert_not_called()
         else:
             post.assert_called_once_with(*records[-1][4][:-2], False, True)
+
+
+@pytest.mark.parametrize("change", ["none", "argument", "program", "code", "key", "template", "expired", "materialized",
+                                    "solver", "thread", "skipped", "late_mutable", "late_primitive",
+                                    "mutable", "primitive", "checkpoint", "print", "result", "other_kernel"])
+def test_cpu_reuse_requires_same_live_binding(helpers, change):
+    from concurrent.futures import ThreadPoolExecutor
+
+    key, cpp, context, code, program = (object() for _ in range(5))
+    token = (id(cpp),)
+    cache = NS(_launch_ctx_cache={token: object()}, _launch_ctx_cache_tracker={token: [None]})
+    args = (object(), object())
+    kernel = Mock(func=NS(__name__="kernel_detection"), has_print=False, return_type=None,
+                  use_checkpoints=False, _mutable_nd_cached_val=[], _struct_primitive_launch_info_by_key={},
+                  launch_context_buffer_cache=cache, runtime=NS(prog=program), _last_launch_key=key,
+                  compiled_kernel_data_by_key={key: code}, materialized_kernels={key: cpp})
+    if change == "mutable":
+        kernel._mutable_nd_cached_val = [(0, ("array",))]
+    if change == "primitive":
+        kernel._struct_primitive_launch_info_by_key[key] = [object()]
+    if change == "checkpoint":
+        kernel.use_checkpoints = True
+    if change == "print":
+        kernel.has_print = True
+    if change == "result":
+        kernel.return_type = [float]
+    if change == "other_kernel":
+        kernel.func.__name__ = "custom_kernel"
+    solver = object()
+    previous = helpers.CpuLaunches(solver)
+    previous.remember(kernel, key, args, token, context, code, program)
+    if change == "thread":
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            other = pool.submit(helpers.CpuLaunches, solver, previous).result()
+            assert not other.pending
+        return
+    scope = helpers.CpuLaunches(object() if change == "solver" else solver, previous)
+    if change == "skipped":
+        scope = helpers.CpuLaunches(solver, scope)
+    if change == "materialized":
+        kernel.materialized_kernels[key] = object()
+    if change == "late_mutable":
+        kernel._mutable_nd_cached_val = [(0, ("array",))]
+    if change == "late_primitive":
+        kernel._struct_primitive_launch_info_by_key[key] = [object()]
+    if change == "argument":
+        args = (args[0], object())
+    if change == "program":
+        kernel.runtime.prog = object()
+    if change == "code":
+        kernel.compiled_kernel_data_by_key[key] = object()
+    if change == "key":
+        kernel._last_launch_key = object()
+    if change == "template":
+        cache._launch_ctx_cache[token] = object()
+    if change == "expired":
+        cache._launch_ctx_cache_tracker[token].clear()
+    if change == "none":
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            assert pool.submit(scope.take, kernel, args).result() is None
+        assert helpers.CpuLaunches().take(kernel, args) is None
+        assert scope.take(kernel, args) is not None
+    # A rejected binding and a taken but failed launch are never reusable.
+    assert scope.take(kernel, args) is None

@@ -1,0 +1,18 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -573,6 +573,15 @@
+             age=-1 if release is None else k-release
+             actual=last if age<0 else last*max(0.,1.-age/24) if path!='B' else u
+             if age>=0 and hasattr(finish,'ramp_factor'):
++                # A delayed load sample may miss the receiving hind foot on
++                # request. Retry the same admission before the next CTS write.
++                if (case.get('retry_release') and age in (1, 2) and last[0] > 0
++                        and not finish.release_offset and finish.departing is None):
++                    if (case.get("split") != "development" or "evidence" in case
++                            or not instrumented_domain(case) or not finish.verify_departure):
++                        raise ValueError("Expected delayed public release diagnostic")
++                    if domain.sensor.indices[k, 1] > domain.sensor.indices[k-1, 1]:
++                        finish.prepare_release(sensed)
+                 if getattr(finish,'departing',None) is not None:
+                     finish.observe_release(age,sensed)
+                 actual=last*finish.ramp_factor(age)

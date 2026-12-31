@@ -47,6 +47,19 @@ def _permissions(rendered: str, permission: str) -> set[str]:
     }
 
 
+@pytest.mark.parametrize("role", list(ENDPOINTS))
+def test_only_pilot_reads_lidar_and_only_sensor_owner_writes(role):
+    policy = render_role_policy(system_id="elesim", role=role,
+                                endpoint_id=ENDPOINTS[role], endpoints=ENDPOINTS)
+    topics = {r: f"/elesim/v6/sensors/{peer_node_key(ENDPOINTS[r])}/lidar"
+              for r in ("robot", "sim")}
+    writes = {t for t in _permissions(policy, "publish") if "/sensors/" in t}
+    reads = {t for t in _permissions(policy, "subscribe") if "/sensors/" in t}
+    assert writes == ({topics[role]} if role in topics else set())
+    assert reads == (set(topics.values()) if role == "pilot" else set())
+    assert "utlidar" not in policy
+
+
 def _service_permissions(rendered: str, permission: str) -> set[str]:
     root = ET.fromstring(rendered)
     return {

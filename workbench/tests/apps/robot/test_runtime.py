@@ -209,6 +209,21 @@ def test_arm_sample_wall_time_retains_measurement_age_for_rgbd_pairing(monkeypat
     assert state["q_source"] == "measured"
 
 
+def test_camera_uses_cached_measured_arm_without_reading_targets_or_motors():
+    from elesim_robot.runtime import ArmSnapshot
+    from elesim_protocol import SimQ
+
+    value, _ = runtime()
+    assert value.camera_arm_measurement() is None
+    value._arm_snapshot = ArmSnapshot(12., {}, {}, {}, SimQ(.03, .21, .1, -.2))
+    assert value.camera_arm_measurement() == (12., (.03, .21, .1, -.2))
+    value._read_failures = 1
+    assert value.camera_arm_measurement() is None
+    value._read_failures = 0
+    value.safety_fault = "lost motor"
+    assert value.camera_arm_measurement() is None
+
+
 @pytest.mark.parametrize("measured_legs", [False, True])
 def test_go2_measurement_carries_leg_velocity_and_torque_without_synthesis(measured_legs):
     bridge = FakeGo2()

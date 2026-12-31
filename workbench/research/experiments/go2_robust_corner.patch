@@ -1,0 +1,30 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -31,6 +31,9 @@
+     if 'destination_probe' in case and (case.get('lateral_ramp_probe') != -2
+             or type(case['destination_probe']) is not bool):
+         raise ValueError('Expected registered limit profile')
++    if 'corner_probe' in case and (case.get('destination_probe') is not True
++            or type(case['corner_probe']) is not bool):
++        raise ValueError('Expected public destination probe')
+     if meta is None:
+         return case, dict(plan_hash=worker_hash, freeze=legacy_freeze)
+     if (legacy_freeze or 'train_block' in case or set(meta) != {
+@@ -562,6 +565,9 @@
+                         else:
+                             from go2_lateral_support import LateralSupport
+                             finish=LateralSupport(gait.ref,stand,support)
++                    elif 'corner_probe' in case:
++                        from go2_robust_corner import Corner
++                        finish=Corner(gait.ref,stand,case['corner_probe'])
+                     elif 'destination_probe' in case:
+                         from go2_robust_destination import Destination
+                         finish=Destination(gait.ref,stand,case['destination_probe'])
+@@ -727,5 +733,7 @@
+     if actor is not None and not instrumented_domain(case) and not case.get('dynamic'):
+         evidence['rl_arm_source'] = np.asarray(arm_history[:len(writes)]).reshape(-1, 24)
++    if 'corner_probe' in case:
++        evidence['corner_log'] = np.asarray(finish.corner,dtype=float).reshape(-1,9)
+     if 'destination_probe' in case:
+         evidence['destination_log'] = np.asarray(finish.decision,dtype=float).reshape(-1,15)
+     with (out/(name+'.partial')).open('wb') as file:

@@ -21,7 +21,7 @@ class TwoLandings:
         self.targets=np.zeros((n,2,4,2))
         self.support=np.zeros_like(self.first)
 
-    def update(self,age,heading,pos,speed,travel,feet,loads,stand,velocity,quat=None):
+    def update(self,age,heading,pos,speed,travel,feet,loads,stand,velocity,quat=None,*,stop_xy=None):
         on=age>=0
         enter=age==0
         axis=np.column_stack((np.cos(heading),np.sin(heading)))
@@ -72,6 +72,15 @@ class TwoLandings:
         center_y=np.where(self.stage==0,np.clip(actual_y+.28*lateral_velocity,-.075,.075),
                           np.clip(.10*lateral_velocity,-.025,.025))
         self.goal[new,:,1]=stand[:,1]+center_y[new,None]
+        if stop_xy is not None:
+            # For diagonal braking the endpoint is supplied in the departure
+            # frame, while the Stand footprint keeps the chassis heading.
+            actual_xy=np.column_stack((actual,actual_y))
+            vel_xy=np.column_stack((along,lateral_velocity))
+            remaining=stop_xy-actual_xy
+            frac=np.clip(.10*(vel_xy*remaining).sum(1)/np.maximum(1.e-6,(remaining**2).sum(1)),0.,1.)
+            stance_center=np.where(self.stage[:,None]==0,actual_xy+frac[:,None]*remaining,stop_xy)
+            self.goal[new,:,:2]=stand[:,:2]+stance_center[new,None]
         self.targets[new,self.stage[new]]=self.goal[new,:,:2]
         duration=np.where(self.stage==0,8.,10.)
         u=np.clip((age-self.stage_tick)/duration,0,1)

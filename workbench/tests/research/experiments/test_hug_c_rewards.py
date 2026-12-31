@@ -29,6 +29,8 @@ def test_q_hint_ignores_linear_and_roll_in_both_actual_and_goal():
     g=GOAL.copy();other=g.copy();other[:2]=[-.15,.8]
     np.testing.assert_array_equal(q_potential(a,g,DEFAULTS),q_potential(a,other,DEFAULTS))
     assert q_potential(a,g,DEFAULTS)[0]==q_potential(a,g,DEFAULTS)[1]
+    assert q_potential(GOAL, GOAL, DEFAULTS) == pytest.approx(1.)
+    assert q_potential(HOME, GOAL, DEFAULTS) < q_potential(GOAL, GOAL, DEFAULTS)
     assert pose_error(a,g,DEFAULTS)[0]==pose_error(a,g,DEFAULTS)[1]
     assert 'goal_linear_m' not in OBSERVATIONS and 'goal_roll_rad' not in OBSERVATIONS
 
@@ -72,7 +74,7 @@ def test_wrong_face_blocks_every_positive_term_and_does_not_bank_progress():
     reward,done,terms=r.step(np.array([GOAL]),GOAL,np.zeros((1,4)),**flags(
         confirmed_grasp=True,lift_fraction=1.,hold_fraction=1.,wrong_fraction=.1,success=True))
     assert not done[0] and reward[0]<0
-    assert all(v[0]<=0 for v in terms.values())
+    assert all(v[0]<=0 for v in terms.values()), terms
     assert not r.grasp_paid[0] and r.best_lift[0]==0 and r.best_hold[0]==0
     _,_,terms=r.step(np.array([GOAL]),GOAL,np.zeros((1,4)),**flags(confirmed_grasp=True,lift_fraction=1.))
     assert terms['grasp'][0]==3 and terms['lift'][0]==5
@@ -108,7 +110,7 @@ def test_fault_terminates_with_one_fixed_penalty_and_no_later_payments():
     r=ledger()
     reward,done,terms=r.step(GOAL[None],GOAL,np.zeros((1,4)),**flags(
         fault=True,confirmed_grasp=True,lift_fraction=1.,hold_fraction=1.,success=True))
-    assert done[0] and terms['fault'][0]==-30 and all(v[0]<=0 for v in terms.values())
+    assert done[0] and terms['fault'][0]==-30 and all(v[0]<=0 for v in terms.values()), terms
     reward,done,terms=r.step(GOAL[None],GOAL,np.zeros((1,4)),**flags(fault=True))
     assert reward[0]==0 and not done[0] and r.totals['fault'][0]==-30
 

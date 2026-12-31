@@ -10,14 +10,14 @@ from unittest.mock import patch
 @unittest.skipUnless(importlib.util.find_spec('torch') and importlib.util.find_spec('tensordict') and importlib.util.find_spec('rsl_rl'),'Scientific stack unavailable')
 class PipelineLearning(unittest.TestCase):
     def test_cold_optimizer_export_and_resume_without_initial_policy(self):
-        from workbench.tests.research.experiments.test_hug_home_rl_torch import HomeTests
+        from workbench.tests.research.experiments.hug_cpu_env import home_env
         from workbench.research.experiments.hug_pipeline import learning
         from workbench.research.experiments.hug_pipeline.policy import NumpyPolicy
         context={'contract':'test-only'}
         plan=dict(source_sha256='test-source',reference_path_sha256='test-reference',initial_checkpoint_sha256=None,
             curriculum={'seed':42},shared_context=context,case={'case_id':'fake'})
         def factory(*args,**kwargs):
-            env=HomeTests().fake_env();env.reset()
+            env=home_env();env.reset()
             import torch
             original=env.core.get_observations
             def observations():

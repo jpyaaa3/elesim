@@ -56,6 +56,9 @@ def restore_leg_hold(env, ids=None):
 
     Do not teleport joints or zero their velocities. Restore only the controller.
     """
+    if getattr(env.scene, 'fixture', None) is not None:
+        from workbench.research.experiments.hug_c.fixture import support_hold
+        return support_hold(env.scene, ids)
     legs=env.scene.go2_leg_dofs
     if not legs:return
     import torch
@@ -170,6 +173,8 @@ def evaluate(env,paths,directory,reset_state,baseline=None):
         frames.append(s);commands.append(command.copy());active.append(valid);previous=command.copy()
         if not tracker.active.any():break
     reports=tracker.reports();save(directory/'report.json',dict(candidates=reports))
+    if getattr(env,'experiment',{}).get('compact') and not any(r['success'] for r in reports):
+        return reports
     archive(directory/'states.npz',frames,commands,active,dict(dt=env.s['dt'],case=env.case,
         simulation_context=env.experiment['simulation_context'],direction='grasp-to-home',
         reset_method='full Genesis snapshot during search; independently admitted prefix replay for curriculum',

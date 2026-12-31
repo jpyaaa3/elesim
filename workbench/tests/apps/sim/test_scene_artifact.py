@@ -6,7 +6,7 @@ import pytest
 
 from elesim_sim.config import load_app_config
 from elesim_sim.config.yaml_schema import bundle_to_yaml_data
-from elesim_sim.simulation.scene_artifact import add_scene_artifact
+from elesim_sim.simulation.scene_artifact import add_scene_artifact, scene_floor_recipe
 
 
 def manifest(tmp_path):
@@ -35,6 +35,8 @@ def test_physics_and_render_replica_import_world_mesh_without_extra_transform(tm
     scene = FakeScene()
     genesis = SimpleNamespace(morphs=SimpleNamespace(Mesh=lambda **kw: kw))
     artifact, entities = add_scene_artifact(scene, genesis, path, collision=collision)
+    for enabled in (True, False):
+        assert scene_floor_recipe(enabled, path) == (enabled, artifact.revision)
     assert artifact.scene_id == "orchard"
     assert entities == {"apple-1": {"file": str(tmp_path / "apple-1.obj"),
         "pos": (0., 0., 0.), "scale": 1., "fixed": True, "collision": collision,

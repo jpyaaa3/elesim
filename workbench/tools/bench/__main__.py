@@ -25,7 +25,7 @@ def _bindings(values, *, json_values=False):
 def parser():
     ap = argparse.ArgumentParser(description=__doc__)
     commands = ap.add_subparsers(dest="command", required=True)
-    commands.add_parser("list", help="list the five benchmark families and recipes")
+    commands.add_parser("list", help="list benchmark families and recipes")
     for verb in ("plan", "run"):
         cmd = commands.add_parser(verb)
         cmd.add_argument("benchmark", choices=tuple(r.name for r in CATALOG))

@@ -141,3 +141,23 @@ def test_first_force_solution_has_no_zero_history_but_later_filtering_is_retaine
     filter_gain = 1. if first else .35*.25
     expected = np.tile([0., 0., -50.*c._torque_scale()*filter_gain], (4, 1))
     np.testing.assert_allclose(torque.reshape(4, 3), expected, atol=1e-12)
+
+
+@pytest.mark.parametrize("elapsed", [0., .03, .06, .19999, .2, .21, 12.])
+def test_preview_matches_stage_function_without_sharing_saturated_arrays(elapsed):
+    c, _ = startup_controller(elapsed)
+    c._config.torque_warmup_s = .03
+    expected = np.array([c._torque_scale(elapsed_s=elapsed + step * c._solver.dt)
+                         for step in range(c._solver.horizon)])
+    first = c._actuation_scale_horizon()
+    np.testing.assert_array_equal(first, expected)
+    first.fill(0.)
+    np.testing.assert_array_equal(c._actuation_scale_horizon(), expected)
+
+
+@pytest.mark.parametrize("dt", [np.nan, np.inf, -.4])
+def test_saturated_preview_still_rejects_invalid_stage_times(dt):
+    c, _ = startup_controller(.25)
+    c._solver.dt = dt
+    with pytest.raises(ValueError, match="torque ramp elapsed time"):
+        c._actuation_scale_horizon()

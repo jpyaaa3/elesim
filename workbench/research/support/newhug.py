@@ -2140,7 +2140,8 @@ def self_test():
             self.assertTrue(any(np.linalg.norm(v)<1e-12 for v in bodies[1]))
             self.assertEqual(bodies[0].shape,(4,2))
             np.testing.assert_allclose(np.ptp(bodies[0],axis=0),[.130,.233],atol=1e-12)
-            np.testing.assert_allclose(bodies[0].max(axis=0),[.0635,-.028],atol=1e-12)
+            # The corrected housing is centered on the roll axis (docs/research.md).
+            np.testing.assert_allclose(bodies[0].max(axis=0),[.065,-.028],atol=1e-12)
 
         def test_bending_plane_dimensions_are_not_the_out_of_plane_widths(self):
             p=node_profile(Geometry());tool=gripper_profile(Geometry())

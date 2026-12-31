@@ -20,7 +20,7 @@ class BandFitTests(unittest.TestCase):
         self.assertEqual(embedded,report)
         train=set(report['train_diameters']);val=set(report['validation_diameters']);test=set(report['test_diameters'])
         self.assertFalse(train&val or train&test or val&test)
-        self.assertEqual(len(train|val|test),21)
+        self.assertEqual(train|val|test, set(range(100, 201, 5)))
         self.assertEqual(len(report['model']['weights']),len(report['model']['centers'])+1)
 
     @unittest.skipUnless(shutil.which('node'),'Node unavailable')
@@ -52,7 +52,8 @@ process.stdout.write(JSON.stringify(actual));
 
     def test_metrics_count_false_positives(self):
         y=np.array([[True,False],[False,True]])
-        score=metrics(y,np.ones((2,2),bool))
-        self.assertEqual([s['iou'] for s in score],[.5,.5])
+        score = metrics(y, np.array([[True, False], [True, False]]))
+        self.assertEqual([(s['tp'], s['fp'], s['fn'], s['iou']) for s in score],
+                         [(1, 1, 0, .5), (0, 0, 1, 0.)])
 
 if __name__=='__main__':unittest.main()

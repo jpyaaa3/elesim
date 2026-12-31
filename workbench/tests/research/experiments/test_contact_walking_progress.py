@@ -15,12 +15,14 @@ def test_forward_back_left_right_need_progress_along_command():
         assert has_commanded_progress(command, [command[0], command[1], 0], duration=6)
 
 
+@dataclass(frozen=True)
+class Physics:
+    dt: float = .02
+    substeps: int = 4
+
+
 def test_cadence_probe_changes_feedback_without_changing_integration_interval():
     from workbench.research.debug.profile_sim_walking import override_physics
-    @dataclass(frozen=True)
-    class Physics:
-        dt: float = .02
-        substeps: int = 4
     original = Physics()
     faster = override_physics(original, dt=.005, substeps=1)
     assert faster.dt/faster.substeps == original.dt/original.substeps
@@ -32,11 +34,7 @@ def test_cadence_probe_changes_feedback_without_changing_integration_interval():
                                      {'substeps':0}, {'substeps':1.5}])
 def test_cadence_probe_rejects_invalid_physics_without_scientific_imports(options):
     from workbench.research.debug.profile_sim_walking import override_physics
-    @dataclass(frozen=True)
-    class Physics:
-        dt: float = .02
-        substeps: int = 4
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=next(iter(options)) + " must be"):
         override_physics(Physics(), **options)
 
 
@@ -68,7 +66,7 @@ def test_final_stand_does_not_hide_a_failed_intermediate_stop(change):
 
 
 def test_missing_or_truncated_stop_cannot_pass():
-    assert not any(row['completed'] for row in summarize_stops([]))
+    assert [row['completed'] for row in summarize_stops([])] == [False] * 3
     samples = stop_samples()
     samples[1]['t'] = 16.5
     assert not summarize_stops(samples)[1]['completed']

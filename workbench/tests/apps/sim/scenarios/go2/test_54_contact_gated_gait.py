@@ -150,3 +150,32 @@ def test_overlap_loss_of_both_diagonals_brakes_and_reports_only_expired_feet():
     gate.missing_age[0] = .30
     with pytest.raises(TouchdownTimeout, match=r"0\.30s: FL; FL Fz=0.00N airborne=True.*missing_age=0.320s"):
         tick(gate, [0., 0., 50., 50.], [.08, .08, .02, .02])
+
+
+@pytest.mark.parametrize("airborne", range(4))
+def test_clear_contact_evidence_for_one_foot_with_changing_window(airborne):
+    gate = ready()
+    for dt in (.01, .01, .005, .005, .02, .02, .01, .01):
+        gate.update(np.full(4, 50.), dt=dt, gait_hz=2.5, duty=.6,
+                    horizon_dt=.02, horizon=12, settling=True, foot_heights=np.full(4, .02))
+    heights = np.full(4, .02)
+    heights[airborne] = .08
+    gate.update(np.full(4, 50.), dt=.02, gait_hz=2.5, duty=.6,
+                horizon_dt=.02, horizon=12, settling=True, foot_heights=heights)
+    assert gate.contact_age[airborne] == 0.
+    np.testing.assert_allclose(np.delete(gate.contact_age, airborne), .06)
+    assert len(gate._contact_window) == 4
+
+
+def test_contact_threshold_and_load_after_alternating_impulses():
+    gate = ContactGatedGait()
+    for i in range(8):
+        normal = [6. if i % 2 else 2., 5., 50., 50.]
+        gate.update(normal, dt=.01, gait_hz=2.5, duty=.6, horizon_dt=.02,
+                    horizon=12, settling=True, foot_heights=[.03, .02, .03001, .02])
+        if i < 7:
+            assert not gate.confirmed[0]
+    np.testing.assert_array_equal(gate.confirmed, [True, False, False, True])
+    np.testing.assert_allclose(gate.contact_age, [.04, 0., 0., .08])
+    np.testing.assert_allclose(gate.load, [1/6, 0., 0., 5/6])
+    np.testing.assert_allclose(gate.missing_age, [0., .08, .08, 0.])

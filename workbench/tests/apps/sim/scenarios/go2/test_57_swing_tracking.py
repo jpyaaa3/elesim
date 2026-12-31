@@ -184,3 +184,23 @@ def test_cpu_backend_keeps_existing_swing_damping():
     expected[:, 2] -= 8.
     np.testing.assert_allclose(torque.reshape(4, 3), expected)
     c._entity.set_dofs_damping.assert_not_called()
+
+
+@pytest.mark.parametrize("scale", [0., .00099, .00101, .3])
+def test_strided_swing_jacobian_preserves_rank_cutoff_and_common_scale(scale):
+    jacobian = np.zeros((3, 12))[:, ::4]
+    jacobian[:] = np.diag([1., .2, scale])
+    velocity = np.array([.1, -.4, .6])
+    measured = np.array([.2, .3, .4])
+    target = np.array([1., -.7, .8])
+    limits = np.array([1., 2., 3.])
+    base = measured - jacobian @ velocity
+    expected = np.linalg.lstsq(jacobian, target - base, rcond=1e-3)[0]
+    expected /= max(1., float(np.max(np.abs(expected) / limits)))
+    actual = swing_damping_reference_torque(
+        jacobian, velocity, measured, target, damping=1.6, velocity_limits=limits)
+    np.testing.assert_allclose(actual, 1.6 * expected, atol=1e-12)
+    limits[1] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        swing_damping_reference_torque(
+            jacobian, velocity, measured, target, damping=1.6, velocity_limits=limits)

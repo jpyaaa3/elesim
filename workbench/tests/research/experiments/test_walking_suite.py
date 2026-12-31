@@ -1,7 +1,6 @@
 """Data-driven walking migration and honest execution gates."""
 import csv
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -54,7 +53,7 @@ def test_contact_existence_cannot_mask_fall_no_progress_or_truncated_logs(tmp_pa
         for t, x in ((0., 0.), (1. if truncated else 3., progress)):
             writer.writerow(dict.fromkeys(fields, 0) | {"sim_time_s": t, "base_pos_x": x, "fall_flag": fall})
     result = assess_trial(tmp_path, "run", {"sim_start_s": 0., "sim_end_s": 3., "command_sim_s": 3.}, "forward")
-    assert result["accepted"] is accepted
+    assert result["accepted"] is accepted, result
 
 
 def test_trial_fault_still_sends_zero_velocity_even_if_gaze_shutdown_fails(tmp_path):
@@ -65,7 +64,8 @@ def test_trial_fault_still_sends_zero_velocity_even_if_gaze_shutdown_fails(tmp_p
     service.stop_gaze_stabilizer.side_effect = [None, RuntimeError("stop gaze failed")]
     with patch("workbench.research.experiments.walking_baseline._apply_preset"), \
             patch("workbench.research.experiments.walking_baseline.RunContext"), \
-            pytest.raises(RuntimeError, match="stop gaze"):
+            pytest.raises(RuntimeError, match="stop gaze") as error:
         _run_trial(service=service, run_id="run", preset="neutral", motion="forward", vx=.35, vy=0, wz=0,
                    duration=30, gaze="off", log_dir=str(tmp_path), notes="", strict_run_id=True)
+    assert "telemetry lost or target faulted" in str(error.value.__context__), error.value.__context__
     service.send_go2_velocity.assert_called_once_with(vx=0., vy=0., wz=0.)

@@ -1,6 +1,7 @@
 """Independent command admission for the five-node-per-segment ZED Mini assembly."""
 from __future__ import annotations
 
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -10,6 +11,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 import yaml
 
+from elesim_sim.simulation.genesis.utils import quat_wxyz_to_xyzw
+
 
 # Body, upper head and lower head in base coordinates, metres.
 _BOXES = (
@@ -18,6 +21,48 @@ _BOXES = (
     ((.293, 0., -.06), (.047, .047, .047)),
 )
 _MARGIN = .020
+_SEGMENT = np.arange(1, 11)
+_FIRST = np.minimum(_SEGMENT, 5)
+_SECOND = np.maximum(_SEGMENT - 5, 0)
+_STEP = np.array([.004, .035, .007, .007])
+
+
+def _single_distances(mount, node, sx, sy, sz, radius, linear, cr, sr, c, s,
+                      height, up_x, up_y, up_z):
+    # Preserve the vector path's operation order, including cumsum minus
+    # the current segment. The 20 mm threshold applies to every sphere.
+    ox, oz = np.empty(len(c)), np.empty(len(s))
+    cx = cz = 0.
+    for j in range(len(c)):
+        cx += c[j]
+        cz += s[j]
+        ox[j] = mount[0] + linear + .041 + .05 * (cx - c[j])
+        oz[j] = -.05 * (cz - s[j])
+    body, floor = np.inf, np.inf
+    for i in range(len(radius)):
+        j = node[i]
+        x = ox[j] + (c[j]*sx[i] + s[j]*sz[i])
+        z = oz[j] + (c[j]*sz[i] - s[j]*sx[i])
+        y = mount[1] + cr*sy[i] - sr*z
+        z = mount[2] + .103 + cr*z + sr*sy[i]
+        h = height + up_x*x + up_y*y + up_z*z
+        floor = np.minimum(floor, h - radius[i])
+        for center, half in _BOXES:
+            dx = np.maximum(abs(x - center[0]) - half[0], 0.)
+            dy = np.maximum(abs(y - center[1]) - half[1], 0.)
+            dz = np.maximum(abs(z - center[2]) - half[2], 0.)
+            distance = np.sqrt(dx*dx + dy*dy + dz*dz) - radius[i]
+            body = np.minimum(body, distance)
+    return body, floor
+
+
+@lru_cache(maxsize=1)
+def _compiled_distances():
+    try:
+        from numba import njit
+    except ImportError:
+        return None
+    return njit(nogil=True, boundscheck=True, fastmath=False)(_single_distances)
 
 
 def joint_row(q):
@@ -63,25 +108,35 @@ class ArmClearance:
             raise ValueError("unexpected ZED Mini collision sphere model")
         node, self.dx, self.dy, self.dz, self.radius = np.asarray(rows).T
         self.node = node.astype(int)
+        self._distances = _compiled_distances()
+        if self._distances is not None:
+            # Compile before the Sim endpoint accepts motion.
+            self.gaps(np.zeros((1, 4)))
 
     def update_base(self, position, quat_wxyz):
         # Publish one immutable pair so the DDS thread never mixes samples.
-        vertical = Rotation.from_quat(np.roll(quat_wxyz, -1)).as_matrix()[2]
+        vertical = Rotation.from_quat(quat_wxyz_to_xyzw(quat_wxyz)).as_matrix()[2]
         self.floor_plane = (float(position[2]), vertical)
 
     def gaps(self, rows, *, plane=None):
         linear, roll, a, b = np.asarray(rows, float).reshape(-1, 4).T[:, :, None]
-        i = np.arange(1, 11)
-        angle = a * np.minimum(i, 5) + b * np.maximum(i - 5, 0)
+        angle = a * _FIRST + b * _SECOND
         c, s = np.cos(angle), np.sin(angle)
+        cr, sr = np.cos(roll), np.sin(roll)
+        height, up = self.floor_plane if plane is None else plane
         n = self.node
+        if len(c) == 1 and self._distances is not None:
+            body_gap, floor_gap = self._distances(
+                self.mount, n, self.dx, self.dy, self.dz, self.radius, linear[0, 0],
+                cr[0, 0], sr[0, 0], c[0], s[0], height, *up)
+            return np.array([body_gap]), np.array([floor_gap])
         x = self.mount[0] + linear + .041 + .05 * (np.cumsum(c, 1) - c)[:, n]
         z = -.05 * (np.cumsum(s, 1) - s)[:, n]
-        x += c[:, n] * self.dx + s[:, n] * self.dz
-        z += c[:, n] * self.dz - s[:, n] * self.dx
-        y = self.mount[1] + np.cos(roll) * self.dy - np.sin(roll) * z
-        z = self.mount[2] + .103 + np.cos(roll) * z + np.sin(roll) * self.dy
-        height, up = self.floor_plane if plane is None else plane
+        cn, sn = c[:, n], s[:, n]
+        x += cn * self.dx + sn * self.dz
+        z += cn * self.dz - sn * self.dx
+        y = self.mount[1] + cr * self.dy - sr * z
+        z = self.mount[2] + .103 + cr * z + sr * self.dy
         floor = height + up[0]*x + up[1]*y + up[2]*z
         body = np.full(len(x), np.inf)
         for center, half in _BOXES:
@@ -102,7 +157,8 @@ class ArmClearance:
     def check_target(self, previous, target):
         start = joint_row(previous)
         delta = np.abs(np.subtract(target, start))
-        steps = int(np.ceil(np.max(delta / [.004, .035, .007, .007])))
+        steps = int(np.ceil(np.max(delta / _STEP)))
         if steps > 512:
             raise ValueError("arm target exceeds interpolation budget")
-        self.check(np.linspace(start, target, max(1, steps) + 1)[1:])
+        # The first sample is excluded and the last is always the exact target.
+        self.check([target] if steps <= 1 else np.linspace(start, target, steps + 1)[1:])

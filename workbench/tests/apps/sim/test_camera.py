@@ -265,3 +265,36 @@ def test_publisher_prepares_only_selected_codecs_before_opening_dds(monkeypatch)
             jpeg_quality=75, depth_codec="png", publisher_factory=factory,
         )
         assert events == [*expected, "open"]
+
+
+def test_encoded_color_only_skips_depth_codec_and_preserves_capture(monkeypatch):
+    from types import SimpleNamespace
+    from elesim_protocol import encoded_rgbd
+
+    frames, encodings = [], []
+    encode = encoded_rgbd.encode_image_payload
+
+    def record(image, codec, **options):
+        encodings.append(options["encoding"])
+        return encode(image, codec, **options)
+
+    def factory(topic, **kwargs):
+        return SimpleNamespace(bound_endpoint=topic, publish=lambda f: frames.append(f) or True)
+
+    monkeypatch.setattr(encoded_rgbd, "encode_image_payload", record)
+    publisher = SimCameraPublisher(
+        "/test", endpoint_id="sim", boot_id="boot", wire_format="encoded-rgbd-v1",
+        color_codec="raw", depth_codec="png", send_depth=False, calibration_id="hand-eye",
+        publisher_factory=factory)
+    frame = SimCameraFrame(
+        np.full((2, 3, 3), 5, np.uint8), np.broadcast_to(np.uint16(0), (2, 3)), .001,
+        SimCameraIntrinsics(2., 2., 1., .5, 3, 2), seq=7, ts=1., arm_q=(0., .1, .2, .3))
+    assert publisher.publish(frame)
+    assert encodings == ["bgr8"]
+    encoded, = frames
+    assert not encoded.has_depth and encoded.depth_payload == b""
+    assert encoded.depth_encoding == encoded.depth_codec == "" and encoded.depth_scale == 0.
+    assert (encoded.seq, encoded.ts, encoded.source_id, encoded.source_boot_id) == (7, 1., "sim", "boot")
+    assert encoded.metadata.arm_q == frame.arm_q and len(encoded.metadata.calibration_id) == 64
+    assert encoded.color_payload == frame.color_bgr.tobytes()
+    assert frame.depth_raw.strides == (0, 0)

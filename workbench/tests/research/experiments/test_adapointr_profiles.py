@@ -1,5 +1,3 @@
-import copy
-
 import numpy as np
 import pytest
 
@@ -28,7 +26,7 @@ def test_profile_declares_the_dataset_frame_and_output_budget(profile, count):
 def test_same_output_size_does_not_make_projected_and_cropped_shapenet_interchangeable():
     with pytest.raises(ValueError, match='profile'):
         validate_profile(config('projected55'), 'shapenet55')
-    wrong = copy.deepcopy(config('projected55'))
+    wrong = config('projected55')
     wrong['model']['center_num'] = [512, 256]
     with pytest.raises(ValueError, match='profile'):
         validate_profile(wrong, 'projected55')

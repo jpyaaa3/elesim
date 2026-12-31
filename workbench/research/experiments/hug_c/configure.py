@@ -81,7 +81,7 @@ def digest_code():
     paths+=list((ROOT/'payload/runtime/docker/sim/app/elesim_sim/rl').glob('*.py'))
     sim=ROOT/'payload/runtime/docker/sim/app/elesim_sim'
     paths += [sim/'robot/arm/actuation.py',sim/'simulation/contact_metrics.py',
-              sim/'simulation/grasp_metrics.py']
+              sim/'simulation/grasp_metrics.py',sim/'simulation/materials.py']
     paths += [ROOT/'workbench/research/experiments/hug_interpolation/environment.py',
               ROOT/'workbench/research/experiments/hug_interpolation/configure.py',
               ROOT/'workbench/research/experiments/hug_interpolation/video.py',
@@ -91,6 +91,7 @@ def digest_code():
               ROOT/'workbench/research/experiments/wrap_grasp/configs/default.yaml',
               ROOT/'payload/config/sim/config.yaml',
               ROOT/'payload/runtime/common/protocol/elesim_protocol/messages.py',
+              ROOT/'payload/runtime/common/protocol/elesim_protocol/hug_linear.py',
               ROOT/'payload/runtime/docker/pilot/app/elesim_pilot/pick/actions.py']
     h=hashlib.sha256()
     for p in sorted(set(paths)):

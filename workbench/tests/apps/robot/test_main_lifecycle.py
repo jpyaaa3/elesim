@@ -214,3 +214,40 @@ def test_transient_dds_loss_keeps_robot_safety_loop_alive(
     assert FlakyClient.receive_count == 2
     assert FlakyClient.latest.close_count == 1
     assert RuntimeWithSafetyLoop.latest.close_count == 1
+
+
+def test_stationary_camera_sample_is_optional_top_level_telemetry(monkeypatch):
+    _patch_startup(monkeypatch, camera_enabled=True)
+    sample = dict(seq=17, stamp=123., calibration_id="cal", up_optical=[0., -1., 0.])
+    sent = []
+
+    class Client(FakeClient):
+        def heartbeat(self):
+            pass
+
+        def receive(self, **kwargs):
+            if len(sent) == 2:
+                raise KeyboardInterrupt
+            return ()
+
+        def send(self, kind, *, payload, target_id, lease_id):
+            assert (kind, target_id, lease_id) == ("telemetry", "pilot", "active")
+            sent.append(payload)
+
+    def camera(*args, **kwargs):
+        status = iter([dict(healthy=True, slam_gravity=sample), dict(healthy=True)])
+        return SimpleNamespace(start=lambda: None, stop=lambda: None, submit_arm=lambda q: None,
+                               status=lambda: next(status))
+
+    runtime = SimpleNamespace(
+        open=lambda: None, close=lambda: None, tick=lambda: None, state=dict,
+        pilot_id="pilot", active_lease="active", camera_arm_measurement=lambda: None,
+    )
+    monkeypatch.setattr(robot_main, "PeerClient", Client)
+    monkeypatch.setattr(robot_main, "RobotRuntime", lambda **kwargs: runtime)
+    monkeypatch.setattr(robot_main, "CameraPublisherProcess", camera)
+    monkeypatch.setattr(robot_main, "publish_mirror_telemetry", lambda *a: None)
+    monkeypatch.setattr(robot_main, "time", SimpleNamespace(monotonic=iter([1., 2.]).__next__))
+    robot_main._run()
+    assert sent == [{"camera": {"healthy": True}, "slam_gravity": sample},
+                    {"camera": {"healthy": True}}]

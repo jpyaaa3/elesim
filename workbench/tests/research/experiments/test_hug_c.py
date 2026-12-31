@@ -1,18 +1,16 @@
 """Host-only C-hug regressions; synthetic replay flags are not physics evidence."""
-import copy
 import json
 import math
-from pathlib import Path
 import numpy as np
 import pytest
 from elesim_sim.rl.trajectory import Trajectory
 from workbench.research.experiments.hug_c import configure as cfg
 from workbench.research.experiments.hug_c.prepare import prepare
-from workbench.research.experiments.hug_c.triangle import RasterArea,select,weights,contains
+from workbench.research.experiments.hug_c.triangle import RasterArea,select,contains
 from workbench.research.experiments.hug_c.metrics import (
     cylinder_clearance, HoldTracker, local_link_index, position_offsets_mm)
 from workbench.research.experiments.hug_c.interpolate import interpolate
-from workbench.tests.research.experiments.hug_c_fixtures import preparation_contract,with_preparation
+from workbench.tests.research.experiments.hug_c_fixtures import preparation_contract, synthetic_mapper
 
 
 def pilot(tmp_path):
@@ -89,7 +87,7 @@ def test_gripper_relative_pose_uses_local_not_contact_link_index():
     from types import SimpleNamespace
     robot=SimpleNamespace(links=[SimpleNamespace(name='gripper_base',idx=25,idx_local=24)])
     assert local_link_index(robot,'gripper_base')==24
-    with pytest.raises(ValueError):local_link_index(robot,'unknown')
+    with pytest.raises(ValueError, match='exactly one robot link'):local_link_index(robot,'unknown')
 
 
 def test_position_error_sweep_includes_cardinal_and_diagonal_offsets_once():
@@ -98,7 +96,7 @@ def test_position_error_sweep_includes_cardinal_and_diagonal_offsets_once():
     assert offsets[0]==[0,0]
     assert [5,0] in offsets and [-10,10] in offsets
     assert len(position_offsets_mm([5,10]))==16
-    with pytest.raises(ValueError):position_offsets_mm([-1])
+    with pytest.raises(ValueError, match='finite and nonnegative'):position_offsets_mm([-1])
 
 
 def test_fractional_area_counts_intersection_and_allows_interior_hole():
@@ -138,16 +136,7 @@ def test_q_interpolation_blends_all_four_free_commands(tmp_path):
 
 def test_prepare_executes_functions_not_embedded_point_data(tmp_path):
     # Deliberately synthetic geometry: verifies routing/splits, not physical grasp quality.
-    html='''const DATA=(()=>{throw Error("must not read stored points")})();
-const rot=()=>{};
-function model(q3,q4){if(q3<-25||q4<-25)return {candidates:[]};return {candidates:[{x:q3,y:200-q4,mu:.2,kind:'side',branch:-1}]};}
-let current=[];
-const CONTACT_OVERLAP_TOL_MM=1;
-function collisionGeometry(){return [];}
-function selfCollision(){return false;}
-function objectCollision(){return false;}
-function muLimit(){}'''
-    path=tmp_path/'mapper.html';path.write_text(with_preparation(html))
+    path=tmp_path/'mapper.html';path.write_text(synthetic_mapper())
     result=prepare(path,step=10,validation=3,test=4)
     assert not result['source']['point_data_used']
     assert len(result['cases'])==10
@@ -175,10 +164,20 @@ function muLimit(){}'''
         prepare(path,step=10,validation=3,test=4,catalog_preflight=report)
 
 
-@pytest.mark.parametrize('change',[{'unknown':1},{'episode_steps':.5},{'hold_duration_s':0},{'friction':.3},{'height_m':.1},
-                                   {'linear_min_m':-.1},{'bend_per_node_rad':.3},{'roll_min_rad':0.}])
-def test_invalid_contract_is_rejected(tmp_path,change):
-    with pytest.raises(ValueError):cfg.configure(pilot(tmp_path),change)
+@pytest.mark.parametrize('change, reason', [
+    ({'unknown': 1}, 'Unknown/missing'),
+    ({'episode_steps': .5}, 'episode_steps must be a valid integer'),
+    ({'hold_duration_s': 0}, 'hold_duration_s must be positive'),
+    ({'friction': .3}, 'friction must exceed'),
+    ({'height_m': .1}, 'Cylinder must span'),
+    ({'linear_min_m': -.1}, 'outside configured physical bounds'),
+    ({'bend_per_node_rad': .3}, 'outside configured physical bounds'),
+    ({'roll_min_rad': 0.}, 'outside configured physical bounds'),
+])
+def test_invalid_contract_is_rejected(tmp_path, change, reason):
+    path = pilot(tmp_path)
+    with pytest.raises(ValueError, match=reason):
+        cfg.configure(path, change)
 
 
 def test_numpy_policy_uses_new_observation_contract(tmp_path):
@@ -190,9 +189,9 @@ def test_numpy_policy_uses_new_observation_contract(tmp_path):
                 n_layers=np.asarray(1),w0=np.ones((4,n),np.float32),b0=np.zeros(4,np.float32))
     np.savez_compressed(p,**arrays);policy=NumpyPolicy(p)
     np.testing.assert_allclose(policy(np.ones((3,n),np.float32)),n*np.ones((3,4)),atol=1e-5)
-    with pytest.raises(ValueError):policy(np.ones((1,7)))
+    with pytest.raises(ValueError, match='finite C-hug actor observations'):policy(np.ones((1,7)))
     arrays['schema']=np.asarray('elesim-hug-policy');np.savez_compressed(p,**arrays)
-    with pytest.raises(ValueError):NumpyPolicy(p)
+    with pytest.raises(ValueError, match='Not an exported Hug policy'):NumpyPolicy(p)
 
 
 def test_offline_cli_creates_only_q_interpolation_candidates(tmp_path):
@@ -242,26 +241,44 @@ def test_study_trains_only_three_anchors_and_stops_on_failure(tmp_path,passes,se
         assert not any(stage=='interpolate-validation' for stage,_ in calls)
 
 
-def test_training_requires_real_matching_preflight_before_gpu_import(tmp_path):
-    from workbench.research.experiments.hug_c.experiment import main
-    exp=cfg.configure(pilot(tmp_path));path=tmp_path/'experiment.json';cfg.write_json(path,exp)
-    report=tmp_path/'preflight.json';report.write_text(json.dumps(dict(ready=False,physics_tested=False)))
-    with pytest.raises(ValueError,match='preflight'):
-        main(['train','--experiment',str(path),'--preflight',str(report),'--all','--runs',str(tmp_path/'runs')])
+def test_training_requires_real_matching_preflight_before_gpu_import(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    from workbench.research.experiments.hug_c import experiment
+
+    launch = Mock()
+    monkeypatch.setattr(experiment.subprocess, 'run', launch)
+    exp = cfg.configure(pilot(tmp_path))
+    path, report = tmp_path/'experiment.json', tmp_path/'preflight.json'
+    cfg.write_json(path, exp)
+    ids = ['a0', 'a1', 'a2']
+    valid = dict(ready=True, physics_tested=True, preparation_tested=True, preparation_ready=True,
+                 simulation_context=exp['simulation_context'], case_ids=ids,
+                 samples=[dict(case_id=i, preparation=dict(passed=True)) for i in ids])
+    argv = ['train', '--experiment', str(path), '--preflight', str(report),
+            '--all', '--runs', str(tmp_path/'runs')]
+    for field in valid:
+        incomplete = valid.copy()
+        del incomplete[field]
+        report.write_text(json.dumps(incomplete))
+        with pytest.raises(ValueError, match='preflight'):
+            experiment.main(argv)
+        assert not launch.called, (field, launch.call_args_list)
+
+    # A summary flag cannot authorize an anchor with a failed preparation.
+    for change in (dict(ready=False), dict(physics_tested=False), dict(preparation_ready=False),
+                   dict(preparation_tested=False), dict(simulation_context={}), dict(case_ids=ids[:2]),
+                   dict(samples=valid['samples'][:2]),
+                   dict(samples=[*valid['samples'][:2], dict(case_id='a2', preparation=dict(passed=False))])):
+        report.write_text(json.dumps(dict(valid, **change)))
+        with pytest.raises(ValueError, match='preflight'):
+            experiment.main(argv)
+        assert not launch.called, (change, launch.call_args_list)
     assert not (tmp_path/'runs').exists()
 
-
-def test_static_only_successful_preflight_cannot_start_new_training(tmp_path):
-    from workbench.research.experiments.hug_c.experiment import main
-    exp=cfg.configure(pilot(tmp_path));path=tmp_path/'experiment.json';cfg.write_json(path,exp)
-    report=tmp_path/'preflight.json'
-    data=dict(ready=True,physics_tested=True,simulation_context=exp['simulation_context'],
-              case_ids=['a0','a1','a2'])
-    for fields in ({},{'preparation_tested':True,'preparation_ready':True}):
-        report.write_text(json.dumps(dict(data,**fields)))
-        with pytest.raises(ValueError,match='preflight'):
-            main(['train','--experiment',str(path),'--preflight',str(report),'--all','--runs',str(tmp_path/'runs')])
-    assert not (tmp_path/'runs').exists()
+    report.write_text(json.dumps(valid))
+    assert experiment.main(argv) == 0
+    commands = [call.args[0] for call in launch.call_args_list]
+    assert sorted(cmd[cmd.index('--case') + 1] for cmd in commands) == ids
 
 
 def test_preparation_keeps_transient_contacts_and_faults():
@@ -304,16 +321,7 @@ def test_triangle_never_uses_a_blocked_preparation_candidate():
 def test_excluded_preparation_region_never_leaks_into_splits(tmp_path):
     # The legacy object-collision function deliberately misses this exclusion.
     # Preparation must be applied independently to every exact function query.
-    html='''const DATA=(()=>{throw Error("must not read DATA")})();
-const rot=()=>{};
-function model(q3,q4){return {candidates:q3>=-25&&q4>=-25?[{x:q3,y:200-q4,mu:.2,kind:'side',branch:-1}]:[]};}
-let current=[];
-const CONTACT_OVERLAP_TOL_MM=1;
-function collisionGeometry(){return [];}
-function selfCollision(){return false;}
-function objectCollision(){return false;}
-function muLimit(){}'''
-    path=tmp_path/'mapper.html';path.write_text(with_preparation(html,blocked='c.x>-10'))
+    path=tmp_path/'mapper.html';path.write_text(synthetic_mapper(blocked='c.x>-10'))
     result=prepare(path,step=10,validation=10,test=10)
     assert result['selection']['feasible_samples']==6
     assert result['selection']['coverage_denominator']=='preparation-clear raster cells'
@@ -396,6 +404,7 @@ def test_rollout_actor_preserves_npz_action_and_pre_step_samples(lanes, device):
                      for w, h in [(n, 8), (8, 4)]]
     observation = torch.from_numpy(rng.normal(size=(lanes, n)).astype(np.float32))
     active = torch.arange(lanes) % 2 == 0
+    before = observation.numpy().copy()
     expected = policy(observation.numpy())
     expected[~active.numpy()] = 0
     if device == 'cuda' and not torch.cuda.is_available():
@@ -408,5 +417,6 @@ def test_rollout_actor_preserves_npz_action_and_pre_step_samples(lanes, device):
     action.zero_()
     observation.fill_(float('nan'))
     active.fill_(False)
-    assert np.isfinite(saved_obs).all() and valid[0]
+    np.testing.assert_array_equal(saved_obs, before)
+    np.testing.assert_array_equal(valid, np.arange(lanes) % 2 == 0)
     np.testing.assert_allclose(saved_action, expected, atol=1e-5)

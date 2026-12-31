@@ -2,25 +2,14 @@
 import importlib.util
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
 import numpy as np
+
+from workbench.tests.research.experiments.hug_cpu_env import home_env
 
 
 @unittest.skipUnless(importlib.util.find_spec('torch') and importlib.util.find_spec('tensordict'),'Torch/tensordict unavailable')
 class HomeTests(unittest.TestCase):
-    def fake_env(self):
-        import torch
-        from workbench.tests.research.experiments.test_hug_reverse_rl_torch import AdapterTests
-        from workbench.research.experiments.hug_home_rl.environment import HomeEnv
-        from workbench.research.experiments.hug_home_rl.schedule import WindowCurriculum
-        from workbench.research.experiments.hug_home_rl.smoothness import Smoothness
-        old=AdapterTests().environment();env=object.__new__(HomeEnv);env.__dict__.update(old.__dict__)
-        env.plan={'pool_ticks':[110,50,0]};env.schedule=WindowCurriculum(3,dict(window=4,cooldown_steps=1))
-        env.smooth=Smoothness(4,np.ones(4),.1,xp=torch,device='cpu')
-        env.lift_seen=torch.zeros(4,dtype=torch.bool);env.core.ledger.finished=torch.zeros(4,dtype=torch.bool)
-        return env
-
     def test_torch_numpy_smoothness_match_with_partial_resets(self):
         import torch
         from workbench.research.experiments.hug_home_rl.smoothness import Smoothness
@@ -37,7 +26,7 @@ class HomeTests(unittest.TestCase):
 
     def test_adapter_reset_preserves_velocities_and_other_cost_budgets(self):
         import torch
-        env=self.fake_env();env.smooth.spent[:]=.4;env.set_mode('fixed',2)
+        env=home_env();env.smooth.spent[:]=.4;env.set_mode('fixed',2)
         env.reset(torch.tensor([1,3]))
         self.assertTrue(torch.all(env.core.velocity[[1,3]]==2.75))
         self.assertTrue(torch.all(env.smooth.spent[[1,3]]==0))
@@ -45,7 +34,7 @@ class HomeTests(unittest.TestCase):
 
     def test_adapter_records_success_before_auto_reset(self):
         import torch
-        env=self.fake_env();env.reset();env.step(torch.zeros((4,4)))
+        env=home_env();env.reset();env.step(torch.zeros((4,4)))
         self.assertEqual(env.schedule.frontier,1)
         self.assertFalse(bool(env.core.success.any()))
 
@@ -57,7 +46,7 @@ class HomeTests(unittest.TestCase):
         from workbench.research.experiments.hug_home_rl.experiment import warm_start,bind_checkpoint,resume
         from workbench.research.experiments.hug_home_rl.data import sha
         from workbench.research.experiments.hug_home_rl.schedule import WindowCurriculum
-        env=self.fake_env();env.reset();source=runner(env,None)
+        env=home_env();env.reset();source=runner(env,None)
         # Populate a real Adam state, so an accidental optimizer restore is detectable.
         source.alg.optimizer.zero_grad()
         loss=sum((p*p).sum() for p in source.alg.get_policy().parameters());loss.backward();source.alg.optimizer.step()
@@ -81,7 +70,7 @@ class HomeTests(unittest.TestCase):
             resume(destination,env,plan,paired)
             self.assertEqual(env.schedule.frontier,1);self.assertEqual(destination.current_learning_iteration,8)
             paired.write_bytes(b'changed')
-            with self.assertRaises(ValueError):resume(destination,env,plan,paired)
+            with self.assertRaisesRegex(ValueError, "Home checkpoint pairing mismatch"):resume(destination,env,plan,paired)
 
 
 if __name__=='__main__':unittest.main()

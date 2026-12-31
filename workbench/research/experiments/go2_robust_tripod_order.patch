@@ -1,0 +1,32 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -41,6 +41,12 @@
+     """Separate trial provenance from the controller's accessible specification."""
+     case = spec.copy()
+     meta = case.pop('evidence', None)
++    if 'tripod_order_probe' in case and (
++            meta is not None or legacy_freeze or case.get('split') != 'development'
++            or case.get('path') != 'D2' or case.get('key') not in ('AQ', 'DE')
++            or not case.get('boot') or not case.get('guarded_landing')
++            or 'train_block' in case or type(case['tripod_order_probe']) is not bool):
++        raise ValueError('Order probes require exposed lateral development inputs')
+     if meta is None:
+         return case, dict(plan_hash=worker_hash, freeze=legacy_freeze)
+     if (legacy_freeze or 'train_block' in case or set(meta) != {
+@@ -636,2 +642,5 @@
+-                    else:
+-                        finish=LoadedFinish(gait.ref,stand)
++                    elif 'tripod_order_probe' in case:
++                        from go2_robust_tripod_order import TripodOrder
++                        finish=TripodOrder(gait.ref,stand,case['tripod_order_probe'])
++                    else:
++                        finish=LoadedFinish(gait.ref,stand)
+@@ -815,6 +824,8 @@
+         evidence["terminal_trace"]=terminal.export()
+     if actor is not None and not instrumented_domain(case) and not case.get('dynamic'):
+         evidence['rl_arm_source'] = np.asarray(arm_history[:len(writes)]).reshape(-1, 24)
++    if 'tripod_order_probe' in case:
++        evidence['order_log'] = np.asarray(getattr(finish,'order_log',[]),dtype=float).reshape(-1,13)
+     with (out/(name+'.partial')).open('wb') as file:
+         np.savez_compressed(file,rows=rows,stages=states,write=writes,ms=costs,pos=links,quat=quats,
+                             links=[l.name for l in robot.links],stand=stand,arm0=arm0,prep=prep,

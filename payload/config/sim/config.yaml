@@ -74,6 +74,10 @@ simulation:
     # throughput mode is opt-in because it increases scene build time.
     genesis_performance_mode: false
     use_gpu: true
+    # Run only the Genesis rigid solver on CPU while retaining GPU rendering.
+    cpu_physics: false
+    physics_core: -1
+    physics_isolate_workers: false  # Exclude an explicit physics_core from new Sim workers.
     camera_gpu_convert: true
     # Camera rendering runs in a visual-only Genesis process.  The legacy
     # synchronous path is diagnostic-only and must be selected explicitly.
@@ -92,6 +96,10 @@ simulation:
     floor: true
     use_hardware: false
     use_go2: true
+    # Virtual body scans for mapping. Set to 1..30 Hz with Go2 enabled.
+    lidar_hz: 0.0
+    lidar_stride: 1
+    lidar_process: false
   assembly:
     build_dir: ../../data/models/assemblies/zed-mini
     assy_build_json: blueprint.json

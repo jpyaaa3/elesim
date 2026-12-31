@@ -1,0 +1,2238 @@
+{
+ "grip": [
+  {
+   "gen2_probe": {
+    "accel_limits": [
+     0.1072885,
+     1.8725375745259363,
+     0.4494090178862247,
+     0.4494090178862247
+    ],
+    "arm": "sweep",
+    "axes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "body_floor_min_mm": [
+     68.79914317314307,
+     443.79914317314314
+    ],
+    "half_ticks": 216,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 29,
+     "minimum_margin_m": 0.0009983393490290947,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.041999999999999996,
+     1.3264502315156905,
+     -0.3979350694547072,
+     0.37793010556834816
+    ],
+    "peak_abs_speed": [
+     0.06770446350069514,
+     1.1513666831428293,
+     0.1696750901473698,
+     0.18703951767655158
+    ],
+    "peak_accel": [
+     0.0965220357441504,
+     1.6414317520409494,
+     0.24189520556392935,
+     0.26665058811905223
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: self-collision margin between housing and node5"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "speed_fraction": [
+     0.4520683165784967,
+     0.44047682128160237,
+     0.5896207274348657,
+     0.6499620915228628
+    ],
+    "speed_limits": [
+     0.149766,
+     2.6139098075418277,
+     0.2877698870688251,
+     0.2877698870688251
+    ],
+    "target_sha256": "9d19f3eebf0fc5982f1bf880cdab3b7f1d7e4a3f6b02958717f1f81cd24fcb11",
+    "trace_substeps": false
+   },
+   "name": "train3-carry-G-226101-261231-AE",
+   "split": "train",
+   "stroke": [
+    78.0,
+    76.0,
+    56.0,
+    -61.731
+   ]
+  },
+  {
+   "gen2_probe": {
+    "accel_limits": [
+     0.1072885,
+     1.8725375745259363,
+     0.4494090178862247,
+     0.4494090178862247
+    ],
+    "arm": "sweep",
+    "axes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "body_floor_min_mm": [
+     68.84607894478506,
+     443.84607894478506
+    ],
+    "half_ticks": 216,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 28,
+     "minimum_margin_m": 0.00021998980294031696,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.04799999999999999,
+     -1.1868238913561442,
+     -0.42586033748661645,
+     0.3944444109507185
+    ],
+    "peak_abs_speed": [
+     0.06249642784679488,
+     1.0301701901804239,
+     0.14543579155488207,
+     0.1727050024714294
+    ],
+    "peak_accel": [
+     0.08909726376383115,
+     1.4686494623524284,
+     0.2073387476262252,
+     0.2462147628061424
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: self-collision margin between housing and node5"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "speed_fraction": [
+     0.4172938306878389,
+     0.3941108400940644,
+     0.5053891949441486,
+     0.6001496689962005
+    ],
+    "speed_limits": [
+     0.149766,
+     2.6139098075418277,
+     0.2877698870688251,
+     0.2877698870688251
+    ],
+    "target_sha256": "038f68cfa0842fecfc16cd2d2e391714f6f61707af17a083eabe855d1ba12d70",
+    "trace_substeps": false
+   },
+   "name": "train3-carry-G-226101-261231-DE",
+   "split": "train",
+   "stroke": [
+    72.0,
+    -68.0,
+    48.0,
+    -57.0
+   ]
+  },
+  {
+   "gen2_probe": {
+    "accel_limits": [
+     0.1072885,
+     1.8725375745259363,
+     0.4494090178862247,
+     0.4494090178862247
+    ],
+    "arm": "sweep",
+    "axes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "body_floor_min_mm": [
+     68.67170804810604,
+     443.6717080481061
+    ],
+    "half_ticks": 216,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 26,
+     "minimum_margin_m": 0.0004244713386583471,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.045,
+     1.0821041362364843,
+     -0.41538836197465046,
+     0.4223696789826278
+    ],
+    "peak_abs_speed": [
+     0.06510044567374362,
+     0.9392728204586254,
+     0.1545255285270608,
+     0.14846570387894165
+    ],
+    "peak_accel": [
+     0.09280964975399077,
+     1.3390627450860375,
+     0.2202974193528643,
+     0.21165830486843823
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: self-collision margin between housing and node4"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "speed_fraction": [
+     0.4346810736331585,
+     0.35933635420341303,
+     0.536976019628153,
+     0.5159181365054833
+    ],
+    "speed_limits": [
+     0.149766,
+     2.6139098075418277,
+     0.2877698870688251,
+     0.2877698870688251
+    ],
+    "target_sha256": "f3003d4eec6cf3799a0881dcb8482feff8e977d69f3f7ab09bf82f283eb2b3dd",
+    "trace_substeps": false
+   },
+   "name": "train3-carry-G-226101-261231-WQ",
+   "split": "train",
+   "stroke": [
+    75.0,
+    62.0,
+    51.0,
+    -49.0
+   ]
+  },
+  {
+   "gen2_probe": {
+    "accel_limits": [
+     0.1072885,
+     1.8725375745259363,
+     0.4494090178862247,
+     0.4494090178862247
+    ],
+    "arm": "sweep",
+    "axes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "body_floor_min_mm": [
+     68.8170662567886,
+     443.8170662567886
+    ],
+    "half_ticks": 216,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 30,
+     "minimum_margin_m": 0.0006683451601976927,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.046,
+     -1.3962634015954636,
+     -0.39095375244672986,
+     0.39095375244672986
+    ],
+    "peak_abs_speed": [
+     0.06423243973142784,
+     1.211964929624032,
+     0.17573491479548897,
+     0.17573491479548897
+    ],
+    "peak_accel": [
+     0.09157218775727088,
+     1.7278228968852098,
+     0.2505343200483554,
+     0.2505343200483554
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: self-collision margin between housing and node5"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "speed_fraction": [
+     0.42888532598472173,
+     0.46365981187537136,
+     0.6106786105575354,
+     0.6106786105575354
+    ],
+    "speed_limits": [
+     0.149766,
+     2.6139098075418277,
+     0.2877698870688251,
+     0.2877698870688251
+    ],
+    "target_sha256": "c6ff104ca39bf6fda51db96aadb1b47dae4c71b012e69c6142fc797ba39b6cc7",
+    "trace_substeps": false
+   },
+   "name": "train3-carry-G-226101-261231-SQ",
+   "split": "train",
+   "stroke": [
+    74.0,
+    -80.0,
+    58.0,
+    -58.0
+   ]
+  },
+  {
+   "gen2_probe": {
+    "accel_limits": [
+     0.1072885,
+     1.8725375745259363,
+     0.4494090178862247,
+     0.4494090178862247
+    ],
+    "arm": "sweep",
+    "axes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "body_floor_min_mm": [
+     68.80411866125557,
+     443.80411866125564
+    ],
+    "half_ticks": 216,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 18,
+     "minimum_margin_m": 0.0002752874172150706,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.05499999999999999,
+     -0.7853981633974483,
+     -0.4607669225265031,
+     0.4502949470145371
+    ],
+    "peak_abs_speed": [
+     0.05642038625057744,
+     0.6817302729135166,
+     0.11513666831428626,
+     0.124226405286465
+    ],
+    "peak_accel": [
+     0.08043502978679201,
+     0.9719003794979306,
+     0.16414317520409488,
+     0.17710184693073397
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: self-collision margin between housing and node4"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "speed_fraction": [
+     0.37672359714873493,
+     0.26080864417989585,
+     0.4000997793308003,
+     0.4316866040148048
+    ],
+    "speed_limits": [
+     0.149766,
+     2.6139098075418277,
+     0.2877698870688251,
+     0.2877698870688251
+    ],
+    "target_sha256": "42d32c978d8f554435b0d4152de1a03a895ab36feb8dae0777a718c2700fc9e4",
+    "trace_substeps": false
+   },
+   "name": "train3-carry-G-226101-261231-SE",
+   "split": "train",
+   "stroke": [
+    65.0,
+    -45.0,
+    38.0,
+    -41.0
+   ]
+  },
+  {
+   "gen2_probe": {
+    "accel_limits": [
+     0.1072885,
+     1.8725375745259363,
+     0.4494090178862247,
+     0.4494090178862247
+    ],
+    "arm": "sweep",
+    "axes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "body_floor_min_mm": [
+     69.25809169675301,
+     444.25809169675307
+    ],
+    "half_ticks": 216,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 17,
+     "minimum_margin_m": 0.0012745399496811374,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.056999999999999995,
+     0.6981317007977318,
+     -0.471238898038469,
+     0.44680428851054843
+    ],
+    "peak_abs_speed": [
+     0.054684374365945865,
+     0.605982464812016,
+     0.10604693134210752,
+     0.12725631761052458
+    ],
+    "peak_accel": [
+     0.07796010579335225,
+     0.8639114484426049,
+     0.15118450347745585,
+     0.181421404172947
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: self-collision margin between housing and node4"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "speed_fraction": [
+     0.3651321018518613,
+     0.23182990593768568,
+     0.3685129546467959,
+     0.4422155455761396
+    ],
+    "speed_limits": [
+     0.149766,
+     2.6139098075418277,
+     0.2877698870688251,
+     0.2877698870688251
+    ],
+    "target_sha256": "116c3c933fe4a3a09cb018c6307e238aa92c3dbb45c18b1f045c547fae64b391",
+    "trace_substeps": false
+   },
+   "name": "train3-carry-G-226101-261231-WE",
+   "split": "train",
+   "stroke": [
+    63.0,
+    40.0,
+    35.0,
+    -42.0
+   ]
+  },
+  {
+   "gen2_probe": {
+    "accel_limits": [
+     0.1072885,
+     1.8725375745259363,
+     0.4494090178862247,
+     0.4494090178862247
+    ],
+    "arm": "sweep",
+    "axes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "body_floor_min_mm": [
+     68.35706760187743,
+     443.3570676018775
+    ],
+    "half_ticks": 216,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 18,
+     "minimum_margin_m": 0.0007405700498402928,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.064,
+     0.8377580409572782,
+     -0.41538836197465046,
+     0.44680428851054843
+    ],
+    "peak_abs_speed": [
+     0.048608332769728424,
+     0.7271789577744214,
+     0.1545255285270608,
+     0.12725631761052458
+    ],
+    "peak_accel": [
+     0.0692978718163131,
+     1.0366937381311259,
+     0.2202974193528643,
+     0.181421404172947
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: self-collision margin between housing and node4"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "speed_fraction": [
+     0.32456186831275735,
+     0.2781958871252237,
+     0.536976019628153,
+     0.4422155455761396
+    ],
+    "speed_limits": [
+     0.149766,
+     2.6139098075418277,
+     0.2877698870688251,
+     0.2877698870688251
+    ],
+    "target_sha256": "056a12d28335b9edd8afbe8b369872a1401f230316728c45e648119c2c5b9692",
+    "trace_substeps": false
+   },
+   "name": "train3-carry-G-226101-261231-AQ",
+   "split": "train",
+   "stroke": [
+    56.0,
+    48.0,
+    51.0,
+    -42.0
+   ]
+  },
+  {
+   "gen2_probe": {
+    "accel_limits": [
+     0.1072885,
+     1.8725375745259363,
+     0.4494090178862247,
+     0.4494090178862247
+    ],
+    "arm": "sweep",
+    "axes": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "body_floor_min_mm": [
+     68.80411866125557,
+     443.80411866125564
+    ],
+    "half_ticks": 216,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 18,
+     "minimum_margin_m": 0.000955930073405567,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.06199999999999999,
+     -0.7853981633974483,
+     -0.4607669225265031,
+     0.4502949470145371
+    ],
+    "peak_abs_speed": [
+     0.05034434465436277,
+     0.6817302729135166,
+     0.11513666831428626,
+     0.124226405286465
+    ],
+    "peak_accel": [
+     0.07177279580975288,
+     0.9719003794979306,
+     0.16414317520409488,
+     0.17710184693073397
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: self-collision margin between housing and node4"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "speed_fraction": [
+     0.3361533636096495,
+     0.26080864417989585,
+     0.4000997793308003,
+     0.4316866040148048
+    ],
+    "speed_limits": [
+     0.149766,
+     2.6139098075418277,
+     0.2877698870688251,
+     0.2877698870688251
+    ],
+    "target_sha256": "4073bd982ff0007614961811f3f515f812809aabccaded72f27ec4ff3acf140d",
+    "trace_substeps": false
+   },
+   "name": "train3-carry-G-226101-261231-DQ",
+   "split": "train",
+   "stroke": [
+    58.0,
+    -45.0,
+    38.0,
+    -41.0
+   ]
+  }
+ ],
+ "range": [
+  {
+   "fraction": [
+    0.3721950071014659,
+    0.0,
+    0.7990914016103037,
+    0.7376228322556619
+   ],
+   "geometry": {
+    "body_floor_min_mm": [
+     81.01082509155077,
+     456.0108250915508
+    ],
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 12,
+     "minimum_margin_m": 0.0014351113851466535,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.065,
+     0.0,
+     -0.3665191429188092,
+     0.3839724354387525
+    ],
+    "peak_abs_speed": [
+     0.05574215743355815,
+     0.0,
+     0.22995444239906626,
+     0.21226563913759877
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: clearance could not be certified within budget"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "cf07a02f0f02a447df5e1a520fd38fb4b4f0445b435b046bb58b59127785bab1"
+   },
+   "passed": true,
+   "ticks": 185
+  },
+  {
+   "fraction": [
+    0.37973362650245873,
+    0.0,
+    0.7976383935856279,
+    0.7437439075325499
+   ],
+   "geometry": {
+    "body_floor_min_mm": [
+     81.01082509155077,
+     456.0108250915508
+    ],
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 17,
+     "minimum_margin_m": 0.0030642134824921275,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.129,
+     0.0,
+     -0.62482787221397,
+     0.62482787221397
+    ],
+    "peak_abs_speed": [
+     0.05687118630676724,
+     0.0,
+     0.22953631044389522,
+     0.2140271002787686
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: clearance could not be certified within budget"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "d54f1a64377c8aae5d8b062a607547cf4cfde5261d99bae0186b5e4dd4dbc4f5"
+   },
+   "passed": true,
+   "ticks": 211
+  },
+  {
+   "fraction": [
+    0.3876294736360499,
+    0.0,
+    0.7993548334710661,
+    0.7517741886216254
+   ],
+   "geometry": {
+    "body_floor_min_mm": [
+     80.65268061848732,
+     455.65268061848735
+    ],
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 16,
+     "minimum_margin_m": 0.00014605400190165901,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.055,
+     0.0,
+     -0.33161255787892263,
+     0.3490658503988659
+    ],
+    "peak_abs_speed": [
+     0.05805371574857665,
+     0.0,
+     0.23003025015588818,
+     0.21633797336090277
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: clearance could not be certified within budget"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "dd0cc11b8b491fda034c9814a8270b0fa6f3d03a08b312a634dcf53928d6f406"
+   },
+   "passed": true,
+   "ticks": 239
+  },
+  {
+   "fraction": [
+    0.2372102092788483,
+    0.0,
+    0.7581209003340919,
+    0.7980220003516736
+   ],
+   "geometry": {
+    "body_floor_min_mm": [
+     79.30600962131781,
+     454.01823788646686
+    ],
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 6,
+     "minimum_margin_m": 0.0027100597633493567,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.001,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "peak_abs_speed": [
+     0.035526024202856,
+     0.0,
+     0.21816436587365762,
+     0.229646700919639
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: clearance could not be certified within budget"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "fba7bbf386d22fad2c64f560b727f2c70c2af0eacab696b3a6957952cfc61f0d"
+   },
+   "passed": true,
+   "ticks": 285
+  },
+  {
+   "fraction": [
+    0.0,
+    0.5087774993571552,
+    0.0,
+    0.0
+   ],
+   "geometry": {
+    "body_floor_min_mm": [
+     68.72766852855422,
+     427.4143562695347
+    ],
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 11,
+     "minimum_margin_m": 0.001018610909381006,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.001,
+     -1.5533430342749532,
+     0.0,
+     0.0
+    ],
+    "peak_abs_speed": [
+     0.0,
+     1.3298984954262738,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "5ad7a9545ad4493e311952322808fe3eb16704e9dc4e0715b0620611b90057cf"
+   },
+   "passed": true,
+   "ticks": 219
+  },
+  {
+   "fraction": [
+    0.0,
+    0.7188434149302653,
+    0.0,
+    0.0
+   ],
+   "geometry": {
+    "body_floor_min_mm": [
+     68.72771603175028,
+     406.0182529666755
+    ],
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 21,
+     "minimum_margin_m": 0.001018610909381006,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.001,
+     1.5533430342749532,
+     0.0,
+     0.0
+    ],
+    "peak_abs_speed": [
+     0.0,
+     1.8789918523730798,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "abb156615ebe653be9c70bdd57ed45873252c5a078c364f87d0b5dd6231a3a32"
+   },
+   "passed": true,
+   "ticks": 310
+  },
+  {
+   "fraction": [
+    0.0,
+    0.0,
+    0.7730195761111286,
+    0.7998295036063175
+   ],
+   "geometry": {
+    "body_floor_min_mm": [
+     78.63385209532974,
+     405.44538826311833
+    ],
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 19,
+     "minimum_margin_m": 0.0003332107676131211,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.001,
+     1.5533430342749532,
+     0.6038839211900381,
+     -0.62482787221397
+    ],
+    "peak_abs_speed": [
+     0.0,
+     0.0,
+     0.22245175611949053,
+     0.23016684592710446
+    ],
+    "pilot_direct": {
+     "accepted": false,
+     "first_rejected_segment": 1,
+     "reason": "manual arm path blocked: self-collision margin between node1 and gripper_claw_left"
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "c180a21ac794a42129c80b203f9595a0ff9c5f2f99ff80eb67d32d6089befe3c"
+   },
+   "passed": true,
+   "ticks": 509
+  }
+ ],
+ "wrap": [
+  {
+   "domain": "gen2-arm",
+   "dynamic": true,
+   "gen2_carry": {
+    "certificate": {
+     "anchor_index": 42,
+     "clearance_margin_mm": 0.13683572613023415,
+     "contact_errors_mm": [
+      0.03142278513576002,
+      -0.04000004140083746
+     ],
+     "contact_links": [
+      "node3",
+      "gripper_base"
+     ],
+     "continuous_3d_pass": true,
+     "diameter_mm": 100,
+     "height_m": 0.2,
+     "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
+     "path_samples": 977,
+     "path_sha256": "f71d79a56998864ce9adaf609912858030c71b1cf53253a632f7d62baa9b9df0",
+     "preparation_pass": true,
+     "q_deg": [
+      -10.5,
+      -169.5
+     ],
+     "rail": {
+      "checks": {
+       "body_floor_min_mm": [
+        79.01823788646684,
+        436.01823788646686
+       ],
+       "legacy_segment": {
+        "accepted": true,
+        "checked_configurations": 5,
+        "minimum_margin_m": 0.00013683572613023415,
+        "reason": "continuous_sphere_separation"
+       },
+       "peak": [
+        -0.08600000000000001,
+        -1.5707963267948966,
+        -0.03665191429188092,
+        -0.5916666164260777
+       ],
+       "peak_abs_speed": [
+        0.06938236225742175,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pilot_direct": {
+        "accepted": true
+       },
+       "pilot_tickwise": {
+        "accepted": true
+       },
+       "sim_samples": {
+        "accepted": true
+       },
+       "target_sha256": "5ba615dbd7e1ccdee412c39551137d283adaec53b92cc3374b1788bd333e2e3f"
+      },
+      "half_ticks": 227,
+      "peak_accel": 0.09411675486023127,
+      "profile": "quintic",
+      "release": 496,
+      "settle": 180,
+      "span_mm": 84,
+      "speed_fraction": 0.46327777941518283,
+      "sweep_sha256": "5ba615dbd7e1ccdee412c39551137d283adaec53b92cc3374b1788bd333e2e3f"
+     },
+     "scope": "stage-three rigid rail on nominal legs, measured walking audit required",
+     "solver": {
+      "feature": "side",
+      "mu_min": 0.07696006580029721,
+      "preparation_gap_mm": 6.061830795230378,
+      "preparation_margin_mm": 5.01915509262383,
+      "preparation_passed": true,
+      "proximal_arc_index": 4.1912497038855,
+      "q_deg": [
+       -10.5,
+       -169.5
+      ],
+      "root": -1,
+      "terminal_s_mm": 12.917206228159989,
+      "xy_mm": [
+       -100.06183079523038,
+       315.2096922748759
+      ]
+     },
+     "xy_mm": [
+      -100.06183079523038,
+      315.2096922748759
+     ]
+    },
+    "static_pose": [
+     -0.002,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ]
+   },
+   "gen2_dynamic_support": "carriage",
+   "gen2_first": true,
+   "gen2_probe": {
+    "arm": "axis",
+    "axis": 0,
+    "body_floor_min_mm": [
+     79.01823788646684,
+     436.01823788646686
+    ],
+    "half_ticks": 227,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 5,
+     "minimum_margin_m": 0.00013683572613023415,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.08600000000000001,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ],
+    "peak_abs_speed": [
+     0.06938236225742175,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "5ba615dbd7e1ccdee412c39551137d283adaec53b92cc3374b1788bd333e2e3f",
+    "trace_substeps": false
+   },
+   "gen2_surface": {
+    "after": 0.715137,
+    "before": 0.715137,
+    "normal": [
+     1.0,
+     0.0
+    ],
+    "offset_m": 0.0
+   },
+   "n": 496,
+   "name": "train3-carry-H-226101-261231-WE",
+   "release_arm_servo": true,
+   "split": "train",
+   "tail": 300
+  },
+  {
+   "domain": "gen2-arm",
+   "dynamic": true,
+   "gen2_carry": {
+    "certificate": {
+     "anchor_index": 42,
+     "clearance_margin_mm": 2.087098371293756,
+     "contact_errors_mm": [
+      0.03142278513576002,
+      -0.04000004140083746
+     ],
+     "contact_links": [
+      "node3",
+      "gripper_base"
+     ],
+     "continuous_3d_pass": true,
+     "diameter_mm": 100,
+     "height_m": 0.2,
+     "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
+     "path_samples": 975,
+     "path_sha256": "18a1685fa40d758376350cae1ee2758613e5abdfb3fa7c2ab23da8b7bbb34089",
+     "preparation_pass": true,
+     "q_deg": [
+      -10.5,
+      -169.5
+     ],
+     "rail": {
+      "checks": {
+       "body_floor_min_mm": [
+        79.01823788646684,
+        436.01823788646686
+       ],
+       "legacy_segment": {
+        "accepted": true,
+        "checked_configurations": 5,
+        "minimum_margin_m": 0.005732122345536401,
+        "reason": "continuous_sphere_separation"
+       },
+       "peak": [
+        -0.073,
+        -1.5707963267948966,
+        -0.03665191429188092,
+        -0.5916666164260777
+       ],
+       "peak_abs_speed": [
+        0.056406197563777655,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pilot_direct": {
+        "accepted": true
+       },
+       "pilot_tickwise": {
+        "accepted": true
+       },
+       "sim_samples": {
+        "accepted": true
+       },
+       "target_sha256": "68ab802482f1e6fd90047d1dee3e40a9ffb5816667d55c19483c3a0b7fa3d236"
+      },
+      "half_ticks": 236,
+      "peak_accel": 0.07359930535848794,
+      "profile": "quintic",
+      "release": 494,
+      "settle": 180,
+      "span_mm": 71,
+      "speed_fraction": 0.3766468911841456,
+      "sweep_sha256": "68ab802482f1e6fd90047d1dee3e40a9ffb5816667d55c19483c3a0b7fa3d236"
+     },
+     "scope": "stage-three rigid rail on nominal legs, measured walking audit required",
+     "solver": {
+      "feature": "side",
+      "mu_min": 0.07696006580029721,
+      "preparation_gap_mm": 6.061830795230378,
+      "preparation_margin_mm": 5.01915509262383,
+      "preparation_passed": true,
+      "proximal_arc_index": 4.1912497038855,
+      "q_deg": [
+       -10.5,
+       -169.5
+      ],
+      "root": -1,
+      "terminal_s_mm": 12.917206228159989,
+      "xy_mm": [
+       -100.06183079523038,
+       315.2096922748759
+      ]
+     },
+     "xy_mm": [
+      -100.06183079523038,
+      315.2096922748759
+     ]
+    },
+    "static_pose": [
+     -0.002,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ]
+   },
+   "gen2_dynamic_support": "carriage",
+   "gen2_first": true,
+   "gen2_probe": {
+    "arm": "axis",
+    "axis": 0,
+    "body_floor_min_mm": [
+     79.01823788646684,
+     436.01823788646686
+    ],
+    "half_ticks": 236,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 5,
+     "minimum_margin_m": 0.005732122345536401,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.073,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ],
+    "peak_abs_speed": [
+     0.056406197563777655,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "68ab802482f1e6fd90047d1dee3e40a9ffb5816667d55c19483c3a0b7fa3d236",
+    "trace_substeps": false
+   },
+   "gen2_surface": {
+    "after": 0.934097,
+    "before": 0.698139,
+    "normal": [
+     -0.1699671429002408,
+     0.9854497299884601
+    ],
+    "offset_m": 0.9556395676408999
+   },
+   "n": 494,
+   "name": "train3-carry-H-226101-261231-SE",
+   "release_arm_servo": true,
+   "split": "train",
+   "tail": 300
+  },
+  {
+   "domain": "gen2-arm",
+   "dynamic": true,
+   "gen2_carry": {
+    "certificate": {
+     "anchor_index": 42,
+     "clearance_margin_mm": 2.087098371293756,
+     "contact_errors_mm": [
+      0.03142278513576002,
+      -0.04000004140083746
+     ],
+     "contact_links": [
+      "node3",
+      "gripper_base"
+     ],
+     "continuous_3d_pass": true,
+     "diameter_mm": 100,
+     "height_m": 0.2,
+     "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
+     "path_samples": 997,
+     "path_sha256": "a1a32454e080a0b9f08c869a5c7e4cec43855e9fa0fa748d9c25ff2b4da8041d",
+     "preparation_pass": true,
+     "q_deg": [
+      -10.5,
+      -169.5
+     ],
+     "rail": {
+      "checks": {
+       "body_floor_min_mm": [
+        79.01823788646684,
+        436.01823788646686
+       ],
+       "legacy_segment": {
+        "accepted": true,
+        "checked_configurations": 6,
+        "minimum_margin_m": 0.0021779508482666007,
+        "reason": "continuous_sphere_separation"
+       },
+       "peak": [
+        -0.094,
+        -1.5707963267948966,
+        -0.03665191429188092,
+        -0.5916666164260777
+       ],
+       "peak_abs_speed": [
+        0.07735322308520948,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pilot_direct": {
+        "accepted": true
+       },
+       "pilot_tickwise": {
+        "accepted": true
+       },
+       "sim_samples": {
+        "accepted": true
+       },
+       "target_sha256": "b3a8b5954c0e060574ef4bc82c9e4c22516b93337073e3cbe251810f6e6badcf"
+      },
+      "half_ticks": 223,
+      "peak_accel": 0.10681136714079426,
+      "profile": "quintic",
+      "release": 516,
+      "settle": 180,
+      "span_mm": 92,
+      "speed_fraction": 0.5165008085258743,
+      "sweep_sha256": "b3a8b5954c0e060574ef4bc82c9e4c22516b93337073e3cbe251810f6e6badcf"
+     },
+     "scope": "stage-three rigid rail on nominal legs, measured walking audit required",
+     "solver": {
+      "feature": "side",
+      "mu_min": 0.07696006580029721,
+      "preparation_gap_mm": 6.061830795230378,
+      "preparation_margin_mm": 5.01915509262383,
+      "preparation_passed": true,
+      "proximal_arc_index": 4.1912497038855,
+      "q_deg": [
+       -10.5,
+       -169.5
+      ],
+      "root": -1,
+      "terminal_s_mm": 12.917206228159989,
+      "xy_mm": [
+       -100.06183079523038,
+       315.2096922748759
+      ]
+     },
+     "xy_mm": [
+      -100.06183079523038,
+      315.2096922748759
+     ]
+    },
+    "static_pose": [
+     -0.002,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ]
+   },
+   "gen2_dynamic_support": "carriage",
+   "gen2_first": true,
+   "gen2_probe": {
+    "arm": "axis",
+    "axis": 0,
+    "body_floor_min_mm": [
+     79.01823788646684,
+     436.01823788646686
+    ],
+    "half_ticks": 223,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 6,
+     "minimum_margin_m": 0.0021779508482666007,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.094,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ],
+    "peak_abs_speed": [
+     0.07735322308520948,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "b3a8b5954c0e060574ef4bc82c9e4c22516b93337073e3cbe251810f6e6badcf",
+    "trace_substeps": false
+   },
+   "gen2_surface": {
+    "after": 0.944113,
+    "before": 0.944113,
+    "normal": [
+     1.0,
+     0.0
+    ],
+    "offset_m": 0.0
+   },
+   "n": 516,
+   "name": "train3-carry-H-226101-261231-AQ",
+   "release_arm_servo": true,
+   "split": "train",
+   "tail": 300
+  },
+  {
+   "domain": "gen2-arm",
+   "dynamic": true,
+   "gen2_carry": {
+    "certificate": {
+     "anchor_index": 42,
+     "clearance_margin_mm": 1.3661802000031789,
+     "contact_errors_mm": [
+      0.03142278513576002,
+      -0.04000004140083746
+     ],
+     "contact_links": [
+      "node3",
+      "gripper_base"
+     ],
+     "continuous_3d_pass": true,
+     "diameter_mm": 100,
+     "height_m": 0.2,
+     "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
+     "path_samples": 955,
+     "path_sha256": "baaaa6e5ba1ade56b0b70a3f33a6b0bdbc5339eead63fbaf7facddc4e6443b90",
+     "preparation_pass": true,
+     "q_deg": [
+      -10.5,
+      -169.5
+     ],
+     "rail": {
+      "checks": {
+       "body_floor_min_mm": [
+        79.01823788646684,
+        436.01823788646686
+       ],
+       "legacy_segment": {
+        "accepted": true,
+        "checked_configurations": 7,
+        "minimum_margin_m": 0.0013661802000031788,
+        "reason": "continuous_sphere_separation"
+       },
+       "peak": [
+        -0.10200000000000001,
+        -1.5707963267948966,
+        -0.03665191429188092,
+        -0.5916666164260777
+       ],
+       "peak_abs_speed": [
+        0.09734790000000063,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pilot_direct": {
+        "accepted": true
+       },
+       "pilot_tickwise": {
+        "accepted": true
+       },
+       "sim_samples": {
+        "accepted": true
+       },
+       "target_sha256": "cb84bcea8ed9a2fee3d69ded32eb9672d1529a94b73e72e016baa5a421bffd69"
+      },
+      "half_ticks": 198,
+      "peak_accel": 0.10665265349959328,
+      "profile": "s_curve",
+      "release": 474,
+      "settle": 180,
+      "span_mm": 100,
+      "speed_fraction": 0.65,
+      "sweep_sha256": "cb84bcea8ed9a2fee3d69ded32eb9672d1529a94b73e72e016baa5a421bffd69"
+     },
+     "scope": "stage-three rigid rail on nominal legs, measured walking audit required",
+     "solver": {
+      "feature": "side",
+      "mu_min": 0.07696006580029721,
+      "preparation_gap_mm": 6.061830795230378,
+      "preparation_margin_mm": 5.01915509262383,
+      "preparation_passed": true,
+      "proximal_arc_index": 4.1912497038855,
+      "q_deg": [
+       -10.5,
+       -169.5
+      ],
+      "root": -1,
+      "terminal_s_mm": 12.917206228159989,
+      "xy_mm": [
+       -100.06183079523038,
+       315.2096922748759
+      ]
+     },
+     "xy_mm": [
+      -100.06183079523038,
+      315.2096922748759
+     ]
+    },
+    "static_pose": [
+     -0.002,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ]
+   },
+   "gen2_dynamic_support": "carriage",
+   "gen2_first": true,
+   "gen2_probe": {
+    "arm": "axis",
+    "axis": 0,
+    "body_floor_min_mm": [
+     79.01823788646684,
+     436.01823788646686
+    ],
+    "half_ticks": 198,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 7,
+     "minimum_margin_m": 0.0013661802000031788,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.10200000000000001,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ],
+    "peak_abs_speed": [
+     0.09734790000000063,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "cb84bcea8ed9a2fee3d69ded32eb9672d1529a94b73e72e016baa5a421bffd69",
+    "trace_substeps": false
+   },
+   "gen2_surface": {
+    "after": 0.69234,
+    "before": 0.930582,
+    "normal": [
+     0.9854497299884603,
+     -0.1699671429002408
+    ],
+    "offset_m": 0.39999647128397076
+   },
+   "n": 474,
+   "name": "train3-carry-H-226101-261231-DQ",
+   "release_arm_servo": true,
+   "split": "train",
+   "tail": 300
+  },
+  {
+   "domain": "gen2-arm",
+   "dynamic": true,
+   "gen2_carry": {
+    "certificate": {
+     "anchor_index": 42,
+     "clearance_margin_mm": 2.087098371293756,
+     "contact_errors_mm": [
+      0.03142278513576002,
+      -0.04000004140083746
+     ],
+     "contact_links": [
+      "node3",
+      "gripper_base"
+     ],
+     "continuous_3d_pass": true,
+     "diameter_mm": 100,
+     "height_m": 0.2,
+     "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
+     "path_samples": 984,
+     "path_sha256": "6ed8da472ae6bc6eac0f42469caea8e2189c175bdb47917cd1f776a064018b9d",
+     "preparation_pass": true,
+     "q_deg": [
+      -10.5,
+      -169.5
+     ],
+     "rail": {
+      "checks": {
+       "body_floor_min_mm": [
+        79.01823788646684,
+        436.01823788646686
+       ],
+       "legacy_segment": {
+        "accepted": true,
+        "checked_configurations": 5,
+        "minimum_margin_m": 0.007341624745096488,
+        "reason": "continuous_sphere_separation"
+       },
+       "peak": [
+        -0.067,
+        -1.5707963267948966,
+        -0.03665191429188092,
+        -0.5916666164260777
+       ],
+       "peak_abs_speed": [
+        0.06380773446678575,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pilot_direct": {
+        "accepted": true
+       },
+       "pilot_tickwise": {
+        "accepted": true
+       },
+       "sim_samples": {
+        "accepted": true
+       },
+       "target_sha256": "6c265b96533082e7b8fca3a0a7fcf8731fc5fe7a9c1299469fba79deca4fd5b8"
+      },
+      "half_ticks": 191,
+      "peak_accel": 0.10286934979119454,
+      "profile": "quintic",
+      "release": 503,
+      "settle": 180,
+      "span_mm": 65,
+      "speed_fraction": 0.426057319575606,
+      "sweep_sha256": "6c265b96533082e7b8fca3a0a7fcf8731fc5fe7a9c1299469fba79deca4fd5b8"
+     },
+     "scope": "stage-three rigid rail on nominal legs, measured walking audit required",
+     "solver": {
+      "feature": "side",
+      "mu_min": 0.07696006580029721,
+      "preparation_gap_mm": 6.061830795230378,
+      "preparation_margin_mm": 5.01915509262383,
+      "preparation_passed": true,
+      "proximal_arc_index": 4.1912497038855,
+      "q_deg": [
+       -10.5,
+       -169.5
+      ],
+      "root": -1,
+      "terminal_s_mm": 12.917206228159989,
+      "xy_mm": [
+       -100.06183079523038,
+       315.2096922748759
+      ]
+     },
+     "xy_mm": [
+      -100.06183079523038,
+      315.2096922748759
+     ]
+    },
+    "static_pose": [
+     -0.002,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ]
+   },
+   "gen2_dynamic_support": "carriage",
+   "gen2_first": true,
+   "gen2_probe": {
+    "arm": "axis",
+    "axis": 0,
+    "body_floor_min_mm": [
+     79.01823788646684,
+     436.01823788646686
+    ],
+    "half_ticks": 191,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 5,
+     "minimum_margin_m": 0.007341624745096488,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.067,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ],
+    "peak_abs_speed": [
+     0.06380773446678575,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "6c265b96533082e7b8fca3a0a7fcf8731fc5fe7a9c1299469fba79deca4fd5b8",
+    "trace_substeps": false
+   },
+   "gen2_surface": {
+    "after": 0.7561,
+    "before": 0.853844,
+    "normal": [
+     -0.1699671429002408,
+     -0.9854497299884601
+    ],
+    "offset_m": 0.9658226338702491
+   },
+   "n": 503,
+   "name": "train3-carry-H-226101-261231-SQ",
+   "release_arm_servo": true,
+   "split": "train",
+   "tail": 300
+  },
+  {
+   "domain": "gen2-arm",
+   "dynamic": true,
+   "gen2_carry": {
+    "certificate": {
+     "anchor_index": 42,
+     "clearance_margin_mm": 0.8353129371483428,
+     "contact_errors_mm": [
+      0.03142278513576002,
+      -0.04000004140083746
+     ],
+     "contact_links": [
+      "node3",
+      "gripper_base"
+     ],
+     "continuous_3d_pass": true,
+     "diameter_mm": 100,
+     "height_m": 0.2,
+     "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
+     "path_samples": 968,
+     "path_sha256": "1fc6f380b6332b23fdc6f5e9bc810d603d16b652b5d3a3f9973c4c8eee278c76",
+     "preparation_pass": true,
+     "q_deg": [
+      -10.5,
+      -169.5
+     ],
+     "rail": {
+      "checks": {
+       "body_floor_min_mm": [
+        79.01823788646684,
+        436.01823788646686
+       ],
+       "legacy_segment": {
+        "accepted": true,
+        "checked_configurations": 3,
+        "minimum_margin_m": 0.0008353129371483428,
+        "reason": "continuous_sphere_separation"
+       },
+       "peak": [
+        -0.062,
+        -1.5707963267948966,
+        -0.03665191429188092,
+        -0.5916666164260777
+       ],
+       "peak_abs_speed": [
+        0.05160260897222324,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pilot_direct": {
+        "accepted": true
+       },
+       "pilot_tickwise": {
+        "accepted": true
+       },
+       "sim_samples": {
+        "accepted": true
+       },
+       "target_sha256": "b4d2fbae8c3505f15c4239a2665ea79d10e1870593925fd6c74014b9e4513e90"
+      },
+      "half_ticks": 218,
+      "peak_accel": 0.07289162560259561,
+      "profile": "quintic",
+      "release": 487,
+      "settle": 180,
+      "span_mm": 60,
+      "speed_fraction": 0.3445742330512663,
+      "sweep_sha256": "b4d2fbae8c3505f15c4239a2665ea79d10e1870593925fd6c74014b9e4513e90"
+     },
+     "scope": "stage-three rigid rail on nominal legs, measured walking audit required",
+     "solver": {
+      "feature": "side",
+      "mu_min": 0.07696006580029721,
+      "preparation_gap_mm": 6.061830795230378,
+      "preparation_margin_mm": 5.01915509262383,
+      "preparation_passed": true,
+      "proximal_arc_index": 4.1912497038855,
+      "q_deg": [
+       -10.5,
+       -169.5
+      ],
+      "root": -1,
+      "terminal_s_mm": 12.917206228159989,
+      "xy_mm": [
+       -100.06183079523038,
+       315.2096922748759
+      ]
+     },
+     "xy_mm": [
+      -100.06183079523038,
+      315.2096922748759
+     ]
+    },
+    "static_pose": [
+     -0.002,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ]
+   },
+   "gen2_dynamic_support": "carriage",
+   "gen2_first": true,
+   "gen2_probe": {
+    "arm": "axis",
+    "axis": 0,
+    "body_floor_min_mm": [
+     79.01823788646684,
+     436.01823788646686
+    ],
+    "half_ticks": 218,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 3,
+     "minimum_margin_m": 0.0008353129371483428,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.062,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ],
+    "peak_abs_speed": [
+     0.05160260897222324,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "b4d2fbae8c3505f15c4239a2665ea79d10e1870593925fd6c74014b9e4513e90",
+    "trace_substeps": false
+   },
+   "gen2_surface": {
+    "after": 0.771839,
+    "before": 0.771839,
+    "normal": [
+     1.0,
+     0.0
+    ],
+    "offset_m": 0.0
+   },
+   "n": 487,
+   "name": "train3-carry-H-226101-261231-DE",
+   "release_arm_servo": true,
+   "split": "train",
+   "tail": 300
+  },
+  {
+   "domain": "gen2-arm",
+   "dynamic": true,
+   "gen2_carry": {
+    "certificate": {
+     "anchor_index": 42,
+     "clearance_margin_mm": 2.087098371293756,
+     "contact_errors_mm": [
+      0.03142278513576002,
+      -0.04000004140083746
+     ],
+     "contact_links": [
+      "node3",
+      "gripper_base"
+     ],
+     "continuous_3d_pass": true,
+     "diameter_mm": 100,
+     "height_m": 0.2,
+     "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
+     "path_samples": 962,
+     "path_sha256": "b3c62554b8c827173ffe1e2a15c7e444d6b536f659010774fe1566698b797867",
+     "preparation_pass": true,
+     "q_deg": [
+      -10.5,
+      -169.5
+     ],
+     "rail": {
+      "checks": {
+       "body_floor_min_mm": [
+        79.01823788646684,
+        436.01823788646686
+       ],
+       "legacy_segment": {
+        "accepted": true,
+        "checked_configurations": 2,
+        "minimum_margin_m": 0.006120675719929889,
+        "reason": "continuous_sphere_separation"
+       },
+       "peak": [
+        -0.024,
+        -1.5707963267948966,
+        -0.03665191429188092,
+        -0.5916666164260777
+       ],
+       "peak_abs_speed": [
+        0.030326509672070658,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pilot_direct": {
+        "accepted": true
+       },
+       "pilot_tickwise": {
+        "accepted": true
+       },
+       "sim_samples": {
+        "accepted": true
+       },
+       "target_sha256": "a9ff4963cfce6e9f36b27135423af23ef784571ef0e0360c614353ca1c12debb"
+      },
+      "half_ticks": 136,
+      "peak_accel": 0.06867271800482139,
+      "profile": "quintic",
+      "release": 481,
+      "settle": 180,
+      "span_mm": 22,
+      "speed_fraction": 0.20252181638650407,
+      "sweep_sha256": "a9ff4963cfce6e9f36b27135423af23ef784571ef0e0360c614353ca1c12debb"
+     },
+     "scope": "stage-three rigid rail on nominal legs, measured walking audit required",
+     "solver": {
+      "feature": "side",
+      "mu_min": 0.07696006580029721,
+      "preparation_gap_mm": 6.061830795230378,
+      "preparation_margin_mm": 5.01915509262383,
+      "preparation_passed": true,
+      "proximal_arc_index": 4.1912497038855,
+      "q_deg": [
+       -10.5,
+       -169.5
+      ],
+      "root": -1,
+      "terminal_s_mm": 12.917206228159989,
+      "xy_mm": [
+       -100.06183079523038,
+       315.2096922748759
+      ]
+     },
+     "xy_mm": [
+      -100.06183079523038,
+      315.2096922748759
+     ]
+    },
+    "static_pose": [
+     -0.002,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ]
+   },
+   "gen2_dynamic_support": "carriage",
+   "gen2_first": true,
+   "gen2_probe": {
+    "arm": "axis",
+    "axis": 0,
+    "body_floor_min_mm": [
+     79.01823788646684,
+     436.01823788646686
+    ],
+    "half_ticks": 136,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 2,
+     "minimum_margin_m": 0.006120675719929889,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.024,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ],
+    "peak_abs_speed": [
+     0.030326509672070658,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "a9ff4963cfce6e9f36b27135423af23ef784571ef0e0360c614353ca1c12debb",
+    "trace_substeps": false
+   },
+   "gen2_surface": {
+    "after": 0.935199,
+    "before": 0.935199,
+    "normal": [
+     1.0,
+     0.0
+    ],
+    "offset_m": 0.0
+   },
+   "n": 481,
+   "name": "train3-carry-H-226101-261231-WQ",
+   "release_arm_servo": true,
+   "split": "train",
+   "tail": 300
+  },
+  {
+   "domain": "gen2-arm",
+   "dynamic": true,
+   "gen2_carry": {
+    "certificate": {
+     "anchor_index": 42,
+     "clearance_margin_mm": 2.087098371293756,
+     "contact_errors_mm": [
+      0.03142278513576002,
+      -0.04000004140083746
+     ],
+     "contact_links": [
+      "node3",
+      "gripper_base"
+     ],
+     "continuous_3d_pass": true,
+     "diameter_mm": 100,
+     "height_m": 0.2,
+     "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
+     "path_samples": 990,
+     "path_sha256": "7b8a0fa07c14b412054bbc9b01923e00ca78e1f47f4f8ce36e455fcce42514f7",
+     "preparation_pass": true,
+     "q_deg": [
+      -10.5,
+      -169.5
+     ],
+     "rail": {
+      "checks": {
+       "body_floor_min_mm": [
+        79.01823788646684,
+        436.01823788646686
+       ],
+       "legacy_segment": {
+        "accepted": true,
+        "checked_configurations": 2,
+        "minimum_margin_m": 0.007284445030566741,
+        "reason": "continuous_sphere_separation"
+       },
+       "peak": [
+        -0.022,
+        -1.5707963267948966,
+        -0.03665191429188092,
+        -0.5916666164260777
+       ],
+       "peak_abs_speed": [
+        0.03177357523275349,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pilot_direct": {
+        "accepted": true
+       },
+       "pilot_tickwise": {
+        "accepted": true
+       },
+       "sim_samples": {
+        "accepted": true
+       },
+       "target_sha256": "74f7574a056ad85c65fdda37b46190707f80daa323efe1d5b7b976ec6dc1b1b6"
+      },
+      "half_ticks": 118,
+      "peak_accel": 0.08292879477012724,
+      "profile": "quintic",
+      "release": 509,
+      "settle": 180,
+      "span_mm": 20,
+      "speed_fraction": 0.21219543165303975,
+      "sweep_sha256": "74f7574a056ad85c65fdda37b46190707f80daa323efe1d5b7b976ec6dc1b1b6"
+     },
+     "scope": "stage-three rigid rail on nominal legs, measured walking audit required",
+     "solver": {
+      "feature": "side",
+      "mu_min": 0.07696006580029721,
+      "preparation_gap_mm": 6.061830795230378,
+      "preparation_margin_mm": 5.01915509262383,
+      "preparation_passed": true,
+      "proximal_arc_index": 4.1912497038855,
+      "q_deg": [
+       -10.5,
+       -169.5
+      ],
+      "root": -1,
+      "terminal_s_mm": 12.917206228159989,
+      "xy_mm": [
+       -100.06183079523038,
+       315.2096922748759
+      ]
+     },
+     "xy_mm": [
+      -100.06183079523038,
+      315.2096922748759
+     ]
+    },
+    "static_pose": [
+     -0.002,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ]
+   },
+   "gen2_dynamic_support": "carriage",
+   "gen2_first": true,
+   "gen2_probe": {
+    "arm": "axis",
+    "axis": 0,
+    "body_floor_min_mm": [
+     79.01823788646684,
+     436.01823788646686
+    ],
+    "half_ticks": 118,
+    "legacy_segment": {
+     "accepted": true,
+     "checked_configurations": 2,
+     "minimum_margin_m": 0.007284445030566741,
+     "reason": "continuous_sphere_separation"
+    },
+    "peak": [
+     -0.022,
+     -1.5707963267948966,
+     -0.03665191429188092,
+     -0.5916666164260777
+    ],
+    "peak_abs_speed": [
+     0.03177357523275349,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pilot_direct": {
+     "accepted": true
+    },
+    "pilot_tickwise": {
+     "accepted": true
+    },
+    "point": null,
+    "pulse_tick": null,
+    "sim_samples": {
+     "accepted": true
+    },
+    "target_sha256": "74f7574a056ad85c65fdda37b46190707f80daa323efe1d5b7b976ec6dc1b1b6",
+    "trace_substeps": false
+   },
+   "gen2_surface": {
+    "after": 0.921309,
+    "before": 0.69099,
+    "normal": [
+     0.9854497299884603,
+     0.1699671429002408
+    ],
+    "offset_m": 0.44649286306962854
+   },
+   "n": 509,
+   "name": "train3-carry-H-226101-261231-AE",
+   "release_arm_servo": true,
+   "split": "train",
+   "tail": 300
+  }
+ ]
+}

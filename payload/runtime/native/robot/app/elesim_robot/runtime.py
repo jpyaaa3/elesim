@@ -291,6 +291,14 @@ class RobotRuntime:
         if self.go2 is not None:
             self.go2.tick_cmd(now)
 
+    def camera_arm_measurement(self) -> tuple[float, tuple[float, float, float, float]] | None:
+        """Latest successful encoder sample, independent of targets and arm commands."""
+        sample = self._arm_snapshot
+        if sample is None or self._read_failures or self.safety_fault:
+            return None
+        q = sample.q
+        return sample.sampled_at, (q.linear_m, q.roll_rad, q.theta1_rad, q.theta2_rad)
+
     def _enforce_go2_deadman(self, now: float) -> None:
         if not self._go2_motion_active or self._go2_command_at is None:
             return

@@ -1,0 +1,36 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -250,6 +250,10 @@
+         if routes is None or not case.get('event_stop'):
+             raise ValueError('Landing history requires the common event brake')
+         from go2_robust_routes import LandingLoads
++        if case.get('veto_retry'):
++            if case.get('split') != 'development' or domain or 'evidence' in case:
++                raise ValueError('development switch comparison only')
++            from go2_robust_veto_retry import VetoRetry as LandingLoads
+         landing_loads = LandingLoads(impact_decay=case.get('impact_decay', False))
+     lead = None
+     measured_gate = {}
+@@ -573,6 +577,22 @@
+             age=-1 if release is None else k-release
+             actual=last if age<0 else last*max(0.,1.-age/24) if path!='B' else u
+             if age>=0 and hasattr(finish,'ramp_factor'):
++                # Do not reinstate speed after the first reduced 50 Hz reference.
++                if (case.get('switch_retry') and last[0]>0 and 0<age<=2-(release%2)
++                        and not finish.release_offset and finish.departing is None):
++                    if (case.get('split')!='development' or domain or 'evidence' in case
++                            or not finish.verify_departure or capture_tick!=k):
++                        raise ValueError('expected direct, fresh development sample')
++                    finish.prepare_release(sensed)
++                    if case.get('share_retry') and finish.departing is not None:
++                        # No extra launch if the new diagonal already bears the majority.
++                        incoming = [i ^ 1 for i in finish.departing]
++                        if sensed.loads[0,incoming].sum() >= .5*sensed.loads.sum():
++                            finish.departing = None
++                    # Only a newly detected pair can shorten its launch window.
++                    # The original release and 240 ms endpoint stay unchanged.
++                    if case.get('short_retry') and finish.departing is not None:
++                        finish.swing_window = min(2, finish.swing_window)
+                 if getattr(finish,'departing',None) is not None:
+                     finish.observe_release(age,sensed)
+                 actual=last*finish.ramp_factor(age)

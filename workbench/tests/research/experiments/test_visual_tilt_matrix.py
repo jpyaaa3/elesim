@@ -31,6 +31,10 @@ def test_joint_errors_are_private_physical_states_with_one_fixed_camera_mount():
         np.testing.assert_allclose(actual.camera_pose(q),actual.link_poses(q)['node9'] @ pilot.mount,atol=1e-10)
     for pose_id in range(24):
         rows=[row for row in cases if row['pose_id']==pose_id]
+        assert {(row['condition'], row['error_seed']) for row in rows} == {
+            (condition, seed) for seed in (0, 1)
+            for condition in ('clean', 'joint_offsets', 'deflection', 'raised_horizontal', 'two_horizontal', 'noisy')
+        }, pose_id
         assert len({tuple(row['q']) for row in rows})==1
         assert any(not np.array_equal(row['q'],row['actual_q']) for row in rows)
 

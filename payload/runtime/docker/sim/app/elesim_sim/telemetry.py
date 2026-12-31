@@ -112,7 +112,14 @@ class RuntimeTelemetry:
         quaternion = quat_wxyz_to_xyzw(quat_wxyz)
         rotation = Rotation.from_quat(quaternion)
         rpy = rotation.as_euler("xyz", degrees=False)
-        linear_body, angular_body = rotation.inv().apply([linear, angular])
+        # The inverse is the transpose of this orthogonal matrix. Copy its
+        # rows contiguously to preserve the summation order of inv().apply().
+        world_to_body = rotation.as_matrix().T.copy()
+        vectors = np.asarray([linear, angular], dtype=float)
+        if vectors.shape != (2, 3):
+            # einsum would broadcast single-component measurements.
+            raise ValueError("expected 3D linear and angular velocities")
+        linear_body, angular_body = np.einsum("ij,kj->ki", world_to_body, vectors)
         payload: dict[str, Any] = {
             "go2_base_pos": self._vec3(position),
             "go2_base_rpy": self._vec3(rpy),
@@ -153,7 +160,7 @@ class RuntimeTelemetry:
     @staticmethod
     def _vec3(value: object) -> list[float]:
         array = np.asarray(value, dtype=float).reshape(3)
-        return [float(array[0]), float(array[1]), float(array[2])]
+        return array.tolist()
 
     @staticmethod
     def _add_clock(

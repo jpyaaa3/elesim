@@ -18,7 +18,7 @@ class Camera:
         return (np.zeros((2, 2, 3), dtype=np.uint8),)
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def writer(monkeypatch):
     result = SimpleNamespace(frames=[], closed=False)
     def create(path, fps):
@@ -62,7 +62,7 @@ def test_failed_rollout_saves_partial_video_and_restores_monitor(tmp_path, write
     assert seen == [env]
 
 
-def test_video_refuses_overwrite_and_parallel_environment(tmp_path):
+def test_video_refuses_overwrite_and_parallel_environment(tmp_path, writer):
     env, _ = environment()
     path = tmp_path/'existing.mp4'; path.write_bytes(b'preserved')
     with pytest.raises(ValueError, match='new .mp4'):
@@ -73,3 +73,4 @@ def test_video_refuses_overwrite_and_parallel_environment(tmp_path):
     with pytest.raises(ValueError, match='one environment'):
         with record_video(env, tmp_path/'parallel.mp4'):
             pass
+    assert not hasattr(writer, 'path'), 'writer opened before request validation'

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>EleSim · 직경별 감싸기 지도</title>
+<style>
+:root{color-scheme:light;--ink:#143334;--muted:#516e71;--paper:#f0f4f2;--line:#d6e1dd;--card:#fff;--green:#007a66;--fail:#c7442a;--amber:#a45b00;--blue:#4168bd;--slate:#86999c;--pad:clamp(14px,1.55vw,24px)}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,"Malgun Gothic",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;background:var(--paper);word-break:keep-all}
+main{max-width:1520px;margin:auto;padding:20px clamp(13px,2.7vw,46px) 50px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,2.1vw,34px);letter-spacing:-.055em}
+h2{font-size:17px;letter-spacing:-.035em}
+header,.row,.choices,.legend,.pager,nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.spread,.pager{justify-content:space-between}
+header{margin:2px 0 18px}
+.eyebrow{font:700 11px/1.45 ui-monospace,monospace;letter-spacing:.14em;color:var(--green);margin:0 0 5px}
+small,.soft,footer,summary{font-size:13px;color:var(--muted)}
+small{display:block}
+.tag{background:#dbece6;color:#116457;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:600}
+.panel,.stat{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.panel{padding:var(--pad);min-width:0}
+.panel+.panel,.maps,.stats,.stats+.panel{margin-top:14px}
+.maps,.stats,.tolerance{display:grid;gap:14px}
+.maps{grid-template-columns:1.12fr 1fr}
+.maps .panel+.panel{margin-top:0}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stat{padding:13px var(--pad)}
+.stat b{display:block;font-size:clamp(20px,1.8vw,28px);letter-spacing:-.04em;font-weight:620;margin:3px 0}
+.stat b small{display:inline;font-size:13px;margin-left:4px;font-weight:400}
+button,select{background:#fff;font:inherit;font-size:13px;border:1px solid #b9cfca;color:var(--ink);padding:7px 11px;border-radius:7px;cursor:pointer;max-width:100%}
+button:hover,select:hover,button.active{border-color:#489185;color:#006d5d;background:#e9f7f3}
+button:disabled,select:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #7199dc;outline-offset:3px}
+input{accent-color:var(--green);cursor:pointer}
+.tools{display:grid;grid-template-columns:160px 1fr;align-items:center;gap:8px 22px}
+#diameter{font-size:31px;color:var(--green);font-weight:680;letter-spacing:-.04em}
+.sliderline{display:flex;align-items:center;gap:8px}
+.sliderline input{width:100%;margin:0}
+.ticks{display:flex;justify-content:space-between;padding:0 39px;color:var(--muted);font-size:12px}
+.choices{padding-top:15px;margin-top:14px;border-top:1px solid var(--line);gap:10px 16px}
+label{color:var(--muted);font-size:13px;display:inline-flex;gap:7px;align-items:center;max-width:100%}
+label select{max-width:min(260px,60vw)}
+button.small{padding:4px 9px;font-size:12px}
+legend{padding:0}
+.legend{font-size:12px;color:var(--muted);gap:7px 14px}
+.legend span{display:inline-flex;gap:5px;align-items:center}
+.key{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--marker)}
+.key.square{border-radius:2px}
+.ok{color:var(--green)}
+.bad{color:var(--fail)}
+.abort{color:var(--amber)}
+.overlap{color:#7842ab}
+.blank{color:var(--muted)}
+figure{margin:12px 0 10px}
+svg{display:block;width:100%;height:auto;overflow:visible;font-family:system-ui,sans-serif}
+#xy,#capture{cursor:crosshair}
+#space{cursor:grab;touch-action:none;user-select:none;overflow:hidden}
+#space:active{cursor:grabbing}
+.dark{background:#112d34;color:#f0faff;border-color:#112d34}
+.dark .soft,.dark small{color:#b8d2d6}
+.dark button{color:#e2f2f2;background:#1f424a;border-color:#547279}
+.dark button:hover{background:#315861}
+.tolerance{grid-template-columns:minmax(300px,1fr) 1fr;align-items:center}
+[hidden]{display:none !important}
+#focus{margin-top:14px}
+#focusBody{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;overflow-wrap:anywhere}
+#focusBody b{font-weight:600}
+#focusBody>div{min-width:80px}
+#focusBody>div:first-child{max-width:100%}
+.flexline{height:1px;background:var(--line);margin:14px 0}
+.scroll{overflow:auto;margin-top:12px}
+table{border-collapse:collapse;font-size:13px;width:100%;text-align:right;white-space:nowrap}
+td,th{padding:8px 10px;border-bottom:1px solid #e7eeed}
+th{text-align:inherit;color:var(--muted);font-weight:550}
+td:first-child,th:first-child{text-align:left}
+tbody tr:hover{background:#f0f7f6}
+#matrix table{border-collapse:separate;border-spacing:3px}
+#matrix td,#matrix th{padding:0;border:none;font-size:12px;text-align:center}
+#matrix th:first-child{position:sticky;left:0;background:white;text-align:left;padding-right:12px}
+#matrix button{border-radius:4px;font-size:12px;padding:7px 4px;min-width:46px;border:1px solid transparent;line-height:1.2}
+#matrix button.chosen{outline:2px solid var(--ink);outline-offset:-1px}
+#matrix button:hover{border-color:#102f31}
+#samples tbody tr{cursor:pointer}
+#samples tbody tr.chosen{background:#e0f3ee}
+#samples td:first-child button{border:none;padding:2px 4px;font-size:inherit;color:#006f60;background:transparent}
+.pager{margin-top:14px}
+footer{margin-top:20px;max-width:100%;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:600;margin:12px 0 8px}
+footer code{font-size:11px}
+.narrow{max-width:42rem}
+@media(max-width:980px){.maps,.tolerance{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.panel+.panel,.maps,.stats{margin-top:10px}.maps,.stats{gap:10px}}
+@media(max-width:620px){.tools{grid-template-columns:1fr;gap:5px}.tools>div:first-child{display:flex;align-items:baseline;gap:10px}#diameter{font-size:26px}.choices{gap:8px}button,select{padding:6px 7px}.stat{padding:10px}.stats{gap:7px}.stat small{font-size:11px}.stat b{font-size:18px}.legend{gap:6px 10px} main{padding-top:14px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><div class="eyebrow">ELESIM &nbsp; / &nbsp; HUG RESEARCH</div><h1>직경별 감싸기 지도</h1></div>
+  <div><span class="tag">오프라인 연구</span> &nbsp;<span id="meta" class="soft"></span></div>
+</header>
+<section class="panel">
+  <div class="tools">
+    <div><small id="dLabel">원기둥 직경</small><span id="diameter"></span> mm</div>
+    <div>
+      <div class="sliderline">
+        <button id="prevD" aria-label="이전 직경">−</button>
+        <input type="range" aria-labelledby="dLabel" min="0" max="200" id="slider">
+        <button id="nextD" aria-label="다음 직경">+</button>
+      </div>
+      <div class="ticks" id="ticks"></div>
+    </div>
+  </div>
+  <div class="choices">
+    <label>평가 구분<select id="split"></select></label>
+    <label>몸체 조건<select id="body"></select></label>
+    <label>동작<select id="method"></select></label>
+    <label>접촉해<select id="rank"><option value="0">기본</option><option value="1">추가</option><option value="all">전체</option></select></label>
+    <label><input id="tested" type="checkbox">시험 직경만</label>
+    <label>직경 선택<select id="jump"></select></label>
+  </div>
+</section>
+<section class="stats" id="stats" aria-live="polite"></section>
+<section class="maps">
+  <article class="panel">
+    <div class="row spread"><h2>물체 중심 XY</h2><span class="soft" id="resolution"></span></div>
+    <small>가로축은 전방 Y, 세로축은 X입니다. 점을 선택해 접촉해와 결과를 확인하세요.</small>
+    <figure><svg id="xy" tabindex="0" viewBox="0 0 620 412" role="img" aria-label="XY 기하 검출과 시험 결과"></svg></figure>
+    <div class="legend">
+      <span><i class="key square" style="--marker:#d3e0e1"></i>검출된 C 영역</span>
+      <span><i class="key square" style="--marker:#84b5d3"></i>삼각형 내부</span>
+      <span><i class="key" style="background:white;border:1px solid #51717a"></i>기하 표본</span>
+      <span><i class="key" style="--marker:var(--green)"></i>성공</span>
+      <span><i class="key" style="--marker:var(--fail)"></i>실패</span>
+      <span><i class="key" style="--marker:var(--amber)"></i>몸체 기준 초과</span>
+      <span><i class="key" style="--marker:#7842ab"></i>초기 투영 겹침</span>
+      <span><i class="key" style="--marker:var(--slate)"></i>미측정</span>
+    </div>
+  </article>
+  <article class="panel dark">
+    <div class="row spread"><h2>관절 공간 q₃ · q₄ · D</h2>
+      <nav><button class="small" id="slice">선택 단면 확대</button><button class="small" id="reset">시점 복원</button></nav></div>
+    <small>드래그 또는 방향키로 회전합니다. 휠과 + / − 키로 확대할 수 있습니다.</small>
+    <figure><svg id="space" tabindex="0" viewBox="0 0 590 412" role="img" aria-label="직경별 굽힘각 삼차원 분포"></svg></figure>
+    <div class="legend" style="color:#c1d9dc">
+      <span><i class="key" style="--marker:#6c93aa"></i>5 mm 단면</span>
+      <span><i class="key" style="--marker:#61e0cf"></i>선택 직경</span>
+      <span><i class="key" style="--marker:#f7c66f"></i>삼각형</span>
+      <span id="spaceLabel"></span>
+    </div>
+  </article>
+</section>
+<section class="panel" id="focus">
+  <div class="row spread"><h2 id="focusTitle">선택한 접촉해</h2>
+    <nav><button id="backPoint" class="small">이전 표본</button><button id="nextPoint" class="small">다음 표본</button></nav>
+  </div>
+  <div class="flexline"></div>
+  <div id="focusBody"></div>
+</section>
+<section id="tolerance" class="panel" hidden>
+  <div class="row spread"><h2>위치·직경 오차에 따른 파지 범위</h2>
+    <div class="row"><label>추정 위치<select id="target"></select></label><label>ΔD<select id="errorD"></select></label></div>
+  </div>
+  <div class="tolerance">
+    <svg id="capture" tabindex="0" viewBox="0 0 520 350" role="img" aria-label="실제값에서 추정값을 뺀 위치 오차"></svg>
+    <div><p id="captureInfo"></p><div class="flexline"></div>
+      <p class="soft">실제값에서 추정값을 뺀 오차를 mm로 표시합니다. 기하 배경은 추정 직경 기준입니다. 같은 추정값으로 생성한 명령의 시험점만 보입니다. 보라색은 시작 자세에서 물체와 로봇의 XY 투영이 겹친 경우로, 5초를 유지해도 성공에서 제외합니다. 점 사이와 미시험 방향은 미확정입니다.</p></div>
+  </div>
+</section>
+<section class="panel" id="heat">
+  <h2>직경과 동작별 최종 통과율</h2>
+  <small id="matrixNote"></small>
+  <div class="scroll" id="matrix"></div>
+</section>
+<section class="panel" id="records">
+  <div class="row spread"><h2>개별 물리 결과</h2><span class="soft" id="range"></span></div>
+  <div class="scroll"><table id="samples"><thead><tr>
+    <th>표본</th><th>실제 D</th><th>X</th><th>Y</th><th>q₃</th><th>q₄</th><th>ΔX</th><th>ΔY</th><th>ΔD</th><th>유지 s</th><th>미끄러짐 mm</th><th>판정</th>
+  </tr></thead><tbody id="list"></tbody></table></div>
+  <div class="pager"><span class="soft" id="reasons"></span><nav><button id="back">이전</button><button id="more">다음</button></nav></div>
+</section>
+<footer>
+<p>기하 면적은 1 mm 또는 더 작은 픽셀에서 역산을 통과한 물체 중심의 표본 추정치입니다. 한 위치에 여러 해가 있어도 한 번만 셉니다. 표시되지 않은 영역은 미확정입니다. 물리 결과는 실제로 시험한 입력에만 해당합니다.</p>
+<details><summary>계산 기준과 근거 파일</summary>
+<p>관절각은 각 세그먼트의 총각이며 단위는 도입니다. 감싸기 자세는 roll −90°, μ_min ≤ 0.4입니다. 회전 여유는 물체가 팔에 대해 미끄러지지 않는 가정에서 보호 부품까지의 거리 하한입니다. 이 값으로 동적 파지를 보장할 수 없습니다. 점군의 배경은 5 mm 간격의 1° 유효 셀을 일부만 표시합니다.</p>
+<div id="hashes"></div></details>
+</footer>
+</main>
+<script type="application/json" id="data">/*PAYLOAD*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

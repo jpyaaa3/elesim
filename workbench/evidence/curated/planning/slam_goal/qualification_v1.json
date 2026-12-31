@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "scope": "Offline synthetic metric regression on two held-out layouts. No hardware, dynamics, human operator or control timing claims.",
+  "cases": {
+    "S01": 33,
+    "S02": 33,
+    "S03": 33,
+    "S04": 33,
+    "S05": 33,
+    "S06": 33,
+    "S07": 49,
+    "S08": 65,
+    "S09": 41,
+    "S10": 33
+  },
+  "seeds": {
+    "practice": 1900,
+    "gallery": 14000,
+    "alcove": 27000
+  },
+  "seed_rule": "layout base plus decimal case number",
+  "variants": [
+    "fixed",
+    "rgbd",
+    "stereo",
+    "6000",
+    "3072",
+    "1536"
+  ],
+  "selected": [
+    "rgbd",
+    "stereo",
+    "3072"
+  ],
+  "comparison_only": [
+    "fixed",
+    "6000",
+    "1536"
+  ],
+  "bake": [
+    "S07",
+    "S10"
+  ],
+  "raw": [
+    "S07"
+  ],
+  "count_rule": "All planned ticks, both layouts, no pooling. S09 removes 10..25 plus one modality-specific fault. All other ticks required. Excluded ticks must never be tracked.",
+  "isolated_drop": {
+    "lidar": 4,
+    "stereo": 31,
+    "rgbd": 36
+  },
+  "outage": [
+    10,
+    26
+  ],
+  "minimum_intervals": 16,
+  "intervals": "All possible starts up to 16 required, zero possible starts excluded. All actually valid pairs scored, no interpolation.",
+  "scope_metrics": "S01..S07 positional and surface regressions by sensor; S08 reversal precision; S09 strict recovery after outage; S10 exact tracking and geometry diagnostics. False loop bound applies throughout.",
+  "sensor": {
+    "rgbd": {
+      "ate_m": 0.01,
+      "rpe_m": 0.01,
+      "angle_deg": 0.3,
+      "static_m": 0.01,
+      "static_deg": 0.4,
+      "surface_p95_m": 0.025,
+      "coverage_5cm": 0.9,
+      "loop_m": 0.02,
+      "loop_deg": 0.6,
+      "reverse_ate_m": 0.015,
+      "reverse_deg": 0.4
+    },
+    "stereo": {
+      "ate_m": 0.035,
+      "rpe_m": 0.03,
+      "angle_deg": 0.6,
+      "static_m": 0.015,
+      "static_deg": 0.5,
+      "surface_p95_m": 0.18,
+      "coverage_5cm": 0.6,
+      "loop_m": 0.045,
+      "loop_deg": 0.8,
+      "reverse_ate_m": 0.065,
+      "reverse_deg": 1.5
+    },
+    "lidar": {
+      "ate_m": 0.005,
+      "rpe_m": 0.005,
+      "angle_deg": 0.3,
+      "static_m": 0.005,
+      "static_deg": 0.1,
+      "surface_p95_m": 0.02,
+      "coverage_5cm": 0.35,
+      "loop_m": 0.005,
+      "loop_deg": 0.2,
+      "reverse_ate_m": 0.005,
+      "reverse_deg": 0.1
+    }
+  },
+  "loops": "At least one accepted S07 revisit more than 15 ticks apart; S08 LiDAR must link outbound ticks 0..10 to inbound ticks 54..64, opposite headings. Every edge within sensor bounds. S09 two recovery edges at tick 26.",
+  "common_surface_target_m": 0.05,
+  "metric_unit": "m, deg, seconds. Error limits inclusive upper, fraction limits inclusive lower.",
+  "resource_descriptive": [
+    "unpaced push_ms",
+    "CPU seconds",
+    "peak process RSS KiB",
+    "bundle bytes"
+  ],
+  "not_qualified": [
+    "Absolute physical accuracy and terrain safety",
+    "Real-time control deadline and live UI",
+    "Public data or physical robot performance",
+    "S10 height fidelity and thin geometry",
+    "Texture quality, wall thickness and per-edge reprojection",
+    "Operator manual scan quality"
+  ],
+  "failure_rule": "Missing required tracking, registration or requested bake fails the cell. Missing proof or malformed run prevents a valid decision. Fixed is a zero-body-motion comparator. No rescue by another condition."
+}

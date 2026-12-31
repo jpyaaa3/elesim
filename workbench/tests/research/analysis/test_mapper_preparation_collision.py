@@ -15,7 +15,7 @@ class MapperPreparationTests(unittest.TestCase):
         html = MAPPER.read_text()
         kernel = html[html.index('const rot='):html.index('let current=')]
         kernel += html[html.index('const CONTACT_OVERLAP_TOL_MM='):html.index('function muLimit()')]
-        return json.loads(subprocess.check_output(['node'], input=kernel+code, text=True))
+        return json.loads(subprocess.check_output(['node'], input=kernel+code, text=True, timeout=60))
 
     def test_current_failed_anchor_is_rejected_before_rl(self):
         result = self.probe(r'''
@@ -40,7 +40,11 @@ home:PREPARATION_COLLISION.home_command,extend:PREPARATION_COLLISION.extend_comm
         self.assertFalse(result['clear']['blocked'])
         self.assertFalse(result['small'])
         self.assertTrue(result['large'])
-        self.assertEqual(result['home'][0], -.12)
+        import math
+        from workbench.research.experiments.wrap_grasp.app_config import load_mechanism
+        # The current 240° motor conversion rounds one ULP beyond the legacy literal.
+        self.assertAlmostEqual(result['home'][0], -.12, delta=math.ulp(.12))
+        self.assertAlmostEqual(result['home'][0], load_mechanism().presets['home'][0], delta=math.ulp(.12))
         self.assertEqual(result['extend'], [-.01, 0., 0., 0.])
         self.assertEqual(result['clearance'], 1.)
         self.assertGreater(result['padding'], 0)
@@ -81,28 +85,23 @@ console.log(JSON.stringify([-.5,0,.5,threshold-.0001,threshold+.0001].map(gap=>p
         from scipy.spatial import ConvexHull
         from workbench.research.analysis.check_hug_approach import ObjectGeometry
         payload = self.probe('console.log(JSON.stringify(PREPARATION_COLLISION));')
+        from workbench.research.experiments.hug_interpolation.configure import asset_digest
         parts = {p['name']: p for p in payload['parts']}
+        mapper_model, current_model = payload['model_sha256'], asset_digest()
+        origin_x, origin_y = payload['body_center_world_m'][:2]
         geometry = ObjectGeometry(dict(settings=dict(spawn_height_m=.32)),
                                   dict(object_xyz_m=[.42121820844304786, .08518650136838987, .55], diameter_mm=100))
         for t in (0., .0137, .1273, .3671, .7319, .9981, 1.):
             command = np.array(payload['home_command'])*(1-t)+np.array(payload['extend_command'])*t
             q = [command[0]*1000, np.degrees(command[1]), *np.degrees(command[2:])*5]
             for name, vertices in geometry.polygons(q):
-                points = np.c_[-vertices[:, 1], vertices[:, 0]-.1985]*1000
+                points = np.c_[origin_y-vertices[:, 1], vertices[:, 0]-origin_x]*1000
                 equations = ConvexHull(np.array(parts[name]['poly'])).equations
                 self.assertLessEqual(float(np.max(points@equations[:, :2].T+equations[:, 2])),
-                                     payload['sampling_padding_mm'], (name, t))
-
-    def test_preset_constants_match_the_ui_buttons(self):
-        import ast
-        from workbench.research.experiments.hug_interpolation.configure import ROOT
-        from workbench.research.experiments.wrap_grasp.app_config import UI_PRESETS
-        tree = ast.parse((ROOT/'payload/runtime/docker/pilot/app/elesim_pilot/pick/actions.py').read_text())
-        for name, preset in [('home_controls', 'home'), ('extend_arm_controls', 'extend_arm')]:
-            method = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
-            call = next(n for n in ast.walk(method) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'apply_control_u')
-            self.assertEqual({k.arg: ast.literal_eval(k.value) for k in call.keywords if k.arg.startswith('u_')},
-                             UI_PRESETS[preset])
+                                     payload['sampling_padding_mm'],
+                                     f'{name} at t={t} outside Home→Extend envelope (mm), '
+                                     f'{MAPPER} origin=({origin_x}, {origin_y}) m, '
+                                     f'mapper model={mapper_model}, current model={current_model}')
 
     def test_rebuild_is_idempotent(self):
         import re
@@ -122,8 +121,39 @@ $('preparation').checked=true;$('preparation').oninput();const on=objectCollisio
 $('plane').value='q';$('plane').onchange();const disabled=$('preparation').disabled;
 console.log(JSON.stringify({off,on,disabled}));
 '''
-        result = json.loads(subprocess.check_output(['node'], input=STUB+script+code, text=True))
+        result = json.loads(subprocess.check_output(['node'], input=STUB+script+code, text=True, timeout=60))
         self.assertEqual(result, dict(off=True, on=True, disabled=True))
+
+
+class PilotPresetTests(unittest.TestCase):
+    def test_preset_constants_match_the_ui_buttons(self):
+        # No mapper HTML, Node, transport or hardware is needed for the buttons.
+        from inspect import signature
+        from unittest.mock import patch
+        import numpy as np
+        from elesim_pilot.config import load_app_config
+        from elesim_pilot.pick.actions import ControlService, PanelState
+        from workbench.research.experiments.wrap_grasp.app_config import UI_PRESETS, load_mechanism
+
+        config = Path(__file__).resolve().parents[4] / 'payload/config/pilot/config.yaml'
+        state = PanelState()
+        service = ControlService(state, mapping_cfg=load_app_config(str(config)).mapping_config,
+                                 use_hardware=False)
+        presets = load_mechanism().presets
+        goal_args = signature(service._control_goal)
+        with patch.object(service, '_control_goal', wraps=service._control_goal) as goal:
+            home = service.home_control_goal()
+            goal.assert_called_once_with(**UI_PRESETS['home'])
+            np.testing.assert_allclose([home.linear_m, home.roll_rad, home.theta1_rad, home.theta2_rad],
+                                       presets['home'], err_msg='Pilot Home vs Sim research preset')
+            goal.reset_mock()
+            service.extend_arm_controls()
+            goal.assert_called_once()
+            actual = goal_args.bind(*goal.call_args.args, **goal.call_args.kwargs)
+            actual.apply_defaults()
+            self.assertEqual(actual.arguments, dict(UI_PRESETS['extend_arm'], apply_offset=True))
+            np.testing.assert_allclose([state.linear, state.roll, state.theta1, state.theta2],
+                                       presets['extend_arm'], err_msg='Pilot Extend Arm vs Sim research preset')
 
 
 if __name__ == '__main__':

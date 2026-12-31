@@ -19,7 +19,7 @@
  from weakref import ReferenceType
  
  from quadrants import _logging
-+from quadrants.lang._rigid_replay import recording
++from quadrants.lang._rigid_replay import cpu_launches, recording
  
  _GRAPH_ENABLED = os.environ.get("QD_GRAPH", "1") == "1"
  
@@ -101,13 +101,18 @@
              # Single `use_checkpoints` gate around the entire checkpoint-wiring block so non-checkpoint kernels skip
              # both per-launch checks (yield-on table forward + resume_point copy) with one attribute lookup. Matches
              # the equivalent fast-path gate in `__call__`.
-@@ -846,6 +868,16 @@
+@@ -846,6 +868,21 @@
                  prog.set_current_cuda_stream(stream_handle)
              try:
                  prog.launch_kernel(compiled_kernel_data, launch_ctx)
 +                if (replay and not callbacks and cache._launch_ctx_cache_tracker.get(args_hash)
 +                        and prog.get_graph_cache_used_on_last_call()):
 +                    cache._graph_contexts[args_hash] = launch_ctx
++                cpu = cpu_launches.get()
++                if (cpu is not None and qd_stream is None and not callbacks
++                        and self.autodiff_mode == _NONE and not self.runtime.target_tape
++                        and not self.runtime.fwd_mode_manager):
++                    cpu.remember(self, key, args, args_hash, launch_ctx, compiled_kernel_data, prog)
 +                records = recording.get()
 +                if records is not None:
 +                    if (cache._graph_contexts.get(args_hash) is launch_ctx
@@ -118,11 +123,95 @@
              finally:
                  if stream_handle:
                      prog.set_current_cuda_stream(0)
+@@ -1023,6 +1060,25 @@
+                 if py_args_l is not None:
+                     py_args = tuple(py_args_l)
+-
++
++        # Preserve argument fusion and Tensor unwrapping. A changed binding
++        # must pass through the standard compiler and context validation.
++        cpu = cpu_launches.get()
++        if (cpu is not None and qd_stream is None and not self.use_checkpoints
++                and self.autodiff_mode == _NONE and not self.runtime.target_tape
++                and not self.runtime.fwd_mode_manager):
++            entry = cpu.take(self, py_args)
++            if entry is not None:
++                try:
++                    _, _, _, context, code, program, _ = entry
++                    program.launch_kernel(code, context)
++                except Exception as e:
++                    e = handle_exception_from_cpp(e)
++                    if impl.get_runtime().print_full_traceback:
++                        raise e
++                    raise e from None
++                cpu.entries[self] = entry
++                return None
++
+         # Transform the primal kernel to forward mode grad kernel
+         # then recover to primal when exiting the forward mode manager
+         if self.runtime.fwd_mode_manager and not self.runtime.grad_replaced:
 --- /dev/null
 +++ quadrants/lang/_rigid_replay.py
-@@ -0,0 +1,85 @@
-+"""SM86 Newton replay. Scope all prepared calls to one physics tick."""
+@@ -0,0 +1,142 @@
++"""Track synchronous CPU bindings and single-tick SM86 Newton replay."""
 +from contextvars import ContextVar
++from operator import is_
++from threading import current_thread, get_ident
++
++
++cpu_launches = ContextVar("rigid_cpu_launches", default=None)
++_CPU_KERNELS = frozenset((
++    "kernel_substep_dynamics", "kernel_detection", "kernel_substep_inequality",
++    "func_solve_init", "_kernel_solve_monolith", "kernel_substep_post",
++))
++
++
++class CpuLaunches:
++    """Check every launch, including the first call after a successful CPU tick."""
++
++    def __init__(self, solver=None, previous=None):
++        self.owner = get_ident()
++        self.thread = current_thread()
++        self.solver = solver
++        self.entries = {}
++        self.pending = {}
++        if (previous is not None and solver is not None and previous.solver is solver
++                and previous.thread is self.thread):
++            # Consume only the immediately preceding step. A kernel absent
++            # from this step cannot keep its older bindings alive.
++            self.pending, previous.entries = previous.entries, {}
++
++    def remember(self, kernel, key, args, token, context, code, program):
++        if (get_ident() != self.owner or kernel.func.__name__ not in _CPU_KERNELS
++                or kernel.has_print or kernel.return_type or kernel.use_checkpoints
++                or kernel._mutable_nd_cached_val or kernel._struct_primitive_launch_info_by_key.get(key)):
++            return
++        cache = kernel.launch_context_buffer_cache
++        template = cache._launch_ctx_cache.get(token)
++        if template is not None and cache._launch_ctx_cache_tracker.get(token):
++            self.entries[kernel] = (key, args, token, context, code, program, template)
++
++    def take(self, kernel, args):
++        if get_ident() != self.owner:
++            return None
++        # Remove before launching. Restore only after a successful call.
++        entry = self.entries.pop(kernel, None)
++        if entry is None:
++            entry = self.pending.pop(kernel, None)
++            if entry is None:
++                return None
++        key, previous, token, context, code, program, template = entry
++        cache = kernel.launch_context_buffer_cache
++        if (len(args) == len(previous) and all(map(is_, args, previous))
++                and kernel.runtime.prog is program and kernel._last_launch_key is key
++                and kernel.compiled_kernel_data_by_key.get(key) is code
++                and id(kernel.materialized_kernels.get(key)) == token[0]
++                and not kernel._mutable_nd_cached_val
++                and not kernel._struct_primitive_launch_info_by_key.get(key)
++                and cache._launch_ctx_cache.get(token) is template
++                and cache._launch_ctx_cache_tracker.get(token)):
++            return entry
++        return None
 +
 +
 +submitted = {False: 0, True: 0}

@@ -29,17 +29,29 @@ def test_forward_contract_allows_measured_object_motion_but_requires_wrap():
     with pytest.raises(ValueError,match='Wrap'):reference.validate(path,p)
 
 
-@pytest.mark.parametrize('damage',['home','velocity','clock','wrong','drift','slew','nan'])
-def test_forward_rejects_invalid_reset_or_physics(damage):
+@pytest.mark.parametrize('damage,reason', [
+    ('home', 'True Home start'),
+    ('velocity', 'Nominal fresh reset'),
+    ('clock', 'Reference clock'),
+    ('wrong', 'Unsafe forward reference'),
+    ('drift', 'Unsafe forward reference'),
+    ('slew', 'Unsafe forward reference'),
+    ('linear_detour', 'GA motion budget'),
+    ('nan', 'Reference values'),
+])
+def test_forward_rejects_invalid_reset_or_physics(damage,reason):
     p,path=fixture()
     if damage=='home':path['command'][0,0]+=.01
     if damage=='velocity':path['joint_qd'][0,0]=1
     if damage=='clock':path['time_s'][1]+=.005
     if damage=='wrong':path['wrong'][500]=True
     if damage=='drift':path['object_pos'][500,0]+=.051
-    if damage=='slew':path['command'][500,0]+=.02
+    # Hold then catch up in one tick without adding any cumulative travel.
+    if damage=='slew':path['command'][490:500,0]=path['command'][490,0]
+    if damage=='linear_detour':path['command'][500,0]+=.02
     if damage=='nan':path['object_vel'][500,0]=np.nan
-    with pytest.raises((ValueError,RuntimeError)):reference.validate(path,p)
+    with pytest.raises(ValueError, match=reason):
+        reference.validate(path,p)
 
 
 def test_cold_plan_has_no_forward_or_policy_prerequisite(tmp_path,monkeypatch):
@@ -146,9 +158,16 @@ def test_failed_physics_stage_cannot_be_marked_ready_on_resume(tmp_path,monkeypa
     with pytest.raises(coordinator.StageFailed):c.stage('f','forward',case={})
 
 
-def test_reference_does_not_accept_partial_joint_or_contact_states():
+def test_reference_requires_full_joint_state():
     p,path=fixture();path['joint_q']=path['joint_q'][:,:2];path['joint_qd']=path['joint_qd'][:,:2]
     with pytest.raises(ValueError,match='joint'):reference.validate(path,p)
+
+
+def test_reference_requires_both_contact_channels():
+    p,path=fixture()
+    path['touch']=path['touch'][:,:1]
+    with pytest.raises(ValueError,match='vector shapes'):
+        reference.validate(path,p)
 
 
 def test_alignment_rejects_event_order_incompatible_with_interpolation():
@@ -179,7 +198,7 @@ def test_alignment_handles_coincident_milestones_and_mixed_orders():
 
 @pytest.mark.parametrize('events',[[0,1.5,2,3,10],[0,float('nan'),2,3,10]])
 def test_alignment_rejects_noninteger_or_nonfinite_event_ticks(events):
-    with pytest.raises(ValueError):evaluation.alignment_events(events,11)
+    with pytest.raises(ValueError, match='Invalid alignment events'):evaluation.alignment_events(events,11)
 
 
 def test_reselection_keeps_unchanged_anchor_case_not_triangle_weights():
@@ -225,8 +244,8 @@ def test_interrupted_training_resumes_with_remaining_budget(tmp_path,monkeypatch
     assert c.state['stages']['t']['result']['home_verified'] is False
 
 
-@pytest.mark.parametrize('policy_passes',[True,False])
-def test_full_stage_graph_publishes_only_after_home_and_interpolation_gates(tmp_path,monkeypatch,policy_passes):
+@pytest.mark.parametrize('failure',[None,'policy','replay','aligned','interpolation'])
+def test_full_stage_graph_publishes_only_after_home_and_interpolation_gates(tmp_path,monkeypatch,failure):
     """Mock orchestration only: this is deliberately not physics evidence."""
     from workbench.research.experiments.hug_pipeline import planning
     from workbench.research.experiments.hug_c import source
@@ -244,23 +263,30 @@ def test_full_stage_graph_publishes_only_after_home_and_interpolation_gates(tmp_
         visited.append(kind);out=tmp_path/'fake'/key;out.mkdir(parents=True,exist_ok=True)
         if kind=='train':
             (out/'training').mkdir();(out/'training/policy.npz').write_bytes(b'not a physics policy; mock orchestration')
-        if kind=='policy' and not policy_passes:raise coordinator.StageFailed(key,{'accepted':False})
+        if kind==failure:raise coordinator.StageFailed(key,{'accepted':False})
         if kind in ('policy','replay'):
             commands=np.tile(p['home'],(601,1));commands[:,0]=np.linspace(p['home'][0],0,601)
             np.savez_compressed(out/'rollout-1.npz',commands=commands,events=[0,25,50,100,600])
         return out
     c.stage=stage
-    if policy_passes:
-        c.run();assert c.state['status']=='published'
+    if failure in (None, 'interpolation'):
+        c.run()
+        expected = 'published' if failure is None else 'interpolation_failed'
+        assert c.state['status'] == expected, visited
         publication=json.loads((tmp_path/'publication.json').read_text())
-        assert publication['ready'] and len(publication['anchors'])==3
+        assert publication['ready'] is (failure is None), visited
+        assert len(publication['anchors'])==3
         assert visited.count('reverse')==visited.count('train')==3
         assert 'forward' not in visited
         assert visited.count('policy')==visited.count('replay')==visited.count('aligned')==3
         assert visited[-1]=='interpolation'
     else:
-        with pytest.raises(coordinator.StageFailed):c.run()
-        assert 'aligned' not in visited and 'interpolation' not in visited
+        with pytest.raises(coordinator.StageFailed) as error:
+            c.run()
+        assert error.value.key.endswith('/' + failure), visited
+        assert visited[-1] == failure and 'interpolation' not in visited
+        if failure != 'aligned':
+            assert 'aligned' not in visited
         assert not (tmp_path/'publication.json').exists()
 
 

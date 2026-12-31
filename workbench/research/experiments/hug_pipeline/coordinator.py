@@ -52,7 +52,8 @@ class Coordinator:
         jobfile=output.parent/f'job-{attempt:03d}.json';resultfile=output.parent/f'result-{attempt:03d}.json'
         job=dict(payload,output=str(output),result=str(resultfile))
         if kind=='train' and old:
-            checkpoint=self.latest_checkpoint(Path(old['output']))
+            # A later interrupted launch may not have saved a checkpoint yet.
+            checkpoint=self.latest_checkpoint(Path(old['output'])) or self.latest_checkpoint(output.parent)
             if checkpoint:
                 job['resume']=str(checkpoint)
                 side=json.loads(Path(str(checkpoint)+'.curriculum.json').read_text())
@@ -124,11 +125,12 @@ class Coordinator:
                 if stop_after=='policy':return
             if retry:continue
             if stop_after=='teachers':return
-            self.interpolate(ready,cases[3:]);return
+            if stop_after=='anchors':return
+            self.interpolate(ready,cases[3:],aligned_only=stop_after=='aligned');return
         self.state['status']='selection_budget_exhausted';self.write()
         raise RuntimeError('Anchor selection budget exhausted; not an impossibility proof')
 
-    def interpolate(self,anchors,held):
+    def interpolate(self,anchors,held,*,aligned_only=False):
         from .evaluation import align,blend,alignment_events
         from workbench.research.experiments.hug_c.source import read_kernel,evaluate
         from .contracts import make_case
@@ -149,6 +151,7 @@ class Coordinator:
                 with np.load(file,allow_pickle=False) as raw:
                     if not np.array_equal(raw['commands'],commands):raise ValueError('Alignment changed')
             self.stage(a['case']['case_id']+'/aligned','aligned',case=a['case'],trajectory=str(file))
+        if aligned_only:return
         vertices=np.array([a['case']['q_deg'] for a in anchors]);kernel,_=read_kernel(self.root/'mapper.html',require_preparation=True)
         probes=[(vertices[i]+vertices[(i+1)%3])/2 for i in range(3)]+[vertices.mean(0)]
         rows=evaluate(kernel,self.plan['diameter_mm'],[p.tolist() for p in probes],mu_max=self.plan['mu_max'])

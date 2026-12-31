@@ -26,5 +26,7 @@ def test_terminal_pulse_changes_only_the_approach_to_the_boundary():
     offset,rate=terminal_pulse(phase,.01)
     np.testing.assert_array_equal(offset[:13],0.)
     np.testing.assert_array_equal(rate[:13],0.)
+    np.testing.assert_allclose(offset[[15, 21]], [.01, -.01], atol=1e-14)
+    assert np.max(np.abs(rate[13:])) > 0
     np.testing.assert_allclose(offset.mean(),0.,atol=1e-14)
     np.testing.assert_allclose(terminal_pulse(2*np.pi,.01),[0,0],atol=1e-14)

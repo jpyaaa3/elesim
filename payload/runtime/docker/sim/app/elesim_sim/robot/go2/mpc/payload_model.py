@@ -20,6 +20,10 @@ def inertia_in_link_frame(description) -> np.ndarray | None:
     return rotation @ tensor @ rotation.T
 
 
+_IDENTITY = np.eye(3)
+_IDENTITY.setflags(write=False)
+
+
 def _shift_inertia(
     inertia: np.ndarray,
     mass: float,
@@ -28,7 +32,7 @@ def _shift_inertia(
 ) -> np.ndarray:
     s = np.asarray(from_com, dtype=float).reshape(3) - np.asarray(to_com, dtype=float).reshape(3)
     return np.asarray(inertia, dtype=float).reshape(3, 3) + mass * (
-        float(np.dot(s, s)) * np.eye(3) - np.outer(s, s)
+        float(s @ s) * _IDENTITY - s[:, None] * s[None, :]
     )
 
 
@@ -47,6 +51,7 @@ class _ArmPayloadProperties:
     measured_mass: float
     offsets: np.ndarray
     inertias: np.ndarray
+    rows: np.ndarray | slice | None
 
 
 class ArmPayloadCompensator:
@@ -102,6 +107,16 @@ class ArmPayloadCompensator:
                           if self._link_names is not None else set())
         self.reset()
 
+    def prefetch_properties(self) -> None:
+        """Cache fixed link data without consuming a pose or velocity sample."""
+        try:
+            self._prepare_properties()
+        except Exception:
+            # As with read_walk_snapshot, optional prefetch cannot replace a
+            # control read. Retry inside the normal first-step fault boundary.
+            self._properties_ready = False
+            self._properties = None
+
     def _prepare_properties(self) -> _ArmPayloadProperties | None:
         if self._properties_ready:
             return self._properties
@@ -123,22 +138,33 @@ class ArmPayloadCompensator:
             inertia = inertia_in_link_frame(description)
             inertias.append(np.zeros((3, 3)) if inertia is None else inertia)
         if links:
+            rows = None
+            if all(hasattr(link, 'idx_local') for link in links):
+                rows = np.array([link.idx_local for link in links], dtype=np.intp)
+                # Read contiguous links directly from the immutable control snapshot.
+                # Fixed-link folding may leave gaps, so retain ordered gathers too.
+                if rows[0] >= 0 and (np.diff(rows) == 1).all():
+                    rows = slice(int(rows[0]), int(rows[-1]) + 1)
             self._properties = _ArmPayloadProperties(
                 tuple(links), np.asarray(masses), float(sum(masses)),
                 np.stack(offsets), np.stack(inertias),
+                rows,
             )
         # Genesis link topology and authored inertial properties are fixed
         # between scene resets. World pose and velocity remain live each tick.
         self._properties_ready = True
         return self._properties
 
-    def _link_states(self, links, *, snapshot=None):
+    def _link_states(self, properties, *, snapshot=None):
+        links = properties.links
         fields = (('pos', 3), ('quat', 4), ('vel', 3), ('ang', 3))
         if snapshot is not None and snapshot.entity is self._arm:
-            indices = [link.idx_local for link in links]
+            indices = properties.rows
+            if indices is None:
+                raise ValueError("payload snapshot requires local link indices")
             values = [getattr(snapshot, name)[indices] for name, _ in fields]
-            for (name, _), value in zip(fields, values):
-                if not np.all(np.isfinite(value)):
+            for (name, width), value in zip(fields, values):
+                if value.shape != (len(links), width) or not np.isfinite(value).all():
                     raise ValueError(f'payload {name} must contain finite vectors')
             return tuple(values)
         methods = [getattr(self._arm, f'get_links_{name}', None) for name, _ in fields]
@@ -170,8 +196,12 @@ class ArmPayloadCompensator:
     def _previous_center(self, properties):
         if self._previous_snapshot is None:
             return self._previous_com_world
-        rows = [link.idx_local for link in properties.links]
+        rows = properties.rows
+        if rows is None:
+            raise ValueError("payload snapshot requires local link indices")
         snap = self._previous_snapshot
+        if isinstance(rows, slice) and rows.stop > min(len(snap.quat), len(snap.pos)):
+            raise ValueError("previous payload snapshot is missing links")
         rotation = Rot.from_quat(snap.quat[rows][:, [1, 2, 3, 0]]).as_matrix()
         centers = snap.pos[rows] + np.einsum('nij,nj->ni', rotation, properties.offsets)
         return properties.masses @ centers / properties.measured_mass
@@ -184,11 +214,19 @@ class ArmPayloadCompensator:
         if properties is None:
             return None
 
-        pos, quat, vel, ang = self._link_states(properties.links, snapshot=snapshot)
+        pos, quat, vel, ang = self._link_states(properties, snapshot=snapshot)
         rotation = Rot.from_quat(quat[:, [1, 2, 3, 0]]).as_matrix()
         offsets_world = np.einsum('nij,nj->ni', rotation, properties.offsets)
         centers_world = pos + offsets_world
-        velocities_world = vel + np.cross(ang, offsets_world)
+        # Both arrays are batches of world-frame 3-vectors. Avoid the axis
+        # normalization and broadcasting setup of the general cross product.
+        wx, wy, wz = ang.T
+        rx, ry, rz = offsets_world.T
+        tangential = np.empty_like(offsets_world)
+        tangential[:, 0] = wy * rz - wz * ry
+        tangential[:, 1] = wz * rx - wx * rz
+        tangential[:, 2] = wx * ry - wy * rx
+        velocities_world = vel + tangential
         com_world = properties.masses @ centers_world / properties.measured_mass
         vel_world = properties.masses @ velocities_world / properties.measured_mass
         if elapsed is not None:
@@ -210,7 +248,7 @@ class ArmPayloadCompensator:
         if include_inertia:
             inertia_world = np.einsum('nij,njk,nlk->nil', rotation, properties.inertias, rotation).sum(axis=0)
             displacement = centers_world - com_world
-            inertia_world += np.eye(3) * np.sum(properties.masses * np.sum(displacement**2, axis=1))
+            inertia_world += _IDENTITY * (properties.masses * (displacement**2).sum(axis=1)).sum()
             inertia_world -= np.einsum('n,ni,nj->ij', properties.masses, displacement, displacement)
 
         mass_kg = self._mass_override if self._mass_override > 0.0 else properties.measured_mass

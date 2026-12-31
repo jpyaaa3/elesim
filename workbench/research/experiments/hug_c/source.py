@@ -49,15 +49,18 @@ def read_kernel(path, *, require_preparation=False):
     return kernel,provenance
 
 
-def evaluate(kernel, diameter, q_points=None, *, step=1., mu_max=.4):
-    """Return only C targets in the same XY quadrant, with mapper CAD checks."""
-    payload = dict(diameter=float(diameter), points=q_points, step=float(step), mu=float(mu_max))
+def evaluate(kernel, diameter, q_points=None, *, step=1., mu_max=.4, branches=None):
+    """Use the specified (feature, root) per q, or the usual minimum-mu root."""
+    if branches is not None and (q_points is None or len(branches) != len(q_points)):
+        raise ValueError('A branch selector is required for every q')
+    payload = dict(diameter=float(diameter), points=q_points, step=float(step), mu=float(mu_max), branches=branches)
     code = r'''
 const rows=[],D=INPUT.diameter,roll=-90;
-function evaluate(q3,q4){
+function evaluate(q3,q4,branch=null){
  if(!(q3<0&&q4<0&&q3>=-180&&q4>=-180))return null;
  const m=model(q3,q4,D,roll);let polys=null,bad=false,best=null;
  for(const c of m.candidates){
+  if(branch && (branch[0]!==c.kind || branch[1]!==c.branch))continue;
   if(!Number.isFinite(c.mu)||c.mu>INPUT.mu||c.x>0||c.y<0||Math.hypot(c.x,c.y)>500)continue;
   if(!polys){polys=collisionGeometry(q3,q4);bad=selfCollision(polys);}
   if(bad||objectCollision(polys,c,D,roll))continue;
@@ -68,7 +71,7 @@ function evaluate(q3,q4){
  }
  return best;
 }
-if(INPUT.points){for(const p of INPUT.points)rows.push(evaluate(p[0],p[1]));}
+if(INPUT.points){for(const [i,p] of INPUT.points.entries())rows.push(evaluate(p[0],p[1],INPUT.branches?.[i]));}
 else{for(let i=0;i<Math.ceil(180/INPUT.step);i++)for(let j=0;j<Math.ceil(180/INPUT.step);j++){
  const row=evaluate(-180+(i+.5)*INPUT.step,-180+(j+.5)*INPUT.step);if(row)rows.push(row);
 }}

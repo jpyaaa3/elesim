@@ -46,6 +46,9 @@ def test_pose_and_error_seeds_form_a_full_cross_product_without_visibility_filte
     cases = sample_cases(pilot.lower, pilot.upper, poses=24, error_seeds=2, seed=217)
     pose_ids = {row["pose_id"] for row in cases}
     errors = {(row["condition"], row["error_seed"]) for row in cases}
+    conditions = {"clean", "tilt_height", "mount", "noisy", "wrong_plane",
+                  "near_table", "ambiguous_plane", "missing_depth"}
+    assert errors == {(condition, seed) for condition in conditions for seed in (0, 1)}
     assert len(pose_ids) == 24
     assert len(cases) == len(pose_ids) * len(errors)
     for pose_id in pose_ids:
@@ -119,6 +122,7 @@ def test_multipose_mount_fit_excludes_every_object_pose_from_training(tmp_path):
     path=tmp_path/'observations.json';path.write_text(json.dumps({"frames":rows}))
     result=fit_candidates(path,DATA/'calibration/cameras/zed_mini.hand_eye.json')
     candidate=result['groups'][0]
+    assert 'unavailable' not in candidate, candidate.get('unavailable')
     assert candidate['training_poses']==30 and candidate['validation_poses']==10
     assert set(candidate['training_frames']).isdisjoint(candidate['validation_frames'])
     for row in rows:

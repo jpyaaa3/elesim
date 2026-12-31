@@ -57,6 +57,7 @@ class PositionActuator:
         self.slider_index = self.dofs.index(slider)
         self.transport_hold = False
         self._write_packet = None
+        self._cpu_inputs = None
         self.dt = dt
         self.groups = tuple(groups)
         self.kp,self.kv,self.ki,self.limits = configure_position_gains(
@@ -66,6 +67,7 @@ class PositionActuator:
             motors.reset()
             self.drivers = [self.slider_index,self.roll_index,*(group[0] for group in groups)]
             self.motor_dofs = [self.dofs[j] for j in self.drivers]
+            self._speed_view = self._bind_motor_speed()
             self.kp[self.drivers] = motors.kp
             self.ki[self.drivers] = motors.ki
             self.kv[self.drivers] = motors.kv
@@ -76,6 +78,10 @@ class PositionActuator:
         self.lo, self.hi = -self.limits, self.limits.copy()
         self.integral = np.zeros(len(self.dofs))
         self.integrating = bool(self.ki.any())
+        self._cpu_outputs = None
+        if motors is not None and self._speed_view is not None:
+            from elesim_sim.robot.arm.cpu_motor import CpuMotorOutputs
+            self._cpu_outputs = CpuMotorOutputs.bind(self)
 
     def set_transport_hold(self, active: bool):
         if self.motors is not None or active == self.transport_hold:
@@ -89,13 +95,91 @@ class PositionActuator:
         self.kv[self.slider_index] = self.gains.linear_kv * (2 if active else 1)
         self.transport_hold = active
 
+    def _motor_inputs(self, measured, lo, hi, target, velocity):
+        """Stage commands only for the single-environment Genesis CPU arm."""
+        original = lo, hi, target, velocity
+        if (velocity is None or self.integrating or not isinstance(self.dofs, range)
+                or len(self.dofs) != 14 or self.dofs.step != 1
+                or len(self.motor_dofs) != 4 or len(set(self.motor_dofs)) != 4
+                or not type(self.entity).__module__.startswith("genesis.engine.entities.")
+                or getattr(getattr(measured, "device", None), "type", None) != "cpu"):
+            return original
+        solver = getattr(self.entity, "_solver", None)
+        if (getattr(solver, "n_envs", None) != 0 or getattr(solver, "_requires_grad", True)
+                or getattr(getattr(solver, "_prescribed_view", None), "is_cuda", False)
+                or self.dofs.start < 0 or self.dofs.stop > getattr(self.entity, "n_dofs", 0)):
+            return original
+
+        import torch
+
+        if (not isinstance(measured, torch.Tensor) or measured.requires_grad
+                or measured.dtype not in (torch.float32, torch.float64) or measured.shape != (4,)
+                or not all(isinstance(v, (np.ndarray, list, tuple)) for v in original)):
+            return original
+        arrays = tuple(np.asarray(v) for v in original)
+        sizes = (4, 4, 14, 14)
+        if any(a.shape != (n,) or a.dtype not in (np.float32, np.float64) for a, n in zip(arrays, sizes)):
+            return original
+        # The velocity read identifies the active solver precision. The CPU
+        # setters consume these tensors synchronously. Own independent storage
+        # for each input and refill every element, even on a stationary tick.
+        if self._cpu_inputs is None or self._cpu_inputs[0].dtype != measured.dtype:
+            self._cpu_inputs = tuple(measured.new_empty((n,)) for n in sizes)
+            self._cpu_slots = tuple(t.numpy() for t in self._cpu_inputs)
+        for slot, value in zip(self._cpu_slots, arrays):
+            slot[:] = value
+        return self._cpu_inputs
+
+    def _bind_motor_speed(self):
+        """Bind once to a verified, unbatched CPU solver. Keep the public read elsewhere."""
+        if (not type(self.entity).__module__.startswith("genesis.engine.entities.")
+                or not hasattr(getattr(self.entity, "_solver", None), "dyn_state")
+                or not isinstance(self.dofs, range) or self.dofs.step != 1
+                or self.dofs.start < 0 or self.dofs.stop > self.entity.n_dofs
+                or len(self.motor_dofs) != 4 or len(set(self.motor_dofs)) != 4):
+            return None
+        from elesim_sim.simulation.genesis.control_state import _CpuControlViews
+
+        view = _CpuControlViews.create(self.entity)
+        if view is None:
+            return None
+        import torch
+
+        if (view.dq.requires_grad or view.dq.device.type != "cpu"
+                or view.dq.dtype not in (torch.float32, torch.float64)
+                or view.dq.shape != (self.entity.n_dofs,)):
+            return None
+        # Bind the CPU storage once. Advanced indexing owns the four
+        # selected velocities, even if the next physics tick mutates dq.
+        return self.entity, view, tuple(self.motor_dofs), view.dq.numpy(), np.asarray(self.motor_dofs)
+
+    def _motor_speed(self):
+        if self._speed_view is not None:
+            entity, view, axes, speeds, index = self._speed_view
+            if entity is self.entity and axes == tuple(self.motor_dofs) and view.matches(entity):
+                # Gather before any setters run. Never expose the live velocity buffer.
+                return speeds[index]
+            self._speed_view = None
+        return self.entity.get_dofs_velocity(dofs_idx_local=self.motor_dofs)
+
     def _write(self, target, velocity=None):
         if self.motors is not None:
-            speed = self.entity.get_dofs_velocity(dofs_idx_local=self.motor_dofs)
-            if hasattr(speed, "detach"):
+            measured = self._motor_speed()
+            speed = measured
+            if self._speed_view is not None:
+                # The staged setters need a tensor with the solver dtype.
+                import torch
+                measured = torch.from_numpy(speed)
+            elif hasattr(speed, "detach"):
                 speed = speed.detach().cpu().numpy()
             lo,hi = self.motors.force_bounds(np.asarray(speed).reshape(4))
             self.lo[self.drivers], self.hi[self.drivers] = lo, hi
+            packet = self._motor_inputs(measured, lo, hi, target, velocity)
+            if self._cpu_outputs is not None and packet is self._cpu_inputs:
+                if self._cpu_outputs.write(self):
+                    return
+                self._cpu_outputs = None
+            lo, hi, target, velocity = packet
             self.entity.set_dofs_force_range(lo,hi,dofs_idx_local=self.motor_dofs)
         if self.integrating:
             target = self._integrate(target, velocity)

@@ -14,6 +14,14 @@ from .messages import ControlU, ProtocolError, SimQ
 
 
 def encode_value(value: Any) -> Any:
+    # Dense preview rows are already Python numbers. Copy their lists but
+    # avoid thousands of recursive calls on the Pilot control thread.
+    if type(value) is list:
+        return [
+            item if type(item) is int or (type(item) is float and math.isfinite(item))
+            else encode_value(item)
+            for item in value
+        ]
     if value is None or isinstance(value, (bool, int, str)):
         return value
     if isinstance(value, (float, np.floating)):

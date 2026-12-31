@@ -390,13 +390,10 @@ def test_rising_body_recovers_height_despite_horizontal_command_and_warm_start(c
 
 
 def test_future_stance_support_uses_preview_only_after_liftoff():
-    from types import SimpleNamespace
     from elesim_sim.robot.go2.pympc_controller import contact_schedule
     from elesim_sim.robot.go2.pympc_jax import JaxMppiSolver
     adapter = JaxMppiSolver.__new__(JaxMppiSolver)
     adapter.horizon, adapter.dt = 12, .02
-    adapter._jax = SimpleNamespace(device_put=lambda value, _device: value)
-    adapter.device = object()
     adapter._key = np.array([0, 42], dtype=np.uint32)
     adapter._mean = None
     adapter._zero_mean = np.zeros((12, 4, 3), dtype=np.float32)
@@ -404,6 +401,7 @@ def test_future_stance_support_uses_preview_only_after_liftoff():
     seen = {}
 
     def optimize(packet, mean, key):
+        assert isinstance(packet, np.ndarray) and packet.flags.owndata
         _, _, feet, contacts, *_ = adapter._input_layout.unpack(packet)
         seen['feet'] = np.asarray(feet)
         seen['contacts'] = np.asarray(contacts)

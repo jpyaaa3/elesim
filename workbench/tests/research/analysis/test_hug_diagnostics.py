@@ -8,7 +8,6 @@ import tempfile
 import unittest
 
 import numpy as np
-from scipy.optimize import least_squares
 
 from workbench.research.analysis import hug_diagnostics as study
 
@@ -43,14 +42,18 @@ class ContactTests(unittest.TestCase):
         self.assertAlmostEqual(small['positive_span_margin'],large['positive_span_margin'])
 
     def test_invalid_contact_data_is_rejected(self):
-        for normals,mu in (([[0,0],[1,0]],.3),(self.normals,-.1),(self.normals,float('nan'))):
-            with self.subTest(normals=normals,mu=mu),self.assertRaises(ValueError):
+        for normals, mu, reason in (
+            ([[0,0],[1,0]], .3, 'normal is zero'),
+            (self.normals, -.1, 'nonnegative friction'),
+            (self.normals, float('nan'), 'nonnegative friction'),
+        ):
+            with self.subTest(normals=normals,mu=mu),self.assertRaisesRegex(ValueError, reason):
                 study.wrench_matrix(self.points,normals,mu)
 
     def test_timed_out_search_is_not_reported_as_physical_impossibility(self):
         self.assertEqual(study.outcome(False,True),'not_found_within_budget_budget_exhausted')
         self.assertEqual(study.outcome(True,True),'candidates_found_budget_exhausted')
-        self.assertNotIn('impossible',study.outcome(False,False))
+        self.assertEqual(study.outcome(False,False),'not_found_within_budget')
 
     def test_joint_headroom_exposes_a_saturated_second_section(self):
         result = study.angle_margins(np.radians([120,180]))
@@ -62,9 +65,14 @@ class ContactTests(unittest.TestCase):
         self.assertTrue(study.legacy_forward(-1e-7,2e-6))
 
     def test_geometry_and_search_budgets_are_validated(self):
-        for change in (dict(length_m=0),dict(budget_s=float('nan')),dict(pair_limit=0),
-                       dict(turn_limit_rad=4),dict(max_solves=True)):
-            with self.subTest(change=change),self.assertRaises(ValueError):
+        for change, reason in (
+            (dict(length_m=0), 'finite and positive'),
+            (dict(budget_s=float('nan')), 'finite and positive'),
+            (dict(pair_limit=0), 'positive integers'),
+            (dict(turn_limit_rad=4), 'at most pi'),
+            (dict(max_solves=True), 'positive integers'),
+        ):
+            with self.subTest(change=change),self.assertRaisesRegex(ValueError, reason):
                 replace(study.Settings(),**change).checked()
 
     def test_antipodal_chord_cannot_provide_a_finite_centroid_margin(self):
@@ -81,10 +89,6 @@ class ContactTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'attached gripper'):
                 study.run_study(None,Path('unused'),output,['circle-160'],0.,study.Settings())
             self.assertFalse(output.exists())
-
-
-def endpoint_witness(ref):
-    return study.endpoint_witness(ref)
 
 
 class ReferenceTests(unittest.TestCase):
@@ -109,7 +113,7 @@ class ReferenceTests(unittest.TestCase):
         self.assertGreater(np.linalg.norm(changed[:2]),.01)
 
     def test_endpoint_contact_does_not_require_smooth_side_tangency(self):
-        target,pose,first,second = endpoint_witness(self.ref)
+        target,pose,first,second = study.endpoint_witness(self.ref)
         residual = study.fixed_residual(self.ref,pose['turns'],first,second,pose['a'],
             'tip',0.,study.Settings(),0)
         np.testing.assert_allclose(residual,0.,atol=1e-12)
@@ -117,7 +121,7 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(pose['length_m'],.25)
 
     def test_reflected_wrap_needs_the_opposite_first_tangent_orientation(self):
-        _,pose,first,second = endpoint_witness(self.ref)
+        _,pose,first,second = study.endpoint_witness(self.ref)
         for feature in (first,second):
             feature.point = feature.point*np.array([-1.,1.])
             feature.tangent = -feature.tangent
@@ -130,7 +134,7 @@ class ReferenceTests(unittest.TestCase):
         self.assertGreater(np.linalg.norm(missed),.1)
 
     def test_nonpenetrating_witness_has_capture_but_fails_forward_gate(self):
-        target,pose,*_ = endpoint_witness(self.ref)
+        target,pose,*_ = study.endpoint_witness(self.ref)
         result = study.assess_geometry(self.ref,target,pose,study.Settings())
         self.assertTrue(result['geometric_proxy_pass'],result)
         self.assertFalse(result['legacy_forward_pass'])
@@ -141,7 +145,7 @@ class ReferenceTests(unittest.TestCase):
         self.assertIsNone(result['compression_margin'])
 
     def test_body_collision_remains_a_rejection(self):
-        target,pose,*_ = endpoint_witness(self.ref)
+        target,pose,*_ = study.endpoint_witness(self.ref)
         pose['translation'] = [0.,0.]
         result = study.assess_geometry(self.ref,target,pose,study.Settings())
         self.assertFalse(result['geometric_proxy_pass'])
@@ -162,14 +166,14 @@ class ReferenceTests(unittest.TestCase):
         self.assertTrue(any('centroid' in reason for reason in result['reasons']))
 
     def test_force_proxy_never_becomes_a_measured_load_capacity(self):
-        _,pose,*_ = endpoint_witness(self.ref)
+        _,pose,*_ = study.endpoint_witness(self.ref)
         result = study.contact_proxies(pose)
         self.assertEqual([row['mu'] for row in result['by_friction']],[0.,.3,.6])
         self.assertFalse(result['by_friction'][0]['closure'])
         self.assertIn('No actuator coupling',result['assumptions'])
 
     def test_recovery_records_failed_searches_without_grasp_claims(self):
-        target,pose,*_ = endpoint_witness(self.ref)
+        target,pose,*_ = study.endpoint_witness(self.ref)
         result = study.local_recovery(self.ref,target,pose,study.Settings())
         self.assertEqual(result['trials'],6)
         self.assertIsNone(result['hold_verified'])

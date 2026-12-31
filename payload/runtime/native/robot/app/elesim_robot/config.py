@@ -310,6 +310,8 @@ def _validate_go2(
             "go2.ipc_heartbeat_interval_s must be less than "
             "safety.command_deadman_s"
         )
+    if config.lidar is not None and not active:
+        raise ValueError("go2.lidar requires an active Unitree bridge")
     if not active:
         return
     workspace = str(config.ros_workspace).strip()
@@ -428,7 +430,17 @@ def load_config(path: str | Path) -> RobotConfig:
     mapping_values.setdefault("linear_u_limit", arm.linear_u_limit_deg)
     mapping_values.setdefault("command_direction", arm.command_direction)
     mapping = SimMappingConfig(**mapping_values)
-    go2 = Go2HardwareConfig(**_values(Go2HardwareConfig, root.get("go2"), context="go2"))
+    go2_values = _values(Go2HardwareConfig, root.get("go2"), context="go2")
+    if go2_values.get("lidar") is not None:
+        from elesim_robot.go2.lidar_cloud import LidarConfig
+        if schema_version != SCHEMA_VERSION:
+            raise ValueError("go2.lidar requires Robot schema 5")
+        profile = _values(LidarConfig, go2_values["lidar"], context="go2.lidar")
+        try:
+            go2_values["lidar"] = LidarConfig(**profile)
+        except TypeError as exc:
+            raise ValueError(f"invalid go2.lidar calibration: {exc}") from exc
+    go2 = Go2HardwareConfig(**go2_values)
     camera_values = _values(CameraConfig, root.get("camera"), context="camera")
     if str(camera_values.get("backend", CameraConfig.backend)).strip().lower() == "zed":
         camera_values.setdefault(

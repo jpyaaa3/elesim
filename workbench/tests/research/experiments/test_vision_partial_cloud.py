@@ -32,15 +32,19 @@ def test_blind_replay_corrects_observable_error_and_retains_xy_yaw_error(tmp_pat
     env["OPENBLAS_NUM_THREADS"] = "1"
     completed = subprocess.run(
         [sys.executable, str(blind / "reconstruct.py"), str(blind / "sensors"), str(blind / "result"), "--legacy-height"],
-        cwd=blind, env=env, text=True, capture_output=True, timeout=60, check=True,
+        cwd=blind, env=env, text=True, capture_output=True, timeout=60,
     )
+    assert completed.returncode == 0, (completed.args, completed.stdout, completed.stderr)
     assert json.loads(completed.stdout)["valid_frames"] == 36
     result = evaluate(data / "truth", blind / "result")
-    assert result["accepted"]
+    assert result["valid_frames"] == 36
+    assert result["accepted"], result["metrics"]
     assert result["metrics"]["observable"]["after_p95_m"] < 0.003
     assert result["metrics"]["unobservable"]["after_p95_m"] > 0.06
     assert result["evaluation_alignment"].startswith("none")
-    for path in (blind / "sensors").glob("*.npz"):
+    packets = list((blind / "sensors").glob("*.npz"))
+    assert len(packets) == 48
+    for path in packets:
         with np.load(path, allow_pickle=False) as packet:
             assert set(packet.files) == {
                 "schema_version", "color_bgr", "depth_raw", "depth_scale", "intrinsics",

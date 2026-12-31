@@ -98,6 +98,9 @@ _register(
     {
         "hug_cylinder_mm",
         "use_gpu",
+        "cpu_physics",
+        "physics_core",
+        "physics_isolate_workers",
         "genesis_performance_mode",
         "genesis_warm_nonconvex",
         "camera_gpu_convert",
@@ -112,6 +115,9 @@ _register(
         "use_go2",
         "scene_manifest",
         "scene_import_root",
+        "lidar_hz",
+        "lidar_stride",
+        "lidar_process",
     },
 )
 _register(
@@ -330,6 +336,16 @@ def build_bundle_from_yaml(data: Mapping[str, Any], *, config_dir: str) -> AppCo
             )
 
     sim_config = components["sim_config"]
+    if type(sim_config.physics_core) is not int or sim_config.physics_core < -1:
+        raise ConfigValidationError("simulation.runtime.physics_core must be -1 or a nonnegative integer")
+    if sim_config.physics_isolate_workers and sim_config.physics_core < 0:
+        raise ConfigValidationError("simulation.runtime.physics_isolate_workers requires an explicit physics_core")
+    if type(sim_config.lidar_stride) is not int or not 1 <= sim_config.lidar_stride <= 4:
+        raise ConfigValidationError("simulation.runtime.lidar_stride must be an integer in 1..4")
+    if sim_config.lidar_hz != 0 and (not sim_config.use_go2 or not 1. <= sim_config.lidar_hz <= 30.):
+        raise ConfigValidationError(
+            "simulation.runtime.lidar_hz must be zero or 1..30 Hz with use_go2 enabled"
+        )
     if type(sim_config.hug_cylinder_mm) is not int or sim_config.hug_cylinder_mm not in range(50,201,5):
         raise ConfigValidationError('simulation.runtime.hug_cylinder_mm must be 50..200 in 5 mm steps')
     if sim_config.arm_control_mode not in {'ideal','position','kinematic'}:

@@ -11,7 +11,7 @@ def test_partition_is_complete_disjoint_and_defaults_to_four_128_lane_groups():
     groups=partitions(512,4)
     assert [(s.start,s.stop) for s in groups]==[(0,128),(128,256),(256,384),(384,512)]
     assert [i for s in groups for i in range(s.start,s.stop)]==list(range(512))
-    with pytest.raises(ValueError):partitions(513,4)
+    with pytest.raises(ValueError, match="divide evenly"):partitions(513,4)
 
 
 def test_transfer_preserves_search_and_checkpoint_bytes_and_rejects_task_changes(tmp_path):
@@ -33,6 +33,7 @@ def test_transfer_preserves_search_and_checkpoint_bytes_and_rejects_task_changes
     result=transfer_state(source,destination,new_exp,config)
     assert result['updates']==400 and result['variation_attempts']==1 and result['stale']==state['stale']
     assert len(result['previous_evaluated'])==4
+    assert len(result['checkpoints']) == 4
     for i,p in enumerate(result['checkpoints']):assert (destination/p).read_bytes()==bytes([i])*8
     assert (destination/'model_final.pt').read_bytes()==bytes(8)
     bad=copy.deepcopy(new_exp);bad['settings']['time']=.9
@@ -103,7 +104,7 @@ def test_joint_evaluation_keeps_each_path_length_and_ignores_post_done_contacts(
         def outcome(self):return {'grasp_confirmed':self.fault,'success':self.fault}
         def step(self,actions):
             self.steps+=1
-            if self.steps>1:self.last_touch[0]=1  # Must not count after lane0 done.
+            if self.steps>1:self.last_touch[:2]=1  # Only lane 1 remains active.
             self.record.append(np.zeros((len(self.record_env_indices),4)))
             done=torch.full((4,),self.steps==3);done[0]=True
             return self.get_observations(),torch.zeros(4),done,{}
@@ -112,4 +113,5 @@ def test_joint_evaluation_keeps_each_path_length_and_ignores_post_done_contacts(
     reports,_=evaluate(env,[Actor() for _ in range(4)],directories)
     assert env.steps==3 and env.auto_reset
     assert reports[0]['contact']==0
+    assert reports[1]['contact'] > 0, reports[1]
     assert [len(Trajectory.load(d/'evaluation.npz').times) for d in directories]==[2,4,4,4]

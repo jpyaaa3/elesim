@@ -1,5 +1,945 @@
 # 구현 상태와 수용시험
 
+## 환경 SLAM 개발 기준선 · 2026-12-30
+
+[목표](../workbench/evidence/curated/planning/slam_goal/00_prompt.md) ·
+[기술 참고서](../workbench/evidence/curated/planning/slam_goal/01_reference.md) ·
+[원본 조사](../workbench/evidence/curated/planning/slam_goal/upstream.md) ·
+[재생](benchmarks.md#손목-카메라-slam-재생) ·
+[센서 열화 조사](../workbench/evidence/curated/planning/slam_goal/sensor_quality.md) ·
+[영상 기반 물체 연결](../workbench/evidence/curated/planning/slam_goal/image_association.md)
+
+[최적화 종료 및 담당자 인계](../workbench/evidence/curated/planning/slam_goal/HANDOFF.md) · [스텝별 측정](../workbench/evidence/curated/planning/slam_goal/sim_step_timing.csv)
+
+기존 설정을 유지한 마지막 별도 계측에서 매핑 중 600스텝의 작업 최대는
+11.738ms로 2회 초과했다. 한 번은 보행 풀이가 없었다. 매 스텝 10ms와
+실기 검증은 미달로 남긴다. 로컬 4개 프로세스 DDS 루프백 검사는 통과했다.
+
+[100Hz 대기와 보행 지연](../workbench/evidence/generated/slam/dev-20261230-80/REPORT.md)을 분리했다. 가변 대기는 개선이
+반복되지 않아 제외했다. 계측기에서 같은 스텝의 마감 계산을 한 번으로 줄였다.
+최종 매핑 1,200스텝의 작업 최대 9.850ms, 시작 간격 최대 10.330ms로 570회
+초과했다. 매핑 끔 작업도 2회 초과해 **미달**이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-80/RESUME.md)
+
+[Genesis CPU 팔 명령](../workbench/evidence/generated/slam/dev-20261230-79/REPORT.md) 쓰기를 단축했다. 팔 출력 1,500건이 일치했다.
+매핑 중 1,200스텝의 작업 p99 8.568ms, 최대 9.611ms로 작업 초과는 없었다.
+시작 간격은 최대 10.341ms로 586회 초과했다. 매핑을 껐을 때는 작업도
+2회 초과해 **미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-79/RESUME.md)
+
+[CPU 링크 속도 계산](../workbench/evidence/generated/slam/dev-20261230-78/REPORT.md)을 단축했다. 동일 상태 901건이 일치했고
+초기 100건을 제외한 읽기 중앙값은 75→35µs였다. 매핑 1,200스텝에서 작업 p99
+9.209ms, 최대 31.953ms로 4회 초과했다. 시작 간격 최대 31.962ms로 578회 초과해
+**미달**이다. 별도 비교 주행에서 왼쪽 앞발 착지 실패로 정지했다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-78/RESUME.md)
+
+[Go2 몸체 속도 변환](../workbench/evidence/generated/slam/dev-20261230-77/REPORT.md)을 단축했다. 매핑 중 피드백 p99는
+0.932→0.720ms였으나 전체 작업 p99는 8.870→9.026ms였다. 1,200스텝에서
+작업 최대 10.272ms로 2회, 시작 간격 최대 10.281ms로 579회 초과해 **미달**이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-77/RESUME.md)
+
+[100Hz 대기 복귀와 스레드 계측](../workbench/evidence/generated/slam/dev-20261230-76/REPORT.md)을 비교했다.
+기존 200µs 설정을 유지하고 시험기의 스레드 표본 수집을 스텝 경계로 옮겼다.
+매핑 1,200스텝에서 복귀 후 처리 중앙값은 25.48→11.16µs였다. 작업 최대 10.035ms로
+1회, 시작 간격 최대 10.203ms로 588회 초과해 **미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-76/RESUME.md)
+
+[Sim CPU 팔 모터 속도 조회](../workbench/evidence/generated/slam/dev-20261230-75/REPORT.md)를 단축했다.
+hckang GPU 2에서 매핑 1,200스텝 작업 p99 8.599ms, 최대 9.698ms로 초과는 없었다.
+실제 시작 간격은 최대 10.327ms로 574회 초과해 **미달**이다. 매핑을 끈 구간도 작업 1회 초과했다.
+속도 대조용 별도 주행에서 전진 거리 미달이 있었다. [재개](../workbench/evidence/generated/slam/dev-20261230-75/RESUME.md)
+
+[Go2 제동 계산 단축](../workbench/evidence/generated/slam/dev-20261230-74/REPORT.md) 후 접촉 상실 가정 및 합성 472건의 선택 결과가 일치했다.
+제동 단독 10ms 초과는 340→3건이다. hckang GPU 2 일반 주행에서는 제동 호출이 없었다.
+매핑 1,200스텝 작업 p99 8.834ms, 최대 11.442ms로 1회 초과했다.
+시작 간격은 최대 11.468ms로 578회 초과해 **두 기준 모두 미달**이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-74/RESUME.md)
+
+[Go2 착지 예측과 제동 복구 계산](../workbench/evidence/generated/slam/dev-20261230-73/REPORT.md)을 최적화했다.
+hckang GPU 2 최종 두 주행의 매핑 1,200스텝에서 작업 최대 9.356ms,
+실제 시작 간격 최대 10.083ms, 571회 초과로 **미달**이다.
+제동 변경 전 주행에서 앞발 접촉 상실 후 작업 220.469ms와 보행 중단이 발생했다.
+최종 주행에서는 복구가 호출되지 않았고 합성 복구만으로도 최대 15.739ms가 걸렸다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-73/RESUME.md)
+
+[Go2 착지점 도달 검사](../workbench/evidence/generated/slam/dev-20261230-72/REPORT.md)의 배열 연산을 줄였다.
+hckang GPU 2 매핑 1,200스텝에서 작업 p99 8.963ms, 최대 10.496ms로 1회 초과했다.
+시작 간격 최대 10.520ms, 587회 초과로 **미달**이다.
+매핑 끔 작업 초과 1건도 네 발 접촉 후 발이 떨어지기 직전이었다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-72/RESUME.md)
+
+[Go2 각속도 보정](../workbench/evidence/generated/slam/dev-20261230-71/REPORT.md)의 불필요한 자세 차분을 줄였다.
+hckang GPU 2 매핑 1,200스텝에서 작업 p99 8.847ms, 최대 12.495ms로 3회 초과했다.
+시작 간격은 최대 12.518ms, 593회 초과로 **미달**이다.
+매핑 끔 1건을 포함한 작업 초과 4건 모두 네 발 접촉 후 두 스텝 안에 접촉 수가 감소했다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-71/RESUME.md)
+
+[MPPI 입력 조립](../workbench/evidence/generated/slam/dev-20261230-70/REPORT.md)을 최적화했다.
+hckang GPU 2 두 주행의 매핑 중 작업 1,200건은 p99 8.946ms, 최대 9.743ms였다.
+실제 시작 간격은 587건이 10ms를 넘었고 최대 10.306ms로 **미달**이다.
+매핑 끔 작업 초과는 2건이고 최대 14.382ms인 스텝에는 MPPI 풀이가 없었다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-70/RESUME.md)
+
+[완료된 CPU 접촉력의 텐서 변환과 구간별 계측](../workbench/evidence/generated/slam/dev-20261230-69/REPORT.md)을 변경했다.
+hckang GPU 2 매핑 주행 두 건의 작업 p99는 8.892ms와 8.534ms, 최대 10.014ms다.
+각 600스텝에서 합계 작업 1회와 실제 시작 간격 596회가 10ms를 넘어 **미달**이다.
+매핑을 끈 구간의 작업 초과 3회도 MPPI가 실행된 스텝이었다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-69/RESUME.md)
+
+[보행 접촉 갱신과 시험용 지형 판정](../workbench/evidence/generated/slam/dev-20261230-68/REPORT.md)을 최적화했다.
+hckang GPU 2 개발 주행 두 건에서 매핑 중 각 600스텝의 작업 최대는 9.928ms와 9.952ms였다.
+실제 시작 간격 최대 10.092ms, 10ms 초과 592/1,200회로 **미달**이다.
+매핑을 끈 두 구간에서는 MPPI 스텝의 작업 초과가 2회였다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-68/RESUME.md)
+
+[Sim 피드백 대기와 상태 발행 순서](../workbench/evidence/generated/slam/dev-20261230-67/REPORT.md)를 조정했다.
+hckang GPU 2 개발 시험의 두 매핑 구간에서 각각 600스텝의 작업 최대는 9.536ms와 9.890ms였다.
+실제 시작 간격 p99는 10.035ms와 10.021ms, 최대 10.171ms이며
+10ms 초과 583/1,200회로 **미달**이다. 매핑을 끈 구간에서 작업 초과 3회가 남았다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-67/RESUME.md)
+
+[직진 착지 예측과 실시간 대기](../workbench/evidence/generated/slam/dev-20261230-66/REPORT.md)를 최적화했다.
+hckang GPU 2 개발 시험에서 새 대기로 매핑을 켠 두 구간의 작업 최대는 9.914ms와 9.472ms였다.
+작업 초과는 매핑 켬 0/1,200회, 끔 3/1,200회였다. 매핑 중 시작 간격은 최대 10.487ms,
+592/1,200회 초과로 **10ms 미달**이다. 기존 대기 비교 주행 한 건은 왼쪽 앞발 착지 실패와
+머리 접촉으로 중단됐다. 당시 매핑 구간에 작업 초과는 없었다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-66/RESUME.md)
+
+[Sim 단일 자세 충돌 간격 계산](../workbench/evidence/generated/slam/dev-20261230-65/REPORT.md)을 최적화했다. 두 개발 주행에서 매핑 작업 p99는
+9.049ms와 8.754ms, 작업 초과 4/1,200회와 간격 초과 590/1,200회로 **미달**이다.
+별도 콜백 계측 주행에서 MPPI 211ms 지연 이후 앞발 착지 실패 및 머리 접촉이 발생했다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-65/RESUME.md)
+
+[대기 복귀 및 MPPI 계측](../workbench/evidence/generated/slam/dev-20261230-64/REPORT.md)을 추가했다. 매핑 작업 p99 9.423ms, 최대 10.344ms,
+작업 1/600회와 간격 298/600회 초과로 **미달**이다. 대기 설정 후보는 종아리 접촉으로 제외했다.
+GPU 후보도 호출 간격을 둔 재생에서 이득이 없어 제외했다. [재개](../workbench/evidence/generated/slam/dev-20261230-64/RESUME.md)
+
+[Genesis 연속 스텝 문맥 재사용](../workbench/evidence/generated/slam/dev-20261230-63/REPORT.md)으로 평지 재생 물리 중앙값이 2.077→1.808ms가 됐다.
+두 개발 주행 모두 보행 및 지형 검사를 통과했다. 매핑 작업 p99 9.350ms와 9.206ms,
+작업 3/1,200회 및 시작 간격 588/1,200회가 10ms를 넘겨 **미달**이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-63/RESUME.md)
+
+[Genesis CPU 서브스텝 실행 문맥](../workbench/evidence/generated/slam/dev-20261230-62/REPORT.md)을 한 스텝 안에서 재사용한다.
+기존 시험용 가속을 끈 개발 주행에서 매핑 작업 p99 9.509ms, 작업 2/600회와 시작 간격 289/600회가
+10ms를 초과해 **미달**이다. 준비 217스텝 주행은 전진 거리 미달, 별도 계측 주행은 보행 검사를 통과했다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-62/RESUME.md)
+
+[Sim 보행 접촉력 검사](../workbench/evidence/generated/slam/dev-20261230-61/REPORT.md)를 최적화했다. 상세 프로파일러를 끈 두 주행에서
+고정 장면 커널 문맥 재사용 시 매핑 작업 1,200회 중 1회, 시작 간격 592회가 10ms를 넘겼다.
+문맥 재사용을 끈 대조 주행은 작업 14/600회, 간격 308/600회 초과로 **미달**이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-61/RESUME.md)
+
+[Sim 팔 명령 제한 계산](../workbench/evidence/generated/slam/dev-20261230-60/REPORT.md)을 줄였다. 매핑 600스텝 작업 p99는
+9.389ms와 9.349ms, 작업 초과 1회와 2회, 시작 간격 초과 298회와 322회로 **미달**이다.
+별도 대기 방식 시험 중 왼쪽 앞 종아리가 복원 지형과 접촉해 해당 후보를 제외했다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-60/RESUME.md)
+
+[고정 장면 물리 커널 계측](../workbench/evidence/generated/slam/dev-20261230-59/REPORT.md)에서 매 스텝 호출 함수 교체를 줄였다.
+매핑 600스텝 작업 p99는 9.265ms와 9.327ms다. 작업 3회와 1회, 시작 간격 299회와
+308회가 10ms를 넘겨 **미달**이다. 개발 시험 전용이다. [재개](../workbench/evidence/generated/slam/dev-20261230-59/RESUME.md)
+
+[Sim 보행 방향과 지지 검사](../workbench/evidence/generated/slam/dev-20261230-58/REPORT.md)의 중복 계산을 줄였다.
+매핑 600스텝 작업 p99는 기본 9.241ms, 준비 구간 변경 9.070ms다. 작업 2회와 3회,
+시작 간격 294회와 301회가 각각 10ms를 넘겨 **미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-58/RESUME.md)
+
+[Sim 피드백 변환과 팔 관절 평균](../workbench/evidence/generated/slam/dev-20261230-57/REPORT.md)을 최적화했다.
+매핑 600스텝 작업 p99는 기본 9.269ms, 준비 구간 변경 9.593ms다. 작업 2회와 3회,
+시작 간격 299회와 313회가 각각 10ms를 넘겨 **미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-57/RESUME.md)
+
+[Sim 영상 전송 스레드](../workbench/evidence/generated/slam/dev-20261230-56/REPORT.md)의 불필요한 호출과 주기 대기를 제거했다.
+hckang GPU 2 개발 주행에서 매핑 600스텝 작업 최대 9.934ms, 초과 0회였다.
+준비 구간을 17스텝 늘린 재검증은 최대 10.583ms, 초과 8회였다. 시작 간격 초과는 각각 288회와 299회로 **미달**이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-56/RESUME.md)
+
+[Sim 카메라 결과 수신](../workbench/evidence/generated/slam/dev-20261230-55/REPORT.md)을 파이프와 프로세스 종료 신호 대기로 변경했다.
+hckang GPU 2 개발 주행에서 매핑 600스텝의 작업 p99 9.464ms, 최대 11.393ms다.
+작업 2회와 시작 간격 297회가 10ms를 넘어 **미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-55/RESUME.md)
+
+[Sim 보행 솔버 제출과 다리 감쇠](../workbench/evidence/generated/slam/dev-20261230-54/REPORT.md)를 변경했다.
+hckang GPU 2 개발 주행에서 매핑 600스텝의 작업 p99 10.474ms, 최대 13.202ms다.
+작업 12회와 시작 간격 303회가 10ms를 넘어 **미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-54/RESUME.md)
+
+[Sim 보행 입력과 팔 끝점 조회](../workbench/evidence/generated/slam/dev-20261230-53/REPORT.md)를 최적화했다.
+hckang GPU 2 개발 주행의 매핑 600스텝에서 작업 p99 9.789ms, 최대 10.904ms다.
+작업 4회 및 시작 간격 308회가 10ms를 넘겨 **미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-53/RESUME.md)
+
+[Sim 팔 목표 검사, 센서 자세와 접촉력 복사](../workbench/evidence/generated/slam/dev-20261230-52/REPORT.md)를 최적화했다.
+hckang GPU 2 개발 주행에서 매핑 중 600회 중 작업 12회, 시작 간격 297회가 10ms를 초과했다.
+작업 p99 10.712ms, 최대 12.143ms로 **미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-52/RESUME.md)
+
+[보행 토크 준비와 CPU 상태 읽기](../workbench/evidence/generated/slam/dev-20261230-51/REPORT.md)를 Sim에 반영했다.
+hckang GPU 2 개발 주행에서 매핑 중 작업 p99 10.486ms, 최대 11.505ms로 600회 중 작업 9회와 시작 간격 303회가 10ms를 초과했다. **미달**이다.
+[재개 지점](../workbench/evidence/generated/slam/dev-20261230-51/RESUME.md)에서 수동 명령 수락과 스텝 지연을 대조한다.
+
+[지지 다리 감쇠와 CPU 대기](../workbench/evidence/generated/slam/dev-20261230-50/REPORT.md)에서 Sim에 지지 다리 계산을 반영했다.
+개발 옵션 복원 지형 매핑 중 작업 p99 10.264 ms, 최대 11.957 ms, 작업 초과 12/600회,
+시작 간격 초과 293/600회로 **10 ms 미달**이다. 팔 버퍼 직접 쓰기는 별도 실험이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-50/RESUME.md)
+
+[발 디딤 예측과 고정 링크 정보 준비](../workbench/evidence/generated/slam/dev-20261230-49/REPORT.md)를 Sim에 반영했다.
+개발 옵션 복원 지형에서 매핑 중 작업 p99 10.379 ms, 최대 11.306 ms, 작업 초과 15/600회,
+시작 간격 초과 291/600회로 **10 ms 미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-49/RESUME.md)
+
+[Sim 보행 입력 검사 최적화](../workbench/evidence/generated/slam/dev-20261230-48/REPORT.md) 후 개발 옵션 복원 지형에서
+매핑 중 작업 p99 10.384 ms, 작업 초과 11/600회, 시작 간격 초과 302/600회로 **10 ms 미달**이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-48/RESUME.md)
+
+[A6000 보행 제약 계산과 팔 하중](../workbench/evidence/generated/slam/dev-20261230-47/REPORT.md)을 Sim에 반영했다.
+개발 옵션으로 복원 지형을 완주했지만 매핑 중 작업 p99는 10.777 ms, 작업 초과 19/600회,
+시작 간격 초과 300/600회로 **10 ms 미달**이다. [재개](../workbench/evidence/generated/slam/dev-20261230-47/RESUME.md)
+
+[복원 지형 검사와 보행 속도 입력](../workbench/evidence/generated/slam/dev-20261230-46/REPORT.md)에서 Sim 속도 계산을 최적화하고
+시험용 지형 조회 옵션을 추가했다. 1,500스텝의 접촉 및 자세 조회가 기존과 일치했다.
+복원 지형 매핑 600스텝에서 작업 21회와 시작 간격 299회가 10 ms를 초과했다.
+작업 p99 11.119 ms로 미달이다. 별도 검산 주행은 왼쪽 앞발 착지 시간 초과로 중단했다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-46/RESUME.md)
+
+[팔 모터 속도 조회](../workbench/evidence/generated/slam/dev-20261230-45/REPORT.md)를 Sim CPU 경로에 반영했다.
+1,500스텝에서 기존 조회와 일치했고 중앙값이 0.096 → 0.042 ms로 줄었다.
+복원 지형 시험은 네 발 접촉으로 완료했다. 매핑 중 600스텝에서 작업 초과는
+평지 8회, 복원 지형 33회다. 복원 지형의 작업 p99 11.071 ms, 시작 간격 초과
+298회로 10 ms 미달이다. [재개](../workbench/evidence/generated/slam/dev-20261230-45/RESUME.md)
+
+[Genesis 1.4.5 보행 시간](../workbench/evidence/generated/slam/dev-20261230-44/REPORT.md)에서 Sim CPU 상태 조회와
+고정 장면용 커널 재사용 계측을 현행 버전에 맞췄다. 동일 입력 물리 재생에서
+650쌍의 절감 중앙값은 1.137 ms다. 기본 평지 매핑 600스텝에서 작업 13회,
+시작 간격 293회가 10 ms를 넘었다. 작업 p99 10.221 ms로 미달이다.
+복원 지형에서는 오른쪽 앞 정강이 접촉으로 중단했다. [재개](../workbench/evidence/generated/slam/dev-20261230-44/RESUME.md)
+
+[단일 가중 궤적 CUDA 평가](../workbench/evidence/generated/slam/dev-20261230-43/REPORT.md)를 Sim에 반영했다.
+두 녹화분 512개와 중간 비용 2048개가 일치했다. 복원 지형 매핑 중 600스텝에서
+작업 41회와 시작 간격 298회가 10 ms를 넘었다. 풀이 스텝 작업 중앙값 9.392 ms,
+전체 작업 p99 11.441 ms로 미달이다. Genesis 1.4.1 개발 환경이며
+패키지의 1.4.5는 미검증이다. [재개](../workbench/evidence/generated/slam/dev-20261230-43/RESUME.md)
+
+[CPU 보행 상태 조회](../workbench/evidence/generated/slam/dev-20261230-42/REPORT.md)를 Sim에 반영했다.
+동일 주행 교대 비교에서 매핑 중 조회 중앙값 0.381 → 0.137 ms였다.
+시험용 GPU 커널을 포함한 연속 실행에서 작업 75/600회, 시작 간격 313/600회가
+10 ms를 넘었다. 작업 p99는 12.364 ms로 미달이다. [재개](../workbench/evidence/generated/slam/dev-20261230-42/RESUME.md)
+
+[보행 모터 제약 GPU 실험](../workbench/evidence/generated/slam/dev-20261230-41/REPORT.md)에서
+두 녹화분 512개 입력의 전체 풀이 결과가 일치했다. 복원 지형 매핑 중 600스텝에서
+작업 10 ms 초과가 기존 93회, 결합 커널 69회였다. 결합 시 시작 간격 초과 297회,
+작업 p99 12.340 ms로 미달이다. 독립 JIT에서 수치 차이가 있어 연구용으로 유지했다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-41/RESUME.md)
+
+[보행 풀이와 CPU 계산](../workbench/evidence/generated/slam/dev-20261230-40/REPORT.md)에서
+이전 힘의 모터 한계 계산을 수신 전으로 옮기고 접촉력 제한을 공용화했다.
+복원 지형 매핑 중 작업 95/600회와 시작 간격 306/600회가 10 ms를 넘었다.
+동일 실행 교대 비교에서 수신 중앙값 1.297 → 1.158 ms였으나 전체 작업 개선은
+확인하지 못했다. 팔 명령 시점 변경은 실험에만 남겼다. [재개](../workbench/evidence/generated/slam/dev-20261230-40/RESUME.md)
+
+[팔 하중 계산과 CPU 물리 비교](../workbench/evidence/generated/slam/dev-20261230-39/REPORT.md)에서
+팔 하중 계산을 Sim 소스에 반영했다. 고정 장면 전용 `--reuse-cpu-contexts`는
+계측기 옵션이다. 최초 후보의 물리 재생 1,300쌍에서 절감 중앙값은 1.047 ms다.
+계측기 옵션으로 복원 지형 매핑 중 600스텝에서 작업 92회, 시작 간격 289회가
+10 ms를 초과했다. 풀이 스텝의 작업 중앙값 10.672 ms로 미달이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-39/RESUME.md)
+
+[PyMPC 입력 검증 최적화](../workbench/evidence/generated/slam/dev-20261230-38/REPORT.md)를 Sim 소스에 반영했다.
+보행 입력 258건의 제출 패킷과 검증 후 힘이 일치했다. hckang CPU 재생에서
+중앙값 1.045 → 0.801 ms다. 기본 시험장 매핑 중 600스텝에서 작업 초과는
+105 → 102회, 시작 간격 초과는 307 → 301회다. 변경 후 작업 초과는 모두
+보행 풀이 스텝에서 발생했다. 10 ms 미달이다. [재개](../workbench/evidence/generated/slam/dev-20261230-38/RESUME.md)
+
+[PyMPC 제출·수신 비교](../workbench/evidence/generated/slam/dev-20261230-37/REPORT.md)에서
+동일 입력 254건의 계산 결과를 검산했다. DLPack을 사용한 기본 시험장 매핑 중
+작업 107/600회와 시작 간격 295/600회가 10 ms를 넘었다. 복원 지형 교대 비교에서
+수신 시간 중앙값은 1.222 → 1.034 ms, 풀이 스텝의 전체 작업은 11.980 → 11.951 ms였다.
+실험 옵션만 추가했다. [재개](../workbench/evidence/generated/slam/dev-20261230-37/RESUME.md)
+
+[Genesis 커널 호출 재사용](../workbench/evidence/generated/slam/dev-20261230-36/REPORT.md)에서
+같은 보행 1,500스텝을 반대 순서로 교대 재생했다. 본체·관절과 링크별 순접촉력이
+각각 원본과 일치했다. 준비 이후 1,300쌍에서 물리 계산 절감 중앙값은 0.544 ms다.
+기본 시험장의 실시간 매핑 중 후보는 600스텝 중 작업 초과 116회, 시작 간격 초과 301회다.
+작업 초과는 모두 보행 풀이 스텝이다. 고정 장면 실험으로만 유지했다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-36/RESUME.md)
+
+[CPU 물리 루프 실험](../workbench/evidence/generated/slam/dev-20261230-35/REPORT.md)에서 PyTorch 기본 장치 지정 비용을 줄였다.
+매핑 중 600스텝에서 작업 10 ms 초과는 기본 시험장 128 → 121회, 복원 지형 151 → 133회다.
+시작 간격 초과는 각각 306 → 306회, 250 → 282회다. 별도 복원 시험은 왼쪽 앞 정강이 접촉으로 중단했다.
+시험용 옵션만 추가했다. 이후 작업은 10 ms 최적화에 집중하고 지도 품질은 별도 담당자에게 인계한다.
+
+[보행 시간 분석](../workbench/evidence/generated/slam/dev-20261230-34/REPORT.md)과 [스텝별 그래프](../workbench/evidence/generated/slam/dev-20261230-34/latency.png)를 추가했다.
+동일 재구성 바닥에서 기본 설정은 매핑 전 148/600회, 매핑 중 150/600회가 10 ms를 넘었다.
+매핑 중 보행 최적화를 실행한 129회 전부가 초과했다. 중간 비용을 GPU에서 일괄 계산한
+후보도 147/600회 초과, p99 16.43 ms로 기각했다. 평균 100 Hz이나 매 스텝 기준은 미달이다.
+기존 보행 정책과 배포는 유지했다.
+
+[대표 사진의 누락 화소 보완](../workbench/evidence/generated/slam/dev-20261230-33/REPORT.md)과
+[44초 Genesis 영상](../workbench/evidence/generated/slam/dev-20261230-33/media-final/Go2-ZED.mp4)을 추가했다.
+희소 직선 관 3건의 전체 내벽 피복은 기존 손목 보강 35.6~36.6%에서
+42.3~47.1%로 올랐다. 기하학적으로 가려진 내벽의 피복은 유지됐다.
+희소 바닥은 134 → 143곳, 원본은 242곳이다. 기존 보행 4건의 매핑 중
+풀이 512회에서 라이다 요청을 포함한 카메라 구간을 한 번 빼도 512회 모두 10 ms를 넘는다(중복 차감 정정).
+실시간 제어와 실물은 이번 오프라인 개선에서 변경하지 않았다.
+
+[가림 면과 미관측 영역 동시 보강](../workbench/evidence/generated/slam/dev-20261230-32/REPORT.md)에서
+희소 벤트의 기존 가림 1,094면을 유지하고 천장에 8면을 추가했다.
+바닥 437곳은 원본 134 → 242곳, 희소 입력 134 → 134곳이다.
+[Genesis 렌더](../workbench/evidence/generated/slam/dev-20261230-32/comparison.png)의 원본 바닥은
+물리 장면 12개 충돌 조각과 두 카메라가 같은 지문으로 로드됐다.
+Genesis가 2개 조각의 벽 두께 SDF 보정을 건너뛰었다. 보행 및 제어 주기는 미검증이다.
+
+[Pilot 손목 보강](../workbench/evidence/generated/slam/dev-20261230-31/REPORT.md)을 오프라인 RGB-D 옵션으로 추가했다.
+동일한 바닥 437곳에서 원본은 134 → 186곳, 희소 재생은 134 → 134곳이다.
+희소 입력은 가림 후보가 먼저 선택됐다. 기본 지형과 충돌면을 유지했다.
+실시간 제어 주기와 새 번들의 Genesis 물리 재로딩은 이번 재생에서 검증하지 않았다.
+
+[전방 바닥 스캔](../workbench/evidence/generated/slam/dev-20261230-30/REPORT.md)에서 고정 본체로 손목을 기울였다.
+[12초 Genesis 영상](../workbench/evidence/generated/slam/dev-20261230-30/r159/floor.mp4)에서 매핑 작업 최대는 9.39 ms였고
+시작 간격 551/1200회가 10 ms를 넘었다. 라이다 충돌 OBJ를 유지하며
+810개 면에 손목 색상을 입혔다. 별도 [오프라인 시각 보강](../workbench/evidence/generated/slam/dev-20261230-30/surfaces.png)에서
+전방 바닥 437곳 중 허용 높이 이내 복원면은 134 → 277곳이다.
+후보는 런타임에 미반영이다. 복원 지형 보행은 두 CPU 배치 모두 10 ms 미달이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-30/RESUME.md)
+
+[보행 계산 입력 254개 재생](../workbench/evidence/generated/slam/dev-20261230-29/REPORT.md)에서 GPU 명령 버퍼 설정과
+반복문 펼침 모두 힘 궤적, 다음 난수 키와 피드백이 일치했다. 최선의
+중앙값 개선은 0.024 ms였고 p95는 개선되지 않아 기본값을 유지했다.
+새 보행 기록은 매핑 중 148/600스텝이 10 ms를 초과했다. 희소 녹화의
+시작 시점을 달리한 3개 묶음에서 오른앞발 미복원은 97~209/482곳이다.
+[재개](../workbench/evidence/generated/slam/dev-20261230-29/RESUME.md)
+
+[복원 지형 보행의 선행 계산 비교](../workbench/evidence/generated/slam/dev-20261230-28/REPORT.md)에서
+두 설정 모두 평균 100 Hz에 근접했지만 매핑 중 최대 시작 지연은 기본
+310 ms, 선행 420 ms였다. 10 ms 작업 초과는 각각 145/600, 176/600이었다.
+[지연 그래프](../workbench/evidence/generated/slam/dev-20261230-28/lag.png)에서 보행 뒤 밀린 시간을 만회했다.
+선행 계산을 채택하지 않았다. [재개](../workbench/evidence/generated/slam/dev-20261230-28/RESUME.md)
+
+[라이다 대표점 비교와 Genesis 재보행](../workbench/evidence/generated/slam/dev-20261230-27/REPORT.md)에서
+다른 시점의 라이다 녹화로 만든 방을 별도 바닥 없이 재로딩했다.
+[매핑 영상](../workbench/evidence/generated/slam/dev-20261230-27/r155/other100.mp4)에서 Go2가 약 16.5 cm 전진했다.
+전체 1,500스텝에서 접촉한 링크는 네 발뿐이다. 같은 입력에 약 70% 누락과
+잡음을 넣으면 오른쪽 앞발 경로 97/482곳에 바닥면이 없다. 중앙에 가까운
+실제 반사점을 고르는 오프라인 옵션은 기본 꺼짐이다.
+매핑 중 작업 153/600스텝이 10 ms를 초과했다. 매핑 전에도 보행 풀이가
+있는 124스텝 모두 초과했다. [재개](../workbench/evidence/generated/slam/dev-20261230-27/RESUME.md)
+
+[국소 높이 보정](../workbench/evidence/generated/slam/dev-20261230-26/REPORT.md)을
+Pilot 라이다 재구성에 선택 옵션으로 추가했다. [희소 이동 65 mm](../workbench/evidence/generated/slam/dev-20261230-26/ground.png)에서
+높이 오차 8 mm 이내 표본은 274 → 389/651이었다. 미복원 140곳은
+유지됐다. 얇은 단차의 높이가 줄어드는 사례가 남아 기본값은 꺼짐이다.
+Genesis에서 최종 후보는 전진 약 10.6 cm 후 왼쪽 앞발 착지 시간 초과로
+매핑 전에 멈췄다. [재개](../workbench/evidence/generated/slam/dev-20261230-26/RESUME.md)
+
+[본체 이동과 바닥 복원](../workbench/evidence/generated/slam/dev-20261230-25/REPORT.md)에서
+일반 방의 가상 라이다 60장을 비교했다. 본체 변위 13.5 cm 조건에서
+[오른쪽 앞발 앞](../workbench/evidence/generated/slam/dev-20261230-25/comparison.png)의
+희소 65 mm 지면은 높이 오차 2 cm 이내가 26/651 → 482/651이었다.
+[Genesis 재보행](../workbench/evidence/generated/slam/dev-20261230-25/timeline.png)은
+희소 지도에서 발에 힘이 걸려도 높이 한계로 착지 판정이 안 됐고 원본
+지도에서도 발밑이 비었다. 네 시험 모두 매핑 전에 멈췄다.
+[재개 기록](../workbench/evidence/generated/slam/dev-20261230-25/RESUME.md)
+
+[라이다 광선 재검사](../workbench/evidence/generated/slam/dev-20261230-24/REPORT.md)로
+희소 개발 지도에서 17점을 제외했다. 원본과 5 cm 이상 떨어진 점은
+25개에서 9개로 줄었다. Pilot 오프라인 재생의 `--check-rays` 옵션이며
+기본값은 꺼짐이다. 100 mm 사본에서 머리 충돌 없이 보행에 진입했으나
+[오른쪽 앞발 접촉](../workbench/evidence/generated/slam/dev-20261230-24/support.png)이
+사라지고 제어기 오류와 종아리 접촉으로 매핑 전에 중단했다. 앞발 전방
+15 × 10 cm에 남은 지도점은 검사 전후 모두 하나였다.
+[재개 기록](../workbench/evidence/generated/slam/dev-20261230-24/RESUME.md)
+
+[복원 지형 보행](../workbench/evidence/generated/slam/dev-20261230-23/REPORT.md)에서
+두 지도 모두 초기 200스텝 중 194스텝에서 네 발이 지지됐다.
+[첫 전진 시험](../workbench/evidence/generated/slam/dev-20261230-23/walk.png)에서
+65 mm는 보행 풀이 실패 후 왼쪽 앞다리가 닿았고 100 mm는 준비 중
+머리 아래쪽이 가짜 장애물에 닿았다. [광선 추적](../workbench/evidence/generated/slam/dev-20261230-23/trace23.log)에서
+합성 열화로 337.58 mm가 76.64 mm가 된 점이 바닥과 연결됐다.
+두 시험 모두 매핑 전에 중단했다. [재개 기록](../workbench/evidence/generated/slam/dev-20261230-23/RESUME.md)
+
+[Genesis 물리 지지 시험](../workbench/evidence/generated/slam/dev-20261230-22/REPORT.md)에서 희소 65 mm 사본은
+기본 평면 없이 바닥 104곳 중 83곳에서 구를 받쳤다. 손목 입력 유무에 따른
+8,025개 접촉 판정은 같았다. [분포](../workbench/evidence/generated/slam/dev-20261230-22/support.png)에서
+전방과 뒤쪽 경계에 결손이 있다. 100 mm 후보는 93곳을 받쳤으나 원본과
+5 cm 이상 어긋난 면적이 늘어 기본 설정은 유지했다. [재개 기록](../workbench/evidence/generated/slam/dev-20261230-22/RESUME.md)
+
+[희소 지도 런타임 복구 시험](../workbench/evidence/generated/slam/dev-20261230-21/REPORT.md)에서 라이다 단독과
+손목 보강 지도를 각각 일시정지한 Sim에 가져왔다. UI 제어 코드와 실제
+루프백 DDS를 사용했다. 물리와 양쪽 렌더러의 리비전, 잘못된 지문과
+손상 텍스처 거부, 해제 실패 후 두 카메라와 자세 복구, 재시도까지 확인했다.
+[관찰 영상 요청 거부](../workbench/evidence/generated/slam/dev-20261230-21/r145/atlas-ui/result.json) 시 복구까지
+18.27초가 걸렸다. 두 카메라의 복구 영상은 직전 화면과 픽셀 단위로
+일치했다. [원격 시험 64건](../workbench/evidence/generated/slam/dev-20261230-21/r146/tests.log)이 통과했다.
+실제 UI 창과 WebRTC 수신, 새 지도에서의 물리 전진과 복구 자체의 실패는
+이번에 검증하지 않았다. [재개 기록](../workbench/evidence/generated/slam/dev-20261230-21/RESUME.md)
+
+[직선 관 원본과 열화 비교 39초](../workbench/evidence/generated/slam/dev-20261230-20/media-final/Go2-ZED.mp4) ·
+[9 Hz 보행과 지도](../workbench/evidence/generated/slam/dev-20261230-20/r143/coupled.mp4) ·
+[희소 라이다](../workbench/evidence/generated/slam/dev-20261230-20/Sparse-LiDAR.zip) ·
+[희소 라이다와 손목 보강](../workbench/evidence/generated/slam/dev-20261230-20/Sparse-LiDAR-ZED.zip) ·
+[측정 보고서](../workbench/evidence/generated/slam/dev-20261230-20/REPORT.md) · [재개 기록](../workbench/evidence/generated/slam/dev-20261230-20/RESUME.md)
+
+**고정 본체 9 Hz의 12초 매핑 중 작업시간은 모두 10 ms 이내였다.
+시작 간격과 보행 중 작업시간은 매 스텝 10 ms 조건에 미달한다.**
+hckang A6000 2번, CPU 물리와 4서브스텝, 두 WebRTC 스트림과 지도 패널을 썼다.
+
+| 가상 센서 9 Hz 매핑 | 작업 p99 | 작업 최대 | 작업 10 ms 초과 | 시작 간격 10 ms 초과 |
+|---|---:|---:|---:|---:|
+| [고정 본체와 직선 삽입](../workbench/evidence/generated/slam/dev-20261230-20/r141/watch-timing/report.json) | 7.27 ms | 8.46 ms | 0/1200 | 612/1200 |
+| [보행과 독립적인 팔 조작](../workbench/evidence/generated/slam/dev-20261230-20/r143/coupled-timing/report.json) | 14.52 ms | 15.27 ms | 129/600 | 293/600 |
+
+[보행 비교](../workbench/evidence/generated/slam/dev-20261230-20/walking.csv)에서 라이다와 손목 촬영 상한을 함께 9 Hz로
+맞추면 매핑 중 라이다 51장과 짝을 이룬 RGB는 25 → 51장이었다. 이 조건의
+보행 풀이 128회에서 모두 초과했고 나머지 472스텝 중 1회 초과했다.
+센서 요청을 멈춰도 600스텝 중 120회 초과했다. 두 시험 모두 평균은 약 100 Hz다.
+
+[희소 입력의 지도](../workbench/evidence/generated/slam/dev-20261230-20/vent.csv)는 이전 고정 본체의 삽입 기록에
+가상 잡음과 누락을 넣어 재생했다. 유효점 약 70%, 유효 깊이 약 80%가 빠졌다.
+라이다 지도 셀에 세 번의 관측을 요구하고 사후 재정합한 뒤 작은 조각 591개를
+제외했다. [Genesis에서 재로딩한 사본](../workbench/evidence/generated/slam/dev-20261230-20/r141/reduced-render/render.json)은
+지도별 충돌 조각 45개다. 입구에 가려진 내벽 표본에서 5 cm 이내 복원면이 있는
+비율은 손목을 빼면 2.6%, 포함하면 61.1%다. 최초 636개 조각은 64개 제한으로
+거부됐다. 보강면은 시각 전용이다. 세 잡음 시드 모두 센서 위치 5 mm 조건에 미달했다.
+
+[개발용 3072점 라이다](../workbench/evidence/generated/slam/dev-20261230-20/practice.csv)는 재정합 전후 모두 9/10이다.
+S08의 카메라 회전 RMSE는 0.147 → 0.133°로 기준 0.1°를 초과했다.
+[본체 대비 손목 방향 오차](../workbench/evidence/generated/slam/dev-20261230-20/mount.csv)만 0.129°다. 기존 동결 44/60은
+그대로다. 새로운 미사용 자료의 최종 평가, 설치 환경과 실물은 미검증이다.
+[로컬 878건](../workbench/evidence/generated/slam/dev-20261230-20/host20.log) 및 [수집 주기 변경 후 23건](../workbench/evidence/generated/slam/dev-20261230-20/test-rate.log),
+[hckang 363건](../workbench/evidence/generated/slam/dev-20261230-20/r143/verified-tests.log)과
+[실제 DDS 루프백](../workbench/evidence/generated/slam/dev-20261230-20/r143/verified-topology.log)이 통과했다. 중복이 있다.
+
+[직선 관 9 Hz 영상](../workbench/evidence/generated/slam/dev-20261230-19/media-9Hz/Go2-ZED.mp4) ·
+[실시간 지도 탭](../workbench/evidence/generated/slam/dev-20261230-19/r140/usage.mp4) · [12 Hz 영상](../workbench/evidence/generated/slam/dev-20261230-19/media/Go2-ZED.mp4) ·
+[원본](../workbench/evidence/generated/slam/dev-20261230-19/Virtual-vent-9Hz.zip) · [라이다](../workbench/evidence/generated/slam/dev-20261230-19/Go2-LiDAR-9Hz.zip) ·
+[손목 보강](../workbench/evidence/generated/slam/dev-20261230-19/Go2-ZED-9Hz.zip) · [벤치 보고서](../workbench/evidence/generated/slam/dev-20261230-19/REPORT.md) ·
+[재개 기록](../workbench/evidence/generated/slam/dev-20261230-19/RESUME.md)
+
+**직선 관 삽입과 재로딩을 고정 본체의 Sim에서 확인했다. 매 스텝 10 ms 보장은 미달이다.**
+hckang의 GPU 2에서 그린 두 WebRTC 영상과 실제 지도 패널, CPU 물리
+4서브스텝을 함께 구동했다. [9 Hz 최종 실행](../workbench/evidence/generated/slam/dev-20261230-19/r140/usage-verified/report.json)에서
+Sim 클라이언트가 팔을 직선으로 120 mm 전진시켰고, 왼쪽 렌즈가 입구에서
+42 mm 들어갔다. 1,827개 스텝 경계에서 두 앞발의 바닥 접촉 외에
+로봇과 환경의 접촉이 없었다. 순응제어와 보행은 이 실행에 포함되지 않았다.
+
+[같은 라이다 기록의 손목 입력 차단 비교](../workbench/evidence/generated/slam/dev-20261230-19/nine-pair/comparison.json)에서
+라이다 궤적과 충돌 OBJ는 같았다. [가림 평가](../workbench/evidence/generated/slam/dev-20261230-19/nine-pair-visibility/report.json)에서
+입구에 가린 관 내벽 중 5 cm 이내에 복원면이 있는 표본은 3.20%에서
+83.53%로 늘었다. 관 내부 전체는 8.82%에서 45.85%다. 0.388 m²의
+추가 면은 시각화 전용이다. 입구 하단을 36 cm로 올린 직선 관과 이상적인
+가상 깊이를 사용했다. 하단 29 cm, 전체 빔의 [다른 시험](../workbench/evidence/generated/slam/dev-20261230-19/dense-pair/comparison.json)은
+손목 보강 검증을 통과한 면이 없었다.
+
+[실행별 시간](../workbench/evidence/generated/slam/dev-20261230-19/all-trials.csv)에서 9 Hz 전체 빔 마지막 6초 매핑의
+물리 스텝 작업시간은 p99 7.22 ms, 최대 8.87 ms였고 600개 모두 10 ms 안에
+들었다. 대기를 포함한 시작 간격은 307개가 10 ms를 넘었고 최대 10.75 ms였다.
+[준비 구간](../workbench/evidence/generated/slam/dev-20261230-19/frequency19.log)과 앞선 9 Hz 세 실행은 작업시간도 초과했다.
+12 Hz의 영상 실행은 p99 7.69 ms, 최대 9.76 ms다. 새 독립 평가와
+설치판·복수 호스트·실물은 미검증이다.
+
+[로컬 관련 시험](../workbench/evidence/generated/slam/dev-20261230-19/host19.log) 817개가 통과했다.
+[원격 335개](../workbench/evidence/generated/slam/dev-20261230-19/r140/verified-tests.log)에는 로컬에서 생략한 Torch 세 건이 포함된다.
+[실제 DDS 루프백](../workbench/evidence/generated/slam/dev-20261230-19/r140/verified-topology.log)도 통과했다.
+
+[최신 보행 영상](../workbench/evidence/generated/slam/dev-20261230-18/r134/walk-clean.mp4) ·
+[이번 실행의 비교와 제한](../workbench/evidence/generated/slam/dev-20261230-18/REPORT.md) ·
+[30개 시간 구간](../workbench/evidence/generated/slam/dev-20261230-18/timing.csv) ·
+[개발용 120셀](../workbench/evidence/generated/slam/dev-20261230-18/practice.csv) ·
+[재개 기록](../workbench/evidence/generated/slam/dev-20261230-18/RESUME.md)
+
+**진행 중이다. 보행 중 매 스텝 10 ms와 실물 검증은 미달이다.**
+hckang GPU 2, CPU 물리와 GPU 카메라, 4서브스텝, 기존 보행 정책,
+두 WebRTC 수신기와 읽기 전용 지도 패널을 사용했다. 명령은 Sim 전용
+클라이언트가 보냈다. 세부 함수 계측을 끈 [마지막 실행](../workbench/evidence/generated/slam/dev-20261230-18/r134/walk-clean-timing/report.json)은
+아래와 같다. 작업시간은 페이싱 대기를 뺀 ms다.
+
+| 실행 조건 | 중앙값 | p99 | 최대 | 작업 10 ms 초과 | 풀이 중 초과 |
+|---|---:|---:|---:|---:|---:|
+| 새 센서 요청 중지 | 6.18 | 12.94 | 14.05 | 121/600 | 119/130 |
+| 센서만 송출 | 6.74 | 14.00 | 15.47 | 128/600 | 124/126 |
+| 매핑과 화면 | 7.28 | 14.74 | 15.68 | 133/600 | 128/128 |
+
+매핑 중 실제 시작 간격은 266/600이 10 ms를 넘었고 최대 누적 지각은
+171.49 ms였다. 보행 풀이 유무에 따라 작업시간 중앙값은 12.92/6.75 ms다.
+[자세 대조](../workbench/evidence/generated/slam/dev-20261230-18/r134/walk-clean-poses/report.json)에서 첫 본체 자세로 한 번 정렬한
+174개 녹화 표본의 본체·손목 위치 RMSE는 1.17/1.15 mm다. 녹화에는 매핑 구간
+직전의 수신도 포함된다. 매핑 6초에는 19.6 cm 전진했고 스캔과 사진 149쌍을
+받았다. 발행은 스캔 150장이며 경계가 달라 수신 누락 0을 종단 간 전송 성공으로
+해석하지 않는다.
+
+CPU 물리에서 기존 네 모터 속도와 한도를 사용하며 입력 Tensor를 재사용한다.
+같은 팔 명령 계측에서 처리 중앙값은 1.61 → 0.83 ms였다. 331.45 ms 정지와
+[317.75 ms 전체 수집](../workbench/evidence/generated/slam/dev-20261230-18/gc-all.csv)이 겹쳤다. Sim은 CPU 물리를 쓰며
+자동 수집이 켜져 있으면 준비 완료 직전에 한 번 수집한다. 마지막 준비 비용은
+290.57 ms다. 이후 수집 주기를 바꾸지 않았다. 장시간 재발 여부는 미검증이다.
+
+[RGB-D 최종 지도](../workbench/evidence/generated/slam/dev-20261230-18/surfaces.csv)의 점 선택을 바꿨다. 같은 녹화에서
+본체·손목 자세는 같고 열 장면의 표면 오차 p95 평균은 19.43 → 10.12 mm다.
+[관절 보정 실험](../workbench/evidence/generated/slam/dev-20261230-18/wrist.csv)은 정지 중 가짜 본체 회전을 줄이지만
+일부 이동 장면에서 손목 각도 오차가 커져 개발용으로 유지한다.
+[2 cm 라이다 격자](../workbench/evidence/generated/slam/dev-20261230-18/practice-20mm/summary.json)에서 필수 개발 29/30셀을
+통과했다. S08 라이다의 카메라 회전 ATE는 0.147°로 0.1° 기준 미달이다.
+이전 동결 평가 44/60은 유지한다. 새 독립 평가와 설치판·다기기·실물 검증은 남았다.
+
+[로컬](../workbench/evidence/generated/slam/dev-20261230-18/host134.log) 762건 통과, Torch 3건 생략.
+[원격](../workbench/evidence/generated/slam/dev-20261230-18/r134/verified-tests.log)에서 해당 세 건을 포함해 301건과
+[실제 네 프로세스 DDS](../workbench/evidence/generated/slam/dev-20261230-18/r134/verified-topology.log)가 통과했다.
+원격에 없는 Robot 기본 설정과 D435 모델을 요구하는 세 건은
+[로컬에서 확인](../workbench/evidence/generated/slam/dev-20261230-18/host-fixtures.log)했다.
+
+[직선 벤트 원본·복원·삽입·ZED 비교 영상](../workbench/evidence/generated/slam/dev-20261230-17/media/Go2-ZED-vent.mp4) ·
+[실시간 보행과 팔](../workbench/evidence/generated/slam/dev-20261230-17/r120/walk-live.mp4) ·
+[고정 본체와 팔](../workbench/evidence/generated/slam/dev-20261230-17/r124/relief-arm.mp4) ·
+[실행 보고서](../workbench/evidence/generated/slam/dev-20261230-17/REPORT.md) ·
+[21개 측정 구간](../workbench/evidence/generated/slam/dev-20261230-17/matrix.csv)
+
+**Sim에서 본체·팔 동시 추적과 시각화 확인. 보행 중 10 ms 미달.**
+기존 PyMPC로 가상 수동 명령을 받아 걷는 동안 팔이 따로 움직인다.
+hckang GPU 2에서 카메라와 보행 최적화를, CPU에서 물리를 실행했다.
+공유 개발 환경의 한 프로세스 내 물리·송신과 별도 Pilot, 두 WebRTC
+스트림, 읽기 전용 SLAM 탭의 결과다. 조작자가 직접 운전한 시험은 아니다.
+
+| 개발 조건 | 작업시간 p99 / 최대 | 10 ms 초과 | 최대 누적 지연 |
+|---|---:|---:|---:|
+| 보행, 새 센서 요청 중지 | 14.06 / 17.81 ms | 117/600 | 49 ms |
+| 보행, 센서 송출만 | 15.31 / 17.73 ms | 138/600 | 268 ms |
+| 보행, SLAM과 화면 기록 | 15.91 / 16.79 ms | 139/600 | 380 ms |
+| 별도 검사실, 본체 고정, SLAM과 화면 기록 | 8.66 / 9.73 ms | 0/1,000 | 0.83 ms |
+
+앞 세 행은 [같은 실행](../workbench/evidence/generated/slam/dev-20261230-17/r121/walk-quiet-timing/report.json)이다.
+새 센서 요청을 멈춰도 보행 최적화가 실행된 116스텝 전부가 초과했다.
+정지 구간에 지연을 만회하므로 전체 평균 100 Hz로 통과를 주장할 수 없다.
+[고정 본체](../workbench/evidence/generated/slam/dev-20261230-17/r124/relief-arm/summary.json)는
+실제 시작 간격 최대 10.77 ms, 추적 구간 드롭 2건이다.
+DDS 발행을 별도 프로세스에 맡겨도 목표를 충족하지 못해 실험에만 남겼다.
+[첫 보행](../workbench/evidence/generated/slam/dev-20261230-17/r120/walk-live-poses/report.json)은 13.5 cm 전진,
+기록 163쌍의 본체·손목 위치 RMSE 0.80 / 0.76 mm다.
+잡음 없는 짧은 루프백이며 실물 및 동결 시험과 별개다.
+
+25초 벤트 영상은 Genesis 카메라로 합성 자료를 다시 렌더한 것이다.
+[카메라를 완전히 제거한 지도](../workbench/evidence/generated/slam/dev-20261230-17/Go2-vent-LiDAR.zip)와
+[손목 RGB-D로 보강한 지도](../workbench/evidence/generated/slam/dev-20261230-17/Go2-vent-ZED.zip)는
+스캔 21장, 본체 궤적, 충돌 메시가 같다. 슬라이더를 130 mm 전진시킨
+최종 시점의 유효 깊이 화면 비율은 각각 15.8%, 64.3%다.
+추가 면은 시각 전용이며 실시간 관 삽입이나 접촉 안전을 검증하지 않았다.
+[카메라 없는 지도 재로딩](../workbench/evidence/generated/slam/dev-20261230-17/r126/laser-ui/result.json)에서 UI 응답은
+19.45초였고 물리와 두 렌더러의 지문 대조·복구까지 통과했다.
+[로컬 147건](../workbench/evidence/generated/slam/dev-20261230-17/host-final.log),
+[hckang 146건](../workbench/evidence/generated/slam/dev-20261230-17/r126/verified-tests.log)과
+[네 프로세스 DDS](../workbench/evidence/generated/slam/dev-20261230-17/r126/verified-topology.log)가 통과했다.
+
+[자기 관측 제거와 스텝 재검증](../workbench/evidence/generated/slam/dev-20261230-16/REPORT.md) ·
+[시간 초과 스텝](../workbench/evidence/generated/slam/dev-20261230-16/overruns.csv) ·
+[고정 본체 Genesis 번들](../workbench/evidence/generated/slam/dev-20261230-16/Go2-Genesis.zip)
+
+진행 중이다. 실물 운용과 매 스텝 10 ms는 미달이다. hckang GPU 2에서 CPU
+물리와 GPU 카메라, 팔 명령 20 Hz, 두 WebRTC 수신기, 1,440방향 라이다
+25 Hz를 함께 실행했다. [첫 5,000스텝](../workbench/evidence/generated/slam/dev-20261230-16/r116/analysis.json)은
+매핑 중 작업시간 최대 9.45 ms였으나 스캔 6장을 놓쳤다. 사진 대기 중 수신
+호출 단위를 2 ms로 줄인 [다음 5,000스텝](../workbench/evidence/generated/slam/dev-20261230-16/r117/analysis.json)에서는
+1,250장을 전부 받았다. 수신 후 상태 확인 중앙값은 46.07 → 38.02 ms다.
+스텝 작업 p99 8.11 ms, 최대 15.96 ms, 실제 시작 간격 최대 15.98 ms다.
+작업시간 초과 9회 중 6회는 라이다 요청이 없었다. 같은 실행에서 매핑을
+켜기 전에도 4회 초과했다. 본체는 고정했고 보행은 하지 않았다.
+
+Pilot이 촬영 시각 관절값으로 라이다와 좌우 영상의 자기 관측을 제외한다.
+녹화 v4에 원본, 관절 이력과 유효성 배열을 보존한다. [합성 광선](../workbench/evidence/generated/slam/dev-20261230-16/final/report.json)의
+시차 스캔에서 로봇 점 6,346개 중 다리 14개가 남았다. 환경 점 43,598개 중
+실측 관절이 있으면 0개, 없거나 오래되면 14,626개를 잘못 제외했다.
+[광각 합성 영상](../workbench/evidence/generated/slam/dev-20261230-16/final/camera.json)은 두 집게를
+모두 가렸고 배경도 좌우 각각 7.3%, 7.2%를 가렸다. 다리는 서 있는 근사치다.
+[Jetson 재확인](../workbench/evidence/generated/slam/dev-20261230-16/jetson.log) 시
+Robot·브리지 정지, eno1 링크와 ZED 장치 없음으로 실측 검증은 남았다.
+
+[실제 DDS의 합성 입력](../workbench/evidence/generated/slam/dev-20261230-16/r117/wrist/report.json)에서
+스캔 12장과 깊이 없는 사진 4장, 팔 이력으로 인위적 본체점 24개를 걸렀다.
+관절값은 세션에 직접 주입하고 전송은 4프로세스 시험에서 따로 확인했다.
+[Genesis 녹화 1,274장](../workbench/evidence/generated/slam/dev-20261230-16/r117/matched.log)은
+독립 재생과 자세·지도·광선 배열이 일치했다. 시야가 좁아 표면의 17.84%만
+색을 입혔다. 같은 사본의 [수동 UI 가져오기](../workbench/evidence/generated/slam/dev-20261230-16/r117/mask-ui/result.json)는
+22.50초에 응답했고 물리·두 카메라의 지문과 실패 복구를 확인했다.
+Genesis의 초기 자세와 메시 관성 대체 경고가 남는다. 동결 평가와 별도다.
+
+[동결 평가와 직선 관 통합](../workbench/evidence/generated/slam/dev-20261230-14/REPORT.md) ·
+[사전 기준의 근거](../workbench/evidence/curated/planning/slam_goal/qualification_basis.md) ·
+[경로별 결과](../workbench/evidence/generated/slam/dev-20261230-14/matrix.csv) ·
+[Genesis 좌우 비교 영상](../workbench/evidence/generated/slam/dev-20261230-14/r108/preview/comparison.mp4) ·
+[직선 관 번들](../workbench/evidence/generated/slam/dev-20261230-14/duct-Genesis.zip)
+
+**진행 중이며 동결 평가 기준 미달.** 두 미사용 합성 배치에서 S01~10을
+6가지 방법으로 각각 재생했다. 필수 60셀 중 RGB-D 12/20, stereo 17/20,
+LiDAR 3,072점 15/20으로 44셀이 통과했다. 비교군은 고정 FK 4/20,
+6,000점 15/20, 1,536점 13/20이다. 세 후보는 센서 결측 주기를 제외한
+738/738프레임을 각각 추적했다. 정지 중 회전, 표면 오차와 피복,
+손목 역방향 각도 및 거리 복구 제약에서 미달했다. 미사용 두 장면을
+이후 후보의 독립 평가에 재사용하지 않는다. 단차의 윗면은 두 배치 모두
+라이다에서 관측 지지점이 없었다. 합격 지표와 별도의 진단이다.
+
+선택한 `LiDAR + wrist RGB-D inspection` 세션에서 본체 라이다 추정을
+유지하며 짝이 맞는 처음 128장의 손목 깊이까지 함께 기록할 수 있다.
+`Auto`와 일반 라이다 모드에서는 깊이를 사용하지 않는다. 내보내기에서만
+보강한 면은 시각용이다. hckang 실 DDS 루프백에서 합성 직선 관 21쌍으로
+검증했다. 깊이를 지워도 궤적과 지도점이 일치했고 보강 전후 기본 파일이
+같았다. 추가한 삼각형 3,204개 중 3,198개에 색을 입혔다.
+[손목 보강판](../workbench/evidence/generated/slam/dev-20261230-14/r108/duct-ui/result.json)과
+[S10 원본](../workbench/evidence/generated/slam/dev-20261230-14/r106/s10-ui/result.json)을 UI 명령으로 각각 불러와
+물리 장면과 두 카메라의 지문·장면 해제 실패 복구를 확인했다. 각각 35.25초,
+27.47초가 걸렸다. 이 시험은 생성된 메시와 합성 자료, 개발 사본의
+Genesis 1.4.1과 GPU 2를 사용했다. 실제 창, 송출 및 보행 동시 시험은 남았다.
+[Go2 점군 수신과 재발행](../workbench/evidence/generated/slam/dev-20261230-15/REPORT.md)은
+Robot schema 5에서 실측한 `go2.lidar` 설정이 있을 때만 켠다. 기본값은 꺼짐이다.
+사설 PointCloud2 → 전용 소켓 → Robot DDS → Pilot 경로를 hckang ROS 2
+루프백에서 검증했다. 합성 스캔만 8/8장, 점별 촬영 시각과 손목 사진이 있는
+스캔 12/12장을 추적했다. 깊이 없이 사진 4장이 대응했고 독립 재생의 궤적·지도와
+광선이 일치했다. 원본 번들에서 사진이 덮는 면적은 약 5%다.
+[25 Hz 연속 전송](../workbench/evidence/generated/slam/dev-20261230-15/rate-summary.csv)에서
+6,000점 400장의 수신 지연 p99는 6.14 ms, 최대 7.52 ms였다.
+65,536점은 400장 중 240장이 10 ms를 넘었다. 같은 호스트에서 공용 수신자의
+디코딩까지 측정했다. 물리 스텝이나 SLAM 갱신 지연과는 별도다.
+
+[Jetson 확인](../workbench/evidence/generated/slam/dev-20261230-15/jetson.log) 시
+Robot과 브리지가 정지해 있었고 eno1의 링크와 ZED USB를 확인할 수 없었다.
+실물 센서의 모델·프레임·시간·보정·유효점 수, 설치판과 네트워크는 미검증이다.
+`--inspect-lidar`는 제어 백엔드 없이 사설 메타데이터를 5초간 확인한다.
+관측 함수만 합성 발행자로 검증했다. 서비스 시작과 실물 동작은 하지 않았다.
+
+실제 소켓과 ROS 2를 거친 합성 녹화로 만든 [Genesis용 사본](../workbench/evidence/generated/slam/dev-20261230-15/unitree-Genesis.zip)은
+원본 73조각 중 작은 13개, 0.02556 m²를 제외했다. 최초 로드는
+[UI 60초 제한](../workbench/evidence/generated/slam/dev-20261230-15/r113/room-ui/ui.json)을
+넘겼다. [같은 파일 재시험](../workbench/evidence/generated/slam/dev-20261230-15/r113/cached-ui/result.json)에서는
+15.82초에 응답했고 물리 장면과 두 카메라의 지문·실패 복구가 일치했다.
+로컬 Robot·공통 934건이 통과했다. ROSIDL 부재로 생략한 5건과 추가한
+최대 크기 점군 왕복을 포함해 hckang 실 ROSIDL 69건이 통과했다.
+r113의 Robot·공통·Pilot 선별 230건과 4프로세스 DDS도 통과했다.
+이 결과는 전용 개발 사본에서 얻었다. 실물 접촉이나 WebRTC는 시험하지 않았다.
+
+[팔 제어·영상 송출 중 라이다 밀도와 10 ms 측정](../workbench/evidence/generated/slam/dev-20261230-13/REPORT.md) ·
+[20초 Genesis 영상](../workbench/evidence/generated/slam/dev-20261230-13/media/genesis-thin.mp4) ·
+[같은 시험의 스텝별 원자료](../workbench/evidence/generated/slam/dev-20261230-13/r100/thin/steps.json).
+hckang의 RTX A6000 GPU 2에서 두 렌더러, CPU 물리 4 서브스텝, 실제 DDS와
+두 WebRTC 수신기를 사용했다. Go2 본체를 고정하고 팔을 20 Hz 명령으로
+움직였다. 가상 라이다와 손목 RGB만으로 매핑했다. 기본값은 변경하지 않았다.
+25 Hz, 1,440방향 두 실행의 매핑 중 작업 시간은 5,000스텝 p99 7.96 ms,
+최대 9.29 ms다. 라이다 요청 1,250스텝을 포함해 초과가 없었다. Pilot은
+2장을 놓쳤고 추적한 1,248장은 모두 RGB와 일치했다. 실제 시작 간격은
+최대 11.95 ms로 매 주기 10 ms 보장은 미충족이다. 1,920방향에서는
+5,000회 중 1회 초과했고 최대 11.47 ms였다. 5,760방향의 상한을 10 Hz로
+줄이면 사진 대응은 90/189장까지 떨어졌다. 별도 합성 급회전에서 1,440방향은
+20/26장, 1,920방향과 2,880방향은 26/26장을 추적했다. 80 mm 물체의
+추가 누락이 적었던 것은 2,880방향이다. [이전 측정](../workbench/evidence/generated/slam/dev-20261230-12/REPORT.md)은
+팔 조작·양쪽 WebRTC 없는 대조군이다. 보행과 실물, 전체 UI 동시 표시는 남았다.
+
+[같은 입력의 연습 평가](../workbench/evidence/generated/slam/dev-20261230-13/practice.csv)에서 r100의 LiDAR 3,072점
+후보는 9/10, RGB-D는 6/10, stereo는 2/10 통과했다. S09에서 영상 연속성을
+사용해 세 경로 모두 거리 단절 뒤 26번에서 복구했다. 단절 구간은 비워 두었다.
+r101에서 같은 기록의 스테레오 최종 재통합만 정제해
+[6/10 통과](../workbench/evidence/generated/slam/dev-20261230-13/stereo.csv)로 개선했으나 S05~08은 실패했다.
+S08 라이다 후보의 카메라 회전 오차 0.147°가 기준 0.1°를 넘는다.
+r100 집중 검사 872건, 별도 Genesis 카메라 2건과 4프로세스 실 RMW 루프백
+검사가 통과했다. r101 스테레오 변경 후 Pilot과 평가기 검사 369건이
+통과했다. 원격 결과는 입력 지문을 기록한 전용 개발 사본에 한정한다.
+이 개발 입력의 수치는 위 동결 평가와 구분한다.
+
+[S07의 별도 Genesis 사본](../workbench/evidence/generated/slam/dev-20261230-13/S07-Genesis.zip)은
+독립 조각 586개 중 522개를 제외해 약 1.80 m²가 빠졌다. 첫 UI 로드는
+응답 제한을 넘겼고, 같은 사본을 다시 불러온
+[캐시 사용 시험](../workbench/evidence/generated/slam/dev-20261230-13/r100/ui-cached/result.json)에서
+16.71초에 물리와 양쪽 카메라 지문이 일치했다. 해제 오류를 주입했을 때
+두 화면·물리 장면이 복구됐고 재시도에서 정상 해제됐다.
+
+진행 중. [Genesis 촬영과 재로딩](../workbench/evidence/generated/slam/dev-20261230-03/REPORT.md) ·
+[직선 관과 모드 비교](../workbench/evidence/generated/slam/dev-20261230-02/REPORT.md).
+개발 기록의 기준은 합성 장면이다. 실물과 물리 보행은 평가하지 않았다.
+S02 정지 본체·손목 회전 31장, 본체 최대 추정 변위는 RGB-D 2.69 mm,
+stereo 2.45 mm. 고정 본체 기준선과 잡음 없는 동일 라이다 관측은 0이다.
+S07 잡음 포함 폐곡선은 RGB-D 41/41장 재생과 추적 무결성 검사를 마쳤다.
+이 초기 개발 시험에는 동결 기준을 적용하지 않았다.
+
+hckang의 등록된 개발 컨테이너에서 기존 배포와 분리한 r02로 S06 동시 이동
+합성 31장을 비교했다. 본체 ATE RMSE는 RGB-D 7.51 mm, stereo 12.50 mm,
+LiDAR 1.24 mm. RGB-D는 보정 전 7.00 mm여서 전역 보정이 항상 개선되지는
+않았다. 기본 구면 스캔은 Go2의 실측 패턴이 아니다. r01의 OpenCV 4.11
+평면 오정합을 재현하고 더 좁은 인라이어 범위를 우선 적용한 r02에서
+집중 검사 74건 통과. 실행 중인 dev 이미지(Genesis 1.4.1)와 생성 래퍼의
+목표 이미지가 달라 강제 교체 없이 기존 세션에서 실행했다.
+
+S02의 RGB-D와 LiDAR 표면에 RGB 키프레임을 입혀 schema 2 번들을 만들었다.
+보류한 6장은 색상 투영만 평가한다. hckang의 GPU 2에서 LiDAR 번들을
+물리·관찰·손목 장면에 따로 로드했다. 1 cm 두께의 전체 충돌 메시에서는
+구가 바닥을 관통했다(r04). 12 cm 시험(r05) 후 원래 두께에서 28개 형상으로
+나누자 75틱 중 59틱에 접촉했다(r07, 최종 중심 높이 49.47 mm).
+세 장면의 digest는 같다. r12는 빌드 뒤 28개 충돌 격자 확인과 접촉 시험을
+반복했다. r14는 교체 전에 만든 카메라 핸들을 재사용해 실패했다. r15에서
+실제 Genesis 물리 장면을 교체하고 새 시각 장면에 카메라 두 대를 만들었다.
+카메라 준비 실패를 주입하자 복구 후 두 화면이 각각 원래 픽셀과 일치했다.
+다시 비우면 기본 평면이 돌아왔다. 한 프로세스의 시험이다. UI부터 별도
+카메라 워커까지 이어지는 시험은 아래 r66·r67을 참조한다.
+
+hckang의 실제 Cyclone DDS 루프백에서 4프로세스 스모크와 Pilot 수집 시험을
+각각 실행했다. 후자는 합성 5/5장, 최대 본체 변위 0.57 mm이며 이전 부팅과
+관절 누락을 거부했다. 수집 시험은 시각 방어 변경 뒤 r12, r17에서도 재현했다.
+r16은 UI와 Sim 두 프로세스가 실제 DDS로 장면 로드·해제를 요청하고
+세션 소유권을 검사했다. 이 시험의 명령 소비자는 물리를 구동하지 않았다.
+UI 지도는 저장 자료로 렌더했다. UI부터 실물까지의 동시 운전은 미검증이다.
+
+S05-tilted에서 정지에 준하는 가속도 방향을 주입하면 초기 기울기를 포함한
+본체 tilt RMSE가 세 방식 모두 약 9.4°에서 0.12~0.14°로 줄었다. 방위각은
+출발 방향 기준이다. faults-01에서 20초 단절 뒤 똑같은 방을 8 m 잘못 붙였다.
+faults-02에서는 1초를 초과한 단절을 모두 거부했다.
+
+[개발 기록 05](../workbench/evidence/generated/slam/dev-20261230-05/REPORT.md)에서
+연속 영상이 있는 거리 손실과 완전 단절을 구분했다. 같은 입력 18조건을
+전후 비교했다. 19틱 동안 거리를 쓸 수 없어도 왼쪽 영상과 실측 관절값이
+남으면 복귀 첫 관측에서 RGB-D·stereo·LiDAR 모두 재개했다. 유효 자세 간격은
+1.333초였다. 실제 DDS 루프백에서 합성 입력 복구 오차는 RGB-D 0.67 mm,
+LiDAR 0.33 mm였고 재생한 자세와 지도점은 일치했다. hckang r37에서 집중
+시험 224개와 4프로세스 DDS 시험이 통과했다. 연속 180도 회전에서 라이다
+최대 위치 오차는 4.88 mm에서 0.68 mm로 줄었고 채택 프레임의 처리 p95는
+61 ms에서 193 ms로 늘었다. 정확한 역방향 6쌍 중 2쌍이 루프로 채택됐다.
+복제 방으로 잘못 연결하지 않았지만 완전 단절 뒤 180도 재진입도 보류했다.
+사진과 스캔이 함께 사라지는 경우, 영상이 끊긴 상태에서의 장기 재위치,
+제한된 주사 범위와 실측 피드에서의 지연은 미해결이다.
+
+[개발 기록 06](../workbench/evidence/generated/slam/dev-20261230-06/REPORT.md)에서는
+hckang의 ROS 2 루프백에서 수신을 기다리지 않고 합성 센서를 한 번씩
+발행했다. 15 Hz 연속 회전 세 번에서 라이다 추적은 107/168장에서
+168/168장으로 늘었다. 예정 발행부터 Pilot 상태 확인까지 지연 p95의
+실행별 중앙값은 257.0 ms에서 71.9 ms로 줄었고, 수신 프로세스의 최대
+RSS는 160.0 MiB에서 173.6 MiB로 늘었다. r43의 RGB-D도 168/168장을
+추적했다. 같은 입력에서 최대 본체 위치 오차는 라이다 0.68 mm,
+RGB-D 17.86 mm다. 합성 방 한 곳에서 같은 경로를 반복한 결과다.
+
+거리만 19장 열화시킨 시험에서는 두 방식이 각각 세 번 모두 복귀 첫 장을
+채택했다. 바로 다음 장은 라이다에서 두 번, RGB-D에서 한 번 누락됐다.
+51회 시험 모두 기록에 남은 관측의 동기 재생과 실시간 추정 배열이
+시간 측정값을 제외하고 일치했다. S08·S09 원본 18조건에서도 r37과 r43의
+자세·지도점·광선·루프 판정이 일치했다. r43 집중 시험 340개와 4프로세스 DDS
+시험이 통과했다. 15 Hz의 66.7 ms 안에 항상 끝나지는 않는다. 수집 시험에
+실제 UI 전달과 동시 제어가 빠져 있고 실물 처리량은 미검증이다.
+
+[개발 기록 07](../workbench/evidence/generated/slam/dev-20261230-07/REPORT.md)에서는
+합성 Sim 송신기와 Pilot 매핑, 실제 데스크톱 UI를 세 프로세스로 연결했다.
+시작·종료·내보내기 버튼과 화면 픽셀, 손실과 복구를 확인했다. 가상 Sim
+선택 때 기존 Pilot이 받은 구동 권한 외에 추가 발급과 구동 명령은 없었다.
+전체 Pilot 제어 기능과 WebRTC는 생략했다. 소프트웨어 EGL 렌더링이다.
+
+r50의 연속 180도 회전 각 3회에서 LiDAR 164/168장, RGB-D 168/168장을
+추적했다. 예정 발행에서 처음 표시한 자세까지 지연 p95의 실행별 중앙값은
+각각 211.7 ms, 208.7 ms다. r49 RGB-D에서 한 번은 13/56장에 그쳤다.
+내보내기를 별도 프로세스로 옮기고 지도 상태 작성을 줄인 뒤 제어 콜백
+간격 p95의 중앙값은 r47의 49.0 ms에서 r50의 13.2 ms로 줄었다.
+r50에서도 최대 120.9 ms가 걸렸다. 콜백은 빈 함수로 구동 작업을 대신했다.
+
+일시정지와 종료 경계를 수정한 r52에서 집중 시험 342개와 4프로세스 DDS
+시험이 통과했다. 두 방식의 회전 시험 각 1회에서 56/56장을 추적했다.
+라이다 거리 손실 시험은 30번째에서 추적과 화면이 복구됐고 31번째는
+누락됐다. UI에서 내보낸 축소 사본의 텍스처 관측 면적은 6.13%다.
+실물 수동 제어 중의 영향은 미검증이다.
+
+[Genesis 스텝과 장면 교체](../workbench/evidence/generated/slam/dev-20261230-08/REPORT.md).
+hckang RTX A6000 GPU 2의 UUID와 CUDA·EGL 장치가 일치했다. 고정 본체,
+팔 물리, dt 10 ms와 4 substep, 비동기 720p 두 화면과 가상 라이다를 썼다.
+SLAM 매핑 전 44.6~61.8 Hz, 매핑 중 44.2~61.5 Hz다. 기본 비동기 동작에서
+매핑 중 연속 스텝 간격 p95는 26.0~32.0 ms, 1,500회 중 1,412회가 10 ms를
+초과했다. 매핑을 끈 세 조건도 100 Hz에 미달했다. 가상 라이다가 받는 점은
+스캔당 3,698개다. 수동 조작, 보행, 피드백, UI와 WebRTC는 이 측정에서 빠졌다.
+
+r58은 r52의 사본을 실제 Sim 명령 큐에서 열었다. 두 렌더러의 회신과 물리
+지문이 일치했다. 해제 직전 권한 회수로 후보 출력 없이 이전 두 화면을
+픽셀 단위로 복구했다. 새 세션으로 해제한 뒤 기본 평면과 두 초기 화면이
+돌아왔다. 5개 충돌 조각의 벽 두께 보정이 생략됐다. 이 사본의 접촉 검증은 남았다.
+UI 세션과의 연결은 r66에서 별도로 검증했다. 카메라 실검사를 포함해 Sim 129건과 조작 12건,
+4프로세스 DDS 시험이 통과했다. 기존 개발 이미지에서만 검증했다.
+
+[SLAM 경량화 실험](../workbench/evidence/generated/slam/dev-20261230-09/REPORT.md).
+hckang에서 15 Hz 합성 S08을 한 조건당 두 번 재생했다. 정합 상한 6,000점에서
+Pilot 미리보기까지의 p95는 66.8~68.4 ms, 3,072점에서 54.4~58.2 ms,
+1,536점에서 45.0~49.1 ms다. 모두 56장을 추적했다. S09에서는 6,000점만
+두 번 다 31번을 놓쳤다. 작은 상한은 두 번씩 모두 수신하고 30번에 복구했다.
+3,072점을 추가 시험 후보로 두고 기본값은 유지했다. CUDA 검색은 별도 실험이다.
+r63에서 1,536점, RGB 전용과 관찰 360p 10 Hz를 함께 써도 고정 본체 물리는
+57.4 Hz로 100 Hz에 미달했다. r62의 221건, r63의 Pilot 235건과 4프로세스
+DDS가 통과했다. 두 시험 묶음은 겹친다.
+
+[정합점 상한과 UI 실측](../workbench/evidence/generated/slam/dev-20261230-10/REPORT.md).
+r71의 UI는 지원하는 Pilot의 Auto·LiDAR에서 스캔 정합 상한을 선택할 수 있다.
+기본값은 6,000점이다. S08 15 Hz 합성 입력 56장을 상한별 2회씩 순서와
+역순으로 발행했다. UI에 표시한 33개 리비전의 지연 p95는 6,000점에서
+194~208 ms, 3,072점에서 143~150 ms, 1,536점에서 145~157 ms다.
+첫 기본 실행에서 31번 한 장이 누락됐다. 작은 두 상한에서는 모두 추적했다.
+강한 잡음의 직선 관에서 본체 위치 RMSE는 순서대로 1.19, 2.20, 4.11 mm다.
+현재 우선 시험값은 3,072점이다. 무제한 속도 재생 20조건 × 6개 설정에서
+[자세·지도·구간별 실패](../workbench/evidence/generated/slam/dev-20261230-10/grid.csv)를
+따로 기록했다. S10 단차와 열화 사각 피복은 미흡하다.
+
+[정합 재사용과 실측](../workbench/evidence/generated/slam/dev-20261230-11/REPORT.md).
+r76은 직전 대응점이 유일한 최근접점임이 보장된 경우에만 검색을 생략한다.
+3,072점 S08 56장씩 기존·신규 각 4회, 실행별 CPU 시간 중앙값은
+2.434→2.234초다. 24회 재생에서 같은 입력·상한끼리 시간 외 추정·지도와
+실패·루프 지문이 일치했다. DDS와 화면까지 포함하면 기존 p95 159~168 ms,
+신규 159~172 ms로 개선을 확인하지 못했다. UI까지 포함한 100 Hz
+물리 운전은 미검증이다. r78의 집중 시험 501개와 4프로세스 DDS가 통과했다.
+
+r68의 고정 본체 시험에서 네 축 모터 한도와 위치·속도 명령을 단일 CUDA
+전송으로 묶어 실험했다. 실제 제어기는 그대로 뒀다. 매핑 중 기존 58.4~60.3 Hz,
+후보 62.6~63.9 Hz로 100 Hz에 미달했다. 후보는 500틱당 사진이 5~6장
+빠지고 라이다 대기 슬롯도 2번씩 교체됐다. 기본 동작으로 채택하지 않았다.
+
+복구된 라이다 지도는 충돌 조각이 72개여서 원본의 물리 로딩에 실패했다.
+0.003 m² 아래의 독립 조각 14개를 제외한 [별도 사본](../workbench/evidence/generated/slam/dev-20261230-05/r37/bundles/lidar-trimmed/bundle/scene.json)으로
+Genesis 1.4.1의 두 화면과 물리 장면을 각각 로드했다. 구는 75틱 중 59틱
+접촉했다. 5개 형상에서 두께 보정을 건너뛰었다. 같은 위치의 정점을 합치면
+닫히지 않는 조각도 5개였다. 동일한 원인인지는 미확인이다. r38에서
+한도 초과 안내와 사본 내보내기를 추가했다. Pilot·UI·Sim·공통 시험
+310개와 4프로세스 DDS 시험이 통과했고, 합성 DDS 수집과 내보내기에서
+Pilot이 제시한 58개와 Sim이 센 58개가 일치했다. 한도 내 사본이라도
+제거한 부분의 작은 장애물을 잃을 수 있다.
+
+직선 관 실험 vent-02는 본체와 굽힘을 고정하고 5초 동안 리니어 축만
+130 mm 전진시켰다. 이상적인 합성 입력에서 LiDAR 사각의 손목 가시 면적
+0.9524 m² 중 2 cm 이내 피복률은 LiDAR만 0.19%, RGB-D 보강 82.38%,
+stereo 보강 85.54%다. stereo 보강점의 10.94%는 허용 오차나 가시성 조건을
+벗어났다. 첫 시점부터 같은 면을 볼 수 있어 삽입의 효과는 판정할 수 없다.
+명목 CAD의 최소 여유 하한 54.49 mm에는 처짐·배선·실제 접촉이 빠졌다.
+순응제어에 의존하지 않는 가상 시험이다.
+
+`vent-02/genesis-01/genesis-vent.mp4`는 hckang GPU 2로 한정한 Genesis
+1.4.1에서 촬영한 세 장면의 504프레임으로 제작했다. 출발 근처의 광선이
+관 입구를 가로지르면 표면을 제거하는 검사와 35 mm 표면 해상도를 적용했다.
+입구 중심의 막힌 광선은 1/2,400개, 가장자리 포함 93/3,264개다.
+별도 시각용 손목 지도는 깊이를 재투영해 검증한 4,645점을 썼다.
+사각 피복률은 81.01%다. 영상의 팔은 CAD 궤적 재생이고 손목 관측은
+시험 렌더러에서 추가한다. 이 구형 번들에는 본체 지도만 들어 있다.
+아래 r67의 schema 3 번들은 일반 Sim에서도 손목 보강을 표시한다.
+
+r67 [손목 보강 포함 번들](../workbench/evidence/generated/slam/dev-20261230-10/r67/fine/layer/bundle/scene.json)과
+r69 [Genesis 비교 영상](../workbench/evidence/generated/slam/dev-20261230-10/r69/movie/comparison.mp4).
+같은 합성 직선 관에서 보류한 4장을 제외하고 17장으로 손목 시각 메시
+3,076면을 추가했다. 기본 메시·충돌·궤적 등 기존 6개 파일의 바이트는 같다.
+입구 중앙은 2,400개 중 1개, 가장자리 포함 충돌은 3,264개 중 83개가
+막혔다. r72에서 같은 지문으로 물리와 두 시점을 각각 열었다. 기본 평면
+없이 관측된 한 지점에 떨어뜨린 반지름 50 mm 구는 75틱 중 59틱에
+접촉하고 중심 높이 49.47 mm에 멈췄다. 충돌 조각 7개 중 하나에서 두께
+보정이 생략됐다. 전역 접촉 또는 실제 삽입 합격을 뜻하지 않는다.
+r66의 기존 환경과 r67의
+보강 환경 두 버전은 모두 UI 수동 가져오기 → 루프백 DDS → Genesis 물리와
+두 카메라 → 확정 직전 오류 복구 → 해제에 성공했다. WebRTC 수신과 창을
+포함한 한 번의 종단 시험은 남았다. r73에서는 별도 다중 채널 녹화를 사용했다.
+이후 r107에서 선택적 실시간 보강 수집을 검증했다.
+r67 관련 검사 158개, r70 평가 및 Pilot 124개, r71 UI·Pilot·protocol 등
+451개가 통과했다. r73에서 보강과 기본 메시의 가림을 포함한 색상 평가를
+추가하고 452개가 통과했다. 묶음은 겹친다. r67과 r71에서 4프로세스 DDS도
+통과했다. [보류 영상 네 장](../workbench/evidence/generated/slam/dev-20261230-10/r73/comparison.json)의
+유효 화소는 이상적인 직선 관 RGB-D 보강에서 38.63%, 강한 열화에서 17.33%다.
+전체 307,200화소 중 유효 부분의 채널당 MAE는 각각 1.91, 6.67이다.
+같은 장면의 색상 검증이며 독립된 미사용 환경의 판정은 아니다.
+
+가상 열화 강도 3종, `vent-cloud-quality.json`과 `scans-motion/MATRIX.md`에
+비교를 남겼다. 강한 열화에서 라이다 표면 오차 p95는 원래 209 mm,
+반경 필터 113 mm, 통계 필터 153 mm, 세 프레임 지지 조건 26 mm다.
+반면 S06 동시 이동의 라이다 지도에서 같은 조건을 쓰면 카메라 가시 영역의
+2 cm 피복률이 47.28%에서 17.57%로 줄었다. 기본은 1회, 3회는 명시적 선택이다.
+손목 RGB-D를 재투영해 검증하면 강한 열화에서 보강점 오류가
+20.56%에서 0.98%로, 피복률은 83.98%에서 37.49%로 줄었다.
+
+열화 메시의 충돌 조각 수가 64개를 초과했다. 60 mm 표면에서 면적
+0.02 m² 미만 조각을 명시적으로 제거하면 3개 조건 모두 64개 이내다.
+강한 열화에서 입구 주변 벽의 충돌 검사선 적중이 4,572개에서 1,939개로
+감소해 이 설정을 기본으로 채택하지 않았다. 열화 번들의 실제 물리는 미검증이다.
+
+`association-02`의 첫 대조군에서 직선 130 mm 이동으로 두 판의 겹침이
+풀렸다. 라이다 메시로 가림을 검사하고 ZED 깊이 없이 색 영역을 비교했다.
+첫 장부터 보이고 카메라 중심이 2 cm 이상 떨어진 세 시점 이상에서 함께 보인
+202쌍 중 잘못 묶은 쌍은 단일 영상 92개, 여러 시점 투표 0개다.
+같은 물체의 110쌍은 모두 유지했다. 595개 후보 중 192개는 유효 시점 부족이다.
+다른 대조군 세 개에서 라이다 입력은 동일하다. 15 mm 틈이 보이면 두 판을
+구분했지만 이음매가 없는 두 판은 한 판과 영상도 같아 131쌍 중 69쌍을
+잘못 묶었다. 색상 연결 성분을 사용했다. 학습 모델의 성능은 미검증이다.
+
+`guidance-02`에서 관 입구 185점으로 역깊이를 보간했을 때 색 경계를
+검사하면 2 cm 초과 오류가 237/43,727에서 90/30,144로 줄었다.
+30% 잔존·거리 표준편차 18 mm 조건에서 60점만 남자 2 cm 이내 비율이
+90.83%에서 84.54%로 악화했다. 벽과 같은 색인 홈은 두 방법 모두
+2,250화소를 50 cm 얕게 추정했다. 점 쌍과 깊이 가설은 오프라인에서만
+시험했고 자세·실측 지도·충돌에는 사용하지 않는다.
+
+고정 본체의 해석적 방에서 7.5초, 31장씩 스캔했다. `policy-01`은
+RGB-D와 stereo와 LiDAR를 비교했다. RGB-D Active의 카메라 가시 면적은
+19.25 m², stereo Active는 15.80 m², 공통 Sweep은 17.30 m²다.
+LiDAR Active는 관측 사이의 빈 칸을 높게 평가해 실제 텍스처를 전부 입힌
+면적이 4.83 m²에 그쳤다. `policy-02`는 기존 라이다 셀에 사진을 추가할
+기회를 평가했다. 같은 방에서 Fixed 4.77 m², 수동 대체 궤적 6.30 m²,
+Sweep 6.54 m², Active 8.15 m²다. 두 실행의 시각·충돌 OBJ는 각각
+바이트 단위로 동일했다. 이 해석적 실험은 사진 전체를 사용했다.
+
+[Genesis 스캔 영상](../workbench/evidence/generated/slam/dev-20261230-11/wrist.mp4) ·
+[정책별 평가](../workbench/evidence/generated/slam/dev-20261230-11/r78/compare/summary.json).
+r75의 위치 구동기는 명령이 제한 안에 있어도 틱 간 측정 속도가
+0.0664 rad/s까지 올라갔다. r77은 고정 본체에서 이동 폭과 계획 속도를
+45%로 낮췄다. 모든 틱 간 속도가 0.005 m/s·0.04 rad/s 안에 들었고
+네 동작과 보류 촬영 모두 Home으로 복귀했다. 라이다 점군은 동일했다.
+사진과 겹치는 5 cm 셀 면적은 고정 0.7175 m², 수동 대체 0.7475 m²,
+왕복 0.7825 m², 능동 0.8000 m²다. 왕복과 능동의 색칠 메시 면적은
+1.317 m², 별도 세 시점에서 깊이 일치와 유효색을 만족한 비율은 40.02%로
+같았다. 라이다·RGB-D·스테레오 모두 각 동작에서 31/31장을 추적했다.
+시뮬레이션 시계를 멈추고 판단했으며 사람의 조작 기록은 없었다.
+
+r78에서 능동 스캔 원본 69조각 중 작은 조각 6개, 0.01527 m²를 제외한
+[63조각 사본](../workbench/evidence/generated/slam/dev-20261230-11/active-63.zip)을
+UI와 DDS로 불러왔다. [물리와 두 카메라](../workbench/evidence/generated/slam/dev-20261230-11/r78/ui-scan/result.json)에서
+동일 지문과 실패 복구를 확인했다. 작은 장애물이 사라질 수 있고 닫히지 않은
+형상의 두께 보정 경고가 있다. 이 사본의 접촉과 WebRTC는 미검증이다.
+
+로컬 집중 검사에서 Pilot·재생·분석·프로토콜 314개, UI 46개, Robot 98개가
+통과했다. Sim·프로토콜은 221개 통과, 로컬 Genesis 부재로 예열 시험 2개가
+실행 중 실패했다. 두 시험을 포함한 hckang r17의 Sim·Pilot 90개가 통과했다.
+r16에서 동일한 깊이 1 m가 나노미터 단위 자세 오차로 그리드 양쪽에
+쌓이던 현상을 재현해 경계 1 µm 이내의 인덱싱을 안정화했다.
+이전 영상은 원래 기록에 고정했다. 새 인덱스로 덕트 네 조건의 라이다 지도를
+각각 1회·3회 기준으로 다시 계산해 `vent-cloud-quality-grid.json`에 남겼다.
+
+### 본체 라이다와 선택적 손목 사진
+
+두 센서를 제공하는 대상에서 [시작 시 자동 선택](../workbench/evidence/generated/slam/dev-20261230-04/REPORT.md)을
+시험했다. hckang의 실제 DDS 루프백에서 라이다 정합에 성공한 경우
+12/12스캔을 추적했고, 라이다가 무응답인 경우 RGB-D 5/5프레임을 추적했다.
+두 결과는 각 입력을 고정한 대조와 지도점 수가 같았다. 시작 쌍 검증 중의
+일시정지 처리로 생긴 회귀를 수정한 뒤 Pilot·UI·계약 집중 시험 159개와
+4프로세스 토폴로지가 통과했다. 수신 대기 3초는 개발값이다. 실물의 적정
+대기 시간과 기록 도중 좌표계를 연결하는 센서 전환은 검증하지 않았다.
+
+Pilot에서 RGB-D, stereo와 본체 LiDAR를 실시간 수집한다. Sim은
+`simulation.runtime.lidar_hz`로 선택한다. S09의 합성 S06 재생에서
+사진·관절 31쌍, 12쌍, 0쌍을 남겨도 31회 모두 추적했다. 본체 ATE 1.24 mm,
+지도점 66,238개, 시각과 충돌 OBJ가 같았다. 모든 사진을 사용한 텍스처
+면적은 13.26, 10.47, 0 m²다. 실제 DDS 루프백에서도 사진이 1.25초
+끊기는 동안 12회 중 한 번도 라이다 추적이 끊기지 않았다.
+
+개별 광선의 시각을 사용한 재통합에서 표면 오차 p95는 등속 합성 방의
+48.06 mm에서 6.07 mm로, 가속·회전 반전 조건의 75.41 mm에서 9.71 mm로
+줄었다. 이차 보간은 앞뒤 자세가 있는 최종 지도에 쓴다. 등속 보정만 쓴
+중간 실험에서 반전 구간이 악화했다. 두 조건은 같은 방의 단일 시드다.
+
+hckang GPU 2에서 Genesis 1.4.1의 스텝 뒤 실측 자세로 라이다를 합성했다.
+영상 없는 17회 시험과 [영상 33쌍 시험](../workbench/evidence/generated/slam/dev-20261230-03/genesis-sim-palette.mp4)에서
+실제 Cyclone DDS를 거쳐 전부 추적했다. 후자는 팔만 움직인 17회에
+손목이 202.53 mm 이동했고 보정 뒤 본체 최대 변위는 0.16 mm였다.
+전체 본체 ATE는 실시간 1.03 mm, 보정 후 0.28 mm, 손목은 보정 후
+0.31 mm다. 다른 호스트에서 독립 재생한 자세와 지도점이 정확히 일치했다.
+수집은 중력·접촉을 끄고 지정 자세에서 동기 촬영했다. 라이다 잡음이 없고
+프레임마다 수신을 기다렸다. 이 결과로 실시간 처리율을 보장할 수 없다.
+
+현재 기본 ZED Mini의 물리 URDF와 시각 메시 16개를 원격 main 및
+촬영 파일과 대조했다. 데모에 빠졌던 색상은 Sim YAML 14개 항목으로
+교체했다. 27장으로 텍스처를 입혔다. 보류한 6장 중 유효 화소 67.59%의
+평균 채널 오차가 2.37/255였다. 같은 번들을 Genesis에 다시 로드했고
+렌더 준비 오류 뒤 두 화면이 원래와 일치했다. 충돌 형상 25개에서 구가
+75틱 중 59틱 접촉했다. 재로딩은 한 프로세스 안에서 시험했다.
+
+원격 main `7fef4a87`의 모델과 로컬 작업본을 대조했다. 집중 시험은
+Pilot·분석 439개, UI 47개, Robot 98개 통과다. 서로 겹치는 별도 검사에서
+프로토콜 등 513개 통과, 생성 ROS 메시지 부재로 5개 건너뜀, Sim 등 288개
+통과, 로컬 Genesis 부재로 3개 실패다. 이 8개를 포함해 hckang r32에서
+137개가 통과했고 4프로세스 DDS 루프백 및 분리 카메라 시험도 통과했다.
+실행 이미지의 Genesis 1.4.1은 저장소 지정 1.4.5와 다르다.
+
+관 내부의 손목 보강은 내보내기 때 생성한다. Jetson 조회 시 Robot·브리지가
+정지 중이었고 ZED가 없었다. 실물 사설 라이다 입력, 실측 동기화와 자기
+형상 제거, 완전 단절 후 재위치, 설치판·보안·다중 호스트, 실제 수동 기록과
+능동 스캔의 동등한 조건 비교는 미완료다.
+실행 명령과 실패 기록은 [Genesis 촬영](../workbench/evidence/generated/slam/dev-20261230-03/RESUME.md)과
+[거리 복구 재현 절차](../workbench/evidence/generated/slam/dev-20261230-05/RESUME.md)에 둔다.
+
 ## UI와 Sim의 첫 세션 요청 · 2026-12-30
 
 [부팅 조건별 결과와 로그](../workbench/evidence/generated/session-match-20261230-2147/result.md) ·
@@ -573,6 +1513,12 @@ Robot은 1 Mbps를 기본값으로 사용하고, 토크를 켤 때 ID 1~4의 모
 실제 직렬 버스의 지연, 기동 시 토크 유지, 부하가 있는 상태의 과도 응답과
 안전 정지는 검증하지 않았다. Jetson 배포와 실물 구동은 수행하지 않았다.
 
+전체 검사에서 실패한 항목은 그룹별 또는 개별 재검사로 확인했다. 설치·연구
+검사에는 개발 이미지의 Node 12 대신 임시 Node 24를 사용했다. 계획 모델의
+설정 해시가 바뀌어 과거 Go2 경로를 재현하는 테스트는 현재 형상과 인증값을
+확인한 뒤 등록 당시의 인증 기록을 사용한다. 관련 재검사 45건이 통과했다.
+실험 실행 시 다른 해시가 들어간 입력을 거부하는 규칙은 그대로다.
+
 실물 수용시험에서는 팔을 지지한 상태로 모델 번호와 모드, 위치 제한,
 토크 활성화 전후의 목표·현재 위치 및 전류를 확인해야 한다. 낮은 상한에서
 자중과 탑재 하중을 지지할 수 있는지, 상한 복원 시 위치 오차가 급격한 움직임을
@@ -696,6 +1642,1117 @@ WebRTC 회귀 검사, 확장 검사를 통과했다. 이 검증용 릴리스는 
   독립 인스턴스 동시 운용 중 승격·복귀와 실물 장치 독점을 확인해야 한다.
   기존 Jetson을 자동 이행하지 않는다. 직전 Git SHA가 공통으로 입증되지 않는 설치는
   자동 복귀 대상에서 제외한다. 별도 인스턴스 복제·원격 일괄 삭제는 이번 범위에 없다.
+
+## Go2 2세대 보행 RL 공개 진단
+
+2026년 12월 31일 07시 35분 KST. [고예산 MPPI 교사 진단](../workbench/evidence/curated/planning/go2_wrench_map/teacher96_results.md) · [대표점 96행](../workbench/evidence/curated/planning/go2_wrench_map/teacher96_measurements.csv). GPU1에서 공개 원본 40건을 재현하고 96개 창의 힘 계획과 사전 지정 12개의 보행을 비교했다. 원본 8/12, 4,096×2 보정 7/12, 32,768×8 보정 8/12다. 고예산으로 #24의 재출발을 복구했으나 #7의 Stand 성공을 잃어 확대를 보류했다. 나머지 84건의 보정 주행, 전체 9축 교사 검증과 신규 학습은 미실시다. 초기 학생은 3건 2,479틱에서 원본과 일치했다. 대기열 종료와 결과 회수를 확인했다. Goal은 일시 정지, 미사용 평가는 미개봉이다.
+
+[6축 렌치 지도](../workbench/evidence/curated/planning/go2_wrench_map/README.md) · [시각화](../workbench/evidence/curated/planning/go2_wrench_map/index.html). Goal 일시 정지 중 공개 시뮬레이션과 역동역학을 오프라인에서 분석했다. 2N 등가 근사 오차 안에 95%가 들어오는 최초 대표점 수는 고정 몸통 팔 운동 12개, 같은 경로의 시간 단축 14개, 이동 중 상부 38개, 동작 구간별 최저 기준 96개, 가상 외력 정점 170개다. 서로 다른 자료와 판정 단위이므로 합산하지 않는다. 보행 중 3kg 감싸기 및 복합 외란 대응은 미검증이다. 보행 정책, 승급 기준 및 학습 상태를 변경하지 않았다.
+
+[마일스톤](../workbench/evidence/curated/planning/go2_gen2_practical_milestones.md) · [제동 분리 설계](../workbench/evidence/curated/planning/go2_gen2_cruise_braking_plan.md) · [재개점](../workbench/evidence/curated/planning/mobile_resume_20261117.md)
+
+**M1~M2 운반 중 제동 개선.** 공개 진단에서 기준 하중 미달 26건 중 21건이 정지 중 기울기 초과였다. 증량 시 걷는 도중 기울기 초과 13건 중 10건은 지형 시험에서 나왔다. [진단표](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-causes1173/report.md)는 독립 승급 성적에 포함하지 않는다.
+
+[앞발 보정](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1163/report.md)과 [네 발 정착](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1168/report.md)을 분리한다. 시드별 DR-v10에서 순항을 고정하고 기존 성공을 잃지 않으면서 Stand까지 회복한 건수를 비교한다. [시간 추정](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-time1150/report.md)상 추가 학습과 전량 검증을 함께 마치기 어렵다. 실용 후보 미동결, 미사용 평가 미개봉, 공식 검증 미완료다.
+
+[세 단계 제동 비교](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1168/chain.md) · [하중 인계 검산](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1175/report.md) · [뒷발 목표 높이 분해](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-height1179/report.md) · [GPU1 사용률](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-util1178/report.md)
+
+2026년 12월 31일 02시 19분 KST. 1251 두 시드 첫 정지 4/16 통과, 보호 종료 7/16. 1253 전진 선회 감속 곡선 대조 12531 검산. 188틱 두 장면의 뒷발 동시 하중 이탈은 단축됐으나 보호 종료가 남고 변위 증가로 확대 기각. GPU1 12532 실행 중, 종료 후 go2_gen2_deadline_short_front로 검산. 40개 회귀 통과. 훈련·승급 없음.
+
+2026년 12월 31일 02시 10분 KST. 12511 검산. 226101 WQ 188틱은 지면 두 종류 모두 보호 종료, 180틱은 둘 다 보호 없이 연속 기립 미달. WE 마찰 경계는 두 시점 모두 보호 종료, 평지는 두 시점 모두 첫 정지 통과. GPU1 12512 실행 확인. 1252 대각 인수 정렬은 양끝 통과 네 쌍의 첫 180틱에서 발 오차 8.081→7.455mm, 보정 범위 초과 372→421/720틱. 모터 직접 평균 보류. 학습·승급 없음.
+
+2026년 12월 31일 02시 06분 KST. 1250 두 시드 회수 검산. 1249 대비 3/4 그대로, 226101 AQ→WE 중간 레일 연속 기립 890→870ms로 확대 기각. 1kg 공개 WQ·WE 지면과 정지 시점 2×2의 기존 6건과 신규 10건 비교를 GPU1에 등록. 02시06분30초 12511 실행, 12512 대기. 1251 결과 회수 후 go2_gen2_deadline_surface_clock 모듈로 첫 정지만 검산. 1235 실행 키트의 원본 기록명은 teacher1234다. 34개 회귀 통과. 학습·승급·봉인 평가 없음.
+
+2026년 12월 31일 01시 59분 KST. GPU1 1249 회수·검산. 500g 재출발 2/4→3/4. 최종 연속 기립 570·760·1220·1720→890·1620·1630·1740ms, 보호 0건, 기울기·변위 동일. 1206 공개 대조 32건 중 1kg 전진 선회 보호 종료 네 건은 이보다 이른 단계. inc235/bound320/v2-review1249/README.md. 관련 검사 34건 통과. 01:59:48 감독기 생존, 대각 앞발 인계 중 뒷발 보조 유지 12501 컨테이너 실행·12502 대기. 완료분만 v2-raw1244로 회수 후 analysis/go2_gen2_deadline_hind_overlap.py 검산. 신규 학습·미사용 평가·승급 없음. Goal 미달.
+
+2026년 12월 31일 01시 52분 KST. GPU1 1248 기존 500g 4건 검산 완료. 보호 종료 1→0건, 633틱에만 최초 개입 후 두 번째 뒷발 200ms 만에 확인, 기울기 32.65→10.71도. 최종 기립 570ms라 전체 2/4 유지. 다른 세 건 전 구간 동일. inc235/bound320/v2-review1248/README.md. 검사 32건 통과. 01:52:15 감독기 생존, 네 발 동시 하중 뒤 보정량 제한 12491 컨테이너 실행·12492 대기. 완료분만 v2-raw1244에 회수 후 analysis/go2_gen2_deadline_post_contact.py로 검산. 학습·미사용 평가·승급 없음. Goal 미달.
+
+2026년 12월 31일 01시 45분 KST. GPU1 1247 물리 대조 검산. 전진 우선회 반전을 바꾸면 2/4→1/4, 보호 종료 1→3건으로 기각. inc235/bound320/v2-review1247/README.md. 500g 원본의 지연된 두 번째 뒷발 착지만 보조하는 1248 등록. 01:45:24 감독기 생존, 12481 컨테이너 실행, 12482 대기. 완료분만 v2-raw1244에 회수하고 analysis/go2_gen2_deadline_late_hind.py로 검산. 학습·승격·미사용 평가 없음. Goal 미달.
+
+2026년 12월 31일 01시 38분 KST. GPU1 1244·1245 16건 회수 및 기존 1236과 물리 검산 완료. 무부하 8/8, 500g 6/8, 1kg 4/8. 양끝 성공 4쌍 중 500g 1건 최종 정지 보호 종료. 출발 180틱 양끝 평균 발 위치 RMS 8.081mm, 피치 0.193도. 관절 보정 범위 초과 372/720틱. inc235/bound320/v2-review1244/README.md 참조. 1246은 선행 작업명 불일치로 물리 실행 전 거부. 1247로 이름 수정, 01:38:08 12471 실행 중 12472 대기. 완료 시 v2-raw1244에 회수 후 analysis/go2_gen2_deadline_restart_mirror.py로 시드별 검산. 검사 31건 통과. 신규 학습·미사용 평가·승격 없음. Goal 미달.
+
+2026년 12월 31일 01시 25분 KST. GPU1 공개 1244·1245 네 묶음 사전 검사·등록. 무부하 12441 회수·검산, 19.803112kg, 226101 전체 4/4. 1236 1kg과 양쪽 성공 2/4. 01:25:45 12442 컨테이너 생존, 500g 12451·12452 대기. 완료분만 v2-raw1244로 회수한 뒤 analysis/go2_gen2_deadline_rail_mass.py와 v2-review1244/compare.py로 검산한다. 재등록 금지. 관련 검사 30건 통과. 신규 학습·미사용 시험·승급 없음. Goal 미달.
+
+2026년 12월 31일 01시 18분 KST. 1243 공개 1236 원자료 12건 지문과 보간 재계산 일치. 감싸기 1kg WQ·AQ 출발 180틱, 동일 종점 비율에서 발 위치 RMS 보행 시계 유지 2.959mm, 하중 교대 정렬 4.659mm. 고정 평균 2.702mm, 매틱 실측 비율 2.658mm. 같은 팔 경로와 다른 질량의 성공 기준 확보 전으로 질량 보간 실행·신규 학습·승급 없음. inc235/bound320/v2-review1243/README.md 참조. GPU1 01:16:26 감독기 생존·대기열 소진. Goal 미달.
+
+2026년 12월 31일 01시 15분 KST. GPU1 공개 1242 회수·검산 완료. 1241 대비 정착 감쇠 조정으로 WQ 중간 기립 920→930, 740→750ms, 전체 3/8 그대로라 미채택. 1236 응답 보간 재계산과 후속 제안은 inc235/bound320/v2-review1242/README.md. 보행표 보간 실행·신규 학습·승격 없음. 대기열 소진, Goal 미달.
+
+2026년 12월 31일 01시 07분 KST. GPU1 1241 H 1kg 두 번째 뒷발 인계 8건 검산. WQ에서 10ms 지연, 연속 기립 290·390→920·740ms. 양 뒷발 동시 저하중 감소, 226102 최대 횡속도 유지. 마지막 미달은 선속도. 전체 3/8 유지, 최종 변위 4건 증가로 확대하지 않는다. 정착 감쇠와 자세 목표 분리 검토가 남았다. 01:06:16 감독기 1143932 생존, 활성·대기 0, 임시 소스 회수. 관련 검사 23건 통과. 신규 학습·미사용 평가·승급 없음. Goal 미달.
+
+2026년 12월 31일 00시 58분 KST. GPU1 1240 H 1kg 첫 감속 16회와 기존 8회 검산. WQ +0.95 연속 기립 29·39→73·90틱, 100틱 미달. 원본·음·양 전체 3·2·2/8, AQ→WE 보호 종료 0·2·1건으로 공통 적용 기각. 이득 선택은 240ms 동안, 마지막 선택은 WQ에서 260~300ms까지 사용됐다. 204틱 전진, 266틱 정착 진입 시 횡속도 +229·194mm/s, 301틱 후진. 다음은 마지막 발 재배치와 정착 시 재가속 원인 구분. 00:57:45 감독기 1143932 생존, 활성·대기 0, 원본 회수 및 임시 사본 정리 확인. 검사 20건 통과. 신규 학습·승급·미사용 평가 없음. Goal 미달.
+
+2026년 12월 31일 00시 46분 KST. GPU1 1239 공개 1kg H-WQ-AE 비교 검산 완료. 4096×4 원본 재현, 32768×8 포함 양쪽 모두 0.91초 오른앞발 단독 하중과 회복, 1.70·1.40초 솔버 종료로 1.80초 제동 미관측. 종료 패킷별 GPU XLA 두 예산 모두 유한 비용 미반환. v10은 정지에 도달해 동일 단계 실패로 분류하지 않는다. 00:45:54 감독기 1143932 생존, 대기·활성 없음. 14개 검사 통과. 다음은 제동 진입 상태를 맞춘 행동 가능 범위 진단. 3kg·4축 동시 외란, 신규 학습·승급·미사용 평가 없음. Goal 미달.
+
+2026년 12월 31일 00시 38분 KST. 1235 공개 대조 16쌍 원본 검산 완료. v10만 통과 6, MPPI 힘 궤적 오류로 비교 보류 10(그중 v10 통과 5). 1238 전체 이득 갱신은 고정 상태에서 최대 0.05537 N·m 변화, 관련 검사 22건 통과. GPU1 감독기 1143932에서 00:38:16 v2-budget1239 실행 확인. 감싸기 1kg WQ→정지→AE의 동일 입력 GPU XLA 비교 후 32768×8 전 구간 비교 예정. 원본은 제동 전에 솔버 종료. 3kg 한계 미검증. 신규 학습·미사용 평가·승급 없음. Goal 미달.
+
+2026년 12월 31일 00시 31분 KST. GPU1 1235 공개 비교 13/16쌍 검산. v10만 통과 6쌍, MPPI 유한 힘 궤적 미확인으로 보류 7쌍. 00:31:47 감독기 1143932에서 마지막 2h1 실행 중. 완료 후 3쌍 검산과 임시 사본 회수 남음. 1237 감싸기 1kg 24구간 고정 재생에서 피치 포화 해제만으로 토크 차이 최대 0.00307 N·m, 20ms 갱신 포함 0.00453 N·m. 관련 검사 17건 통과. 새 학습·승급·미사용 평가 없음. Goal 미달.
+
+2026년 12월 31일 00시 26분 KST. GPU1 공개 1236은 신규 8회와 기존 4회를 검산했다. 제동 직전 레일 −10·−68·−100mm 경로의 중간 기립은 각각 0·4·4/4, 전체는 0·4·1/4다. WQ의 첫 두 제동 결정에서 −10과 −68 경로의 피치 입력은 두 시드 모두 +1로 포화됐다. v2-review1236/README.md와 review.sha256 보존. 시뮬레이터와 평가 기준·가중치는 그대로다. 개발 환경 11건 통과. 1235는 10/16쌍 검산, v10만 통과 4·보류 6이다. 00시 24분 54초 감독기 1143932의 2g1 실행·2h1 준비 확인. 1236 임시본 철수 확인, 12351h1 중복 사본 72,654,848바이트 추가 회수. 다음은 남은 6쌍 검산과 센서 포화·제동 권한 분석이다.
+
+2026년 12월 31일 00시 11분 KST. GPU1 1235 원본 7/16쌍 검산. v10만 통과 4쌍, MPPI 힘 미확인 3쌍 비교 보류다. v2-review1235/rail.md의 동일 자세 계산에서 감싸기 1kg은 레일과 움직이는 질량 3.1671kg, 리니어 90mm 이동 시 전체 질량중심 13.70mm 이동이다. 명령·하중·정책을 유지하고 인증된 레일 경로만 교차하는 1236 두 시드 각 4건을 등록했다. 사전검사 파일명 충돌 수정 후 GPU1 검산과 개발 환경 관련 시험 7건 통과. 00시 11분 44초 감독기 1143932에서 12351h1 실행 중, rail12361·62와 12352g1·h1 준비. 검산 완료 임시 사본 추가 72,474,624바이트 회수. 1236은 v2-raw1234에 원본 회수 후 analysis.go2_gen2_deadline_rail_crossover를 시드별 실행한다. 미사용·학습·승급 없음.
+
+2026년 12월 31일 00시 03분 KST. GPU1 1235에서 v10 16회와 MPPI 4쌍 대조(v2-review1235/approach.md)를 검산했다. v10 전체 6/8·5/8이다. 감싸기 WQ는 재출발 전까지 같은 궤적을 합치면 두 시드 한 건씩이다. 둘 다 정지 요청 110~170ms에 양 뒷발 각각 5N 이하, 연속 기립 290·390ms였다. MPPI는 그리퍼 두 쌍에서 v10만 통과, 감싸기 두 쌍은 유한한 비용 미확인으로 보류다. approach04.sha256 검증, 임시 복제본 추가 97,296,384바이트 회수. 00시 03분 19초 감독기 1143932에서 1g1 실행 중, 나머지 세 묶음 준비. 학습·승급 없음.
+
+2026년 12월 30일 23시 59분 KST. GPU1 공개 1235는 원본 3/16쌍 검산, v10만 통과 2쌍과 비교 보류 1쌍이다. 226102 그리퍼 WQ→정지→AE는 양쪽 모두 860틱을 기록했다. MPPI는 중간 정지 최대 수평 변위 85.0mm로 v10의 106.8mm보다 작았지만 기립 재이탈과 재출발 회복이 있었다. 진입 속도가 달라 거리 차이를 그대로 학습 근거로 쓰지 않는다. v2-review1235/third.md와 third.sha256에 보존했다. 23시 59분 12초 GPU1 감독기 1143932에서 226102 감싸기 실행 중, 4묶음 대기. 새 학습·승급 없음.
+
+2026년 12월 30일 23시 56분 KST. GPU1 공개 교사 1235의 첫 2/16쌍을 원본에서 재산출했다. 226101 WQ→정지→AE의 그리퍼 500g은 v10만 통과했다. MPPI는 1.72초에 왼앞발 착지 시간 초과로 종료됐다. 감싸기 1kg은 1.70초에 MPPI 비용이 유한하지 않아 보호 종료됐고 마지막 힘 미확인으로 비교 보류다. 둘 다 첫 제동 1.80초에 도달하지 않았다. v10의 감싸기 중간 기립은 연속 29/100틱이다. v2-review1235/README.md와 first-two.sha256에 보존했다. 개발 환경 시험 108건 및 추가 2건 통과, 종료한 임시 복제본 145,674,240바이트만 회수했다. 23시 55분 05초 감독기 1143932에서 226102 그리퍼 비교 실행 중, 5묶음 대기. 후속은 검산된 결과만 v2-raw1234에 추가하고 go2_gen2_deadline_tutor_report로 재산출한다. 승급·학습·미사용 평가 없음.
+
+2026년 12월 30일 23시 48분 KST. GPU1 공개 교사 비교 1234의 MPPI 두 건이 연구 디렉터리 마운트 불일치로 물리 진입 전에 종료됐다. 226101의 v10 8건은 지문과 원래 점수를 대조했다. 그리퍼 500g 4/4, 감싸기 1kg 2/4다. 두 미달은 WQ 중간 정지 301틱의 home100이며 최종 기립에는 성공했다. 경로를 수정한 1235에서 이 기록을 재사용한다. 개발 환경 관련 시험 108건 통과. 23시 48분 32초 감독기 1143932에서 첫 MPPI가 모델 구성에 진입했고 7묶음이 대기 중이다. 학습·교사 채택·미사용 평가 없음. 제동과 재출발은 예전 순항 교사표에 없고 v10도 이 표를 사용하지 않았다.
+
+2026년 12월 30일 23시 29분 KST. GPU1 공개 제동 1233 네 묶음 64회와 원본 대조를 완료했다. 시드 226101·02의 종합은 v10 11·10/16, 감쇠 12·10, 반대 12·11이다. 감싸기 DE→정지→AQ 한 장면의 반대 보정은 양 시드에서 회복했지만 정지 순변위가 16.2·23.3mm 늘었다. 전진 선회 보호도 남아 두 방향 확대를 닫고 v10을 보존한다. v2-review1233/README.md와 207개 파일 지문을 확인했다. 개발 환경 회귀 2,127건과 교사 관련 96건 통과, 중복 포함. 감독기 1143932 대기, 실행·대기 작업 없음. 다음은 재정비안 3절의 훈련용 MPPI·v10 짝 물리 대조 등록이다. 시드별 소스 1,060개와 8개 입력 복원만 확인했고 새 교사 주행·학습·미사용 시험·승급은 없다. Goal 미달.
+
+2026년 12월 30일 23시 17분 KST. GPU1 123311·12 두 묶음 검산 완료. 226101에서 1kg 감싸기 DE의 정지 기울기 미달이 두 부호 모두 해소돼 11→12/16, 보호 종료 2건 유지. 완전 비교 가능한 정지 13개 중 거리가 7·9개 늘어 두 부호 모두 확대 보류. 226102 원본과 대조 중. MPPI 비교용 8개 훈련 입력을 두 시드의 1206 복원 소스에서 별도 프로세스로 확인했다. 물리 실행·교사 채택·학습·승급 없음.
+
+2026년 12월 30일 23시 04분 KST. GPU1 123311 시작, 123312·21·22 대기. 감독기 1143932와 서버 검산기 3173614·17·20·23 확인. 두 시드 공개 1206 v10 전·횡선회 감속 중 20ms마다 지지 모멘트의 부호만 바꾸는 64건이다. 원본 관측 재생에서 44개 정지 중 전·횡선회 30개 모두 모터 명령 변경 가능. 감싸기 WQ 두 시드는 11번 중 10번이 한 축만 가능했다. 신규 학습·미사용·승급 없음.
+
+2026년 12월 30일 22시 49분 KST. GPU1 공개 1232 두 묶음은 22:48:01 종료. 22:48:17 감독기 1143932 생존, 활성·대기 0. 32건 물리 재채점에서 v10 종합 11·10/16 유지, 보호 종료 2→4·3→5건. 발 선택 변경 기각. 원본과 모터가 달라진 네 건에서 직후 170ms 롤은 감소했으나 전부 동측 앞뒤 발 지지를 잃고 보호 종료했다. MPPI 1215 교사 표와 두 시드 v10 계보 검산, 1232 자료 110개 검증. 재정비안 3절 현재 조립 교사 자격과 4절 감속 중 제동 행동 검증이 남았다. 새 학습·미사용 평가·승급 없음. Goal 미달.
+
+2026년 12월 30일 22시 43분 KST. 123211은 22:42:20 종료, 16건 원본과 재채점 일치. 순항 동일, 11/16 유지지만 신규 보호 2건으로 발 변경 확대 중단. 두 장면 모두 첫 모터 변화는 선택 10ms 뒤이며 이때 대각 발 하중이 이미 0N이다. 같은 사전 등록 대조 123221은 GPU1에서 22:42:35 시작, 검산기 3141441 생존. MPPI 1215 원본 12건의 교사표 재현과 기본 기립 판정을 확인했다.
+
+2026년 12월 30일 22시 37분 KST. GPU1 123211 실행 중, 123221 대기. 감독기 1143932와 독립 검산기 3141438·3141441을 확인했다. 1206 공개 v10·보정 끔 64건의 선택을 재구성했다. v10에서 변경이 예측되는 건 두 시드 합해 4건이며 1건은 제동 전 추종 미달이다. 횡선회 발 선택만 대조한다. 순항·학습·승급·미사용 시험은 열지 않았다.
+
+2026년 12월 30일 22시 26분 KST. GPU1 공개 1231 대조 64회가 22:23:14까지 종료됐다. 22:23:52 감독기 1143932 생존, 활성·대기 0. 두 시드 v10과 내림·올림 모두 11·10/16, 종합 회복·상실 0. 올림 226102의 1kg WE는 보호 종료를 피했으나 중간 기립 46/100틱으로 미달했다. 1206~1231의 전진 선회 보정 11종에서 기존 실패 11회 중 첫 위반 전 실제 모터 변화는 4회에 국한됐다. 2세대 v10~16에는 MPPI 교사 보상이 없다. 과거 별도 평지 PPO는 시드별 학습 16/32회에서 교사 항 작동, 독립 27·28→28·29/32, D2 29/32. 원본·검산 211개, 동결 소스 375개 확인. 개발 환경 회귀 검사 1,908건 통과. [제동 대조와 재검산](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1231/README.md)과 [재정비안](../workbench/evidence/curated/planning/go2_gen2_robust_walking_replan_20261230.md)에 횡선회 발 선택과 MPPI 교사 자격 검증을 재개점으로 남겼다. 기존 순항·연구 기준 v10 유지, 기한 내 새 학습·미사용 개봉·승급·실기·GPU2 없음. Goal 미달.
+
+2026년 12월 30일 22시 14분 KST. GPU1 공개 123111·12 총 32회 종료, 회수·독립 재채점 일치. 226101 v10 및 양방향 11/16, 보호 종료 2건으로 동일하다. 1kg WQ 110ms 발바닥 높이는 18.52→내림 12.58·올림 24.75mm, 두 뒷발 동시 저하중 140ms 그대로, 내림 시 WQ·WE 보호가 30ms 빨라졌다. 1206부터 1227까지 전진 선회 보정 9종은 두 시드 기존 미달 11회 중 4회에만 출력 차이가 있었다. 22:13:55 감독기 1143932, 123121 실행·22 대기. 1231 회수 후 재정비안 작성까지가 현재 지시다. 새 배차·추가 학습·미사용 개봉·승급 없음. inc235/bound320/v2-review1231 참조.
+
+2026년 12월 30일 22시 00분 KST. GPU1 감독기 1143932에서 123111 실행 중, 123112·21·22 대기. 각 16장면에 검산기 3049786·3049789·3049792·3049795를 연결했다. 1230에서 v10 감싸기 WQ 110ms의 좌후 발바닥 높이 18.52·18.39mm 중 몸통 상승이 17.58·17.89mm였다. 1231은 첫 정지 직후 하중이 빠지는 약한 뒷발 한쪽에만 3축 수직 보정을 주고 반대 부호와 비교한다. 1206 대조군·순항·속도 명령·안전과 판정을 동결했다. inc235/bound320/v2-review1231/preflight.md, v2-frozen1231 및 v2-backup1231/source.zip 참조. 소스 375개 대조, 중복 임시본 970,579바이트 회수. 개발 환경 회귀 검사 1,875건 통과. 실험 재제출 금지. 새 학습·미사용 평가·승급·실기·GPU2 없음.
+
+2026년 12월 30일 21시 51분 KST. GPU1 122711·21은 21:48:31까지 32회 완료했다. 서버와 로컬 독립 검산 일치. 앞선 1225와 합해 같은 공개 16장면·두 시드의 세 대조 96회 중 모터 출력 변경은 6·6·4건이다. 전부 기존 v10과 같은 11/16·10/16, 보호 종료 2·3건으로 종합 회복·상실 0. 추가 학습 보정 끔은 11/16·11/16이었다. 1kg 감싸기 전진 좌선회 정지에서 첫 감속을 줄여도 양 뒷발 저하중은 140ms, 240ms에 왼뒷발 밑면은 약 36mm, 오른뒷발은 약 40mm 지면에서 떨어졌다. 1228 평지 순일 부호는 지형 11회 중 4회 반례로 기각했다. inc235/bound320/v2-review1227/README.md, contact.md와 v2-work1228/README.md에 재개점·재검산 방법 보존. 1225·1227·1228 자료 199·106·20개 검산, 개발 검사 1,797건 및 접촉 검사 3건 통과. 21:49:46 감독기 1143932 생존, 실행·대기 0. 다음 조사 대상은 기존 뒷발 지지 소실 전 반대 뒷발의 실제 하강 가능 범위다. 추가 학습과 필수 검증·보존 28시간 38분 35초가 기한을 초과한다. 신규 학습·미사용 평가·승급·GPU2·실기 없음. Goal 미달.
+
+2026년 12월 30일 21시 39분 KST. GPU1에서 1225의 공개 64회가 21:37:05까지 끝났다. 두 시드의 신전·반대 부호 모두 기존 v10과 같은 11·10/16, 보호 종료 2·3회다. 실제 출력 변경 12회, 종합 회복·상실 및 신규 보호 종료 0건. 확대하지 않는다. 1226에서 우선회 첫 60ms는 감속 명령 불변인데도 목표와 실측 운동의 변화로 뒷다리 토크가 감소했다. 1228에서 평지의 앞다리 순일 부호는 지형에서 통과 2건과 미달 2건이 반례다. 판정과 보상에 쓰지 않는다. inc235/bound320/v2-review1225/README.md에 실행 증거 199개와 재현법, v2-work1228/report.md에 37회 대조를 보존했다. 21:37:50 첫 속도 낙폭만 바꾸는 122711 실행, 122721 대기. 감독기 1143932·검산 2985495·2985498. 중복 기동 금지. 개발 회귀 1,784건 및 PD 보충 후 관련 검사 12건 통과. GPU2·추가 학습·미사용 평가·승급·실기 없음. Goal 미달.
+
+2026년 12월 30일 21시 28분 KST. GPU1 122511·12 물리 원본과 검산을 회수했다. 226101 원본·신전·반대 모두 종합 11/16, 보호 종료 2, 회복·상실 0. 1226의 84회 CTS 재계산에서 감싸기 WQ 40ms 전진 명령 변경만으로 두 시드 −6.26·−6.29Nm 기여, WE 60ms는 명령이 그대로인데도 감소했다. 첫 낙폭만 줄이는 별도 1227은 50·100Hz 명령 합과 240ms 종단을 유지한다. 사전 계산과 실험 등록, 소스 372개 보존 및 검산, 중복 임시본 965,772바이트 회수, 개발 검사 1,769건 통과. 21:27:46 122521 실행, 122522·122711·122721 대기, 감독기 1143932, 검산 2954714·2954717·2985495·2985498. inc235/bound320/v2-review1225 및 v2-review1227 참조. 순항·평가·보호 고정. 중복 실행·GPU2·학습·미사용 개봉·승급·실기 없음.
+
+2026년 12월 30일 21시 14분 KST. GPU1에서 지지 중인 뒷발의 CTS 종아리 신전 토크가 떨어지는 시점에만 보정하는 1225 대조를 시작했다. 1206 공개 64개를 재계산해 두 시드 WQ 40ms, WE 20ms, G AQ 0ms에 적용 기회가 있음을 확인했다. 실제 반응은 미정이다. v2-frozen1225의 368개 소스와 v2-backup1225/source.zip 검증, 중복 임시본 956,296바이트 회수, 관련 개발 검사 1,705건 통과. 21:14:07 122511 수집기 2개 기동, 12·21·22 대기. 감독기 1143932, 검산 2954708·2954711·2954714·2954717. inc235/bound320/v2-review1225 및 progress.json 참조. 등록분 중복 실행 금지. 순항·평가·보호·v10 고정, GPU2·신규 학습·미사용 개봉·승급·실기 없음.
+
+2026년 12월 30일 21시 04분 KST. GPU1의 공개 121811·12·21·22는 21:03:03까지 64회 완료, 서버·로컬 독립 검산 일치. 자료 201개와 동결 원본 365개 확인. 21:03:51 감독기 1143932 생존, 실행·대기 0, GPU2 종료 유지. 같은 16장면에서 226101·226102 순으로 학습 보정 끔 11·11, v10 원본·굽힘·반대 부호는 각각 11·10이다. 12회 모터 출력 변경, 종합 회복·상실·신규 보호 종료 0. 감싸기 1kg WQ에서 굽힘은 두 시드의 몸통 상승을 약 2.3mm 줄였지만 양 뒷발 동시 저하중은 140→150ms였다. 반대 부호는 최초 기울기 초과량 중앙값이 줄어도 WQ 첫 위반이 10ms 빨라졌다. 기존 발 위치와 정면축 주위 수직력 모멘트를 유지한 계산에서 WQ는 110ms 이후 240ms까지 재분배 여유가 없다. 다음 확인은 이 시점 전 지지 뒷발과 새 대각선 발쌍 사이 실제 하중 인계다. 순항·v10·안전 한계를 유지한다. inc235/bound320/v2-review1218/README.md와 range.md에 근거와 재개점을 보존했다. 관련 회귀 검사 1,629건 통과. 기존 원장상 신규 학습과 필수 검증·보존 28시간 38분 35초가 31일 14시까지의 잔여 시간을 넘는다. 신규 학습·미사용 개봉·승급·실기 없음. Goal 미달.
+
+2026년 12월 30일 20시 41분 KST. GPU1에서 감속 첫 80ms에 이미 상승하고 앞뒤 발에 하중이 실린 경우 지지 다리의 굽힘 방향과 반대 부호를 비교한다. 121811·12·21·22는 각 120610·20의 v10과 같은 공개 16장면이다. 감독기 PID 1143932, 검산 2812327·2812330·2812333·2812336. 20:40:09 첫 묶음 시작, 20:41 두 수집기 엔진 확인, 3묶음 대기. v2-frozen1218의 365개 파일과 v2-backup1218/source.zip 확인. 관련 회귀 검사 1,609건 통과. 지문과 재개점은 inc235/bound320/v2-review1218 및 progress.json. 실행 중복 금지. 기존 순항·평가와 보호 조건을 유지한다. 진단만 진행하며 새 학습·승급·미사용 평가·실기 명령 없음.
+
+2026년 12월 30일 20시 33분 KST. GPU1의 공개 121611·12·21·22는 20:31:30까지 64회 모두 완료했다. 독립 검산과 로컬 재계산이 일치했고 원본 및 자료 226개를 검증했다. 감독기 PID 1143932 유지, 20:32 실행 0, GPU2 종료 유지. 같은 16장면에서 226101·226102 순으로 보정 끔 11·11, v10과 앞발 전방·후방 각각 11·10이다. 12/64회에서 모터 명령이 달라졌으나 양쪽 모두 신규 회복·상실 0, 원래 보호 종료 2·3회다. 1211 후진 정착과 결합하지 않았다. 1kg 감싸기 WQ는 정지 110ms부터 240ms까지 양 뒷발 각 5N 이하, 몸통 약 41mm 상승, 위치 제어 진입 전 기울기 초과다. WE는 진입 후 미달이다. 1217 평지 감싸기 사후 분석에서 첫 80ms 질량중심 상승은 통과 0/8, 미달 12/18이다. 다음은 실제로 상승하는 감속 초기에 지지 다리를 굽혀 하중을 유지할 수 있는지 대조한다. 재개 시 inc235/bound320/v2-review1216/README.md와 v2-tripod1217/rise.md를 사용한다. 회귀 검사 1,542건 통과. 기한 원장상 새 학습과 필수 검증은 28시간 38분 35초로 31일 14시까지 부족하다. 순항·v10 유지, 추가 학습·미사용 개봉·승급·실기 없음.
+
+2026년 12월 30일 20시 08분 KST. 1206의 전진 선회 감속 6회에서 학습 출력은 144틱 중 138틱의 토크에 영향을 주었지만, 50Hz 갱신 때 7N 이하 앞발 30표본은 모두 해당 다리의 직접 보정이 0이었다. 첫 하중 전 H WQ 50ms, H WE 130ms 여유를 써서 일찍 앞뒤로 디디는 공개 1216 대조 4개를 GPU1 감독기에 연결했다. 20:07:33부터 121611 두 수집기 실행, 12·21·22 대기. 원래 1206 엔진과 라이브러리 지문 일치. 검산 PID 2693138·2693141·2693144·2693147, 원장 v2-deadline968, 증거 v2-review1216 및 v2-backup1216. 선별·학습·승급·실기 없음. 실험 전 관련 검사 1,512건 통과. 이미 등록된 항목은 재시작하지 말고 결과와 실프로세스를 확인한다.
+
+2026년 12월 30일 20시 00분 KST. GPU1 공개 121110·121120은 19:45:12·19:53:36에 정상 종료했다. 원본 1206과 짝 맞춘 64회 모두 서버와 로컬 검산 일치. 같은 16장면에서 226101·226102 순으로 보정 끔 11·11, 원래 v10 11·10, 정착 수정 v10 11·11이다. 네 시행의 모터 명령이 바뀌었다. 226102 감싸기 후진 선회 한 건을 회복하고 기존 성공 상실과 신규 보호 종료는 없었다. 최종 정착 1.91→0.31초, 오른뒷발 5N 경계 통과 39→5회, 기능 기립 1.72초 연속이다. 정밀 기립은 왼앞발의 몸통 기준 마지막 위치 오차 10.53mm로 미달이다. 원본과 같은 상태의 목표 차이 최대 0.134rad로 0.04rad 범위 밖의 고정 제동 진단이다. 학습 보정 켬·끔의 통과 장면이 모두 같고, 감싸기 WQ·WE 중간 정지 보호 종료는 그대로다. 순항 동결, 기존 가중치 보존. inc235/bound320/v2-review1211/README.md와 outcomes.md, 1212~1215 분석, 원본·소스·검산 지문을 회수했다. 관련 검사 1,441건 통과. 19:58:45 GPU1 감독기 1143932 생존, 실행·대기 0건. GPU2 닫힘. 다음 과제는 전진 선회 첫 감속에서 하중 인계 전 실제로 바꿀 수 있는 착지 시점·방향이다. 신규 학습과 필수 판정·보존 28시간 38분 35초가 31일 14시까지의 잔여 시간을 넘는다. 학습 추가·미사용 개봉·승급·실기 없음. Goal 미달.
+
+2026년 12월 30일 19시 37분 KST. 1206 후진 정착 226102의 오른뒷발 하중 0N 이후 무릎 목표 +15.3518° 중 +15.4476°는 지면 보정 가중치 0.2671→1 복원으로 재현했다. 직후 실제 관절 운동 +0.3614°. 1210 분석은 v2-reach1210/report.md. 후진 정착에서 네 발 동시 지지 뒤 재이탈에 한해 발별 보정 길이를 줄이는 1211 공개 진단을 사전 등록했다. GPU1의 v2-control121110 두 수집기 19:36:38 기동, v2-control121120 대기, 독립 검산 PID 2605477·2605480. 같은 16장면, 시드 2개, v10·보정 끔을 기존 120610·20과 비교한다. v2-review1211 및 v2-deadline968 결과와 실프로세스를 확인 후 완료분만 회수한다. 결과 미정. 순항·안전·기립 유지, 추가 학습·미사용·승급·실기 없음.
+
+2026년 12월 30일 19시 22분 KST. GPU1의 1206 여섯 작업이 19:19:38에 끝났다. 동일 공개 16장면 × 2시드 × 4구성의 물리 128건을 회수했다. 구 대조군 64/64 재현과 서버·로컬 시드별 검산 일치. 보정 끔→v10→앞→뒤 통과는 226101에서 11→11→11→11, 226102에서 11→10→10→10이다. 보호 종료는 2→2→2→2, 2→3→3→3이다. 전진 좌회전 1kg 중간 정지는 두 시드 모두 보정 10ms 후 오른앞발에 첫 하중, 전방 명령 2.47mm에 실제 착지 0.015·0.013mm, 뒷발 저하중 140ms 그대로다. 부호 신뢰성과 효과 요건 미달로 해당 보정 확대 종료. 후진 선회 한 상실은 정착 단계 오른뒷발 하중 경계 39회 통과, 무릎 목표 최대 한 틱 15.3518° 중 직접 학습 보정 변화는 −0.0054°였다. inc235/bound320/v2-review1206/README.md, v2-opportunity1207, v2-tail1208 참조. 관련 개발 검사 1,380개 통과. 서버 GPU1 대기열 소진, GPU2 닫힘. 신규 학습과 필수 검증 28시간 38분이 기한 잔여보다 길고 자격 미달이므로 추가 학습·승격·봉인 개봉 없음. v10 연구 기준 보존, Goal 미달.
+
+2026년 12월 30일 18시 49분 KST. GPU1 새 Sim 재현 120610은 보정 켬·끔 각각 16건 모두 이전 물리 상태·모터·팔·판정과 같은 32/32다. 서버와 회수 원본의 독립 검산이 일치했다. 보행은 각 11/16, 보호 2건으로 개선 주장은 없다. 18:48:45에 120620이 자동 시작됐다. 120611·12는 대기 가능하며 120621·22는 120620 검증이 선행한다. 1207은 기존 공개 192건을 재분석했다. 첫 위반이 정지 기울기인 기준 21건 중 9건, 증량 18건 중 10건에서만 이번 첫 감속 보정 조건이 그 정지에서 성립했다. 기존 성공도 20/70·15/46 노출된다. 회복 수가 아니다. 보존본 v2-backup1207에 2,226개 경로를 검산했다. 기존 개발 회귀 1,376개 및 보정 기회 단위검사 4개 통과. 학습과 미사용 시험은 열지 않았다.
+
+2026년 12월 30일 18시 41분 KST. 이전 동결 이미지는 삭제됐다. 동일 설치 demo의 정식 158b50f5로 분리한 공개 1206 작업 6개를 GPU1 기존 감독기에 등록했다. 18:40:30 시작한 120610b0·b1은 설치 기본 라이브러리 27f1edd4 대신 고정 입력 a659690b를 로드했고 엔진 17개 집합 5ab8fcd1과 별도 관절 3개 검증 후 기동했다. 120610·20은 시드별 1193 원본과 보정 끔 32건, 각각 32/32 재현해야 11·12 및 21·22의 전후 방향 대조가 열린다. v2-review1206 독립 검산 4개 대기. 새 식별자에서만 수집한다. 권한·보호·판정 불변. 실행결과와 정책 합격은 별개다.
+
+2026년 12월 30일 18시 31분 KST. GPU1 공개 제동 비교 1200의 물리 32개와 독립 검산을 회수했다. v10의 시드별 성공은 11/16→11/16, 10/16→10/16이고 보호 개입은 각각 2·3건 그대로다. H WQ·WE 초반 저하중 FR 22/22틱에서 기존 직접 보정이 0이었다(1201~1204). 이를 분리할 ±0.008 rad 탐침 120510·11·20·21은 고정 Sim 1cc64bc8의 18:21:43 삭제(Docker 이벤트)로 사전 점검에서 전부 종료됐다. 물리 0건, 정책 실패로 집계하지 않는다. v2-review1205/failed.sha256 8건 확인, 관련 개발 테스트 1,317개 통과. 원본 이미지와 엔진을 검증하기 전 동결 작업 재실행 금지. 교체 시 별도 계보와 동일 환경 대조군부터 필요하다. 학습·승격·미개봉 평가 없음.
+
+2026년 12월 30일 18시 07분 KST. 1200 공개 감속 대조를 등록했다. v2-control120010의 두 묶음이 GPU1에서 시작됐고 120020은 대기 중이다. 두 작업은 같은 시드의 1193 원본에만 의존하며 서버 v2-audit1200에서 독립 검산한다. 검산 묶음에는 첫 점검 때 빠진 저하중 시간 계산 모듈을 추가했다. local v2-frozen1200과 v2-plan1200, v2-audit1200의 지문과 v2-review1200 등록 영수증을 회수했다. v10과 순항은 그대로 두고 선회 정지 요청 후 측정된 뒷발 하중이 급감할 때 240ms 감속 구간의 남은 목표만 재분배한다. 입력 고정 e4df213aec14a19f86db833d3b42d142b9df80c4a10a612132fe2112996b9eec. 1286개 개발 환경 회귀 검사 통과. 새 학습·승급·미사용 개봉·실기 명령은 없다.
+
+2026년 12월 30일 17시 56분 KST. [18시 중간 인계본](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-interim1800/README.md) 기준 연구용 v10 유지. GPU1 119710·11·20·21 실행과 검산 완료. 17시 55분 42초 기준 감독 1143932 생존, 실행·대기 0건, GPU2 닫힘. 1193 동일 16장면의 두 시드에서 보정 끔/원본/20ms 감쇠/역부호 통과 수 226101 11/11/11/12, 226102 11/10/10/10. 20ms 감쇠로 원본 대비 각속도 감소 11/12·11/13, 종합 회복·상실 모두 0. 역부호의 226101 DE 회복은 다른 시드에서 재현되지 않았다. 1kg WQ는 +100ms 오른쪽 뒷발 10.8·10.5N, +110ms 양쪽 0N, +240ms까지 13틱 동시 저하중 불변. WE도 +140ms 첫 개입 때 이미 양쪽 0N. 최초 하중 투영 해석 오류를 수정해 지면 방향과 반력 방향을 나란히 표기했다. 원본 궤적 128개 및 영수증 회수, 64개 부호 대조 모터 개입 100틱 재검산. v2-interim1800/SHA256SUMS 302개 지문 통과, 1198 인계본 6가중치·24회 갱신·12출력·재시작 입력 1,157개 대조, 관련 시험 1,248건 통과. 다음은 기울기 증가 전 뒷발 하중이 빠지는 구간의 제동 시점 조정이다. 신규 블록과 필수 시험·보존 예산 28시간 38분 35초가 31일 14시까지 남은 시간보다 크다. 마감 계획 6절에 따라 새 블록과 미사용 시험을 열지 않았다. 실용·정식·실기 미검증, Goal 미달.
+
+2026년 12월 30일 17시 34분 KST. 1193의 실제 궤적 64건과 영수증을 v2-raw1193으로 검증 회수했다. v2-backup1197은 이전 두 보존본과 함께 1,427경로 검증 완료. 1197은 같은 16개 공개 장면에서 첫 감속 중 단 한 번 20ms만 수직력 배분 부호를 바꾸는 인과 진단이다. 변경 전 궤적의 사전 검산에서 두 시드 12/16·13/16에 개입 가능. GPU1 전용 4건의 동결·재검산·등록 완료, 17시 31분 12초 119710 두 조립 동시 배차, 119711·20·21 대기. 원본 119310·119320에만 의존. 17시 23분경부터 첫 배차까지 물리 계산 공백. 서버 감독 PID 1143932, 독립 검산 PID 2314239·2314242·2314245·2314248. v2-review1197/v2-control1197{10,11,20,21}.log와 JSON, 등록·종료 영수증을 회수해 go2_gen2_deadline_pulse_report로 20ms 뒤의 하중과 각속도를 대조한다. 관련 1,247개 단위 시험 통과. 추가 학습과 미사용 시험은 열지 않았고 승급·실기 검증 없음. Goal 미달.
+
+2026년 12월 30일 17시 24분 KST. GPU1 1193 공개 회귀 두 묶음 모두 검산과 로컬 회수 완료. 17시 23분경 물리 대기열 소진. 동일 16장면에서 학습 보정 끔→원래 v10은 226101 11→11, 226102 11→10. 각 시드 회복 0, 상실 0·1. 226102 감싸기 SQ에서 최종 정지 2.68초 후 기립 하중 미달 및 보호 종료. 두 시드 모두 1kg 감싸기 WQ·WE 중간 정지 보호 종료. v2-review1193/report.md 참조. 1194 새 프로세스에서 가중치 6개 × 2궤적 출력 재현, 종전 1024 원본을 유지하고 누락 입력 13개 보존. v2-verify1194 참고. 제동 240ms의 동일 상태 검산 v2-audit1196/report.md는 96개 창 중 88개 도달, 전부 창 끝 보정 복귀, 보정 유지 중 907틱 중 108틱은 배분한 발 중 하나 이상 7N 이하. 모터 제한과 기하 계산 검산까지이며 물리 개선으로 해석하지 않는다. 관련 시험 1,231건 통과. 다음은 기존 원본의 첫 정지에서 20ms 한 번만 수직 하중 배분 부호를 달리하는 물리 인과 대조. 순항·가중치·평가기준 고정, 승급·새 학습과 미사용 시험 열지 않음. 전체 학습 재개 부등식 미충족, 실기 미검증, Goal 미달.
+
+2026년 12월 30일 17시 09분 KST. GPU1 118910은 회수·재검산 결과 11/16, 균형 12/16, 기능 정지 14/16, 명령 13/16, 보호 종료 2건으로 탈락했다. 118920은 미실행이며 합산하지 않는다. 감싸기 1kg 중간 정지에서 WQ +370ms 피치, WE +700ms 롤이 15° 초과 후 보호 종료. 5개 실패 모두 최초 위반 전에 늦은 착지 개입이 없었다. 1189 판정표는 v2-review1189/report.md. 17시 02분 08초 후보 확대 종료부터 17시 06분 25초 회귀 등록까지 대기열이 비었다. 119310·119320은 이미 공개된 같은 16장면에 원래 v10 및 학습 보정 끔만 쓰는 별도 회귀다. 17시 06분 39초 119310 두 프로세스 배차, 119320 대기. 두 시드 모두 서버 감독 PID 1143932, 독립 검산 PID 2289440·2289443. v2-review1193/v2-control1193{10,20}.log와 JSON, 등록·종료 및 물리 검산 영수증을 확인해 회수한다. 기존 16개 탈락 묶음 원본과 이전 짝 대조 16건의 사전 검산 및 관련 단위 시험 1,207건 통과. 후속 학습과 검증 전체가 현재 기한 예산을 초과해 마감 내 실용 합격은 어렵다. 실기 조작, 미사용 개봉·승격 없음. Goal 미달.
+
+2026년 12월 30일 16시 58분 KST. GPU1 [1186 검산표](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1186/report.md) 128/128쌍 회수. 원본과 비교해 v10이 첫 뒷발 하중을 다음 틱까지 유지한 건 4→11/11, 종합 44→46/64, 균형 47→51/64, 기능 기립 47→49/64, 보호 종료 17→13건. 두 시드 모두 같은 AE에서 회복했고 DQ는 균형을 되찾았지만 기립 미달이다. 보정 끔 50→50/64. 고정 제동의 효과이며 재학습은 없다. 16시 55분 54초 1189 감시기가 118910을 등록해 GPU1에서 16시 56분 12초에 두 조립을 시작했다. 1189 공개 M2 첫 시드 검산 뒤에만 118920에 진입한다. [1192 속도 관측 분석](../workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-audit1192/report.md)은 발 링크에서 −2mm 벗어난 충돌구 중심의 위치·속도까지 포함한다. 감속 수평 속도 추정 오차 95백분위 0.2270m/s, 양 뒷발 저하중일 때 0.5766m/s. 기존 1191 결과도 바이트 일치했다. 관련 단위 시험 1,202건 통과. 허용 기준·실기·순항·가중치 모두 유지. 미사용 평가와 승급 없음.
+
+2026년 12월 30일 16시 54분 KST. GPU1 118610 공개 64쌍 검산 완료, v10 23→24/32, 균형 24→26/32, 보호 종료 8→6건, 보정 끔 25→25/32. 시드 226102는 118620 두 프로세스 진행. 1189 서버 감시기 PID 2137763이 첫 시드 지문과 사전 동결 입력을 검산했다. 두 시드 모두 회복·무상실을 입증해야만 118910을 등록한다. 1190·1191은 공개 원자료의 별도 진단으로 재학습과 배포는 없었다. 마지막 240ms 온전한 v10 62/64회에서 창별 최대 토크 명령 변화량 중앙 0.01469 N·m. 양 뒷발 각각 5N 이하 74개 짝수 틱 중 이득 신규 3, 유지 57, 방향 없음 14. 전후 2,976틱에 전달 선속도와 물리값이 일치했다. 관절·IMU·하중만 쓴 단순 추정의 감속 수평 오차 95백분위 0.2285m/s, 양 뒷발 저하중 0.5768m/s. 실기 측정과 기존 실패 원인으로 해석하지 않는다. v2-audit1191/report.md, v2-backup1191/README.md 참조. 관련 단위 시험 1,201건 통과. 실기 Low-level에서 신뢰할 수 있는 보행 RL이 목적이며 MPPI는 비교·검증 대상이다. 실기 투입 근거는 없고, 미사용 평가·승급 없음. 마감 내 실용 검증 미달 위험은 남아 있다.
+
+2026년 12월 30일 16시 30분 KST. GPU1 1181 물리·1187 독립 검산 128/128쌍 회수. 두 번째 시드의 원 검산표와 재검산표는 바이트 일치. 32개 공개 장면×두 시드 v10 원본 44→감속 46→최종 인계 47→모든 정지 인계 47/64, 보정 끔 50→50→50→52/64. 모든 정지 인계의 1175 대비 v10은 회복·상실 각 1, 신규 보호 종료 1이라 1182 중단. 1187/summary.md, v2-util1178/paired.md 참조. GPU1 90분 2,700표본 보존, 1181 평균 53.5%, 지속 활성 73.0·75.2%, 128회 기동 8→4, 작업 2,070→1,735초. 1188 감시기가 양쪽 재검증 후 16시 27분 14초 118610·118620을 등록. 서버 118610 두 프로세스 활성, 118620 준비. v2-review1188/follow.log의 작업별 검산표 지문과 v2-review1186 결과를 대조하고 회수한다. v2-review1186/follow.log는 선행 검산기 대기이며 이 실행의 판정에 사용하지 않는다. 추가 학습·선별·미사용 평가·승격 없음.
+
+2026년 12월 30일 16시 17분 KST. GPU1 1177 공개 128쌍 수신 완료. v10 원본 44→감속 46/64, 최종 하중 인계 47/64, 보정 끔 50/64. 감속만의 추가 통과는 0. 118110 64쌍 검산 완료, 118120 실행. 첫 시드 v10 원본 23→최종 인계 25→모든 정지 인계 24/32. 기존 비교기의 재출발 요청과 실제 CTS 혼동 오류는 v2-review1181에 보존, 동일 궤적의 최종 모터 출력과 정지 시계를 v2-review1187에서 별도 확인. WQ 대기 중 개입 128틱, 다른 장면 AE는 기존 통과를 잃고 기울기 위반·새 보호 종료라 1182 선별 중단. v2-review1188/follow.pid 2094457이 양쪽 시드와 별도 장면 상실 검증 후 16시 40분 39초 이전에만 118610·118620을 등록한다. 과거 등록기 1182·1186의 대기나 시간 만료를 이 경로의 판정으로 쓰지 않는다. 118120 검산표와 후속 등록, 16시 30분 이후 GPU1 사용률 기록을 회수한다. 1183+1188 추가 보존 1,341경로 검증. 필수 검증·보존 21시간 19분 추계로 마감 위험이 크다. 순항·가중치·판정 동결, 미사용 시험·승급 없음.
+
+2026년 12월 30일 15시 48분 KST. GPU1 1177 감속 3작업 96/128쌍 검산·회수. v10 하중 두 시드 각 10→11/16, 보정 끔 각 12→12/16, 충격 첫 시드 양쪽 13→13/16. 기존 성공 상실·신규 보호 0. 회복은 1175와 같은 재출발 후 전진 좌선회 장면이다. 117721 두 프로세스 배차, 후속 118110·118120 대기. 1182 공개 선별 16장면과 1181 실효 코드 일치 확인. 서버 v2-review1182/follow.pid 1976699가 두 작업의 물리 검산을 대기한다. 1181에서 원본과 1175 대비 기존 성공·균형·기립·명령 상실이나 신규 보호가 없고 각 시드가 원본 대비 종합 회복하면 16시 40분 39초 이전에만 118210 등록, 첫 시드 통과 시 118220 등록. v2-backup1183/public-inputs.zip에 두 가중치와 공개 입력 1,730경로 보존, 8개 배포 목록 검증. 117721·1181·1182 영수증과 16시 30분 이후 v2-util1178/board.csv를 회수한다. 추가 학습·미사용 시험·승격은 열지 않았다.
+
+2026년 12월 30일 15시 23분 KST. GPU1 1175 하중 인계 4작업 128쌍 모두 검산·수신. v10 하중 두 시드 10→12/16·10→11/16, 충격 13→13/16·11→11/16, 전체 44→47/64, 기능 기립 47→50, 정밀 기립 46→46, 보호 종료 17→14. 보정 끔 50→50/64, 양쪽 기존 성공 상실·신규 보호 0. 117511 GPU1 전체 평균 44.1%, 물리 계산 연속 구간 76.9%. 후속 1181은 모델과 시드를 보존해 기동 8→4회, 기존 입력 128건 일치, 물리 재현·소요 시간 미확인. 공통 환경은 반드시 v2-frozen1181 안에서 source ../v2-plant738/env.sh로 불러온다. 등록 전 경로 오류를 수정하고 1175 전량 재검산 후 118110·118120을 등록했다. 서버 117710 활성, 117720·117711·117721·118110·118120 준비, 사후 검산 PID 1836494~7·1930931·1931246 확인. 1177과 1181 결과·지문·시간을 회수한다. 순항·가중치 동결, GPU2 닫힘. 공개 진단 외 승급·학습·봉인 개봉 없음.
+
+2026년 12월 30일 14시 55분 KST. 1163·1168 완료 7작업 208건 수신. 원본→1156→1168의 128쌍 중 v10 44→45→47/64, 보정 끔 50→50→52/64, 기존 성공 상실 0. 고정 제동 개선분이다. 순항과 가중치를 고정하고 원본에서 각각 분기한 1175 하중 인계와 1177 감속을 GPU1에 사전 등록했다. 117510 하중 226101 검산·회수 완료, v10 10→12/16, 정밀 기립 10→10/16, 보정 끔 12→12/16, 새 보호 종료 0. 117520 실행 및 후속 6작업 준비 확인. 서버 독립 검산 후 결과·지문을 회수하고 작업별 원본 대조를 이어간다. GPU2 닫힘. 공개 진단이며 승급·추가 학습·봉인 개봉 없음.
+
+2026년 12월 30일 14시 32분 KST. Goal 재개, GPU1 전용. 1163 세 작업 80건 회수. v10 재출발 3→5/8, 하중 10→12/16, 충격 13→12/16이라 순항 수정은 채택하지 않는다. 1168 하중 두 작업 64건 회수, 1156 대비 v10 10→11/16·11→12/16, 보정 끔 각 12→13/16. 116811 충격 실행, 116821 대기. 1175는 v10 순항·감속 동결, 위치 제어 하중 인계만 변경. 공개 16개 시드·장면 조합은 고유 14장면이며 4개 패널 128쌍 전체를 검산한다. 117510·20·11·21을 등록했고 서버 감독자 1143932와 검산기 1822162·1822164·1822165·1822166의 생존, GPU2 닫힘을 확인했다. 기존 성공 상실 시 해당 후보의 확대를 중단한다. 실용 동결·새 학습·미사용 개봉·승격 없음.
+
+2026년 12월 30일 13시 54분 KST. Goal 일시정지. 순항·제동 분리안은 go2_gen2_cruise_braking_plan.md에 작성했다. 추가 등록·학습·판정 변경 없음. 기존 GPU1 큐에는 정지 명령을 보내지 않았다. 13시 49분 57초 조회 당시 116310 실행, 116311·116312 및 1168 네 건 준비, GPU2 닫힘. 1161 공개 재현 2건은 원본과 일치하고 로컬 회수 완료, 승급 아님. 1173의 기준 하중 정지 기울기 초과 21건 중 첫 240ms 0건, 위치 목표 전 5건, 하중 인계 8건, 왼쪽 뒷발 이동 8건. 재개 시 기존 큐와 1163·1168 결과부터 대조한다. 1174는 준비 중인 별도 초안으로 실행하지 않았다.
+
+2026년 12월 30일 13시 45분 KST. GPU1에서 1159 네 작업의 원본 채점 실패 기록을 유지하고 1169·1170에서 128쌍 전체 지문 및 CPU 대조 완료. 115911에서 누락됐던 고정 모델을 1159 원본 지문으로 복원했다. 115921 충격 v10 11→10/16으로 기존 기립 상실, 확대 중단. 13시 44분 28초 1161 재현 PID 1724175 시작, 검산 PID 1599343, 후속 1163 세 건과 1168 네 건 대기. 1173에서 공개 v10 48장면 × 두 시드 × 두 하중의 첫 위반과 실제 명령을 재검산했다. 기준 하중 70/96 통과, 미달 26건 중 21건이 마지막 정지 시 기울기 초과. 직전 전진 선회 17건, 좌횡보 좌회전 4건. 증량 시 46/96 통과, 보행 중 기울기 초과가 최초 위반인 건은 0→13건이며 10건은 지형 시험이다. v2-causes1173/report.md 참조. 1172에서 256건의 경고식 탐색 결과 기존 성공에 대한 개입 예상 38→0건, 보행 중 앞 고관절·플레이트 접촉 23회 모두 감지. 원본 메시와 엔진 접촉 차이는 미해결. 물리 검증 전이며 1174는 대조 도구 초안만 있고 미등록이다. 기준·승격 변경 없음, 미사용 216건 미개봉.
+
+2026년 12월 30일 13시 30분 KST. GPU1 단독. 1156 공개 128쌍에서 균형 회복 5건, 종합 회복 1건, 기존 성공·균형·기립·명령 상실 및 신규 보호 종료 각 0건. 시드 226101·226102 v10 하중 10→10·10→11/16, 충격 13→13·11→11/16. 네 발 정착 미달 분석은 v2-late1166/report.md 참조. 서버가 13시 10분 1168 후속 4건을 조건부 자동 등록했다. 1159 두 번째 발 순서 변경은 하중 양 시드 v10 10→10/16, 보정 끔 12→11/16으로 기존 성공 상실, 확대 중단. 115910·115920 원본은 실수 발 번호 인덱스 채점 오류로 failed 유지. 획득 완료 64건은 1169 CPU 재채점, 1170 저장 정밀도별 대조와 로컬 지문 통과. 다음 두 작업의 검산도 서버에 연결했다. 115911 PID 1675032, 13시 30분 38초 두 패널 각 첫 궤적 저장, GPU1 순간 91%. 준비 9건은 115921, 1161 독립 재현, 1163 세 건, 1168 네 건이다. GPU2 반납 유지. 당직 명령의 과거 1059·1068·1081·111610·111611 경보는 남는다. 1171에서 impact-weak-AE 팔 미도달은 433~434틱 링크 4·30 접촉이며 추종 오차는 허용폭의 18.1% 이내였다. 1168까지 연구 테스트 663건 통과, 후속 당직·발 번호 수정 후 범위 테스트 66건 통과. 31일 14시 전 새 학습 한 블록과 필수 검증 시간을 모두 확보할 수 없다. v10 연구 기준 유지, 실용 후보 미확보, 미사용 216건 미개봉.
+
+2026년 12월 30일 12시 50분 KST. GPU1 1146 횡방향 보정 80회 완료. v10 재출발 3→2/8, 하중 10→10/16, 충격 13→13/16이나 각각 기존 성공 1·2·1건 상실, 확대 중단. 115610의 226101 하중에서 v10 10/16·보정 끔 12/16 그대로, 균형은 각각 10→11·12→13/16. 1165·1166에서 v10 weak-AE와 보정 끔 weak-DQ는 모두 마지막 요청 좌횡보+좌회전. 세 번째 RL 배치 109→21·94→21틱, 보호 종료 소실 후 네 발을 디뎠지만 settle 208·209틱 동안 전달 하중이 네 발 동시에 5N 초과로 두 틱 연속 유지된 적 없음. 마지막 100틱 모두 기립 기울기 초과, 72틱 최소 접지력 미달. 115620 PID 1602131, 뒤 115611·115621과 1159 네 묶음, 1161 독립 재현, 1163 재출발·하중·충격 등록. 1160의 299개 원본 지문, 1164의 공개 4개 실행 각 1,031개 입력과 가중치 6개 로컬·서버 일치. 1161의 WQ와 AE 원본 CPU 재채점 일치, 새 물리 결과 대기. 1162b 수직 보정 재생 32회, 연구 테스트 651건 통과. 1163 소스 e4dd5ed4…와 검산기 c77a2466…를 별도 동결. GPU2 반납 유지. 추가 학습·승격 없음, 미사용 216건 미개봉.
+
+2026년 12월 30일 12시 19분 KST. GPU1 1141 채널별 대조 128쌍, 고유 부모 64건 회수 및 1153·1154 검산. 8개 비교 중 7개에서 기존 성공 상실. 첫 감속의 직전 보정량 영향은 명령 기준 최대 10ms, 성패 전환 22쌍 중 16쌍은 양쪽 모두 0ms. 114610 횡이동 선회 재출발 v10 3→2/8, 보정 끔 2→2/8이며 각각 1건 상실로 확대 중단. 2초 뒤 114611 PID 1566880 시작. 114612와 115610·115620·115611·115621, 115910·115920·115911·115921 준비. 1155에서 하중 AE는 RL의 첫 지지 직후 재이탈, 1157에서 WQ는 RR 접촉 자체가 없었다. 기존 판정을 유지한 채 1156은 세 번째 착지 재접촉의 수직 수축만 지연, 1159는 전진 선회 두 번째 발의 지지 여유 비교로 독립 검증한다. 1158b는 원본 기록상의 추정이다. 개발 회귀 641건 통과. GPU2 반납 유지, 추가 학습 및 미사용 시험 미개봉.
+
+2026년 12월 30일 11시 37분 KST. GPU1 114110·114120의 32회 하중 대조에서 조향 보정 제외 시 226101은 10→10/16, 226102는 10→12/16. 두 시드 모두 weak-AE 회복, 기존 성공 각각 1건 상실, 두 번째 시드 weak-SQ 보호 종료 추가로 제거안 채택 불가. 114111 실행, 후속 8개 준비. v2-audit1149·v2-time1150·v2-contact1151 검산 보존. 1137에서 상실한 4회 모두 첫 새 앞발 착지 70~190ms 지연, 전체 33쌍의 지연과 저하중 변화 순위상관 +0.04. 1152b의 명령을 위치로 오인한 계산은 폐기, 1152c는 관측 속도와 같은 시점 위치로 재검산. 원본 42정지 중 미달 시행에서 9/22만 앞발을 앞당길 여지, 첫 하중까지 중앙값 30ms. GPU2 반납 유지, 추가 학습과 미사용 시험 미개봉.
+
+2026년 12월 30일 11시 26분 KST. 114310 원본 재출발 16/16은 기존 GPU2와 GPU1의 상태·최종 명령·관측·판정 일치. 113712 충격은 v10·보정 끔 각각 13→12/16, 1회 회복·2회 상실, 신규 보호 종료 1회씩. 기존 성공을 잃은 네 번 모두 정지 직후 240ms 중 두 뒷발 각 5N 이하 시간이 50~90ms 증가했다. v2-review1144/guard.log가 stop 1144 only를 기록했다. 11시 25분 04초 종료 후 6초 뒤 114110 PID 1449860 자동 시작. 114111~114113, 114120~114123, 114610~114612 준비. 1145의 횡이동 선회 정지 75구간에서 마지막 48틱 평균 피치 중앙값은 최초 기울기 위반 7.28°, 성공 4.69°. 1146은 횡이동 선회만 별도로 대조한다. 회귀 628건 통과. GPU2 반납 유지, 신규 학습과 미사용 평가 미개봉.
+
+2026년 12월 30일 11시 10분 KST. GPU1 113710과 113711의 48건을 회수했다. v2-review1138/report.md의 공개 재출발 v10 3→6/8, 학습 보정 끔 2→5/8, 하중 v10 10→13/16, 보정 끔 12→14/16. 기존 성공 상실·신규 균형 이탈·신규 보호 종료 없음. 고정 제어 변경 효과이며 충격 미확인. 하중 완료 11시 09분 52초, 1초 뒤 114310 원본 재현 시작, PID 1430065. 113712 및 114110~114113·114120~114123 준비, CPU 검산 1325228·1426325·1428093 연결. 실행 중 GPU1 15초 평균 77.4%, 최고 89%. 개발 환경 회귀 617건 통과. GPU2 반납 유지, 추가 학습과 미사용 시험 미개봉.
+
+2026년 12월 30일 10시 55분 KST. GPU1 112910·112911 및 113410·113411 회수 완료. v2-writer1132/report.md 224회 174,688틱 중 출력 변경 45회, 성공 회복 0·상실 1. 1129의 27회 모두 첫 신호 뒤 64틱 최대 기울기가 증가했고 DQ 충격에서 보정 끔 기존 성공 상실로 확대 중단. v2-landing1139/report.md에서 그 장면의 313.48N 앞발 최대 하중은 첫 유효 명령 변화보다 2틱 먼저 발생했다. v2-review1135/report.md의 226102 GPU1 대조 64건은 기존 GPU2와 물리 상태·최종 명령·전달 관측 일치. v2-phases1140/report.md에서 두 시드 하중은 보정 끔 12/16씩, 전체 켬 10/16씩, 충격은 비보행만 14/16씩, 전체 켬 13/16·11/16. 어느 조합도 안정 보행 승격 불가. 113710 PID 1409196 실행, 113711·113712 준비. 1138 검산기 3개 확인. GPU2 종료 유지, 신규 학습 및 미사용 평가 미개봉.
+
+2026년 12월 30일 10시 23분 KST. GPU1 하중 112511 32건을 회수했다. v10 10/16, 보정 끔 12/16 유지, 회복·상실 없음. 3초 뒤 112910 PID 1314855가 시작됐다. 112911·113410·113411·113710·113711·113712가 준비됐다. v2-onset1136/report.md의 공개 144회 중 전진 선회 정지 53구간에서 제동 시작 피치 중앙값은 최초 기울기 미달 7.32°, 성공 4.64°다. 1137은 48틱 평균 피치에 따라 보행 중 네 발 상대 목표 전체를 전진하는 공개 진단이다. 80건을 독립 등록했다. 1138 CPU 검산기 PID 1325226·1325227·1325228을 확인했다. 개발 환경 회귀 604건 통과. GPU2 반납 유지, 추가 학습과 미사용 시험 미개봉.
+
+2026년 12월 30일 10시 16분 KST. GPU1의 112112 충격 v10·보정 끔 각 13/16, 112510 재출발 3/8·2/8로 회복·상실 없이 유지. v2-writer1132에서 공개 128건 99,842틱 중 16건의 최종 출력 변화와 0건의 성공 전환을 확인했다. 112511 PID 1295993 실행, 후속 112910·112911·113410·113411 준비. 이관한 여섯 묶음의 GPU1 동일 장치 기준으로 226102 원본과 보정 끔 64건을 추가 등록했다. 서버 v2-review1135 PID 1305536이 자동 대조한다. 이전 GPU1 작업 간 최대 공백 15,211초, 다음 작업이 이미 등록되고 선행 증빙이 확인된 전환 53건의 최장 간격 12초. 당직 명령은 후속 준비 2건 미만일 때 사전 보고한다. 개발 환경 592건 통과. GPU2 반납 유지, 추가 학습과 미사용 평가는 열지 않았다.
+
+2026년 12월 30일 09시 58분 KST. GPU1에서 감속 111910·111911 32건과 몸통 제동 112110·112111 48건을 회수하고 검산했다. 감속은 재출발 v10 3/8, 보정 끔 2/8 그대로다. 몸통 제동은 재출발 v10 3/8·보정 끔 2/8, 하중 v10 10/16·보정 끔 12/16에서 회복·상실이 없었다. 1127의 원본 144건 중 두 번째 뒷발 하중 직후 소실 2건, 1128의 하중·충격 128건 중 뒷발 이동 중 최초 기울기 위반 14건이다. 112112 PID 1274915 실행 중, 112510·112511·112910·112911 대기. 서버 v2-audit1131 PID 1272220은 1122·1126·1130의 짝별 검산을 집계한다. 112111의 서버와 로컬 집계가 일치했다. 개발 환경 보행 회귀 581건 통과. GPU2 반납 유지. 추가 학습·미사용 평가를 열지 않았다.
+
+2026년 12월 30일 09시 37분 KST. 111610·111611의 이름 충돌로 14건과 10건을 저장하고 실패했다. 서버가 다음 작업을 2초와 1초 후 자동 시작했다. 수정본 111910의 16건은 v2-review1120에서 원본 대조 완료. v10 3/8·보정 끔 2/8 불변. DE의 v10 감속 240ms 피치가 10.78도에서 8.92도로 낮아졌지만 뒷발 합 0N, place_RL에서 15도 초과로 미달했다. GPU1에서 111911 PID 1245953 실행 중, 112110~112112의 80건 대기. 1120·1122 검산기는 독립 실행하며 GPU2는 반납 상태다. 562개 관련 테스트 통과. v2-budget1123에 전체 재실행 시 시간 부족과 지문 재사용 한계를 기록했다. 추가 학습·비공개 시험을 열지 않았다.
+
+2026년 12월 30일 09시 22분 KST. GPU1에서 v2-control111610의 모델 준비 완료와 물리 시행 진입을 확인했다. v2-control111611은 ready다. 두 공개 재출발 대조는 v2-screen9941만 요구하며 각 16건이다. 등록기 v2-batch1117은 기존 등록 두 건을 재제출 없이 확인했다. 등록 오류·시간 초과·기존 기록 손상 격리와 제동을 포함한 개발 환경 테스트 552건 통과. 검증 중인 제동은 연구용이며 추가 학습과 비공개 시험을 열지 않았다. GPU2는 반납 상태다.
+
+2026년 12월 30일 09시 13분 KST. GPU2 08시 55분 03초 종료 및 08시 59분 반납 검증 완료. v2-fence1020/return.sha256에 원본 해제와 검산기 미완료 1059·1068·1081을 보존했다. GPU1 이관 6건 회수, 원래 보드 비교와 분리한다. 1100은 64건 중 출력 변화 6건 모두 보호 종료 유지, 부모 M2 10/16 및 충격 13/16 불변. 1105 역할 키 누락을 1113에서 보완해 두 물리 묶음 전부 1102·1103과 대조했다. 1114 독립 물리 재현은 GPU1 시드 226101의 재출발 24건 18,539틱으로 배열 12개와 재채점 전부 원본 일치다. 성공 8건과 실패 16건이다. v2-readiness1115/README.md와 panel.json에 선별 및 재현 자료를 모았다. GPU1 09시 12분 37초 최종 영수증 이후 실행·준비 0건. 공개 v16 선별 10/16·14/16, 첫 시드 기존 성공 상실과 보호 종료로 추가 블록 조건 미달, 미사용 192+24 미개봉이다. 다음 기술 과제는 감속 초반 앞발에 하중이 몰리기 전 지지 배치와 독립적인 정착 실패의 분리다.
+
+2026년 12월 30일 08시 48분 KST. v2-spill1082의 여섯 이관 시험 전부 회수했다. check.sh로 GPU1 등록·영수증·점수·부모·보정 끔 개수를 대조했다. 106720은 226102 부모 11/16, 보정 끔 14/16이며 GPU2 기준선과 같은 장치의 짝이 아니다. v2-restart1112에서 공개 선별 재출발 64건을 검산했다. 226101 DR의 앞발 보정 개입 가능 실패는 AE와 DE뿐이고 두 건을 모두 회복해도 합계 12/16이다. 나머지 WE는 마지막 왼쪽 뒷발 재배치 244틱, WQ는 중간 정지 후 신규 CTS 34틱 지연, SE는 중간 정지 기울기 초과, SQ는 후진 추종 82.64%다. CPU 재생으로 물리 회복을 인정하지 않는다. GPU1 110010 PID 1183445 실행, 다음 110011. GPU2 유휴, 08시 55분·56분·58분·59분 예약 확인, 반납 증빙 대기.
+
+2026년 12월 30일 08시 39분 KST. v2-handoff1024의 여섯 가중치와 24회 갱신을 독립 재확인했다. v2-capture1109에서 공개 선별 96건 각 정책의 센서 기록으로 77,714틱 재생, 센서·옵션 인덱스 일치 및 최대 절대 오차 2.22e-16이다. v10 대 v16 비교 64쌍 모두 직전까지 물리 상태가 동일하고 10틱에서 조향·이동과 실제 모터 명령이 처음 갈렸다. 물리 재실행은 아니다. 1111 충격 106710은 부모 13→13/16, 보정 끔 13→14/16으로 weak-WQ만 회복했다. weak-SE는 부모 공통 관측 구간 최대 28.94→32.45°로 악화됐다. 1068의 첫 시드 검산 완료, 두 번째는 GPU1 이관본으로 원래 짝과 분리한다. GPU1 106720 PID 1170391 자동 시작, 110010·110011 대기. 1110 대기열 종료 추정 09시 06~09분이다. GPU2 08시 59분 반납 확인 대기. 학습 및 승격 조건 미달, 미사용 평가 미개봉.
+
+2026년 12월 30일 08시 32분 KST. GPU1 이관 105823 검산 완료, 5/6 회수. 106710 PID 1156931 실행 중, 3묶음 대기. 1104 비보행 전용과 보행 전용 공개 충격 226101은 14/16·13/16, 226102는 14/16·11/16이다. 1107에서 바닥 0번에 따른 공개 진단 링크명 오류를 수정했다. 기존 공개 128개를 재생해 접촉 4건의 이름 외 판정 불변, 542개 시험 통과. 새 충격 AE 양 시드 양 설정 모두 434행 왼쪽 앞 고관절·플레이트 접촉, 관절 오차 허용 이내다. 1108에서 같은 GPU1 64쌍 중 균형 때문에 성패가 갈린 5쌍 모두 실패 쪽 감속 진입 속도가 높고 첫 240ms 두 뒷발 동시 5N 이하가 110~180ms로 성공 쪽 20~40ms보다 길다. 50ms 이내에도 이후 균형 미달 6건이므로 새 판정 기준으로 쓰지 않는다. 미사용 평가 미개봉. GPU2 08시 59분 반납 확인 대기.
+
+2026년 12월 30일 08시 24분 KST. 1106 배차기 PID 1143932와 복구 감시기를 적용했다. 자원 기록 손상은 실행 잠금·PID가 풀리고 Docker에서 해당 시행 마운트 부재를 확인한 경우만 격리한다. GPU1 105813 PID 1132239를 그대로 인수해 08시 23분 54초 검산 완료, 5초 뒤 105823 시작, 준비 4건. 관련 시험 541개 통과. 1103·1105는 합산 제한과 최초 보정 출력 검산을 1100에 예약했다. 1104 공개 충격 첫 시드는 비보행만 14/16, 보행만 13/16이다. weak-AQ 감속 240ms 뒷발 22.99N 대비 0N이다. 비보행 전용 weak-AE 두 시드 모두 433틱부터 접촉 기록 4·30 확인. GPU2 반납 08시 59분 확인 대기. 학습 승격 및 미사용 평가 미승인.
+
+2026년 12월 30일 08시 06분 KST. 1099에서 1036·1048 공개 평지 256개 원본의 340개 감속을 재생했다. 앞발 예측선 두 틱 경고는 보호 종료 45/70, 그 외 0/186, 발 재배치 미진입 13/13이다. 기존 상태 토크 변화는 수직 16건과 경사 35건이며 회복 실측은 없다. 1100은 합산 관절 한도를 추가해 GPU1 M2·충격 64건을 등록했다. 선별·학습 승격 권한은 없다. 관련 테스트 533개 통과. 1101 검산기 모듈 누락을 1102에서 고치고 서버 PID 1107792로 대기한다. 이관 6건 중 108020·105820 검산 및 로컬 회수, 105821 PID 1107892 실행, GPU1 준비 7묶음. 1102 예상 종료 09시 05~10분, 재시도 포함 신규 학습 시간 부족. GPU2 유휴, 08시 59분 반납 확인 대기.
+
+2026년 12월 30일 07시 52분 KST. GPU2 107720은 07시 49분 46초 검산 종료, 1078 두 시드 no_consistent_gain. GPU2 신규 접수 종료. 08시 55분 정지와 08시 59분 반납 증빙 대기. 07시 50분 1082에서 미착수 6묶음만 GPU1로 등록하고 원래 실행 5건을 제외했다. 전용 관찰 명령 정상. GPU1 spill1082control108020 PID 1080089의 두 실행 확인, 7묶음 대기. 이관 결과는 별도 집계한다. 1097 첫 시드 공개 M2 끔·보행만·비보행만·전체 12·11·11·10/16. 충격 비보행만 14/16, 기존 끔 대비 WQ 회복과 부모 대비 AQ 회복, 양쪽 신규 위험 0건. 1098의 128개 공개 원본 중 3건은 240ms 이후 세 발 지지 0틱으로 재배치에 진입하지 못했다. 동일 SQ를 통과한 둘째 부모는 150ms에 왼쪽 뒷발이 하중을 회복했다. 공개 대조의 차이는 승격 근거로 사용하지 않는다.
+
+2026년 12월 30일 07시 41분 KST. 1074는 750g·1kg 모두 stop이다. 750g 두 시드 모두 AE와 DE 회복, WQ 성공 상실. 1kg 첫 시드 부모 WQ 신규 위험. 107320 검산 뒤 3초 후 107720 시작 PID 1049059. 1080 첫 시드 부모 SE만 회복하고 WE는 보호 종료. 1097에서 공개 M2·충격 64쌍의 보행 이탈 상태와 명령을 원본으로 확인했다. M2 첫 시드 끔 12/16, 비보행만 11/16, 전체 10/16이다. 비보행만 적용한 AE는 균형 유지, 기능 Stand 미달. GPU1 105811 PID 1044673, GPU2 미착수 6건 이관 대기. 07시 50분 이관 PID 880106 생존. 승격 없음.
+
+2026년 12월 30일 07시 32분 KST. 1084 복구 감시 정상. GPU1 108010 뒤 준비 5건, GPU2 109020 검산 후 11초 만에 107320 자동 시작, 준비 7건. 최근 5분 평균 59%·64%. 07시 50분 미착수 이관은 예약 상태이며 1096에서 당시 미착수 8건의 대체 입력을 사전 점검했다. GPU2 08시 55분 종료 예약 확인, 반납은 미확인. 1091 검산 2/2 review_only. 1095 동일 장면 비교에서 두 시드 모두 부모 10→11/16, 보정 끔 12→12/16이다. 1053과 같은 weak-SE만 회복했고 정밀 Stand 미달이다. 1077 첫 시드 부모 SQ는 17틱 작동해도 뒷발 무하중 830ms 유지. 승격과 비공개 개봉은 보류한다.
+
+2026년 12월 30일 07시 22분 KST. 1094 CPU 검산은 64건 완료했다. 상한 고관절 접촉 7→1건이지만 두 시드 보정 끔 DE의 Stand 상실 및 첫 시드 부모 SE 균형 상실로 stop이다. 1090 첫 시드의 일반 M2는 부모 10→11/16, 보정 끔 12→12/16, 기존 성공 상실과 신규 위험이 없다. 1095에서 1036과 공통 물리 구간을 대조했다. SE는 뒷발 무하중 300→40ms와 기능 Stand 회복, WE는 보호 종료 유지다. 1089 예상 16건 중 6건은 다른 횡보 제동기 경로로 확인했다. GPU1 107710 PID 983133과 GPU2 109020 PID 995327 실행 중이다. v2-window1095에 hip.md·notes.md·report-1090.md를 남겼다. 추가 학습과 미사용 시험 진입 근거는 미달이다.
+
+2026년 12월 30일 07시 13분 KST. 1066 양 시드 M2는 보정 끔의 DE 상실로 중단, 충격은 부모 개선이 없다. 1087 첫 시드 32건은 최종 고관절 보정이 누락된 토크 검산에 실패한 뒤 1094에서 원본 검산을 완료했다. 접촉 3→0, 부모 8→9/16이지만 SE 피치 14.42→28.57도와 보호 종료, 보정 끔 DE의 Stand 상실로 확대 금지다. CPU 검산 지문과 1066·1071의 원본 점수표를 회수했다. 1089의 수평 감쇠 제한 재생은 M2 보호 종료 16/19와 나머지 0/45에서 개입을 예측했다. GPU1 109010 PID 958876, GPU2 108720 PID 970734 실행 중이다. 1091·1094 자동 검산 연결, 1092의 예상 대기열 종료는 09시 15~25분이다. 재시도를 포함한 추가 블록은 시간 부족이고 성능 조건도 미달이다. 미사용 평가는 열지 않았다.
+
+2026년 12월 30일 07시 00분 KST. 1071 양 시드에서 동결 부모는 SE를 회복했지만 보정 끔은 같은 SE 상실과 신규 위험으로 확대 중단이다. 1083 앞다리 768개에서 플레이트 접촉 34개가 모두 최대 외전 0.458854rad 이상이었다. 1085는 재출발 구간 검산 오류로 실행 전 격리했다. 기존 상한 M2 원본 64건 전 구간에 1087 초기화와 1088 검산식을 재생했다. GPU1 108710 PID 934928에서 07시 00분 두 묶음 시작, GPU2 106520 PID 912855 실행 중이다. 108720은 대기 중이며 기한은 그대로다. 1088은 두 시드의 검산 대기 상태다. 개선 효과 미확인, 추가 PPO·미사용 평가 미개방이다.
+
+2026년 12월 30일 06시 50분 KST. 1084에서 1033 검산 4건 완료 확인 후 복구 감시와 양쪽 실행기를 인계했다. 기존 물리 PID 888379·885400 유지, 990·992의 실패 분기 4개만 blocked, GPU1 106511 실행·준비 8개, GPU2 107020 실행·준비 10개다. 전용 관찰 명령 정상, 최근 5분 평균 71%·87%다. 새 복구기는 각 GPU 반납 기한까지 동일 지문 실행기를 감시한다. 잠금 보유 중 응답 지연은 강제 종료하지 않는다. v2-load1083/report.md의 상한 공개 대조에서 동결 부모 70→46/96, 보정 끔 76→40/96이다. 추가 PPO와 미사용 시험은 아직 미달이다.
+
+2026년 12월 30일 06시 37분 KST. 1070 첫 시드는 부모 10→11/16, 보정 끔 12→11/16에 신규 위험 1건으로 확대 불가다. 1036 M2의 기존 보호 종료 19건 중 7건은 감속 구간의 전방 제동력 요구가 양수였고 나머지 12건은 240ms 이후 첫 전방 경고가 관측됐다. v2-guard1079에 재현 기록을 보존했다. 1077 감속 보정과 1080 뒷발 지지 확인을 개별 등록하고 CPU 검산 1078·1081을 연결했다. 실행 효과는 미확인이다. GPU1 106510, GPU2 104822 실행 중이다. 서버 1082가 07시 50분부터 GPU2 마감으로 미착수한 공개 대조만 GPU1에 새 ID로 등록하도록 예약했다. 다른 장치의 결과는 별도 집계한다. 추가 학습과 미사용 평가 진입 조건은 미달이다.
+
+2026년 12월 30일 06시 26분 KST. 1076에서 첫 블록의 감싸기·취약군 학습 갱신 8개와 공개 선별 시드별 16장면 × 5역할을 재검산했다. 보호 종료 17건 모두 마지막 조향·이동 선택 후 730~1,160ms에 발생했다. 1036 하중·충격과 1048 상한 하중 192개에서 전달 상태로 계산한 최초 전방 경고는 보호 종료 50건과 그 외 3건에서 관측됐다. 46건만 15도 초과보다 빨랐다. v2-credit1076/report.md와 public.md에 기록했다. 관측 검증이며 제어 효과는 미확인이다. GPU1 107010 실행·준비 8개, GPU2 104821 실행·준비 10개. 1075는 4/6 검산 완료다. 추가 학습과 미사용 평가를 열지 않았다.
+
+2026년 12월 30일 06시 14분 KST. GPU2가 1039g2 종료 4초 후 104820을, GPU1이 104811 종료 11초 후 104812를 자동 시작했다. 첫 시드 상한 하중은 부모 8/16·보정 끔 7/16, 상한 충격은 9/16·7/16이다. 1075 CPU 검산을 서버에서 묶음별로 연결했다. 1072의 750g 대조는 half-front 개선 불일치, half-deficit·half-support는 둘째 시드 SQ 상실로 확대 중단이다. v2-half1072에 지문 대조와 비교 결과를 보존했다. 1073 앞발 위치 대조와 1074 검산은 등록 후 대기 중이다. 추가 학습과 미사용 평가의 진입 기준은 아직 미달이다.
+
+2026년 12월 30일 05시 59분 KST. 공개 M2·충격·지형 96쌍의 동결 부모 70건, 보정 끔 76건 성공. 보정으로 회복 4건, 상실 10건이다. 1036 지형 4묶음 CPU 재검산 자료와 v2-bias1069에 편심 분석을 보존했다. 1kg 감싸기에서 몸통 각도 15도 초과 29구간의 감속 240ms 시점 앞쪽 편심 오차 중앙값은 고정 10mm 사용 시 48.13mm, 정지 압력중심 사용 시 2.69mm다. 1070 독립 대조와 1071 CPU 검산을 등록했다. 실제 보행 효과는 미확인이다. GPU1 104810 실행·준비 10개, GPU2 1039g2 실행·준비 11개. 미사용 평가와 추가 학습은 열지 않았다.
+
+2026년 12월 30일 05시 51분 KST. 1051 앞발 순서는 두 시드 모두 개선이 없다. 1054 상승 감쇠는 review_only다. 부모 각각 10/16→11/16, 보정 끔 12/16 유지, 기존 성공 상실과 신규 위험 0건이다. 같은 공개 SE만 회복해 미사용 일반화 근거는 없다. v2-channel1061/report.md 및 archive1051.sha256·archive1054.sha256에 근거를 보존했다. 1063은 실행 전 물리 원본 차이를 발견해 revisions1065에 보존했고 전용 1064 대기를 해제했다. 실제 turn965control 기준 1065 뒷발 보정 4건과 1067 충격 대조 2건을 등록하고 1066·1068 서버 검산을 연결했다. GPU1은 1039g1, GPU2는 103623의 실행 프로세스를 확인했다. 추가 학습 및 봉인 시험은 열지 않았다.
+
+2026년 12월 30일 05시 36분 KST. 103612·103622 원 채점 실패 뒤 다음 독립 작업의 실행 의도 기록까지 각각 6초·1초가 걸렸다. 서버 감독기 v2-driver1060 인계 후 두 GPU의 기존 컨테이너 각 2개를 확인했다. GPU1은 105310 진행 및 준비 9개, GPU2는 105020 진행 및 준비 10개다. 1058 공개 보행 구간 분리 대조 8묶음과 1059 CPU 검산을 추가했다. 1058은 기존 가중치로 M2 및 충격에서 보행 중에만 보정하거나 나머지 구간에만 보정한다. 새 학습과 봉인 시험은 열지 않았다. GPU2는 08시 55분까지로 제한되며 준비 수는 복귀 시각까지의 연속 실행을 보증하지 않는다.
+
+2026년 12월 30일 05시 30분 KST. 103612·103622의 원 채점 실패 후 두 GPU 모두 다음 독립 작업을 시작했다. v2-replay1057은 부호 포함 수직력과 센서의 절댓값 합을 각각 대조하고 무릎 높이를 배정밀도로 환산했다. 원본 32건 재검산에서 두 시드 각각 부모 5/8, 보정 끔 6/8이다. 나머지 지형 4묶음도 서버 CPU 감시 중이다. GPU1의 105010 부모 10/16, 보정 끔 12/16. 105310과 105020 실행 중이며 후보 승격과 추가 학습은 열지 않았다.
+
+2026년 12월 30일 05시 13분 KST. 동결 부모의 공개 64장면 × 두 시드 원본 재검산 99/128, 양쪽 성공 46/64, 양쪽 실패 11/64. v2-time1052/report.md에 방향별 성적과 최초 위반, 예산을 기록했다. 1043 전진 보정의 기존 16장면 성적은 226101 10→13, 226102 10→11로 review_only다. 별도 1036 M2 부모는 각 10/16, 끔 각 12/16. 충격은 부모 13/16·11/16, 끔 각 13/16. 1044 두 보드 실행 중, 1050 짧은 앞발 우선 배치 대조와 1051 자동 검산 등록. 1050은 기존 세 발 지지 확인 및 시간 조건 유지. 공개 조립 검사에서 미사용 40기동·216회 예상, 실제 봉인과 승격은 아직 없다. GPU1 07시부터 공개 대조 4역할 중 부모와 끔을 같은 조립으로 계산하면 추가 학습과 상한 하중까지 포함 시 29분 부족하다. 첫 블록 안전 악화와 미달로 재학습 미승인. 관련 446개 통과. GPU2 사용 08:55 종료 유지.
+
+2026년 12월 30일 04시 59분 KST. 두 GPU 감독기를 v2-driver1049로 인계했다. 기존 작업 PID 유지, 등록·선행 증빙 손상 격리, 입력 오류 126, 진행 중 소유권과 종료 제한 유지. v2-guard1046이 신규 등록을 자동 검사한다. 1047 하중 조립 재검산에서 발견한 JSON 순서 문제를 1048에서 등록 해시 순으로 복구하고 6개 CPU 사전 검사를 거쳐 부모·보정 끔 공개 하중 대조를 추가했다. 04:59 GPU1 실행 1·준비 7, GPU2 실행 1·준비 8. 990·992의 대체된 4건 제외. 1043·1045 검산은 독립 진단이며 아직 새 학습이나 동결 승인 없음. 관련 테스트 433개 통과. GPU2 08:55 종료와 08:59 확인 유지. 전량 개별 기동 가정 시 추가 학습 포함 예산 부족. 운영과 연구 성공은 구분한다.
+
+2026년 12월 30일 04시 43분 KST. 00:16·00:29에 선등록 작업 소진. 04:30 두 보드 재개. 1035의 세 보정은 공개 탐색이며 신규 RL 학습이 아니다. 전진 보정만 적용하면 재출발 v10 3/8·3/8에서 6/8·4/8로 증가했다. 두 역할 모두 상실과 신규 위험 0이지만 선별 통과는 아니다. 후진 보정 두 안은 226102에서 각각 DQ 성공을 잃었다. 1035 종료 후 11초·10초 만에 두 보드의 1036 독립 대조가 실행됐다. 각 보드 충격·지형 두 묶음·750g 비교가 뒤에 있다. 입력 오류 격리 1037, 1038의 실행 전 셸 수정 1039, 결과 집계 1040, 보관본 1041. 격리 시험에서 미달·예외·누락·변조 후 정상 작업이 시작됐다. 실험 소진 뒤 새 학습은 자동 승인되지 않는다. [재현 절차](../workbench/evidence/curated/planning/go2_gen2_reproducible_campaign.md)를 적용하고 공개 대조와 비공개 검증을 구별한다.
+
+2026년 12월 30일 00시 11분 KST. Luna 관찰 당직 인계 가능. 보행 후보 미달 유지. v2-guard1033은 17:05까지 소유 잠금과 종료 기한을 확인하고 사라진 감독기 및 완료분 CPU 검산을 최대 두 차례 복구한다. 보조 감시기를 시험 종료한 뒤 13초 만에 새 상태 기록을 확인했다. 별도 at 51 백업 작동, 52 반납 스냅샷 08:59 등록. CPU 검산의 PYTHONPATH 덮어쓰기를 제거하고 GPU1 1030 전체 48건 원본 재검산 일치. 1031 GPU1 및 1030 GPU2 진행, 1031 GPU2 대기. 준비 작업 소진 시 연구 검토 대기. 서버 데이터 보존, 임의 재학습 금지.
+
+2026년 12월 29일 23시 55분 KST. Astra 감독 유지. 1027에서 양쪽 wave 각각 40건의 원본 재채점을 복구했다. edge10221·2는 실행 검산 완료. v10의 재출발은 각각 3/8이다. 1029의 각속도는 세계축을 사용해 후보 검토에서 제외한다. 몸체축 각속도로 Euler 피치 변화를 구하는 1030과 선회 중 진행속도·후방 지지율을 피드백하는 1031을 공개 비교로 등록했다. 둘 다 각 시드 3종 × 2역할 × 재출발 8장면이다. 미사용 평가와 신규 학습은 열지 않았다. 개발 환경 회귀 395건 통과. 당직 명령은 원본 해시가 일치하는 선별 미달 두 건만 기검토로 표시한다. GPU2 종료 예약 3건 확인.
+
+2026년 12월 29일 23시 40분 KST. Astra가 사용자 지시로 복구와 공개 진단을 재개했다. Luna 인계 대기. 226101/226102 재출발까지 독립 재채점한 `v2-public-comparison-1026/comparison.md`에서 DR 10/16·14/16, 기존 성공 상실 1·0, 두 시드 모두 stop. 추가 블록 요건을 충족하지 못했다. v10으로 복귀. `v2-pairs1026.json`의 공개 128쌍은 99→100건이지만 low_body 위반이 1건 추가됐다. 서버의 누락된 arm.physics.urdf는 turn965control과 같은 085b5ed0…로 복원했다. v10 유지 대조 31·32/32, 최초 오류와 CPU 재채점 증빙은 v2-deadline968/revisions1026에 보관했다. 정책 바인딩의 JSON 키 순서 문제는 원래 실행 소스의 리터럴과 등록값을 확인하고 실행 코드 전체를 대조하도록 고쳤다. `v2-audit1027`에서 CPU 재채점 중이며 `revisions1027`의 검산 결과로 최초 실패 이력을 보완한다. GPU1 40건 재검산 완료. GPU1·2에 `v2-pitch1029g1/g2`를 등록했다. AE·DE 최종 전진 회전 제동에서 뒤 지지 상실과 양 앞발 지지, 3점 접지 미달로 착지기 진입 지연을 확인했다. v10과 보정 끔에서 감속 곡선·피치 감쇠·결합을 같은 8장면에서 개발 진단한다. 선별 승격 금지. 미사용 시험 미개봉. GPU2 12월 30일 08:55 종료, 08:59 검증.
+
+2026년 12월 29일 23시 17분 KST. 모델 교체 시 `workbench/evidence/curated/planning/go2_gen2_luna_prompt.md`와 `go2_gen2_luna_watch.md`를 읽고 저장소 루트에서 `python3 -B workbench/research/debug/go2_gen2_deadline_watch.py --remote`로 조회만 한다. 관찰 명령과 안내서·테스트는 서버 `v2-watch1025`에도 해시 대조 보관했다. 23시 16분 36초 스냅샷에서 GPU1은 v10 유지 대조 `retain10131`, GPU2는 `select10052restart`. GPU2 12월 30일 08시 55분 종료와 08시 56분·58분 후속 점검 예약을 확인했다. 반납 완료는 08시 59분 증빙으로 확인한다. `select10052pulse` 실행 종료 기록 위치를 바로잡아 원본 판정 대조 후 복구했다. 두 시드 급반전 v10·끔·명목·DR은 각각 7·8·8·8, 7·8·7·8이다. 226101 재출발 3·2·2·2. DR 누계 10/16, 노출 13, 균형 12, 기능 Stand 11, 명령 14, 기존 성공 상실 1로 확대 중단. 226102 재출발은 이 시점 미확정이다. 독립 진단은 유지하고 미사용 평가를 열지 않는다. 첫 블록의 부모·후보 6개는 로컬 `v2-handoff1024` 및 서버 `v2-preserve1024`에 중간 보존했다. 채택·학습 기여·Goal 완료를 의미하지 않는다.
+
+2026년 12월 29일 22시 57분 KST. 서버 22시 52분 12초에 첫 블록 완료. 로컬 `v2-block-audit-full/block.md`·JSON에서 가중치 24회와 실제 307,200틱 전량 CPU 재계산 일치. DR/명목 각 76,800틱씩 226101 v16 `6b28cf9c5dd1/69bd78402e92`, 226102 v16 `4e463a374804/549eea752a48`. DR 보호 종료 9·8건(예비 포함), 명목 0·0건. 2~3축은 훈련에서 미노출. GPU1 `pair10171` 공개 대조 64건 회수, `screen9941` 48건 진행. GPU2 `select10052pulse` 선별 진행 중. `v2-public-brake/rear997.json`의 그리퍼 500g WQ→WE 8쌍(한 계열, 7장면) 중 5쌍 양쪽·1쌍 한쪽 보호 종료. +240ms 양 앞발선 기준 동적 여유는 종료 11건 −29.83~+2.10mm, 나머지 5건 +35.91~+100.51mm. 기존 공개 지도 최종 전진선회는 종료 없는 26건 중 17건도 같은 시점 RR 0N이다. 후방 단일 접촉만으로 원인을 단정하지 않는다. 부모·무작위·명목의 평가 결과는 별도 판정하며 미사용 시험, 승격, 실기 적용 없음.
+
+2026년 12월 29일 22시 29분 KST. 서버와 로컬에 226101 u0~u4·226102 u0~u3가 있다. `v2-block-audit-partial18/block.md`의 18회·215,040틱은 CPU로 가중치까지 독립 재계산했다. 감싸기 u3 보호 종료는 226101 두 건, 226102 0건이었다. 훈련에서 실측 외력 16/16, 최대 0.900 N·s. `v2-time1229c`는 미사용 216회 4시간 54분과 보존 2시간을 먼저 차감한 추계다. 선별 통과 및 승격 없음. GPU2는 30일 08시 55분 종료, 08시 56분 `v2-fence1020/fence.at` 예약 50이 설치·엔진·GPU·전용 ID·마운트를 대조하고 2회 연속 잔류 작업과 잠금이 없는지 검사, 08시 58분 예약 49가 재점검한다. 점검기 읽기 전용 실행에서 GPU2의 두 작업·세 잠금과 전체 과거 벤치를 오류 없이 확인했다. 추가 공개 비교는 같은 시드의 `screen994` 검산 뒤 `wave10211/2`로 보드당 3개 동시 실행한다. H 1kg 재출발에서 마지막 하중 회복만 바꾼 대조와 질량만 750g으로 낮춘 대조, G 500g 2·3축 대조 각 16·16·8회다. 미실행 원 등록은 `revisions1021` 보존. 294개 관련 검증 통과. 실기·배포 변경 없음.
+
+2026년 12월 29일 22시 14분 KST. 두 보드의 7쌍 14회 갱신 158,880/307,200틱을 양쪽에 보존했다. `fit9961u3` 감싸기 575g에서 외력 없는 WQ 부호쌍이 제동 중 보호 종료했다. 실패와 함께 사전 등록한 r0의 435틱을 포함해 각각 12,720틱으로 재생했다. GPU1 기본기·GPU2 감싸기 진행 중이다. `v2-deadline968`에 미착수 `brake9981`, `side10061/2` 등록을 `revisions1017`로 보존하고 `pair10171/2`로 보드당 4개 병렬 대조를 연결했다. 128회에 대해 하중·급전환은 초기 제동만, 접지·충격은 횡보 재배치만 바꾼다. 1009의 누락 메시를 채운 1013에서 감싸기 250·500g 기준·선별 통과 시 회귀와 M2·충격·지형을 순차 검산한다. `axes10151/2`는 2·3축 공개 보행 대조이며 훈련 아님. 두 개의 서버 종료 예약 48·49와 두 감독자 세션을 재확인했다. 미사용 미개봉, 승격 없음.
+
+2026년 12월 29일 22시 01분 KST. GPU1·2 첫 블록 검산 4쌍·8갱신·88,480/307,200틱. 두 위치에 `fit9961u0~u2`, `fit9962u0` 보존. GPU1 226101 v13 그리퍼 226g 시뮬레이션 16개에서 질량 20.029kg, 리니어 56.04~78.09mm, 4축 동시 410~423틱, 8개 제동 중 동시 운동. 양쪽 등록은 u2 네 축 8원형, u3 감싸기 리니어 8원형이어서 원안의 두세 축 4원형 미포함. 별도 회귀 경로를 확인 중이며 원안 달성으로 세지 않는다. GPU1 감싸기 외력 유무와 명목 동시, GPU2 급전환 중. `v2-time1229b/schedule.md`는 실험비 추계이고 첫 선별과 상한 자격 미달이면 미사용 시험은 열지 않는다. 1001 공개 48장면, 1002 동일 계열 질량 상향 48장면을 등록만 했다. 실측 미완료. 서버 `v2-panels1009`에서 두 시드 입력을 검산하고 동결 v10의 감싸기 250·500g `retain10091/2`를 보드별 32건 예약했다. 실제 기동 비용은 `v2-deadline968/usage.csv`의 5초 관측과 대조한다. 08시 55분 GPU2 종료 유지.
+
+2026년 12월 29일 21시 49분 KST. GPU2 `v2-screen9942` 48개 원본 회수·재검산, 기존 코드와 새 실행의 동결 부모 16/16 일치. `v2-public-brake/screen9942.json`에서 부모 균형 13·정지 12·명령 13·종합 10/16, 끔 12·11·13·10/16이다. 기존 제동의 재출발 WQ·WE는 중간 Hold 시간, AE·DE는 다시 전진 선회 후 기울기, SQ와 급전환 SE는 추종 미달이다. GPU1 `fit9961u1` 양쪽 9,760틱 재생과 원본 66개 검산 완료. v12 무작위 `d720b8c9ff14`, 명목 `d63ae903d71f`. `fit9961u2`와 GPU2 `fit9962u0` 동시 실행 중. 독립 실험 `side10061/2`는 각 32개 기존 장면에서 횡보 선회 지지력 단일 가설만 바꾼 대조다. `v2-release1007`이 GPU2 세 컨테이너의 소유관계를 검산했다. 감독자 상한과 별개로 서버 at 48·49는 12월 30일 08시 55분·58분 KST에 GPU2만 닫고 확인한다. `closeout.at` 해시와 두 등록본이 일치한다. 종료 결과는 `v2-deadline968/release2-*.json`으로 확인한다. 정책 미채택, 실용 시험 미개봉.
+
+2026년 12월 29일 21시 43분 KST. `fit9961u0` 양쪽 10,880틱 갱신·독립 재생 성공, 로컬 원본 49개 해시 대조. 무작위 v11 `fd2f55af7a24`, 명목 v11 `2ea2acd7d3a0`. 새 기울기·선회 성능은 아직 평가 전이다. 센서 검산 16건 중 경사·요철 8건에서 실제 무릎 아래 높이를 검산했다. GPU1 `fit9961u1`과 GPU2 `screen9942` 진행 중이다. 두 보드 계산 중 21시 38분 22~37초 실측 평균 93.2%·88.3%, 최고 98%·93%이며 시작·검산 시간을 포함한 전 기간 평균은 아니다. GPU2 첫 급반전·재출발 사례의 기존 코드와 재로드가 각각 796·898틱 모두 일치하고 보정 끔에서 명령 변화 이후 물리 반응이 확인됐다. `v2-select1005`에서 이 사례를 실제 판독하고 각 GPU의 6개 갱신+기준선 이후 `select1005{1,2}pulse` 및 조건부 `restart`를 등록했다. 임시 `select1003` 미실행 예약은 `v2-deadline968/revisions1003`에 남겼다. 공개 진단 요약 `v2-public-brake/공개보행진단.md`를 함께 본다. 복합 선회 118/128이 직진용 앞무릎 15cm에 미달했다. 공개 통과를 직선 정밀 회귀에 사용하지 않는다. 실용 시험과 채택은 미실시다.
+
+2026년 12월 29일 21시 36분 KST. `map977/979` 공개 원본 128회 회수·SHA 확인, 시드별 노출 및 보행 통과 49/64·50/64. `v2-map977-score`, `v2-map979-score`, `v2-public-brake` 참조. 전진 선회 해제 +24틱 양 뒷발 각 5N 이하 지표는 보호 종료 8/8과 미종료 1/28에서 발생했다. 감싸기 1kg 마찰 경계 DQ의 보호 종료 2건은 RR 재착지 뒤 별도 하중 소실이다. 보행 기준만 104/128, 노출 검산 108/128이며 99/128은 두 조건을 함께 만족한 수다. 실용 합격은 미판정이다. `fit9901u0`의 패키지 진입이 예전 support 판정기를 읽어 무작위 3개 조립은 첫 틱 전에 거부됐다. `v2-physical996`은 동결 입력의 import 하나만 고쳤고 `v2-run996`은 패키지·평면 로딩을 모두 검산한다. GPU2의 미착수 5건은 `v2-deadline968/blocked995`에 보존했다. GPU1이 선행 명목 10,880틱을 대조해 재사용하고 `fit9961u0` 3개 조립을 시작했다. GPU2 `screen9942` 부모 대조 진행 중. 양쪽 `fit996{1,2}u0..4`와 `fit997{1,2}u5` 등록 완료. 6번째 입력은 검증된 G 500g WE 조립 1계열을 영구 훈련 편입하고 완전한 팔 궤적과 별도 무하중 반전 두 원형을 사용한다. `v2-physical997/splits.json`은 학습 250/71, 공개 잔여 63/54, 선별 16/16개 장면/계열이다. `brake9981`은 원래 부모로만 비교하는 공개 가설이다. `v2-judge1001`은 독립 선별용이며 실용 봉인은 미개봉이다. GPU2 마감은 30일 08시 55분이다.
+
+2026년 12월 29일 21시 26분 KST. `map977` 네 묶음 64회 모두 회수해 SHA 대조 완료. 독립 판정은 `v2-map977-score/`의 네 파일에 있다. G 하중 12/16, H 하중 12/16, G 급반전 10/16, H 정지 후 재출발 6/16이 노출·균형·명령·정지를 함께 충족했다. 보호 종료 7회는 모두 전진 선회 해제 후 24틱에 양 뒷발 하중이 없었다. 이는 공개 원인 진단으로 선별이나 봉인 성적에 넣지 않는다. `map9791/2` 두 보드 진행 중. `v2-dev994` 공개 선별은 미노출 16개 장면에 부모 원본·재로드·학습 보정 끔을 같은 시드에서 교차 배치했다. `v2-runsel994` 두 보드 모두 각 2×24 사전 검산 완료, `v2-screen9941/2` 예약. 여섯 번째 학습용 실패 이웃은 별도 등록하며 미사용 216건은 아직 열지 않았다.
+
+2026년 12월 29일 21시 19분 KST. GPU1·2 `pilot972` 32회 로컬 회수 및 해시 대조, 부모 출력 일치·반전 첫 틱 토크와 차기 하중 변화 8/8. `mix974` 12회와 `v2-measure983/mixed.json`을 회수했다. 그리퍼 500g·4축·마찰 전환·0.9N·s 동시 작용에서 2도 경사 226101, 5mm 요철 226102는 검산과 기능 정지까지 통과했다. 경사 226102는 계측 켬·끔 모두 585틱 31.78도 보호 종료다. 요철 226101은 원 중력 토크 검산에서 한 요소가 20.1335µNm로 20µNm 한도를 넘었다. `v2-metrology984` 수치 진단을 별도 보존하고 원래 판정을 유지한다. GPU1 `map977gload`·`map977habrupt` 진단 32건 수집 완료, `map9791` 시작, GPU2 `map9772` 진행 중이다. `v2-deadline968`의 이전 `fit987` 미실행 예약과 `fit990` 후반 두 단계는 각각 `withdrawn987`과 `revisions990`에 보존했다. 무릎 직하점 실측·하퇴 충돌체 질량 검산을 담은 `v2-profiles988` 기준 `fit990{1,2}u0..2` → `fit992{1,2}u3..4` 10개 작업 등록. 6번 갱신은 공개 진단에서 원인을 선정한 뒤 연결한다. GPU2는 30일 08시 55분 제한이다. 신규 가중치와 미사용 성적은 아직 없다.
+
+2026년 12월 29일 21시 03분 KST. 31일 14시 납품 계획을 재개했다. 서버의 `go2-gen2-v2/v2-deadline968` 대기열과 `go2-968-lane1`·`go2-968-lane2`에서 부모 검산과 선행 결과 인수 4건을 확인했다. GPU2는 30일 08시 55분 종료, 이후 GPU1만 사용한다. 21시 00분 `pilot972overlap`·`pilot972control` 각 16회 시작, GPU2 감독자 재시작 후 동일 컨테이너를 재인수했다. 경사와 요철 `mix974climb`·`mix974undulation` 각 6회를 대기열에 넣었다. 물리 수집과 학습 승급을 구분한다. 다음 접속 시 `lane1.json`, `lane2.json`, 작업별 `result.json`, `review.ok`와 실제 실행을 대조한다. 기존 v10 보존, 신규 학습 기여와 미사용 일반화 미판정.
+
+2026년 12월 29일 20시 42분 KST. GPU1 `turn964control`·`turn965control`과 `brake967overlap` 각 네 건 종료 0, 회수 완료. `inc235/bound320/v2-summary966/report.md`에 좌우 복합 횡반전 8건씩 대조. 고정 하중 보정 961/965에서 15° 이내 및 정밀 정지가 6/8→8/8이지만 짧은 반전 추종은 미달이다. 추가 제동 967은 역방향 이동을 1.2~1.7mm 줄였으나 DQ 226101 기능 정지 상실로 폐기한다. 19시 16분 종료 후 후속 작업 없이 20시 41분 확인. M2 미승급, M3 외력·지형 미증명, 학습 기여 미증명. 같은 공개 네 건만으로 보정 반복을 중단하고 혼합 선별 및 서버 후속 연결을 우선한다. 최근 4건 단위 여섯 묶음 1409초 중 보행 루프 합계 약 352초다. 관련 테스트 71개 통과.
+
+2026년 12월 29일 19시 02분 KST. GPU1 `diag961overlap`·`v2-proof962` 종료 0. G500 네 축 좌회전 중 횡반전 4건은 최대 기울기 15° 이내와 정밀 정지 4/4다. DQ→AQ 15.80/16.46°에서 12.69/13.84°, 반응 220/160ms에서 170/150ms다. 반전 280ms 전체 평균은 여전히 명령 반대 방향이며 끝 100ms는 목표의 24.6/46.7%여서 추종 통과로 세지 않는다. AQ→DQ 한 시드는 7.60→9.61° 악화. `inc235/bound320/v2-summary963/report.md`에 28건 대조. GPU1 우회전 및 팔 시점이 다른 AE·DE 4건씩 `turn964control` PID 3988423 → 검산 성공 시 `turn965control` 순으로 tmux에 연결했다. 두 실험 사전 검사 완료, 원본·검산 결과 회수 전이다. 임의 환경 M2 미통과.
+
+2026년 12월 29일 18시 56분 KST. GPU1 `slew953` 종료 0. DQ→AQ 두 시드 15.19/16.54°이며 한 건은 280ms 내 50ms 연속 반응도 없어 제외. `roll956` 동일 앞·뒤 축 내 좌우 하중 분배는 13.37/15.84°, 왼쪽 동시 저하중 350/290ms, 반응 170/140ms, 네 건 정밀 정지 성공이다. `v2-proof957`은 착지 인계 틱에 미전달 CTS와 위치 출력을 비교해 종료 1, `v2-proof959`가 인계 틱과 실제 작성자를 검증하고 동일 기록으로 종료 0. `inc235/bound320/v2-summary958/report.md`에 원본 해시와 명령·팔 목표·초기 상태 대조 후 24건 요약. 지지 공백을 대각선 하중으로 보완한 `diag961overlap` 네 건 실행 중이며 `v2-proof962` 자동 검산 대기. 관련 테스트 69개 통과. M2 공개 진단이며 승급·신규 학습 없음.
+
+2026년 12월 29일 18시 43분 KST. GPU1 `frame950overlap`과 `v2-proof951` 종료 0, 원본 4건 회수. 좌표계 고정은 반전 전 상태·출력 동일, DQ→AQ 전 구간 최대 기울기 15.80/16.46°에서 18.01/16.06°, AQ→DQ 7.42/7.60°에서 11.46/14.23°로 채택하지 않는다. 기존 944에 반전 직후 CTS 관절 목표 변화량만 갱신당 0.20rad로 제한한 `slew953overlap` 4건 PID 3949586, `v2-proof954`가 첫 개입·명령·정지를 검산한다. 기존 한계 유지, 개발 환경 관련 테스트 45개 통과. 실험별 결과는 `inc235/bound320` 아래에서 확인한다.
+
+2026년 12월 29일 18시 38분 KST. 향후 보행 외력 영상은 실제 힘이 작용하는 물리 틱에만 작용점에서 힘 방향으로 빨간 화살표를 그린다. 길이는 힘 크기에 비례하며 비교 영상은 동일 축척을 쓴다. 지금은 영상 생성 보류. GPU1 `pair947overlap` 원본 32건 회수 및 `v2-proof948` 검산 종료 0. G500 4축 급반전에서 off·v9·v10 모두 정밀 정지 16/16, 15° 이내 14/16이다. DQ→AQ에서 왼쪽 동시 저하중(각 5N 이하)이 off 400ms, v9·v10 두 시드 450/370ms다. off 두 시드는 같은 무보정 동작이다. `frame950overlap`은 좌표계만 유지하는 횡반전 4건, `v2-proof951` 자동 검산 대기. 개발 환경 테스트 43개 통과. 승급 및 학습 없음.
+
+2026년 12월 29일 18시 27분 KST. GPU1 `flip944overlap`과 `v2-proof945` 종료 0, 원본 16개를 회수했다. 500g 그리퍼 네 축이 반전 시점과 감속 중 모두 움직였고 정밀 Stand는 16/16이다. D+Q에서 A+Q로 바꾼 두 건은 0.28초 뒤 정지 요청, 최대 기울기 15.80·16.46°로 일반 외란 한계 실패다. 왼쪽 속도가 5틱 연속 양수인 첫 시점은 반전 후 220·160ms였다. 반전 전과 후 구간을 각각 평균한 85~115% 추종은 16/16과 2/16이다. 짧은 펄스 응답 진단과 공식 판정을 구분한다. 18시 26분 01초 `go2-g1-pair947`이 같은 급반전의 보정 끔과 v9 대조 32건을 시작했다. PID 3922816 확인, `go2-g1-proof948` 검산 대기 중이다. 다음은 두 종료 코드, 원본 해시, 명령·상태 재현, AQ 최초 위반과 후반 속도를 대조한다. 실험 자료는 `inc235/bound320` 아래에 있다. 미승급.
+
+2026년 12월 29일 18시 21분 KST. 942 종료와 결과를 확인한 뒤 18시 18분 23초 GPU1 `go2-g1-flip944`를 시작했다. 기존 500g 그리퍼 네 축 제동 중첩 8장면에서 팔 복귀 중 이동 또는 선회 한 축을 반전하고 v10 두 시드와 940 제동기를 사용한다. 944의 control은 사전 검사만 끝났다. `go2-g1-proof945`는 물리 실행 뒤 등록 명령·반전 전후 추종·네 축 계측·최종 다리 출력·정지를 확인한다. 공개 개발 진단이며 승급하지 않는다.
+
+2026년 12월 29일 18시 14분 KST. GPU1 `v2-pair942` 종료 0, 공개 선별 PASS, 승급 없음. `inc235/bound320/v2-pair942/report.md`에 16장면 × 두 시드 × 세 구성 비교를 남겼다. 원본 96개 해시와 장면·초기조건 일치를 확인했다. 동일 제동기에서 보정 끔·v9·v10 모두 명령·균형·기능 정지 32/32, 정밀 Stand는 32·30·30/32, 최대 절대 기울기는 13.30·13.49·13.49°였다. 학습 보정을 켠 경우 첫 AQ 두 건의 정밀 정지 유지가 138틱에서 49·84틱으로 짧아졌다. v10은 보행 중 리니어 실측 폭 20.05~100.10mm, 제동 중 네 축의 목표가 고정됐다. 이번 결과에서 추가 RL의 우위는 입증되지 않았다. 서버 예약분은 모두 종료했다. 다음은 공통 제동기와 같은 부모를 유지해 제동 중 팔 운동·급전환 상황의 보정 기여를 비교한다. H1 공개 96회를 그대로 반복하지 않는다.
+
+2026년 12월 29일 18시 00분 KST. `carry940base`와 `carry940novel`을 검산했다. 공개 16장면 × 시드 2개에서 기능 정지 30→32/32, 정밀 Stand 28→30/32다. 남은 정밀 미달은 첫 묶음 AQ의 49·84틱이다. 보호 종료가 사라졌다. 기존 935의 30건과 수정 939의 두 건에서 상태·관절 목표·정책 출력 기록이 동일했다. 로컬 원본과 검산 파일을 회수했다. `go2-g1-pair942`가 18시 00분 17초 GPU1에서 같은 제동기를 쓴 v9와 학습 보정 끔 64건을 시작했다. 결과 수신 전까지 학습 기여 판정은 보류한다. 공개 선별로 미사용 시험을 대체하지 않는다.
+
+2026년 12월 29일 17시 48분 KST. GPU1 `tripod939WQ`는 935와 첫 60ms의 출력이 일치하고, 감속 후 두 시드 모두 정밀 Stand까지 통과했다. 최대 기울기 32.09→8.17°·32.05→8.20°, 양 뒷발 동시 저하중 최장 390→120ms·800→120ms, 기능 정지 154·167틱, 정밀 정지 131·146틱이다. 두 건의 원본과 독립 검산을 회수했다. 17시 48분 05초 `go2-g1-carry940`에서 수정본 전체 32건을 시작했다. 935의 기존 성공 30건 및 939의 수정 2건과 상태·모터 출력을 대조한다. 17시 48분 21초 941 사전 검사 완료, `go2-g1-pair942`는 940 양쪽 묶음과 재현 검산을 모두 통과할 때만 종전 정책과 보정 끈 대조 64건을 실행한다. 아직 후보 선별 중이다.
+
+2026년 12월 29일 17시 45분 KST. `carry935novel`은 14/16이다. 공개 두 묶음 합계 기능 정지 30/32, 정밀 Stand 28/32, WQ 두 시드 자세 한계 보호 종료다. 935와 937 모두 종료 3, 대조군 미실행이며 로컬에 32개 원본과 검산 결과가 있다. WQ의 정지 요청 60ms 뒤 두 앞발과 왼쪽 뒷발이 하중을 받았는데도 완만한 감속을 계속했다. 이후 두 뒷발이 동시에 5N 이하인 최장 시간이 390·800ms다. 17시 44분 49초 GPU1 `tripod939WQ`에서 기존 인계 6틱·감속 종료 24틱을 유지하고 앞발 둘과 대각 뒷발이 지지하며 바깥 앞발이 96.5mm 이상 앞에 있을 때 기존 지수 감속을 선택한다. 공개 기록에서 변경 조건은 두 건뿐이다. `go2-g1-carry940`은 두 건 검산과 기능 통과 시에만 후속 검증을 실행한다. 승급은 없다.
+
+2026년 12월 29일 17시 37분 KST. GPU1 감싸기 1kg 공개 첫 8방향 × 두 시드 `carry935base`에서 기존 925와 비교해 안정 16→16, 명령 추종 포함 기능 정지 15→16, 정밀 Stand 13→14다. 회복 개입·보호 종료 없이 기능 정지 16/16이며 정밀 미달은 AQ 두 시드다. WE와 AQ의 4건을 새 프로세스에서 재현하고 16개 결과를 로컬에 수신해 해시를 대조했다. 17시 36분 43초 같은 정책으로 `carry935novel`의 두 번째 공개 16건을 시작했다. `v2-match936` 사전 검사 종료 0, `go2-g1-pair937`은 두 묶음 통과 후 대조 64건만 실행한다. `inc235/bound320/v2-carry935`와 `jobs-carry935base`를 보존한다. 아직 공개 선별 중이며 학습·승급·실기 반영은 없다.
+
+2026년 12월 29일 17시 31분 KST. GPU1 `damp934AQ`는 첫 hold 전까지 929와 실제 명령이 일치했다. 226101의 정지 확인 뒤 최대 속도가 22.10→18.97mm/s로 줄었다. 226102는 7.34→6.63mm/s다. 기능 정지 유지는 163·176틱으로 양쪽 모두 합격이다. 정밀 Stand는 49·84틱이다. 마지막 100틱 중 51·16틱 동안 몸통 기준 발 XY 오차가 10mm를 넘었고 최대 13.97·11.04mm다. 같은 구간의 관절·높이·기울기 오차는 모두 기준 안이다. 로컬 원본·명령 재생과 수신 해시를 확인했다. 17시 30분 37초 시작한 `go2-g1-carry935`가 1kg 감싸기 공개 8방향 × 두 시드부터 검산한다. 뒷묶음까지 통과하면 `go2-g1-pair937`이 사전 검사한 936의 기존 정책 및 보정 끈 대조군과 비교한다. 가중치 변경·미사용 시험·승급은 없다.
+
+2026년 12월 29일 17시 27분 KST. `floor929AQ` 상태·모터 기록과 검산을 회수했다. 정착 보정량을 제한하니 AQ 226101은 최종 1초 최저 하중이 0→27.7N, 기능 정지 연속 유지가 0→142틱이다. 정지 판정 뒤 632틱에 속도가 다시 0.02m/s 이상이 되어 불합격이다. 226102는 173→176틱으로 합격이다. 930은 대기 종료 3, 932는 실행 전 결합된 제동 소스와 분리된 검산기 간 경로 차이로 종료 1이다. 둘 다 물리 실행 0회다. 경로를 구분한 GPU1 `damp934AQ`는 17시 26분 43초 시작했다. 지지가 회복된 횡행의 자세 유지 첫 320ms에 기존 전진 제동의 수평 감쇠를 적용한다. 기존 명령·목표·안전 기준을 고정했다. 두 시드의 기립·정지와 실제 명령 재현이 통과해야 대기 중인 `go2-g1-carry935`가 기존 16회부터 비교한다. 미승급.
+
+2026년 12월 29일 17시 20분 KST. GPU1 `carry925base`는 WE·DQ 예비 4건을 새 프로세스에서 재현했다. 1kg 감싸기에서 기립·안정 16/16, 기능 정지 7/8·8/8, 정밀 정지 6/8·7/8이다. AQ 226101은 네 발 하중을 확보한 다음 다시 뒷발이 가벼워져 정착을 마치지 못했다. 925와 927 모두 종료 3으로 다음 장면과 대조군은 실행하지 않았다. 로컬 수신한 16개 원본의 해시를 확인했다. 17시 19분 31초 `go2-g1-floor929`에서 AQ 두 시드의 최종 정착 보정만 제한해 비교 중이다. 학습·승급은 없다. 서버의 사용하지 않는 데모 1~7번 이미지 14개와 전용 캐시 84개만 회수했다. 이전 시연본은 서버 `~/.local/share/elesim-demo-retired-20261229/RECOVER.md`를 따라 복원한 후 선택한다. 8번 복구본과 현행 설치 및 연구 실행 이미지를 보존한다.
+
+2026년 12월 29일 17시 10분 KST. GPU1 `taper920WE`는 1kg 감싸기 전진 우회전에서 대각 지지를 확인하며 최대 6틱 동안 인계를 기다렸고, 6틱 뒤에도 바깥 앞발이 무거운 226101만 남은 감속 초반을 완만하게 했다. 기립 보정만 복원한 915 대비 제동 요청까지 상태·명령이 일치했고 양 뒷발이 각각 5N 이하였던 최장 시간이 430→100ms, 610→30ms로 줄었다. 최대 기울기 9.71°·9.34°, 정밀 Stand 169·182틱이다. 동일 제어기의 `step923DQ`는 우횡보 좌회전 두 시드 모두 통과, 최대 11.27°·11.53°, 정밀 유지 120·101틱이다. 이 네 건은 진단용이다. 17시 09분 53초 `go2-g1-carry925`에서 기존 8방향 × 두 시드로 새 프로세스 재현 및 전체 비교를 시작했다. 네 건의 상태·모터 출력 재현과 첫 16회 선별이 모두 통과해야 다음 16회를 진행한다. 미사용 검증·승급은 없다. 도커 정리와 별개로 `merry-penguin` 실행 이미지를 유지한다.
+
+2026년 12월 29일 17시 01분 KST. GPU1 `boost915WE` 1kg 전진 우회전 두 건은 기립 보정 복원으로 첫 피치 오차 1.359→0.735°, 준비 0→2/2였다. 두 건 모두 해제 후 240ms에 양 뒷발 0N, 동시 5N 이하 최장 430·610ms로 보호 종료했다. `v2-replay918/WE.review.json`에 기립 출력과 제동 검산을 보관했다. boost914는 재출발 기립 초기화도 있어 소스 복사 전 중단, replay917은 검산기 호출 형식 오류로 원본을 그대로 918에서 재사용했다. 16시 59분 53초부터 `go2-g1-taper920`에서 같은 두 시드의 하중 인계 대기와 감속 곡선만 변경했다. `go2-g1-replay921`은 원본과 해제 틱까지의 기록·출력 일치 및 제동을 판정한다. 조건과 종료 시한은 같다. 실행본은 공개 진단 전용이며 승급·학습으로 세지 않는다.
+
+2026년 12월 29일 16시 53분 KST. GPU1 `wrap899base`의 1kg 감싸기 8방향 × 두 시드는 16회 모두 기립 준비에서 피치 기준을 초과했다. 기능 정지만 따로 보면 6/8·5/8, 보호 종료는 WE 두 시드와 DQ 226101이다. `v2-hold901`과 `v2-pair905` 종료 3을 확인했다. 신규 장면과 대조 실행은 보류했다. 기립 보정과 제동 중 뒷발 하중 소실은 따로 진단한다. 사용자가 요청한 실속도 영상 `workbench/evidence/generated/go2-gen2-1222g1/Go2-v10-G500-limits-1x.mp4`는 성공한 500g SE 및 WQ 충격 두 장면을 원속도로 이어 붙였다. 원본 해시와 406프레임을 검증했다. 승급은 없다.
+
+2026년 12월 29일 16시 43분 KST. GPU1 그리퍼 500g 대조를 회수했다. 보정 끔·v9·v10은 각각 32/32 균형·명령·기능 정지·정밀 Stand를 통과했다. 동일 16개 장면의 최대 기울기는 각각 11.88°, 14.13°, 14.13°다. 현 제동기를 쓴 이 표본에서 새 학습 보정의 이득은 확인되지 않았다. `inc235/bound320/v2-effect906/report.md`에 전후 표와 `v2-evidence902`의 영상 근거를 연결했다. `v2-groups892/run.rc`는 0이다. `go2-g1-hold901`이 16시 43분 4초 `wrap899base`를 시작했고 45초에 물리 모델 준비 중이다. `go2-g1-pair905`는 두 묶음의 독립 검산 뒤에만 진행한다. 완료된 대조를 재실행하지 않는다. M2 전체 및 미사용 검증은 미완료다.
+
+2026년 12월 29일 16시 42분 KST. GPU1은 그리퍼 보정 끔·v9 64회 물리 기록을 마치고 `v2-groups892`에서 두 시드의 최종 출력을 재현하는 중이다. `inc235/bound320/v2-evidence902/report.md`에 v10의 네 축 동시 이동과 0.90 N·s 충격 한 장면을 별도로 기록하고 영상과 원본을 검증했다. 두 시드 최초 32회에서 통과했어도 보정 기여는 대조 후에 판단한다. `go2-g1-hold901`은 그리퍼 대조 통과 시에만 1kg 감싸기 기존 16회와 선별 통과 후 신규 16회를 차례로 실행한다. `go2-g1-pair905`는 두 묶음의 통과 시에만 같은 조건의 보정 끔·v9 64회를 수집한다. 세션과 독립된 서버 대기열이며 `v2-wrap899`와 `v2-match904`의 사전 검증, 로컬 개발 환경의 관련 검사 201건이 통과했다. 진행 중인 보행 연구는 공개 진단이며 실기·공식 평가·추가 학습은 하지 않았다.
+
+2026년 12월 29일 16시 31분 KST. GPU1 보행 공개 선별에서 v10 두 시드는 그리퍼 500g, 팔 네 축 동시 운동 16장면의 32회 모두 균형·명령·기능 정지·정밀 Stand를 통과했다. 제동 중 팔을 움직인 16회 최대 기울기는 14.13°, 먼저 멈춘 다른 16회는 12.08°였다. 같은 입력의 보정 끔·v9 대조 64회는 `go2-g1-groups892`가 16시 28분부터 실행 중이다. `v2-audit881/run4.rc`는 무충격 자료를 읽으며 fault 항목을 누락한 오류다. 원본 4개를 `v2-read896/review.ok`로 재검산했다. 전진·좌회전 한 장면에서 하중을 인계할 때 몸통에 0.90 N·s를 가했고 두 시드 모두 이후 0.5초 시한과 다음 추종 구간, 정지를 통과했다. 강한 충격 일반화나 M2 승급 근거로 쓰지 않는다. `v2-wrap895`는 1kg 감싸기용 기존 8개와 새 8개 입력이며 실행 전이다.
+
+2026년 12월 29일 16시 20분 KST. GPU1 phase862overlap의 500g 그리퍼·팔 네 축·복합 보행 8장면에서 DR v10 두 시드 모두 균형·명령 수행·기능 정지·정밀 Stand 8/8이다. 팔 네 축은 실제 감속 358/358틱에 함께 움직였다. 센서만 출발값으로 고정한 동일 상태 재생에서 16회 모두 보행·감속 출력이 달라졌다. 실제 보행 개선을 입증한 비교는 아니다. 검산용 모델 누락은 해당 실행의 원본 팔 모델과 충돌 메시를 지문 대조하여 복원했고, 기존 16회 재실행 없이 검산했다. 첫 실패 로그는 보존했다. workbench/evidence/generated/go2-gen2-1222g1/Go2-v10-G500-SE-1x.mp4는 4.34초에 롤 14.13°를 기록한 후진 우회전이고 같은 폴더의 Go2-v10-G500-WE-1x.mp4는 마찰계수 0.945→0.662 전진 우회전이다. 두 영상 모두 실속도 25fps로 저장한 링크 자세를 사용했다. 각각 202·194프레임을 전부 디코딩했다. 파란색은 저마찰 구역, 주황색 구는 가상 파지물의 관성 위치다. 외력과 경사는 없다. 16시 16분 37초부터 비중첩 대조군 16회를 진행 중이다. 외력 한 장면의 사전 점검까지 완료했고 두 묶음의 판정 후에만 실행 가능하다. 충격이나 미사용 환경에서의 성능은 미확인이다.
+
+2026년 12월 29일 16시 10분 KST. GPU1 공개 감싸기 250g 보존 시험 두 시드에서 각각 16/16이 균형·명령·기능 정지·정밀 Stand를 유지했다. 최대 기울기는 각 9.82°·11.36°다. retain858·ledger859·rail860 종료 0, ledger859의 실용 M1 후보 판정은 참이다. 500g 대조군 포함 128회 제동·리니어 기록을 확인했다. 실용 선별이며 공식 승급은 없다. 16시 08분 51초부터 GPU1의 phase862overlap에서 그리퍼 500g·팔 네 축·제동 중첩 8장면을 v10 두 시드로 실행 중이다. 검산 통과 시에만 비중첩 대조 8장면을 두 시드로 추가한다. ramp868과 sensitivity875가 제동 목표와 팔 센서에 대한 출력을 따로 검사한다. 검산용 접촉 지점과 0.90N·s 외력 입력 모듈을 분리했으며 물리 외력 시험과 v11 학습은 아직 실행하지 않았다.
+
+2026년 12월 29일 16시 04분 KST. GPU1의 감싸기 500g 공개 16장면에 제동기 focus856을 공통 적용했다. 보정 끔·v9·v10 모두 두 시드 합계 균형·명령·기능 정지 32/32, 정밀 Stand는 각각 28·30·30회다. v10과 v9의 최종 토크는 제동 시작 0~30ms부터 달라졌고 다음 틱 반응도 달랐다. v10만의 성공 증가는 없었다. 리니어 노출 96회와 제동 목표 28,800틱을 대조했다. 근거는 workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-effect871/report.md다. 250g 보존 시험은 첫 16회 정밀까지 통과, 나머지 16회 실행 중이다. 통과 시에만 서버에서 그리퍼 500g과 팔 4축 제동 중첩을 확인한다. v11 학습은 실행하지 않았다. 별도 Robot 설정 변경 후 새로 만든 16개 입력의 이동 경로와 하중은 기존과 일치했고 과거 원본으로 인정된 사례는 없었다. 과거 판정 자료와 새 설정의 출처를 분리해 연구 회귀 585건이 통과했다.
+
+2026년 12월 29일 15시 49분 KST. 보행 영상 요청으로 공개 성공 궤적 두 개를 실속도 25fps로 렌더링했다. workbench/evidence/generated/go2-gen2-1222g1/Go2-v9-H1000-AQ-1x.mp4는 과거 명목 v9의 1kg·실측 μ 0.6993·리니어 100.08mm 좌횡 좌회전이다. 최대 기울기 7.93°, 제동 발 밀림 22.51mm, 마지막 정밀 유지 1.44초다. 같은 폴더 Go2-v10-H500-SQ-1x.mp4는 screen857dr1의 dr226101 후진 좌회전으로 500g·리니어 63.07mm, 명령 중 최대 기울기 12.05°, 마지막 정밀 유지 2.01초다. 두 영상은 몸통과 네 발 좌표를 대조한 실제 저장 링크 자세와 하중 관성에 맞춰 표시한 가상 원통을 사용했다. 각 JSON에 원자료·정책·영상 해시를 남겼고 197·187프레임을 전부 디코딩했다. 외부 충격이나 경사 검증 또는 일반화 판정에는 쓰지 않는다. 15시 48분 58초 GPU1 screen857off_prev0·1은 각 15/32 결과 기록 중이었다. 기존 조건부 대기열을 유지한다.
+
+2026년 12월 29일 15시 44분 KST. GPU1에서 v10 가중치를 고정한 감싸기 500g 공개 screen857dr0·1의 16장면 × 두 시드가 균형·기능 정지·명령 수행 32/32, 정밀 Stand 30/32였다. 각 시드 16/16과 15/16이다. 최대 롤·피치 절댓값 12.06°, 보호 중단과 확인 보류 0건이다. rail860에서 리니어 전 구간 32/32를 확인했다. WQ-0 두 건은 왼앞발이 몸통 기준 10mm를 57·48틱 넘었다. 기능 정지 유지는 132·135틱이고 정밀 유지는 43·52틱이다. 이 두 건은 정밀 회귀에 남긴다. inc235/bound320/v2-report866/report.md와 inputs.sha256에 비교와 근거를 보관했다.
+
+서버 go2-g1-ramp868은 기존 후진·횡이동 감속 검산 공백을 보완한다. 32회 × 300틱에서 제동식과 기록된 3축 속도 명령의 최대 차이는 0이다. 실제 속도 일치나 정밀 정지를 뜻하지 않는다. 개발 환경 회귀 569건 통과. 15시 41분 44초에 보정 끔과 이전 후보 대조 screen857off_prev0·1이 GPU1에서 시작했다. 두 작업이 준비됐고 대조 64회 완료 전이다. 대조가 검증되면 250g retain858 → ledger859·rail860 → 4축·마찰·그리퍼 500g phase862 순으로 진행한다. 판정은 계속 보류다. 새 실험을 중복 제출하지 않는다.
+
+서버 v2-pre864의 기존 v10 명목·무작위 네 가중치와 4축 연습 입력 검산은 완료했다. v2-cal865 합성 명령 32개의 정상 추종 보상이 대기·미끄러짐·미정지를 앞섰다. 별도 v2-cal863의 무가력 20회에서 고정 시각의 120ms 창은 실제 하중 인계를 11회 포함했고 하중에 맞춘 창은 20회였다. 위 두 분석은 추가 학습, 네 축 물리 노출, 강한 충격 회복의 근거가 아니다. 실용 M1과 공식 2단계 및 미사용 검증은 아직 대기 중이다.
+
+2026년 12월 29일 15시 29분 KST. GPU1 공개 WQ-812 감싸기 500g 약점 2건에서 두 시드 모두 기능 정지와 정밀 Stand를 회복했다. 시드 226101은 screen832에서 최대 32.39°로 보호 중단, focus848에서 7.67°로 기울기는 잡았으나 정지 말미 100틱 중 71틱에 발 하중이 부족했다. 정지 88틱 뒤 세 번째 착지 시 바깥으로 움직이는 속도에 지지 높이로 계산한 역진자 시정수를 곱해 마지막 몸통 이동량에 더했다. gen2_transfer_drift는 240ms·30mm와 기존 하중·지지 삼각형 검사를 유지한다. 새 제동은 가중치를 바꾸지 않았다.
+
+dry855 검산에서 예상한 첫 명령 차이는 88틱(8.83→17.01mm)이었다. focus856 물리 기록에서도 일치했고, 114틱 뒤 왼앞발을 옮겼다. 최대 기울기 10.31°, 안정·정밀 유지 127틱이다. 226102는 focus848 대비 전체 물리 기록과 관절 명령이 같고 7.46°, 169틱이다. 두 실험의 시드·초기 상태·명령·환경과 제동 출력을 검산했다. focus848 최초 채점에 빠졌던 Stand 참조는 원본과 같은 해시로 복구해 물리 재실행 없이 검산했다. screen851·retain852는 선행 실패로 미실행, ledger853은 미채택 집계를 확인했다. 설치된 개발 환경 회귀 541건 통과.
+
+서버 diagnostics/go2-gen2-v2에서 GPU1만 사용한다. go2-g1-screen857은 15시 28분 54초에 screen857dr0을 시작했다. panel850은 이전 8장면과 개발 새 8장면으로 구성했고 사전 입력과 영수증을 보존했다. 입력 파일은 로컬 inc235/bound320/v2-panel849와 서버 v2-panel850에 있다. 현재 묶음부터 dr1, 대조군 off_prev0·1, 250g retain858, 집계 ledger859와 지지·리니어 실측 rail860을 연결했다. 모두 검증될 때만 phase862에서 그리퍼 500g·팔 네 축·마찰 변화 중 제동 16건을 실행하고 결과에 따라 비중첩 16건을 더 본다. phase845는 사용하지 않는다. 이 대기열은 훈련이나 자동 승급을 하지 않는다. 실용 M1, 강한 외력, 미사용 시험과 공식 2단계 승급은 아직 확인되지 않았다.
+
+2026년 12월 29일 15시 19분 KST. GPU1 500g 감싸기 screen832는 시드 226101·226102 순 실용 15/16·16/16, 정밀 14/16·15/16. M1 미통과다. WQ-812 첫 시드 한 건에서 정지 223틱 뒤 기울기 32.39°로 body_envelope가 발동했다. screen832와 retain833 종료 코드 3으로 보정 끔·v9 대조 및 250g 회귀를 실행하지 않았다. ledger835는 집계만 정상 종료했다. rail843은 31건의 리니어 왕복과 지지를 확인했고 실패 건의 접촉과 마지막 기하 위반을 따로 기록했다.
+
+실패 건의 정지 인계는 37틱, 앞발 도달은 몸통 기준 124·66mm, 잔여 전진 0.12m/s였다. 감속을 앞당긴 경우에만 몸통 전진을 제한해, 지지 폭이 짧은 이 경우 보정이 생략됐다. 83틱 이후 왼앞발 이동을 기다리다 양 뒷발 하중이 사라졌다. 실측 발 위치·속도·하중으로 같은 제한을 허용하는 gen2_measured_reserve를 추가했다. 감속 시각·목표 발 위치·하중 보호와 RL 가중치는 고정했다. 설치 개발 환경에서 522건 통과. dry847에서 과거 32건 중 WQ-812 두 건만 38틱에 명령이 달라져 각각 몸통 전진을 14.38·14.55mm 제한한다. 서버 diagnostics/go2-gen2-v2의 go2-g1-focus848은 15시 17분 51초 그 두 건의 물리 검증을 시작했다. 결과는 v2-focus848/run.rc·review.ok·focus.json을 확인한다.
+
+네 축 그리퍼 500g phase790은 source838·pre839·verify840·phase845에서 입력과 실행 준비만 대조했다. phase845는 미통과한 screen832의 제동기로 고정되어 실행하면 안 된다. 실제 M1 통과 후보로 다시 묶고 정지 시 팔 운동 중첩부터 확인한다. 강한 외력과 미사용 시험은 미확인이다.
+
+2026년 12월 29일 15시 02분 KST. GPU1의 500g 감싸기 공개 WQ-782 두 시드 진단. 기존 v10 screen799는 총 30/32, 해당 장면 최대 기울기 31.93·31.56°로 보호 종료. 제동 시 발 디딤을 유지하고 몸통 목표를 21.95·21.62mm 덜 전진시킨 focus825는 9.74·9.06°로 완주했다. 첫 기립 확인 후 최고 속도 20.73·22.06mm/s가 20mm/s를 7·13틱 넘어서 기능 정지에 실패, screen826·retain827은 rc3으로 미실행.
+
+감쇠를 Stand 첫 24틱까지 유지한 뒤 8틱에 걸쳐 줄이는 gen2_hold_damping을 기존 gen2_trunk_reserve와 함께 평가한다. 회귀 테스트 447건 통과. v2-replay829·dry830은 32건 중 기존 성공 30건의 관절 명령이 그대로이며, focus825와 비교해 162·144틱의 첫 hold 명령부터 변경된다고 예측했다.
+
+focus831·rebound834 검산 rc0. 동일한 장면과 제동에서 두 시드 모두 예측한 틱에만 첫 명령 차이가 나타났고, 실용 정지 2/2, 정밀 0/2다. 최대 기울기 9.74·9.06°, 첫 기능 정지 확인 뒤 최고 속도 18.47·18.86mm/s, 재이탈 0틱, 최종 기능 기립 134·153틱이다. 정밀 기립은 50·76틱이며 발 위치 또는 롤·피치 오차가 늦게 수렴했다. 이 두 건은 진단용이다. 직전 30건과 더해 전체 통과라고 기록하지 않는다. 결과표는 workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-report822/report.md에 있다.
+
+GPU1 전용 서버 diagnostics/go2-gen2-v2의 go2-g1-screen832가 15시 01분 19초 screen832dr0 시작, 15시 02분 15초 물리 작업자 PID 3565600 확인. 가중치 v10 고정. panel812의 8개 기존+8개 신규 공개 입력을 두 시드로 검사한다. 통과한 경우만 보정 끔·v9 대조 64건, 대조까지 통과하면 go2-g1-retain833에서 full724의 250g 회귀 32건을 진행한다. go2-g1-ledger835가 지문과 실행 수, 시드별 성적, 미실행 여부를 자동으로 정리한다. 재개할 때 v2-screen832/chain.log와 chain.rc, 각 묶음 .ok·review.ok, v2-retain833 및 v2-ledger835/summary.json부터 확인한다. rc3은 평가 탈락, 다른 비정상 종료는 검산 또는 실행 오류로 구분한다. 중복 실행하지 않는다.
+
+M1과 공식 2단계는 미확정이다. 이 시험은 감싸기·평지와 리니어 단독을 다룬다. 제동과 팔 4축 운동이 실제로 겹치는 phase790은 M1 확보 뒤에 진행한다. 일반 외란·강한 충격·지형·미사용 환경은 이 가중치로 아직 검증하지 않았다. 실기·배포·GPU2 미사용.
+
+2026년 12월 29일 14시 54분 KST. GPU1 실용 M1. 500g 감싸기·리니어 단독 운동을 쓴 screen799의 기존 16건은 기능 16·정밀 14, 신규 16건은 14·14다. 각 시드의 기능 15/16, 두 시드 모두 전진 좌회전 WQ-782 정지 때 자세 보호 종료. screen799·retain806은 탈락으로 끝났고 아직 대조 64건과 회귀 32건은 수행하지 않았다. inc235/bound320/v2-report822/report.md에 비교를 남겼다.
+
+같은 2건에 늦은 뒷발 높이를 보정한 focus811과 앞발 여유에 따라 CTS 출발을 유지한 focus819가 모두 기능 0/2다. screen820·retain821 rc3. 두 후보 폐기. 착지 지점을 그대로 두고 몸통의 전진 목표만 줄이는 gen2_trunk_reserve를 추가했다. v2-replay823·dry824 독립 재생 32건에서 기존 성공 30건은 출력 동일, 실패 두 건은 제동 후 30틱부터 변경, 목표 감소량 21.95·21.62mm다. 지지 확인과 정지 시한을 유지한다. 회귀 테스트 418건 통과.
+
+서버 diagnostics/go2-gen2-v2에서 go2-g1-focus825가 14시 51분 49초 GPU1에 두 건을 제출했다. 실행 전후 지문과 재생을 확인한다. 둘 다 기능 복구 시에만 go2-g1-screen826이 사전 등록한 panel812의 기존 8+신규 8을 두 시드로 검사하고 통과해야 대조를 실행한다. 검산이 끝나야 go2-g1-retain827이 full724의 250g을 다시 실행한다. 서버의 run.rc·chain.rc·review.ok와 동작 기록부터 회수하고 기존 묶음을 재시작하지 않는다. M1 미통과, 공식 2단계 미승급. 4축 제동과 충격 0.90·1.40·2.00 N·s는 현 후보 미실측이다. 실기, 배포, GPU2 및 미사용 시험을 제외했다.
+
+2026년 12월 29일 14시 30분 KST. GPU1 실용 M1. pair787·proof786은 2세대 v9에서 제동 보정만 시드 226101·226102의 명목 및 무작위 각각 11,520틱, 합계 46,080틱을 검산했다. v10 네 가중치와 학습 영수증을 로컬 inc235/bound320에 보관했다. 한 블록 완료나 승급으로 세지 않는다. screen788은 감싸기 500g 리니어 운동 8방향 × 두 시드에서 균형 15/16, 실용 14/16, 정밀 13/16으로 탈락했다. SQ-1 보호 종료와 WQ-0 마지막 73틱 유지로 나머지 80건 생략. follow794에서 v9 lead771 대비 세 번째 발만 옮긴 center793은 3/4 유지, 정밀 0/4라 제외했다. v2-dry803은 마지막 지지 재확인 옵션을 저장 궤적 20건에 검산했다. 실패한 2건에서만 해제 +109틱에 첫 명령이 바뀐다. 가상 재생의 변경은 정지 성공 증거가 아니다.
+
+GPU1 go2-g1-screen799는 같은 v10 가중치로 네 발이 충분히 실렸을 때 감속을 10ms 당기고 첫 지지 삼각형과 짧은 뒷발 디딤을 재선택한다. 기존 8장면×2시드에서 실용 16/16, 정밀 14/16. 최소 기능 정지 132틱. v2-review805가 정지 전 상태·관절 명령 일치 16/16, 제동 명령 변화 3건과 뒤이은 하중 변화를 검산했다. SQ-1의 기울기 32.38→11.53°, WQ-0의 두 번째 시드는 정지 73→135틱. 추가 지지 보정은 새 16건에 개입 0회라 적용하지 않았다. 두 번째 공개 8장면은 14시 29분 49초 screen799dr1 시작. 통과하면 같은 제동기로 보정 끔 및 v9 대조를 한다. go2-g1-review805는 새 장면도 검사하며 go2-g1-retain806은 500g 검산·대조 통과 시에만 250g을 검사한다. 해당 폴더의 chain.log·chain.rc 및 review805/run.log·run.rc, 영수증을 확인하고 중복 실행하지 않는다. rc3은 탈락이나 선행 탈락으로 인한 생략이다.
+
+실용 M1 미확정, 공식 2단계 미승급. 4축 phase790 중첩 계획과 5단계 충격 계획은 신규 실측으로 세지 않는다. 기존 impact447은 WQ 한 방향이다. 신규 250g 회귀, 네 축, 일반 외란·강한 충격, 미사용 환경은 별도 증거가 필요하다. 실기·배포·GPU2 미사용.
+
+2026년 12월 29일 14시 07분 KST. GPU1 실용 M1. 500g H 전진 좌회전 v9 두 장면×두 시드의 기능 성공은 plant738 1/4, 감속 10ms 선행 lead771 3/4, 20ms 선행 lead772 1/4, 추가 감쇠 damp775 0/4. 정밀 Stand는 모두 0/4다. follow776 rc0 및 원본 지문 회수. 학습 전 검산에서 보상 버전 차이를 찾아 실행 전 pair781·screen784를 종료했다. 이전 대기열을 재시작하지 않는다.
+
+서버 diagnostics/go2-gen2-v2의 go2-g1-pair787이 v9 보존 후 제동 보정만 학습한다. proof786은 작업자와 같은 보상·시계로 독립 검산한다. 첫 시드 226101 명목·무작위 11,520틱씩 통과, 무작위 WE 양 부호 보호 종료 2건 유지. WQ에서 정지 요청 409틱, 모터 410틱, 하중 411틱. 226102는 14시 02분 34초 시작해 14시 07분 두 프로세스 3413187·3413188 확인. 완료 뒤에만 go2-g1-screen788에서 공개 두 시드 × 8방향을 먼저 선별한다. rc3은 탈락이며 전도·정지 실패를 명령 추종으로 상쇄하지 않는다. go2-g1-follow794는 실측·주입 자료를 재검산하며 지문과 조건이 맞고 WQ의 안정 정지 미달이 남을 때만 v9 lead771 대비 center793 4건을 실행한다. 셋의 chain.rc, review.ok, 로그와 실제 GPU1 작업을 먼저 확인한다. 원본과 제어기별 영수증은 로컬 inc235/bound320의 같은 이름 폴더에 수집한다.
+
+공개 4축 phase790은 그리퍼 500g 입력 계획이다. 기존 필드 제어기 지문 07198c20 복구, 별도 경로를 검증 중이다. 강한 외력의 5단계 평가 계획 및 합성 시험은 실측으로 세지 않는다. 기존 공개 impact447은 WQ 한 방향 12건에 한한다. 2단계 미승급, 공식 관문·미사용 시험 불변. GPU1만 사용한다.
+
+2026년 12월 29일 13시 45분 KST. GPU1 375g 감싸기 middle754 완료. 143/144이고 유일한 실패는 prev226101 WQ-0 기울기였다. v9 무작위는 두 시드 모두 16/16, 정밀 Stand 최단 107·108틱, 최대 기울기 10.82°·10.95°다. 명목·보정 끔도 각 16/16이다. v2-middle754/decision.json, audit767·ledger768 및 독립 재생 144건 39,560틱 지문을 회수했다. chain766 rc3은 기존 500g 상향 차단이다. verify766은 Stand 상대 경로 누락으로 중단되어 v2-resume785에 실패 로그를 남기고 같은 지문의 기준을 연결한 뒤 물리 재실행 없이 검산 rc0을 확인했다.
+
+서버 go2-g1-focus773에서 13시 44분 39초에 500g 감속 시점 비교 lead771·772 각각 4건 제출. follow776은 필요시 damp775를 4건만 수행한다. 이후 pair781이 v9 네 부모를 복원한 brake780 제동 전용 첫 업데이트와 독립 검산을 진행한다. 1,496개 기존·예약 입력과 겹치지 않는 32개 장면, 두 시드의 명목·500g H 각 11,520틱이며 첫 쌍에서 제동 전 일치와 실제 모터·하중 반응이 필수다. 리니어만 움직이는 훈련으로 네 축 검증은 별도다. 네 분기 검산 후에만 screen784가 실용 선별을 진행한다. panel782 기존 8개부터 두 시드 검사, 가능할 때만 신규 8개와 보정 끔·이전 대조로 확대한다. screen784 rc3은 실용 탈락이다. 각 v2-*/chain.rc·review.ok·로그와 GPU1 PID 확인 전 중복 제출 금지. 새 v10 성능·승급은 미확정, 공식 시험·봉인 불변. 로컬 inc235/bound320/v2-drill778 및 v2-panel782에 입력 보존. 설치 개발 환경 관련 테스트 412건과 추가 18건 통과. GPU2 사용 금지.
+
+2026년 12월 29일 13시 22분 KST. GPU1 middle754 375g 공개 진단 43/144 저장, 두 작업 PID 3326718·3326835 확인. DR WQ 네 건의 마지막 정밀 Stand 110·108·107·110틱, 전체 판정 전. 기존 v9 두 시드와 대조 기록 유지. 새 go2_gen2_functional_stop·go2_gen2_brake_probe로 재생·동시 채점, v2-replay770/plant738.json의 DR WQ 2장면×2시드 재현에서 기능 1/4·정밀 0/4. GPU1 go2-g1-focus773 PID 3336453 대기. chain766 rc3, verify766 rc0, 250g 144건과 375g WQ 4건 검산 후에만 lead771·772의 500g 공개 WQ 원인 진단을 각 4건으로 실행한다. plant738의 첫 감속 곡선을 10ms·20ms 앞당기고 정지 요청과 240ms 인계 시각을 보존한다. v2-focus773/status.json과 review.ok, 원본 영수증, 경로를 독립 재확인한다. SW 선별 진단이며 전체 16건·정식 시험을 대신하지 않는다. 별도 대안인 go2_gen2_hind_damping은 기존 궤적 검산만 마쳤고 현재 대기열과 분리했다. 설치 개발환경 관련 189건 통과. 새 학습·공식 승급·봉인 개봉 없음. GPU2 금지.
+
+2026년 12월 29일 13시 15분 KST. workbench/evidence/curated/planning/go2_gen2_practical_milestones.md에 v9 재사용, 기능 정지·정밀 Stand 분리, 시드별 16건 선별, 동결 후보의 미사용 192건과 30초 24건을 제안했다. 현행 공식 승급·봉인·정책은 변경하지 않았다. inc235/bound320/v2-milestone765에서 가중치·공개 원본·재생 SHA 일치, DR 250g 정밀/기능 32/32·32/32, 500g 25/32·26/32. WE-0 한 건의 97틱·128틱 차이뿐이고 전도 보호 6건은 별도다. v2-audit763에서 WQ 양 뒷발 5N 이하 착지 중 최종 보정 0/67회 활성. 첫 지지 소실 전 작용을 검증한다. reach741 WE-0 DR 113·103틱을 원래 선별 rc3 그대로 보관했다. trip744·745 SQ 두 공개 장면 각 9/9와 독립 재생을 회수했다. v2-practice764의 G 네 축 16건 중 8건 제동 중첩은 입력 준비만 완료. 호스트 관련 421건 통과, 설치 환경 재검 163건 통과와 Node 12 문법으로 H 경로 2건 실패. chain761이 audit.py 전용 검사식을 run.sh에 적용해 준비 중단, 원본 보존 후 chain766으로 복구했다. GPU1만 middle754 감싸기 375g 기등록 공개 진단 72+72건, 13시 13분 21초 시작. 13시 15분 45초 PID 3326718·3326835의 GPU 메모리와 verify766·audit767·ledger768 연결 확인. 첫 파일 대기 중. 판정은 v2-middle754/decision.json 및 v2-chain766/middle754.json과 대조한다. 진단 후 chain766은 상향 차단 rc3 예정이며 500g 승급·새 훈련은 실행하지 않았다.
+
+2026년 12월 29일 12시 56분 KST. 2단계 v9의 두 무작위 분기와 full724·upper725의 가중치 지문 일치. inc235/bound320/v2-arms759에서 153600틱 223개 학습 궤적을 재집계했다. 리니어만 125, 굽힘 한 축 16, 롤과 근위 굽힘 8, 고정 74(hold·retain의 dynamic 꺼짐, gen2_ideal 켜짐). 하중 있는 150건은 리니어 117·고정 33이다. 4축 동시와 제동 중 팔 운동은 0이다. 250g·500g 감싸기 시험의 DR 각 32건은 정지 전 리니어 약 18~62mm 이동만 했다. §4.1의 3단계부터 4축을 넣고 제동 전후 연속 운동을 구분해 집계한다.
+
+upper725 공개 물리 및 판정 115/144. DR 두 시드 12/16·13/16, 합계 WQ 0/4, WE 2/4, SQ 3/4, SE 4/4, 횡보 16/16. 제동 후 tilt 6건, Stand 97틱 1건. OFF 26/32. chain726 rc3. replay737·757에서 7건 재생 불일치가 있어 보조 지지 뒷발의 초기 가압을 gen2_bearing_hind 옵션에 복원했다. replay760으로 upper725 35281틱, full724 39534틱 재현과 원본 해시 일치 확인. 설치 개발환경 270건 통과. GPU1 plant738/739는 12시 50분 46초 시작, 12시 55분 55초 14/36 생성. focus740→743→746, replay760/focus 및 chain755 대기. 이전 replay747에 같은 오차가 발생하면 chain761이 새 검산 후 미제출분만 잇는다. 전부 통과해야 verify748 250g→middle754 375g→heavy749 500g으로 진행한다. 선별 실패 시 기존 full724로 middle754만 측정한다. ledger756에서 공개 제외 1336건과 기존 미개봉 144건 분리 확인. 2단계 미승급, GPU2 금지.
+
+2026년 12월 29일 12시 39분 KST. upper725 500g 감싸기 99/144 물리 기록에서 25건 Stand 미달 또는 자세 보호. WQ 18건 모두 60ms 감속 지연, WE-0 6건 첫 뒷발 착지 지연, SQ-1 DR226101 지지 여유 15.1mm 발 선택. WE-1 두 DR은 196·195틱. GPU1 chain726 검산 후 탈락 시 focus740 plant738/739(네 발 지지 시 지연 0/20ms), focus743 reach741/742(첫 뒷발 수평 84ms, 스윙 10/11틱), focus746 trip744/745(SQ 2조건, 지지 여유 비교) 순서로 독립 진단. replay747에서 즉시 감속·10틱·지지 여유 결합 250g 이전 기록 144건 39534틱 일치. 설치 개발환경 223건 통과. 세 묶음 모두 통과 및 명령 재현 검산 후에만 chain750이 verify748 250g과 조건부 heavy749 500g을 순서대로 진행. audit751·ledger752. 기존 미사용판 개봉 없음. GPU2 금지.
+
+2026년 12월 29일 12시 24분 KST. full724 공개 250g 144/144 통과, DR 두 시드 각각 16/16, lost·unsafe 없음. swing692 대비 정지 요청 전 trace·write·rows 144건 오차 1e-7 이내, 이후 27건 변화. 8건 Stand 단축 최대 9틱, 최솟값 107틱. audit727·ledger728·replay737 및 판정 영수증 로컬 inc235/bound320 회수. 별도 구현으로 위치 제어 39534틱 재현 및 144개 해시 대조 완료. chain726이 12시 23분 06초에 upper725 PID 3238340·3238343 시작, 144건의 목표 질량 0.5kg 확인. 동일 GPU1. 2단계 공개 사전검증이며 승급·재학습 아님. 다음에 upper725/decision.json과 영수증, audit727·ledger728·replay737 결과 회수.
+
+2026년 12월 29일 12시 01분 KST. GPU1 full724 물리 35/144, 중간 Stand 최소 107틱, swing692 대비 8건 유지 시간 감소. 정식 판정 전. 설치 개발환경 제동·재생 관련 200건 통과. go2-g1-replay737 별도 CPU 대기열 활성. full724, 조건부 upper725 각각 run.rc=0 및 영수증 확인 후 로컬 제동 구현으로 144건 위치 명령 재현 여부를 v2-replay737/<job>.json에 보관. WQ-0 9건 2484틱 예비 재현 일치. 원래 chain726·audit727·ledger728 유지. 재생 결과는 승급을 대신하지 않는다.
+
+2026년 12월 29일 11시 54분 KST. GPU1 focus723 두 후보 각각 9/9, 영수증 회수 및 DR226102 WE-1 총 516틱 재생 일치. level721은 12틱 앞발 스윙과 늦은 뒷발 탐색 후 네 발 착지 4틱 뒤 지면 보정 한도를 12틱에 걸쳐 85% 줄인다. 착지 0.6초 후 피치 seek705 5.94°→1.23°, Stand 0→107틱. level722는 111틱. 고정 순서에 따라 level721 선택. 대체 focus731은 선행 성공으로 미실행(rc1). go2-g1-chain726, audit727, ledger728 활성. 11시 54분 11초 full724 두 72건 묶음 PID 3212287·3212290 시작. 통과 조건 충족 시 upper725 자동 진행. 재생 설정 gen2_brake_clock=cts, gen2_pending_rear_contact=pair, gen2_debit_wait=true, gen2_hind_search=full, gen2_floor_release=partial12. 2단계 미완료.
+
+2026년 12월 29일 11시 50분 KST. GPU1 focus715 두 후보 8/9 종료. DR226102 WE-1에서 catch713은 11틱 스윙, 569틱에 네 발 착지, 662틱에 hold, 실제 Stand 유지 81틱. catch714는 10틱 스윙, 마지막 앞발 미인계로 0틱. 로컬에서 두 기록의 516틱 재생 일치. 설치 개발환경 네 모듈 195건 통과. 11시 47분 57초 서버 focus723 자동 시작, level721·722는 12틱 스윙 후 지면 보정 감쇠. 둘 다 탈락하면 focus731의 settle729·730이 11틱과 감쇠를 결합. 각각 9/9 이후 chain726 또는 chain734에서 250g 144건 및 조건부 500g. 500g 미제출.
+
+2026년 12월 29일 11시 44분 KST. GPU1 focus707 종료 8/9씩. seek705·706 실패 사례의 명령 516틱 로컬 재현 일치. seek705는 573틱에 네 발 착지 후 최종 피치 5.77°, RR 3.47N으로 Stand 0틱. GPU1 focus715에서 catch713·714 앞발 스윙 11·10틱 비교 중. 선별 실패 시 focus723에서 level721·722가 네 발 착지 뒤 지면 보정 감쇠를 비교한다. 각 9/9 검산 후 chain718 또는 chain726이 250g full716 또는 full724 전건을 실행하고 통과해야 upper717 또는 upper725로 이동. GPU2 금지.
+
+2026년 12월 29일 11시 36분 KST. time697·press698 독립 검산 각각 8/9로 탈락, focus699 rc3. GPU1 go2-g1-focus707이 seek705·seek706 각 9개 비교군을 자동 실행 중. 앞발 연장 시간을 20ms 또는 10ms 줄이고 세 번째 늦은 뒷발이 목표 착지보다 두 틱 늦으면 하중 15N 미만에서 매 틱 2N씩 최대 12N, 관절별 0.035rad 이내 보정. 접지 후 매 틱 2N씩 해제. 호스트 관련 테스트 192건 통과. go2-g1-chain710은 검산된 9/9 후보를 full708 250g 전건 평가로 보내고 통과 시 upper709 500g 제출. 선별 탈락 시 v2-focus707/run.rc 확인, GPU2 금지.
+
+2026년 12월 29일 11시 32분 KST. GPU1 swing692 종료 143/144, DR226102 WE-1만 526틱 변경 후 롤 10.43·피치 10.75도, Stand 0틱. 영수증과 보고서 회수. 500g 미실행. 서버 go2-g1-focus699가 WE-1 9역할을 time697(앞발 20ms 단축)과 press698(기존 10ms 단축 및 늦은 뒷발 수직 5N 이내 추가 하중)으로 병렬 선별. GPU1 사용률 77~94%, 각 첫 장면 완료 확인. go2-g1-chain702가 양쪽 검산 뒤 9/9 후보만 full700 250g 전체에 제출하고 통과 시 upper701 500g을 실행. 둘 다 실패하면 focus699 rc3, 새 진단 필요. 이전 ledger696은 이미 종료됐다. GPU2 금지.
+
+2026년 12월 29일 10시 20분 KST. GPU1 pair686 143/144. 두 시드 16/16·15/16, DR226102 WE-1 Stand 미복귀로 안전 탈락. audit689·ledger696 및 영수증 회수, 검산 일치. 전체 144건 중 WQ-0 기본·두 off가 136→135틱, 실패 WE-1 0→0틱, 나머지 140건 명령 변화 없음. chain694가 10시 19분 45초 swing692 250g 자동 제출, 두 묶음 PID 3138170·3138173 GPU1 확인. 500g 미실행. v2-ledger696/status.json에서 후속 추적.
+
+2026년 12월 29일 10시 03분 KST. GPU1 pair686 49/144 진행 중. DR226102 WE-1 564틱 목표 변경 뒤 565틱 RL 0.75N·RR 88.45N, Stand 0틱. WQ-0 기본과 두 off 대조는 각각 136→135틱. 36건 9767틱 재생 검산. 다음 보정은 첫 뒷발 후 20ms 이상 인계를 기다리고 롤이 유각 측으로 커질 때 기존 앞발 연장분에서 10ms 회수. WE-1만 14→13틱, 다른 35건 변화 없음. 테스트 101건 통과. go2-g1-chain694가 chain688 rc3 및 실패 해시 검산 후 swing692 250g, 통과 시 upper693 500g으로 이어간다. go2-g1-audit695 및 v2-ledger696/status.json에 상태와 결과 저장. 미사용 검증과 승급 없음.
+
+2026년 12월 29일 09시 54분 KST. GPU1 hold678 전체 143/144. 동일 조건 144개에서 이전 정책 WQ-0 0→134틱과 명목 WE-1 79→110틱만 통과로 변경. DR226102 WE-1 home100 안전 미달, 두 시드 각 16/16·15/16. chain680 rc3, audit681 rc0 검산 및 영수증 회수. 서버 chain688이 09시 53분 26초에 pair686 자동 시작. 두 plan 해시 동일, GPU1 UUID와 PID 3123561·3123565 확인. 기존 성공 WQ-0 대조 3건과 실패 WE-1의 지지 및 Stand 비교 예정. 통과 전 upper687 금지.
+
+2026년 12월 29일 09시 36분 KST. GPU1 hold678 진행 중. DR226102 WE-1 563틱에 RL 17.80N, 564틱 20.63N으로 착지 확인, RR 0N. 565틱 RL 0N·RR 92N으로 교차하며 마지막 FR 이동 보류. 최대 롤·피치 11.52·11.20도, 전도는 막았으나 최종 Stand 0틱. 36건 9767틱 재생 일치. 250g 전체 안전 탈락과 해당 원본 해시가 검증될 때만 chain688이 pair686 250g을 실행하며, 2개 시드 통과 시 upper687 500g으로 진행. 첫 하중에서 유지한 늦은 뒷발의 지면 보정을 마지막 앞발 이동 대기 중에도 유지, 하중 판정 변경 없음. 호스트 관련 테스트 93건 통과. WSL 단절 시 v2-ledger690/status.json과 v2-audit689/progress.json에서 추적. 기존 chain680과 별도 작업이며 GPU1 직렬 실행. GPU2 금지.
+
+2026년 12월 29일 09시 27분 KST. GPU1 align670 전체 141/144. 두 시드 16/16 및 15/16, DR226102 WE-1 안전 탈락. 144개 원본 지문과 이전 초기 상태·환경·명령 일치. WE-1 470틱 한 건만 관절 명령 차이. 대기열 rc3, audit673 rc0, 영수증과 요약 inc235/bound320/v2-{align670,audit673,ledger685}에 회수 완료. 서버 go2-g1-chain680이 판정과 해시 검산 후 09시 27분 12초에 hold678 250g 뒷발 보정 144건 자동 시작. 두 묶음 GPU1 실행 확인. 통과 시에만 upper679 500g 허용. go2-g1-audit681 및 go2-g1-ledger685 추적 중. 승급 없음.
+
+2026년 12월 29일 09시 21분 KST. WSL 재시작 대비 GPU1 전용 서버 대기열 chain672·chain680, 검산기 audit673·audit681의 실프로세스 확인. go2-g1-ledger685가 ~/ws/newsim/diagnostics/go2-gen2-v2/v2-ledger685/status.json과 RESUME.md를 30초마다 원자 갱신한다. 재접속 시 여기와 tmux, 종료 코드, 각 후보의 review.ok를 대조하고 중복 제출 금지. align670 139/144 저장. WQ·WE 36건 9744틱 보정 합산과 최종 관절 명령 일치. 안전 탈락 확인 시 hold678 250g 재검증, 통과 시에만 upper679 500g. GPU2 금지.
+
+2026년 12월 29일 09시 12분 KST. GPU1 align670 66/144 중간. 두 plan 지문이 bridge606과 일치. DR226102 A-load_arm-WE-1 원본 c0e6cb52c509e9c95e9c6cdcc2a4774abf8ece0ba3fa38f96c5ba68e23202305에서 470틱까지 상태 동일, 470틱 토크 변화 4.968→8.204Nm와 471틱 몸통 변화 확인. 601→742틱 body_envelope, 최대 롤·피치 31.78·31.98도, Stand 0으로 안전 미달. 563틱 RL 첫 하중 18N 직후 목표 z 10mm 상승, 다음 틱 0N. 두 발 착지 뒤 늦은 뒷발의 첫 하중에서 목표가 5mm 초과 수축할 때만 한 틱 보정 유지. 기록 재생에서 첫 차이는 해당 다리 3축만, 최대 0.070934rad. 설치 환경 660건 통과. go2-g1-chain680은 chain672 rc3과 위 실패 해시·판정·검산 확인 후 hold678 250g 전건, 통과 시에만 upper679 500g을 실행한다. go2-g1-audit681이 전후 비교와 원본 검산을 담당한다. 네 서버 세션 모두 확인. 신규 물리 효과 미확인, 승급 없음.
+
+2026년 12월 29일 09시 03분 KST. go2-g1-chain672 서버 대기열과 분리된 go2-g1-audit673 검산기 실행 확인. v2-audit673/progress.json은 30초마다 갱신하며 종료 시 영수증과 원본 SHA-256, 250g 이전 대비 명령·관절·몸체 최초 차이, 실패 구간과 두 단계 판정을 보존한다. GPU1 물리 프로세스 3094334·3094318 확인. 서버 독립 실행 중, 새 결과 0/144로 모델 준비 단계. 세션 재연결 시 두 tmux 세션 및 v2-chain672/chain.rc, v2-audit673/audit.rc와 진행 기록을 먼저 확인하고 중복 제출하지 않는다.
+
+2026년 12월 29일 09시 01분 KST. 사용자 신규 실행 승인과 GPU1 전용 지시로 Goal 재개. GPU2 금지. 서버 go2-g1-chain672가 align670 250g 2×72건을 실행하고 별도 원본 재채점과 기준 2 판정 뒤에만 upper671 500g 2×72건을 실행한다. 두 시드 각각 15/16 이상, 대조군 대비 손실·안전 탈락 0건, 누락 0건 필수. 기존 bridge606·panel595·upper615·가중치 보존. 중복 잠금 및 과거 test 인스턴스 오류는 물리 실행 전 정정했고 최근 single611a3의 소유권과 엔진을 검증했다. 두 Sim의 장치 할당은 GPU-bad354e5-f275-d990-caab-8aa0025827d1 단독. v2-chain672/chain.rc와 v2-{align670,upper671}/decision.json 및 review.ok에서 재개. 개발 표본이며 미사용 검증과 승급은 별도.
+
+2026년 12월 29일 05시 12분 KST. bridge606 A-load_arm-WE-1 원본 9개 해시 대조. 제동 50ms(470틱) DR226102에서 직전 5프레임으로 우측 반사 CTS 출력을 정확히 복원. 기록된 잔차와 센서를 고정하고 시계만 바꾸면 전진 0.71912→0.58775m/s, 오른앞 허벅지 +0.088→−3.148Nm, 왼뒤 종아리 10.906→8.110Nm, 최대 관절 토크 변화 4.968→8.204Nm. 나머지 8개 기록은 0.58809~0.58824m/s, 변화 8.175~8.213Nm, 이 중 7개 통과. 첫 명령의 차이는 설명되나 이후 물리는 미검증. 이 시점 FR 115.6N, RL 99.0N이며 RL 5N 미만은 80ms 뒤로 나머지보다 10ms 늦음. 조기 이탈로 단정하지 않는다. 서버 신규 실행은 미승인 상태.
+
+2026년 12월 29일 05시 10분 KST. 기존 GPU1·2 재개분 종료 확인. 250g bridge606의 WQ·WE 원본 36개 SHA-256 일치. 보행 연구 코드의 선택형 제동 시계 대조에 실제 인계 틱과 직전 토크를 적용하고 저하중 시 연속 4회 확인을 복원했다. 기존 물리 시계로 위치 명령 9,602틱 전부 재현, CTS 갱신 시계 적용 시 dr226102-A-load_arm-WE-1 한 건만 감속 명령 차이(전진 최대 0.13137m/s). 과거 기록 검산이며 전도 개선 미확인. 설치 개발 환경 관련 검사 605건 통과. 250g 안전 탈락 유지, 500g 진입 금지. 신규 서버 실험 승인 대기, 기존 결과와 서버 코드 보존.
+
+2026년 12월 29일 05시 03분 KST. GPU1 single611·GPU2 bridge606·독립 screen607 종료코드 0, 서버와 로컬 영수증 검산. single611 1kg 107→108/112, 조향 제한 DR 15→16/16, 원본 DR 14/16. 전체 중 제한 DR226102 WE 한 건만 바뀌어 인계 103→25틱, 최종 Stand 0→176틱, 최대 이동 912.44→213.97mm, 발 밀림 76.18→22.27mm. isolated_turn_stance 판별 112건 일치. bridge606 250g 141/144, DR226101 16/16·226102 15/16. WE-1에서 보정 꺼짐 성공·DR226102 tilt로 지지 상실 위험 탈락, screen607 stop=true, eligible_for_A=false. dr661 제동 2틱째 FL 7.91N, off 0N. 감속 시각 정렬 코드의 dispatch652 대조 261건 중 1건만 차이, 물리 효과 미검증. 설치 환경 관련 테스트 550 통과. 500g limit616·screen617 rc3 미실행, Go2 서버 세션 종료. field620 등록은 자동 심사 거부, 새 실험 실행 승인 필요. 다음은 기존 250g WE-1 공개 장면에서 감속 시각 보정 단독 물리 검증. 각 보정의 효과를 분리해 평가할 것을 권장한다. 미사용 평가·승급·배포 없음.
+
+2026년 12월 29일 04시 57분 KST. GPU2 bridge606 141/144, GPU1 single611 105/112. we640·replay643 원본 9×13틱 위치 목표 재현, AnticipateTransfer 첫 차이 dr226102 WE-1 제동 48틱 후 0.001199rad. 그 뒤 관측은 반사실 검증 불가. 더 이른 차이는 FL 하중이 2틱째 7.9N으로 남아 해제 확인 3→4틱. 첫 감속 발행은 5틱으로 동일. DiagonalWaitTransfer로 기존 대기·짧은 앞발 추가 유지 복원, FrameAlignedTransfer로 실제 CTS 발행 기준 감속. 의도한 앞발 추가 대기와 6틱 타임아웃, 24틱 종료 유지. dispatch652 재생에서 과거 225건 불변, 파일명과 달리 마지막 명령이 횡보인 9건 별도 제외. 250g 36건 중 실패한 WE-1 dr226102만 첫 감속 요청 0.7191→0.5877m/s, 50Hz 요청 적분 71.29→63.77mm. 물리 거리로 해석 금지. 미사용 자료 개봉·신규 서버 등록 없음. 판정과 영수증 대조 대기.
+
+2026년 12월 29일 04시 48분 KST. 공개 750g WQ 제동 재구성 hind629·decomposition630. DR 4건은 같은 조향 방식의 성공 nom226101보다 인계 때 FR 도달 9.81~18.94mm 짧음. 몸통 추가 전진 8.18~10.94mm 중 240ms 이후 추가분 3.76~6.46mm. 양 뒷발 5N 이하로 세 발 인계가 380ms까지 대기. 성공 340·360ms. reserve503의 FR 도달 연장만으로는 WQ 0/14. edge633·634 공개 전진 회전 112기록에서 지지선 여유도 WE 성공과 실패 중첩, 기준 변경 없음. GPU2 bridge606 74/144 기록 중 250g WE-1 dr226102 몸통 한계 종료. we637 잠정 원본 9건은 영수증 대조 필요. 첫 RL 선택 속도 0.09657m/s, 직전 0.08791. go2_gen2_tripod_shift.AnticipateTransfer 실험용 1틱 관측 대기, 기존 4틱 한도 유지. defer639 기록상 WE 1/9만 해당, 과거 112건 중 첫 착수 있는 109건 0회, 3건 착수 없음. 테스트 98 통과, 물리 효과 미검증. GPU1 single611 41/112. field620 등록 거부 유지. 승급 없음.
+
+2026년 12월 29일 04시 41분 KST. GPU2 center608·replay609 검산 16/23. WQ 364g에서 최종 100틱 5/9, Stand 취소 포함 전체 기준 2/9. revoked622에서 base와 off 2건은 발 위치로 11틱 이탈. span603은 9건 모두 진입 후 이탈 없음, 8/9 통과 유지. bridge606 250g 18/144 실행 중. GPU1 hind604 rc0 전후 95→95/112, DR 25→25/32, WQ 2→2/14. 12건 RR 뒤 FR 대신 RL을 디뎠으나 모두 몸통 한계로 실패. hind625~627 기록에서 RL 착지 후 DR 4건의 RR 하중 0·0·10·4.34N, FL을 들 때 50ms 예측 지지 여유 −19.32~−3.53mm. 성공 2건은 18.38·20.68N, +0.78·2.50mm. 두 번째 발 순서만 바꾸는 후보 폐기. 제동 초기 전진속도와 FR 전방 지지 길이를 먼저 확인. single611 1kg PID 3038034·3038040 시작. 서버 신규 묶음 추가 없음. Stage 2 및 Goal 미완료.
+
+2026년 12월 29일 04시 35분 KST. 서버 재확인. resume438의 prior.sha256 183항목 전부 일치, 중단된 static407·retain412 모두 종료코드 0. GPU1 hind604 89/112, GPU2 center608 17/23 기록, 대기 포함 독립 tmux 10개. field620은 로컬 문법만 확인. 미완료 묶음 외 신규 지속 실행과 선행 판정 미확인으로 자동 승인 검토에서 서버 등록 거부. 원격 실행 없음. 기존 큐 결과부터 확인하고 신규 등록은 별도 승인 필요.
+
+2026년 12월 29일 04시 34분 KST. GPU2 기존 Stand 판정 8100틱 일치. 364g WQ 제동 마지막 두 발을 대각선 압축량에 맞춰 놓은 span603 검산 22/23, DR 16/16, 두 시드 연속 112·108틱. 명목 226102 96틱 미달. 별도 구현 parity618에서 6316틱 명령 일치. 개발 환경 관련 테스트 388 통과. ledger619 노출 1320 제외 후 미사용 A48 B96 보존. GPU2 center608 뒤 bridge606 250g과 조건부 limit616 500g, GPU1 hind604 뒤 single611. 기존 정책 유지, Stage 2 미승인.
+
+2026년 12월 29일 04시 24분 KST. GPU1 taper568 1kg 112건 rc0 검산. reserve503 대비 98→107, WE 2→11/14, WQ 14/14, AQ 12/14, 나머지 70/70, 상실 0. DR 미달은 원본 AQ 두 시드와 조향 제한 WE 226102. hind604 750g 실행, single611 1kg 대기. GPU2 replay594에서 catch583의 위치 인계 전 6틱 재구성 후 14/23. clear587 첫 FR 재접촉 8→9틱, 216~223→194~198N, 14/23. blend596 실측 최종 Stand DR 97·85틱, 9개 중 명목 1개만 100틱, 나머지 방향 14건 유지. replay597 재검산 중. span591은 발 선택 전 step 접근으로 결과 파일 0개, hind589 실행 전 취소. 두 코드에서 leg부터 확인하고 초기 상태 검사 추가. hind601·602는 준비 단계에서 중단, span603 정상 재개, center608 대기. panel595 감싸기 250g 공개 16건 × 9개 구성 등록, ledger599 제외 1304·미개봉 144 중복 0. 이전 종속 큐 replay592·bridge598·screen600은 span591 오류로 중단. 새 서버 큐 replay605·609, bridge606→screen607, 미달시 bridge612→screen613으로 연결. 공개 진단과 미사용 판정 분리, 승급 없음. 설치 환경 381건 통과, 추가 발 중심 보정 포함 호스트 단위 15건 통과.
+
+2026년 12월 29일 04시 08분 KST. GPU1 shift557 물리 112건 완주, 원 판정기 rc1. 준비·관측을 생략한 채 위치 제어부터 재생한 차이를 audit586에서 실제 해제 시점부터 복원, 허용오차 유지·원본 재사용 rc0. 750g carry418→shift557 합계 85→95/112, WE 0→10/14, WQ 2→2/14, 나머지 83/84 유지, 상실 0. WQ의 첫 RR 착지 뒤 다음 발은 성공 2건 RL·실패 12건 FR. tripod593 실측 기반 RL 선택 여유가 FR보다 5.01~8.97mm 큼. GPU1 taper568 1kg 실행·hind589 750g 대기. hind588은 준비 중 로그 핸들 오류로 물리 미실행. GPU2 replay585 원본 명령 검산에서 recover571·preload576·swing578 모두 14/23, WQ 0/9. swing578은 조기종료 2건으로 폐기. catch583 9건 Stand 최종 연속 0틱, 타방향 실행 중. clear587은 앞발 높이만 추가, span591은 preload576 기준 짧아진 첫 대각선 간격으로 남은 두 발 착지점을 최대 15mm 보정. replay590·592 자동 재검산 대기. 설치 개발환경 374건 통과. 새 개발 평가 개봉 없음.
+
+2026년 12월 29일 03시 58분 KST. GPU2 half573·preload576 rc0 원본 해시 검산. 공개된 WQ 장면에서 기존 제어기 9개 모두 364g 때 최종 연속 Stand 0틱, 182g 125~176틱, 무부하 134~185틱. impact581·threshold582에서 364g FR 첫 재접촉은 해당 발 이동 8틱, 수직력 216~223N, RR 48~76틱. 182g·무부하 FR 11~12틱, 90~117N, RR 13~15틱. preload576으로 364g 72~85틱에 그쳐 0/9, 나머지 14건 동일. GPU2 swing578 앞발 수평 궤적 수정 실행, catch583 감속 인계 대기. measure584는 원본 판정 제어기와 변형 제어기 불일치 검출. replay585에서 각 물리 실행의 SHA 고정 제어기로 원본 기록 재검산 중. GPU1 shift557 실행, taper568 대기. ledger579 검증 완료, 노출 1288개에 A 48건과 반단계 2건 반영, 미개봉 144건과 중복 0. 새 장면 생성·승급 없음. 설치 개발환경 369건 통과.
+
+2026년 12월 29일 03시 47분 KST. GPU1 launch543 전후 15→16/16. G500 WQ 최대 롤 32.08→6.84도, 피치 21.57→7.14도. shift557 실행, taper568 대기. GPU2 seal417 rc3 확정, 원본 104장면·832쌍·936행 검산 회수. 두 시드 개발 A 각 47/48, 유지 각 56/56, B 미개봉. 후속 승급 중지. recover571 rc0. 마지막 앞발 전 몸통 이동으로 9/9 착지했으나 최종 연속 Stand 38~64틱, 100틱 충족 0/9. 다른 방향 14건 최종 출력 동일·100틱 유지. DR226101 624틱 속도 7.74mm/s에도 발 배치 편차 14.13mm. half573은 같은 팔 경로의 182g·0g 대조 PID 2901143·2901146, preload576은 세 번째 뒷발의 착지 확인이 지연될 때 하중을 먼저 옮기는 별도 진단으로 사전 검산 통과 후 대기. 재승급 근거로 사용 금지.
+
+2026년 12월 29일 03시 29분 KST. GPU1 reserve503 1kg 112건·전체 224건 전후 대조 SHA 검산, rc0. 1kg WE 통과 0→2/14, WQ 14→14/14, 나머지 82→82/84. WE 제동 80ms 양 뒷발 5N 이하 12→1건이나 240ms에는 양쪽 모두 14건. ankle566에서 25틱에 위치 제어에 진입한 3건은 16틱 때 뒷발 최대 20~25N, 이 중 2건 통과·1건 Stand 미복귀. 나머지 11건은 16틱에 최대 8N 수준 이하, 진입 70~116틱으로 늦고 기울기 미달. 미채택. relink533 mute4760·1 자동 시작 PID 2860580·2860583. GPU2 dev2Aload_arm1 50/72, keep2-06 34/72 생성. pair562에서 기존 24개 갱신 재현, 고정 명령 상대 점수 350틱 이후 2035개에 속도점수 귀속 제거 확인. angle563·causes564·fault565의 DR 고정 명령 10개 갱신에서 기록된 행동 특징에 투영한 갱신량 상대 변화 중앙값은 속도점수 시점만 조정 시 0.98%, 조기 종료 쌍 처리만 조정 시 15.82%. 후자는 보호 종료 쌍에서만 확인. 시뮬 성능 근거 아님. 실제 3단계 갱신 미진입.
+
+2026년 12월 29일 03시 39분 KST. GPU2 admit416 rc3. 후보 joint413 개발 A 48건 중 양 시드 47통과, A-load_arm-WQ-1 감싸기 364g 팔 운동·전진 좌회전 9개 구성 모두 n=423, 624틱 home100 탈락. 전도·보호 종료 없음. RL→FR→RR 이후 마지막 FL 인계 166~197틱 대기. 기존 성능 각 56/56, 22건 미실행. 미사용 A 48·B 96 남음. 후보 승급 금지, seal417 검산 중. GPU2 recover571은 노출된 실패 9건과 같은 묶음 나머지 DR 14건에서 세 발 착지 후 몸통 이동만 추가한 진단 PID 2882438·2882441. GPU1 relink533 mute476 rc0 및 원본 검증. SE 226101 보정 켬/끔/보행만 끔/감속만 끔 접지발 중심 최대 이동 47.75/22.33/22.35/47.72mm, 구름 보정 추정 잔차 최대 44.04/16.38/16.39/44.04mm. 별도 승급 근거 아님. launch543 진행 중, shift557·taper568 대기. front567에서 1kg WE 160ms 바깥 앞발 도달 205~229mm 3건만 25틱 조기 인계, 다른 11건은 23~109mm. taper568은 60ms에도 바깥 앞발이 주 지지일 때 240ms 종료 고정으로 초기 감속 완화. 호스트·설치 개발 환경 각 360건 통과.
+
+2026년 12월 29일 03시 20분 KST. GPU2 keep2-05 원본 72건 검산, 두 시드 각 48/48, 각 30건 남음. off 대비 추종오차 중앙 차 +0.1399/+0.1164%p. keep2-06 자동 시작 PID 2852884, dev2Aload_arm1 15/72 생성. GPU1 reserve503 1kg 36+37/112 생성. pair559.json의 개발 A 최초 40조건에서 두 시드 모두 off 대비 추종오차 감소 8건, 제동 최대 이동 감소 18건, 양쪽 동시 3건. clock560·561에서 v9로 이어지는 24개 갱신의 440개 훈련 기록을 대조. 고정 명령이고 해제까지 관측한 370건에서 350틱 이후 보행 선택 1067/6496개(DR), 968/6487개(명목)에도 기존 속도 점수가 귀속됐다. surface419 동결 보상 코드에 동일 궤적을 넣고 속도 점수만 1 증가시켜 370/370에서 349번째 인덱스에만 반영, 이후 선택 반환값 영향 0 확인. 원래 학습의 추종 저하 원인이나 새 정책 성능 개선까지 입증한 것은 아니다. 3단계 미진입.
+
+2026년 12월 29일 03시 15분 KST. GPU2 dev2Aload_arm0 원본·영수증 72건 검증. 개발 A 두 시드 각 40/40, 각 56건 미판정. off 대비 추종오차 중앙 차 +0.0056/+0.0585%p. 새 8건은 그리퍼 154g, 실측 리니어 이동폭 20.08~61.13mm, 최대 추종 오차 0.227mm 미만. 학습 보정 출력 16/16 적용, 추종 개선 3/8·2/8. dev2Aload_arm1 자동 시작 PID 2847218. GPU1 shift556.json에서 마지막 FR 대기 11건의 첫 20틱 동적 여유 중앙값 −23.00~−11.06mm. 바깥 앞발 지지 때만 6틱 이내 제동 지연, 세 발 착지 뒤 마지막 앞발 이동이 막히면 24틱에 최대 30mm 몸통 목표 이동 후 네 발 착지 시 복원하는 shift557 750g 공개 비교 사전검사 통과. 서버 세션 2845184 대기, 아직 실측 전. 양쪽 호스트·설치 개발 환경 각 356건 통과. 1kg reserve503 계속 실행. 승급 없음.
+
+2026년 12월 29일 03시 10분 KST. GPU1 reserve503 750g 감싸기 112건 검산. 제동 직전 상태·관절 명령 일치, 분기 외 85건 궤적 불변. 전진 회전 28건 제동 80ms 뒤 양 뒷발 각각 5N 이하 28→1. WE 최대 절대 롤·피치 중앙값 31.72→10.85°, 보호 종료 14→3이나 Stand 미복귀 11건으로 여전히 0/14. WQ 2→0/14, 전부 보호 종료. 다른 84건 83/84 유지. 채택 불가. early552-1.json·transfer555.json 회수. WE 미복귀 11건 모두 RR→FL→RL 이후 FR 대기 177~216틱, 그 중 세 발 하중 부족 합계 1291틱, 하중 충족 후 동적 여유 부족 1023틱. 10건은 FR 미출발, 1건은 늦게 착지 후 settle 종료. WE·WQ 모두 FL 지지로 출발하여 회전 내·외측 차이와 방향이 혼재함. GPU1 1kg 양쪽 PID 2835335·2835339 실행, GPU2 dev2Aload_arm0 57/72, keep2-05 26/72. 미승급.
+
+2026년 12월 29일 03시 02분 KST. GPU2 keep2-04 재생·원본 해시 72건 검산. 두 시드 기존 성능 40/40, 각 38건 미판정. off 대비 추종오차 중앙 차 −0.0286/+0.1164%p. keep2-05 자동 시작 PID 2829358, dev2Aload_arm0 25/72. GPU1 reserve503a1·b1 각각 43/56 생성. direction549.json에서 최초 개발 하중 32조건 중 off 대비 추종오차 감소 16·13건, 명목 대비 11·10건. 최초 기존 32조건에서는 A-SQ-turn_off가 두 시드 공통 최대 악화 +2.119/+1.906%p. 로컬 4단계 갱신 검산에 실제 보호 정지 틱·사전 등록한 외력 시작 이후의 조기 종료·예비량·원본 및 보상 파일 목록 대조를 추가. 호스트와 설치 개발 환경 각 352건 통과. 4단계 실제 훈련·승급 없음.
+
+2026년 12월 29일 02시 56분 KST. resume438 원본·동결 해시 재검증, 복구 20개 중 8개 정상 종료, 실행·대기 12개와 추가 pair439 서버 세션 확인. compare441 시간 계측 제외 139/139 일치. GPU2 dev2Aload3 원본 72건 검산. A 두 시드 각 32/32, 각 64건 미판정. off 대비 추종오차 중앙 차 −0.0024/+0.0616. dev2Aload_arm0 자동 진입, keep2-04 48/72 생성. GPU1 reserve503a1·b1 각 19/56. phase546 공개 충격 12쌍 보상 재현, 출발 제외 9쌍에서 시점 일치. 독립 2, 인계 3, 제동 3, 팔 1. 리니어만 12틱 추종 확인, 네 축 동시 가력은 미검증. 훈련 실제 중첩과 보상 귀속을 분리했고 호스트·설치 개발 환경 각 327건 통과. 승급 없음.
+
+2026년 12월 29일 02시 49분 KST. GPU2 keep2-03 원본 72건 검증, 두 시드 기존 성능 32/32, 각 46건 미판정. off 대비 추종오차 중앙 차 −0.0436/+0.0977. dev2Aload3 55/72, keep2-04 13/72 생성. GPU1 relink533의 range466·clear470 회수. D2 WQ 42.67초 팔 고정·왕복 둘 다 통과, 무접촉. 네 축 8구간 전부 실측, 끝점 7/8. 근위 최대 +173.003°, 기존 여유로 +178° 이상 불허. 동적 4서브스텝 간극은 미확인. bearing535 두 번째 뒷발 하중 조건은 15건 불변, 500g WQ에서 RR 출발 +49→51틱이어도 +68틱 초과·+81틱 보호 종료 그대로라 미채택. 원본은 +49틱 FR이 몸통 기준 −47mm. 현재 제동기의 출발 대각발 처리만 이전 시험에 적용하는 launch543 사전검사 통과 대기. reserve503 양쪽 실행, mute476 대기. 로컬 4단계 훈련 마찰·명령 대조, 양 GPU 독립 학습 재검산 경로 수정. split455 실제 8개×5길이에서 기존 노출 판정 일치. 호스트·설치 개발 환경 각 323건 통과. 실제 4단계 갱신·승급 없음.
+
+2026년 12월 29일 02시 41분 KST. GPU2 dev2Aload2 72건 지문 검증, A 두 시드 24/24, 각각 72건 미판정. off 대비 추종오차 중앙 차 −0.0024/+0.0668. dev2Aload3 17/72, keep2-03 65/72 생성. GPU1 overlap463 원채점은 요청 틱 누락으로 중단. recount532에서 원본 유지, 종료 틱 n+105까지 n 포함 106틱과 전체 420틱 검증. G250 8/8, G500 7/8. WQ 정지 +49틱 RR 이동 때 RL 8N·롤 6.4°, +68틱 기울기 초과, +81틱 body_envelope. 같은 경로를 정지 전 끝낸 sweep276 500g WQ는 통과. 추가 하중 인계 후보 bearing535 16건 대기. relink533에서 range466 자동 시작 후 clear470·mute476 순서로 복구, 이전 run.rc 유지. restart498 400ms 정지 후 반전, 직접·60ms 혼합 각각 마지막 기립 16/16. 인계 후 12틱 관절 토크 명령 변화 최댓값 중앙 8.64→6.33Nm. 15도 이내 16→14건, 혼합 WQ 두 시드 피치 18.01/17.32도, 미채택. 로컬 profile536 초기 외력 84건은 공개 자세의 노출면·팔 경로와 시점 사전 검산만 완료, 실제 가력·승급 없음. 호스트와 개발 환경 각 321건 통과.
+
+2026년 12월 29일 02시 31분 KST. GPU2 keep2-02 원본 72건 및 지문 대조, 두 시드 기존 조건 24/24, 각각 54건 미판정. off 대비 추종오차 중앙 차 −0.0286/+0.1221. keep2-03 자동 시작 PID 2760482. GPU1 axis489 감싸기 진단 32건 검증. 제동 중 지지 발 중심 이동 최대치 중앙값 두 시드 DR 17.05/17.17mm, 조향 보정 제거 18.41/17.85, 이동 보정 제거 18.04/17.82. 접촉점 미끄럼과 구분. 둘 다 유지. 로컬 4단계 팔 운동과 충격을 연결하고 계획·실측 대조 추가. 초기 Home 단독 큰 롤은 하우징 간섭으로 폐기, 짧은 왕복 세 번으로 수정. 첫 16경로 Sim·Pilot 정적 검사 통과. 기존 연속 검사 잔여 여유 최소 0.01347mm, 실제 간극으로 해석 금지. 최대 명령 105.35mm, 롤 85.34°, 근위·원위 총각 86.17°·98.96°. 예시 가력점으로 시계만 점검. 실제 표면·하중·운동·4단계 학습은 미검증. 호스트와 설치 개발 환경 각 320건 통과. overlap463 2+3, dev2Aload2 67/72, keep2-03 16/72 생성.
+
+2026년 12월 29일 02시 22분 KST. resume438 동결·기존 지문 재확인. GPU1 split455 바닥 마찰 0.5/1.05 경계 8방향 × 3회 원본·영수증 검산. 동일 조건 접선력 RMS 차 0, 대조 대비 2.97~32.42N, 물리 반응 8/8. 학습·승급 근거에서는 제외. axis489 두 작업 자동 시작. GPU2 dev2Aload2 29/72, keep2-02 67/72 생성. gate518 공개 112건 전부 해제 24틱 이후 처음 세 발이 각각 5N을 넘을 때 위치 제어 시작. 실패 40건 추가 대기 923틱 중 양 뒷발 모두 5N 이하 911틱. early521 초기 24틱에 양 앞발과 같은 뒷발이 2틱 연속 5N 초과하고 끝 피치 5~15도인 WE는 1kg 12/14, 750g 0/14. 조기 인계 일괄 적용 보류, 인계 조건 유지.
+
+2026년 12월 29일 02시 16분 KST. GPU2 두 번째 A 묶음 dev2Aload1 72건 원본 검증. 누적 두 시드 16/16, A 각 80건 남음. off 대비 추종오차 중앙 차 −0.0479/+0.0668. GPU1 center481 750g 제동 목표 전진량 제한은 42→42, 43→42/56. 회복 0, nom226101 WQ 한 건 상실로 미채택. center516·517 시계 정정. 제동 24틱은 착지 명령 가능 하한이다. 1kg WE DR 네 실행에서 15도 초과는 해제 후 28~35틱, 실제 위치 제어 인계는 53~103틱, WQ는 모두 24틱. 초기 감속 reserve503 대기 유지. split455 양쪽 시작, dev2Aload2 8/72, keep2-02 42/72 생성. 로컬 4단계 분기별 76,800틱·6회 갱신 계획 및 평지 220틱 판정과 후속 80틱 감시를 분리하고 양 시드 명목 명령 거울 중복을 12회분 검사. 호스트와 개발 컨테이너 각 318건 통과. 실제 4단계 학습·승급 없음.
+
+2026년 12월 29일 02시 06분 KST. GPU2 keep2-01 원본 72건·점수 지문 대조, 기존 성능 누적 두 시드 16/16, 각 62건 남음. off 대비 추종오차 차 중앙값 −0.0457/+0.0854로 우위 미확정. keep2-02 PID 2728669 자동 시작, dev2Aload1 57/72, GPU1 center481 62/112 생성. 로컬 학습기 credit_version 4는 등록한 외력 계획과 실측 하위 스텝을 대조한 뒤에만 옵션 보상을 계산하고 추종 창을 넘는 탐색쌍을 분리한다. 합성 1,440틱 갱신·재개 및 부분 기록·실패 검사 포함 호스트·개발 컨테이너 각 314건 통과. 서버 replay511 종료 0, 독립 작업자 경로에서 기존 공개 12조건 보상 및 21개 창 일치, 평가자료 학습 시도 48건 거부. 동결 GPU 큐 변경·실제 4단계 갱신·승급 없음.
+
+2026년 12월 29일 02시 00분 KST. GPU1 impact447·credit450·substep452 종료 0. 공개 DR226101 WQ 팔 고정·운동 두 기준, 6구역 0.1/0.5/0.9N·s 120ms 총 12조건 각 계측·일반 대조. 576 하위 스텝 이상 0, 추종 창 21/21. impact505·507·508 무가력 대조 및 독립 자세 재계산에서 3,600틱 Stand 불일치 0, 확정 후 이탈 0, 최종 유지 151~196틱, 회복 플래그 0, 회복 시한 최대 기울기 12.0034도. 무가력 대비 회복 구간 최대 위치차 26.14mm, 최종 최대 22.18mm. 4단계 승급용 128건에 산입하지 않는다. 분석기 제동 플래그 명칭 정정과 실측 Stand 검사, 호스트·개발 컨테이너 각 33건 통과. GPU1 center481 13/112, GPU2 dev2Aload1 28/72·keep2-01 48/72 생성. 기존 큐 유지.
+
+2026년 12월 29일 01시 54분 KST. GPU2 dev2Aload0 원본 72건 확인, A 첫 8조건 DR 두 시드 8/8이나 off 대비 추종오차 중앙 차 +0.0181/+0.0237. dev2Aload1·keep2-01 진행. GPU1 carry418·reach422·delivery423 종료 0, 원본 해시 및 기본 분기 독립 재채점 대조. 공개 하중 32조건 DR 28/26→29/29, off는 양쪽 29/29. 1kg AQ 회복, WE 전 역할 실패. 전진 회전 112건 중 실패 40·성공 72건에서 두 뒷발 각각 5N 이하 최장 중앙값 290/30ms, 첫 240ms 한정 110/20ms. reserve503은 120ms 뒤 지지 앞발 여유가 96.5mm 미만, 피치 5도 이상인 전진 대각 지지 때만 기존 최대 6틱 인계를 요청. 같은 자료에서 실패 38·성공 2건에 해당. restart498 뒤 GPU1 224건 사전 검사 완료, 효과 미측정. impact447 10/24 생성. 승급 없음.
+
+2026년 12월 29일 01시 47분 KST. resume438 기존 자료와 동결 파일 SHA 재확인. GPU2 joint413의 keep2-00 원본 72개 해시와 재채점표를 대조해 field413 하위에 요약을 회수했다. 두 DR 시드 모두 기존 78조건 중 첫 8/8 통과, 70조건 미판정. keep2-01 자동 시작 PID 2693746, dev2Aload0은 68/72 생성. GPU1 carry418 마지막 1kg 묶음 55+53/112 생성. restart498은 axis489 뒤 대기 중 PID 2691825. 공개 정적 감싸기 두 시드 16조건에서 160틱 정지·200틱 반전·385틱 최종 정지 고정, 같은 지지 시점의 즉시 인계와 60ms 혼합 대조 사전 검사 통과. 물리 결과 미확인, 승급·배포 없음.
+
+2026년 12월 29일 01시 39분 KST. handover495 공개 마지막 정지 168건의 실제 발 배치 단계 재현. 네 발 각각 5N 초과 2회·짝수틱·스윙 중단 금지 시 인계 기회 전건 존재. DR 두 시드의 정지 30·40·50틱 뒤 최초 기회 대기 중앙값은 각각 12~13·3·6~6.5틱, 최장 66틱이다. torque496·blend497 기존 첫 토크 재현 최대 오차 1.20e-6Nm 이하. 같은 상태에서 직전 위치 PD와 새 CTS 명령 양쪽에 보행 모터 한도 적용 후, 새 이력·동방향 또는 반전으로 가정한 첫 틱 최대 관절 요청 차이 22.00→1.63Nm. 60ms 보간의 첫 표본 산술 검산이며 실제 모터 토크·폐루프 안정성·재출발 통과 증거는 아니다. 호스트·개발 각각 280건 통과. 다음은 독립 공개 물리 시험에서 신선한 요청과 인계 후 모터·하중·최종 Stand 검증. 기존 판정 유지. GPU1 carry418a3·b3 26+25건, GPU2 dev2Aload0 37건·keep2-00 43건 생성. 승급 미확정.
+
+2026년 12월 29일 01시 32분 KST. GPU1 공개 carry418 0.5kg 그리퍼 55→56/56, DR 15→16/16. fall491~493 조향 제한에서 DR226102 SQ는 출발 10~18틱의 5회만 제한, 제동 후 +58틱 FL 재배치로 복구. SE는 +0~18틱 FL 접지 중심 최대 이동 50.05mm로 기존 전체 최대 13.92mm보다 증가. 그리퍼·감싸기 3묶음 DR 48쌍 중 2회 복구, 상실 0. prefix494 공개 정지 DR 두 시드와 off226101 총 168건에서 해제 +30~50틱 중 기존 Stand 재진입 조건 만족 0건, 최초 5틱 연속 기립 확정 최단 80틱. 새 명령이 들어오지 않은 기록의 필요조건만 검산했다. 현재 24틱 미만 CTS 재개와 220틱 Stand 재진입 사이의 4단계 짧은 중간 정지 처리가 미구현이다. 판정 유지, 호스트·개발 각 275건 통과. GPU1 1kg 감싸기 1+1건, GPU2 dev2Aload0 13건·keep2-00 15건 생성. 승급 미확정.
+
+2026년 12월 29일 01시 28분 KST. bank415에서 1220건 제외 목록 대조, 40건 교체·152건 유지하여 미사용 A/B 각 96건 등록·재검증. joint413 승인 지문 593168bc2f8bcdbb48ec24c3d30898672e78d0bfb6d52ee08d9e6e3432de9caa, 기존 bound320 select 보존, 신규 자료 inc235/bound320/select413. GPU2 dev2Aload0 PID 2665405와 keep2-00 PID 2665439 동작 확인. GPU1 carry418 세 번째 묶음 112개 생성, 검산 대기. axes487·488 공개 A+Q 첫 창에서 시드별 회전 오차 증가 중앙값 0.096·0.091%p. 각 625개 갱신 중 지면에 양의 회전 모멘트를 요청한 횟수 593·493, 필터 회전속도 미달과 겹친 횟수 311·267. 직접 효과 미확정. 공개 wrap 8방향 × 2시드에서 조향만·이동만 끄는 axis489 사전 검사 통과, GPU1 center481 뒤 PID 2667540 대기. 학습·승급 변경 없음.
+
+2026년 12월 29일 01시 22분 KST. GPU2 public414 정상 종료·해시 확인, 502/504. DR·보정 끔은 두 시드 각각 56/56, 명목 226102 check-rail-WE와 이전 226101 rail65-cylinder-WQ는 home100 실패. 같은 조건끼리 추종 오차가 줄어든 건 23·24/56, 안정화 틱 차이 중앙값 모두 0. A+Q에서는 각각 1/7만 개선. 기존 3후보 대비 DR 성공 상실 0. bank415 등록 PID 2660442 실행 중, admit416·seal417 대기, GPU1 carry418 34+34건. replay482·483에서 center481은 공개 224건 중 자세 한계 초과 26건과 성공 2건, 이전 회귀 성공 990건 중 78건에 개입 예상. margin484에서 정지 전 하중 중심을 이용한 두 앞발 지지선까지 외삽 여유 중앙값은 실패 26.38mm, 성공 45.27mm로 범위 겹침. 실제 가동 질량중심과 구별하며 기준 변경 없음. 호스트·개발 환경 272건씩 통과. 2단계 승급 미확정.
+
+2026년 12월 29일 01시 15분 KST. 공개 carry418 H 750g WE·WQ에서 짧은 앞발의 몸통 기준 전방 도달이 계속 감소한다. 위치 제어 진입 시 두 앞발 지지, 뒷발 하중 비중 40% 미만, 피치 6도 초과, 양의 전진 속도에서만 앞발 중립 도달 절반을 남기도록 목표 중심 전진량을 제한하는 center481 후보 등록. 제자리보다 뒤로 보내지 않고 기존 접지 앵커와 인계·안전 조건 유지. DR 기본형 관측값 대입 추정은 9.6~25.4mm 전진분 제거, 유일한 명목 WQ 성공에도 개입 가능. 호스트·개발 환경 각 270건 통과. GPU1 동일 계획 56건씩 두 묶음 사전 검사 통과, 대기 PID 2654988. 실제 성능은 미검증. GPU1 carry418 9+9건, GPU2 rail·arm 63+52건 생성. 승급 보류.
+
+2026년 12월 29일 01시 11분 KST. 공개 carry418 감싸기 750g에서 기본 42/56, 회전 제한 43/56 통과. DR 11/16→12/16 개선은 SE home100 한 건. fall480에서 두 방식의 WE·WQ 합계 28건 중 26건이 정지 요청 +69~91틱에 15° 초과 후 body_envelope 중단. 전부 직전 4~14틱 동안 뒷발 양쪽 각각 5N 이하였다. WQ 명목 226101만 두 방식 통과. 중복 대조 포함이며 원인 확정 전이다. pair478 과거 train187 DR v8 완주 21쌍의 제동 채널 대응 222개에서 이미 발생한 발 이동 감점을 제외해도 짝별 유리도 부호 변화 0건. 보상 변경 보류, 후방 지지 재확보부터 조사. GPU1 carry418a2·b2, GPU2 rail·arm 48+40건, 승급 미확정.
+
+2026년 12월 29일 01시 07분 KST. GPU1·2 복구 대기열 20건 중 static407·retain412·static411 정상 종료, 17건 PID 일치. 보존본 해시 및 compare441 139건 차이 없음. GPU1 carry418 누계 221/448건, GPU2 public414 누계 420/504건 생성. credit477 공개 40조건 × 3역할 정지 보상 검산에서 상한 도달 0/120건. DR 두 시드 모두 첫 24틱 접지발 중심 이동 최대치 합계가 전체 제동 최대치 합계의 80.8%, 83.1%였다. 최대 이동 관측 이후 선택된 행동 421/852개에도 종단 감점이 포함된다. 이는 원시 반환값 기준이며 학습 기여도나 실제 접촉점 미끄럼량과 구별한다. 보상·정책 변경 및 승급 없음.
+
+2026년 12월 29일 01시 03분 KST. driver474 공개 wrap 8방향 × DR 2시드에서 385틱 해제 시 보행 보정은 전부 직전 홀드였다. SE DR226101 최대 절댓값은 1.287mrad에서 +1틱 0.077mrad로 바뀜. +1틱 상태에서 FL 46.3N, 수평 이동 9.96mm는 첫 감속 보정 적용 전이다. 단일 원인 확정 전 순항만·감속만 끄는 32건을 GPU1 range466 뒤에 등록했다. mute475는 소유 경로 불일치로 실행 전 종료, 등록된 GPU1 retain4124 입력으로 mute476 사전 검사 통과. 두 계획 파일 동일, 독립 작업 PID 2639358. 실제 비교는 첫 감속 갱신 직전의 전체 물리 기록과 최종 명령 일치를 요구한다. 호스트·개발 환경 각 267건 통과. GPU1 carry418a1·b1 39+41건, GPU2 rail·arm 16+13건 생성. 승급 미확정.
+
+2026년 12월 29일 00시 58분 KST. GPU2 공개 grip·wrap 144/144 확인 후 rail·arm 시작. 누적 359/360, DR과 보정 끔 모두 시드별 40/40. paired471 추종 오차 짝 차이 중앙값 +0.076·+0.069%p. roll472·landing473에서 wrap H 250g SE 385틱 DR226101 왼앞발은 해제 +1~3틱에 46·35·56N을 받으며 19.28mm 이동, +53틱 47.75mm, 22mm 구름 근사와 벡터 차이 41.53mm. 같은 장면 끔은 +4틱까지 지속 하중 미확인. 직접 접촉점 미끄럼과 구분. 제동 인계 전 하중 취득 시점이 우선 진단 대상. GPU1 750g a1·b1 23+24건 생성. clear468 기존 16건 12792틱에서 10마디 위치 오차 최대 0.00144mm, 몸통 68.36mm 이상. clear471 v2-received 팔 운동 112건 실측 추가 확인. clear469 상대 경로 오류 종료 후 clear470 사전 재현 통과, range466 후 간격·경유점 검산 대기. 호스트와 개발 환경 256건씩, 호스트 제동 회전 6건 통과. 승급 미확정.
+
+2026년 12월 29일 00시 50분 KST. carry418 그리퍼 375g 공개 8방향 × 7역할은 조향 제한 전후 각 56/56. 두 DR의 추종 오차 짝 차이 중앙값 −0.013·+0.027%p, 기립 시작 −2·+2.5틱, 제동 밀림 −1.76·+1.39mm. GPU1 감싸기 750g 시작, GPU2 grip·wrap 53+52개 생성. arm-range465 7구간 39.16초 왕복은 Pilot 매 틱과 Sim 4서브스텝 정적 형상 검사 통과. 근위 +178~180°는 현재 오차 한도를 포함한 housing–node4 모델에서 40개 구간 전체 여유 상한 −0.050mm. +173°까지 계획했으며 끝단 미달을 유지한다. range466 무하중 WQ 고정·운동 사전 검증, 서버와 로컬의 경로·장면·근거 일치. GPU1 overlap463 후 대기 PID 2615250. 동적 도달 미검증. 호스트·개발 환경 각 252건 통과. 전체 승급 미확정.
+
+2026년 12월 29일 00시 42분 KST. sweep276 그리퍼 250·500g 각 8방향의 기존 공개 D2 물리 기록과 수신 영수증을 대조했다. arm461에서 명령 420틱 중 네 축이 함께 같은 방향으로 따라간 틱 397~407, 해제 이후 운동 0틱. 축별 같은 구간 6·8·2·2개로 양 끝 도달 미확인. 동일 경로의 시작을 늦춰 해제 때 복귀 속도 최대, 이후 105틱 동안 팔을 움직이는 overlap463 16건을 GPU1 split455 뒤에 등록했다. PID 2611791, 사전 검사 및 원본 포함 32장면 식별·시계 대조 완료. 실제 동시 운동·기립 검산 대기. 호스트 및 개발 환경 250건씩 통과. GPU1 carry418a0·b0 36+35건과 GPU2 grip·wrap 21+20건 생성. 승급 미확정.
+
+2026년 12월 29일 00시 35분 KST. public414 lowg·lowh 144/144 검산·회수, 합계 215/216. 24장면 두 DR·보정 끔 각각 24/24. paired460에서 두 시드 모두 24/24 출력과 다음 틱 반응·하중 변화가 있었으나 추종 오차 짝 차이 중앙값은 +0.108·+0.085%p, 최종 연속 기립 시작 −1·0틱, 하중 소실 0·0ms. 개선 입증은 남았다. joint410 두 시드 28개 실측 arm460에서 선형 명령 최대 65mm, 실측 65.13mm. 목표·실측 동일 구간은 축별 5·1·1·1개, 회전 세 축은 고정 명령. 롤 최소 −90.278°는 범위 밖 표본으로 분리. 호스트와 개발 환경 224건씩 통과. GPU2 grip·wrap 자동 시작, GPU1 carry418a0·b0 13+14개 생성. 전체 승급 미확정.
+
+2026년 12월 29일 00시 30분 KST. GPU1 impact443과 timing444 종료 코드 0. 0.30 N·s 120ms, W+Q 고정 시점 200틱에서 정적·팔 이동 각 6부위 계측 켬·끔 12쌍 일치. 원본의 외력 전 상태·명령 확인 후 분석한 response458에서 회복 창 최대 수평 차이 4.83·5.15mm, 최종 위치 차이 최대 8.24·10.69mm, 회복 개입 0, 마지막 연속 Stand 최소 167·171틱. 두 묶음은 서로 다른 하중이며 이동 예의 리니어 이동량은 외력 중 약 1mm, 전 범위 시험은 남았다. 기존 형식의 주입 완료·회복 관측은 실측 길이로 확인했다. 호스트·개발 환경 각 220건 통과. GPU1 carry418a0·b0 자동 시작, GPU2 public414 lowg·lowh 60+62건 생성. 원본과 재연결 대기열 확인, 승급 보류.
+
+2026년 12월 29일 00시 23분 KST. retain412 576/576 종료 코드 0, static411과 회귀 합산 864/864. 두 묶음 96장면과 joint410 14장면의 DR·보정 끔 결과를 물리 기록과 대조했다. 각 시드별 110쌍 모두 성공. 연속 기립 시작 틱 차이 중앙값은 0·0, 최악은 보정 끔 201틱, 켬 177·180틱. 3단계 예정 보상으로 재채점하면 정착 지연 38·51건 중 2·10건에서 제동 점수 상승. GPU1 impact4430·1 시작, carry418 잠금 대기. GPU2 public414 lowg·lowh 32+34건 생성. 승급·실제 외력 검산은 남았다.
+
+2026년 12월 29일 00시 13분 KST. GPU1 retain4122·3 43+44건 생성. GPU2 public414 첫 tip·hug 합계 71/72, 두 DR 및 보정 끔 각각 8/8, 이전과 같은 명목 226102 check-rail-WE만 689틱 home100 미달. 판정 원본 해시 대조 후 회수, lowg·lowh 시작. 4단계 좌우 분할은 동일 틱에 반대쪽 발이 각 재질에 하중을 실은 동안의 수평 반력을 균일 지면과 비교한다. GPU1 split455는 24개 공개 검산 등록 완료, credit450과 substep452 후 대기. 호스트·개발 환경 212건씩 통과. 단계 승급 미확정.
+
+2026년 12월 29일 00시 09분 KST. GPU1 retain4122·3 27+28건, GPU2 joint413tip·hug 26+28건 생성. 109건 원자료에서 중단·회복·발 재배치 없음, 정식 판정 대기. 4단계 학습 배분은 시드별 12블록에서 계획 46080·15360·15360틱을 검산했다. 외력 전달 파형과 거울상에 맞춘 장면 지문, 좌우 분할 마찰 0.50~1.05의 발별 검산 추가. 공개 8방향 자세를 기준으로 신규 시점과 표면 64개 고유 지문 확인. 실제 가력과 팔·하중 연동 및 학습은 미검증. 호스트와 개발 환경 각 188건 통과.
+
+2026년 12월 29일 00시 03분 KST. GPU1 retain4122·3 각 7건, GPU2 field413 joint413tip·hug 각 7건 생성 중. 외력 앞뒤 작은 힘의 2.5ms 누락이 적분 오차 1% 안에 드는 사례를 재현해 방향 및 누락·중복 검사 추가. substep452는 두 공개 계측의 총 288틱 사전 검산과 변조 대조군 144건을 확인한 뒤 impact443과 impact447 원자료 대기 중이다. 호스트 및 개발 환경 각 146건 통과. 4단계 예산 종료와 낙상의 실제 가력 틱 및 보상 분리 검사 구현. 실측 검증과 학습 갱신은 아직 미실행이다.
+
+2026년 12월 28일 23시 59분 KST. static411 288/288 종료 코드 0, retain412 432/576 검증 완료. 총 720건 기존 성공 상실과 장애 각 0건. 원자료 해시 대조 후 점수 회수. GPU1 retain4122·3, GPU2 public414 joint413tip·hug 자동 시작 확인. credit450은 impact447을 통과하면 실제 전달된 외력과 관절 출력 일치를 검산 후 무계측 쪽만 채점한다. 기존 무가력 두 궤적 21개 창 사전 검산, 호스트와 개발 환경 각 144건 통과. 2단계 미승급, 4단계 학습 미개시.
+
+2026년 12월 28일 23시 50분 KST. GPU1 retain412 288건 검증 후 47+46건, GPU2 static411 144건 검증 후 46+45건 추가 생성. 외력 단일 펄스 보상 시계를 구현해 합성 시점 1318개와 대조. motionload10 기존 8방향 원본과 250틱 뒤 yaw를 고정한 음성 대조군 각 6136창에서 판정 일치, 후자 4417창 탈락. 가상 시점 검산이며 실제 충격을 가한 성적은 아니다. 호스트 및 개발 컨테이너 각 157건 통과. 서버의 2·3단계 동결본 유지, 4단계 실제 힘 검산과 학습 연결은 남았다.
+
+2026년 12월 28일 23시 47분 KST. GPU1 retain412 288건 검증 뒤 35+34건, GPU2 static411 144건 검증 뒤 34+33건 생성. 추가분 미채점. 외력 계획이나 계측 흔적이 기존 학습에 들어가면 거부하도록 로컬 채점 경로 보강. 호스트와 개발 컨테이너 각 153건 통과. 컨테이너 Node에 해당 프로세스 한정 문법 플래그 사용. 서버 surface419의 원본 7313개 해시 확인, Python 및 JSON 6799개에 gen2_impacts 없음. 기존 큐와 동결 소스 유지. 외력 전용 학습 채점은 아직 미등록.
+
+2026년 12월 28일 23시 43분 KST. GPU1 retain412 288/576 통과 후 20+19건 생성, GPU2 static411 144/288 통과 후 19+18건 생성. resume438 원본 해시와 대기열 확인. impact447은 impact443 및 timing444 검산 뒤 GPU1에서 충돌 형상에 맞춘 외력 24회 계측 대기 중이다. 공개 궤적 시점 예약과 계측 검사는 호스트와 개발 환경 각 97건 통과. 실제 외력 검증과 단계 승급은 남았다.
+
+2026년 12월 28일 23시 36분 KST. 2단계 추가 288/288 통과, 기존 성공 상실·fault 0. 원본 transport 해시 대조 후 검산표 회수. GPU1 retain412 누계 288/576, 0·1 실행 중. GPU2 static411 누계 144/288, 2·3 실행 중. 서버 대기열 19개 및 pair439·impact443·timing444 생존. 다음은 두 묶음의 review.json과 자동 연결 확인. 공개 기록 144건에서 12틱 창의 대각선 인계 도달은 고정 200틱 57건, 기준 정책 정렬 144건. SE 팔 운동 7건은 인계 전 10~20ms 지지 공백으로 연속 지지 137건. support445·flight446에서 1mm 초과 네 발 동시 이격 36회는 모두 WQ·WE 출발 31~33틱, 최대 6.008mm. 승급 기준 변경 없음. 로컬 충돌 표면 15446면 면적 비례·내부 균일 표집, 6구역 좌우 각 16점 합계 192점 검산. 중도 중단 충격·미도달 실패 판정 포함 호스트와 개발 환경 각 91개 통과. impact443은 외장 메시 공개 계측으로만 유지, 정식 충돌 표면 GPU 검증 미실시. timing444는 impact443 뒤에서 실제 인계 시점 측정 대기.
+
+2026년 12월 28일 23시 19분 KST. GPU1 retain4126·7 20+19건, GPU2 static4110·1 19+18건 생성, 채점 전. 후속 공개 외력 계측 impact443은 서버 사전 검사 통과, PID 2509862가 retain412 통과와 GPU1 잠금 해제를 기다린다. 기존 2단계·3단계 입력은 유지. retain4124와 joint4100의 공개 DR226101 WQ에서 팔 고정·운동별 6구역, 200틱부터 12틱 0.30N·s를 계측 유무로 짝지어 총 24회 예정. 실제 물리 검증 전이며 승급에 사용하지 않는다. 충격 시작 자세에서 전체 외장과 가림을 대조한다. 로컬 repeat-axis-DQ 기하 검산은 최초 48/48, 이후 384개 중 375개 노출, 3개 가림 또는 표면 불일치, 6개 접근선 바닥 경계 위반. 호스트·개발 환경 각 80개 통과. 다음은 retain412·static411 점수, impact443의 두 review와 후속 대기열을 확인한다.
+
+2026년 12월 28일 23시 12분 KST. 2단계 재개한 4개 묶음 288/288 통과. GPU2 static4070·1 144건과 이전 2·3 합계 288/288, GPU1 retain4124·5 144/144. 9개 역할 전부 기존 성공 상실·fault 0. 원본 transport 해시 대조 후 inc235/bound320으로 검산표 회수. 자동으로 GPU1 retain4126·7과 GPU2 static4110·1 시작, 서버 대기열 19개 및 pair439 생존. 4개 컨테이너 초기화 확인. 다음은 retain412·static411 검산 후 public414. 전체 승급 전. 후속 외력 준비는 로컬 전용으로 다중 회복창·서브스텝·무계측 쌍 비교 추가. 호스트 1980개 및 표면 2개, 개발 컨테이너 76개 통과. 기존 repeat-axis-DQ 첫 자세에서 ZED Mini 시각 메시 100612면의 6개 구역을 표본 추출하고 고정 링크 병합 전후 위치 확인. 실제 충격 시점의 노출 검증·GPU 물리 적용은 남아 있다.
+
+2026년 12월 28일 23시 01분 KST. 2단계 재개 검산. v2-compare440은 기본 제어기의 기록 필드 수 차이로 중단됐다. v2-compare441에서 기본 50개·나머지 60개를 확인하고 시간 기록 6개를 제외한 배열을 비교했다. 원본 139/139건 바이트 일치. inc235/bound320에 비교표와 해시를 회수했다. v2-resume438 서버 대기열 20개 PID와 pair439 유지. GPU1 retain4124·5 38+40건, GPU2 static4070·1 40+39건 생성. 다음은 static407·retain412의 run.rc와 review.ok를 확인한다. 재제출 금지. 외력 일정과 서브스텝 검산은 로컬 합성 시험 포함 호스트·개발 컨테이너 각 16개 통과, 물리 시험 미적용. 단계 승급 없음.
+
+2026년 12월 28일 22시 51분 KST. 사용자 재개 지시, Goal active. 서버 v2-resume438이 중단된 20개 대기열을 재연결했다. 기존 139개 파일은 field320/pause437-jobs-*에, 로그·종료 코드는 v2-resume438/interrupted에 보존. prior.sha256 확인. GPU2 static4070·1 및 GPU1 retain4124·5만 새 실행으로 시작했고 첫 결과 4건 모두 중단 전과 case·plan_hash·rows·write·stages·pos·motor·entry 일치, fault 없음. 이전 static4072·3 144/144와 joint410 126/126 유지. reach422의 wide334와 keep430의 joint410 검산도 재사용. 3단계 field435·keep436 독립 검증 후 CPU 종합 판정 pair439 추가, 총 21개 서버 세션. 자동 승급 없음. 2단계 전체 검증 진행 중. v2-pause437의 정지 절차를 다시 실행하지 않는다.
+
+2026년 12월 28일 22시 42분 KST. 사용자 지시로 15시 정각 시뮬레이션 4개 정지. 호스트 작업 그룹에 보낸 정지 신호가 유지되지 않아 실행기 15시 27~28분 종료, 대기열 20개 모두 종료코드 1. 살아있는 tmux·벤치 컨테이너 없음. v2-pause437/RESUME.md 재개 순서는 무효. 서버 및 로컬 inc235/bound320/v2-pause437/INTERRUPTED.txt와 interrupted.json 우선. 15시 전 결과 static4070·1 35+34개, retain4124·5 31+39개 총 139개 CRC 확인, 해시 보존. 완료 영수증 없음. 명시적 재개 시 기존 원본 보존하고 미완료 묶음은 별도 경로에서 재실행하고 대기열을 다시 연결한다. joint410 126/126, static4072·3 144/144 유지. 2단계 승급 전. 재개 지시 전 실행 금지.
+
+2026년 12월 28일 14시 53분 KST. GPU1 joint410 정식 채점 120→126/126. 무작위 후보 28/28 유지, 대조군 6건 회복. keep430 28건 독립 검산, 기록 회수. GPU2 static407 첫 144건 141→144, 명목 3건 회복. 나머지 22/144 파일 생성 중. GPU1 retain412 19/576. 독립 채점에서 이전 제동기 이력을 기본 호출하는 오류를 고쳐 미등록 대기 field433·keep434만 철회. field435·keep436 사전 검사 통과, 서버 대기. 공용 유지·종합 판정 코드에 toe413 추가. 호스트 기존 마찰 1335건, 종합 78건, 이력 수정 뒤 독립 채점 22건 통과. 개발 컨테이너 구형 Node 문법 옵션으로 관련 430건 통과. 3단계 양쪽 독립 검산 뒤 종합 판정 작업 연결 필요. 현재 2단계 승급 미확정.
+
+2026년 12월 28일 14시 44분 KST. GPU1 joint410 118/126, GPU2 static407 139/288, 생성된 257건 NPZ fault 필드 모두 비어 있음. 정식 채점 전. 서버 keep434는 field433 등록 후 GPU2에서 2단계 기존 성공을 재평가하도록 연결. 사전 확인에서 기존 78건·제어기·물리 입력과 GPU2 잠금 일치. 등록·실행 전이며 field433과의 독립 종합 판정 필요. 서버 전용 스냅샷 기준으로 구성했으며 지역 공용 코드의 toe413 유지 시험 지원 통합은 남음. 2단계 승급 전.
+
+2026년 12월 28일 14시 42분 KST. GPU1 joint410 99/126, GPU2 static407 121/288 결과 파일 생성, 네 작업 PID 확인. 아직 통과 판정 전. joint413·toe413 전용 3단계 학습·검증 경로를 서버에 연결했다. carry418 → reach422 하중·인계·도달 분석과 delivery423 재측정. match424 양 시드 계획 검산 완료, seal417 승급 및 surface419·delivery423 성공 뒤에만 chain425가 v11에서 v15까지 진행. cert426은 307200틱 검산 뒤 public427·free428·screen429 공개 96장면 864회로 연결한다. keep430은 기존 공개 DR 28회 사전 검사 후 joint410 결과에 같은 검사를 요구한다. history431은 사전 제외 입력 417개 확인, bind432 팔 검산 완료, field433은 아직 등록 전으로 공개 검증과 이력 대기. 후속 3단계 유지 시험 연결 필요. 지역 소스에서 검증 기록 분리, 개발 컨테이너 266개 통과. 승급·최종 동결 없음.
+
+2026년 12월 28일 14시 34분 KST. GPU1 joint410 공개 41/126, GPU2 static407 공개 67/288 결과 파일 생성, 아직 채점 전. 네 작업 PID 생존. static411·retain412 대기. 새 joint413 전용 field413 준비 완료. public414 → bank415 → admit416 → seal417 서버 대기, 공개 검증·회귀 모두 통과해야 A/B 192장면과 유지 78장면 실행. 기존 노출 1220개 검산, 새 등록 전. motion368에서 회복한 WQ-0가 joint410에서도 유지되는지 별도 검산한다. static367의 탈락은 유지. GPU1 carry418 공개 마찰 진단과 두 GPU surface419 학습 사전 검사 통과. 후자는 seal417 승급 전 학습 금지. 후속 학습·검증 연결은 남아 있다. 3단계 진입 조건 테스트 호스트·개발 환경 각 80건 통과. 최종 정책 미확보.
+
+2026년 12월 28일 14시 26분 KST. launch408·trace409 공개 팔 운동 WQ 9→9, WE 3→9, 합계 12→18/18. 기존 성공 상실 0. 명목 두 개·이전 한 개·학습 끔 두 개·기본 한 개 회복. WE 기본 제어의 첫 앞발 하중 복귀 시점은 동일한 100ms, 몸통 기준 전방 도달 91.25→161.28mm, 240ms 때 42.00→115.89mm. 기립 최저 WQ 163틱·WE 174틱. 검산 요약 회수 완료. GPU1 joint410은 support405와 launch408을 한 지문 92379cd7로 결합해 14장면 126회 시작. GPU2 단독 support405 static407은 6·5회 저장. joint410 통과 후 GPU1 retain412는 64장면 576회, joint410과 static407 통과 후 GPU2 static411은 결합 제동기로 정적 32장면 288회를 다시 검사한다. 두 대기 작업의 사전 입력 검증 및 실행 프로세스 확인. 이전 실패 기록은 그대로이며 아직 2단계 승급 전이다.
+
+2026년 12월 28일 14시 20분 KST. GPU2 diagonal402·trace403에서 WQ-2 첫 선택을 FR로 바꿔 명목 두 건을 회복했지만 WE-3 착지 궤적을 8mm 낮춰 3건 상실, 14/18로 static404 중단. support405는 앞발이 모두 짧은 경우만 대각선 선택을 유예하고 원래 궤적을 유지한다. 피치 6도 초과, 유일한 지지 뒷발 5~20N 조건에서 초기 최대 4N을 보강. WE-3 명목 226102는 290ms 때 RL 0→11.86N, RR 착지 관측 하중 197→68N, 이후 FL로 인계했다. trace406 15→18/18, 기존 15개 상태 및 명령 동일, 기립 121~181틱. 결과 회수 완료. 새 후보로 GPU2 static407 32장면 288회 사전검사 중. 이전 static367·승급 경로 중단 유지. GPU1 retain369 두 번째 144건도 검산·회수해 288/288, 남은 288건은 static367 중단에 따라 미실행. 별개 launch408·trace409는 움직이는 팔 WQ·WE 두 장면에서 앞발이 짧을 때 감속 시작을 기존 한도 내 1틱 유예하는 진단. 새 하중·도달 거리 측정 포함 호스트·개발 환경 각 41건 통과. 2단계 승급 전.
+
+2026년 12월 28일 14시 09분 KST. preload399·trace400 원본 해시 확인 후 요약 회수. 기존 및 새 제동 모두 15/18, 성공 상실 0. 명목 WQ-2에서 RL 요청이 각각 590→610ms 및 600→620ms, RR 하중 14.6→32.0 및 15.6→31.7N으로 개선돼도 전도 한계 중단. WE-3 명목 226102는 RR 이후 추가 발 배치를 못 하고 중단. 첫 뒷발 선택과 앞발 도달이 우선이다. 새 placement_trace에서 요청과 5N 이하 관측 구분, 호스트·개발 환경 38건씩 통과. diagonal401 사전 준비 중 문자열 오류, GPU 실행 없음. GPU2 diagonal402는 양 앞발이 짧은 상황에서 첫 대각선 선택을 최대 4틱 유예하고 피치가 크고 이미 공중인 첫 뒷발은 궤도 정점에서 추가 상승을 8mm 감축. 좌우 각 9건 공개 진단 시작 및 trace403 대기 확인. GPU1 retain3692·3 43·44건. static367 실패 및 후속 승급 중단 유지.
+
+2026년 12월 28일 14시 03분 KST. GPU2 static367 285/288, DR 각각 32/32, 기존 성공 상실 0. 명목 대조 WQ-2 두 시드와 WE-3 226102는 body_envelope 실패. 과거 dev2Aload와 세 건 모두 시간 계측 외 물리 배열 동일. static367 종료 3 유지, public371부터 승급·학습 대기열 중단. 자동 승인 검토가 실패 상태 교체 및 후속 재개를 거부했고 rejudge398은 미전송·폐기. 재사용 금지. 별개 공개 진단 preload399는 기울기 3도 초과 시 첫 착지 이후 반대 뒷발 15N 및 총하중 12%를 확인하도록 변경. GPU2 좌우 각 9건, GPU1 기존 retain3692·3 각 20건 저장 확인. 3단계 유지 시험 실행기와 순서 검증은 두 연구의 승인·기기·엔진·기록을 분리해 로컬과 개발 환경 193건씩, 추가 참조 검사 포함 로컬 실행기 25건 통과. 승급 없음.
+
+2026년 12월 28일 13시 55분 KST. retain369 첫 두 묶음에서 field248의 엔진 기록을 field320에서 찾다가 물리 실행 후 중단됐다. resume395·396은 검산 단계에서 종료. resume397에서 8개 원본과 motion3680 및 첫 두 묶음 엔진 해시 일치(5ab8fcd1…), 물리 입력·계획·기기·실행 증거를 재검증했다. 첫 144건 재실행 없이 144/144, 두 DR 각각 16/16, 기존 성공 상실·fault 0. 초기 상태 별도 보관 및 검산 시점 기록. 후속 6개 대기 작업 복구, 기존 wide334 재집계 생략. GPU1 retain3692·3은 동등 엔진 참조로 시작, tmux retain369, 로그 v2-resume397. GPU2 static3672·3은 71·70건. 3단계 유지 시험 등록·물리 검산 및 소스 선택에 toe370 경로 추가, 호스트와 개발 환경 관련 140건씩 통과. 유지 시험 실행기와 순서 제어 연결은 남아 있으며 2단계 승급 전이다.
+
+2026년 12월 28일 13시 46분 KST. GPU1 retain369 59·61회, GPU2 static367 후반 40·39회 저장. 네 물리 작업 실행 확인. 3단계 미사용 장면 평가 경로에 toe370·GPU1·bow223tip·history391·cert385를 추가하고 이전 toe259f·GPU2와 분리했다. 호스트와 개발 환경 각 140건 통과. bind393에서 실제 GPU1 모델·엔진과 팔 검증 및 공개 관측 제동기 지문 확인, field394 사전 검사 통과.
+
+field394는 history391·keep390·screen389가 모두 성공해야 등록한다. A 96개와 B 96개를 8개씩 9구성으로 묶고 A 독립 재검산 통과 후 B를 연다. 아직 미사용 조건 생성과 물리 실행은 0건. 후속 유지 시험·승급 경로는 기존 keep301·302 등에서 새 등록 및 기기 조합에 맞춰 재연결해야 한다.
+
+2026년 12월 28일 13시 41분 KST. GPU1 retain369 첫 43·45회, GPU2 static367 후반 31·31회 저장. 네 프로세스 생존. history391은 기존 훈련 및 진단 417개 ID 사전 검산 완료. keep390 및 screen389 통과 전에는 완전한 제외 목록을 발행하지 않는다. 구 field320에서 노출된 다섯 묶음의 원본 지문이 등록 지문과 일치한다. 새 등록 시 이 40개가 이력에 남고 새 192개와 겹치지 않는지 검증한다.
+
+surface_exclusions와 surface_field_registration에 buffer370의 새 기록 경로를 연결했다. 최초 개발 환경 감싸기 검사 실패를 Node 12용 임시 옵션으로 해결, 호스트 및 개발 환경 각 29개 통과. 등록기 변경 후에는 방금 통과한 조립 2검사 외 등록·이력 29개를 양쪽에서 재검산했다. 아직 3단계 평가 장면 생성 및 실행 없음. 다음 작업은 surface_field_sequence 등에서 toe370, GPU1, cert385, history391 조합을 명시적으로 지원하고 기존 toe259f 경로와 분리하는 것이다.
+
+2026년 12월 28일 13시 37분 KST. GPU1 retain369 첫 두 묶음 각 27·30회, GPU2 static367 후반 24·23회 저장과 실행 확인. screen388은 구식 집계기가 v9 부모를 dr 이름에 덮어쓰므로 대기 중인 전용 run.sh만 중단했다(143). 교체한 screen389가 prev와 dr을 구분하는 여섯 가중치 이름과 공개 장면 96개를 사전 검산하고 cert385 대기 중이다. 물리 중복 실행 없음.
+
+go2_gen2_surface_retention.py에 field370 전용 seal374·bank372·buffer370arm 검증을 추가했다. 기존 등록과 섞이지 않는 검사 포함 호스트와 설치 환경 각 76건 통과. keep390에서 공개 motion368의 DR 28개 궤적의 기립 및 여유를 실측 원본으로 재검산했다. seal374 승급 후에만 2단계 회복 사례와 각 방향 통과 여유가 작은 사례를 유지 시험에 반영한다. 3단계 미사용 조건은 열지 않았다. 다음 연결은 기존 history286 및 surface_exclusions의 field248·screen284·keep278 참조 교체와 공개 이력 확인이다.
+
+2026년 12월 28일 13시 34분 KST. GPU1 retain369 첫 두 묶음 각 17·20회, GPU2 static367 후반 각 19·18회 저장. 최근 10회 작업당 GPU1 약 17초, GPU2 약 34초로 후자는 첫 두 묶음 약 17초보다 느려졌다. 네 프로세스 생존, GPU2 사용률 98%. 다른 작업에 개입하지 않았다.
+
+go2_gen2_surface_public.py에서 toe370은 cert385와 chain384의 독립 검산과 4개 학습 가중치만 허용한다. 이전 경로와 함께 호스트·설치 환경 각각 237건 통과. 서버 public386 GPU1 하중 32장면 288회, free387 GPU2 마찰 및 반전 64장면 최대 576회와 screen388 통합 검산을 연결했다. 중복 없는 공개 장면 96건과 GPU별 입력 형식 검산을 마치고 cert385 대기 중이다. 미사용 장면과 승급은 분리한다.
+
+2026년 12월 28일 13시 30분 KST. GPU1 retain369 각 4·6회 저장, GPU2 static367 후반 각 12·11회 저장. 네 물리 작업 생존 확인. match383에서 GPU1·2의 toe370과 buffer370, 16개 후속 학습 작업의 입력·물리 지문·형식 검산 완료. 임시 가중치 폐기, 학습 0틱. chain384는 seal374 승급과 surface375의 두 시드 v11, delivery382 하중 실측 재검산이 모두 성공해야 v11→15의 grip·wrap·retain·edge 총 224640틱을 실행한다. 대조와 무작위 학습을 각자 부모에서 잇는다.
+
+go2_gen2_surface_receipt.py에서 과거 seal254 고정 참조를 후보별로 교정했다. buffer370은 seal374를 요구한다. 호스트·설치 환경 각 164건 통과. 독립 검산 cert385는 이 수정본을 별도 보관한 뒤 선행·후속 두 환경의 사전 검사 통과, chain384 종료 대기 중이다. 검산할 307200틱은 3단계 전체 학습 예산이다. 학습 완료나 승급 실적이 아니다. v15 공개 평가 코드는 아직 이전 cert271에만 연결돼 있어 갱신이 필요하다.
+
+2026년 12월 28일 13시 26분 KST. GPU1 motion368 종료 0, review.ok와 preflight.ok 검산 후 inc235/bound320/v2-motion368에 회수. 기존 8개 및 인접 6개 하중·팔 운동 장면 재비교에서 DR 226101은 14→14, DR 226102는 13→14, 전체 118→120/126. W+Q에서 DR 226102와 명목 226102 복구. 상실 0, 대조군 6구성 W+E 오류 유지. 미사용 조건 결과가 아니다. GPU1 retain369 첫 두 묶음 2065722·2065725 생존, GPU2 static367 나머지 두 묶음 각각 4개 저장.
+
+go2_gen2_surface_evidence.py에서 toe370은 기존 toe259f 대비 제동기만 교체한 carry376a를 검증한다. 호스트 및 설치 환경 각 142건 통과. delivery382의 네 묶음 입력 검산 완료, carry376 종료 후 고정된 224건의 원본 하중·마찰·모터 출력과 판정을 다시 계산한다. 진단용 조향 제한 분기는 제외한다. 실측 검산 성공 전까지 하중 학습 연결과 승급은 미완료다.
+
+2026년 12월 28일 13시 21분 KST. GPU2 static367 첫 16개 정적 하중 장면 9구성 모두 144/144 통과, 기존 성공 상실과 오류 0. 원본 transport 해시 대조 후 inc235/bound320/v2-static367에 두 보고서 회수. 나머지 16개는 13시 21분 14초에 2054315·2054318로 시작했다. GPU1 motion368은 13시 20분 25초 각 50회 저장.
+
+앞발 단독 보정 swing381의 8묶음 사전 검증 완료. carry376 성공 후 GPU1에서 같은 공개 1번 패널 두 갈래 112회를 먼저 실행한다. 최소 한 갈래가 DR 실패를 복구하고 기존 성공 상실이 없어야 나머지 세 패널을 연다. 기존 정지 명령 이전 궤적과 해제 틱까지 모터 명령 일치, 보정 없는 경우 전체 궤적 일치, 보정량과 최종 모터 출력 재계산을 요구한다. 검산기는 기존 SQ를 그대로 승인하고 앞발 보정이 누락된 기존 WE는 18개 성분에서 거부했다. 아직 보정한 물리 실행과 승급은 없다.
+
+2026년 12월 28일 13시 17분 KST. GPU1 motion368 각 36회, GPU2 static367 각 61회 저장과 네 작업 생존을 13시 16분 45초 확인. wide334b1→pitch340b1의 W+E 두 DR은 완만한 감속으로 240ms 피치 10.84·10.88→8.80·8.83도, 잔속 0.19·0.19→0.32·0.31m/s, 위치 제어 진입 시 왼앞발의 몸통 기준 전방 거리 6.43·6.80→−0.46·0.85cm. 모두 자세 한계로 중단했다.
+
+go2_gen2_capture_reach.py에 해제 시 이미 떠 있는 대각선 발쌍의 전방 도달 보정과 선택적 뒷발 하강을 구현했다. 호스트와 개발 환경 각각 31건 통과. reach380의 이전 448개 궤적 입력 재생에서 앞발만 적용 시 중단 40회 중 37회, 통과 404회 중 2회에 개입한다. DR만 보면 12회 중 10회, 112회 중 0회다. 뒷발도 포함하면 전체 38회와 23회로 기존 통과에 더 많이 개입한다. inc235/bound320/v2-reach380에 자료 회수. carry376 완료 후 재계산 대기. 물리 개선은 미검증이며 앞발 단독을 우선 대조한다. 정식 평가와 학습에는 아직 미적용.
+
+2026년 12월 28일 13시 14분 KST. GPU1 motion368 각 26·25회, GPU2 static367 각 51회 저장, 네 작업 생존 확인. events379에서 기존 wide334 원본 448회와 해시를 재검산해 inc235/bound320/v2-events379에 회수했다. 분석기 검사 호스트와 개발 환경 각 12건 통과. carry376에도 같은 재검산을 예약했다.
+
+기존 공개 마찰·하중·팔 시험의 자세 한계 중단 40회 중 38회에서 정지 후 240ms 안에 양 뒷발이 각 5N 이하로 연속 90ms 이상이었다. 38회 모두 최장 구간 시작이 위치 제어 진입보다 빨랐다. 이 중 35회에서 앞발 둘이 각 5N을 넘는 두 연속 표본의 첫 시점이 최장 구간 시작보다 빨랐다. 최장 구간 시작 중앙값 +140ms, 위치 제어 +380ms. 같은 하중 저하를 보인 통과 19회와 비교하면 +240ms 피치 중앙값이 11.20도와 6.05도다. DR만 보면 중단 12회 중 11회, 통과 112회 중 7회에서 같은 하중 저하가 있었다. 반복 측정이며 원인 확정이나 합격 기준 변경 근거로 쓰지 않는다. 후속 보정은 위치 제어 이전 감속 구간을 우선 분석한다.
+
+2026년 12월 28일 13시 09분 KST. GPU1 motion368 두 묶음 각 7회, GPU2 static367 각 33·34회 저장. surface364는 이전 후보 탈락에 따라 코드 3 종료. go2_gen2_surface_load_trace.py에 100Hz 하중·Stand 재검산 추가, 호스트 및 설치 환경 각 11건 통과. forces377의 Python 패키지 이름 충돌을 고쳐 forces378에서 기존 wide334 448회 원본과 해시를 검산했다. inc235/bound320/v2-forces378/wide334.json 보존. carry376 종료 시 같은 검산을 수행한다.
+
+기존 조향 제한 전후 224회씩 각각 성공 200·204, 조기 종료 22·19. 정지 직전 240ms와 직후 240ms의 두 뒷발 동시 5N 이하 최장 연속시간을 비교했다. body_envelope 중단 40회 중 90ms 이상이 직전 0회, 직후 38회, 성공 404회 중 직후 19회다. 같은 물리 조건의 대조군이 포함되어 독립 확률로 해석하지 않는다. H 0.75kg W+E DR226101은 제한 전후 직후 각각 110·190ms 무부하와 피치 증가가 겹쳤다. 새 제동기 성적과 분리하며 하중 결합 학습 전 초기 제동 구간을 검토한다.
+
+2026년 12월 28일 13시 04분 KST. GPU1 near354 원본과 이전 brace347 후보의 6개 정지 시점 변형 9구성은 54/54씩 통과. support363 원본 검산에서 14쌍의 출력이 달라졌다. 최소 Stand 136틱 동일, 유지 중 최소 하중 5.49→19.37N. inc235/bound320/v2-near354 및 v2-support363에 표와 해시 보존. 이전 후보는 별도 정적 하중 탈락으로 public357·bank358·admit361·seal362 코드 3 종료. 이 점수를 새 후보에 전용하지 않는다.
+
+GPU1 새 buffer370의 motion368은 13시 03분 53초 PID 2032424·2032427 시작. GPU2 static367 각 18/72 저장. surface375는 두 GPU의 v9 초기 입력 사전 검증 완료 후 seal374 승급 대기. 관련 테스트 호스트 및 설치 환경 각각 118건 통과. carry376은 기존 32장면에서 제동기만 새 후보로 맞춘 조향 제한 전후 448회 사전 검사 완료 후 대기. 기존 role265·wide334는 제동기가 달라 현재 하중 학습 자격으로 사용하지 않는다. 하중 결합 3단계 후속 학습에는 새 공개 물리 검산과 별도 연결이 필요하다.
+
+2026년 12월 28일 12시 57분 KST. GPU2 buffer366은 W+Q 동적·W+E 정적 9구성씩 18/18 통과. 원래 16개 성공의 상태 궤적은 그대로이며 DR·명목 226102 W+Q만 595틱부터 출력 변경, 각각 163틱 Stand로 복구. W+E 기본 및 끔은 기존 100틱 그대로, 두 DR은 각각 130틱 유지. inc235/bound320/v2-buffer366 결과표 검산 완료. GPU2 static367의 처음 두 묶음 12시 56분 22초 시작. GPU1의 탈락 후보 대기 작업 retain360만 실행 전 취소했다. 진행 중인 near354 종료 후 원본 두 비교군을 재사용해 새 후보 motion368 126회, 그 뒤 retain369를 수행한다.
+
+go2-gen2-v2-field370의 buffer370은 새 제동기 1b9e4bdf와 기존 v9 가중치다. public371, bank372, admit373, seal374 사전 검증 후 조건부 대기. 새 장면 실행과 승급은 없다. surface364는 탈락한 brace355 전용이며 buffer370용 3단계 연결이 별도로 필요하다.
+
+2026년 12월 28일 12시 51분 KST. static351은 공개 16장면에서 DR 두 시드 16/16이지만 A-load-WE-0 기본 및 끔 두 시드가 기존 성공을 잃어 코드 3으로 중단했다. 기준선은 638틱에 유지 진입 후 Stand 100틱. brace347은 642틱 진입, 99틱 유지로 662틱 home100 탈락. 당시 최저 하중 11.81N. 추종 오차와 25.746mm 밀림은 동일하다. inc235/bound320/v2-static351에 두 검산표 보존. field355 계열은 이 결과 때문에 승급 불가. 3단계 전환 관련 양쪽 환경 각 109건 통과, surface364는 사전 검증만 완료했다.
+
+buffer365는 준비 중 변수명 중복으로 실행 전 종료. GPU2 buffer366은 12시 50분 15초 PID 1995847·1995848로 시작. 유지 전환 때 10N 이하인 경우만 추가 안정화를 시작해 네 발이 모두 15N 초과인 4틱 후 풀어 준다. 5N 하한과 100틱 판정 유지. W+Q 팔 이동과 W+E 정적 두 장면 9구성이 모두 통과하면 static367이 32장면을 재확인한다. GPU1 near354는 기존 후보 비교 각 13·12/54회 저장. 새 후보의 미사용 시험은 아직 열지 않았다.
+
+2026년 12월 28일 12시 44분 KST. GPU1 pair350 완료. 8장면 9구성 전후 144회, DR 226101은 8→8, 226102는 7→8, 명목 226102는 6→7, 끔은 각각 7→7. 전체 기존 성공 상실 0. support363 원본 비교에서 72쌍 중 실제 출력 변화 3쌍. DR 226102 W+Q의 첫 차이는 595틱이며 유지 진입 595→607틱, 정지 명령은 488틱 그대로다. 596틱 RR 0→73.61N. 보정 후에도 598틱 정착 중 RL이 0N 한 표본을 기록했다. 직전 대비 높이 +0.056mm, 수평 이동 0.943mm다. 이후 유지 중 최소 27.93N, Stand 연속 163틱. 제동 중 모든 순간 접지로 해석하지 않는다.
+
+inc235/bound320/v2-pair350과 v2-support363에 결과 회수 후 해시 검산 완료. GPU1 near354는 12시 43분 26초에 두 작업 시작. static351은 첫 두 묶음 각 65·64/72회 저장. 승급 전이다.
+
+2026년 12월 28일 12시 37분 KST. GPU1 pair350 각 60·58/72, GPU2 static351 첫 두 묶음 각 45/72회 저장. retain359는 lower316의 review.ok 해시 누락으로 실행 전 중단했다. 서버 원본 해시 확인 후 retain360의 8묶음 사전 검사 통과. pair350·near354 성공 뒤 GPU1에서 half314·higher315·lower316·legacy317의 64장면 9구성 비교를 진행한다.
+
+admit361과 seal362 모두 사전 검증 후 서버 대기 중이다. bank358과 retain360 성공 뒤 원본 물리 기록과 두 GPU의 입력 지문, 이전 W+Q 복구, 공개 시험 56개 및 추가 110개 장면의 두 DR 성적을 다시 확인한 뒤에만 GPU2에서 새 192개와 유지 78개를 순차 심사한다. 실패 시 실행한 범위에서 멈추고 seal362가 재검산한다. 아직 새 장면 실행과 승급은 없다.
+
+2026년 12월 28일 12시 33분 KST. GPU1 pair350 전후 각 44/72회, GPU2 static351 첫 두 묶음 각 33/72회 저장. 서버 go2-gen2-v2-field355의 brace355는 제동기 223198a9와 기존 가중치를 사용한다. 공개 8묶음의 물리 입력과 78개 유지 시험 계획 검산 통과. v2-public357은 pair350·near354·static351을 모두 확인한 뒤 GPU2 공개 56장면 9구성 시험과 이전 세 후보 대비 상실 검사를 수행한다. v2-bank358은 제외 1,220개 검산 완료 후 대기 중이다. 앞선 비교가 성공하면 공개된 40개만 교체하고 152개 보존 및 재생성 일치를 확인한다. 미사용 시험 실행은 아직 연결하지 않았다.
+
+2026년 12월 28일 12시 29분 KST. near354 두 구성 사전 검증 완료, pair350 결과 대기 중. ledger356은 동일한 여섯 주변 조건을 양쪽에서 확인하고 공개 회귀 목록에 한 번만 추가했다. 제외 1,220개와 남은 152개가 겹치지 않았다. 다음 등록에는 v2-ledger356/ledger.py의 exposures()를 사용한다. inc235/bound320/v2-ledger356에 검산 결과 보관. 미사용 장면 실행 없음.
+
+2026년 12월 28일 12시 28분 KST. 2세대 2단계 GPU1 pair350 전후 27·28/72회, GPU2 static351 첫 두 묶음 각 18/72회 저장. 네 작업과 near354 대기 프로세스의 생존을 확인했다. 이 수는 통과 건수가 아니다. 서버 exposure353 검산에서 기존 노출 1,214개와 미개봉 152개가 겹치지 않았다. inc235/bound320/v2-exposure353에 결과를 보관했다. 재추첨 관련 호스트·설치 개발 환경 각각 48건 통과.
+
+near354는 W+Q·W+E 정지 시각 변형 6개가 두 집합과 모두 겹치지 않음을 확인했다. 두 DR의 보정 후 8/8 확인 뒤 GPU1에서 같은 여섯 장면의 제동 전후 108회를 비교하도록 대기한다. 다음 등록 전에 neighbors354.json을 공개 회귀 목록에 더한다. 현재 새 조건 등록·승급 없음.
+
+2026년 12월 28일 12시 19분 KST. GPU2 brace347 두 후보 모두 공개 W+Q 7/9→9/9. 착지 위치 제한은 기존 성공 7개 모두의 모터 명령을 바꿨다. 반면 네 발 15N 초과 4표본 연속 확인 후 Stand 인계하는 brace는 기존 성공 7개의 출력과 물리 기록에 변화가 없었다. DR·명목 226102 두 경우에만 595틱부터 달라졌고 Stand 163틱 유지. 기존 5N 중단 기준은 유지했다. 마지막 파일 목록에 예전 이름이 남아 brace347·pair349 종료 코드 1. 두 평가 원본은 inc235/bound320/v2-brace347과 jobs-{brace,span}347에 회수했고 pair350/corrected.ok로 재검산했다. 재실행하지 않는다.
+
+GPU1 pair350은 12시 17분 40초 원본과 brace를 같은 리니어 하중 8장면×9구성에서 비교하기 시작했다. GPU2 static351은 12시 18분 54초 노출된 정적 하중 32장면의 첫 16장면을 시작했다. 기존 성공 상실 시 다음 16개를 열지 않는다. 새 개발 시험·학습 허가는 없다. 두 결과와 원본 지문을 확인하고 새 하중 묶음은 이전 노출 40개를 교체해야 한다.
+
+2026년 12월 28일 12시 13분 KST. 보행 2세대 bound320은 승급 실패다. 05시 20분에 GPU2 admit324와 seal325가 개발 40/192, 유지 48/78에서 중단됐다. surface343은 두 GPU 사전 점검만 통과했고 3단계 학습은 시작하지 않았다. 서버 재접속 뒤 792회 결과의 짝과 승급표를 대조했다. inc235/bound320/paired-stop-05-06.json에서 DR 226101·226102 개발 40·39, 명목 38·36, 보정 끔 39·39, 기존 유지 모두 48이다. 두 DR이 기준선 실패 W+E를 복구했으나 226102는 A-load_arm-WQ-0의 정지 후 108틱에 RR이 0N으로 떨어져 597틱에 중단됐다. 이 40개는 재사용 시 공개 시험으로만 취급한다. 미개봉 152개를 보호한다.
+
+GPU1 wide334의 32장면 7역할 전후 448회 검산은 조향 제한 전후 28→29·26→29, 끔 29·29, 상실 0개다. pitch340의 base에 robust_feedback이 없어 공통 rows로 pair341에서 재검산했다. H 0.75kg 감속 두 안 모두 42/56, 기존 성공 1개 상실로 기각했다. 3단계 관련 호스트 1112건 통과. 설치 개발 환경은 Node 12에서 6실패·4오류 후 해당 검사에만 nullish와 optional chaining 플래그를 적용해 1112건 통과했다.
+
+12시 10분부터 GPU2 brace347이 동일 W+Q의 9구성에 착지 보정량 제한과 연속 지지 확인을 각각 시험한다. GPU1 pair349는 9/9인 안만 같은 장치에서 원본과 전체 8장면 비교하도록 대기한다. 원본 지지 판정과 안전 중단은 유지한다. 서버 SSH 대량 전송 정체 시 해당 연결에만 TCP_MAXSEG 900 적용, 호스트 설정 변경 없음.
+
+2026년 12월 28일 04시 07분 KST. GPU1 wide334 3/4묶음의 공개 24장면 336회 검산 완료. 조향 제한 전후 DR 226101은 22→22, 226102는 20→22, 기존 성공 상실 0개다. 보정 끔도 각각 22개다. inc235/bound320/v2-wide334/causal2.json의 S+Q 226102는 기울기 탈락에서 Stand 210틱 유지로 복구했다. 밀림은 21.68mm다. 04시 06분 58초 마지막 묶음 PID 1758139·1758143 시작. 이후 pitch340과 pair341 대기. GPU2 admit324는 새 하중 두 번째 묶음 25/72회와 유지 50/72회 저장, 정식 판정 전이다.
+
+2026년 12월 28일 03시 59분 KST. 2세대 GPU2 admit324의 새 A 하중 8/192장면과 기존 유지 8/78장면 각각 72/72회 통과. 9개 구성 동률. 보정 끔 대비 새 하중 DR 226101·226102의 평균 추종 오차 차이 −0.111·−0.076%p, Stand 안정 시점 −57.5·−50ms. 기존 유지에서 +35·−3.75ms다. inc235/bound320/paired-prefix-01.json에 검산한 짝을 저장했다. dev2Aload1·keep2-01 진행 중. 2단계 승급은 미정이다.
+
+GPU1 wide334의 두 번째 공개 묶음에서 조향 제한으로 226102의 S+E 한 건 복구, 상실 0건이다. H 0.75kg W+E에서는 두 DR 모두 정지 직후 FR 하중이 70ms에 돌아왔으나 RL은 240ms까지 5N 이하, 양 뒷발 동시 5N 이하 19표본이다. v2-wide334/swing1.json과 flight1.json은 원인 후보 기록이다. wide334 2·3번 뒤 pitch340에서 같은 공개 8장면×7구성의 마지막 발쌍 진행과 완만한 감속을 각각 검증한다. 변경 전후 제동 인계 240ms 동일. base는 robust_feedback이 없어 내장 짝 비교에서 KeyError가 예상된다. 별도 pair341이 두 audit 완료를 요구하고 공통 rows로 24틱과 원본 지문을 검산한다. 물리 재실행 금지. 진단은 훈련·승급과 분리한다.
+
+2026년 12월 28일 03시 40분 KST. GPU2 `public322`는 무작위 학습 두
+시드 각각 56/56, 전체 502/504 통과. 보정 끔도 각각 56/56이다. 로컬
+검산과 서버 진입 판정이 일치했다. `bank323`에서 기존 노출 1,174개를
+제외하고 A 하중 4묶음 32개만 교체했다. 나머지 160개의 묶음 지문과
+B 전체가 일치했다. 등록 지문 `533a2a2add81cafaa871667d4a9f6ca099909d60939e3b8c3e4b27b183f045c8`,
+승인 지문 `acdec5ce55216d615485506ec9f566257142f2699505890887ce1137ff674e3d`.
+03시 37분부터 `admit324`의 개발 192개와 유지 78개가 진행 중이다.
+첫 작업 `dev2Aload0`와 `keep2-00` 양쪽에서 물리 결과 생성을 확인했다.
+`seal325` 독립 판정과 `space326` 정리 대기 중이다. 추가 학습·승급 없음.
+
+GPU1의 별도 `wide334` 첫 8장면은 조향 제한 전후 각각 56/56이며
+두 무작위 학습 시드의 7건·8건에서 실제 출력 변경 및 다음 틱 반응을
+확인했다. 두 번째 묶음이 진행 중이다. 회수 위치는
+`go2-gen2-1222g1/inc235/bound320`의 `v2-public322/local.json`,
+`v2-bank323/summary.json`, `v2-admit324/entry.json`, `select`,
+`v2-wide334/causal0.json`이다.
+
+2026년 12월 28일 03시 11분 KST. 2단계 회귀 32개에서 두 시드 각각
+31/32 → 32/32, 총 288/288 통과. `joint319`가 반하중 포함 원본
+720개를 검산했다. 보정 끔도 32/32이며 추종 오차가 켬에서 더 컸던
+장면은 각각 19개·21개다. GPU2 `public322`는 현재 40/56장면 판정,
+두 시드 각각 40/40, 전체 359/360이다. 03시 11분 05초부터 rail·arm을
+진행 중이다. 이후 `bank323 → admit324 → seal325`가 대기 중이며
+새 개발 시험과 승급 및 추가 학습은 아직 없다.
+
+GPU1의 별도 공개 마찰·하중 진단 `steer329`에서 조향 제한 전 0/4,
+제한 후 4/4 통과, 최초 출력 100ms와 물리 반응 110ms를 확인했다.
+이전 실패만 고른 결과다. 03시 10분 50초부터 `wide334`가 기존 v9의
+동일 공개 32장면 × 7구성 × 조향 제한 유무를 비교 중이다. 2단계
+제동기와 분리했다. 증빙은 `go2-gen2-1222g1/inc235/bound320`의
+`recovery32.md`, `pairs32.json`, `v2-steer329/report.md`에 있다.
+
+2026년 12월 28일 02시 38분 KST. GPU1 `higher315`의 노출 장면 16개는
+144/144 통과했다. 기존 0.50kg 감싸기 W+E 정지는 9개 구성 전부
+회복됐다. 보정 끔도 함께 회복돼 학습 효과로 계산하지 않는다. 무작위
+학습 두 시드의 공통 성공 30쌍에서 모터 출력과 최대 발 밀림의 변화가
+없었다. 회복 장면에서 최대 발 밀림은 23.46·24.66mm다. 상세 근거는
+`go2-gen2-1222g1/inc235/bound320/v2-higher315/review.md`에 남겼다.
+접지 구간 분석과 관련 검사 102개가 호스트·개발 환경 각각 통과했다.
+02시 37분 28초에 GPU1 `lower316`이 시작됐다. GPU2 `public322`와
+`joint319`의 통합 원본 검산이 남아 있다. 단계 승급과 학습은 없다.
+
+2026년 12월 28일 02시 30분 KST. GPU1 `higher315` 98/144회 기록.
+GPU2 `public322` 첫 8장면은 무작위 학습 두 시드 각각 8/8, 기존 성공 상실
+0개다. 전체 71/72회 통과. 명목 226102의 `check-rail-WE`에서 Stand
+100틱 유지 실패가 재현됐다. 기존 first248과 smooth248에서도 같은
+실패였다. 영수증과 실행 계획, 결과 지문을 확인하고 다음 lowg·lowh가
+02시 30분 04초에 시작됐다. 신규 승급과 학습은 없다.
+
+과거 정지 전후의 무작위 학습 원본 64개를 짝지어 확인했다. 32쌍 중
+출력이 달라진 6쌍 모두 발 밀림이 늘었고 최대 변위가 네 발 재배치 후
+정착보다 먼저 나타났다. 최악의 W+Q에서 오른앞발은 최소 32.94N을
+받으며 29.32mm 움직였다. 첫 착지 시간과 감속 곡선 영향은 아직 분리하지
+않았다. 증빙은 `go2-gen2-1222g1/inc235/bound320/slip330.md`와
+`bound320hug-decision.json`이다.
+
+2026년 12월 28일 02시 24분 KST. 2단계 미승급. `legacy321`에서 전후 원본
+288개를 검산해 두 무작위 학습 시드 모두 16/16, 상실 0개를 확인했다.
+226101의 W+Q 한 장면에서는 제동 시 발 밀림이 18.72mm에서 29.32mm로
+늘어 정밀 검증에서 따로 확인한다. GPU1의 `higher315`는 54/144회,
+GPU2의 `public322`는 34/504회 기록했다. 기존 0.5kg W+E 실패 장면을
+다시 실행한 9개 구성에서 제동 수정 후 최초 결과와 입력, 774틱 모터
+명령 및 상태가 일치했다. 전체 묶음은 검산 전이다. 승인된 다음 단계는
+`lower316`, `joint319`, `public322`를 모두 통과한 뒤에만 새 개발
+시험을 여는 `bank323 → admit324 → seal325`다.
+
+마찰과 하중을 함께 준 기존 공개 실패 4개에 한해 별도 조향 비교를
+예약했다. `steer328`의 준비용 파일 이름이 원본에 있던 이름과 겹쳐
+물리 실행 전에 중단됐다. `steer329`에서 새 임시 경로를 써서 해결했고
+네 기록의 기존 출력을 재현했다. 첫 조향 제한 후보는 모두 100ms다.
+실제 비교는 `joint319` 통과 후 GPU1에서 `steer328a1~3`과
+`steer328b1~3` 작업으로 수행한다. 신규 학습과 승급은 없다. 추가 검사
+290개가 호스트와 개발 환경 양쪽에서 통과했다. 시간과 증빙은
+`go2-gen2-1222g1/inc235/bound320/progress.md`에 기록했다.
+
+2026년 12월 28일 02시 17분 KST. `half314`와 `legacy317` 각각 16개 장면의
+9개 구성 144/144 통과. 두 무작위 학습 시드의 가장 짧은 Stand는 각각
+반하중 1.69·1.76초, 과거 하중 1.47·1.23초다. 로컬에서 결정 파일과
+영수증, 실행 목록, 장면별 기록을 대조했다. GPU1은 02시 15분 20초부터
+`higher315`, GPU2의 과거 전후 원본 검산은 `legacy321`에서 진행 중이다.
+서버에 `joint319`, `public322`, `bank323` 이후 GPU2 개발 192개와 유지
+78개를 여는 `admit324`와 별도 판정 `seal325`를 연결했다. `space326`은
+field320 전용 중복 정리다. 아직 재등록·승급·추가 학습은 없다.
+설치된 개발 환경 461개 검사 통과. `bound308`에서만 높이 스칼라를
+배정밀도로 고정해 기존 허용 오차를 지켰다. 같은 9개 원본을 로컬과
+개발 환경에서 재생한 검산 결과가 일치했다. 증빙은
+`go2-gen2-1222g1/inc235/bound320`에 보관했다.
+
+2026년 12월 28일 02시 09분 KST. 2단계는 중단 상태다. GPU1의 `half314`는
+108/144회, GPU2의 `legacy317`은 94/144회 기록했다. 공개 비교 전용
+`field320`을 준비했다. `legacy321` 원본 대조와 `public322` 56장면 비교,
+`bank323`의 재등록은 앞선 판정에 의존한다. 서버에서 1,174개 장면을
+대조해 미사용 160개와 겹침 0개를 확인했다. 교체할 32개는 아직 생성하지
+않았다. 개발 환경의 관련 검사 358개 통과. 서버의 9개 원본을 로컬에서도
+재검산하는 중 NumPy 연산 정밀도 차이를 확인했다. 임계값은 유지했다.
+기존 학습 시드와 제동 후보 모두 검증 중이며 승급과 새 학습은 없다.
+회수 자료는 `go2-gen2-1222g1/inc235/bound320`에 있다.
+
+2026년 12월 28일 01시 57분 KST. 보행 2세대 2단계의 공개 H 0.50kg A-load-WE-3에서 내딛기 여유와 네 발 착지 뒤 보정 길이를 함께 조절한 bound308이 0/9에서 9/9로 개선됐다. 두 시드의 Stand는 142·134틱이고 초기 240ms 중 두 뒷발 하중이 함께 5N 이하로 떨어진 시간은 130·110ms 남았다. span308이 만든 원본 18건을 제동 요청 상태까지 복원하는 regrade313으로 재검산했다. 1회 복구로 승급하지 않는다. GPU1 half314의 H 0.25kg 16장면 통과 뒤 higher315·lower316으로 원래 32개를 비교하고 joint319에서 원시 기록을 재검증한다. GPU2 legacy317은 과거 16개 복구 유지를 확인한다. space318은 완료된 작업의 동일 입력만 공유한다. 서버 tmux 접두어는 go2-g2-, 접미어는 -v2다. 공개 마찰 진단 phase307의 네 실패는 정지 48틱 전까지의 보행 보정만 끄면 모두 회복했다. 미래 정지 시각을 사용하는 진단으로 한정한다. 다음은 과거 16개와 32개 검산, 공개 56개, 새 승인 준비다. 미사용 160개는 보존하고 노출한 32개만 교체한다. 3단계 학습은 미승인이다. 근거와 시간 전망은 workbench/evidence/generated/go2-gen2-1222g1/inc235/stop305/projection.md에 있다.
+
+2026년 12월 28일 01시 36분 KST. Go2 2세대 2단계 first248의 새 A 하중 32개 중 양 시드 각각 31개 통과. H 0.50kg A-load-WE-3 제동에서 전 구성 실패(기울기 8, Stand 미유지 1)로 admit253과 seal254가 3으로 종료했다. 기존 평지 보존은 실행한 40개에서 360/360 통과. 미개봉 160개와 기존 증거를 보존하며 3단계 학습은 열지 않는다. 무탈락 예상 시각은 폐기한다. 우선 노출 장면의 240ms 제동을 교정하고 H 0.25kg 반단계 및 원조건 회귀를 검증한다. GPU2는 공개 D2 제동 진단 reserve295를 별도로 진행한다.
+
+2026년 12월 28일 01시 24분 KST. GPU2 toe259f 공개 대조 32장면 224회를 재채점·검산했다. 보정 끔 29·29, 명목 30·29, 무작위 28·26개 통과. 보정 끔 대비 추가로 상실한 1·3건은 모두 정지 요청 뒤였다. 그리퍼 500g S+Q는 요청 1.10초 뒤 자세 한계 초과다. 감싸기 A+Q의 오른쪽 뒷발 하중 상실과 99틱 기립도 탈락으로 보존했다. actor299 정상 종료와 role265 복구 내역을 확인했고 rejoin300이 GPU2 late267f 1·3을 시작했다. 0·2 다음 reserve295다. GPU1 dev2Aload3·keep2-04는 진행 중이다. 검산 504/504와 별도 공개 진단 결과, 예상 시간은 go2-gen2-1222g1/inc235/projection-303.md에 기록했다. 3단계 승급·최종 인수 미완료.
+
+2026년 12월 28일 01시 21분 KST. GPU1 first248 새 하중 24/192장면 216회와 기존 평지·급전환 32/78장면 288회가 모두 통과했다. 보정 끔 대비 두 시드 각각 56장면에서 실제 출력과 다음 틱 반응이 바뀌었고 성공 복구와 상실은 0건이다. 새 하중 추종 오차 짝 차이 중앙값은 +0.055·+0.082%p다. 서버 admit253은 dev2Aload3·keep2-04 실행 중이다. 검산 포함 평균 21분 18초와 17분 21초로 탈락 없을 때 오전 8시 40분~10시 사이 2단계 결과 예상. go2-gen2-1222g1/inc235/timing-field-302.md와 paired-302.json에 근거를 보존했다. GPU2 공개 v9 감싸기 16장면은 두 시드에서 보정 끔 13·13, 명목 14·13, 무작위 12·11개 통과했다. 3-AQ의 기립 중 하중 상실에서 마지막 모터 명령이 감쇠 기록 없이 쓰이는 경우를 검산해 실패를 유지했다. actor299는 감싸기 112회 재실행 없이 그리퍼 112회를 이어가고 rejoin300은 원래 종료 코드를 보존한 채 검산 후 focus267·reserve295로 이어간다. 서버 field297과 keep302가 각각 GPU2 새 마찰 장면과 GPU1 이전 성공 사례 재검증을 준비했다. keep301의 엔진 폴더 동일성 오류를 바로잡고 두 물리 엔진의 3개 파일과 기존 78장면을 검증했다. 개발 환경 관련 합성 시험 211건 통과. seal254 전에 3단계 훈련 없으며 공개 검증·이력 대조 후에만 새 판 등록. 후속 승급과 최종 인수 미완료.
+
+2026년 12월 28일 00시 50분 KST. GPU1 first248 새 하중 16/192장면과 기존 급전환 16/78장면에서 각각 144/144회 통과했다. 보정 끔도 동률이다. 검산 포함 72회당 21분 20초와 17분 46초다. dev2Aload2·keep2-02로 자동 진행했다. 탈락 없을 때 2단계 08시 40분~10시 추계는 go2-gen2-1222g1/inc235/timing-field-295.md에 남겼다. GPU2 공개 D2 32장면 중 reach259f 25개, toe259f 28개, level259f 27개 통과했다. 피치 보정은 기존 0-WE도 잃었다. role265가 toe259f로 7개 구성 비교를 시작했다. 감싸기 1-WE·3-WE의 첫 240ms 뒷발 하중 비중은 5.47%·9.52%였다. 24틱 제동 기한 안에서 전진 감속만 조절하는 reserve295는 32장면 재생과 GPU2 입력 검산을 마치고 role265·focus267 뒤에서 대기한다. 초기 변경은 5장면으로 예상되며 실제 정지 거리는 아직 미측정이다. 새 3단계 증거 검증·배정 코드와 제동 관련 개발 환경 테스트 234개 통과. 3단계 훈련은 seal254 승급 후에만 가능하다. 새로운 A/B 등록, 후속 단계와 최종 인수는 남아 있다.
+
+2026년 12월 28일 00시 30분 KST. GPU1 first248의 새 하중 8/192장면, 기존 급전환 8/78장면을 채점했다. 각 72회 전부 통과했다. 두 시드 모두 보정 끔과 동률이다. 첫 묶음은 검산 포함 21분 16초와 18분 17초다. 계속 통과하면 2단계는 08~10시 예상이다. 근거는 go2-gen2-1222g1/inc235/timing-field-290.md에 기록했다. 서버 admit253에서 dev2Aload1·keep2-01로 자동 진행했다. GPU2 D2 대조는 착지 뒤 22→25/32, reach259f도 25/32다. 뒷발 첫 하중을 유지한 toe259f는 감싸기만 11→14/16이고 0·2번 진행 중이다. 다음은 level259f다. v15 가중치 이름 중복을 고쳐 대기하던 screen277을 screen284로 교체했다. space285는 검증된 중복 파일만 합친다. history286에서 417개 선행 지문을 확인했다. seal254 승급 전 3단계 학습 금지. 3단계 실제 A/B는 공개 검증·전체 제외 원장 승인 뒤에만 등록한다. 신규 등록기와 팔·하중 검증은 합성 자료로 검사했다. 개발 환경 Node 12의 문법 플래그를 해당 시험 프로세스에만 적용해 51건 통과했다. 실제 3단계 실행 연결과 최종 인수는 미완료다.
+
+2026년 12월 28일 00시 09분 KST. 2단계 공개 1,008회와 기립 재계산 완료. first248·smooth248은 각각 502/504, 무작위 학습 두 시드와 보정 끔 모두 56/56이다. 두 후보에서 보정으로 복구한 장면은 0건, 추종 오차의 짝 차이 중앙값은 +0.081·+0.061%p다. 기존 선정용 16장면의 수치가 모두 같아 이름순으로 first248 선택을 재현했다. 서버 ~/ws/newsim/diagnostics/go2-gen2-v2의 admit253에서 승인 c8a0666c로 GPU1 dev2Aload0·keep2-00이 시작됐다. GPU2 gap257의 1·3번은 별도 보정 실험이다. 00시 09분 30초에 네 작업 모두 첫 물리 기록을 저장했다. seal254 승급 전에는 3단계 학습 금지. keep278은 승인 후 기존 회귀·복구 사례와 여유가 작은 장면을 추리는 CPU 작업이며 screen277은 v15 공개 결과만 검산한다. 별도 D2 4축 그리퍼 250·500g은 마찰 변화·고정 각각 16/16이다. 고정 μ 0.8, 500g SE에서 229~235틱 왼쪽 앞발 단독 하중, 233틱 롤 −14.10도를 회귀로 남겼다. 다음 시험 등록 시 명목 입력과 4축을 포함한 추가 제외 목록을 이전 노출 원장과 합쳐야 한다. 결과와 시간 근거는 go2-gen2-1222g1/inc235/timing-field-283.md에 기록했다. 임의 환경 보행·최종 인수 미완료.
+
+2026년 12월 27일 23시 43분 KST. 2단계 공개 비교 원본 826/1,008회 저장, 720회 채점·기립 재계산·해시 대조 완료. 서버 ~/ws/newsim/diagnostics/go2-gen2-v2의 qualify250·251은 마지막 rail·arm을 양 GPU에서 실행 중이다. GPU1 PID 1320275·1320278, GPU2 PID 1333919·1333922. SSH 관측 단절 뒤 기존 프로세스와 후속 실행을 확인했다. 양 후보 모두 359/360, 명목 226102의 check-rail-WE만 기립 실패다. 두 무작위 학습 시드와 OFF 각각 40/40. 각 시드에서 40건 모두 학습 출력 적용과 다음 틱 반응이 있었고 성공 복구·상실은 0건이다. 후보 선택·승급·추가 학습 없음.
+
+저하중과 일반 하중은 장면 이름이 반복된다. 묶음과 이름을 함께 쓰고 초기 상태·환경·명령 지문으로 서로 다른 40장면을 확인했다. 36장면은 채점 항목이 같고 WQ 네 장면의 smooth248은 first248 대비 DR 두 시드의 제동 최대 변위를 3.00~10.88mm 줄였으며 48틱 최대 순회전은 0.29~0.85° 늘었다. GPU는 서로 다르다. 근거는 workbench/evidence/generated/go2-gen2-1222g1/inc235의 paired-public-40-276.json, delta-public-40-276.json, timing-field-276.json이다. 144회 묶음 20분 02초~20분 39초, 23시 37분 12회 표본 평균 GPU1 91.3%, GPU2 83.0%. 유지 시 28일 0시 9분 전후 후보 선정, 재시도 없으면 오전 8~10시경 2단계 판정 예상. 남은 2~6단계 A/B는 9역 가정 16,128회이며 72회씩 직렬 20~23분을 적용하면 약 75~86시간이다. 학습·재실패·장시간·통합·봉인 별도.
+
+그리퍼 250g·500g의 동일 8방향 4축 왕복은 공개 D2 전용이다. 거부된 끝점 직접 명령 사유는 시간에 따라 바뀌므로 원문을 계획에 보존하고 매 틱 Pilot과 Sim 보간·연속 여유를 검증했다. 양 GPU 장치와 16개 입력 사전 검사 완료. inc235/manifest-grip-sweep-276.json 참조. go2-g2-sweep276-v2 PID 1330593은 qualify250 성공 직후 GPU2의 rail·arm 둘 다 1~28회인 경우에만 GPU1 여유 시간에 수행한다. deferred가 있으면 미실행이다. 호스트 관련 570건 통과, 설치 개발 환경 신규 12건 통과, 포함한 21건 중 기존 100mm 감싸기 1건은 Node 12.22.9 구문 제한으로 실패했다. 서버 여유 175GiB. 다음 확인은 v2-qualify250·251의 rail.ok, arm.ok와 margin273, v2-sweep276/run.rc 및 v2-admit253/selected.ok다.
+
+2026년 12월 27일 23시 23분 KST. 2단계 공개 회귀 시험 진행 중. 서버 ~/ws/newsim/diagnostics/go2-gen2-v2 및 인접 go2-gen2-v2-field248에서 qualify250·251 원본 338+216/1,008건 저장, 432건 서버 채점·별도 기립 재계산·로컬 결과 지문 확인. 양쪽 215/216, 무작위 학습 두 시드와 보정 끔은 모두 24/24다. 출력 적용과 다음 틱 물리 반응이 시드별 24건에서 관찰됐고 보정 끔 대비 성공 복구와 상실은 0건이다. 공통 실패는 명목 226102의 check-rail-WE다. 마지막 100틱 모두 발 위치가 허용 범위를 넘었고 마지막 왼앞발 위치 오차는 11.1mm였다. 무작위 두 시드와 OFF는 136·113·144틱 기립했다.
+
+동일 24장면 중 22건은 9역할의 채점 항목이 모두 같았다. W+Q 두 장면에서 smooth248은 first248 대비 DR 두 시드의 제동 최대 변위를 7.14~10.88mm, 접지발 밀림을 1.94~3.14mm 줄였다. 제동 중 48틱 단위 최대 순회전은 0.37~0.85° 늘었다. 각 식은 서로 다른 GPU에서 실행됐다. 근거는 workbench/evidence/generated/go2-gen2-1222g1/inc235의 paired-public-24-275.json 및 delta-public-24-275.json이다. 선택·승급·신규 학습 없음.
+
+기존 13개 tmux 세션과 go2-g2-public272-v2, go2-g2-margin273-v2, go2-g2-free274-v2가 살아 있다. margin273은 완료 묶음마다 원본을 읽어 발 위치 등 9개 기립 조건을 대조한다. cert271의 실제 v15 재검증 통과 시 public272는 기존 하중 공개 시험과 같은 GPU에서 32장면 × 9역할을 비교한다. free274는 다른 GPU로 무부하 마찰·반전을 16장면 × 9역할씩 최대 네 묶음, 각 묶음 통과 시에만 이어간다. 6개 제어기 조합의 입력·장치 사전 검사와 호스트·설치 개발 환경 각 179건 통과. dry 임시 경로 잔류 0개, 서버 여유 176GiB. 이들 사전 검사는 새 정책 성능 근거로 사용하지 않는다. 다음 확인은 GPU1 grip·wrap PID 1292165·1292168 및 GPU2 grip·wrap PID 1310539·1310542의 종료와 각 .ok 대조다.
+
+2026년 12월 27일 23시 07분 KST. 2단계 공개 비교 진행 중. 승급·새 학습·최종 채택 없음. 서버 ~/ws/newsim/diagnostics/go2-gen2-v2의 go2-g2-<작업명>-v2 세션 13개를 확인했다. GPU1 qualify250에서 first248은 215/216, DR 두 시드 각각 24/24. GPU2 qualify251에서 smooth248은 71/72, DR 각각 8/8. 공통 실패는 기존 명목 226102 check-rail-WE다. 23시 07분 12초 기준 원본 저장 216+94/1,008. grip·wrap 및 lowg·lowh를 진행 중이며 잔여 176GiB. 작업별 경과 72건 756~757초, 144건 1,221초. 근거는 workbench/evidence/generated/go2-gen2-1222g1/inc235/public-timing-271.json. 28일 00시 05~15분경 후보 선택을 예상한다. 개발 24묶음은 선택된 GPU에서 순차 실행하므로 끝까지 가면 오전 8~10시경 승급 판정 예상. 탈락 시 별도 진단한다.
+
+admit253·seal254, 선택된 surface255 또는 256과 반대편 gap257·settle258·support260·role265·focus267을 유지했다. match269에서 제동 2종 × 지지 3종 × GPU 2개의 후반 학습 입력을 검산했다. chain270 PID 1291774는 승급, 실제 두 시드 명목·DR v11, 하중 7역할 32장면 근거를 모두 요구한다. 통과 시 후반 4회씩 224,640틱을 이어간다. cert271 PID 1294022는 그 뒤 초기·후반 채점 환경을 분리해 전체 307,200틱을 CPU로 재검산하도록 예약했다. 두 작업 모두 사전 점검만 완료했다. v15 검증 결과는 공개 비교 전용이며 새 평가용 실행 환경이 필요하다. 설치 개발 환경 관련 198건 통과. role265가 unloaded_stand 채점 예외로 중단되면 원본을 보존하고 surface_rescore로 완료 패널을 별도 검산한다. 기존 실패는 그대로 남기며 복구 검증 없이 학습을 열지 않는다. 다음 확인은 qualify251 lowg·lowh와 qualify250 grip·wrap의 종료와 지문이다.
+
+2026년 12월 27일 22시 52분 KST. 2단계 미승급, 신규 학습 없음. 원하중 213.067g 두 번째 제동 load247 및 pairs252 종료 0. 최초 135/144 → 첫 후보 full245 144/144, 둘째 143/144. DR 각 시드 두 후보 모두 16/16, 상실·안전 위반 0. 둘째는 명목 226101 WQ 한 건이 마지막 Stand 89/100틱으로 기존 성공을 잃었다. WE 실패는 OFF 포함 9역할 모두 복구. DR의 해당 WE 최대 밀림 31.71→26.51mm, 제동 최대 변위 230.00→234.40mm, 최장 정착 109→117틱. 두 하중·두 후보의 짝별 판정은 서버에서 전후 각 144건 재채점과 로컬 WQ·WE 전후 각 36건 재생으로 대조했다. inc235/brake-comparison-267.json 참조.
+
+GPU1 qualify250 공개 tip·hug 71/72, DR 두 시드 8/8씩. 명목 226102 check-rail-WE 실패는 bow223에도 있었다. lowg·lowh를 포함해 105/504건 저장. GPU2 qualify251 22시 49분 42초 시작, 1/504건 저장. PID 1256623·1256626과 1265864·1265867, 11개 tmux, 177GiB 여유 확인. 두 후보 선택 전이며 새 A/B 미개봉. 2단계 승급 후에만 surface255·256 중 하나를 연다.
+
+1kg H 기존 WE 2건은 해제 24틱 후 뒷발 합력 0N, 피치 13.15·12.40도. 뒷발과 최종 모터 출력을 따로 검산한다. role264는 Sim import 경로 누락으로 사전 검사 중단, 새 물리 0건. role265 PID 1253061로 교정했다. 두 제동×3개 지지 방식의 입력과 기동 검사 통과. support260의 32건에서 기존 성공 상실이 없는 공통 보정만 골라 v9 공개 4장착×8방향×7역할(224건)을 같은 장치에서 검증한다. 별도 진단이며 학습·승급 권한 없음.
+
+late266에서 기존 32개 장면 재배치 2,184틱을 재생했다. 첫 하중을 전부 유지하면 29건(기존 성공 21건)의 명령이 바뀐다. 두 발 재배치 후 늦은 착지에서 10ms에 5mm 초과 당기는 경우로 한정하면 실패 4건만 바뀐다. 실제 회복은 미판정. focus267 PID 1273728 사전 검사 통과. 선택된 reach259의 실패에도 개입하는지 먼저 재생하고 유효한 경우에만 role265 뒤에서 같은 32건을 물리 대조한다. 역할·접지·출력 검산 등 132건 호스트 및 설치 개발 환경 통과. 실기·배포 및 안전 기준 변경 없음.
+
+2026년 12월 27일 22시 34분 KST. 2단계 미승급, 신규 학습 없음. 원하중 213.067g 공개 회귀 full245는 기존 135/144에서 144/144로 개선했다. DR 두 시드 모두 15→16/16, 기존 성공 상실·안전 위반 없음. WE 465틱 해제 실패 9개 구성 전부 복구. 첫 모터 차이 466틱, 하중 반응 467틱. DR 각각 발 밀림 19.73·31.71mm, 최대 제동 변위 229.95·230.00mm, 안정화 109틱. 보정 끔도 같이 복구해 학습 기여로 세지 않는다. 106.533g 반하중 glide246도 144/144. 전체 DR 중 최대 제동 변위 retry244 243.60mm, glide246 236.84mm, 최장 안정화 148·156틱. 세 비교 모두 서버에서 전후 각 144회 원자료 재채점, 로컬 전후 각 36회 WQ·WE 재생 및 판정표 일치. full245a는 -0, b는 -1 접미사로 회수. inc235/brake-comparison-261.json 참조.
+
+GPU1 첫 후보 first248은 22시 33분 23초 qualify250 공개 56장면×9구성 기동, tip·hug PID 1242245·1242248. GPU2 두 번째 후보 smooth248의 원하중 load247은 22시 27분 29초 시작, PID 1232162·1232165, 36/144 저장. 네 핸들·11개 tmux 확인, 177GiB 여유. 공개 결과로만 선택. 새 A/B와 유지 검증은 시작 전. 22시 26분의 gap257·settle258·support260 순서를 보존한다. 32개 원본의 재배치 2,184틱에서 보정 전 관절 재계산 오차 최대 1.65e−14rad, 최종 기록 비교 오차 0.
+
+서버 panel261 종료 0. 하중·마찰·리니어 공개 32건×v9 역할 7종의 224행 기동 입력과 기존 D2 32건의 물리 도달을 재검산했다. 원본의 그룹별 도달은 8·5·8·6/8 그대로이며 새 물리 실행 0회다. 임시 복사본 회수 확인. inc235/v2-panel261/panel.json 참조. go2_gen2_surface_role_audit 신규 검산 포함 33건 호스트·설치 개발 환경 통과. 기존 컨테이너 Node 12.22.9에서 별도 기하 시험 9건 제한은 그대로다. v15 미학습, 실기·배포 변경 없음.
+
+2026년 12월 27일 22시 26분 KST. GPU1 full245 원하중 95/144, GPU2 glide246 반하중 140/144 저장. 앞서 9개 구성 전부 실패했던 213.067g WE 465틱 해제는 full245b 9개 전부 마지막 100틱 Stand, 제어 고장 없음. 전체 재채점 전이다. 승급과 학습 없음.
+
+1kg 감싸기 D2 basis238 16건은 8건 성공. 네 발 재배치 전 실패 4건 중 WE 둘은 해제 피치 7.89·7.20도, 감속 24틱 직후 뒷발 합력 소실, 두 제동 후보 공통 발동 조건 미충족. AE 첫 시드·AQ 두 번째 시드에서 RL 첫 하중 직후 6~7mm 목표를 들어 올려 다음 틱 0N. 나머지 실패 네 건은 재배치 후 지지 소실. 서버 v2-settle258이 gap257 결과를 원자료로 짝검산한다. v2-support259는 입력 지문 JSON 공백 형식 차이로 물리 실행 전 종료 1. v2-support260에서 각각의 기존 형식으로 대조해 두 제동 방식, 양 GPU, 세 구성 사전 검증 통과. gap257 뒤 같은 비선정 GPU로 32장면씩 제동과 운반 모듈 정렬(reach), 첫 뒷발 접지의 수직 위치 유지 추가(toe), 전진 피치 보정 추가(level)를 물리 비교한다. 96회 모두 진단용이고 정책 승급·학습 근거로 세지 않는다. 서명 폴더 inc235/v2-{settle258,support260}. 무작위 조건·멈춤 기준 그대로.
+
+로컬에서는 v9·v15의 공개 하중 대조 역할과 입력 검증을 분리했다. v9 공개 224행과 부팅 입력 재현, v15 실물 가중치 없음. 설치 개발 래퍼에서 제어기 61건과 궤적 검산 15건 통과. 역할 관련 호스트 46건 통과, 동일 개발 래퍼는 37건 통과, 기존 감싸기 계산의 ?? 문법을 Node가 처리하지 못해 4건 실패·5건 오류. 신규 역할 검사 4건 자체는 두 환경 모두 통과. 시스템이나 기하 모델 변경 없음.
+
+2026년 12월 27일 22시 14분 KST. 2단계 반하중 106.533g 공개 대조 16장면×9구성. light241은 총 138/144, 무작위 학습 16·15, 보정 끔 15·15, 명목 16·16, 이전 정책 15·15, D2 15. 첫 제동 수정 retry244는 144/144. 공통 제동의 효과이며 학습 단독 개선으로 세지 않는다. 두 번째 시드의 이웃 WQ 478틱 해제 실패는 480틱 첫 출력, 481틱 첫 하중 차이부터 복구했다. 첫 시드에서도 이 장면은 발 밀림 19.85→24.50mm, 최대 제동 변위 179.58→239.87mm로 악화. pairs252의 서버 원자료 전후 288회, 로컬 WQ·WE 전후 72회 및 전체 판정표가 일치한다. inc235/v2-pairs252/retry244.json 참조. 승급과 신규 학습 없음.
+
+22시 13분 44초 GPU1 full245 원하중 2/144, GPU2 glide246 반하중 47/144 저장. 이전 반하중 두 작업은 각각 21분 31초와 21분 49초. 각 GPU에서 두 프로세스씩 실행. 이후 load247·qualify250/251·pairs252·admit253·seal254 순서를 유지한다. 서버 루트와 재등록 절차는 21시 59분 기록 참조. 11개 tmux, 서버 여유 178GiB. surface255(first248)와 surface256(smooth248)은 각각 양쪽 시드와 GPU의 입력을 확인했다. seal254가 실제 승인한 한 쪽만 마찰 및 마찰·반전 학습 82,560틱을 실행할 수 있다. 하중 동반 학습은 아직 승인하지 않았다.
+
+별도 3단계 D2 공개 진단에서 basis238의 감싸기 1kg 원자료 16개를 대조했다. WQ 첫 시드에서 4발 재배치 후 174틱 중 117틱 하중이 끊겼고 발 높이 편차 중앙값은 1mm였다. gap257은 평지에서 네 발을 각각 내려놓은 뒤에만 발 배치 보정 길이를 관측 높이 차+2mm로 제한한다. 기존 32조건 양 GPU 사전 검산 완료. admit253에서 제동 후보가 결정되면 선택되지 않은 GPU에 잠금을 잡아 비교한다. GPU가 바뀌면 별도로 표시한다. 학습·승급용 증거에서 제외한다. 설치 개발 환경 관련 265건, 별도 FloorGap 16건 통과. 기존 xacro 경고 있음.
+
+2026년 12월 27일 21시 59분 KST. 2단계 제동 대조·회귀 중, 승급과 훈련 없음. GPU1 retry244 58/144회, GPU2 light241 102/144회 저장. WE 감싸기 106.533g에서 원래 465틱과 이웃 464틱 해제 시 원본과 launch243의 두 DR 시드 모두 마지막 100틱 Stand 플래그 유지. 전체 판정 전이다. 같은 실패를 9/9로 복구한 ease243도 GPU2에서 동일 조건을 대조한다. 로컬 go2_gen2_flight_launch.py는 원본·수정본 각 9역할 25틱 명령을 정확히 재현했으며 기본 동작은 유지했다.
+
+서버 ~/ws/newsim/diagnostics/go2-gen2-v2 기준. 10개 tmux 확인. GPU1 retry244 → full245 → qualify250(first248), GPU2 light241 → glide246 → load247 → qualify251(smooth248). 반단계와 원래 16건 회귀 통과 시 각각 같은 56장면×9역할 공개 선별. pairs252는 보정 끔 포함 원자료 재채점. 재개 전용 형제 루트 ~/ws/newsim/diagnostics/go2-gen2-v2-field248. field248은 준비 중 판정기 payload 상대경로 누락으로 종료 1, bind249에서 원본과 같은 파일 연결 후 양쪽 확인 완료. GPU 잠금은 원본과 같은 inode. 학습 계보는 원본 upper112 v9. admit253에서 두 공개 판정과 원자료 검산을 확인한 뒤에만 bank242 재등록 192건과 기존 유지 78건을 선택된 GPU에 결속. seal254로 독립 검산한다. 새 A/B 실행 전. 3단계 승인에 이전 select224 지문을 재사용하지 않는다. 남은 공간 약 178GiB.
+
+2026년 12월 27일 21시 49분 KST. 2단계 중단을 review225로 독립 검산했다. 유지 동작은 양 시드 각각 24/24, A의 16건 중 15건 성공, 한 건 안전 실패. select224·review225·surface236 종료 3, 다음 학습 0틱. inc235/v2-review225에 판정과 세 표의 해시 확인. bank242는 기존 공개·학습·회귀 1,014장면을 제외하고 노출된 두 묶음 16건만 교체해 신규 등록과 재현이 일치했다(02080f0a61d8). 176건 보존, 새 실행 0건. 실행 전 승급기와 별도 경로에 결속 필요.
+
+GPU1 guard240은 지지 중심·착지 반동 보정 각 0/9. DR 두 시드에서 첫 출력 차이 516틱, 앞발 첫 재접지 시 전방 87·78mm와 초기 양 뒷발 하중 소실 250ms는 같았다. 21시44분02초 flight243에서 24틱 감속 종료를 유지하며 발을 내딛는 초기 6틱과 곡선 감속을 대조. GPU2 21시43분38초 light241 시작. GPU2 basis238과 measure239는 원자료별 입력·기록 대조 완료. H 1kg 0/16→8/16, G 0.5kg 14/16 유지, 이전 성공 상실 0. 독립 연구 테스트 194건 통과(elesim-dev). inc235/throughput-244.json의 물리 작업 기록상 두 GPU 1,008회 75.93분, GPU1 단독 360회 48.83분. 마지막 판정은 별도. 두 GPU에서 9역할을 그대로 쓰면 2~6단계 일반 A/B 16,128회만 약 20~21시간. 추가 학습·유지·교정·최종 시험·통합 소요 미확정.
+
+21시 49분 GPU1 flight243 종료 0. 동일한 A-load-WE-1에서 k466 첫 출력 변경과 그 직전까지의 입력 일치, 9역할별 영수증·기록 검증. 원본 0/9, 최대 6틱 발 내딛기를 허용한 launch243과 24틱 곡선 감속 ease243은 각각 9/9. DR 두 시드별 연속 Stand는 192·192틱과 189·184틱. 최대 피치 각각 5.72·5.81°와 5.66·5.65°. 최악 제동 이동 230.0mm와 234.4mm로 정한 순서에 따라 launch243을 다음 진단에 사용. 학습 끔 등도 회복했으므로 공통 제동 개선이며 미사용 일반화와 RL 이득은 미확인.
+
+서버 ~/ws/newsim/diagnostics/go2-gen2-v2. GPU2 go2-g2-light241-v2 원본과 GPU1 go2-g2-retry244-v2 수정본(21시49분19초 시작, 등록 해시 대조) 각각 106.533g 두 묶음 16장면×9역할 대조 중. go2-g2-full245-v2가 모두 완료된 뒤 반단계 두 시드 통과 및 기존 성공 상실 0을 확인해야 최초 노출 16장면으로 회귀. 이 묶음에서 신규 미사용 승급 실행은 금지. 실패하면 최초 위반 조사, 통과하면 수정본의 공개 선별과 유지, bank242 지문·평가기 결속 후 재평가. 21시48분23초부터 10표본 GPU1 86.6%, GPU2 87.9%로 물리 실행 구간에 한정한다. 실험 경로는 로컬 workbench/evidence/generated/go2-gen2-1222g1 아래 inc235, v2-flight243·retry244·full245.
+
+2026년 12월 27일 21시 39분 KST. 공개 선별 bow223·arc222 양쪽 종료 코드 0. 각 56장면×9역할, 총 1,008회 영수증·입력·기록 해시 확인. 무작위와 끔 각 후보 112/112, 명목 bow223 110/112·arc222 111/112. 공개 성공 수로 학습 기여 미입증. v2-select224에서 bow223 선택(approval cfd14d4c0ea2), GPU1 두 작업으로 A/B 192 및 유지 78장면 진행. v2-review225가 독립 판정. 21시38분59초 select224 종료 3, 승급 불가. A 16장면 노출, B 0, 유지 24장면 진행 후 중단. 3단계 surface236 훈련 미착수. 공개 두 GPU 합산 1,008회에 약 78분. 유지·개발 GPU1 단독은 360회에 약 50분.
+
+A-load-WE-1에서 감싸기 213.067g, 전진·우선회 465틱 해제. 무작위 두 시드 각각 15/16. 9역할 모두 이 장면의 기울기와 기체 한계를 위반했다. 무작위에서 475~499틱 양 뒷발 각각 5N 이하, 오른뒷발이 514~517틱 약 223→47→7→0N으로 떨어지는데 516틱 왼앞발을 들었다. 정지 전 정적 지지 중심이 전방 34.8mm이며 기존 고정 10mm 가정으로 통과한 삼각형 여유가 음수로 바뀐다. 원인은 대조 중이다. inc235에 해당 장면 9건과 영수증 보관. GPU1 guard240의 지지 중심 보정과 착지 반동 감시를 원본과 같은 9역할로 비교 중. GPU2는 basis238 뒤 light241에서 106.533g, 464·465틱 해제, 8방향×2 장면 반단계 대조 대기. 드러난 16장면은 회귀로 이관하고 나머지 미사용 176장면 보존을 검산한다.
+
+GPU2 무학습 진단. drag226 기준 감싸기 0.75·1kg 출발 자세 0/16에서 balance235 보정 후 16/16, 전체 10/16. 그리퍼 16/16 유지. turn227 64쌍과 span233 기초 검산. basis237 준비 중 누락된 import를 보완해 basis238과 measure239에서 보정 전후 독립 대조 중. 3단계 사전 실험이며 승급·완료 근거로 쓰지 않는다. 서버 여유 약 178GiB. 실기와 배포에는 변경 없음.
+
+2026년 12월 27일 20시 27분 KST. GPU1 bow223·GPU2 arc222 공개 720/1,008회 판정 및 영수증·장면 대조. 후보마다 40장면×9역할. 무작위와 보정 끔 각 80/80, 명목 GPU1 78/80·GPU2 79/80. 무작위의 보정 끔 대비 평균 기립 진입은 시드별 7~21ms 빨랐으나 추종 오차는 네 조합 중 세 곳에서 증가. 250g 고정 추가분 288회 중 명목 226102만 양쪽 matched-d2-WQ-385에서 실패. incident38/jobs-{arc222,bow223}wrap의 세 역할 원자료 6건 SHA 확인. 385틱 제동, 무작위·끔은 오른뒷발 다음 왼앞발, 명목은 427틱 오른앞발 선행과 451틱 이후 인계 정체. GPU2 501~525틱, GPU1 504~526틱 양 뒷발 각 5N 이하, 504·506틱 기울기 위반 후 보호 정지. 인과와 RL 우위는 미확정. rail·arm 각각 2개 작업이 GPU2 20시24분08초 및 GPU1 20시24분45초 시작. select224·review225 대기. 개발 A/B 개봉과 승급 전, 남은 공간 약 180GiB.
+
+3단계 사전 준비. control231 2시드 104개 학습 입력은 앞서 공개한 204개와 물리 지문 중복 0. 명목의 마찰·하중·팔 운동 제거 후 고유 입력 101개. UPDATES 순서대로 분기당 10880·9760·12720·12720·17280·13440틱. 새 난도 46080, 기본기 17280, 양끝반전 13440으로 앞선 1920틱 차이 정산. 합계 307200틱은 계획량이며 실제 추가 학습 0. v2-audit231 preflight.ok·checked.json에서 두 보드 실제 부모 v9로 첫 단계 입력과 설치 검증. 이후 단계는 형식만 확인하고 모의 파일 회수. 서버의 2단계 제동·센서·배우를 고정하고 기존 마찰 미분류를 고쳐 양쪽 기준을 일치시킴. audit231 후속 비교는 탐색 경로 불일치로 중단, v2-check232에서 작업본 경로를 고정해 종료 0, 제동 접두부 모의 1200건 일치·실제 32쌍 결과 fit229와 바이트 일치. 설치 개발 환경 183건·91건·34건 통과. 겹치는 검사 포함. 분석용 surface_update는 실제 학습 기록 감사 전.
+
+v2-drag226 → turn227 → span233 순서로 비선정 GPU에서 학습 없이 D2 물리 검산. 마지막 32건은 0.5kg 그리퍼·1kg 감싸기, 20~100mm 이동, 지면 변화. 1mm마다 연속 구간을 인증하면 정적 자기 간섭 여유 하한은 62mm 이동 14.91mm, 100mm 이동 5.21mm. 실제 보행 여유로 간주하지 않음. span233 PID 1023303 양 GPU 사전 검사 통과 후 대기. 재개 시 v2-{bow223,arc222,select224,review225,drag226,turn227,span233} run.log·run.rc 및 .ok 확인. 향후 3단계 훈련은 2단계 승급과 물리 전달 검토 후 별도 등록 필요. source는 surface231과 v2-audit231/score. 고정 v9 전후 심사 이외의 학습·실기·배포 미실행.
+
+2026년 12월 27일 20시 07분 KST. GPU1 bow223·GPU2 arc222에서 각각 두 작업 진행. 공개 1,008회 상한 중 tip·hug·lowg·lowh 432회 판정과 영수증·해시 대조 완료. 62.5g 그리퍼·감싸기 16조건에서 양 후보 각 9역할 모두 16/16. 무작위 두 시드의 최종 연속 기립 최솟값 GPU1 165·174틱, GPU2 172·167틱. 앞선 8조건 포함 후보별 무작위와 보정 끔 각각 48/48, 성공 수 우위 미확인. 20시03분52초·20시04분15초부터 grip·wrap, 이후 rail·arm 예정. 앞 묶음 4×72회에 약 20분 반. select224는 공개 통과 뒤 선정 GPU에서 개발 24묶음과 유지 10묶음을 각각 순차 처리하며 review225에서 독립 검산한다. 미사용 검증·2단계 승급 전. 잔여 181GiB.
+
+비선정 GPU의 drag226 이후 turn227 대기. surface213의 6건 재검산, WQ에서 오른앞발 경계 통과 0.64초, 첫 5N 초과 0.77초. 무부하 마찰·반전 64회와 균일 바닥 64회 계획, 양 GPU 사전 검사 통과. 실제 노출은 미검증. 학습 보상 진단 fit228에서 서버 credit107의 제동 지지 감점 누락을 확인해 fit229에서는 기존 서버 제동 함수를 고정했다. tip·hug 무작위와 끔 32쌍에서 측정 종료로 추종항만 옮겼을 때 총점 차이 최대 1.78e-15, 이후 결정 362·368개에서 지난 추종항 제외. 활성축 비용과 최대 오차 증감이 반대인 경우 평균 기준 5쌍, 최대 기준 0쌍. upper112-retain의 WA 340·356틱 결정 쌍에 대한 별도 연습 계산에서 349틱 보상 변경에도 이후 59개 결정의 보상 차가 불변. 설치 개발 환경 마찰 관련 161건·학습 관련 94건 통과. 새 보상과 경계 교차 처리 방식은 진단용이며 실행 중 후보·판정·학습에 미적용. 재개 시 v2-{bow223,arc222,select224,review225,drag226,turn227}의 run.log·run.rc와 묶음별 .ok, incident38/v2-fit229/review.ok 확인.
+
+2026년 12월 27일 19시 49분 KST. GPU1 bow223·GPU2 arc222에서 각 2개 작업 진행. 첫 tip·hug 합계 144회 판정·영수증·입력 지문 대조 완료, incident38에 회수. 같은 8장면 두 시드 DR과 끔 각각 8/8, 변경된 최종 모터 출력과 다음 틱 반응 DR 32/32. 최소 연속 기립 GPU1 136·113틱, GPU2 108·127틱. 고정 제동 효과와 학습 효과 분리, 학습 보정의 성공 수 우위 없음. GPU1 명목 226102만 7/8. 19시49분27초 공개 실행 100·104/각 504회 상한, lowg·lowh 진행 중. v2-select224 전체 공개 통과 시 192×9 개발과 78×9 보존 병행, v2-review225 독립 재검산 대기. 미사용 장면 개봉·2단계 승급 전. v2-drag226 양쪽 GPU 사전 검산, 선정 후 비선정 GPU에서 D2 전용 마찰·운반 32건 대기. G 0.375·0.5kg, H 0.75·1kg, 리니어 −2mm에서 20~100mm 이동. 100mm 편도 198틱 속도 65%, 정적 최소 여유 1.366mm. 실제 보행 노출과 3단계 학습 미검증. 설치 개발 환경 Node 24.17.0을 해당 검사에 한해 사용해 691건 통과. 재접속 시 v2-{bow223,arc222,select224,review225,drag226}의 check.log·run.log·run.rc와 묶음별 .ok 확인. 서버 여유 180.7GiB.
+
+2026년 12월 27일 19시 32분 KST. GPU1 v2-brake220·GPU2 v2-brake218 종료 0, 4×9회 결과 해시와 두 실패 장면 DR 원자료 회수. 짧은 첫 뒷발 스윙과 긴 대각 앞발 회수가 겹칠 때 기존 10틱을 사용하며 2회 하중 확인과 지지 삼각형은 유지. GPU2 250g 그리퍼 WQ 두 시드 기립 174틱·기울기 종료에서 189·183틱. 226102는 417틱부터 출력 변경, 429틱 FR 선행에서 427틱 FL 선행으로, 최대 롤 31.59→8.77°, 피치 21.21→5.87°. GPU1 450g 감싸기·리니어 WE 기립 102·3→136·113틱, 226102는 FR 666→562틱. OFF도 각 조건 181·144틱, RL 우위 미입증. 감싸기 정적 WQ 명목2 보호 종료와 WE 명목2 기립 미달 유지. v2-audit221 과거 720건 오프라인 첫 디딤 분기 27건, 재승급 근거로 미사용. GPU1 bow223 PID 952782·952792와 GPU2 arc222 945096·945099 재검증 중. 각 56장면 9역할 총 504회 상한. tip·hug, lowg·lowh, grip·wrap, rail·arm 순서로 공개 판정, 중간 탈락 시 나머지 미실행. v2-select224 PID 956317 두 후보 모두 작업자 의존성·물리 입력 준비 확인. 두 공개 결정이 나온 뒤 통과 후보만 선정하고 192×9 미사용·78×9 보존 예약. 승급 전. 설치 환경 관련 270건 통과. 재접속 시 v2-{bow223,arc222,select224}/check.log·run.log·run.rc와 후보별 *.ok 검증. 제동 연구 코드와 실제 배포는 분리. 서버 여유 178GiB.
+
+2026년 12월 27일 19시 27분 KST. 양쪽 공개 후보 탈락. GPU2 fresh197 저부하 144건 후 250g 그리퍼·감싸기 144건의 DR 226101 16/16, 226102 15/16. tip-d2-WQ-385 385틱 해제, 428→429틱 FL 하중 인계의 동적 여유 +2.77→−0.26mm로 FR 선행, 482틱 tilt, 501틱 body_envelope, 최대 롤 31.59°·피치 21.21°. 기존 DR2는 172틱, OFF·D2 181틱 기립. 감싸기 명목2도 525틱 종료. select210 종료 3, 미사용 A/B와 보존 시험 미실행. incident38/v2-select210/rejected.json 두 근거 해시 검증. GPU1 WE 450g 감싸기 216·217 독립 검산 종료 0, 9역할씩. contact216 DR 기립 102·56틱, touch217 90·0틱(OFF 101), shift217 102·0. bias216은 의도한 보정 전 513틱부터 산술 정밀도 차이가 있어 비교 제외. GPU2 material213 종료 0, 공개 D2 11회, μ 0.744·0.856·0.65·0.95와 0.65↔0.95 경계에서 접선력 차이 확인. 기준선 일치, 네 발 양방향 접지. 3단계 학습·승급 아님. 기존 제동기에서 첫 뒷발 단거리 이동과 대각 앞발 장거리 회수가 겹칠 때 12→10틱. GPU2 v2-brake218 tipper·binder 922193·922195, GPU1 v2-brake220 carry·shelf 930873·930874 진행 중. 219는 준비 중 지문 불일치로 물리 실행 없이 정지, 220에서 원본 지문 확인. 관련 설치 환경 268건 통과. 재접속 시 218·220의 run.rc와 reports.ok 검증, 회수 및 자세 대조. 기존 통과 보존과 전체 공개 검증 전까지 미사용 장면 잠금 유지.
+
+2026년 12월 27일 19시 17분 KST. GPU1 wide186 종료 3. 190g 정적 그리퍼 36/36. 450g 감싸기와 리니어 이동 4개 중 DR 226101 4/4, 226102 3/4. check-rail-WE 488틱 해제, 64.08·64.09mm 실측, 기립 102·3틱, 명목 8·0, OFF와 D2 0. 실패 시드 첫 RR 528틱 174.96N 후 530틱 4.48N. 첫 시드 5.03N과 달리 2회 연속 착지 확인이 늦어 FL 재배치 530→535틱. 584~665틱 중 지지 발 부족 45틱이나 지지 삼각형 동적 여유도 82틱 전부 음수(−3.54~−0.257mm), 666틱 +0.105mm에 FR 허용. 마지막 FL 수평 오차 785틱 10.041mm, 786틱 9.989mm. 판정 파일 final176hug-decision.json과 원자료 4건 로컬 검증, 미사용 A/B 열지 않음. select210이 final176 탈락 반영 후 GPU2 fresh197 결과 대기. 19시16분 GPU1 v2-brake216에서 같은 WE 9역할씩 단독 보정 두 종류 실험, PID 897727·897729. 반복 하중 소실 뒤 뒷발 회수 완화 contact216, 삼각형 안쪽 요청 bias216. 원본·보호기·기준 변경 없음. 실험용 단일 장면이며 승급 불가. GPU2 fresh197grip·wrap 64·61/72. 향후 v2-brake216, fresh197, select210, material213 로그 확인. 로컬 go2_gen2_loaded_gait와 재출발 추종 검산 동기화, 앞선 500g rail 시드 226101 전 방향과 250g wrap WQ 네 역할에서 실제 명령 오차 2.23e-16 미만, 정착 보정 일치. 마찰 지도·동일성·노출·연구 제동 테스트 설치 환경 258건 통과. 3단계 마찰 물리, 승급 미검증.
+
+2026년 12월 27일 19시 04분 KST. GPU1 wide186 62.5g 두 위치 144/144, 250g 그리퍼 72/72, 감싸기 71/72. 감싸기 명목 226102 WQ에서만 정지 후 451틱 하중 인계 정체, 505틱 뒷발 모두 무하중, 526틱 body_envelope. 무작위 182틱, 끔 177틱 기립. 500g 리니어 기존 71/72 포함 현 무작위 양 시드 각 40/40, 끔도 각 40/40. evidence189 rc0. GPU2 fresh197 저부하 144/144, incident38/cross212.py로 지문·영수증 재확인. 양 GPU 고정 대조 80회 동일, 새 무작위 32회 출력 변경 확인. 19시03분49초 final176tip 19/36, fresh197grip 7/72, wrap 6/72 진행 중. 18시40~55분 185표본 GPU 사용률 평균 84.1%·85.2%. 144회당 채점 포함 21~22분. tmux select210 PID 856508은 두 공개 평가 이후 통과 후보만 한 GPU에서 192×9 개발과 78×9 보존 병렬 검증 대기. 등록된 1,882,755틱은 완주 계획이며 통과 아님. material213 PID 880669 양 GPU 실행 준비 검산 성공. 선택되지 않은 GPU에서 공개 D2 WQ 4.32초 무계측 기준 및 마찰 균일·경계 11회 물리 검산만 예약. 3단계 학습과 승급 전. 설치 개발 환경 관련 134건 통과. space209 종료된 12개 동일 파일 하드링크로 7.5MiB 절감, 서버 여유 183GiB. 재접속 시 v2-wide186, fresh197, select210, material213 로그·종료 코드부터 확인.
+
+2026년 12월 27일 18시 48분 KST. GPU1 final176grip 37/72, wrap 35/72, GPU2 fresh197lowg·lowh 34/72씩 저장 중. 기존 단계 53개 입력과 일치하는 보존군 78건을 v2-proof206/prior에서 확정했다. 기초 32, A/B·시드별 최소 여유 2건의 합집합 39, 복구 이력 7. 목록 SHA fcbf9586b0b590f950a54979d1778afe11a438dc016e66e08cf09b35d41bb2e6. proof205는 과거 support16 심볼릭 링크 경로에서 중단, 원본 유지하고 검증한 파일만 별도 하드링크. proof206 두 후보 가중치·보정 검증, 기존 216건 속도 재계산 최대 오차 2.23e-16 미만. pre207 실행기 의존성 누락을 pre208에서 동결한 벤치 파일로 보완. pre208 두 후보 각각 8개 입력과 설치 Sim·GPU 지문 확인, rc0. 이전 기초 224건도 원점수와 일치. 독립 검산에서 재출발 시 정지 전 Tracker 이력과 StandTrim 전환을 발견해 관찰 대상으로 기록. 새 보존군·미사용 A/B 물리 실행 전이며 승급 미확인.
+
+2026년 12월 27일 18시 38분 KST. GPU2 train187·trace194·match200 모두 rc0. 두 시드 명목·무작위 각 17,280틱 학습과 v9 파일 회수 완료. 학습 중 v8 대조에서 명목 각각 24/24 유지, 무작위 13→21 및 11→20/24, 기존 통과 손실 0. 새 정책 성적은 아직 미확인. GPU1 wide186 lowg·lowh는 기존 후보와 대조군 9종 모두 16/16, evidence189 검산과 현지 회수 완료. 물리 1,157초로 종전 1,562초 대비 1.35배, GPU2 두 학습 쌍은 각각 483초·471초로 1.48배·1.40배. GPU1 final176grip·wrap 806516·806517, GPU2 fresh197lowg·lowh 810370·810371 자동 시작 확인. 두 큐 모두 공개 시험까지만 진행하며 2단계 승급과 A/B 실험은 보류. 서버 여유 183GiB.
+
+2026년 12월 27일 18시 35분 KST. GPU1 wide186 lowg·lowh 각각 67/72. GPU2 train187 시드226101 명목·DR 17280틱씩 갱신 및 검산, 물리 483초. incident38/paired198.py 226101은 학습 노이즈 적용 v8 대조, 명목 24→24 DR 13→21/24, 보호종료 4→2·기립실패 7→1, 손실0. trace194 내부 명령 오차 2.23e-16 미만. match199는 첫 속도 참조 변경이 인덱스47이라 중단, match200에서 47 참조·48 실제 쓰기·49 물리 응답 시점 분리 검증. 새 v9 평가와 분리. 두번째 시드 회수 세션 94251·85506. GPU2 새 정책 검산 후 fresh197 PID787368 자동 평가 대기, fresh196 준비 오류만 남김. A/B 192건 사전등록 v2-bank201(등록부 SHA dced88f4a435c849c7430f0ca88e6ea21edfa38ae631d28a905691770ff8bb2c). v2-check202 rc0, 이전 757조건과 비중복, 각 판 96건 중 각 분류 32·완전 정지 재출발 8. A/B 물리 미실행. 새 stage_two_development·stage_two_admission 및 테스트 구현, 설치 개발 환경 29건 통과. 2단계 승급 보류.
+
+2026년 12월 27일 18시 22분 KST. 양 GPU 각 2개 물리 워커 동시 실행 검증. GPU1 wide186 lowg·lowh 768013·768014 13/72씩, GPU2 train187 명목·DR 첫 시드 776128·776129 5·4궤적, 각 17280틱 목표. v2-rate191/verified.py 5초 표본 양쪽 물리 동시 구간 평균 86.8·86.9%, 피크 95·95%, 초기 처리율 screen112·upper112 순차 실행 대비 1.29·1.31배(학습 분모는 credit.npz 제외, GPU2 비교군은 GPU1 과거 자료). v2-static192 정적 base에 없는 rl_arm_source 소유 검산 수정, 기존·신규 검산기 SHA 보존. v2-space193 8건 30965760바이트 회수. v8 WQ paired145.py joined177 6·5/8, dual190.py GPU2 대조 GPU1 일치, 결합 4·7/8. 후속 확인 v2-wide186, v2-train187, v2-evidence189 각 run.log 및 run.rc·.ok. GPU1 검산 실패 시 물리 재실행 없이 이미 완성된 결과 우선 복구. 2단계 승급 보류.
+
+2026년 12월 27일 18시 13분 KST. 사용자 GPU2 추가 허가 및 양쪽 동시 2작업 요청. GPU1 final176rail·audit178 rc0, incident38/public179.py 전체 67→71/72, DR 두 시드 8/8, 첫 시드 DQ 94→130틱, OFF 84→129틱. prev226101 WQ만 98틱. OFF도 8/8이므로 RL 우위 미입증. GPU1 joined177 두번째 시드 PID759804, 수신 12027. GPU2 RTX A6000 GPU-a40782b2-881c-e285-2a8e-66cae9162a01 독립 예약·설치 검증, dual185 대조 두번째 시드 755560, 수신 35073, incident38/dual190.py. 기존 대기 전용 retest180/screen183 두 셸만 종료(143), 정적 팔 기록 및 재출발 검산 수정 후 v2-wide186 746165 단일 잠금으로 lowg/lowh 병렬, grip/wrap 병렬, 선별 16건은 통과 조건별. impact182 rail까지, 이후 evidence189 759680. GPU2 train187 754932 두 시드별 명목/DR 병렬, 기존 v8→v9 마지막 17280틱씩 새 제어기 적용. meter188 756562 5초 계측. 대기 중 병렬 성능 미확인, 2단계 승급 보류.
+
+2026년 12월 27일 17시 55분 KST. GPU1 bias173 run.rc 0. 학습용 v8 WQ 두 시드 원래 4/16 → track170 7/16 → bias173 9/16. 추종 중앙값 1.255·1.152%까지 개선하나 track170 첫 시드 H-6-1, H-9--1 합격 상실, 기울기 위반 3→4라 채택 보류. final176rail 17시54분43초 PID 732976 시작, audit178 완료 대기 및 회수 세션 17474, incident38/public179.py 실행 예정. joined177 후속, retest180 PID728205 사전검사 통과. final176rail에서 기존 2단계 공개 판정 통과 시에만 동일 가중치와 제어기로 lowg lowh grip wrap 순 288건 재검증, 정해진 묶음에서 중단 판정. 2단계 승급 보류.
+
+2026년 12월 27일 17시 47분 KST. GPU1 cruise172rail run.rc 0, incident38/public174.py 재검산. 500g 원통 65mm 공개 9역할×8 동일 환경 48→59→67/72, 직전 합격 손실 0. OFF 각각 7/8, 명목 8·8, DR 7·8. DR WQ 0→120·128틱, 남은 DR 첫 시드 DQ 94/100. OFF도 WQ 통과하므로 추종 개선의 RL 귀속 불가. 2단계 승급 보류. bias173 첫 시드 723584 시작, 회수 세션 2926. 이후 final176rail과 audit178/prefix.ok 자료 회수해 incident38/public179.py, joined177은 paired145.py.
+
+2026년 12월 27일 17시 41분 KST. GPU1 cruise172rail 37/72, 수신 11200. 서버 tmux 후속 bias173 720034 → final176 721764 → joined177 721937. final176 사전 검산 merge163rail 72건 중 10건에서만 마지막 앞발 스윙 단축 발동 예상(DQ 4, WQ 6). audit178 722207은 cruise172rail 대 final176rail 실제 쓰기 최초 변경 시점과 나머지 동등성 자동 검산. joined177은 v8 WQ 16건 track170에 settle158 추가, settle 전 쓰기 일치 검증. 모두 진단, 승급 보류. 각 run.rc와 .ok 검토 후 public174.py cruise172rail 및 paired145.py bias173/​joined177 별도 실행.
+
+2026년 12월 27일 17시 38분 KST. GPU1 track170 WQ 학습용 진단 2→4·2→3/8, 기존 통과 손실 0, 추종 오차 중앙값 4.840→2.196%·4.807→2.104%, 기울기 위반 8→3. Stand 유지 미달 6건. 승급 보류. v2-cruise172 17시34분08초 시작 PID 716088, 공개 500g 리니어 65mm settle158 결합 13/72 파일 생성. 수신 세션 11200, 완료 후 incident38/public174.py cruise172rail 검산. 다음 v2-bias173 tmux 720034 기동 대기, 출발 구간 적분 제외 두 시드 진단. v2-space175/ledger.jsonl 중복 20건 77414400바이트 회수.
+
+2026년 12월 27일 17시 26분 KST. side169 기립 뒤 하중에 따른 거울 반전은 첫 시드 420틱에서 tilt 악화, 마지막 H-9--1 팔 이탈 검산 중지 1. 채택하지 않음. 기존 WQ v8 320~429틱 순항 실측 전진 과속·회전 부족 확인. GPU1 v2-track170 17시26분34초 시작 707179, tmux 707035. 48틱 평균 센서 피드백으로 내부 CTS 입력 보정, 외부 0.8·0.8과 원래 감속·보호·부모 유지. 새 trace 전 틱 재산출. 수신 세션 77514. 다음 v2-track170/run.rc와 로그 및 incident38/paired145.py track170. 아직 공개 최선 merge163rail 양 시드 6·7/8.
+
+2026년 12월 27일 17시 22분 KST. GPU1 merge163rail second.rc 0. incident38/public166.py merge163rail 기존 공개 500g 리니어 65mm 72건 검산. v9 DR 시드별 5→6·6→7/8, 명목 6→7·6→7, OFF 5→6, 기존 통과 손실 0. AQ DR 99→137·124→163틱, DQ 47→94·72→112틱, WQ 전부 0틱. 2단계 승급 불가. audit162/second.rc와 audit165/run.rc 0. arrive167 인계 선등록 첫 시드 기울기 악화와 보호 종료 검산 미달로 폐기. swing168 앞발 이동 조기화 7/16 그대로. 다음 v2-side169 PID 701777 첫 시드 702182. 기립 뒷발 분담 32% 미만(실측 31.296%)에서 CW 기준으로 전진 선회 CTS 관측과 출력을 반사. 인계·평가·보호 변경 없음. v2-side169/run.rc, PID와 증거 대조, incident38/paired145.py side169.
+
+2026년 12월 27일 16시 57분 KST. GPU1 v8 학습 진단 blend153·settle158 AQ 16/16 DQ 14/16, 미달 두 건 90·95→93·97틱. incident38/contrast156.py 기존 대비 밀림 중앙값 +0.267/+0.277mm, 최대 변위와 순회전 변화 없음. toe155 WQ 4→7/16 손실 없음, 새 성공 3건 FR 148~152mm. travel160 첫 시드 3/8 추가 개선 없음. support157·reach151 첫 시드 모두 2/8. 보호 종료 직전 팔 단독 이탈 및 물체 바닥 여유 단독 위반을 FAIL로 검산, v2-audit162/second.rc 및 v2-audit165/run.rc 확인 대상. host와 고정 elesim-dev 테스트 17/17. 독립 검산 에이전트 2명 결과 수신. merge163rail v9 공개 72건 toe155+settle158 결합. 최초 check.sh len(generator) 호출 실패 후 len(list(paired())) 재확인, second.log/second.rc로 16시56분15초 시작 PID 681920/682220. 로컬 수신 세션 8382. 기준 기존 screen112rail 정확한 동일 부모와 명령, 변경 전 구간 물리 틱 검증 후 비교 필요. 미승급.
+
+2026년 12월 27일 16시 23분 KST. level150 28/32 유지. DQ 남은 기립 95·87·85·89틱. reach151 첫 시드 8개 수집. 4건 뒷발 첫 복귀 473→467·477→470·471→466·468→458틱, 전부 기울기 위반. 마지막 H-9--1 보호 직전 arm 1회, contact 0회로 검산 종료 1. incident38/reach154.py 확인, 미채택, 두번째 시드 미실행. blend153 기존 2213틱 사전 재생, 네 발 hold 중 하중·속도에 따라 보정량을 점진적으로 조절, 최초 보정 지연 축소 시도. GPU1 PID 643391 첫 물리 작업 644052. toe155 PID 647868 checked.ok 검산 대기, WQ 감속 240ms 이내 하중 없는 앞발이 짧게 디딜 때 최대 35mm·0.10rad 전방 보정. 다음 blend153 회수 세션 54314, 이후 toe155 검산. incident38/paired145.py blend153 toe155. GPU1 여유 185GiB. 기존 승급 거부 유지.
+
+2026년 12월 27일 16시 09분 KST. GPU1 diag130 WA 4/8→4/8, 변경분 4건 모두 기울기 위반. arc136 WQ 첫 시드 420틱 기존 home100 두 건이 body_envelope로 악화. arc147.py 직접 검산. 종료 1, 물체 바닥 침범과 실제 접촉 시작 불일치로 partial_load 거부. 진단 폐기, 두번째 시드 미실행. pitch144 AQ 13→16/16, DQ 7→12/16, 손실 0, 기립 81~92틱 4건 남음. catch148 최초 착지 중심 전방 16.8~19.3mm 조정은 WQ 4/16 유지, 1건 home100→tilt 악화 폐기. incident38/paired145.py diag130 pitch144 catch148 서버 확인서와 부모 자료 대조. level150 PID 625506 첫 작업 630123 진행. 기존 피치 토크·힘·관절 한도 내 제어 데드밴드 .50→.35도. 후속 reach151 PID 634016, 제동 CTS에서 앞발 모두 지지하고 뒷발 둘 하중 없을 때 낮은 뒷발 최대 16mm·0.08rad 하향 보정. 8건 438틱, 기존 통과 1건 422틱 동작 예상. 재개 시 level150 회수 후 paired145.py, reach151도 동일 검산. 승급·학습 재개 전.
+
+2026년 12월 27일 15시 39분 KST. GPU1 v9 screen112rail 및 impact117 회수, compare137.py lowg lowh grip wrap rail 검산. 500g 65mm 8건 OFF 5/8, 명목 6/8씩, DR 5/8·6/8. WQ·DQ 양 시드 및 AQ 226101 home100, 승급 거절 queue.rc 3. incident38/rail143.py 물리기록 15건 검증. DR WQ 0/0틱, AQ 99/124틱, DQ 47/72틱. 횡회전 최종 위반은 피치만, WQ는 RR 이후 지지 실패. persist128 399g WE 지지 2표본 지연 양쪽 tilt 유지, WQ 기존 성공 동일, 로컬 result.ok 검증. diag130 WA 진행 PID 552004 첫 작업 590961. 이후 arc136 WQ PID 558067, 신규 pitch144 PID 592084 대기. 별도 pitch144는 v8 500g AQ·DQ 32건 시작 및 착지까지 불변, hold에만 SettledTrim 적용, 기존 검사와 부모 재생 확인, checked.ok 통과. 다음 v2-diag130/resume134.rc 및 v2-{arc136,pitch144}/run.rc와 태그별 *.ok 검산. 전체 2단계 미완료.
+
+2026년 12월 27일 15시 21분 KST. GPU1 v9 screen112wrap 72/72 완료, 4패널 288/288. incident38/compare137.py lowg lowh grip wrap 검산. 각 32건 발 밀림 중앙값 OFF 18.636mm, 명목 17.033/17.516mm, DR 18.767/16.848mm. 우위 미확인. 15시21분03초 rail PID 579597 시작. incident38/transfer141.py와 stand142.py에서 기존 v8 500g WQ 16건 검산. tilt 8건 모두 437틱 두 뒷발 5N 이하 31~101틱 지속, 나머지 8건은 3틱 연속 없음. home100 4건 중 RR 하중 확정 실패 1, FL 마지막 이동 전 동적 지지 여유 부족 3(최선 -17.5~-27.2mm). 이후 rail 판정 회수와 persist128·diag130·arc136 실측 확인.
+
+2026년 12월 27일 15시 06분 KST. GPU1 v9 screen112lowg·lowh·grip 216/216 성공. incident38/compare137.py lowg lowh grip 검산. 발 밀림 중앙값 OFF 17.830mm, 명목 17.033/17.516mm, DR 19.345/16.848mm. 전부 24/24씩, 우위·승급 미확인. 15시06분23초 wrap PID 573239 시작. resume134 및 impact117·persist128·diag130·arc136 살아 있음. incident38/basis139.py·projection140.py 기존 v8 탐색 500g WQ 기울기 위반 8건 직전 160틱 중 위치 제어 140틱, 보정 없는 73틱 전부 앞발 둘만 가용. 두 앞발 힘쌍 가용 비율 중앙값 10.2% 추정. 다음 wrap 및 rail 비교와 rail-decision 회수, 조기 감속 진단 확인. 2단계 진행 중.
+
+2026년 12월 27일 14시 41분 KST. GPU1 screen112lowg 62.5g 그리퍼 8명령×9구성 72/72, 기존 blend111과 보정 OFF도 전부 성공. incident38/screen135.py와 compare137.py가 서버 v2-impact117 및 공개 기록 지문·부모·최종 적용과 다음 틱 반응 16/16 확인. WQ 발 밀림 OFF 25.825mm, DR 18.428/18.491mm, 8명령별 DR−OFF 차이 중앙값 +0.127/+0.210mm. 승급·일관된 우위 미확인. screen112lowh 14시38분14초 시작 PID 559928, 10/72 원자료, 큐 resume134 PID 552021. 후속 persist128·diag130·arc136 PID 551996/552004/558067 대기. 새 v2-arc136은 500g WQ 기존 두 시드 v8 탐색 16건을 동일하게 재생. 바깥쪽 앞발 도달 부족에 따라 240ms 안에서 즉시 감속 곡선 보간, 정지 시각 변경 없음. 실패 12건 100%, 성공 3건 0%, 1건 1.82% 변경 예측. mirror.py 반사 확인, 실제 효과 미검증. 디스크 여유 186GiB. 다음 lowh와 impact117 및 screen112lowh-decision.json 회수 후 compare137.py lowg lowh 실행.
+
+2026년 12월 27일 14시 24분 KST. GPU1 upper112 v9 307,200/307,200틱(2시드×명목·DR 각 76,800) 서버 v2-save121/audit134.log 및 로컬 incident38/verify115.py edge 검산 완료. 500g 이동 하중 edge는 양 시드 명목 24/24씩, DR 226101 WQ 2/8 AQ 7/8 DQ 4/8, 226102 WQ 2/8 AQ 6/8 DQ 3/8. WQ 양쪽 보호 각 4, 예산 보충 절단 각 1 별도. 훈련 기록으로 승급 불가. incident38/arc132.py WQ 16건 지문과 전이 재검산. 408·411틱 정지는 성공, 420틱은 RR 착지 이후 또는 도중 정체, 422·424·427·428틱 보호 종료. resume119·131·133 종료 1 유지. 226101 두 지면 충돌 직전 몸통 법선 기울기 38.74/38.92도, 226102 기울기 위반 541틱 이후 552틱 리니어 1.974mm 및 관절 오차, 557틱 보호. 실제 충돌과 추종 이탈 분리, 공통 실패 보존. 재학습 없이 검산기 수정 후 15건 단위 통과. 서버 score134 두 파일과 scripts.sha256은 incident38에 회수. v2-resume134/queue.log와 queue.rc가 현재 큐. v2-screen112/resume134.log GPU1 screen112lowg PID 552525가 14시23분31초 시작. 큐 PID 552021. impact117 PID 551988, persist128 PID 551996, diag130 PID 552004 활성. 187GiB 여유. 정상·평가거절 종료 뒤 persist128 WE와 diag130 WA 별도 진단이 순차 실행됨. 이전 run.rc 대신 각 resume134.rc 확인. incident38/contact130.py 원자료 정정. WA 8건 모두 RR 첫 하중 있음, 실패 4건은 20ms 뒤 3.6~8.5N, 성공은 13.6~35.6N. 출발 시드와 v7 탐색 유지, 정지 때 진행 측 앞발과 반대 뒷발만 지지할 경우 기존 cubic 감속 사용, 240ms 유지. 사전 재생만 완료. 다음 screen112 패널별 원자료·대조군 비교와 후속 진단 회수. 전체 Goal 및 2단계 미완료.
+
+2026년 12월 27일 13시 52분 KST. GPU1 upper112 v8 retain 네 분기 서버·로컬 검산 238,080/307,200틱(77.5%). 13시52분02초 edge-nom226101 PID 528297 시작. retain 226101 명목·DR 각 19/20, WA 정지 후 오른쪽 뒷발 재착지 실패, 보호 522/519틱, 예산 보충 146/149틱 별도. 226102 명목 18/20(Q 추종, WA 기립), DR 19/20(WA 기울기·기립). WA 양쪽 기립 28틱. incident38/diag129.py 원자료. 실제 승급 판정 보류.
+
+399g WE 두 실패는 RL 재배치 때 직전 RR 0N→36/44N→2/4N. v2-support126 측정 및 v2-support127/resume.log 재생으로 전진속도 0.2m/s 초과 시 뒷발 연속 2틱 지지 확인 후보가 tip~hold 260개 중 두 실패의 444/451틱에서만 place_RL→transfer, blend111 360개 변화 없음 확인. 최초 run.rc=1은 기준 자세 상대경로 누락, 같은 score 자원 링크 후 재생. GPU1 v2-persist128/run.sh PID 518527은 resume119/queue.rc 0 또는 평가 거절 3이고 학습 성공 시 독립 재생 예정. v4 DR 226102 399g 원계획 첫 4개 그대로, 최적화·승급 없이 두 대조 전체와 두 실패의 변경 전 구간 일치 및 변경 후 채점. compare.py 대조 두 건 사전 검산 PASS 107/121틱. 실제 개선 미검증. 재개 시 v2-resume119, v2-save121, v2-arc123, v2-support127, v2-persist128 종료 코드 확인 후 edge v9와 screen112 회수. 기존 후보·평가·제어 설정 유지.
+
+2026년 12월 27일 13시 32분 KST. GPU1 upper112 v7 hold 훈련과 서버·로컬 검산 184,320/307,200틱. retain-nom226101 PID 507632 실행 중. 기존 resume119 PID 468872 유지. v2-arc116/resume119.rc=1 원인은 WQ 정지 순간 총하중 0으로 비율 정의 불가. v2-arc123 PID 501703이 partial.json.orig 보존 후 해당 share를 null로, 전후 21표본도 기록하여 hold 검산 완료, edge 대기. v2-contact124 PID 502061 총하중 1N 미만 시간 분석. switch 64회 중 59회 정지 전 발생, 최장 40ms. 별도 승급 판정 아님. incident38/align122.py 및 handover125.py 검산. hold 명목 32/32, DR 원계획 31/32 및 예산 보충 219틱 미완주 별도. DR 226102 WE 28.75g 실패 시 463틱 하중 비율 39.36%, 다음 틱 41%, 대기 0. 528틱 기울기 위반·544틱 보호 종료. 반대 탐색은 49.52%, 대기 5틱, 기립 179틱 성공, 보상 차 +70.96. 399g 양쪽은 48% 이상 대기해도 실패해 단일 원인 결론 불가. 다음 retain 양 시드 v8과 edge v9 및 screen112 결과 대조. 훈련·제어·승급 조건 변경 없음.
+
+2026년 12월 27일 13시 12분 KST. GPU1 tmux go2-g2-resume119 PID 468872에서 upper112-switch v6 완료 후 13시12분35초 hold-nom226101 PID 488739 자동 시작 확인. 서버·로컬 verify115.py switch 누적 138,240/307,200틱(45%). switch 두 시드 각 명목·무작위 16회씩 보호 중단·실패 0. 무부하 무작위 축 실측 verify120.py 각 24회 전환(8장면에 탐색 부호 쌍), 전후 20표본에서 활성 리니어 9.267~10.574mm, 회전축별 4.838~7.525도. 훈련 자료로 2단계 승급 불가. GPU1 v2-save121/run.log PID 487963이 시드 쌍마다 npz·판정 근거를 별도 보관하고 v2-save121/audit.log가 독립 검산. v6까지 6쌍 저장·검산 완료. 동일 서버 디스크 사본. 남은 hold, retain, edge 각 4작업 후 screen112 최대 8묶음, 거절 시 중단. 재접속 시 v2-resume119/queue.log 및 queue.rc, v2-watch119/status.json, v2-save121/{run,audit}.log와 종료 코드부터 확인.
+
+2026년 12월 27일 12시 54분 KST. GPU1 upper112는 00시14분 455g S+Q 훈련 실패의 마지막 형상 이탈 검산에서 종료 1. 연결 복구 후 lift113을 12시38분 독립 재개하고 12시42분 resume118로 다음 학습 실행. 399g WE에서 두 틱 접촉으로 검산 재중단, 12시53분 resume119로 훈련물 재사용 후 switch 단계 이동. 미관측 시간 자동 학습 지속 안 됨. 실험 제어기·안전 기준·보상·물리·기존 종료 코드 보존. go2_gen2_partial_training.py와 서버 전용 score119가 보호 정지 시 지면 충돌과 그 이전 유효 구간을 분리한다. 다중 접촉은 직전 30도 이상 기울기 및 악화·연속 접촉·마지막까지 바닥 여유 이탈을 검증한다. 실패는 그대로 FAIL·미도달, 승급 불가. 로컬 관련 단위 13건 통과, incident38/incident118.py 및 incident119.py로 실측 전 구간 재검산. 455g SQ 530틱 보호·바닥 간격 23.99→12.84mm, 399g WE 489/500틱 보호 중 후자는 499틱부터 충돌, 직전 26.62→최소 10.48mm. 455g 최대 리니어 실측 62.122mm, 399g 65.095mm. verify115.py cylinder로 v5 네 분기 지문·부모·누적 92,160/307,200틱 확인, 2단계 미통과.
+
+lift113 500g D2 7/8 유지. replay113.py·clearance113.py WQ FR 첫 착지 오차 46.33→41.15mm, 첫 하중 216.46→198.27N이나 50ms 최대 218.81N, 기립 0틱, 미채택. GPU1 upper112-switch-nom226101 PID 469097 및 tmux go2-g2-resume119 PID 468872 활성. v2-resume119/queue.log·queue.rc, v2-upper112/resume119.log·resume119.rc, v2-watch119/status.json 감시. motion115 PID 468835, arc116 PID 468842, impact117 PID 468855 모두 resume119.sh. 다음 switch v6 및 retain v8에는 arc116 기록이 없으므로 npz와 검산물만 회수. v2-screen112/resume119.sh는 전체 학습 완료 후 실행. 186.53GiB 여유.
+
+2026년 12월 27일 00시 06분 KST. GPU1 upper112 tip 네 분기 v4 갱신 검산 완료 46,080/307,200틱. 각 11,520틱, 유효 틱 명목/무작위 226101 7516/7844, 226102 7596/7506. 양 시드 명목 0kg·선형축 정지, 무작위 그리퍼 153g·최대 실측 62.099mm 및 230g·60.105mm. 첫 시드 무작위 WE 두 탐색 부호 모두 학습 궤적 실패. 양의 부호 498틱 body_envelope 보호 중단으로 220틱 예비 장면 추가, 음의 부호 718틱 기립 미달. 정지 418틱에서 지지 대각선 39.81%/40.53%로 40% 문턱 양쪽, 감속 대기 0/6틱. 두 번째 시드 WE는 390틱 정지로 두 부호 통과. 40% 하중 분기는 blend111 공개 전진 회전 90개에서 미발동, 원인 확정·보호 변경 없음. 학습 기록이며 독립 평가 전.
+
+v2-motion115 PID 325797이 분기 쌍 완료 후 모델 질량·선형축·물리틱 검산, v2-arc116 PID 331267이 제동 분기 재생. incident38/verify115.py tip으로 로컬 v4 체크포인트 4개 해시 및 유효성, 부모·재생 보고 검산. 기존 .ok 중복 회수는 덮어쓰기 거부 후 기존 파일 일치 확인. 다음은 cylinder 두 쌍과 v5를 회수해 verify115.py cylinder. 00시05분07초 upper112-cylinder-nom226101 PID 336369 시작. draft112·watch112·lift113 생존, 서버 잔여 187GiB, 2단계 미통과.
+
+2026년 12월 26일 23시 48분 KST. GPU1 blend111grip·wrap 250g 각 72/72. 500g 감싸기 65mm 리니어 왕복은 각 시드 D2·보정 끔·이전·무작위 5/8, 명목 6/8. 무작위 226101/226102 연속 기립 WQ 0/0, AQ 95/96, DQ 84/80틱. 보정 끔 0·98·37, 명목 AQ 102/100으로 유일하게 추가 성공. 무작위 성공 복구 없음. v2-paired114/audit.py 종료 0, incident38/verify114.py로 로컬 대조. 5묶음×8장면×2시드 80쌍 모두 끔 대비 관절 출력 변경 직후 다음 틱 물리 반응 확인. 250g 두 시드 밀림 짝 차이 중앙값 그리퍼 +0.55/+1.27mm, 감싸기 −1.16/−1.57mm. blend111·batch111 종료 3, 개발 잔여 144건 미실행, 2단계 승급 없음.
+
+v2-draft112 PID 275852가 검증 후 23시45분48초 upper112 시작. GPU1 upper112-tip-nom226101 PID 316210에서 첫 물리 결과 및 credit.npz 생성. v3에서 두 시드 명목과 무작위 각 76,800틱, 총 307,200틱 예정. v2-watch112 PID 274008, v2-lift113 PID 288484 유지. 재개 시 v2-upper112/run.log·run.rc 및 v2-draft112/queue.log·queue.rc, v2-watch112/status.json과 실프로세스를 대조. 학습 후 screen112 검증 전, 실제 학습량은 paired.json 검산 후 집계.
+
+2026년 12월 26일 23시 02분 KST. GPU1 blend111lowg·lowh 62.5g 그리퍼와 감싸기 각각 72/72, 시드별 DR 16/16, 상실·안전 위반 0. 공개 반복 대조로 미사용 승급 아님. incident38/compare113.py가 pair95와 가중치·명령·초기·환경 지문 및 영수증 대조. 각 역할에서 WE만 변화. DR 4건 WE 밀림 29.13~29.62→21.41~22.85mm, 제동 최대 변위 129.68~138.98→165.67~168.88mm, 순회전 3.44~3.58→3.74~3.84도. 보정 끔도 모두 통과. GPU1 blend111grip PID 296969가 23시02분08초 250g 시험 시작. batch111→draft112 조건부 재학습, watch112 유지. 2단계 미통과.
+
+500g 동적 WQ는 incident38/clearance113.py로 last104·window106·foot97 실측. 세 경우 FR이 예정 2틱 전에 하중을 받음. last104 목표 192.08mm 중 목표 방향으로 146.56mm 진행, 착지 오차 46.33mm, 상승 9.32mm, 첫 하중 216.46N. window106은 오차 19.08mm로 줄어도 50ms 내 238.2N과 기립 실패 지속. 고립 진단 v2-lift113 PID 288484를 draft112/queue.rc 0 또는 3 이후에 예약. last104에서 롤 대응으로 3틱 이상 단축되는 15cm 초과 앞발 이동 때만 몸통 각속도·옆속도로 수직 궤도 보상. 32건 로컬·서버 사전 검산에서 500g WQ만 최대 14.67mm 추가, 최초 변경 465틱. 아직 실측 전. 종료 뒤 incident38/replay113.py lift113 및 clearance113.py lift113로 확인.
+
+2026년 12월 26일 22시 34분 KST. GPU1 union99tip 56/56 유지. 저하중 WE 그리퍼 DR 두 시드 밀림 29.7/29.9→22.2/21.1mm, 최대 변위 141/139→170/168mm. 500g 감싸기 리니어 65mm rail100은 WE 528틱 기울기 위반, 568틱 자세 보호로 5→4/8. batch101·draft109 종료 3, 재학습 없음. v2-rail111 출발 전 20틱 측정 지지력 합 중 뒷발 32% 이상일 때만 전진 선회 거울 처리. 공개 WE 고정 32.69~33.81%, 이동 31.30%에서 정한 개발 가설. 500g 전 방향 rail44와 명령·궤적 동일, WE 189틱 기립 복구, 5/8. WQ·AQ·DQ 미달. 별도 last104에서 trim66 대비 DQ 마지막 앞발 4틱 단축으로 기립 74→117틱, 밀림 19.14→14.74mm, 7/8. window106 WQ 첫 뒷발 단축은 기립 0틱 유지, 5/8. incident38/mirror109.py, rail110.py, replay112.py로 원자료 재검산. 별도 개선안을 더해 통과 계산하지 않음.
+
+서버 tmux batch111 PID 273425가 22시33분56초 blend111lowg PID 284016 시작. v2-draft112 PID 275852 및 v2-watch112 PID 274008. v2-rail111과 동일한 출발 하중 분기를 학습·평가에 반영, 이전 draft109와 예산·조건 동일. 공개 고정 16+16건 후 리니어 8건의 WQ/AQ/DQ 범위에서만 이전 후보 탈락 시 upper112 및 screen112 실행. v2-draft112/build.rc 0 및 입력 해시 확인. 평가 진행 중, 학습 전, 미사용 통과 및 2단계 승급 없음.
+
+2026년 12월 26일 22시 10분 KST. GPU1 union99matched 62.5g 감싸기 56/56 유지. incident38/mirror109.py로 WE 7건 재검산. step94→union99 DR 두 시드 WE 발 밀림 29.86/29.16→20.40/21.19mm, 최대 제동 변위 131.66/132.34→167.62/166.28mm로 증가. 채택 보류. union99tip PID 257533 실행 중. 서버 재접속 후 tmux 9개와 파일 지문 확인, 잔여 188GiB. rail100→batch101과 blend101→last104→window106 뒤 v2-draft109/queue.sh PID 256673 예약. v2-watch110 PID 257075가 45초 간격 상태와 검증 영수증을 서버에 기록. 저하중 16건 통과 및 원래 24건 재검증 후 고정 하중 통과, 이동 500g WQ/AQ/DQ 범위에서만 탈락할 때 upper109→screen109 실행. 그 밖의 경우 사유 기록 후 중단. 아직 재학습 전.
+
+v2-upper109는 v3에서 v9까지 두 시드 명목·무작위 4분기 각 76,800틱. 상한 인근 동작, 보상 수정, 해제 시점 인접 사례 포함. 에피소드 보존을 위해 신규 46,080·유지 13,440·실패 17,280틱으로 분할, 유지에서 실패로 1,920틱 이동. 다음 블록 시 §6.2 비중 정산 필요. v3 실파일과 후속 버전 모의 입력으로 사전 검산, screen109 8묶음 메타데이터 검산. 실측 및 2단계 승급 대기.
+
+2026년 12월 26일 21시 56분 KST. GPU1 joint98 정상 종료 0. 250g 고정 그리퍼와 감싸기 각각 56/56 유지, 7역할×8명령. incident38/paired96.py로 두 패널 WQ 14건 출력 검산. v3 DR 두 시드 WQ 4건 중 최악값은 credit73→joint98 발 밀림 24.30→38.31mm, 최대 제동 변위 188.87→204.28mm, 순회전 1.83→2.18도, 최소 연속 Stand 170→144틱. 자동 채택 없이 union99matched PID 249863 시작 확인. v2-range108에서 상한 인근 학습 후보 32개 사전 생성. 기존 recover76 H WQ 38.75/9.25g·16/20mm를 455/399g·62/65mm로, G WQ 153/230g·62/60mm. 서버와 로컬에서 경로 검산, verify.py로 v3/v4 입력 형식과 짝 예산·변조 거부, overlap.py에서 공개 56건 및 기존 112건 명령·해제 시점·하중·경로 조합 중복 0. 계획용 arm.urdf 속도 속성 및 메타데이터 지문 차이 확인, 실제 적용 한도와 궤적 동일, 설치본은 불변. 새 학습 미실시, 기존 저하중에서 상한까지 확대하는 입력 후보일 뿐임. 2단계 미통과.
+
+2026년 12월 26일 21시 45분 KST. GPU1 joint98matched 250g 고정 감싸기 v3 거울 제동 결합 56/56 유지. incident38/paired96.py 재검산, WQ만 386틱부터 변경. credit73→joint98 DR 226101 발 밀림 18.20→38.31mm, 226102 24.30→20.12mm, 두 시드 최종 연속 기립 170→165, 182→144틱. 자동 채택 없음. joint98tip PID 242437 진행. incident38/support106.py 및 front106.py에서 500g 동적 WQ 첫 RL 이동 98mm/12틱 중 FR이 몸통 뒤로 넘어감. FR 스윙 192mm/10틱, 475틱 오차 44mm. floor64에서 514틱 이후 세 지지발 모두 5N 초과 72회에도 FL 인양 동적 여유 최대 -22.84mm. v2-window106 PID 240240은 last104 정상 종료 뒤 RL 10틱 단축 시험, 32건 사전 재생에서 500g WQ 452틱만 최초 변경. last104의 DQ 결정은 499틱, 첫 관절 변화는 500틱으로 검산 및 비교 스크립트 수정. incident38/reward107.py와 v2-credit107은 기존 보상에서 지연된 배치를 transfer로 표시하면 같은 실패 물리에 1.465점 이득이 생기는 현상 제거 후보. 서버 CPU에서 recover76 기존 452건 307200틱 원보상 재현, 수정 시 9건 변화, H 이동 학습은 변화 없음(시드별 38.75g·9.25g). 채택·재학습 전, 공개 진단 49건 중 통과 40건 점수 유지. 2단계 미통과.
+
+2026년 12월 26일 21시 34분 KST. GPU1 chain95 종료 0, pair95lowh 65→72/72, G+H 133→144/144(16장면씩 9역할). incident38/dec26/impact103.py와 deltas104.py에서 WQ 재생, 판정·지문 검산. DR 각 15→16, off 각 14→16이라 제동 효과. 공통 성공 16건에서 226101·226102 DR−off 추종오차 -0.014/+0.168%p, 마지막 안정화 0/-1틱, 무하중 0/0ms, 제동 밀림 -0.239/+0.050mm, 순회전 +0.050/+0.080도 중앙값. 저하중 사전 점검 통과, 승급 아님. foot97 종료 0, incident38/rail105.py로 리니어 65mm 감싸기 500g 8건 재검증. 기존 rail44 5/8 유지, WQ 제동 422틱부터 변경, 밀림 34.78→35.44mm. RR 하중 5N 초과 489~719틱 103회→491~719틱 91회, 연속 2틱 모두 0이라 미채택. joint98matched PID 235850 진행. 별도 v2-last104 PID 229583이 batch101/run.rc 0 또는 3 후 trim66 대비 DQ를 진단. 마지막 앞발 들 때 대각 뒷발 5~15N, 피치 편차 0.035rad 초과·증가 시 이동거리에 따라 최대 12→8틱. 32건 사전 재생 결과 500g DQ 499틱에서만 변경. v2-last104/run.rc와 decision.json은 watch102·summary103 종료 뒤 별도로 확인.
+
+2026년 12월 26일 21시 17분 KST. GPU1 pair95lowg 서명 검증, 62.5g 그리퍼 고정 8명령×9역할 68→72/72. incident38/dec26/impact103.py에서 recover76 v9 4개와 v3 2개, 기존 WQ 16건 출력 재생 및 신규 WQ 9건 재채점. 385틱까지 물리 일치, 386틱 최초 변경, RR→FL→RL→FR. D2와 off 양쪽, v3 226101만 추가 회복. v9 DR 두 시드 각각 8/8 유지, off 대비 추종오차 차이 중앙값 -0.182/-0.060%p, Stand -0.5/-0.5틱, 무하중 시간 0/0ms 차이, 제동 순회전 +0.149/+0.254도. 학습 단독 개선 미입증. pair95lowh PID 224360과 watch102, summary103 실행 확인. 감싸기 판정과 두 시드 합산 전, 승급 없음.
+
+2026년 12월 26일 21시 07분 KST. GPU1 pair95lowg 16/72 궤적 저장, PID 217209. SSH 재접속 후 서버 tmux 8개 확인. chain95→foot97→joint98→union99→rail100→batch101 순차, 선행 판정 통과 시 blend101 포함 최대 888건(시작분 포함). v2-watch102 감시와 별개로 v2-summary103 PID 221974에서 report.py 검증 후 독립 실행. latest.json 생성 확인, 매분 시드·역할별 공통 성공의 추종·접지·정지 차이와 실패 사유를 집계하고 batch101 종료 시 final.json 기록. 판정은 원본 decision 및 .ok 대조 필요. 후속 검증은 조건부, 승급 없음.
+
+2026년 12월 26일 21시 03분 KST. GPU1 step94/resume.rc 0, 62.5g 고정 그리퍼 52→56/56과 감싸기 51→56/56. incident38/paired96.py step94tip 및 margin98.py로 WQ 원자료 재생, group90.py로 두 묶음 대조. 14건(실제 서로 다른 궤적 10건) 모두 RR→FL→RL→FR로 복귀, FL 지지 여유 4.66~11.57mm. 보정 끔도 개선돼 제동 효과로 분리. v2-chain95가 21시02분26초부터 pair95lowg PID 217209 자동 실행, recheck77lowg와 계획 해시 54b9240b 동일. v3·v9·명목·off 8개 분기와 실파일 가중치 및 lowg/lowh 제동 코드 da8a218c 일치. 실제 판정 대기, 2단계 승급 없음.
+
+독립 대기열 후속은 기존 foot97→joint98 이후 v2-union99 PID 214585에서 같은 거울 처리와 제동의 62.5g G/H, v2-rail100 PID 215269에서 500g 리니어 D2를 대조. 기존 성공 상실 또는 선행 미달 시 중지. v2-batch101 PID 215698이 v2-blend101의 동일 recover76 v9 가중치로 62.5g 16장면→원래 250g G/H 및 500g 리니어 24장면→개발 16장면을 각 9역할로 순차 평가한다. 각 단계 통과 시에만 다음 실행. 8개 묶음의 메타데이터만 사전 검산, 실측 전. v2-watch102 PID 215897이 45초마다 status.json, events.jsonl, receipts/를 갱신하며 batch101 종료 뒤 end.json을 남긴다. 가용 189GiB.
+
+2026년 12월 26일 20시 51분 KST. GPU1 step94matched 검증 완료. 62.5g 고정 감싸기 v3 51/56→56/56, 상실 0. WQ 7건만 386틱부터 변경, 기존 실패 5건 모두 회복. 독립 재검산 incident38/paired96.py step94matched 및 margin98.py step94matched, group90.py. 구형 margin90.py는 기본 제동으로 425틱 재생 불일치, 신형은 v2-step94의 da8a218c 핀 적용. 기존 실패 5건 RR→FR→RL 정체, FL 인양 지지 여유 -13.24~-12.62mm. 수정 7건 모두 RR→FL→RL→FR, FL +6.89~11.57mm, 최종 지지 동적 여유 +24.50~27.15mm. 보정 끔도 회복하여 제동 효과로 분리. incident38/dec26/margin96.py에서 기존 v9 두 학습안의 WQ 실패도 동일한 발 순서였음. step94tip PID 210247 실행 중. 판정 대기 v2-chain95 PID 207822, 190GiB 가용.
+
+서버 독립 후속 v2-foot97 PID 208888은 chain95 정상 또는 판정 미달 후 500g 리니어 감싸기 WQ를 8방향 동일 조건으로 재시험. 지지 전방 발이 0.12초 안에 몸체 아래로 들어가는 삼각 지지에서 감속 초기 경사를 줄인다. 32건 사전 재생 중 500g WQ만 422틱 변경 예상, 시간 제한 유지. v2-joint98 PID 209259는 foot97 검증 후 250g 고정 H·G에서 credit73 거울 처리에 step94 제동을 결합한 공개 회귀 검증. 112건 중 WQ 14건만 386틱 변화 예상. v2-step94/resume.rc·v2-chain95/run.rc·v2-pair95/paired.json·v2-foot97/run.rc·v2-joint98/run.rc 차례로 확인. 승급 없음.
+
+2026년 12월 26일 20시 41분 KST. 24일 18시 46분 이후 접속 공백. 26일 20시 37분 서버 재확인 당시 기존 큐 종료 및 tmux 없음. incident38/dec26, budget95.py에서 recover76과 retry83 해시·학습량·출력 계보 검증. 두 시드 명목/DR 각 76,800틱, retry83은 앞 34,560틱 공유, 실제 고유 476,160틱. 62.5g 고정 G+H 시드별 16건의 통과 건수(226101, 226102 순)는 off (14, 14), v3 (15, 15), recover76 명목 (15, 16) DR (15, 15), retry83 명목 (15, 15) DR (14, 14). recover76 H WQ 보호 정지 및 226101 기존 성공 상실. retry83은 G WQ까지 악화. 양쪽 승급 불가, 추가 동일 학습 금지. contact79는 G 실패 선행 조건 불충족, pair85 미실시. capture86 500g WQ와 seat88 250g WE 보호 정지, 미채택. rear92tip 기존 125g 실패 1건 회복하여 56/56, 250g swing70high WQ 상실 0이나 WE 기존 실패 6건 유지, rear92high는 예상 변경 0이라 생략. mirror93.py로 credit73 250g G 50→56/56 H 49→56/56 재검증. compare93.py로 G WE에서 credit63 대비 접지 밀림 약 31→21mm, 롤 약 4→5도.
+
+GPU1 20시39분 독립 tmux go2-g2-step94-v2 PID 203886, step94matched PID 203930 확인, 잔여 190GiB. v2-step94/run.rc 1은 판정 미달 시 생성되지 않는 lowh.ok 참조 때문. 물리 시작 전 중지, resume.sh가 실제 두 lowh-decision.json과 4개 transport 입력 지문 검증 후 단일 실행, resume.rc 확인. rear92의 감속+짧은 뒷발 제동을 62.5g H 및 G v3 56건씩 비교. v2-chain95 PID 207822는 두 패널 회복·기존 성공 상실 0·기본 및 off/DR 미달 0일 때만 pair95에서 recover76 v9 동일 가중치와 2시드 명목/DR/대조를 재평가. setup.py 메타데이터 검산 통과. v2-chain95/run.rc와 v2-pair95/paired.json 확인. 2단계 미통과.
+
+2026년 12월 24일 18시 36분 KST. GPU1 swing70tip 125g 고정 그리퍼 56건 완료. 구 판정기 cd68c80e가 Stand 인계 시 실제 목표 대신 고정 Stand를 전제로 하여 원본 run.rc 1, 후속 swing71 3. 원본 보존, v2-grade91/score.sh가 별도 score91에 fix51(f98e641a, 현 저장소와 일치) 판정기만 교체. 같은 자료 재검산 score.rc 0, v2-swing70/swing70tip.ok 확인. credit73·recover76·recheck77·contact79·retry83·screen84·pair85는 이미 f98e641a 확인. incident38/flight91.py 및 margin90.py, group90.py, authority89.py. 49/56→55/56. WQ 7건만 386틱부터 달라지고 종전 통과 상실 0. D2, off 두 시드, DR 두 시드, 명목 226101 복구. 명목 226102는 487틱 tilt, body_envelope로 실패. 성공 6건 RR→FL→RL→FR, 두 번째 FL 지지 여유 1.05~5.23mm. 실패 1건 -2.54mm여서 RR→FR→RL 후 정체. 기존 6개 G/H 질량 비교군 WQ 42건에서 같은 순서로 정체 23건(중복 제거 15), 나머지 19건(중복 제거 15) 성공. 제동 로직 개선이며 독립적인 학습 효과 입증 아님. 250g 회귀 시험 v2-grade91/high.sh만 seat88 뒤 대기, tmux go2-g2-high91-v2 PID 3714143. swing70high.ok 생성 후에도 125g 명목 미달로 high.rc 3 예상, swing71 실행 금지 유지. credit73tip PID 3708760, night82 및 seat88 확인. 2단계 미통과.
+
+2026년 12월 24일 18시 22분 KST. GPU1 catch67matched 검증 종료 0. 250g 감싸기 고정 D2 7/8 유지. incident38/catch88.py로 reach45 대비 7건 전 궤적 동일, WE 442틱 전까지 명령 동일 확인. 443틱 RL 13N RR 0N, 444틱 RL 0N RR 52N. RL 인양 442→447틱으로 연기해도 동시 지지 실패, 502틱 피치 30.96도 body_envelope. 단순 대기 미채택. v2-seat88에서 4틱 대기 후 앞발 도달과 뒷발 지지 부족 시 떠 있는 미배치 뒷발의 기준 높이를 관측 간극+0.5mm, 최대 1.5mm 한 번만 내린다. 현행 지지 판정·시간 제한 유지. 서버 16건 사전 검산 matched WE 442틱만 발동, tmux go2-g2-seat88-v2 PID 3704091이 capture86/run.rc 0 이후 실행 대기. 종료 시 v2-seat88/run.rc·review.json·seat88matched.ok 확인. swing70tip PID 3699987, night82·capture86 생존 확인. incident38/moment87.py에서 trim66 DQ 580틱 보정 0.00487rad로 0.005rad 한도 근접, 추가 증폭 보류. 2단계 미통과.
+
+2026년 12월 24일 18시 18분 KST. GPU1 별도 접속에서 catch67matched PID 3694298 실행 확인. 211GiB 가용. trim66cylinder 종료 0과 서버 검증 기록 확인. 500g 감싸기 리니어 이동 65.04~65.11mm, 학습 보정 없는 진단에서 rail44 5/8 → trim66 6/8, 기존 통과 상실 없음. AQ 연속 Stand 98→125틱, DQ 37→74틱으로 기준 100틱 미달. WQ는 floor64에서 RR 접지 514틱 확인 직후 지지 이탈로 자세 복귀 실패. incident38/hold62.py 및 rail86.py 참조. 서버 독립 tmux go2-g2-capture86-v2 PID 3693382를 night82 chain.rc 0 이후로 추가. 기존 32건 재생 중 500g WQ만 444틱부터 변경. 앞발 두 개가 뒤쪽에 있고 전진 속도가 높은 경우에만 최대 16틱 추가 감속, 마감 연장 없음. 실측 대기. night82 관찰기 종료 후 capture86은 v2-capture86/run.rc·decision.json·capture86cylinder.ok 별도 확인. 2단계 미통과, 정책 승급 없음.
+
+2026년 12월 24일 18시 11분 KST. 노트북 단절 대비 GPU1 서버 ~/ws/newsim/diagnostics/go2-gen2-v2에 독립 tmux go2-g2-watch82-v2 PID 3686024, go2-g2-night82-v2 PID 3688193 실행. v2-night82/status.json 45초 간격, events.jsonl·receipts/ 검증 기록과 주요 결과, chain.rc·outcome.json은 후속 종료 시 확인. 별도 SSH 접속에서 floor64 rc0, 결과 검증과 trim66cylinder PID 3688435 자동 개시 확인. GPU1 배타 잠금과 기존 보호 기준 유지. 여유 212GiB. credit63tip 조기 제동 56/56, WE 6건 회복 및 기존 성공 상실 0, incident38/paired81.py tip. matched는 D2 선행 조건 미달로 미실행. floor64 500g 리니어 5/8. trim66 → catch67 → swing70/71 → credit73 → recover76 → recheck77 → 조건부 contact79. 최초 기울기 평가 미달 516·519틱과 실제 보호 정지 537·540틱을 구분한다.
+
+v2-audit81/install.py로 아직 시작하지 않은 recover76과 recheck77의 학습용 예비 표본 검산 보강. 보호 정지와 예산 절단은 실패·미완으로 유지하며 33개 호스트 테스트 및 서버 2개 실패와 134틱 모의 절단 검산. 서버 실제 소스는 v2-recover76+audit81 적용본, 최초본은 v2-audit81/prior. 보호 정지 후 실측 비용만 등록 예비 장면으로 충당하며 근거 불충분시 중지한다. 후속 v2-night82/setup.py, contact.py, chain.py로 retry83·screen84·pair85 사전 검산 종료 0. recheck77 62.5g WQ 미달이면 v6까지 34,560틱 검증 결과를 재사용하고 v6→9 분기당 42,240틱씩, 2시드×명목/무작위 추가 학습. 226101 그리퍼와 226102 감싸기의 WQ 실패 시점 및 인접 위상 훈련은 공개 재생으로만 처리한다. screen84 재채점 뒤 같은 WQ가 남고 contact79 두 시험 전부 회복·상실 0일 때만 pair85로 같은 가중치에서 제동 변경 효과를 재검사한다. 서버 재부팅 자동복구는 설정하지 않음. 승급·최종 채택 없음.
+
+2026년 12월 24일 17시 53분 KST. GPU1 62.5g 정적 G/H half49 112건 완료. incident38/paired75.py tip matched로 두 계획과 결과 지문 및 WQ·WE 28건 재채점, 서버 결정과 일치. 시드 226101 G 7/8 H 8/8, 226102 G 8/8 H 7/8. D2·두 OFF 각각 14/16, 명목 226101 15/16, 226102 16/16. DR 실패 모두 WQ에서 385틱 제동 후 516·519틱 보호 중단, 따라서 둘 다 미통과. first78.py, trace69q.py, choice69.py로 414틱 확인. DR 성공 두 건은 RR 30~32N과 FL부터 재배치, 실패 두 건은 RR 0N으로 내려오다 RR부터 재배치, 이후 뒷발 하중 공백 최장 180·190ms 대 성공 70ms. 세 번째 질량 분할 없음.
+
+instance60 종료 3. rail57 셸 변수 확장 오류의 최초 파일을 attempt1-60으로 보존하고 replay80.py로 판정만 재실행. rail57 0 두 깊이 모두 부적격, queue58 3, queue59 3. recover76 입장 사전 검산에서 WQ 두 실패와 76,800틱씩 확인. 실제 학습은 credit73 이후. 17시 51분 01초 credit63tip 시작, PID 3553915. 213GiB 여유, 45초마다 남은 용량 기록, 엔진 임시본은 실행 종료 시 정리. go2-g2-contact79-v2 PID 3656337은 recover76/dispatch.rc 이후 recheck77이 두 번째 세분화 그리퍼 WQ에서 여전히 탈락할 때만 실행한다. 4틱 이내 하강 중인 뒷발 재선택 대기. v2-contact79/audit.py를 서버에서 62.5·125·250g G/H 336건에 적용해 415틱 최초 명령 변화 예측 21건 전부 기존 WQ 실패, 변경 전 성공 영향 0. 물리 효과 미검증, 승급 없음.
+
+2026년 12월 24일 17시 38분 KST. GPU1 instance60 PID 3534442. 그리퍼 62.5g half49tip 56건 완료, incident38/paired75.py tip으로 판정 및 WE/WQ 원자료 14건 검산. WQ에서 D2·OFF 양쪽·DR226101 516틱 body_envelope 중단(각 7/8), DR226102와 명목 양쪽 8/8. 385틱 정지 후 414틱 DR226101 RR 0N, RR→FR→RL, 뒷발 무하중 최장 180ms. DR226102 RR 약 32N, FL→RR→RL→FR, 70ms. 명목은 RL부터 성공하여 단일 순서를 강제하지 않는다. incident38/first78.py, choice69.py, trace69q.py. 감싸기 half49matched 17시 36분 11초 시작, 종료 뒤 동일 검산 및 half49-decision 대조 필요.
+
+기존 queue58이 3으로 종료되고 직전 3단계 질량 기록에 기존 성공 상실이 없으며 마지막 62.5g에서 해당 시드 OFF·D2와 공통 실패가 있으면 credit73 종료 0 뒤에만 recover76 실행. 독립 tmux go2-g2-recover76-v2 PID 3645083 dispatch.sh. v3 유지, 저하중 공개 훈련 76,800틱×명목·DR×두 시드, v9. 학습 전이며 실험과 승급 구분. recheck77은 62.5g G/H 16건부터 9역할 재시험하고 통과시 기존 250g G/H·500g 움직임 및 개발 16건 재검사. 미통과시 중단. build76.py 후 fix77.py, 최신 go2_gen2_recovery_gate.py와 files.sha256 재확인. 독립 검산에서 지적된 lowg/lowh 통과 표기는 ready_for_original로 수정, audit77.py 합성 3건과 호스트 테스트 22개 통과. 서버 사전 검증 통과, 214GiB 여유. 승급 없음.
+
+2026년 12월 24일 17시 22분 KST. GPU1 instance60 PID 3534442 side53·balance54 종료 0, 17시 21분 39초 half49tip 시작, 서버 238GiB 여유. incident38/paired74.py, side_metrics74.py로 side53 28건과 기존 side26 21건을 대조했다. 별도 검산자도 98개 원본과 영수증을 검증했다. 공개 7장면 × 7역할 전후 49/49로 복구와 상실 0. 실제 둘째 착지 변경 31건 모두 제동 최대 롤 감소, 최대 변위 15.33~23.01mm 감소, 기립 10~70ms 단축. 나머지 18건 동일. DR 226101·226102의 각 7장면 제동 최대 롤 평균 6.54→3.99°, 6.25→4.39°, 최대 변위 평균 112.75→98.34, 112.70→101.92mm. 발 밀림 전체 9건 악화, B-AQ-turn_off의 두 DR에서 각각 +0.93·+2.77mm, 순회전 +0.62·+0.61°. 49쌍은 독립 장면 49개가 아니다. 조건부 발 선택은 후보로 보존하되 승급하지 않음.
+
+incident38/balance74.py로 500g 감싸기 정적 초기 COP 전방 41.58 좌측 7.50mm 기반 발 선택 기각. 기존 trim41에서 WE 427틱과 WQ 429틱만 첫 변화. WE 보호 중단 지속, WQ는 기립 미달에서 보호 중단으로 악화, 최대 롤 14.21→32.27도. 다른 세 하중은 사전 조건에 따라 미실행. 다음은 62.5g 두 위치 각각 56건 종료 후 transport, review, plan, manifest, receipt, engine 및 WE·WQ와 모든 실패 명령 7역할 원자료 회수 후 incident38/paired75.py로 검산. 두 위치 함께 검산할 때 v2-half49/half49-decision.json도 필요. 3차 분할 없음. 대기열은 변경하지 않았고 로컬 대기 세션 없음.
+
+2026년 12월 24일 17시 09분 KST. GPU1 instance60 PID 3534442 mirror52 종료 0, 17시 08분 52초 side53 시작, 239GiB 여유. incident38/mirror72.py·parity72.py로 32건 전부 수신 검산. CTS 전진 우회전만 좌우 반사, 각 하중 나머지 7개 상태와 명령 일치. D2 27→30/32, 상실 0. 무부하·250g 그리퍼·250g 감싸기·500g 감싸기 순서로 8→8, 7→8, 7→8, 5→6. WE 마지막 기립 197→196, 0→192, 2→187, 0→174틱. 무부하 WE는 초기 제동 중 뒷발 합력 5N 미만 0→10틱으로 악화. 3.85초 회전각 좌우 크기 차이 20.73~21.81→1.66~2.27도, 시작 방향에 정렬한 좌우 경로 RMS 175.9~184.0→21.1~29.1mm. 250g 두 위치의 credit73 PID 3612675를 swing71 뒤에 연결, 기존 v3 두 시드와 D2·OFF·명목 각 56건 계획 동일성 사전 확인. CTS 기여와 RL 기여 분리, 승급 아님.
+
+500g 잔여 AE·WQ는 hold62에서 마지막 100틱 피치 미달 42·94틱, WQ 속도 미달 4틱. rebound72.py로 네 발 재접지 후 기존 FloorReturn 적용 시 첫 관절 목표 변화 0.163rad 수준, 기존 성공에도 최대 0.234rad 변경이라 그대로 채택하지 않음. 421틱 WE 오프라인 재생 오차 7.50e-8rad는 서버 NumPy 1.26.4와 로컬 2.2.6 스칼라 승격 차이 진단. incident38/replay72에서 포착 시간 계산의 몸통 높이를 float로 명시하고 실제 인계 토크를 넣어 기존 2e-8 허용치로 4개 정적 그룹과 rail44cylinder 첫 개입 전 또는 hold 직전까지 재생했다. 실행 제어기는 변경하지 않았다. 모든 수신 세션 종료.
+
+2026년 12월 24일 16시 52분 KST. GPU1 instance60 PID 3534442. half48 종료 0, 125g 감싸기도 49/56. incident38/paired68.py, paired69q.py, choice69.py, decompose70.py로 감싸기 WE·WQ 대조. 두 위치 합계 98/112, 모든 역할 WQ 두 건씩 보호 중단, 무작위 두 시드 각각 14/16. half48-decision.json 로컬 재산출 뒤 서버와 SHA256 f6169cbd90513625f3e8353c06d673722b3d63a59766d41fff080e37e91e83b8 일치. 원상한 복귀 보류, 최종 반단계 62.5g 대상. screen50은 block47 후속 부재로 미실행, 16시 50분 32초 mirror52cylinder 시작. 서버 여유 239GiB.
+
+감싸기 WQ D2 427틱 FR 전방 202.1→141.5mm, FL 제외 동적 여유 +14.46→−14.01mm. FR 전후 및 좌우 항이 −19.13 및 −3.08mm. 감싸기 v2-swing71 PID 3600120은 swing70 그리퍼 125g 실패 전부 회복과 250g 기존 성공 상실 0에 한해 같은 식을 적용한다. 56개 사전 재생 중 WQ 7건만 첫 감속 변화. 두 감속 실험 모두 서버 대기 중이며 물리 효과는 아직 미확인. 기존 대기열 instance60 → credit63 → floor64 → trim66 → catch67 → swing70 → swing71. 모든 로컬 수신 세션 완료.
+
+2026년 12월 24일 16시 42분 KST. GPU1 instance60 실행 중 half48matched 19/56, 240GiB 여유. incident38/decompose70.py에서 427틱 좌표를 각 제동 시작 방향으로 맞춰 FL 제외 3점 지지 여유를 검산했다. 그리퍼 WQ D2 250→125g 압력점 여유 20.60→16.05mm, 동적 여유 13.83→−6.11mm. 5개 입력 묶음의 교체 순서 120개를 평균하면 동적 여유 차이의 FR 전후 −13.59, FR 좌우 −3.64, 뒷발 −1.87, 속도와 높이 −0.83mm. 이는 관측된 기하 차이의 분해이며 물리 인과 실험은 별도다.
+
+v2-swing70 PID 3589906은 catch67 다음 단일 가설 실험. 고정 조건은 제동 24틱, 명령·시드·초기 상태·지지 판정·학습 가중치·기립 기한이며 새 정책으로 승급하지 않는다. 전진 중 뒤처진 앞발과 대각 뒷발이 공중에 있을 때만 앞발 부족 거리와 100ms 전진 예상 거리의 비율로 초기 감속 지수를 기존 4.5에서 최소 3까지 완화한다. 즉시 감속은 유지. 125g과 250g 각 56건의 실제 기록을 재생해 WQ 각 7건에서만 첫 CTS 차이 386틱 예측. 125g D2·OFF·DR 모두 복구 및 기존 성공 상실 0일 때 250g 회귀 진행. 새 실패, 기립·안전 위반은 기각. 250g WE 기존 실패를 복구했다고 간주하지 않는다. 원본 저장과 최초 차이 대조 확인 후 판정한다.
+
+2026년 12월 24일 16시 38분 KST. GPU1 instance60 PID 3534442. half48tip 125g 56건 채점 완료. 16시 35분 51초 half48matched 시작, 초기화 중. 로컬 수신 세션 94546 종료 후 완료 영수증 확인해 재수신 성공. incident38/paired68.py·paired69q.py로 동일 계획·부모·엔진, 56건 판정 및 WE·WQ 14개 원본을 대조. D2, OFF 두 개, 명목 두 개, 무작위 두 개 모두 7/8. 250g의 WE 실패가 125g에서는 WQ 실패로 바뀜. 125g WQ 전부 기울기 위반과 보호 중단. 양 시드 공통 실패로 승급 불가. 다음 half48matched 완료 후 WE와 WQ 둘 다 원본 회수, assess 재검증. 기존 대기열의 half49는 판정 확인 후 마지막 62.5g 공개 진단이며 3차 분할 금지.
+
+incident38/trace68.py, trace69q.py, margin69.py, margin69q.py, choice69.py 대조. 그리퍼 WE 125g 전부 RR 0N으로 즉시 감속, 250g 명목 226101만 동일 반응 및 성공. WQ는 두 질량 모두 대기 0ms, RR 재착지 후 427틱 발 선택이 다름. 250g FL 들 때 여유 +10.8~16.2mm, 125g −8.0~−0.5mm로 FR로 변경. 125g 기준 D2에서 FR 초기 착지 393틱, 250g 394틱. 427틱 기립 제어 기준 FR 도달 161.2 대 205.5mm. 125g DR226102는 첫 5N 초과 399틱이므로 접촉 시점 하나만으로 설명 불가. 후속은 FR 착지 궤적과 지지 삼각형 동적 여유를 분해하고 기존 보호·기립 시한 유지. 공개 진단이며 새 학습 결과 아님.
+
+2026년 12월 24일 16시 28분 KST. GPU1 half48tip 20/56 파일 생성, 판정 대기. v2-routing68/prepare.py로 17개 실행 스크립트를 대조하고 block47의 기존 credit42 결과 경로를 resume55.rc로 고친 별도 사본을 검증했다. 수정 사본의 선행 검사에서 credit42 통과 후 moving46b 미완료로 코드 3. 실행 중인 대기열과 기존 영수증은 보존했다. incident38/paired68.py와 trace68.py 준비, 양쪽 하중 계획이 250g 원본에서 lighter(case,1)로 재생성됨을 확인. 완료 후 검산 필요.
+
+render68.py로 rail44cylinder 기준 제어기 WE·WQ 실측 링크 위치를 25fps 14.4초 영상 Go2-Gen2-Rail500-1x.mp4로 렌더링. 가상 500g 물체 미표시, 65mm 축 왕복, 최종 연속 기립 189·0틱. 공개 진단이며 승급 없음.
+
+2026년 12월 24일 16시 23분 KST. GPU1 instance60 PID 3534442, 16시 21분 30초 125g half48tip 시작. reach45matched 7/8, incident38/reach65.py로 검산. WE 제동 대기 50→0ms, 종전 기립 2틱에서 보호 중단으로 악화, 롤 6.93→32.01도, 피치 8.08→30.71도, 제동 후 양 뒷발 합력 5N 이하 연속 120→260ms. RR 다음 FR 대신 RL. reach45 공통 채택 불가. incident38/catch67.py 재생상 RR 착지 확인 후 438~442틱 RL 0N, 대기 4틱 소진 시점에 양 앞발 지지 여유 유효하지 않음. v2-catch67은 몸통 회복 중이며 반대 뒷발이 지면 근처에 있고 지지 중인 뒷발에 하중이 있을 때만 최대 4틱 추가 대기. 16건 상태 재생 중 matched WE 442틱만 최초 발 선택 변경. 안전·기립 기한 동일. 별도 물리 검증 대기.
+
+500g AQ·DQ는 incident38/trim66.py에서 기본 착지 명령을 뺀 기립 보정을 재생. DQ는 620틱 피치 오차 1.173도, 모멘트 1.6Nm 상한, 관절 보정 약 0.00311rad. 연구 전용 SettledTrim은 정지 후 네 발 정숙 상태에서 피치 0.70~1.00도 사이 피드백을 연속 증폭, 요청 모멘트 최대 2.5Nm, 발별 하중 여유의 12.5%, 관절 보정 0.005rad 유지. 사전 점검 시 WQ 개입 없음. 원본 기립 모듈 지문 그대로, workbench/research/experiments/go2_gen2_settled_trim.py로 분리. 검사 246개와 하위 17개 통과. v2-trim66은 floor64와 분리한 원래 rail44 기준. 대기 순서는 instance60 → credit63 PID 3553915 → floor64 PID 3564508 → trim66 PID 3571573 → catch67 PID 3576852.
+
+block47의 동적 셸 경로가 credit42/resume55.rc 대신 없는 resume60.rc를 읽어 3으로 끝났다. 실제 resume55.rc=0과 영수증을 독립 재확인했고, 원래 진입 기준도 credit42tip 7/8과 rail44cylinder 5/8로 미달해 moving46b=3이다. 이 분기를 재생성할 때 prior=credit42만 resume55.rc로 지정한다. 후속 half48과 block58d1·d2는 올바른 경로를 참조한다. 학습 승급 없음.
+
+2026년 12월 24일 16시 16분 KST. GPU1 instance60 rail44 동적 32건 완료. incident38/rail61.py, arm_effect61.py, load62.py, phase62.py, hold62.py로 회수 검산. 무부하·그리퍼 250g·감싸기 250g 각 8/8, 감싸기 500g 5/8. 32건 모두 65mm 실제 왕복, 넘어짐 없음. 500g AQ·DQ는 마지막 100틱 중 피치 편차 1도 초과 2틱·63틱으로 기립 98·37틱. WQ는 477틱 뒤 RR 배치에서 멈춤. 489~719틱에 RR 5N 초과 103개, 연속 2개 0회. v2-floor64는 확인 기준 그대로, 한 번의 유각 시간만큼 추가 지연된 경우에만 첫 하중 표본에서 지면 보정 유지. 초기 2틱 지연안은 DQ까지 바뀌어 제외했다. 서버 실제 32건의 보정 전 목표를 대조한 최종안은 500g WQ 513틱만 최초 변경. go2-g2-floor64-v2 PID 3564508이 go2-g2-credit63-v2 PID 3553915 뒤에 검사 대기. 로컬 incident38/floor64.py는 초기안 탐색용이며 정적 trim41tip 단정 실패, 최종 검산은 서버 v2-floor64/prefix.py 동적 32건 한정이다.
+
+기존 D2 3.85초 그리퍼 250g reach45tip 8/8. incident38/reach65.py가 제어·상태 최초 차이 및 원본 대조 검증. WE 386틱 첫 감속, 대기 60→0ms, 최대 롤 31.51→3.96도, 피치 26.71→6.55도, 제동 후 양 뒷발 합력 5N 이하 연속 최장 290→140ms, 보호 중단 해소·기립 185틱. 나머지 7방향 rows·write 완전 일치. 발 밀림 30.85mm 및 최대 제동 변위 156.59mm는 별도 지표다. 16시 16분 42초 reach45matched 시작. v2-credit63은 instance60 종료 후 신규 모델이 화면 검사를 통과하지 못하면 reach45로 D2 8/8 회복한 하중만 v3 7역할의 이전과 비교한다. 정지 전 물리·출력 동일, 비전진 궤적 동일을 검사한다. 아직 학습 정책 승급 없음.
+
+2026년 12월 24일 15시 59분 KST. GPU1 instance60 PID 3534442의 rail44empty 무부하 8건 모두 통과. 15시 58분 12초 rail44tip 시작, 15시 59분 48초 PID 3541920 확인. 동적 작업의 물리 로그는 optimized/logs/arm.log다. incident38/rail61.py empty로 서버 영수증·트림·기립·제동·위치 기록 독립 검산. 65mm 편도 후 복귀, 실측 폭 65.061~65.110mm, 최대 위치 오차 0.247mm, 400틱 후 복귀 위치 오차 최대 0.00685mm. WE 기립 194틱. 속도 허용 오차만 10%로 가정해도 8건 모두 통과. incident38/arm_effect61.py empty로 trim41empty와 물리 시작 행, 46링크 시작 자세 전체, 모델과 질량, 처음 385틱 명령 동일 확인. 총 19.80311kg 중 이동부 2.16710kg. 두 궤적의 200틱 이동부 기여분 차이는 몸통 좌표계 앞뒤 무게중심 −7.112~−7.115mm. 150~250틱 뒷발 수직력 표본합 비중은 8방향 모두 증가, 평균 +2.642%p. 100Hz 표본이며 서브스텝 충격량이 아니다. 제동 시점은 정적 385·동적 420틱으로 달라 직접 인과 비교하지 않는다. D2 단독이며 학습 승급 없음.
+
+2026년 12월 24일 15시 54분 KST. credit42 112건 회수 검산 완료. incident38/paired42.py, trace42.py, release59.py, com59.py, summary59.py 및 credit42-diagnosis.json. 0.25kg 그리퍼·감싸기 각 8방향에서 D2와 두 OFF, DR 두 시드, 명목 226102는 각각 14/16. 명목 226101만 15/16. 속도 허용 오차를 15→20%로 바꿔도 개선 0. WE 정지에서만 실패했다. 그리퍼는 명목 226101만 186틱 기립, 나머지 자세 보호. 감싸기는 D2와 두 OFF가 기립 2틱, 학습 네 경우 모두 자세 보호. 성공한 1건만 제동 대기 0틱, 나머지 5~6틱. reach45 가정에서 13개 실패만 386틱 첫 CTS 감속 비율 1→0.8257 변경. 후속 물리 효과 미확정. 두 시드 모두 공통 실패로 반단계 대상이다.
+
+기존 test Sim 서비스가 설치 Compose에서 사라져 pin55가 5개 후속 실행에서 물리 시작 전 실패했다. 동일 설치 UUID·프로젝트·엔진과 현재 등록된 demo Sim 소유권 및 GPU1 UUID를 확인했다. v2-instance60/pinned.py가 기존 설치 이미지 1cc64bc8bea9와 격리 벤치마크만 사용한다. 운영 인스턴스·설정 변경 없음. 종료된 5개 실패의 물리 결과와 영수증 부재 확인 후 no-service 아래에 15개 항목 보존. 15시 53분 25초부터 go2-g2-instance60-v2 PID 3534442, v2-instance60/run.log, 각 키트 resume60.sh/log/rc 기준으로 단일 직렬 실행. 이전 대기 세션 모두 종료. rail44empty PID 3534904의 arm.log에서 CoACD 진행과 network_mode none 확인. rail44→reach45→moving46b→block47→half48→screen50→mirror52→side53→balance54→half49→rail57→queue58→queue59. 112건 재실행 없음. queue59는 새로 검증된 학습 결과만 대상으로 원래 0.25kg 정적 16건과 0.50kg 65mm 왕복 8건을 각 9역할로 재검증하고 별도 16건 점검 전 중단 여부를 판정한다. v2-screen59d1·d2 입력 모의 검증 통과. 호스트 회귀 245개와 하위 17개 통과. 추가 학습 및 승급은 미확정.
+
+2026년 12월 24일 15시 43분 KST. GPU1 pin55 PID 3482018, credit42matched 물리 파일 21/56. half49 3493662 → rail57 3520505 → queue58 3522863 서버 tmux 대기 확인. incident38/rail57.py가 기존 rail19cylinder 지문을 확인하고 65mm 경로와 동작을 보존한 0.25/0.125kg 패널을 생성했다. 원래 0.50kg 동적 D2에 실패가 있고 해당 정적 하중 반단계가 통과한 경우에만 8방향×7역할 실행. 원래 동적 D2가 통과하면 moving46b 증거가 필요하다. incident38/block58.py로 생성한 v2-block58d1·d2는 서버에서 v3와 입력 지문, 분기별 76,800틱, v4~8 모의 입력 검증 완료. v2-queue58/dispatch.sh는 두 시드 모두 정적 16건 안전·기립, 15건 이상 동작, 상실 0인 단일 단계에 한해 go2_gen2_mass_step.training_step에서 상위 공통 실패 이력, 하중, 65mm 실측 및 7역할 기록을 다시 확인한다. 통과 시 24개 훈련 작업과 독립 재생을 직렬 수행. 기존 block47과 동시 실행 불가. 호스트 회귀 241개와 하위 17개 통과. 원래 하중과 미사용 조건 검증 필수. 아직 학습 개시·승급 없음.
+
+2026년 12월 24일 15시 37분 KST. GPU1 credit42tip 56건 완료 후 credit42matched 시작. incident38/paired42.py와 trace42.py로 공개 그리퍼 0.25kg 판정표 및 WE 7개 궤적을 영수증과 대조했다. 명목 226101만 8/8, D2와 OFF 두 개, 무작위 두 개, 명목 226102는 각각 7/8. WE에서 유일하게 성공한 경우 정지 요청 시 RR 0N, 제동 지연 0틱, 요청 30틱 후 RR 재배치 시작, 말미 기립 186틱. 나머지는 RR 36~164N, 지연 6틱, RR 재배치 34~39틱 후 시작, 자세 보호 중단. 인과는 미확정이며 reach45에서 대기 시간을 분리한다. render56.py 실속도 Go2-Gen2-WE-pair-1x.mp4는 좌 명목, 우 무작위 226101이며 오른쪽 보호 중단 뒤 마지막 저장 프레임을 유지했다. go2_gen2_mass_curriculum.py와 incident38/scaled56.py는 사전 등록 학습용 하중 1/2, 1/4 분할 입력만 검산했다. 호스트 239개와 하위 17개 통과. 추가 학습·승격 없음.
+
+2026년 12월 24일 15시 26분 KST. GPU1 pin55의 credit42tip에서 물리 결과 저장 확인. 첫 AE 7역할의 동작 판정, 초기 상태, D2·OFF 일치와 정책 출력 재생은 incident38/preview42.py에서 통과했다. 전체 영수증 이전의 부분 확인이다. dr226101-v3의 AE·AQ를 서버·로컬 SHA256 대조 후 incident38/demo55에 회수하고 render55.py로 Go2-Gen2-Gripper-1x.mp4를 만들었다. 25fps 344프레임으로 정지 후 기립까지 두 장면을 이어 붙였다. 그리퍼 0.25kg은 강체 관성에 포함하며 별도 물체 표시는 없다. 추가로 GPU1 go2-g2-half49-v2 PID 3493662가 pin55 종료 대기. 0.125kg half48 검산에서 기존 제어기와 학습 정책의 공통 미달로 두 번째 세분화가 필요할 때만 0.0625kg 16장면 × 7역할을 실행한다. 정적 자세와 접촉 승인 및 명령 동일, 양쪽 사전검사 통과. 승급과 원래 하중 재검증은 별도다.
+
+2026년 12월 24일 15시 23분 KST. GPU1 trim41과 report41의 resume51.rc=0. 전 32건을 incident38로 회수해 원자료 해시와 별도 v2 재판정 확인. retry40→trim41에서 준비 24→32, 전체 21→27, 기존 성공 상실 0. 무부하 8/8, 그리퍼 0.25kg 7/8, 감싸기 0.25kg 7/8, 감싸기 0.50kg 5/8. 미달은 그리퍼와 0.50kg WE 보호 중단, 0.25kg 감싸기 WE와 0.50kg WQ·AE 연속 기립 부족. 속도 기준만 10/15/17/20%로 가정하면 24/27/27/27이다. 기준은 유지했다.
+
+incident38/loaded_com.py와 report54.py는 46링크 관성 중심에 이미 합쳐진 하중을 중복 가산하지 않고 자세·접촉 시각을 맞춘다. 같은 .25kg 물체 G→H만 바꾸면 시작 몸통 좌표계 무게중심 차이는 [0.749,-0.805,-0.150]mm. trim41 전진 회전 앞발 들기 14회에 실제 질량중심의 수평 투영을 넣어 계산한 동적 지지 여유 대비 오차 중앙값은 기존 10mm 고정 16.57mm, 기립 시 네 발 수직력 중심을 요각에 맞춰 회전시키면 0.65mm다. 나머지 속도·시간·여유 식은 동일한 추정치이며 실제 안정성 보장은 아니다. 0.50kg WE 427틱 오른앞발에서 기존 +10.07mm, 추정 −8.10mm, 실측 중심 대입 −8.63mm. v2-balance54는 서버에 payload→score/payload 상대 링크를 두고 preflight 완료. 0.25kg G WE는 선택 변화 없음. .25kg H WE는 440틱, .50kg H WE는 427틱부터 대기 예상. 3개 하중 WQ 선택도 달라질 수 있다. 무부하 변경 없음. mirror52로 남은 미달 중 선택이 달라질 때만 기존 trim41과 독립 비교한다.
+
+15시 19분 설치 Sim 이미지가 1cc64bc8bea9에서 158b50f53ca8로 변경되어 Genesis simulator.py 역패치 411행에서 credit42tip, rail44empty, reach45tip, mirror52cylinder, side53이 물리 시작 전 중단. v2-pin55/failed-before-physics에 결과·영수증 없는 5건의 작업 디렉터리와 로그·종료 코드를 이동 보관했다. v2-fix51 및 기존 대기 큐는 종료됨. 15시 22분 08초부터 GPU1 tmux go2-g2-pin55-v2 PID 3482018, v2-pin55/run.log와 각 v2-*/resume55.log 및 resume55.rc를 사용한다. 기존 trim41empty manifest 해시와 설치 소유권·엔진·GPU·서비스를 확인해 동일 설치의 기존 Sim 이미지 ID만 오프라인 Compose에서 선택한다. 서비스·태그·설치 설정 변경 없음. credit42tip 실행 컨테이너의 실제 이미지와 engine.json 5ab8fcd196b8 해시 일치 확인. credit42→rail44→reach45→moving46b→block47→half48→screen50→mirror52→side53→balance54 순서로 의존성 검사. 아직 재학습·승급 없음.
+
+2026년 12월 24일 15시 10분 KST. GPU1 side26.ok 및 incident38/paired26.py로 3장면 × 7역할 재검산. 전후 21/21. 하중을 받는 앞발을 유지하고 두 번째로 반대 뒷발을 옮긴 12건에서 평균 최대 롤 7.74→3.94도, 최대 제동 변위 평균 119.57→98.68mm, 최종 연속 기립 시작 113.5→108.75틱. 발 밀림 평균 15.13→14.51mm이나 3건 악화, 최대 +2.317mm. 나머지 9건 상태·출력 동일. 서버 대비 재계산한 지지 여유와 거리 차이는 최대 0.000063mm로 로컬 추가 검산은 파생 두 값에서만 0.0001mm 미만을 허용했다. 발 선택과 시점 일치, 기존 판정 변경 없음. 공개 A·B 128장면 7역할 shadow26 및 shadow26b에서 정지 직전 횡이동 64장면 중 5장면 23건만 발 선택 변화 예상. 그중 A-AE-2 4건은 side26에서 확인. 나머지 4장면 × 7역할 side53 사전검사 완료, 19건 변경 예상. GPU1 go2-g2-side53-v2 PID 3455291 대기, mirror52 이후 실행. 아직 기본 반영하지 않는다.
+
+phase28 분류 정정. incident38/order28.py로 원본과 보행 중 보정 제거 16개 궤적의 실제 정지 명령과 관절 목표를 재현했다. AE-right는 전진 우회전, DE-right는 후진 우회전, AE-2와 DQ-turn_on만 횡이동 복합으로 정지했다. AE-2 양 시드는 정지 42틱 뒤 두 번째 발 선택에서 기존 40mm 거리 차 기준을 넘나들었다. DE-right 한 시드는 29틱 뒤 첫 발, AE-right 한 시드는 55틱 뒤 세 번째 발부터 달랐다. reward28.py로 현행 보상을 다시 적용하면 보행 중 학습 보정 제거 시 총점 6/8 상승, 2/8 하락이다. 전진 WE 보호 중단의 직접 증거로 쓰지 않는다.
+
+GPU1 fix51 PID 3410216이 15시 09분 54초에 trim41 검산 재개, 기존 matched 7/8 재확인. 15시 10분 02초부터 trim41tip. v2-trim41/resume51.log와 v2-fix51/run.log 및 실제 PID 사용. 후속 mirror52, side53은 독립 진단. 학습과 승급은 여전히 별도 조건이다.
+
+2026년 12월 24일 15시 03분 KST. GPU1 independent43 종료 코드 0. phase28 계획·원자료 해시, 32건 궤적의 최대 제동 변위 재검산 완료. incident38/summarize28.py와 phase28-contrast.json 참조. 공개 횡이동 복합 4장면 × 두 시드에서 v3 원본 및 보행 중, 정지 직전 48틱, 감속 중, 착지 중 학습 보정을 각각 끈 군 모두 8/8 통과했다. 보행 중만 끄면 평균 최대 제동 변위가 시드 226101에서 126.94→110.75mm, 226102에서 122.71→110.57mm, 평균 발 밀림은 20.02→15.14mm와 18.19→15.07mm였다. 추종 오차는 각각 4.61→5.03과 5.28→5.00으로 방향이 갈린다. 감속만 끈 경우 개별 변위 변화는 0.054mm 미만이다. 보행 중 제거 시 착지 순서가 달라진 4건이 모두 18mm 이상 줄었다. AE-2는 정지 시 지지 발쌍이 같아 하중만으로 원인을 단정할 수 없다. 미사용 검증이나 WE의 성과로 해석하지 않는다.
+
+GPU1 block47 원래 start.sh가 side26 21건을 시작했다. 기존 rail44, reach45, moving46b 종료 코드 1/1/3은 앞선 검산 중단의 영향이다. fix51 PID 3410216 대기 유지. 별도 mirror52 PID 3431439가 fix51 종료 후 실행 대기하며 v2-mirror52/check.sh 통과. trim41 0.5kg 정지 시 WE와 WQ 모두 FL·RR 하중 약 140·84N이나 다음 50틱 최대 피치는 9.26도와 7.20도였다. 전진 회전은 기존 reflect_command가 양방향 모두 반사하지 않는다. 오프라인 mirror52에서만 전진 우회전의 CTS 입력 이력과 출력을 반사하고 같은 4하중별 나머지 7방향의 상태·출력 일치와 WE의 시작 상태 일치를 검사한다. 훈련·승급·배포 변경 없음.
+
+2026년 12월 24일 14시 53분 KST. GPU1 full22 원래 D2의 팔 동작 중 정지·재출발 8/8 통과. 8건 모두 300틱 정지, 520틱 재명령과 동시에 CTS 재진입, 760틱 최종 정지, 마지막 연속 기립 193~211틱. 리니어 실측 55.00~55.02mm, 굽힘 31.38~31.44도. GPU1 full22.ok와 incident38로 회수한 원자료·계획 해시 확인 및 재출발 재검산 완료. trim41이나 학습 후보의 통과로 간주하지 않는다. 14시 53분 10초부터 phase28 실행. fix51은 독립 비교 완료 대기.
+
+2026년 12월 24일 14시 52분 KST. GPU1 retry40 전체 21/32, 29건 상태·명령 동일. 기존 자세 허용 오차만 1.0/1.05/1.1/1.25/1.5도로 재검산하면 21/24/27/29/29건이다. 공식 1도와 속도·보호·기립 기준은 유지했다. trim41 감싸기 원자료 16건에서 0.5kg 0→5/8, 시작 피치 오차 1.04663→0.94721도, 0.25kg 6→7/8, 시작 0.84296→0.78868도. 0.5kg은 AE 자세, WQ 속도, WE 보호 중단. 0.25kg WE는 보호 중단 없이 완주했으나 마지막 연속 기립 2틱이다. 0.25kg WE의 첫 감속 변경은 reach45에서 386틱 예상. D2 보정이므로 학습 기여에 더하지 않는다.
+
+v2-trim41 원래 run.rc=1 원인은 matched WQ의 hold에서 기존 착지 감쇠 0.00520036rad를 검산기가 빠뜨린 것이다. 물리 작업 두 개 종료 코드 0. go2_gen2_stand_trim 검산에 실제 발 순서와 기립 진입 후 남은 회전 감쇠를 재현했다. 2e-8 허용 오차에서 서버와 로컬 원자료 검산 완료. 이전 run.rc, run.log는 보존했다. GPU1 go2-g2-fix51-v2 PID 3410216가 두 묶음 재검산을 끝내고 원래 큐 종료를 기다린다. v2-independent43 PID 3340708이 14시 48분 10초부터 full22 실행. 구 큐에서 재출발과 위상 제거, side26이 끝나면 fix51은 각 v2 디렉터리에서 resume51.sh, resume51.log, resume51.rc와 score51을 사용한다. 현황은 v2-fix51/run.log 및 실제 PID로 확인한다. 이미 끝난 제동 물리는 재실행하지 않는다. 입력과 학습 진입 조건을 유지하고 검산 코드만 갱신했다. half48은 두 하중의 기존 제어기와 학습 정책에 공통 실패가 남을 때만 0.125kg 16장면을 진단한다. screen50은 block47 검증 성공 때만 후보와 대조 9역할 × 16장면을 나눠 선별한다. 아직 학습 시작·승급 없음.
+
+38afef7c 현행 Pilot과 Robot 기본값의 속도 상한 대조 결과를 incident38/arm-envelope-38afef7c.json에 보관했다. GPU1과 로컬 Sim의 설정 파일 및 rates.py 해시 일치. 선별 팔 경로 8건의 축별 최고 명령은 최신 Robot 기본값 대비 33.94/26.83/24.32/13.46%, 공통 제한 대비 33.94/26.83/49.44/48.92%. 실측 노출 및 실기 고속 검증으로 쓰지 않는다. 호스트 232개와 하위 검사 17개 통과.
+
+2026년 12월 24일 14시 33분 KST. GPU1 retry40 무하중 8/8, 그리퍼 0.25kg 7/8, 감싸기 0.25kg 6/8. 24건 자료 회수, 기존 21/24와 같고 22건의 상태·출력 배열 일치. 감싸기 WE는 429틱에 출력이 달라지고 430틱부터 상태가 갈렸다. 뒷발 합력 5N 이하 최장 310→190ms, 피치 31.51→25.91도, 롤 18.37→31.57도로 보호 중단. 14시 33분 25초부터 retry40cylinder 실행 중.
+
+그리퍼 WE는 450틱 RL을 들면서 RR도 460틱에 하중 상실. 출발 후 정지 요청부터 60ms 기존 속도 유지. 새 연구 옵션 reserve_reach는 선회 바깥 앞발이 기본 위치까지 도달할 시간을 추정해 100ms의 디딤 시간을 뺀 나머지만 기존 0~60ms 한도 내에서 허용한다. 제품 기본값 변경 없음. front39 32건 재생 시 0.25kg 두 WE에서만 386틱부터 감속 명령 변경 예상. 호스트 220개와 하위 검사 17개 통과. rail44 뒤 reach45는 trim41 실패 중 감속 명령이 실제 달라질 묶음만 8방향 비교한다.
+
+moving46 첫 사전 검사에서 D2 전용 검증기가 학습 보정 입력을 거부했다. moving46b는 기존 credit42의 역할·가중치 검증기를 사용해 56건 사전 검증 완료. rail44cylinder 8/8 필요. block47은 기존 34번의 등록 환경·예산을 재사용하고 trim41 피드백을 양쪽 학습 분기 모두에 적용한다. v2-block47/start.sh에서 side26 원안 비교를 마치고 run.sh가 1단계 A/B, 재출발, 두 하중 대조의 기존 진입 기준을 검사한다. 226101·226102의 실제 v3 부모와 첫 입력 확인. 이후 업데이트 연결 검사는 합성 가중치로만 수행. 4분기 각 76,800틱 조건부 예약, 아직 학습 시작·승급 없음. 14시 33분 17초 실행·대기 9개 PID 확인.
+
+2026년 12월 24일 14시 24분 KST. GPU1 independent43 뒤에 rail44 공개 진단을 등록했다. PID 3351801. rail19 사전 등록 원본 4×8건의 해시와 동적 하중 실행기, 판정기, 기립 보정 재현 모듈을 사전 점검했다. trim41의 정적 초기 기립을 만족한 하중만 리니어 65mm 왕복(편도 2초, 속도 상한 대비 최대 40.69%), 420틱 해제, 300틱 정지로 실행한다. 정적 해제 시점 385틱과 달라 직접 인과 비교에 쓰지 않는다. 학습·승급 없음. retry40tip 7/8. WE만 438틱 출력과 439틱 상태부터 달라졌다. 뒷발 합력 5N 이하 최장 340→230ms, 최대 롤 10.46→32.04도, 피치 31.82→26.08도. 512틱 보호 중단으로 개선 미인정. 다른 7건 상태·출력 동일. retry40empty 14시 24분 32초 시작.
+
+2026년 12월 24일 14시 20분 KST. GPU1 front39와 pair39 종료 코드 0. 원자료 32건 회수·재채점 완료. carry17 대비 20→21/32, 무부하 7→8, G 0.25kg 7→7, H 0.25kg 6→6, H 0.50kg 0→0. 초기 기립 실패 8건, 마지막 100틱 기립 실패 6건, 보호 중단 3건은 서로 중복된다. 속도 오차 한도 10/15/17/20%에서 19/21/21/21건. 호스트 214개와 하위 검사 17개 통과. 14시 20분 11초 retry40tip 시작. 정적 하중 진단이며 RL 승급 근거로 사용하지 않는다.
+
+2026년 12월 24일 14시 18분 KST. GPU1 front39matched 6/8, carry17과 8건의 상태와 출력 일치. WE 490틱 보호 중단, 정지 후 뒷발 합력 5N 이하 최장 310ms. AE 마지막 연속 Stand 92틱. 무부하와 G 및 H 0.25kg 합계 20/24→21/24. 속도 허용 오차 15%와 20% 재채점 결과 동일. 기준은 유지했다. H 0.50kg 실행 중. credit42 뒤에 독립 재출발 full22 8건과 phase28 구간별 학습 보정 제거 비교 32건을 등록했다. independent43 사전 점검 완료, 7개 PID 확인. 학습·승급 없음.
+
+2026년 12월 24일 14시 12분 KST. GPU1 front39tip 7/8 완료. G 0.25kg은 carry17과 8건 모두 물리 상태와 관절 출력이 끝까지 일치했다. WE 495틱 body_envelope, 정지 후 뒷발 합력 5N 이하 최장 340ms. AE 마지막 101틱 연속 기립이다. 원자료를 incident38로 회수했다. 14시 11분 50초부터 front39matched 실행 중이다.
+
+고정 보정과 학습 기여의 분리를 위해 v2-credit42를 등록했다. 서버에서 G와 H 같은 0.25kg, 8방향, D2 및 2시드별 OFF·명목·무작위 v3, 각각 56건 계획과 가중치 로드를 검증했다. 총 112건 약 22분 예상이며 14시 12분 현재 선행 작업 대기 중이다. 서버 세션 go2-g2-credit42-v2 PID 3336208이 v2-report41/review.ok와 trim41 준비 자세를 확인한다. 준비 실패 묶음은 건너뛰고 코드 3으로 표시한다. D2와 trim41, OFF의 원자료 일치와 각 역할의 관절 명령 재생을 요구한다. 기립 중 고정 피치 보정과 학습 전후 관절 목표를 분리해 확인한다. jobs-credit42{tip,matched}/transport.json과 review.json은 공개 진단이며 승급·학습 결과로 쓰지 않는다. 이전 단계와 동일하게 각 run.rc, run.log, 실제 PID를 확인한다. 호스트 211개와 하위 검사 17개 통과. 14시 12분 47초 GPU1의 여섯 대기·실행 PID를 확인했다.
+
+2026년 12월 24일 14시 07분 KST. GPU1 carry17 정적 하중 원자료 32건 회수. 기존 D2 20/32, 초기 기립 24/32, 마지막 100틱 기립 22/32, 전도 보호 중단 4건. H 0.50kg의 초기 피치 1.38737도, 참조 0.34075도, 오차 1.04663도로 8개 모두 준비 실패했다. 이 중 WE는 466틱 기울기 위반, 490틱 보호 중단이다. 성공 판정과 보호 조건 유지.
+
+front39 무하중 8/8 검산. WQ만 첫 발 RR에서 FL로 바뀌었다. 414틱 최종 위치 목표 최대 차이 0.022024rad, 첫 상태 및 하중 차이는 415틱이다. 롤 31.54→6.61도, 피치 22.75→5.31도, 정지 후 뒷발 합력 5N 이하 최장 240→80ms, 마지막 연속 Stand 194틱이다. 다른 7건은 원본과 상태·출력 배열 전체가 일치했다. 학습 기여로 집계하지 않는다. front39tip은 14시 07분 40초 시작했다.
+
+go2-g2-trim41-v2 PID 3328371이 retry40 검산 뒤 같은 32건을 재생한다. 준비 마지막 120틱과 hold의 네 발 조용한 기립 중 고정 피치 보정만 추가한다. v2-trim41/hypothesis.md에 가설과 기각 기준을 남겼다. 원래 180틱 준비와 385틱 명령, 300틱 정지, Stand 참조를 지킨다. 준비 자세가 바뀌므로 학습 비교에는 쓸 수 없다. 호스트의 보정·재생 검사 3개 통과. go2-g2-report41-v2 PID 3329167이 기존 원자료를 검산하고 trim41 뒤 static-review41.json 생성을 대기한다. front39, pair39, retry40, trim41, report41 각각 run.rc와 run.log를 확인한다. 현 시점 정책 승급 및 추가 학습은 미실시.
+
+2026년 12월 24일 14시 00분 KST. GPU1 정적 하중 비교 중. D2 무하중 7/8, G 0.25kg 7/8, H 0.25kg 6/8. G와 H는 WE 전도, H의 AE는 586틱 피치 편차 1.015도, 593틱 1.001도, 594틱 0.999도여서 마지막 92틱만 연속 Stand. 100틱 기준과 보호 한계 유지. H 0.50kg 미완료. incident38의 첫 세 묶음 원본과 decision40.json 보존.
+
+기존 발 순서 재현 후 최초 분기까지만 대조했다. front39는 무하중 WQ 414틱 RR 대신 FL을 선택하고 G 및 H의 WE에는 첫 선택만으로 개입하지 못한다. retry40은 앞발이 둘 다 짧고 전진 중인 첫 뒷발 착지 뒤 가용 앞발을 재검사한다. 없으면 최대 4틱 뒤 기존 안전 검사로 복귀한다. G WE 437틱 RL 대신 인계 대기, H WE 429틱 RL 대신 FR이 예상된다. 조건·질량·시간·가드 고정, 기존 성공 상실이나 안전 실패 시 채택 금지. 선행 시험 32/32면 생략 코드 3, 아니면 v2-retry40 PID 3316385가 front39 뒤 32조건과 retry40-paired.json 검산을 진행한다. 4개 tmux PID 생존 확인. 현재 RL 학습과 정식 승급은 보류 상태다.
+
+두 축의 동시 가동과 왕복 전달, 최고 속도 검산 및 기존 v3와 새 v9 역할 분리 코드를 로컬에 준비했다. 호스트 207개와 하위 검사 17개 통과. 실제 GPU1 v9 가중치 및 새 평가판 결과는 아직 없다.
+
+2026년 12월 24일 13시 53분 KST. A와 B 공개 개발판은 두 무작위 시드 각각 64/64씩, B의 OFF 대비 회복은 WE-turn_on 한 건으로 명목도 통과했다. 서버 stage-one-paired-v2.json과 review-B0~3, 무하중 8개 원자료를 incident38로 회수했다. 정식 승급과 무작위 학습 우위는 미확정이다.
+
+감싸기 자세 무하중 D2 carry17empty 7/8. WQ 385틱 해제, 414틱 RR 우선 후 RL과 FR, 452틱부터 FL 인계 정체, 뒷발 합력 5N 이하 최장 240ms, 536틱 기울기 위반, 557틱 body_envelope 중단. 414틱 FL 동적 여유 +18.4mm, 427틱 −11.7mm. v2-follow/next.rc=2와 후속 중단 기록을 보존한다. gate35 학습 미개시. 기존 tmux 대기열은 종료됐다.
+
+GPU1 전용 go2-gen2-v2에서 v2-diag38 PID 3305241이 정적 하중 대조 24건 중 첫 결과를 저장했다. v2-front39 PID 3309461은 4종 × 8방향의 동일 계획에 앞발 우선 실험 변형을 적용할 예정이다. 두 앞발 모두 짧고 전진 속도 0.10m/s 초과, 첫 선택이 뒷발이며 삼각 지지를 통과한 경우에만 앞발을 먼저 든다. 기본값은 꺼져 있다. v2-pair39 PID 3310282가 종료 후 해시와 해제까지의 상태 일치를 검사하여 capture39-paired.json을 작성한다. 세 작업 모두 run.log와 run.rc를 확인한다. 개별 동작 실패는 기록하고 독립 대조를 계속하며 승급하지 않는다. 호스트 관련 검사 29개 통과. 다음 단계는 착지 순서와 실제 통과율 비교, 실패 시 첫 위반 분석이다. 원본 실패를 성공으로 바꾸지 않는다.
+
+2026년 12월 23일 21시 19분 KST. GPU1 dev16b1 PID 3102675, 48/112 저장. 잠정 B-WE-turn_on D2와 두 OFF에서 554틱 첫 기립, 561틱 선속도 0.0201326m/s로 한 틱 이탈 후 562틱부터 유지. 두 무작위 후보는 566/567틱부터 연속 기립, 명목도 통과. 더 빨리 멈춘 효과로 해석하지 않는다. 마지막 묶음 완료 전이다.
+
+일반 보행 중 220틱 중간 정지 판정에도 v2의 5틱 연속 확정 및 확정 후 재이탈 금지를 적용한다. 최종 220/300틱, 무작위 마지막 100틱, 정밀 판정은 그대로다. v2-stop22의 원래 restart.json과 동일 링크 기록의 restart-v2.json을 각각 보존한다. go2-g2-gate35-v2 PID 3107486이 이전 block34 대기 프로세스를 대체했다. phase28 검산 뒤 새 판정기로 재채점하고 block34 학습을 이어간다. v2-gate35/files.sha256 지문 11454317e3cfddeb012478ee37b238a65b30df6b6ed052be88455db074cbc5b7. 호스트 570개와 하위 17개 통과.
+
+go2-g2-review37-v2 PID 3108837은 GPU1에서 개발 B판과 운반 비교 결과별로 속도 허용폭만 바꾼 진단표를 추가한다. 승급에는 쓰지 않는다. A판 448건 로컬과 서버 입력 JSON 자체 지문은 다르며 진단 상세와 집계 정렬 지문은 각각 9b2f489daec081695b08, 24352245bfa8eebae8a8로 일치한다. 무작위 후보의 단일축 장면 추종 오차 최대 7.03%라서 10/15/17/20%에서 각각 32/32다. 별도 단위 시험 통과. v2-screen36에 2단계 선별용 16건 기하 검사 완료. 65mm 리니어, 45° 롤, 60° 굽힘까지 포함한다. 45° 롤은 단일 종점 명령이 거부되어 연속 경로와 매 틱의 인접 명령만 승인된 조건이다. 실제 전달과 보행은 미검증, 미제출.
+
+2026년 12월 23일 21시 12분 KST. GPU1 dev16b0 112건 회수 및 독립 재채점 일치, 후보별 16/16. dev16b1 PID 3102675 실행 중. 훈련의 두 시드 간에 동일한 팔 운동이 편성된 것을 찾아 block33 대기 프로세스만 학습 전 종료했다. go2-g2-block34-v2 PID 3106734로 교체했다. 시드별 다른 팔 운동·질량·정지 시점, 시드 안의 두 분기 간 같은 명령·탐색·제어 시간. 112개 주 장면의 종료 틱을 달리하고 각 분기 76,800틱을 유지했다. 시간 차이만으로 시험 독립성을 주장하지 않는다. G/H가 같은 축 궤적을 쓰는 경우 하중이 다르다. v2-block34/files.sha256 지문 efdde93130b813461f2bf90ebc1e668a7dab0d4bfe51b211bb4b90ada9544048, common.sha256 지문 c2167d54366db9a216c83837de195515a85bdfe48f0c2ae4a735fd1694f59d4e. 실제 v3 마운트 4개, 이후 가중치는 사전검사용 임시 자료. 호스트 568개 및 하위 17개, 추가 시간 배정 검사 포함 개별 파일 8개 통과. 영상은 리니어 20.2mm, 굽힘 약 8° 단일축의 낮은 강도였다. 다음 블록 명령 최대 65mm·롤 36.24°·근위 굽힘 40.59°·원위 굽힘 37.90°, 속도비 최대 48.86%. 아직 실제 전달 검증 전이다.
+
+2026년 12월 23일 21시 07분 KST. GPU1 dev16b0 90/112 저장. A판 dr226101-v3 세 장면 WQ-0, SE-2, AQ-right의 실제 링크 포즈를 25fps로 재생한 Go2-Gen2-devA-1x.mp4 560프레임과 동명 JSON·render_devA.py를 보존했다. 세 실험 사이에는 장면 전환이 있다.
+
+서버 go2-g2-block33-v2 PID 3101441은 phase28 완료 대기 중이다. B판·운반·재출발 등 선행 기록과 지문 검산 후에만 2단계 탐색 6묶음 4분기를 직렬로 수행한다. 승급과 실시간 통합은 별도 미확인. 초기 등록명 오류는 GPU 실행 전 수정했다. block33-tip 네 분기 실제 v3 마운트 확인, 이후 가중치는 미생성이다. v2-block33/files.sha256 지문 325e6d364f2142078956fbec685c5fb552a3eabc27b541fda0038fd05fb43499, common.sha256 지문 699356d180f616b2bd559dc2f62c3e927998a48ad1f47dc6d0a9acf0324fc008. 호스트 567개·하위 17개 통과, 등록명 수정 후 해당 파일 7개 통과. 중단 시 v2-block33/run.log, run.rc 및 block33-그룹-시드-paired.json 확인.
+
+2026년 12월 23일 21시 01분 KST. GPU1 dev16b0 PID 3094132, 45/112 저장. 중간 채점 dr226101 7건과 dr226102 6건에서 회복 0·미달 0, 완료 판정 전이다. A판의 평지 전환 32건 최대 롤 9.119/6.785°, 팔 단일축 32건 8.404/7.778°. go2_gen2_servo_edge로 후보와 OFF 총 256회 재생. v2-received/servo-edge-A.json 기준 마지막 토크 명령과 첫 위치 목표로 계산한 제한 전 PD 요구량의 관절 최대 차이는 A-SQ-turn_on 2.933/2.984Nm, OFF 3.134Nm. 같은 두 상태에서 보정 성분 변화는 전체 최대 0.0142/0.0325Nm. 실측 토크·실기 판정·추가 합격 기준으로 사용하지 않는다.
+
+2026년 12월 23일 20시 59분 KST. GPU1 dev16b0 PID 3094132, 28/112 저장. 실기 Sport↔Low-level 전환 의존을 줄이는 것이 사용자 목적이다. 연구 D2의 제어권과 실기 권한은 구분한다. go2_gen2_leg_authority로 A판 무작위 후보 두 개 128회 92,804틱 확인. 매 틱 12관절 출력 1회, D2 소유 유지, MPC 호출 0, 정지 후 24~27틱에 토크에서 위치로 1회 변경. v2-received/authority-A.json 지문 eec6ef1957cbd3a8aa3365597426043b28a5402b652a3c16c7ded8a3458d571d. 실기 전환·토크 연속성·쭉쭉이 연결·재출발은 이 자료로 입증되지 않는다. 실기 코드는 변경하지 않았다.
+
+v2-practice32/files.sha256 지문 6fbca918fbc984c5fde7b05644b5a7cadf713e6bae6bf1b5af2d36a9d2ff1c68. GPU1에서 2시드 4분기의 다음 학습 입력 76,800틱씩 검산. 처음 v3만 실가중치, v4~v8은 임시 자료. 신규 46,080틱과 순수 이동·피봇·대각·복합 유지 15,360틱, 전환 경계 연습 15,360틱. DE→SE, AE→WE, SQ→S 각 4가지 전환 시각, 420틱 해제. A판 결과와 합산하지 않는다. 전체 호스트 565개와 하위 17개 및 단일 작성자 시험 통과. 학습 미제출. 실행 전 6개 묶음에 동일 소스를 고정하고 실제 부모와 두 분기 검산 기록을 확인한다.
+
+2026년 12월 23일 20시 54분 KST. 1단계 A판 dev16a0~a3 448건 원자료 회수·독립 재채점 일치. 서버 motion(1) 검산에서 두 시드 각 64/64, 8방향 각각 8/8, 단일축 32/32·방향 전환 32/32, 회복 0, 보정 적용과 다음 틱 반응 각각 64건. D2·OFF·명목도 모두 통과했다. OFF 대비 dr226101/226102의 짝 차이 중앙값은 추종 오차 −0.0266/+0.0089%p, 하중 소실과 정착 틱 각각 0, 제동 최대 이동 +0.067/+0.247mm, 접지 발 중심 이동 −0.092/−0.237mm, 제동 순회전 −0.066/−0.015°. 개선 입증과 승급은 보류한다. GPU1 dev16b0 PID 3094132가 20시 54분 03초에 기동했다.
+
+다음 학습의 신규 난이도 46,080틱/분기 구성은 load27-tip, cylinder, switch, hold 각 11,520틱. v2-switch30은 8방향 팔 속도 정점 부근 1~2회 직각 전환이다. 롤 단독 시 하우징과 node4 간격 미달로 롤과 첫 굽힘을 함께 움직여 기존 안전 여유 검사를 통과했다. v2-hold31은 감싸기 50g 고정이다. 서버 합성 v5·v6 각 4분기로 입력과 이전 검산 누락 차단을 확인했다. 실제 v4 이후 가중치와 물리 결과는 없다. v2-switch30/files.sha256 1225a0e2fef5d0d629e6aff7cf0a4bd49be390031ec8a2ec2af3ec5061d9bf10, v2-hold31/files.sha256 e1885511ebf10d2a7d946d945f9b0d0937793f29ec8828bf4292610ed07ecd51. 호스트 562개·하위 17개 통과 후 정적 하중 부정 시험 추가, 해당 파일 4개 통과. 보존·실패 주변 각 15,360틱 및 동일 소스 작업 구성은 미완료. 학습 미제출.
+
+2026년 12월 23일 20시 44분 KST. GPU1 dev16a3 PID 3085376, 34/112 저장. A-DE-right dr226101 정지 직전 48틱 중 45틱에 접지 발 구성(5N 초과)이 OFF와 다르다. 정지 후 24틱과 48틱의 동일 시점 이동량 차이는 +6.1mm와 +32.2mm다. 각 궤적 최대 이동량 차이는 +42.26mm다. 기존 48조건에서 24틱 이상 다른 집단과 나머지 집단의 제동 최대 이동량 차이 절댓값 중앙값은 dr226101 9.54/1.95mm(5/43건), dr226102 7.67/1.98mm(4/44건). 초기 접지 차이의 인과 효과는 미확정. release-support-discovery.json 로컬·서버 지문 1afbcd9362e50507dd599f0a8b9ccf7a6cbaafa1a161611d21788a725af54a86. go2-g2-contact-v2 PID 3090529는 dev16a3와 B 4묶음의 완료·해시 확인 후 후속 80건을 같은 규칙으로 집계한다. go2-g2-phase-v2 PID 3090168은 side26 성공 후 원래 개발 실행본으로 A-AE-right, A-AE-2, A-DE-right, A-DQ-turn_on 두 시드의 보행·해제 전 48틱·감속·착지 보정 제거 32개를 별도 물리 비교한다. v2-phase28/files.sha256 1a058f0e0dc74fce3f576eaaeb04232c51ca6d15e3fbe3fdd75d18b32e94de87. 사전 명령 재생만 완료했다. 공개 진단이며 새 승급 성적은 없다. 호스트 561개 및 하위 17개 통과.
+
+2026년 12월 23일 20시 39분 KST. GPU1 dev16a2 rc0 112건 회수·독립 재채점 일치. A 48/64조건×7역할 전건 통과, 회복 0. dev16a3 PID 3085376 기동. 보정 OFF 대비 추종 오차 중앙값 변화는 dr226101 −0.020%p, dr226102 +0.032%p. A-DE-right에서 dr226101은 479틱 정지 요청 당시 왼쪽 뒷발 96N, OFF 0N. 제동 중 몸통 최대 이동 169.72mm와 127.46mm, 첫 착지 FR과 RR. A-DQ-turn_on에서 dr226101의 접지 중 발 중심 이동 최대 22.48mm는 요청 후 1~30틱 왼쪽 뒷발이며 접촉점 미끄럼 실측과 구분한다. dev16a2의 횡이동 종료 8조건은 side26 발 순서 변경 대상이 없다.
+
+v2-load27은 그리퍼 및 감싸기 운반용 11,520틱씩의 부분 학습 계획이며 아직 학습을 제출하지 않았다. 서버와 로컬에서 v3 공통 부모를 최초에만 사용하고 이후 두 분기를 분리하는 경로를 준비했다. GPU1 load27-tip-{nom,dr}22610{1,2} 네 작업의 실제 bench 입력 및 부모 마운트 검증, v2-load27/files.sha256 지문 0964a1cecf3258b300500369146c579838fbf6b2a70fc579a9f961cb6931bad3. 두 분기의 v4 재현·모터 출력·물리시간 일치·운반 확인 후에만 load27-tip-<seed>-paired.json을 만들어 각각의 v4로 두 번째 업데이트를 구성한다. 가상 하중 보행 물리 시험과 승급은 아직 미확인. 로컬 후속 부정 테스트 포함 558개와 하위 17개 통과.
+
+2026년 12월 23일 20시 30분 KST. GPU1 dev16a2 56/112 저장, 진행 중. 기존 5개 묶음의 횡이동 제동 44장면×7역할을 서버에서 재생했다. 보정 OFF와 발 순서가 달라진 dr226101 7건 중 최대 롤 증가 4·감소 3, dr226102 8건 중 증가 4·감소 4. 기존 대각선 우선 순서를 일괄 폐기하지 않는다. 대각 앞발에 하중이 집중되고 몸체가 그쪽으로 기울며 회전 중일 때, 같은 쪽 뒷발이 더 멀고 지지 여유가 개선될 때만 둘째 발을 교체하는 공개 진단을 분리했다. 발 선택이 바뀌는 d2-AE-385, A-AE-2, retain-WE-175의 7역할 모두 21건을 go2-g2-side-v2 PID 3082440으로 예약. v2-stop22/run.rc 0과 full22.ok 검증 후 실행한다. v2-side26/files.sha256 지문 1b8fdcfe043b3010da345e561b0866b5ba71c7d0784722b2d5448d980f91ca1f. 비교할 원자료는 jobs-side26/side.json과 v2-side26/*-shadow.json. 196개 궤적은 로컬에서도 발 선택과 지문 일치, 지지 여유 계산 차이 최대 0.000116mm. support16 원자료는 서버에서 검산했다. 호스트 556개 및 하위 17개 통과. 현행 정책과 승급 판정은 그대로이며 새 순서의 실제 보행 결과는 아직 없다.
+
+2026년 12월 23일 20시 23분 KST. GPU1 dev16a1 rc0, 112건 회수·독립 재채점 일치. 누적 A 32/64조건×7역할 전건 통과, 회복 0. dev16a2 PID 3070698 기동. A-AE-2의 제동 롤 악화는 최초 483틱 해제, 507틱 착지 진입, 525틱 RR 다음 발 선택에서 확인. LoadedFinish._advance의 RL과 FL 목표까지 남은 거리 차가 OFF 42.69mm, dr226101 35.73mm, dr226102 25.77mm로 40mm 분기 양쪽에 걸림. RR→RL 대신 RR→FL을 택하면서 제동 최대 롤 절댓값 4.24°에서 8.40°와 7.78°로 증가. 보호기 재정렬 0. 이 장면을 회귀로 남기고 현 판의 제어기는 고정한다. v2-loaded24는 기존 v3 부모의 G·H 이동 학습 입력 각 11520틱 단위 사전 검산만 완료, 학습 미제출. v2-credit25의 기존 12개 업데이트 재현에서 제동 보상을 빼도 두 시드 모두 이동 보정 방향이 일관되게 개선되지 않아 보상 유지. 호스트 테스트 554개 및 하위 17개 통과.
+
+2026년 12월 23일 20시 13분 KST. GPU1 dev16a1 실행 PID 3044852, 49/112 저장. v2-follow 실제 판정 경로로 기존 120건과 개발 128건 중복 0, support16 및 dev16a0의 모델·점수·출력 대조 일치. v2-strokes23에서 시드 2301의 G 240g, H 155g 각각 8방향 리니어 16~65mm의 경로 해시와 질량을 로컬 재현했다. 각 물체별 동일 URDF로 8개 경로를 묶고 경로 인증은 개별 검증한다. 56mm 전체 구간 자체 충돌 하한 0.03188mm, 동일 구간을 8등분한 연속 검증 하한 10.53mm. 경로 사전 검산이며 물리 보행·승급 결과는 없다. 호스트 552개 및 하위 17개 통과. 서버 v2-strokes23/preflight.json 회수. 기존 고정된 실행본 변경 없음.
+
+2026년 12월 23일 20시 07분 KST. GPU1 dev16a0 112/112 회수 및 독립 재채점 일치. 두 무작위 시드 모두 16/16, 보정 OFF 대비 우위 미확정. dev16a1 진행 중. v2-clock21은 학습 시간 검산용, v2-stop22는 후속 기립 재출발 진단 대기 중. 원격 실행본과 별도로 go2-gen2-v2/v2-continue21에 로컬 2세대 연구 소스 110개와 보상·학습기, 테스트, 계획 등 146개 파일을 보관하고 해시를 대조했다. 두 시드의 기존 무작위 v3 부모에서 각각 명목과 무작위 분기를 구성해 76,800틱씩 사전 검산했다. 학습 제출 전이며 기립 보상 변경은 현재 평가에 적용되지 않는다. Git 미추적 소스이므로 원격 Git만으로 복구할 수 없다.
+
+2026년 12월 23일 19시 48분 KST. GPU1 go2-gen2-v2 공개 유지와 history16 회귀 통과. 이전 실패 5조건 × 7구성 원자료 35회 회수, 로컬 독립 재판정과 서버 일치. 두 무작위 시드 각각 5/5, 최저 연속 기립 109틱. 미사용 A판 dev16a0 실행 확인. A·B는 각 64조건 × 7구성이고 하나라도 확정 탈락하면 중단한다. 1단계 승급, 추가 학습, 정책 채택은 미확정이다. 구판 학습 보상을 새 기준과 비교한 오프라인 검산은 reward-v2-plan.md에 남겼다. 기본 학습 보상과 서버 정책은 유지한다.
+
+2026년 12월 23일 19시 41분 KST. GPU1 go2-gen2-v2 평가 v2. 기존 2세대 네 체크포인트 재사용. arm16과 armscreen15가 각각 공개 16조건 × 7구성 112/112 통과, 기존 공통 궤적 224/224 일치. 로컬과 서버의 원자료·비교 판정 일치. 이전 정책 대비 급전환 제동 미끄럼 차이 중앙값 −0.46·−0.37mm, 팔 운동 +0.01·+0.20mm. 보정 끔 대조군도 전부 통과해 RL 우위 미확정. support12·16 평지 448회 로컬·서버 비교 일치. 공개 유지 통과, review.rc=0. GPU1 history16 5조건 × 7구성 자동 실행 확인. history16 통과 후 미사용 A/B 128조건을 검증한다. 운반 176건은 계획 검산만 완료했다. 추가 학습·1단계 승급·정책 채택 미확정.
+
+2026년 12월 23일 18시 52분 KST. GPU1 보정 구간 분리 16건과 서버 백업 완료. DQ 385 무작위 226101, WQ 432 명목 226102 모두 해제 48틱 전까지의 학습 보정을 제거할 때만 복구됐다. 두 원본 재현, 첫 출력 차이 2틱·상태 차이 3틱. 제동과 마지막 착지·정착 제거로는 미복구. 승급 기준 유지, 미사용 A/B 미실행.
+
+2026년 12월 23일 18시 43분 KST. GPU1 support16 재실행 완료. 중단 전 209개와 측정 궤적·명령 일치, 전체 224개 로컬 재채점 일치. 무작위 226101은 DQ 385 기립 유지 97틱으로 31/32, 226102는 32/32. 명목 226102는 WQ 432에서 기립 재이탈. 두 끔 대조와 D2 모두 32/32. 기초 유지 실패로 기존 후보 승급 거부. 미사용 A/B와 history16은 미실행.
+
+2026년 12월 23일 18시 09분 KST. support16은 실행기 기본 1,800초 도달 시점에 209/224에서 중단됐다. 임시 엔진 링크가 남아 검산 기록 생성도 실패했다. 미완성 결과를 분리하고 18시 09분 11초 GPU1에서 4,200초 한도로 동일 224회 재실행을 시작했다. 계획 비교에서 다른 항목은 모두 일치했다. arm16 재채점 112회 일치, 기초 승급 대기.
+
+2026년 12월 23일 17시 51분 KST. GPU1 공개 arm16 평가 7역할 각각 16/16. 보정 끔도 전건 통과했다. 무작위 두 시드의 끔 대비 추종 오차 중앙 짝 차이는 −0.082·−0.173%p, 제동 중 발 밀림은 +0.021·+0.038mm다. support16은 96/224 저장. 임의 환경 승급과 채택은 보류한다. [서버 복구 절차](../workbench/evidence/generated/go2-gen2-1222g1/RECOVER.md)
+
+2026년 12월 23일 17시 24분 KST. GPU1 네 분기 307,200틱과 12회 갱신을 재검산했다. 시드별 120쌍 모두 초기 상태와 명령이 일치하며 명목·무작위 순으로 226101은 120·120, 226102는 120·119건 탐색 통과. 226102의 WE→AE 명목은 108틱 기립, 무작위는 88틱. 학습을 마치고 17시 21분 35초부터 공개 arm16 평가 중이다. 임의 환경 합격과 채택은 보류한다.
+
+2026년 12월 23일 17시 07분 KST. GPU1 dr226102 학습과 독립 검산 완료. 탐색 119/120, 팔 36/36. WE→AE 탐색 1건에서 121틱째 왼쪽 뒷발의 몸통 기준 위치 오차 11.297mm, 133틱째 9.977mm. 최종 기립 88틱으로 12틱 부족. 17시 02분 51초에 마지막 학습 nom226102 시작. 최종 가중치 검증과 승급은 대기 중이다.
+
+2026년 12월 23일 16시 49분 KST. GPU1 시드 226101 양쪽 학습·원본 회수·갱신 검산 완료. 탐색 120쌍 모두 초기 상태와 조종 명령이 같았고 양쪽 각 120건 통과. 무작위 분기만 팔을 움직인 36건 전부 목표 도달. 226102 무작위 분기는 6/120. 미사용 평가 대기 중.
+
+2026년 12월 23일 16시 35분 KST. GPU1 aligned16-nom226101 44/120, 첫 25,600틱 갱신 독립 재현. dr226101 탐색에서 재이탈이 사라진 5건 중 4건은 안정 기립이 5~19틱 늦었다. 첫 갱신 전에도 초기 하중이 최대 4.72N 달라 학습 개선으로 세지 않는다. 공개 검증 후 개발 A/B를 순차 실행하는 서버 대기 작업을 등록했다. 개발판은 아직 미실행이다.
+
+2026년 12월 23일 16시 29분 KST. GPU1 aligned16-dr226101 학습 76,800틱 완료, 56,954틱 모터 보정. 서버와 로컬의 궤적·갱신 검산 파일 해시 일치. 탐색 120/120, 팔 목표 도달 36/36. 이전 기립 재이탈 5건은 모두 통과했고 해당 5건에서 공통 정착 감쇠는 비개입이었다. 팔 지지·학습 보정의 개별 기여는 미확인이다. 16시 27분 32초에 aligned16-nom226101 자동 시작, PID 2782405. 후속 검증과 승급은 대기 중이다.
+
+2026년 12월 23일 16시 19분 KST. GPU1 첫 분기 dr226101은 120건 중 52건 저장. 첫 25,600틱의 정책 갱신을 별도 최소제곱 계산으로 재현했다. 정책 가중치 최대 차이 9.27e−15 이하. 성능 평가는 대기 중이다.
+
+2026년 12월 23일 16시 11분 KST Goal 재개. armscreen15는 GPU1 서버에서 독립 백업·채점 완료. 원격 결과와 로컬 재채점 112건이 일치했고 모든 역할이 16/16이다. 두 무작위 시드에서 끔 대비 추종 오차 중앙값은 줄었으나 제동 밀림과 순회전은 증가했다. 단계 승급 보류. GPU1에서 aligned16 네 분기 직렬 실행 시작. [재개 문서](../workbench/evidence/generated/go2-gen2-1222g1/RECOVER.md)
+
+2026년 12월 22일 20시 55분 KST 사용자 요청으로 Goal 일시정지. GPU1 armscreen15는 73/112건 생성 확인. 기존 실행과 서버 내 복제·채점만 계속한다. 전체 결과 미확인, 추가 학습·승급 보류. [서버 채점과 복구 절차](../workbench/evidence/generated/go2-gen2-1222g1/RECOVER.md)
+
+12월 22일 20시 48분 KST. GPU1 glide14 26건 검산 완료. WASD 마지막 기립은 기존 팔 모델 96→97틱, 중력 지지 110→111틱이다. 추가 감쇠 전후 각각 기존 6/7과 중력 지지 6/6으로 통과 수 변화가 없어 추가 감쇠는 채택하지 않는다. 오프라인 D2 결과이며 RL 개선과 실제 DDS 안정화는 미입증이다. armscreen15 공개 선별 실행 중.
+
+2026년 12월 22일 GPU1의 고정 D2는 두 엔진 구성에서 각각 31/32다. AE 385틱 해제에서 마지막 연속 기립이 99틱으로 100틱에 미달했다. 32쌍의 기록된 관절 출력·몸통 상태·발 하중은 일치했다. 이 결과는 오프라인 물리 대조에 한정된다. 팔 고정·리니어 왕복·롤 반전·네 축 동시 운동 공개 진단 28쌍도 일치했고, 양쪽에서 충격량·모멘트 12건씩 통과했다. 최신 엔진의 네이티브 재실행 호출과 4서브스텝을 확인했다. AE 385에서 초기 위치 서보 유지·스텝 후 복원 생략을 함께 쓴 경우만 99틱이었다. 복원만 켜거나 서보만 해제하면 114틱, 두 변경을 함께 쓰면 115틱이다. 기립 준비부터 접촉 저장과 팔 복원을 적용한 별도 D2 대조는 32/32, 최단 기립 108틱이었다. 양쪽 엔진의 모터 보정 12건씩은 해당 틱에 전달됐다.
+
+격리된 실제 DDS에서 Pilot이 보낸 수동 명령 중 Sim이 수신한 건수는 42/43과 151/151이다. 수신열로 다시 계산한 유효 명령은 모두 일치했다. 별도 GPU1 물리 재생에서 갱신 만료 후 RR 착지 시간 초과와 WQ 정지 후 재출발 중 MPPI 유효 궤적 생성 실패로 전도가 발생했다. 팔 반전 예정 장면은 반전 전 실패했다. 단일축 팔 운동 8건은 통과했고 선회 해제·재개 8건 중 AQ가 기립 후 6틱간 각속도를 초과했다.
+독립 재생에서 전진 갱신 중단과 명시적 정지는 84틱까지 동일했다. 85틱에 만료 쪽만 MPC로 넘어갔고 135틱에 고장이 났다. 유효 리스와 비상정지 없음을 가정하고 이동 만료를 영속도 제동으로 처리한 연구용 재생에서 단독 전진과 dds03의 마지막 연속 기립은 182·179틱이었다. 이 결과로 실제 리스 상실이나 dds04 재출발 문제가 해결됐다고 판정할 수 없다. 별도 D2 재생은 dds03의 유효 이동 135틱 중 65틱을 제동에 썼고 WASD 단독 복귀의 마지막 연속 기립은 94틱이다.
+
+신규 정책의 공개 검산 10,240틱 중 7,592틱에 실제 모터 출력 차이가 있었고, 8쌍 모두 물리 궤적이 달라졌다. 원자료로 보상과 갱신을 재계산했다. 이 실험은 학습 효과와 안전을 입증하지 않는다. GPU1에서 시드 226101·226102의 명목 및 단일축 팔 운동 분기를 각각 76,800틱으로 편성했다. 시드 226101 단일축 무작위 분기의 가중치 갱신 3회와 탐색 궤적 120건의 관절 출력을 재현했다. 실제 보정은 57,048틱에 전달됐다. 탐색 중 115/120건이 동작 기준을 통과했다. AQ 4건과 AE 1건에서 기립 재이탈이 있었다. 시드 226101의 명목 분기도 3회 갱신과 120건 출력을 재현했다. 실제 보정은 57,098틱에 전달됐다. 두 분기의 시작 상태 120쌍이 같았고 첫 갱신 전 팔 고정 28쌍은 궤적도 일치했다. 두 분기 모두 같은 5건에서 기립 재이탈이 있었다. 앞서 고정한 감지기는 명목 분기에서 5건을 사전 감지했고 1건 오경보를 냈다. 같은 명령을 썼으므로 독립 검증은 남아 있다.
+
+시드 226102의 팔 무작위 분기는 76,800틱에서 실제 보정 56,898틱, 탐색 116/120이었다. 팔 왕복 36/36을 확인했다. 기립 재이탈 4건은 모두 팔을 고정하고 AQ 도중 0.7초간 선회를 뺐다가 재개한 두 명령열의 반복이다. 정지 81틱 뒤 첫 기립, 84틱 뒤 각속도 초과, 마지막 연속 기립은 130~131틱이다. 사전 고정한 감지기는 4건 모두 2틱 전에 경보를 냈고 오경보 2건이 있었다. 이전 시드와 명령열이 겹치므로 새 환경 일반화의 증거는 아니다. 시드 226102의 명목 분기도 76,800틱 검산 완료, 모터 출력 변화 57,010틱, 탐색 114/120이었다. 첫 블록 4분기 307,200틱을 재현했다. 무작위 분기에서만 통과한 2건은 마지막 착지가 왼쪽 뒷발에서 오른쪽 앞발로 달라졌다. 정지 후 82~99틱의 최대 각속도는 각각 0.096→0.221, 0.103→0.235rad/s로 커졌고 최초 기립은 22틱, 최종 정착은 12틱 늦었다. 보상·탐색 기록만으로 개선을 인정하지 않는다. 개발 A/B는 각 64건 입력만 고정했다.
+
+12월 22일 18시 05분 KST. 공개 비교 112건 검산 완료. D2 및 두 보정 해제는 각각 15/16으로 모터 출력과 물리 궤적이 같았다. 명목과 팔 무작위는 모두 226101에서 16/16, 226102에서 15/16이다. 226102의 무작위 분기는 AQ를 통과했지만 DE 504틱에 기립이 풀렸다. 두 시드 동시 통과 실패로 개발 A/B와 승급을 보류했다.
+
+기존 정지 팔에서 그리퍼 300g·1kg이 엔진 질량에 반영됐으나 발 반력 증가는 0.00147·0.00245N에 그쳤다. 예상 2.943·9.81N에 미달하여 하중 학습을 보류했다. 무부하도 총중량보다 7.58N 작았다. 마찰계수 0.8 반복은 일치했고 0.30·0.55·0.90·1.20에서 발별 접선 반력과 위치가 달라졌다. 지형과 동적 하중은 미검증이다.
+
+같은 감싸기 자세의 정적 대조에서 빈팔 대비 그리퍼 300g, 감싸기 300g과 3kg의 추가 반력은 0.030·0.520·8.657N이었다. 두 접점의 위치와 이격 기준은 유지했다. 3kg 하중의 예상 피치 모멘트 변화는 −15.09N·m인데 발 중심을 바닥에 수직 투영해 추정한 변화는 −4.31N·m이다. 정지 팔을 지지하는 관절 내력의 영향은 검증 중이다.
+
+12월 22일 18시 27분 KST. 공개 비교에 공통 정착 감쇠를 추가해 112건 중 111건이 통과했다. D2의 AQ는 최초 기립이 83틱으로 같고 보정 이후 최대 각속도는 0.09673→0.07719rad/s였다. 무작위 시드 226102 DE는 0.10678→0.08333rad/s로 줄었지만 505틱에 기립이 풀렸다. 고정 제동기 효과와 학습 효과를 분리한다. 추가 WQ·SQ 정지는 기존 이상적 팔의 D2에서 각각 마지막 연속 기립 126·134틱으로 통과했다. 기존 32건과 별도로 집계했다.
+
+격리 DDS 수신열의 물리 재생 세 건에서 6,103틱의 유효 명령·요청·순번·구간이 일치했다. dds04의 WQ 후 전진에서 300틱에 진입기가 발 위치 오차 최대 136.5mm와 지지 여유 조건 때문에 완전한 경로를 찾지 못했다. 첫 고장 전 406틱은 전부 MPC 출력이었다. 377틱에 회복 개입, 406틱에 유효한 힘 궤적 생성 실패가 발생했다. 실시간 통합 시험은 남아 있다.
+
+12월 22일 18시 39분 KST. Home에서 팔을 받치는 관절 내력을 링크별 중력 모멘트로 계산한 연구용 정적 대조가 빈팔·300g·1kg에서 네 발 접지를 유지했다. 빈팔 총반력 오차는 −7.581→+0.011N, 300g·1kg의 증가분 오차는 각각 +0.00109·+0.00254N이었다. 정지 최적화만 해제한 1kg 대조는 증가분 오차가 −9.785N으로 기준 미달이다. 충돌 구 중심의 −2mm 오프셋과 발 회전을 적용하면 지지 보정의 피치 모멘트 오차는 절댓값 0.008N·m 이내다. 앞의 감싸기 3kg 기존 제어 결과는 같은 기하로 다시 계산하면 −4.30N·m이다. 감싸기 자세 빈팔에서 내력 지지 후 총반력 오차는 +0.014N이었다. 하중을 더한 감싸기와 움직이는 팔, 보행 중 효과는 별도 검증이 필요하다.
+
+공통 감쇠가 없는 두 시드의 AQ·DE에서 마지막 발 이동과 정착 구간의 학습 보정을 각각 또는 함께 끈 32건을 재생했다. 원형 8건과 변형 24건에서 첫 기립 시점과 성공 여부가 바뀌지 않았다. 이 구간의 학습 보정만으로 기립 이탈을 설명할 수 없다.
+
+12월 22일 19시 02분 KST. 2세대 공개 16조건 × 7분기에서 정착 감쇠 전 107/112, 초기 감쇠 111/112, 회전 감쇠 이득 1.35 적용 후 112/112다. 개입은 AQ 4건과 DE 1건이었다. 226102 무작위 DE의 첫 기립은 모두 500틱, 기립 이후 각속도 최대치는 0.10678 → 0.08333 → 0.07790rad/s, 기립 이탈은 6 → 2 → 0틱이다. 최종 관절 보정은 최대 0.004616rad, 첫 반응은 출력 다음 틱이었다. D2와 학습 해제도 공통 감쇠로 통과했다. RL 우위와 동적 하중에 대한 일반화는 미확인이다. 기초 32조건 × 7분기를 GPU1에 예약했다.
+
+오프라인 D2의 이전 급전환 비교에서 CTS로 기록된 감속 구간 일부가 새 명령을 받지 않은 채 이전 명령을 줄였다. 기존 dds03의 43틱 WQ, dds04의 802틱 D, turn-change의 204틱 D가 해당한다. 발 배치가 시작되기 전 24틱 감속 중에만 새 유효 명령을 처리하도록 연구용 대조를 등록했다. 별도 WASD의 최종 기립은 94틱이다. 121틱째 선속도 0.0397m/s로 기준 0.02m/s를 넘었고 127틱부터 유지했다.
+
+12월 22일 19시 07분 KST. 고정 다리 서보로 빈팔과 300g을 각각 세 방식으로 1619틱씩 왕복했다. 네 축 왕복 후 100틱 평균 수직 반력 증가량은 매 틱 자세 복원만 할 때 약 0.015N, 중력 지지와 역동역학에서 각각 약 2.94N이었다. 반면 리니어 단독 이동 중 빈팔과 300g 역동역학의 수평 x방향 운동량 잔차는 9표본 평균 후 RMS 약 1N이다. 모델 관절 저항과 크기·부호가 비슷해 내력 보상을 별도 대조한다. 움직이는 팔과 지지 다리의 동역학 검산은 계속 진행 중이다.
+
+고정 다리 1kg 그리퍼 조건의 네 축 왕복 후 수직 반력 증가량은 매 틱 자세만 복원할 때 0.0256N, 중력과 관성을 보상할 때 9.8108N이었다. 세 하중에서 반전 전후 네 발 접지와 팔 경로 중간점 통과를 확인했다. 1,619틱씩 6개 궤적의 고정 플레이트 역동역학 및 중력 지지 계산을 경로별 표로 다시 계산한 결과 측정 자세 기반 관절 명령과 최대 절대 차이는 0.0000092 이내였다(직선축 N, 회전축 N·m). 리니어 이동 시 수평 잔차 약 1N이 남는다. 움직이는 몸통의 가속 항까지 포함한 결과로 볼 수 없다.
+
+12월 22일 19시 21분 KST. Home 고정, 추가 물체 없이 팔 중력 지지를 적용한 D2는 32/32, 최대 롤 6.51°, 피치 5.18°, 회복 0회, 최단 연속 기립 105틱이다. 대조 8건은 원본과 관절 출력·물리 궤적이 일치했다. 이전 입력과 프로토콜 설명 문구 한 곳의 지문이 다르며 오프라인 진단으로만 사용한다.
+
+D2의 24틱 감속 중 발 배치 전 새 이동 명령을 받는 대조에서 기존 7건 반복 결과가 원본과 일치했다. 변경된 세 재생의 감속·배치로 차단된 이동 요청은 dds03 75→2틱, dds04 58→1틱, turn-change 57→0틱이며 전혀 받지 못한 구간은 합계 4→0개다. 새 요청의 첫 다리 출력 변화는 각각 44·802·204틱이다. 세 건 모두 회복 없이 기립했지만 turn-change의 롤 최대치는 2.24°에서 7.23°로 늘었다. dds03 35틱 반전은 21틱 뒤에 후진으로 바뀌어 구간 전후방 속도 적분은 +4.64cm다. 정지 없이 방향만 바꾼 WASD는 기존 94틱 기립으로 최종 100틱을 여전히 미달한다. 원래 MPC 및 통합 장애, 단계 승급, 학습 우위는 미해결이다.
+
+WASD 고정 팔 재생에서 오른쪽 뒷발이 166mm 이동한 뒤에도 이전 지지점을 참조했다. 착지 목표를 갱신한 기록 재생에서 인계 시 관절 목표 변화가 0.273→0.011rad로 줄었으나 다른 두 조건의 앞발 최대 변화는 커졌다. 실제 기립 개선은 landing11에서 검증 예정이다. 기존 팔 모델의 기초 비교 foundation02와 중력 지지를 반영한 support12는 분리해 판정한다.
+
+D2 8방향 × 정지 4시점의 마지막 연속 기립 100틱에서 발 수직력 합의 중앙값은 기존 186.685N, 팔 관절 중력 지지 후 194.279N이다. 엔진 모델의 무게 194.269N과 비교한 오차 범위는 각각 −7.591~−7.569N, +0.004~+0.032N이다. 앞발 합의 중앙값은 109.51→118.55N, 뒷발은 77.18→75.73N이다. 초기 평형이 달라 두 물리 조건 간 차이는 학습 기여로 세지 않는다.
+
+기존 팔 모델 foundation02는 224건 회수·재채점 완료. D2와 보정 끔 두 시드, 무작위 학습 두 시드가 각각 32/32다. 명목 학습 226101만 WE 432틱 정지 후 509틱 기립, 510틱 이탈, 511틱 재기립으로 31/32다. 당시 선속력은 0.01993→0.02107→0.01863m/s였다. 명목 226102는 32/32다. 무작위 학습은 각 시드 32건 모두 다리 출력과 물리 반응을 바꿨다. 보정 끔 대비 추종 오차의 짝 차이 중앙값은 −0.02948, −0.02428이며 기립 정착 시점은 둘 다 중앙값 차이 0틱이다. 실제 무게를 지지하는 조건과 통합 경로는 미확정이다.
+
+무부하 팔 운동 passiveempty09에서 점성·쿨롱 마찰을 함께 보상하면 직선축의 수평 반력 잔차 RMS가 1.002→0.003N으로 감소했다. 네 축 동시 운동에서는 수직 잔차 RMS가 0.013→0.744N으로 증가해 전 관절에 같은 보상을 채택할 근거는 부족하다.
+
+GPU1 재로그인 이후 motionload10 정상 종료와 landing11 자동 실행을 확인했다. 팔 한 축씩 왕복하며 걷는 D2의 기존 방식·중력·역동역학·마찰 보상은 각각 팔 도달과 보행 8/8, 최대 기울기 6.79°·5.58°·5.30°·6.08°다. 네 축 동시 운동에서 전 관절 마찰 보상 시 수직 반력 잔차 RMS는 0·300g·1kg에서 0.744·0.734·0.731N이다. 정지 후 무게 증가 오차는 최대 0.00255N 미만이다. 단일축 통과로 다축 운동의 하중 전달을 확정하지 않는다.
+
+landing11에서 기존 7건 재현과 변경 7건을 검산했다. 6건의 기립 성공을 유지했으며 WASD 급전환 후 연속 기립은 94→96틱으로 100틱 미달이다. 정지 후 121틱에 최저 발 하중 39N, 각속력 0.0421rad/s이나 선속력 0.02873m/s로 기준 0.02m/s를 초과했다. 125틱에 처음 기립한다. 통합 경로와 별개의 D2 진단이다. 고정 기록을 재생하니 반동 감시는 7건 모두 비개입이었다. 수평 감쇠를 추가한 명령은 3건에서만 바뀌며 WASD 최초 변화는 정지 후 108틱이다. 실제 보행·기립 개선은 아직 확인하지 못했다.
+
+기존 팔 모델 224건을 별도 재계산해 기립 이탈과 통과 수가 일치했다. 보정 끔과 비교한 추종 오차는 두 시드 모두 16건 개선·16건 악화다. 4축 동시 구동 시 전 관절 마찰 보상의 수직 하중 오차는 뻗기와 복귀에서 부호가 반대다. 빈팔 +0.751/−0.752N, 300g +0.741/−0.742N, 1kg +0.739/−0.738N이다. 보행 중 자세 기록은 목표를 쓴 이후의 자세이므로 해당 틱의 몸통 방향에 다음 틱의 관절 중력 지도를 적용해 3,840개 표본에서 검산했다. D2는 아직 UI→Pilot→Sim 운용 경로에 연결되지 않았다.
+
+팔 중력 지지 support12 224건의 재채점에서 D2·보정 끔·무작위 두 시드는 각 32/32, 명목 226101은 32/32, 명목 226102는 DQ-385 기립 미달로 31/32였다. 보정 끔 대비 정착 시간 중앙 변화는 두 시드 모두 0틱이다. 13 전 하중 검산에서 리니어와 롤만 쿨롱 보상할 때 네 축 동시 운동의 반주기별 평균 수직 하중 편차는 절댓값 최대 0.013N이었다. 첫 굽힘축 모멘트 악화는 남아 있다. 승급과 학습 우위는 미확정이다.
+
+팔 관절에 중력 지지 토크를 준 정적 대조 7건에서 네 발 접지와 추가 하중 전달을 확인했다. D100 감싸기 가상 하중 3kg의 추가 반력은 8.66N에서 29.45N으로 바뀌었다(기대 29.43N). 두 접점 위치 오차는 최대 0.144mm다. 움직이는 팔과 보행 중 하중 전달은 아직 판정하지 않았다. slip05는 기존 6건의 발 위치·반력과 정확히 일치했다. 발바닥 구름을 보정한 누적 미끄럼 1mm 도달 시점은 모든 마찰 조건에서 뒷발 15틱, 앞발 16틱이다. 이 시점만으로 마찰계수를 구분할 수 없다.
+
+공개 감싸기 자세 123건에서 리니어 −20mm, 롤 −90°로 고정했을 때 Sim·Pilot·기존 자가충돌 검사 동시 통과는 54건이다. 이 값은 감싸기 가능률을 의미하지 않는다. 이 중 42번 D100 후보의 고정 자세에서 원기둥과 두 접촉면의 메시 오차를 각각 0.031mm와 −0.040mm로 계산했다. Home에서 해당 자세로 옮기는 경로, 보행 중 실제 간섭 및 하중 전달은 미검증이다. 운용 경로 실시간 통합, 단계별 승급과 A~G 판정이 남았다. [재개점](../workbench/evidence/curated/planning/mobile_resume_20261117.md)과 [판정 기준](../workbench/evidence/curated/planning/go2_six_factor_curriculum_goal.md)을 따른다.
 
 ## 노트북 동시 실행 최적화 (진행 중)
 
@@ -2386,6 +4443,114 @@ Robot의 ID 1·2·4는 XM540-W150, ID 3은 XM540-W270으로 지정했다.
 14개를 통과했다. SDK 대역으로 토크 활성화 시 기록값을 확인했다.
 배포 및 실물의 Drive Mode, 전압, 부하별 추종과 정지 성능은 미확인이다.
 
+## Go2 무작위 환경 보행 재개 · 2026-12-21
+
+GPU1에서 12월 16일 등록 모델·설정을 고정해 시뮬레이션 연구를 재개했다.
+xc01·02 무작위·명목 학습은 시드 1216201에서 각각 물리 170,928틱과
+갱신 2회를 재현했다. 전진 제동 jg18에서 뒷발 지지 확인을 추가해도
+정밀 통과는 0/5이며 다섯 건 모두 자세 한계를 넘었다.
+jg19에서 기준·뒷발 감압·앞뒤 감압도 각각 0/5였다. 모두 접지발 밀림이
+먼저 10mm를 넘었다. W-041의 최초 위반은 정지 요청 12틱 후로,
+감압 첫 개입보다 빠르다. 보행 말기부터 접지발 속도를 확인해야 한다.
+
+공개 개발 xe01~04에서 보정 끔 16/20, 명목·무작위 각각 17/20이다.
+두 정책 모두 2건을 복구했지만 W+Q의 마찰 고정 조건 1건을 잃었다.
+추가 14조건에 학습 당시 공통 제동·보행 설정을 복원한 xf01~03과 xe01을
+합치면 보정 끔 17/20, 두 정책 각각 18/20이다. 기존 성공 상실 없이 DE만
+복구했다. WQ에서 첫 승인 차이는 423틱, 모터 명령 차이는 같은 틱, 하중
+차이는 424틱이다. 마찰 경계에서 보정 끔도 성공해 WQ 복구를 학습의
+성과로 집계하지 않는다. 두 정책 모두 AQ와 4.725kg·20ms 지연의 WE에서
+제동 중 자세가 무너졌다. 기존 성공 여부와 별개로 안전상 미달이다.
+전진 제동 jg20도 15건 모두 실패했다. 최초 검산에서 센서 정밀도와
+이득 계산 차이를 바로잡아 기존 오차 한도로 15건을 재현했다.
+제동 우선 무작위 학습 xb01에서 170,928틱과 갱신 2회를 재현했다.
+보행 갱신 전후 제동 가중치가 일치했다. 자세 한계로 중단된 학습 궤적
+6개는 모두 WE였다. 명목 비교 xb02의 첫 76,064틱도 재현했다. 선행 보행 정책이
+달라지면 무작위 학습 공통 63쌍 중 25쌍에서 제동 수익의 우열이 뒤집혔지만
+해당 25쌍에서 성공과 실패가 갈린 사례는 없었다. 두 학습 순서와 두 환경군의
+전체 255쌍은 각각 다음 틱에 물리 반응이 달라졌고, 공통 운동 기준상 1건 복구와
+1건 상실이 있었다. [학습 중 제동 영향](../workbench/evidence/generated/go2-robust-1216g1/BRAKE_AUTHORITY_1221.md).
+WE의 정지 요청 때 20ms 전 우후발 하중이 0N인 두 학습 조건에서 수신 대각선의
+하중 확인이 누락됐다. [시점별 기록](../workbench/evidence/generated/go2-robust-1216g1/RELEASE_RECHECK_1221.md)과
+새 하중 재확인 대조를 마련했다. 인과관계는 물리 검증 중이다.
+[제동 우선 두 분기](../workbench/evidence/generated/go2-robust-1216g1/XB_PAIR_1221.md)의
+170,928틱씩을 모두 재현했다. 명목 288개에서 자세 한계 중단은 없었다.
+무작위 WE 중단 6개는 모두 하중 관측 20ms 지연에서 발생했다.
+[첫 지지 보정 10쌍](../workbench/evidence/generated/go2-robust-1216g1/jg22/checks/RESULT.md)에서
+초기 10mm 초과는 7→1건, 전체 정밀 제동 통과는 0→0건이다.
+138·150에서 지지 소실은 100→90ms로 남았다. 기존 전진 160건 중 발 이동을
+지키고 완주한 13건이 모두 113번을 선택해 초기 감속과 자세 복귀를 구분하는
+28건을 등록했다. 두 번째 시드와 공개 비교, 보행 갱신 후 제동만 다시 맞추는
+분기도 GPU1 독립 큐에 등록했다. 정지 요청
+직후 하중 재확인 18건과 연속 감속 29건은 상부 질량별로 분리해 등록했다.
+[발 중심과 구름 검산](../workbench/evidence/generated/go2-robust-1216g1/FOOT_ROLL_1221.md)에서
+W-041의 +12틱 왼뒷발 이동 12.70mm는 순수 구름과 방향이 달랐다.
++7~19틱 실제 명령은 저장된 BrakeLead 토크로 재현했다. 기존 10mm 기준을 유지한다.
+[전진 회전 제동](../workbench/evidence/generated/go2-robust-1216g1/TURN_WARNING_1221.md)의
+훈련 궤적 288개에서 자세 한계 중단 8건은 첫 뒷발 착지 후 어느 앞발도 들 수
+없는 경우에 집중됐다. jg21에서 오른앞발 착지를 앞당긴 두 분기와 기준은
+모두 0/5 완주였다. gh17의 MPPI 첫 복귀 4회는 10.59~11.22ms이며
+중첩 구간 20틱 모두 10ms를 넘었다. 두 사례 모두 기립 복귀했지만 추종은 미달이다.
+[보행 선택의 제동 영향](../workbench/evidence/generated/go2-robust-1216g1/WALK_SUPPORT_1221.md)에서
+양쪽 모두 중단된 한 학습 쌍을 제외하고 다시 맞추자 기존 WE 관측의 반복 조향
+14회 모두 선택이 달라졌다. 공개 물리 대조 xs01·02는 GPU1에 등록했다.
+[기존 인계 회전량](../workbench/evidence/generated/go2-robust-1216g1/handover/YAW_1221.md)을 대조했다.
+전진 중 0.5초 직진 요청 네 번 모두 CTS 진입 전에 회전량 한도를 넘겼다.
+현재 명령으로 120ms 뒤 회전을 예측하는 공개 MPPI 대조 gh20을 등록했다.
+[xc01 실속도 영상](../workbench/evidence/generated/go2-robust-1216g1/video/go2-mixed.mp4)은
+독립된 공개 시험 5건을 연결했다. 마지막 전진 우회전에서 롤 31.93°로 중단됐다.
+17시 14분 KST에 GPU1 보행 연구 xc01~04 두 시드의 무작위·명목 학습을 검산했다.
+각 분기 170,928틱과 갱신 2회가 일치했다. 보행 선택 320쌍 중 합격이 달라진 13쌍은
+모두 첫 위반이 정지 명령 뒤였다. xp03을 수집했다.
+17시 31분 KST에 GPU1 공개 대조 xp04·05 총 72건을 회수하고 재검산했다.
+횡제동은 12/18에서 11/18로 기존 성공 1건을 잃었다. 피치 보정은 3/6에서
+4/6으로 WE 명목을 복구했으나 무작위 정책의 기울기 위반이 남았다.
+횡이동과 회전의 감속을 분리한 xp13을 등록했다.
+17시 35분 KST GPU1 cr02 연속 명령 검산에서 학습 보정 끔과 명목은 각각 18/18,
+무작위는 17/18이다. T01r1 WQ가 정지 후 0.60초에 롤 10.18°로 탈락했다.
+12월 22일 [GPU1 공개 개발 비교](../workbench/evidence/generated/go2-robust-1216g1/RESUME_1222.md)에서
+보정 해제는 17/20이고 보행 우선 무작위 정책은 시드별 18/20과 15/20이다.
+제동 선택에만 일치를 요구한 첫 시드는 명목 19/20, 무작위 18/20이다.
+GPU1 xv05~08 공개 제동 갱신은 보정 해제 17/20, 명목 19/20, 무작위 15/20이다. 학습 128쌍을 다시 분류한 후보는 기존 실패 궤적에서 다리 명령을 바꾸지 못했다.
+GPU1 [전진 제동 jg26](../workbench/evidence/generated/go2-robust-1216g1/FRONT_1222.md)은 전후 제동력 조정으로 거리 통과 0→5/7, 순회전 0/7이다. 뒷발 착지까지 보정하는 jg27을 등록했다. [MPPI 진단 gh21](../workbench/evidence/generated/go2-robust-1216g1/HANDOVER_1222.md)은 복귀 첫 틱 13.35~15.70ms로 0/4다.
+[플레이트 변경과 첫 착지 대조](../workbench/evidence/generated/go2-robust-1216g1/SUPPORT_1222.md)에서 변경 전후 6건의 물리 상태가 같고 양쪽 모두 5/6이다. 첫 이지 취소 후 하중 추가는 0/7로 기각했다. GPU1 zt01 진행 중이며 zy·yk 계측 수정본은 재등록했다.
+[감속 선택 128쌍](../workbench/evidence/generated/go2-robust-1216g1/SUPPORT_1222.md)은 합격 반전 3건, 두 번째 발 재배치 128쌍은 0건이다. 제동 120~130ms 시점의 위험도는 공개 80건에서 실패 12/13을 탐지하고 정상 20건에 오경보가 발생했다. 학습 사례 분류용으로만 평가 중이다.
+GPU1 [팔 복귀와 제동 중 외력 대조](../workbench/evidence/generated/go2-robust-1216g1/RAIL_1221.md)에서 WQ와 WE의 세 시점 모두 학습 끔과 켬이 각각 6/6 통과했다. 연속 Stand 시작은 3건 개선, 2건 동일, 1건 지연이다. 공개 개발 시험으로 미사용 검증은 남았다.
+
+GPU1 [기립 감쇠 두 시드 검산](../workbench/evidence/generated/go2-robust-1216g1/SUPPORT_1222.md)은 무작위·명목 255쌍에서 행동에 따른 통과 반전이 없었다. 무작위 WE 한 쌍은 보정 전 중단됐다. 공개 센서 재생 80건에서 기존 실패 13건 모두 관절 목표가 같았다. 반복 속도 보정 ur01~04는 두 시드의 무작위·명목 각 64쌍씩 총 256쌍을 검산했다. [GPU1 서버의 후속 검산·제출](../workbench/evidence/generated/go2-robust-1216g1/RESUME_1222.md)이 08시 10분 공개 240건을 등록했다. 기존 훈련 2,693건에서 상부 질량이 고정돼 있음을 확인해 추가 질량·편하중을 분리한 um01~16을 GPU1에 등록했다. 두 실험 모두 물리 성능 판정 전이다. [제동 방향 보정](../workbench/evidence/generated/go2-robust-1216g1/TRANSFER_CREDIT_1222.md)은 개발 80건 중 45건의 관절 목표가 감속부터 바뀐다. 비활성 35건의 강제 감속 진단과 대각 이지 예압 48회는 별도 등록했고 물리 효과는 미검증이다. XC 훈련 320쌍의 시드 교차 비교에서 정지 보상을 뺀 대안은 개선을 재현하지 못했다. 초기 제동 ub01~04, 전방 인계 ue02·04, 감쇠 갱신 zu01~08과 반복 학습의 물리 효과는 미확인이다.
+
+GPU1 전진 회전 공개 기록에서 첫 착지 후 두 번째 발을 옮길 때 일시적인 하중 감소는 성공과 실패 양쪽에서 관찰됐다. yd01의 지연 전환 시점에 따라 첫 뒷발 착지 시 지지 여유가 달라져 yr01을 등록했다. ye01 앞발 착지 보정은 네 방식 모두 8/10이다. ye02에서 높이를 바꾸면 12/16에서 14/16이 됐지만, 같은 DE 조건 두 부호이며 AQ 미끄럼이 최대 57.39mm로 악화됐다. 채택 보류. 첫 시드 공개 20조건에서 보정 끔 17, 명목 19, 무작위 17건 통과했다. 이전 18건에서 무작위 DE의 최종 기립이 101틱에서 88틱으로 악화됐다. 감속 행만 바꾸면 99틱인 기존 물리 기록과 일치한다. 둘째 시드 보정 끔 17, 명목 17, 무작위 16건으로 학습의 안정적인 이득은 입증되지 않았다. 별도 지지력 보정 yk03·04는 22/32로 1건 회복과 1건 상실이 겹쳤다. 감속 초기 보정은 공개 80건에서 67→66으로 기각했다. 전진 회전 CTS 인계 연장도 15/20 그대로다. [반복 속도 보정](../workbench/evidence/generated/go2-robust-1216g1/TRANSFER_CREDIT_1222.md)은 첫 무작위 학습 64쌍에서 끔 61건, 켬 62건이며 같은 환경의 두 정지 시점을 빼고 적합하면 기존 방식 61건, 제약식 62건이다. 공통 입력 일치 15개 환경 중 9개는 해제 시점에 따라 총점 선호가 역전됐다. 새 가중치의 공개 20건 센서 재생에서 모터 목표 5건이 달라졌다. 명목 분기 진행 중이다. 기존 연속 명령 실패 1건은 선택 유지 시간만 바꿔도 관절 출력이 같다. 갱신 후 우위는 미확인이다. 기울어진 쪽의 고하중 발을 보존하는 순서 변경은 두 시드 18건을 등록했다. 별도로 뒷발 연속 이지 시 지지 삼각형을 비교하는 실험 12건을 등록했다. 지연된 하중과 직전 모터 목표를 쓰는 접촉 추정기는 다른 정책에서 하중 소실 5회 중 1회만 감지해 적용하지 않았다. 네 발 상대 오차와 회복 속도로 기립 실패 7건을 모두 감지했으나 기존 통과 2건에도 작동해 물리 검증 중이다. 두 시드에서 기립이 늦은 7건과 기존 통과 6건, 비작동 대조 3건의 발 간격 보정 검증 및 [직선축 두 열 분리](../workbench/evidence/generated/go2-robust-1216g1/RAIL_1221.md)는 진행 중이다. 미사용 검증은 보류 중이다.
+연속 명령 xp20은 16/18로 회복이 없고 두 실패 모두 제동 이동이 늘어 기각했다. 감속만 갱신한 별도 후보 4개의 기존 센서 재생에서 36/80건은 원래와 같은 선택을 했다. 물리 성능은 미확정이다.
+
+두 시드의 zq 명목·무작위 학습이 각각 누적 246,992틱과 3회 갱신으로 검산됐다. zv01~08 공개 비교 120건은 제출 단계다. 등록 환경에서 보행 회귀 시험이 통과했으나 작업본에서는 기존 팔 인증과 달라 9건 미통과다.
+
+제동 시 첫 앞발의 기존 지지점으로 목표가 되돌아가는 현상을 확인했다. 같은 센서 기록을 쓰면 착지 말기 최대 관절 목표 변화 중앙값이 22건에서 0.273→0.126rad다. GPU1 ye01·02에서 발 높이와 지지점 변경을 분리 검증한다. 실제 물리 개선은 미확인이다.
+
+공개 학습 zq01~03에서 앞발 간격이 기본보다 20mm 넘게 좁은 28건 중 12건, 그 외 353건 중 3건은 정지 후 1.21초에 기립 조건을 놓쳤다. 조기 종료 3건은 별도다. 앞발 재접지와의 연관성이며 원인이나 정책 개선은 미확정이다.
+
+WE 학습 p16·17에서 센서 지연이 정지 요청 전부터 달랐다. 두 무작위 시드의 64개 시점 쌍 중 접근과 환경 일정이 모두 같은 24쌍에서 5쌍은 정지 시각에 따라 합격이 달라졌다. 원인 분리를 위한 GPU1 yd01은 대기 중이다.
+
+[질량중심 재검산](../workbench/evidence/generated/go2-robust-1216g1/SUPPORT_1222.md)에서 XC 80건의 지지선 여유가 최대 17.69mm 바뀌었지만 다음 틱 지지 상실을 구분하는 순위는 그대로였다. GPU1 둘째 시드 zq03 무작위 학습 64쌍 중 보정 선택으로 합격이 갈린 것은 2쌍이고 갱신으로 1쌍을 회복했다. 훈련 상태에서의 결과다. 명목 대조와 새 정책의 물리 재실행은 미확인이다.
+
+GPU1 공개 개발 XC 80건 중 8건에서 기울기가 10도를 넘었다. 이 중 7건은 직전 틱에 학습 관절 보정이 0이었다. [두 발 지지와 하중 전달 보정](../workbench/evidence/generated/go2-robust-1216g1/SUPPORT_1222.md) yk01·02는 32건 물리 대조 대기 중이며 고정 제어 진단으로만 취급한다.
+
+GPU1 첫 시드에서 동일 환경의 제동 선택만 바꿔 성공 여부가 갈린 경우는 무작위 0/64쌍, 명목 1/64쌍이다. 두 번째 재배치 학습이 첫째·셋째 선택부터 바꾼 공개 8/40건을 확인했다. 계수를 분리한 연구용 정책은 40건 관측 재생에서 대상 밖 선택 변화가 없었다. 물리 개선은 미확인이다. go2-local-phase-scope가 두 번째 시드를 검산한다.
+
+GPU1 zq01 감속·두 번째 발 재배치 64쌍 중 양쪽 성공 58, 양쪽 실패 6이다. 첫 시드 zq01·02의 추가 학습 각 76,064틱을 재검산했다. 정지 시점을 바꾸면 감속 시 지지 대각선이 달라진 비율은 무작위 10/16과 명목 15/16, 두 번째 발 재배치는 4/16과 7/16이다. GPU1 zq03 실행 중이며 정돈 전용 zt01~04와 제동 중 리니어 왕복의 마지막 구간 및 외력을 겹친 공개 대조 ra04도 등록했다. 공개 비교 zv·zu의 물리 재생은 대기 중이다. zq01 무작위는 기존 관측에서 19/20건의 관절 목표가 달라졌다. XC 학습 1,152건에서 Stand 기한 미달 41건, 진입 후 재이탈 18건, 조기 종료 3건을 분리했다. 네 발 정돈 지연에 대한 수평 감속 후보 zy01·02를 GPU1 대기열에 등록했다. 실제 개선은 미확인이다. GPU1 xp19 연속 명령은 23→24/24이지만 바뀐 1건의 최대 제동 이동이 156.71→174.34mm로 늘었다. 무작위 학습 감속·두 번째 발 재배치 40쌍에서 두 행동의 합격 여부가 한 번도 갈리지 않아 zq 위상 학습의 효과를 별도 검산한다. 두 시드 공개 20조건의 보수형은 보정 해제 17·17건, 명목 16·16건, 무작위 16·14건이다. 기존 정책 80건에서 첫 착지 뒤 다음 발 이지를 취소한 7건은 모두 실패했다. 취소 직후의 하중 보강 zl01~03을 등록했다. 전진 착지 방향 복원은 순회전 중앙값 1.129°→0.942°이고 전체 합격은 jg25 0/21이다.
+연속 전환 시 지지 재확인은 9/9이나 제동 거리가 늘었다. 전진 제동은 jg24 0/28,
+실제 MPPI 복귀 첫 틱은 10ms 이내 0/8이다. 두 시드 지지 위상 학습과 하중에 따른 감속 지연, 초기 제동력 배분을 검증 중이다.
+리니어 108mm 왕복·외력 대조는 학습 보정 해제 7/8, 기존·추가 학습·직선축 두 열 제거 각 8/8이다.
+현행 팔 검사기와 메타데이터 지문은 등록 시점과 달라 현행 소스의 인증서 검증이 실패한다.
+신규 환경 개선과 전체 인계는 미검증이다. 정책 채택을 보류한다.
+[행동별 검산](../workbench/evidence/generated/go2-robust-1216g1/SHORT_RESPONSE_1221.md).
+직선축 108mm 왕복과 팔 회전을 결합한 공개 시험·학습 ra01·02를 등록했다.
+이번 연구에서 로컬 검증이 끝난 궤적과 학습 중간값의 서버 사본은 45초마다 정리한다.
+[정리와 재개 절차](../workbench/evidence/generated/go2-robust-1216g1/RECLAIM_1221.md).
+gh18·19는 설정 기록 형식을 수정한 큐에 있다.
+[원본별 기록](../workbench/evidence/generated/go2-robust-1216g1/RESTART_1221.md).
+[합격표](../workbench/evidence/curated/planning/go2_robust_rl_acceptance.md)
+전체 미통과로 채택을 보류한다. 실기·설치 기본값은 변경하지 않았다.
+
 ## Pilot cuRobo 첫 경로 준비 · 2026-12-20
 
 GPU 2(RTX A6000, Torch 2.12.1+cu130, Warp 1.6.2, cuRobo 0.7.8+elesim.1)에서
@@ -2644,6 +4809,1722 @@ arm-go2 프로필을 적용한 결과 arm, mapping, safety, runtime, go2, camera
 현재 선형 한계 초과가 남았다. extended는 기존 대형 클래스, 보행 지표,
 오프라인 실험 입력 불일치와 Node.js 부재 등으로 통과하지 못했다.
 
+## D50~250 정적 지도와 동적 검증 · 2026-12-16 20:01 KST
+
+[연구 결과](../workbench/evidence/curated/hug_wide_20261216.md)와
+[재현 절차](../workbench/research/experiments/hug_diameter/WIDE.md)를 참조한다.
+GPU2 Genesis에서 D50~215의 5 mm 간격 명목점은 1,530/1,530이 고정·자유
+동시 통과했다. 같은 범위 독립 입력은 326/384였으며 D150.1과 D172.4의 공백은
+별도 대조에서 16/16, 14/16까지 회복했다. v1과 후속 자료를 합산하지 않는다.
+정수 D216·217 동시 통과는 30/45·9/45, D238은 고정만 일부 성공했다.
+지름 오차, 분기 경계와 대직경 들기가 남아 있다. 신규 PPO 없이 검증된 명목
+경로만 제공하며 다직경은 운영·실물에 연결하지 않았다. 기존 D200 자료의 소스
+해시가 현재 프로토콜과 달라 과거 프로토콜에서만 해당 회귀 검사를 재현했다.
+
+## 다직경 원기둥 감싸기 · 2026-12-16
+
+[오프라인 실험](../workbench/evidence/curated/hug_diameter_20261216.md)에서 D100 세 궤적과
+D150 신규 세 궤적을 보간했다. 미학습 D125의 고정 몸체 명목 45점과 추가 접촉해
+6개가 모두 Home 출발부터 5초 유지까지 성공했다. 고정발 피드백을 사용한 자유
+몸체에서도 명목 45점 포함 360개 위치가 성공했다. 내부 직경 19개의 후속 비교에서
+들기 보정은 고정 몸체 853/855, 자유 몸체의 D130에서는 40/45였다.
+검증된 모든 위치가 연속 영역이라는 보증은 없다. D170 전이 성공과 D175 이후
+하우징 간섭은 별도 탐색 결과다. D200 PPO, 설치판 다직경 실행, 실제 센서와
+실물 검증은 미완료다. 운영 D100 정책과 걷기 제어는 유지한다.
+
+## Go2 임의 환경 RL · 2026-12-16
+
+**12월 16일 17시45분 Goal 재개, 최종 정책 미확보.** GPU1의 대기열만 재개했다.
+첫 시드의 [명목](../workbench/evidence/generated/go2-robust-1216g1/ct02/checks/walk/proof.json)과
+[무작위](../workbench/evidence/generated/go2-robust-1216g1/ct01/checks/walk/proof.json) 보행 갱신은
+각 60쌍 70,880틱을 원자료로 재계산해 일치했다. 무작위 AQ 세 건은 제동 중 자세 한계로 중단됐다.
+첫 시드의 [명목 학습](../workbench/evidence/generated/go2-robust-1216g1/ct02/checks/training.json)은
+127,592틱과 두 번의 갱신을 재검산했다. 모터 재생 오차는 최대 7.97×10⁻¹⁶rad 미만이다.
+[오른뒷발 이동 감쇠 대조](../workbench/evidence/generated/go2-robust-1216g1/aq01/checks/REVIEW.md)에서
+자세 한계 중단은 6쌍 중 3건에서 2건으로 줄었지만 양쪽 모두 Stand 100틱은 0건이었다.
+[첫 시드 무작위 학습](../workbench/evidence/generated/go2-robust-1216g1/CONTEXT_POLICY.md)도
+같은 학습량으로 검산했다. 세 궤적은 예산 절단 또는 정착 미도달로 갱신에서 제외됐다.
+[감속 시점 대조](../workbench/evidence/generated/go2-robust-1216g1/aq02/checks/brake.json)는
+양쪽 모두 Stand 100틱 0/6이다. [GH15](../workbench/evidence/generated/go2-robust-1216g1/handover/REVIEW.md)의
+실제 복귀 첫 틱은 두 방식 모두 10ms 이내 0/4였다.
+[첫 시드 v3 개발 평가](../workbench/evidence/generated/go2-robust-1216g1/ca01/checks/FIRST.md)에서
+보정 끔 4/6, 명목 5/6, 무작위 4/6이다. 무작위는 우이동·우회전 한 건을 복구하고
+후진·우회전 한 건을 잃었다. [두 번째 시드](../workbench/evidence/generated/go2-robust-1216g1/CONTEXT_POLICY.md)의
+두 분기 모두 127,592틱 검산을 마쳤고 미사용 환경은 열지 않았다.
+[같은 공개 조건의 두 시드](../workbench/evidence/generated/go2-robust-1216g1/ca02/checks/SEEDS.md)에서
+보정 끔 4/6, 명목 각각 5/6, 무작위 4/6과 5/6이다. 두 번째 무작위는 X1 AQ 365틱에서
+104틱 연속 기립했으나 무작위 두 시드 모두 X2 SE 357틱의 기존 성공을 잃었다.
+두 시드의 보행 선택 240쌍 중 95쌍은 정지 이후 수익을 더했을 때 우위가 바뀌었다.
+[GH16](../workbench/evidence/generated/go2-robust-1216g1/gh16/logs/gh16.log) 복귀 첫 틱은
+project·fused·static 모두 10ms 이내 0/4이며 중앙값은 각각 13.69·15.21·14.58ms다.
+[고정팔 전진 제동](../workbench/evidence/generated/go2-robust-1216g1/jg14/checks/CAUSE.md)은
+추가 18건과 후진 15건 모두 정밀 기준 미달이다. 전진 W-138·150은 왼뒤발이 착지하기 전
+오른앞발 하중이 사라져 정지 요청 후 53~62틱 동안 지지를 잃었다.
+[지면 높이 기준 수정](../workbench/evidence/generated/go2-robust-1216g1/jg16/checks/RESULT.md)은
+완주 6→7/8, 정밀 제동 0→0/8이다. 기존 지지가 풀리기 전 실측 인계는 0/8이다.
+W-138에서 도달 불가능한 수평 목표가 뒤발을 다시 올렸다.
+[마지막 발 기준점 수정](../workbench/evidence/generated/go2-robust-1216g1/aq06/checks/REVIEW.md)은
+5→5/9다. 별도 [후진·우회전](../workbench/evidence/generated/go2-robust-1216g1/ca02/checks/PLACEMENT.md)에서
+두 무작위 정책 공통으로 기존 발 배치 채널이 이동 중인 발의 관절 목표에 직접 작용하지 않았다.
+[좌이동·좌회전 초기 감속 강화](../workbench/evidence/generated/go2-robust-1216g1/aq03/checks/REVIEW.md)는
+365틱 해제에서 롤 10°를 세 분기 모두 지켰지만 기립은 최대 98/100틱이다.
+[두 번째 발 변경](../workbench/evidence/generated/go2-robust-1216g1/aq04/checks/REVIEW.md)은
+실제 변경된 두 건이 몸통 한계로 중단돼 제외했다.
+[뒷발 감쇠](../workbench/evidence/generated/go2-robust-1216g1/rd01/checks/REVIEW.md)는 기존 훈련 궤적에서
+7/12에서 9/12로 늘었으나 신규 Stand 재이탈 1건으로 보류했다.
+[센서·팔·마찰 확장 학습](../workbench/evidence/generated/go2-robust-1216g1/VARIED.md)은 각 시드에서
+보정 동작과 물성의 144개 조합을 모두 배정했다. 첫 시드는 GPU1 인계 측정 완료 후 실행 중이다.
+[첫 16개 기록](../workbench/evidence/generated/go2-robust-1216g1/checks/xc-first.json) 9,632틱은
+물성 적용 및 센서·보정·모터 재현을 확인했다. 최종 학습 기여와 일반화는 미입증이다.
+[합격표](../workbench/evidence/curated/planning/go2_robust_rl_acceptance.md)에 따라
+이전 실패 186건과 성공 상실 11건을 회귀에 포함한다. GPU1에서 D2의 최종 관절 목표에
+제한된 보정을 적용해 출발·순항·감속·착지·정착 시 모터 출력이 실측 하중보다 먼저 변하는
+것을 확인했다. [개발 기록](../workbench/evidence/generated/go2-robust-1216g1/RESUME.md)에는
+개발 물성 14건 중 적용 확인 14건, 기존 제어기 보행 통과 13건과 2° 오르막의 직진 이탈을 남겼다.
+[첫 학습](../workbench/evidence/generated/go2-robust-1216g1/TRAINING.md)의 두 시드 모두 개발군에서
+학습 제거 4/6, 명목 3/6, 무작위 4/6이었다. 두 번째 방식은 네 분기의 제어 틱을 각각
+11,832개 검산했다. [두 번째 평가](../workbench/evidence/generated/go2-robust-1216g1/BA_COMPARISON.md)는
+같은 개발 6조건에서 두 시드 모두 보정 끔 4/6, 명목 4/6, 무작위 5/6이다. 촬영 자세의 왼쪽 이동·좌회전
+한 조건에서 무작위 시드 1216201은 기립 유지 98틱, 1216202는 최대 롤 14.77°와 기립 0틱으로 미달했다.
+[행동 선택 검산](../workbench/evidence/generated/go2-robust-1216g1/AQ_TRACE.md)에서
+횡보 선회 보정은 후진 선회 두 쌍만으로 결정됐다. 이동 속도와 네 발 안착 후 감쇠에는 직접
+비교한 학습 쌍이 없었다. [고정 보정](../workbench/evidence/generated/go2-robust-1216g1/cr01/checks/REPORT.md)은
+노출된 전환·반전·속도 18건에서 5→18건을 통과했다. [전후진 정밀 제동](../workbench/evidence/generated/go2-robust-1216g1/straight/REPORT.md)은
+원본·양·음 모두 0/6, [촬영 후 피봇](../workbench/evidence/generated/go2-robust-1216g1/pivot/REPORT.md)은
+최초 기립 후 이탈을 포함해 1→0/3이었다. 각각 별개 개발 자료다.
+기존 36건의 속도·기립·제동 수치는 별도 계산과 일치했다. [v3 연구 코드](../workbench/evidence/generated/go2-robust-1216g1/CONTEXT_POLICY.md)는
+전진·후진 선회와 두 종류의 횡보 선회를 분리하고, 대각 지지가 바뀌면 선회와 이동 속도
+보정을 다시 선택한다. 제동 보상은 기립 창 100틱의 잔류 속도와 발을 옮길 때의 지지 하중을
+반영한다. v3 학습으로 얻는 물리적 개선과 일반화는 미검증이다.
+기존 [발 교체 기록](../workbench/evidence/generated/go2-robust-1216g1/LANDING.md)의 후속 발 교체
+72회 중 10회에서 실제 스윙 직전 지지발이 하나 이상 5N 이하였다. 모두 같은 촬영 자세
+좌이동·좌회전 조건에서 발생했다. 연구용 공통 제동은 착지 표본의 중복을 배제하고 발을
+들기 전에 하중 감소를 재확인한다. 보정 끔과 잔차 0에도 같은 변경을 적용한다.
+[기존 24건의 하중 인계 308회](../workbench/evidence/generated/go2-robust-1216g1/checks/ba-timing.json)에서
+첫 보정 가능 시점은 18~36틱이었다. v3 연구 코드는 보행 초·중·제동 직전으로 탐색을
+분산하고 실제 발 교체마다 감쇠를 재선택한다. 학습량 설계는 분기당 108쌍으로 유지했다.
+[2차 학습의 실제 물성표](../workbench/evidence/generated/go2-robust-1216g1/BA_COMPARISON.md)에서
+두 시드는 같은 여섯 조합을 썼다. 명목 학습과 촬영 자세 학습에는 제동 보조 차이도 있었다.
+v3의 복합 보행 평가 입력과 검산 경로를 학습의 공통 제동에 맞췄다. 재개 후 GPU1
+[vc01/02](../workbench/evidence/generated/go2-robust-1216g1/vc01/checks/pairs.json)에서
+보정 차단과 잔차 0의 실제 제어가 6/6 일치했으나 선형 예측 제동은 기존 4/6에서 3/6으로
+하락했다. [vc11/12](../workbench/evidence/generated/go2-robust-1216g1/vc11/checks/pairs.json)에서
+충격 직후의 하중 감소율을 사용해 기존 성공 4건을 모두 복구했다. 두 미달의 기립은 54틱과 97틱이다.
+[학습 등록](../workbench/evidence/generated/go2-robust-1216g1/checks/context-v3-registration.json)은
+두 시드의 명목·무작위에 각 127,592 제어 틱을 배정했다. [잔여 피봇](../workbench/evidence/generated/go2-robust-1216g1/pivot/REVIEW.md)은
+기립 전환 보정을 80ms에 걸쳐 해제해 개발 3건의 재이탈을 모두 없앴다.
+[추가 네 건](../workbench/evidence/generated/go2-robust-1216g1/pivot/rp05/residual.csv)은
+전부 추종·중심·기립을 만족했으나 dev2-43의 최종 방향 오차는 5.014°로 0.085rad를 넘었다.
+rp06은 4건 전부 rp05와 모터 출력이 같았다.
+[rp08의 같은 제어기로 재실행한 7건](../workbench/evidence/generated/go2-robust-1216g1/pivot/rp08/residual.csv)은
+마지막 명령의 회전 방향으로 제동 시 반대 회전을 판별해 7건 모두 통과했다.
+dev2-43의 최종 오차는 4.743°다. 실제 자동 태스크와 동결 후 통합 검증은 남았다.
+[전진 제동](../workbench/evidence/generated/go2-robust-1216g1/straight/REVIEW.md)에서
+상승 반력을 줄이자 지지 상실로 중단되던 두 건 모두 끝까지 갔다. 종합은 여전히 0/6이다.
+[MPC 복귀 첫 틱](../workbench/evidence/generated/go2-robust-1216g1/handover/REVIEW.md)은
+gh14의 직렬·병렬 모두 물리 포함 10ms 이내 0/4였다. 독립 시드에서의 개선,
+새 환경, 전 범위 회귀, 인계·통합과 최종 정책 재로드 검산이 남았다.
+실기 및 설치용 기본값은 유지한다.
+
+## Go2 보행 보완 · 2026-12-16 09시36분 KST
+
+GPU1 [후속 연구](../workbench/evidence/generated/go2-repair-1215g1/REPORT.md)를 종료했다. **전 범위 채택은 보류한다.** 평지 이동·선회 8방향의 연구 기준은 CTS에 고정 보정과 공통 제동을 더한 D2다. 실제 로봇과 설치 정책은 유지한다.
+
+- [동결 판정](../workbench/evidence/generated/go2-repair-1215g1/audit/ACCEPTANCE.md)은 기존 363→671/847, 미사용 74→143/150, 별도 조합 17→29/32다. 기존 성공 상실은 각 8·2·1건이다. 원자료 1,641개의 결측·무효·입력 불일치는 0개다. 복합 8방향은 기존과 미사용 각 40/40이었다. 전환은 377/384로 전부 통과하지 못했다.
+- [마찰·하중·팔·지연·잡음·외력](../workbench/evidence/generated/go2-repair-1215g1/audit/ENVIRONMENT.md)을 조합한 32건에서 D2는 전도 없이 29개를 통과했다. [PPO 네 분기](../workbench/evidence/generated/go2-repair-1215g1/checks/DR.md)는 27~29건으로 추가 이득을 보이지 않았다. 경사·요철·실물까지 일반화할 근거는 없다.
+- [20ms 지연과 팔 자세별 예측](../workbench/evidence/generated/go2-repair-1215g1/scope/REPORT.md)은 미사용 27→30/32, [마지막 착지 보정](../workbench/evidence/generated/go2-repair-1215g1/settle/VALIDATION.md)은 별도 미사용 14→15/16이었다. [저하중 재발 시 발 보정](../workbench/evidence/generated/go2-repair-1215g1/floor/REPORT.md)으로 중단을 피했으나 X1-AQ는 연속 기립이 62/100틱이다. 새 8쌍은 양쪽 모두 통과했고 개입은 없었다. [세 축 제동](../workbench/evidence/generated/go2-repair-1215g1/receive/VALIDATION.md)은 별도 미사용 6→8/8이다.
+- [방향별 보행](../workbench/evidence/generated/go2-repair-1215g1/home/REPORT.md)은 106→122/287이다. 전후진 정밀 제동 165건이 미달했다. [후진 힘 분배](../workbench/evidence/generated/go2-repair-1215g1/balance/REPORT.md)와 [위상 보정](../workbench/evidence/generated/go2-repair-1215g1/phase/REPORT.md)은 기본으로 채택하지 않는다.
+- [이동 중 실제 인계](../workbench/evidence/generated/go2-repair-1215g1/transfer/COMPLETE.md) 44/44, 기립 16/16을 확인했다. MPPI 복귀 첫 틱은 물리 포함 22/22가 10ms를 초과했다. 전환을 반복하는 방식은 보류한다.
+- [촬영 뒤 피봇](../workbench/evidence/generated/go2-repair-1215g1/pivot/new/REPORT.md)은 재정렬 뒤 단독 회전·기립 4/4, 잔여 MPC 인계 0/4다. 설치 UI에서 MPC만으로 끝낸 두 실행은 5.03초와 5.01초 유지에 성공했다. 실제로 Home 회전을 요청한 실행은 거절 후 기립했다. 실패 자세에서 중간 디딤을 줄인 대조는 마찰 세 조건의 단독 회전·기립이 0→3/3이었다. 이 방식의 자동 완주는 미확인이다.
+- [재현과 검사](../workbench/evidence/generated/go2-repair-1215g1/REPRODUCE.md), [재개 기록](../workbench/evidence/generated/go2-repair-1215g1/RESUME.md)을 보존한다. 실험 파일 7,566개를 로컬 보존본과 대조한 뒤 GPU1의 이번 임시 공간 2.53GB를 회수했다.
+
+## D100 자동 주차에서의 Home 보행 · 2026-12-15 18:53 KST
+
+GPU2 invhug14에 실시간 시험 b34를 재현하고 이번 실행에만
+`home_gait_enabled: true`를 적용했다. [39회차](../workbench/evidence/generated/rt-20261215/rl39/README.ko.md)는
+두 시점 누적과 Home 후 시계 방향 피봇 진입을 거절해 정책 출력이 0틱이었다.
+이후 MPC가 자세를 잃고 유효한 힘 궤적을 구하지 못해 정지했다. 5초 유지 미도달.
+아래 수동 고정발 검증이나 Home 보행이 꺼진 34~37의 실시간 시험과 구분한다.
+발별 실측과 MPC 인계 직후의 대조 절차는 [39회차 걷기 인계서](../workbench/evidence/curated/planning/go2_d100_pivot_handoff_20261215.md)에 정리했다.
+
+## Go2 Ctrl 방향키 설치 UI 및 DDS 검증 · 2026-12-15
+
+Sim 배포 기본 설정과 merry/test의 sim-readiness 설정에
+`home_gait_enabled: true`를 적용했다. 로컬 PyMPC/JAX MPPI에서 미러와
+별도 flat CTS가 꺼져 있으면 필드 생략 시에도 활성화한다. 설정, 제어 상태,
+Home gait 테스트 118개가 통과했다.
+
+설치된 warm3/test UI(f8ab5065231a)의 Manual 탭에 X11 키 이벤트를 보냈다.
+SROS2 Enforce, 도메인 42에서 UI → Pilot(8878cc025dc6) → Sim(ded33b0663df)
+경로를 사용했다. 서버 GPU 2, 팔 Home 및 토크 ON 조건이다. 최초 D 조작은
+창 포커스 상실로 중단되어 전용 Xvfb 화면에서 같은 UI로 네 방향을 연속 재측정했다.
+두 WebRTC 영상도 디코딩했다. 각 키를 시뮬레이션 시간 5초간 누른 뒤
+4초 이상 해제했다. W/A/S/D의 명령축 변위는 +9.99/+25.07/−24.59/−24.94 mm,
+해제 4초 후 시작점 대비 평면 잔차는 9.31/0.81/1.25/1.09 mm였다.
+Sim은 네 번 모두 Stand로 인계했다. 위치 원복은 보장되지 않는다.
+원격 고정 이미지에는 팔 토크 의존성이 남아 있어 이 결과는 토크 OFF에
+적용하지 않는다. 실물 시험은 수행하지 않았다.
+[측정 요약](../workbench/evidence/generated/ctrl-dds-1215-ky6KKkf3/private/summary.json)과
+[Sim 인계 기록](../workbench/evidence/generated/ctrl-dds-1215-ky6KKkf3/private/handoff.log).
+
+## Sim 100 Hz 실행 구조 · 2026-12-15
+
+GPU2 설치판에 같은 읽기 전용 수정본을 연결해 서버 UI D100을 연속 4회 완주했다.
+두 시점 누적, 복원, 팔 Home, 파지 주차와 5.03~5.04초 유지까지 확인했다.
+run25~28 → run34~37의 배율은 0.951356 → 0.999957, 의도적 대기를 뺀 틱 평균은
+9.642 → 7.754 ms, p95는 19.353 → 14.288 ms였다. 주차 평균은 9.404 ms다.
+촬영 자세 이동과 Home은 각각 10.282, 10.947 ms다. 10 ms 연속 초과는
+최장 114틱이고, 이전 지연을 포함한 예약 마감 연속 초과는 최장 1,998틱으로 추정한다.
+통상적인 실시간 운용 목표를 달성했다. 모든 틱의 마감 보장은 남아 있다.
+
+중간판 run33은 DDS 기동 실패로 태스크가 시작되지 않았다. 운영 시험 후 카메라
+메서드 분리와 통신 종료 처리 보강은 로컬 회귀·실제 DDS·격리 릴리스로 확인했다.
+전체 저장소의 required 및 extended에는 별도 실패가 남았다. 정식 설치 핀은 유지했다.
+[실행 경계와 시험 결과](../workbench/evidence/generated/rt-20261215/README.ko.md)와
+[재개점](../workbench/evidence/curated/planning/mobile_resume_20261117.md)을 참고한다.
+
+## Go2 통합 RL 실행 · 2026-12-15
+
+GPU1 [동결 평가와 최종 판정](../workbench/evidence/generated/go2-compound-rl-1215g1/REPORT.md) 1,278건과 보충 34건을 완료했다.
+기존 CTS에 속도 보정과 고정 제동을 붙인 D0가 선별 9/16, 마찰을 무작위화한 PPO 두 시드가 각각 0/16이었다.
+D0는 첫 명령 이후 847건에서 MPPI를 사용하지 않았다. 복합 26/40, 명령 전환 154/384, 기존 동작 회귀 11/287로 전 범위 대체는 기각했다.
+순항 보행 p95는 7.93→4.23 ms다. [기존 수동 인계](../workbench/evidence/generated/go2-compound-rl-1215g1/d100/transfer.md)의 완주 8쌍에서 MPPI 복귀 첫 틱은 9회 중 8회가 10 ms를 넘었다.
+[촬영 후 자세 복원](../workbench/evidence/generated/go2-compound-rl-1215g1/d100/pivot.md)에서는 MPC 단독으로도 회전 시 10°를 넘었다.
+[후속 설계](../workbench/evidence/generated/go2-compound-rl-1215g1/REPAIR.md)의 횡보·하중 인계 보완은 미검증이다. 배포 정책과 실기 제어는 그대로다.
+
+## Arm Torque와 Go2 수동 조작 분리 · 2026-12-15
+
+Robot과 Sim의 팔 토크 전환에서 Go2 정지 및 Home 보행 차단을 제거했다.
+일반 Sim MPC 수동 속도도 입력 후 0.5초에 만료된다. STOP 또는 Space로
+정지하거나 고정발 이동 중 Ctrl부터 놓으면 방향키를 놓기 전까지 재출발을 막는다.
+전체 비상정지, 리스 회수, 고장 처리와 복합 자동 작업 취소는 유지했다.
+
+로컬 설치 elesim-dev에서 Robot 173개, UI 363개, Pilot 명령·연결·운영자
+53개와 실제 RMW 4프로세스 topology 통과. Sim 전체 1,350개 통과, 3개 건너뜀,
+Newton CUDA 그래프 1개 실패. 별도 재검증에서 보행·상태·런타임 117개 통과.
+개발 환경의 libcuda.so 탐색과 Quadrants Python 패치를 임시 경로로 보완한
+뒤에도 SM 8.6 조건 루프의 그래프 캐시 검사는 실패했다. Sim 전용 네이티브
+확장은 재빌드하지 않았다.
+
+### Ctrl+W/A/S/D 수동 고정발 이동 · 2026-12-15
+
+로컬 WSL eth0 MTU를 1280에서 1500으로 변경한 뒤 기본 SSH가 복구됐다.
+로컬 GLFW 시험 창에 X11 키 이벤트를 보내 UI 조작 패드와 Pilot이 생성한
+네 방향 명령과 해제 명령을 저장했다. merry/test Sim 이미지 ded33b0663df,
+물리 GPU 2에서 현재 소스의 제어 상태와 Home 정책을 읽기 전용으로 연결해
+재생했다. 설치 기본값 `home_gait_enabled: false`에서는 네 방향 모두 속도 0,
+고정발 요청 없음. 설치 설정은 변경하지 않았다.
+
+시험에서만 Home gait를 켜고 평지, 팔 Home 유지(ideal), 팔 토크 플래그 OFF,
+방향별 독립 초기화, 100 Hz 물리·20 Hz 명령으로 5초간 유지했다. 키 해제 직전
+명령축 변위 W/A/S/D는 +10.44/+24.99/−24.11/−24.89 mm였다. 모두 해제
+1.14초 뒤 Stand로 인계했고 3.5초 뒤 시작점 대비 평면 잔차 2.46~3.28 mm.
+첫 시험은 관절 순서 오류로 제외했다. 재시험은 Sim의 다리별 관절 순서를
+사용했다. 원본 [기록](../workbench/evidence/generated/ctrl-wasd-1215-Gpj4Lz5n/verified.log)과
+[요약](../workbench/evidence/generated/ctrl-wasd-1215-Gpj4Lz5n/summary.json).
+설치 UI부터 DDS를 통한 연속 조작, 실물 및 배포 검증은 남아 있다.
+
+## Go2 통합 보행 연구 설계 · 2026-12-15
+
+[단일 Goal 지시문과 참고서 6권](../workbench/evidence/curated/planning/go2_rl_goal/00_prompt.md)을 작성했다.
+Home 8조합과 40조건 평가는 전 범위 연구의 일부다. 기존 14방향, 연속 명령·전환, 팔과 하중,
+물성·외란, 기동부터의 MPPI 의존성 감사까지 같은 실행 기록으로 이어간다.
+마감 해석은 12월 16일 00시 KST다. 신규 수치와 시험표는 연구 제안이며 현재 검증 성적이 아니다.
+이 설계 작업에서 새 학습·물리 실행·배포는 하지 않았다.
+
+## Go2 복합 명령 RL 사전 검산 · 2026-12-15
+
+[실험 설계](../workbench/evidence/curated/planning/go2_compound_rl_20261215.md)는
+12월 16일 00시 KST를 우선 시한으로 둔다. 설치 개발 환경에서
+`python3 -m workbench.research.analysis.go2_cts_transfer_preflight`로 GPU0 초기 40건과
+GPU2 제동 보정 후 20건의 좌표를 재채점했다. 60개 기록에서 기존 판정을 재현했다.
+두 자료는 조건이 겹치므로 독립 60회로 해석하지 않는다. 보정 후 SQ·SE는 각각
+Stand 5/5이나 yaw 추종률 중앙값 49.57%, 47.02%다. 틱별 관절 목표가 없어
+이 자료로 행동 복제를 시작하지 않는다.
+
+Sim diagonal_cts.pt와 학습용 CTSActor의 저장 이력 8개에 대한 원본 대비 최대 행동
+오차는 각각 7.16e−7 이하다. 같은 관측의 마지막 회전 명령 부호만 바꾸면 관절 목표
+RMS 차이가 W/S/A/D 순으로 0.1485/0.1264/0.1372/0.1407 rad였다. 실측 회전 성능을
+의미하지 않는다. [보상 초안](../workbench/research/experiments/go2_compound_reward.py)의
+합성 대조 및 조기 종료 검사를 호스트와 설치 개발 환경에서 통과했다. 실제 접지·하중을
+반영한 보상 검증은 남았다. 다음은 명목 Home 8방향 원본 CTS와 영속도 제동이다. 새 물리 실행,
+PPO, 물리 무작위화, 런타임 변경, 실기 검증은 하지 않았다.
+
+## GPU 1 충돌 PTX와 설치 예열 병렬화 조사 · 2026-12-14
+
+Sim 010cdf8d의 격리 시험에서 생성한 충돌 PTX를 새 프로세스에서
+cuModuleLoadDataEx로 로드했다. 빈 드라이버 캐시 7.985초, 유지 0.007초.
+별도 링크 경로는 LinkComplete 오류 300으로 내부 링크 시간은 미분리다.
+주석·공백 제거 전후 1,944,066→1,558,776바이트(후자는 종단 0 제외).
+원본 7.70/9.73초, 축소 7.60/7.96초로 편차가 커 채택하지 않았다.
+
+진입점 16개를 진단용 5개 모듈로 분리했다. 단독 로드는 다중 접촉 3.72초,
+비볼록 형상 1.75초, 나머지 합계 1.01초. 캐시를 끄고 1→4→4→1 순으로
+비교했다. 동일 컨텍스트 1/4스레드는 평균 6.27/6.61초, 별도 프로세스
+1/4개는 생성·종료 포함 9.63/5.68초였다. 분리 모듈은 실행하지 않았다.
+원본 모듈의 캐시 재사용이나 실제 물리 씬 단축 효과는 입증하지 않았다.
+
+Numba 8개와 CoACD 4개 외 빈 캐시로 기존 순서와 첫 충돌 호출 시점에
+JAX 예열을 시작하는 순서를 각 1회 비교했다. 둘 다 네이티브 29건 미적중.
+씬 빌드 90.32→91.21초, 렌더 예열 프로세스 구간 56.60→66.01초,
+물리 시작부터 렌더·JAX 모두 종료까지 172.92→184.22초였다.
+렌더는 두 경우 모두 물리 후 시작했다. 운영 코드·물리 설정 변경 없음.
+설치 시드와 설정 해시는 모두 일치했다. 직접 로드 시험 중 별도 인스턴스
+캐시 해시만 달라졌다. 다른 네 시험은 해당 해시도 일치했다.
+근거는 `workbench/evidence/generated/cuda-first-20261214/report_driver.py`와
+같은 폴더의 driver5, parts, workers, overlap6, overlap7 로그에 있다.
+
+## GPU 1 충돌 커널 CUDA 첫 호출 · 2026-12-14
+
+Sim 010cdf8d에 직전 최종 확장과 소스 재사용 모듈을 연결했다. Numba 8개와
+CoACD 4개만 준비한 첫 씬 빌드는 114.81초, 그중 첫 kernel_detection의
+prog.launch_kernel 호출은 15.40초였다. 이후 중간 코드와 거리장을 유지하고
+새 프로세스에서 CUDA 관련 두 캐시만 바꿨다. 각 조건 1회다.
+
+| 유지한 캐시 | 첫 충돌 커널 호출(초) | 씬 빌드(초) |
+|---|---:|---:|
+| 둘 다 없음 | 11.64 | 31.05 |
+| PTX만 | 6.64 | 17.54 |
+| 드라이버만 | 5.14 | 16.83 |
+| 둘 다 | 0.57 | 5.83 |
+
+별도 계측 빌드에서 중간 코드를 재사용하고 두 캐시를 매번 비웠다.
+O3→O2→O1→O1→O2→O3 순으로 LLVM 모듈 최적화를 비교했다.
+O3 평균 첫 호출 14.11초 중 PTX 생성 5.81초, 드라이버 모듈 로드 8.02초,
+기타 0.27초다. 씬 빌드 평균은 O3 34.81초, O2 35.78초, O1 35.42초다.
+수준 변경은 채택하지 않았다. 물리 동작·처리량과 전체 기동은 이번에 미측정이다.
+
+캐시 분리 시험은 기존 설치 시드·인스턴스·Compose 합산 해시가 일치했다.
+최적화 비교는 6회 종료 후 합산 해시 검사가 실패했다. 시험 중 별도 test
+sim-readiness 컨테이너가 시작됐고 해당 엔드포인트의 Python 캐시 52개와
+XLA 캐시 4개에 변경 기록이 있다. 설치 시드와 설정에는 시험 중 변경 기록이
+없었다. 기존 인스턴스 캐시 전체의 동일성은 검증하지 못했다. 원본은 복원하거나
+삭제하지 않았다. 근거는 `workbench/evidence/generated/cuda-first-20261214/`에 있다.
+
+## Go2 보행 연산 최적화 기준 · 2026-12-15
+
+사용자가 지정한 MPPI 품질 하한은 후보 4096개 × 2회다. 현재 배포 YAML과
+기존 복합 보행·전환 시험의 대조군은 4096×4다. 4096×2에서 같은 보행 품질이
+유지되는지는 별도 검증한다. A6000 전용 CUDA 채점기는 현재 4096×4에서만
+선택되므로 반복 수만 2로 바꾸면 XLA로 전환된다. 비교 시 실제 채점기를 기록한다.
+Sim 물리 스텝과 분리해 보행 제어의 벽시계 시간과 전환 시 지연을 측정한다.
+전환 대기 틱은 계산 시간이 아니다.
+
+## Go2 수동 직진·회전 중 제어 전환 · 2026-12-14
+
+GPU1 merry/test Sim ded33b0663df, ZED Mini 4.5 kg, 팔 Home 고정으로 실험했다.
+설치본에 실험용 pympc_controller.py와 home_gait를 얹고 runtime.py에서는
+Go2Locomotion.set_planar_velocity만 적용했다. 수동 요청을 Sim에 직접 입력했다.
+WQ·WE·SQ·SE에서 전후진 ±0.8 m/s를 유지하며 회전 ±0.8 rad/s를
+2.10초와 3.90초에 넣거나 뺐고 5.90초에 정지했다. JAX MPPI→CTS→MPPI는
+1214001·1214005, CTS→MPPI→CTS는 1214001을 썼다.
+
+| 방향 | 보행 중 인계 | 요청 후 첫 관측(ms) | 최저 진행속도(m/s) | 최대 롤·피치(°) | 첫 틱 최대 관절 명령 변화(N·m) |
+|---|---:|---:|---:|---:|---:|
+| MPPI→CTS | 12/12 | 100~200 | 0.488 | 6.51·8.85 | 5.42 |
+| CTS→MPPI | 12/12 | 10~220 | 0.539 | 3.06·5.53 | 5.17 |
+
+인계 전 0.10초부터 후 0.30초까지 측정했다. WQ 세 건은 MPPI 인계 50~60ms 전
+총 접지력이 1N 미만인 구간이 10~20ms 있었다. 인계 결정 시에는 모두 156N 이상이다.
+전체 12건의 최대 롤 9.17°, 피치 9.69°, 회복 0회, 최종 Stand 연속 0.5초 12/12.
+앞선 GPU2의 WE 1214005 회복 1회는 GPU1에서 재현되지 않았다. 토크 혼합 후
+속도별 제한도 추가했으므로 원인을 분리하지 못했다. 이후 전환 외 경로에서
+회복 상태 조회를 건너뛰도록 가드를 보완했다. 실험은 Home 수동 CTS 경로에 한정한다.
+횡보·피봇·다른 MPC 백엔드·UI/DDS·실기는 미검증이다.
+
+증거는 `workbench/evidence/generated/go2-handoff-20261214-final/`의 handoff.csv,
+combined.py, verified.sha256과 같은 접두사의 -final 및 -return 폴더에 있다.
+각각 results, run.py, score.py, metrics.csv, videos를 보존했다.
+
+## Go2 전후진 회전 제동 · 2026-12-14
+
+GPU2 merry/test Sim ded33b0663df에서 이전 착지 보정과 같은 Home, 3.5초 입력,
+1214001~5 시드로 재검증했다. 20건 모두 해제까지 측정값과 링크 자세가
+동일하고 18건은 종료까지 동일하다. 네 발 하중 인계 중 해제한 1214004의
+WQ와 SQ만 달라졌다. 해제 후 최대 롤·피치와 Stand 진입까지 걸린 시간은 아래와 같다.
+
+| 입력 | 롤(°) | 피치(°) | 해제 위치에서 최대 이탈(cm) | Stand |
+|---|---:|---:|---:|---:|
+| WQ | 18.45→6.18 | 25.34→4.65 | 28.84→12.60 | 고장→1.54초 |
+| SQ | 36.27→9.27 | 23.12→5.39 | 34.21→17.21 | 고장→1.63초 |
+
+고장 전까지만 기록한 기존 최대 이탈은 정지 거리가 아니다. 두 건 모두 FL·RR의
+지지 확인 후 FR·RL이 한 번 더 디뎠다. 기존 고장 후 재배치와 구분한다.
+Stand 연속 50표본은 18→20/20, 해제 후 새 회복 개입은 2→0회다. 전체 회복은
+6→4회, 기존 제동 재배치는 2→1회다. 속도 등 종합 기준은 7/20 그대로다.
+후진 회전 추종률과 WQ 일부의 속도·자세 문제는 남는다. 기존 시드에 대한
+Sim 소스 검증이며 설치판 변경, 실물, 모든 위상 및 새 시드 검증은 하지 않았다.
+근거는 `workbench/evidence/generated/go2-turn-stop-20261214-b/`의
+comparison.csv, results, check.py, report.py, videos에 있다.
+
+## Go2 전후진 회전 착지 보정 · 2026-12-14
+
+GPU2 merry/test Sim ded33b0663df에서 같은 시드 1214001~5, Home, 3.5초로
+기존 제어기와 보정 후보를 비교했다. 로컬 소스만 수정했다. 설치판은 유지했다.
+근거는 `workbench/evidence/generated/go2-capture-20261214/final.csv`와
+각 폴더의 results에 있다. control과 전진 signed, 후진 progress를 대조했다.
+signed에서 바뀐 두 조건은 전진 전용이다. 초기 링크 위치와 회전은 각각 일치한다.
+
+| 입력 | 3.5초 도달 | Stand | 보행 회복 횟수 | 제동 재배치 횟수 | 종합 통과 |
+|---|---:|---:|---:|---:|---:|
+| WQ | 4→5 | 2→4 | 9→4 | 1→2 | 2→2 |
+| WE | 5→5 | 5→5 | 0→0 | 0→0 | 5→5 |
+| SQ | 3→5 | 3→4 | 3→2 | 0→0 | 0→0 |
+| SE | 0→5 | 0→5 | 5→0 | 0→0 | 0→0 |
+
+기존 기준에서 종합 7/20 유지다. SE 회전 추종률은 45.1~48.9%다.
+1214004 WQ와 SQ는 해제 후 각각 4.39초와 4.29초에 유한 힘 해가 없어
+종료됐다. SQ는 기존에 복귀하던 조건이어서 회귀다. 제동 인계 전 별도 검증이
+필요하다. 횡보 회전과 새 시드, 실물 검증은 하지 않았다.
+
+## Go2 복합 보행 40조건 · 2026-12-14
+
+이번 시험만 GPU0 RTX A6000을 예약하고 UUID를 확인했다. merry/test Sim
+`ded33b0663df`에 직전 W+Q 제어기와 동일한 소스를 연결했다. ZED Mini 평지 Home,
+시작 링크 위치 동일, 10 ms에 4서브스텝, JAX MPPI 4096×4. WS ±0.8 m/s 또는
+AD ±0.35 m/s와 QE ±0.8 rad/s를 조합했다. MPPI 시드 1214001~1214005를 각 조합에
+사용했다. 제어기와 설치 설정은 변경하지 않았다.
+
+1.5~3.5초 몸체 기준 명령 축과 회전의 부호 있는 평균 추종률 각각 90~110%,
+전체 최대 절대 롤·피치 각각 10° 이하, 보행 회복·제동 재배치 0회, 해제 뒤
+Stand 연속 50표본이 기준이다. 9건은 350틱 전 고장으로 추종률 미측정이다.
+WQ 2/5, WE 5/5, 나머지 6종 0/5로 종합 7/40, Stand 29/40. 속도만 미달 20건,
+속도 외 기준도 미달한 복귀 2건, 유한 힘 해 없음 8건, 착지 시간초과 3건이다.
+SE는 5건 모두 1.19~1.27초에 피치가 10°를 넘었고 1.55~2.05초에 고장으로
+종료됐다. 직전 두 시드의 회전 보상 성능은 전체 조합으로 일반화되지 않았다.
+근거는 `workbench/evidence/generated/go2-compound-gpu0-20261214/`에 있다.
+
+## Quadrants 네이티브 컴파일 세 단계 적용 · 2026-12-14
+
+Sim GPU 빌드에서 Newton과 #1013 다음에 `scene-compile.patch`를 적용한다.
+구문 트리 변환 중 직접 참조가 없는 경우 탐색 생략, 상수 계산 중 같은 블록의
+사용처 색인, PR #1138 초안(faca399f)의 분기 공통 명령 묶음 이동 순이다.
+외부 배열별로 비교하는 대안은 중복 연산 제거 평균이 5.08초여서 제외했다.
+GPU 1의 010cdf8d에 검증용 확장과 Python 소스 재사용 모듈을 읽기 전용으로
+연결했다. 묶음 패치로 재빌드한 확장과 최종 시험 확장의 SHA-256이 일치한다.
+운영 이미지 교체와 전체 기동은 미실시다.
+
+| 누적 적용, 정순·역순 각 1회 평균(초) | 기존 | ① 변환 | ② 상수 계산 | ③ 공통 명령 |
+|---|---:|---:|---:|---:|
+| 구문 트리 변환 | 9.25 | 0.51 | 0.59 | 0.49 |
+| 상수 계산 | 4.81 | 4.54 | 2.73 | 2.32 |
+| 중복 연산 제거 | 5.34 | 5.20 | 6.33 | 0.88 |
+| 전체 네이티브 컴파일 | 39.42 | 30.87 | 32.49 | 24.61 |
+| 최초 씬 빌드 | 103.75 | 98.91 | 105.81 | 95.06 |
+| 물리 예열 | 122.08 | 119.73 | 125.55 | 115.36 |
+| 캐시 유지 씬 빌드 | 6.32 | 6.86 | 7.11 | 6.76 |
+
+선행 Numba와 CoACD 외 빈 캐시에서 기존→최종 씬 빌드는 114.08→89.78초,
+93.43→100.33초였다. 첫 회 일부에 컴파일러 빌드 작업이 겹쳤다. 네이티브
+컴파일은 두 번 모두 줄었지만 전체 단축 폭은 일정하지 않다. 대안 포함 10회
+모두 최초 29건 미적중, 캐시 유지 7건 전부 적중. .qdc 29개·PTX 30개·CUDA
+31개 및 기존 시드·설정 합산 해시 일치. 대조군과 최종판 1,600스텝씩 각 2회에서
+매회 물리 표본 160개가 모두 일치했고 Newton 그래프 검사 통과.
+처리량 258.83→261.57스텝/초, p95 4.54→4.66 ms, p99 8.61→9.13 ms.
+
+관련 테스트 221개, DDS smoke, 격리 릴리스 빌드·검증 통과. C++ 집중 검사
+58개 통과. 전체에서 AMDGPU 6개 실패, 해당 그룹을 제외한 191개 통과.
+로컬 required는 Robot, Sim(CUDA 선택), wrap-grasp, extended는 품질·분석·실험
+도구에서 실패했다. 원자료는 `workbench/evidence/generated/native-passes-20261214/`에 있다.
+
+## D100 물리엔진 패치 복원 · 2026-12-14
+
+GPU2 invhug14의 merry-eagle 이미지에는 Genesis 패치 파일만 들어 있었고
+설치된 물리엔진은 원본이었다. Sim 빌드 입력을 필수화하고 설치한 소스와
+네이티브 모듈을 검사한다. GPU에서 CUDA 그래프 인자 변경 검사를 통과했다.
+07·08은 초기 Home의 첫 이동용 물리 스텝이 각각 44.74초와 10.62초 걸려
+실측 유효기간 350ms를 넘겼다. 준비 완료 전 이동용 커널을 예열하고 씬을
+복원한 09는 초기 Home 재인증 후 두 시점 10,142점 누적과 5.01초 유지를 통과했다.
+
+06과 09의 전진 틱 평균은 33.49 → 18.34ms, 실시간 배율은 0.299 → 0.545,
+태스크 시간은 284.55 → 223.75초다. 두 실행의 틱 수는 8,497개와 12,197개로
+다르다. 기존 서버 설치판에 읽기 전용으로 연결한 검증이며 정식 이미지 반영,
+실시간 1배, 실물은 미검증이다. 빌드 도중 별도 작업에서 추가한
+`scene-compile.patch`는 이 비교에 포함되지 않았다.
+근거는 `workbench/evidence/generated/flow-d100-20261214/engine/comparison.json`에 있다.
+
+## D100 최종 관측 후 Home 병행 · 2026-12-14
+
+GPU2 invhug14 서버 설치판 UI에서 같은 D100 배치로 최초 1회와 추가 3회 모두
+SEE 두 시점 누적, AdaPoinTr 복원, 실측 Home, 주차 후 재관측, 정책 승인,
+들어올리기와 5초 유지를 통과했다. 기존 이미지에 검증용 파일을 읽기 전용으로
+연결했다. 정식 릴리스와 Robot 하드웨어는 검증 범위 밖이다.
+보행 제어기와 기존 공차는 유지했다. 마지막 촬영 자세 도달부터 파지 이동까지
+45.56초에서 중앙값 22.23초로 줄었다. 전체는 기준 244.15초 대비 210.11,
+379.24, 228.37, 222.19초로 중앙값 225.28초, 평균 259.97초다.
+두 번째 실행은 첫 주차 후 광학 기준을 만족하지 못해 대체 SEE 관측으로 복구했고
+Home 피드백 지연으로 두 번 재인증했다. 평균 단축과 실시간 물리 실행은 미달이다.
+각 실행의 시간 구간, 배율과 영상은
+`workbench/evidence/generated/flow-d100-20261214/results.md`에 기록했다.
+
+## D100 관측·복귀·파지 병행 검증 · 2026-12-14
+
+GPU2 invhug14 설치판에서 직전 band와 동일한 서버 UI 및 D100 배치로 1회 수행했다.
+기존 이미지 위에 Pilot 변경분과 Sim 측정 묶음 변경만 읽기 전용으로 연결했다.
+보행 제어기는 그대로다. 시작 승인부터 종료까지 291.91초 → 244.15초.
+SEE 2시점 10,030점, 스캔 115.68초, 복원과 겹친 파지 계획 10.31초,
+스캔 종료 후 계획 0.33초, 촬영 후 Home 15.62초, 주차·재관측 59.74초,
+감싸기·유지 51.16초. 관측 430건에서 팔·몸체 Sim 시각 불일치 0건.
+촬영 후 Home 취소 13 → 0회. 초기 Home은 시작 승인 7.54초 전 2.092mm
+이탈로 취소 후 재인증했다. 정지 후 (−142.74, 275.59) mm에서 #411을
+선택해 미세주차를 생략하고 5.04초 유지했다. 미끄럼 2.55mm.
+주차와 감싸기는 각각 3.05초, 7.93초 증가했다. 측정 한 번으로 반복 성공률,
+장시간 모델 상주 효과, 실물이나 정식 릴리스 동작까지 확인할 수 없다.
+기록은 `workbench/evidence/generated/parallel-ui-20261214/compare.json`과
+같은 폴더의 `task/report.json`, `pilot.log`, `sim.log`에 있다.
+
+## Quadrants 네이티브 컴파일 진단 · 2026-12-14
+
+GPU 1의 010cdf8d에서 Newton + #1013과 직전 Python 소스 재사용을 유지했다.
+선행 Numba와 번들 CoACD 외 캐시를 비운 별도 설치 예열 2회에서
+충돌 커널의 prog.compile_kernel 직전·직후 누적 프로파일 차이를 구했다.
+실행 호출은 제외했다. 각 회차 네이티브 29건 모두 미적중이었다.
+
+| 포함 관계가 있는 구간(초) | 1회 | 2회 |
+|---|---:|---:|
+| 물리 씬 빌드 | 100.90 | 90.36 |
+| 전체 네이티브 컴파일 | 34.93 | 32.46 |
+| 그중 충돌 검사 커널 | 20.99 | 19.67 |
+| 전체 커널 참조 치환 | 13.70 | 12.57 |
+| 그중 lower_ast의 참조 치환 | 8.35 | 7.62 |
+
+전체 참조 치환은 두 번 모두 203,346회, lower_ast에서 172,624회다.
+우선 후보는 lower_ast에서 실제 사용처가 없는 명령의 반복 탐색을
+줄이는 것이다. 중첩 블록과 상위 블록의 참조 갱신을 보존해야 한다.
+실제 절감 폭과 동등성은 미검증이다. 컴파일러나 물리 설정은 변경하지
+않았다. 기존 시드·설정 합산 해시 불변. 로그와 분석은
+`workbench/evidence/generated/native-phase-20261214/`에 있다.
+
+## 물리 씬 빌드 중 Quadrants 소스 재사용 · 2026-12-14
+
+설치 예열과 Sim 물리 씬 빌드에서 함수 소스와 줄 정리 결과를 빌드 스레드에
+한해 재사용한다. 구문 트리는 다시 만들고 성공·실패 모두 캐시를 해제한다.
+GPU 1의 기존 010cdf8d 이미지에 Newton + #1013 확장과 검증용 코드를
+읽기 전용으로 연결했다. 새 Sim wheel과 실험 모듈 해시는 일치한다.
+운영 이미지는 교체하지 않았다.
+
+| 구간, 초 | 적용 전 2회 | 적용 후 2회 | 전후 평균 |
+|---|---|---|---|
+| 충돌 코드 준비 | 32.17 / 26.28 | 20.67 / 15.81 | 29.23 → 18.24 |
+| 첫 물리 씬 빌드 | 136.70 / 127.61 | 125.88 / 101.36 | 132.16 → 113.62 |
+| 설치 물리 예열 | 158.50 / 149.16 | 147.48 / 119.14 | 153.83 → 133.31 |
+| 캐시 유지 씬 빌드 | 7.56 / 7.44 | 8.73 / 6.72 | 7.50 → 7.73 |
+
+전·후·후·전 순으로 선행 Numba와 CoACD를 유지하고 나머지 캐시를 비웠다.
+각각 최초 29건 미적중, 재사용 시 7건 전부 적중. .qdc 29개, PTX 30개,
+CUDA 31개 내용과 기존 설치 시드·설정 합산 해시 일치. 1,600스텝 보행 총
+8회에서 회당 물리 표본 160개 전부 일치, Newton 그래프 검사 통과.
+각각 만든 시드로 측정한 물리 처리량은 249.55→234.75스텝/초였고,
+같은 시드와 JAX 캐시를 사용해 후·전·전·후 순서로 재측정하면
+249.85→250.82스텝/초였다. p95는 각각 4.90→5.60 ms, 4.93→5.24 ms로
+늘어 처리 지연에 미치는 영향은 불확실하다. 관련 테스트 99건, DDS smoke,
+격리 릴리스 빌드·검증 통과. 전체 기동은 미측정. 근거는
+`workbench/evidence/generated/scene-source-20261214/`에 있다.
+
+## #1013 이후 충돌 커널 첫 호출 진단 · 2026-12-14
+
+직전 GPU 1의 첫 충돌 검사 55.68초 중 코드 준비 22.77초, 네이티브 컴파일
+21.61초, 첫 실행 호출 11.24초였다. 별도 진단에서 Quadrants만 유지하고
+CUDA 캐시를 비우면 첫 충돌 검사는 9.53초였다. 양쪽 모두 유지한 직전
+측정은 1.21초였다. 진단 중 코드 준비 스택을 표본 추출해 반복 소스 조회와
+텍스트 정리를 확인했다.
+
+같은 GPU 1에서 설치 순서상 선행하는 Numba와 CoACD 외 캐시를 비우고
+씬 빌드 동안에만 함수 소스와 textwrap.fill 결과를 재사용했다. 각 1회.
+대조군→실험군은 충돌 코드 준비 28.45→18.10초, 충돌 첫 호출 60.19→54.37초,
+전체 씬 빌드 115.27→109.92초였다. 충돌 네이티브 컴파일은 20.65→24.38초로
+늘었다. 양쪽 모두 네이티브 29건 미적중, .qdc 29개·.ptx 30개·CUDA 31개
+내용 일치, 기존 설치 시드와 설정 합산 해시 불변. 이후 적용 및 검증은 위에 기록했다. 로그와 분석은
+`workbench/evidence/generated/detection-20261214/`에 있다.
+
+## Quadrants #1013 이식과 GPU 1 검증 · 2026-12-14
+
+Quadrants v1.3.3에 현행 Newton을 적용한 대조군과 그 위에 공식 #1013만
+추가한 빌드를 비교했다. merry GPU 1, 010cdf8d에서 확장만 읽기 전용으로
+교체했다. 기존 설치판은 SM 8.6 조건부 그래프 검사가 실패해 대조군에서
+제외했다. 설치·릴리스 빌드 경로에 반영했고 운영 이미지는 교체하지 않았다.
+
+| 구간 (초, 중첩 포함) | Newton | Newton + #1013 |
+|---|---:|---:|
+| 설치 물리 예열 | 230.65 | 124.73 |
+| 최초 물리 씬 빌드 | 213.29 | 106.76 |
+| 충돌 검사 네이티브 컴파일 | 120.58 | 21.61 |
+| 전체 merge_global_ptrs | 109.71 | 0.77 |
+| 캐시 재사용 씬 빌드 | 6.77 | 6.17 |
+
+빌드는 각 1회. 번들 CoACD와 선행 Numba만 제공하고 나머지 캐시는 비웠다.
+양쪽 모두 최초 29건 미적중, 재실행 7건 전부 적중. 각 지문의 시드 복원 및
+체크섬 일치, 기존 설치 캐시·test·Compose 합산 해시 불변을 확인했다.
+생성된 .qdc 29개와 .ptx 30개가 동일했다. 정지·전진·정지 각 1,600스텝씩
+버전당 3회에서 회당 160개 물리 표본이 모두 일치하고 Newton 그래프 검사도
+통과했다. 200스텝씩 제외한 scene.step 평균 3.896→3.954 ms, p95
+4.631→4.838 ms, p99 9.071→8.912 ms. 처리량은 256.68→252.93 스텝/초로
+1.46% 낮았다. 작은 속도 저하 가능성은 남아 있다.
+
+관련 테스트 77개, DDS smoke, 격리 릴리스 빌드·검증 통과. 로컬 required는
+Robot·Pilot·Sim(CUDA 선택)·wrap-grasp에서, extended는 품질·분석·실험
+도구에서 실패했다. 공식 C++ 테스트는 소스만 이식했다. 계측과 검사 로그는
+`workbench/evidence/generated/quadrants1013-20261214/`에 있다.
+
+## 최초 설치 물리 씬 컴파일 진단 · 2026-12-14
+
+기존 238.52초는 `ace6a256`의 씬 빌드 전체다. 동일한 데이터 지문을 쓰는
+호환 릴리스 `010cdf8d`에서 merry GPU 1만 할당하고 설치용 물리 예열을
+재계측했다. Numba와 CoACD는 설치 순서대로 제공하고 Quadrants·CUDA는
+빈 tmpfs에서 시작했다. 기본 컴파일 스레드 4개와 임시 8개 조건을 1회씩
+실행했다. 두 번 모두 네이티브 컴파일 29건이 캐시에 없었다.
+
+| 항목 (초, 하위 시간 포함) | 4개 | 8개 |
+|---|---:|---:|
+| 물리 씬 빌드 | 215.67 | 212.55 |
+| 첫 스텝 | 200.42 | 197.76 |
+| 첫 스텝 중 충돌 검사 | 154.74 | 154.12 |
+| 충돌 검사 중 네이티브 컴파일 | 121.50 | 120.90 |
+| 전체 커널 네이티브 컴파일 | 144.83 | 143.25 |
+| 위 컴파일 중 merge_global_ptrs | 109.65 | 108.14 |
+
+단일 측정에서 스레드 증설 효과는 작았다. 반복 탐색을 색인으로 대체하는
+[Quadrants #1013](https://github.com/Genesis-Embodied-AI/quadrants/pull/1013)이
+당시 후보였다. 현 고정본과 패치 직전 해당 소스는 줄 주석·공백을 빼면 같지만
+원본 diff를 바로 적용하는 검사는 7개 중 3개 구간에서 실패했다.
+고정본에 맞춘 이식과 후속 검증 결과는 위에 기록했다.
+기존 설치 캐시와 운영 상태·Compose의 합산 해시는 전후 동일했다.
+실험 로그와 분석은 `workbench/evidence/generated/physics-first-20261214/`에 있다.
+
+
+## D100 영역 진입 제동 · 2026-12-14
+
+GPU2 서버 UI invhug14 설치 이미지에 Pilot 수정본과 정책 자산을 읽기 전용으로 연결했다.
+최종본 1회 Home 출발, 2시점 10,186점. 계획 방향 −22.94°, 제동 전 약 59 mm 이동 방향 −35.14°.
+목표까지 41.70 mm에서 capture_band 제동, 5.43 mm 남기고 정지했다. 새 프레임 3011에서
+(−147.62,280.45) mm, #411, 여유 17.99 mm. trim 없이 5.01초 유지, 미끄럼 2.76 mm.
+주차부터 감싸기 진입까지 56.68초, 시작 승인부터 291.91초. 기존 stop은 108.17초와 315.26초였다.
+제동 예측과 정지 실측 상대좌표는 약 23.56 mm 차이가 있어 실측 재판정을 계속 요구한다.
+반복 성공률과 정식 릴리스 적용은 미검증이다. 기록은 workbench/evidence/generated/inverse-ui-20261214/band/task.
+앞선 스캔 중 피드백 시간 초과 2회, 중간본 band1·band3는 접근 중 coast_blocked 후 재계획 거절,
+band2는 Extend Arm node3 경계로 미세주차 후 성공. 최종본은 전개 여유와 마지막 12 cm 실측 경로를 반영했다.
+
+## D100 제동 후 실측 우선 · 2026-12-14
+
+GPU2 invhug14 서버 UI에서 직전과 동일한 설치 이미지에 Pilot 변경 파일을 읽기 전용으로 연결했다.
+Home 출발, 2시점 9,869점. 제동 34.86 mm, 정지 잔차 39.58 mm.
+새 프레임 3053의 (−109.08,349.44) mm는 여유 7.65 mm 적용 전에도 최근접 영역 밖 5.91 mm였다.
+1.08초 조회 후 기존 trim으로 복귀했다. (−107.46,307.37) mm에서 #4로 5.04초 유지, 미끄럼 1.06 mm.
+시작 승인부터 315.26초, 주차 107.04초. 제동 전부터 직전보다 약 41초 길었다.
+실제 생략은 단위 테스트에서만 확인했다. 서버에서 영역 안에 멈춘 경우는 미검증이다.
+기록은 workbench/evidence/generated/inverse-ui-20261214/stop/task, 비교는 상위의 compare-stop.py.
+시험 컨테이너 종료 확인. 설치판 핀은 변경하지 않았다.
+
+## D100 허용 영역 역조회 서버 UI · 2026-12-14
+
+GPU2 merry의 test와 같은 af8565bf 설치 이미지로 독립 루프백 invhug14에서 실행했다.
+수정 Pilot 파일과 D100 자산은 읽기 전용 마운트로 적용했다. test 핀 및 보안 세대는 그대로다.
+기록은 workbench/evidence/generated/inverse-ui-20261214/ 아래 first, second, third 및 task.
+앞선 세 회는 스캔 중 피드백 0.513/0.506/0.508초로 중단됐다. 별도 Sim 기동과 겹쳤다.
+네 번째는 cuRobo 준비 후 서버 UI로 Home과 (0.92,0,0.55) m 배치를 확인했다.
+SEE 두 시점 10,099점, AdaPoinTr 적용. 재관측 좌표 (−108.973,308.999) mm에서
+#27을 선택하고 5.02초 유지했다. 주차 62.49초, 시작 승인부터 305.12초.
+비교 대상 els-pivot-stop.QiQypK는 각각 81.25초와 260.00초다. 제동 시각 242.96초,
+trim 명령 246.88초. 스캔 종료 130.64초부터 이미 112초 이상 지나 45초 신선도
+검사에서 제자리 선택이 차단된다. 다음에는 제동 후 정지 상태에서 측정 갱신을
+먼저 시도하고, 실패하면 기존 미세보정을 유지하는 방안을 검토한다. 감시 한도는 유지했다.
+시험용 컨테이너와 가상 디스플레이 종료 확인. 정식 릴리스 교체 및 반복 성공은 미검증이다.
+
+## GPU 1 기동 · 비동기 렌더 워커 준비 · 2026-12-14
+
+이번 실험만 merry의 GPU 1(RTX A6000)에 Sim과 Pilot을 할당했다. 매번
+Sim 내부에서 단일 GPU UUID를 확인했다. 동일 이미지 `cfcd6f2ca86d`에서
+직전 MPPI·Go2 예열을 양쪽에 적용하고 워커 파일만 달리했다. 조건별 3회씩
+실측한 중앙값(초)이다. 전체는 노트북 warm3에서 `./elesim connections`
+직전부터 두 1280×720 트랙의 첫 디코딩까지다. WSL 시계 차이를 직전과
+같은 SSH 중점 표본으로 보정했다. 빈 캐시는 런타임만 비웠고 유지는
+직전 Sim 컨테이너와 캐시를 사용했다.
+
+| 조건 | 물리 완료 → 두 렌더 씬 빌드 완료 | 물리 완료 → 워커 준비 | 물리 빌드 진입 → 워커 준비 | 전체 |
+|---|---:|---:|---:|---:|
+| 빈 캐시 | 3.99 → 1.92 | 4.00 → 2.27 | 17.64 → 15.42 | 47.14 → 43.83 |
+| 유지 | 4.13 → 2.28 | 4.13 → 2.28 | 14.81 → 12.73 | 42.78 → 40.19 |
+
+기존 여섯 번 모두 관찰 씬이 나중에 완성됐다. 빈 캐시에서 관찰 모델 로딩
+1.65초, 손목 0.28초였고 씬 빌드는 1.70초와 1.69초였다. 정적 GPU
+워커가 물리 완료 전에 Genesis 초기화와 모델 로딩, 카메라 등록을 마치도록
+준비 순서를 바꿨다. 렌더 씬 빌드 시작과 실제 프레임 준비 판정은 그대로다.
+워커 준비는 여섯 쌍 모두 단축됐다. 전체는 첫 빈 캐시와 유지에서 각각
+0.33초·0.25초 늘었고 나머지 네 쌍은 줄었다. 전체 차이에는 물리 빌드 등
+다른 구간의 변동도 포함된다.
+
+관련 테스트 172개, 실제 DDS 토폴로지와 격리 릴리스 빌드·검증을 통과했다.
+개발 환경의 선택 실행 카메라 테스트 2개는 건너뛰었다. 실험 래퍼를 복원하고
+등록과 임시 캐시를 정리했다. 기존 서버 파일 5,371개와 양쪽 운영 상태 및
+서버 Compose 해시가 일치했다. 운영 릴리스는 그대로다. 기록은
+`workbench/evidence/generated/render-gpu1-20261214/`에 있다.
+
+## GPU2 기동 · Go2 제어기 초기화 예열 · 2026-12-14
+
+직전 MPPI 개선을 양쪽에 적용하고 동일한 Sim 이미지 `cfcd6f2ca86d`와
+실험용 SROS2 등록으로 3회씩 비교했다. 전체는 `./elesim connections`
+실행 직전부터 노트북의 관찰·손목 영상 첫 디코딩 중 늦은 쪽까지다.
+WSL의 시계 오차를 직전과 같은 방식으로 보정했다. 각 칸은 중앙값(초)이다.
+
+| 조건 | Go2 제어기 초기화 | 물리 완료 → 워커 준비 | 전체 |
+|---|---:|---:|---:|
+| 빈 런타임 캐시 | 7.55 → 0.46 | 9.67 → 3.59 | 48.36 → 43.70 |
+| 같은 컨테이너 캐시 유지 | 0.51 → 0.45 | 3.71 → 4.56 | 42.53 → 44.30 |
+
+별도 프로파일에서 제어기 생성 10.36초 중 10.11초가 `set_dofs_armature`에
+걸렸다. 설치용 물리 씬에서 다리 초기 자세와 로컬 MPC 관절 관성을 적용해
+Quadrants 커널을 준비한다. 실제 기동의 물리값 적용과 검증 경로는 유지했다.
+기존 예열본을 바탕으로 임시 프로세스에서 관절 관성 예열에 8.44초가 걸렸다.
+이 과정에서 생성한 Quadrants·CUDA 트리만 실험 등록에 읽기 전용으로 연결했다.
+전체 설치 소요 시간, 새 이미지 발행과 운영 적용은 이번 검증에 포함하지 않았다.
+
+빈 캐시 전체는 세 쌍 모두 단축됐다. 유지는 순서대로 2.38초 단축, 2.99초 증가,
+0.60초 단축으로 개선을 확인하지 못했다. 공유 GPU 부하와 기동 전 검사 시간에
+편차가 있었다. 두 번째 기준 빈 캐시 측정 종료 후 중단 요청 중 호스트 도우미의
+응답이 끊겼다. 양쪽 역할 정지 확인 후 종료를 재시도해 완료했고 같은 컨테이너와
+96 MiB 캐시로 다음 기동을 측정했다. 실험 래퍼를 복구하고 등록과 임시 캐시를
+정리했다. GPU2 기존 파일 5,371개와 양쪽 운영 상태, GPU2 통합 Compose의
+해시가 일치했다. 기록은 `workbench/evidence/generated/controller-init-20261214/`에 있다.
+
+## GPU2 기동 · 물리 빌드와 MPPI 초기화 중첩 · 2026-12-14
+
+Lap 2와 같은 GPU2·노트북에서 실험용 시스템을 새로 등록했다. Sim 이미지
+`cfcd6f2ca86d`와 설치 예열본을 유지하고 변경한 MPPI 구현만 읽기 전용으로
+추가해 비교했다. 매 회 기존 빈 캐시·유지, 변경 빈 캐시·유지 순으로 3회씩
+측정했다. 빈 캐시는 실험용 런타임 캐시만 비웠고 유지는 직전 컨테이너와
+캐시를 다시 썼다. 전체는 `./elesim connections` 직전부터 노트북의 두 영상
+첫 디코딩까지다. WSL 시계 오차를 앞뒤 SSH 표본으로 보정한 중앙값(초)이다.
+
+| 조건 | MPPI 준비 | 물리 빌드 | 빌드 진입 → 렌더 워커 준비 | 전체 |
+|---|---:|---:|---:|---:|
+| 빈 캐시 | 7.79 → 4.08 | 13.45 → 10.55 | 24.53 → 19.81 | 53.64 → 48.47 |
+| 캐시 유지 | 8.45 → 3.98 | 14.04 → 11.45 | 18.25 → 15.62 | 45.32 → 43.62 |
+
+물리 빌드 중 Quadrants 배열 생성과 Genesis 충돌 후보·지지점 계산이
+JAX 초기화 및 실행 파일 복원과 겹쳤다. 별도 진단에서 직렬화하니 빌드 진입부터
+워커 준비가 22.11초에서 24.59초로 늘었다. 병렬 실행을 유지하고 모터 제약
+세 형식을 같은 입력 크기로 맞춰 JIT 실행 파일을 하나로 줄였다. MPPI 스레드
+CPU 시간은 진단 각 1회에서 6.25 → 2.41초였다. GPU 전체 부하가 달랐고
+캐시 유지 첫 비교에서는 전체가 0.80초 늘어 매번 단축을 보장하지 않는다.
+
+GPU2에서 180개 입력의 힘·궤적·비용·난수 상태가 정확히 일치했다.
+임시 경로에서 단일 GPU 예열 실행 파일 1개 생성을 확인했다. 다중 GPU 설치와
+폐루프 장기 구동은 이번에 확인하지 않았다. 실험 등록을 해제했고 기존 GPU2
+캐시 및 운영 파일 5,371개의 SHA-256과 양쪽 운영 등록을 확인했다.
+운영 릴리스는 그대로다. 측정 자료는
+`workbench/evidence/generated/mppi-build-20261214/`에 보관했다.
+
+## GPU2 기동 Lap 2 · 2026-12-14
+
+GPU2 merry와 노트북 warm3에서 별도 SROS2 시스템 `lap2bench14`로
+실측했다. 운영 `test`의 등록과 고정 릴리스는 변경하지 않았다. 등록·인증서
+발급 후 매번 `./elesim connections --system lap2bench14 --port 18767`을
+실행하기 직전부터 노트북의 관찰·손목 WebRTC 트랙이 각각 첫 1280×720
+프레임을 디코딩한 시점 중 늦은 쪽까지다. API가 열리면 바로 시작을 요청했다.
+기준과 최종은 빈 캐시와 같은 컨테이너의 캐시 유지 재기동을 세 쌍씩 측정했다.
+각 행은 초 단위 중앙값이다. 병렬 구간과 서로 다른 실행의 중앙값을 더하지 않았다.
+
+| 구간 | 최초 기록 | Lap 1 빈 캐시 | 기준 빈 캐시 | Lap 2 빈 캐시 | 기준 유지 | Lap 2 유지 |
+|---|---:|---:|---:|---:|---:|---:|
+| 관리자 실행 → Sim 시작 | 30.56 | 24.21 | 25.47 | 12.96 | 25.17 | 12.59 |
+| Sim 시작 → 빌드 진입 | 57.37 | 18.54 | 19.20 | 13.18 | 18.85 | 12.90 |
+| 물리 씬 빌드 | 240.13 | 7.07 | 8.33 | 13.13 | 7.48 | 14.56 |
+| 물리 완료 → 제어기·워커 준비 | 57.39 | 16.80 | 19.19 | 8.53 | 16.52 | 3.98 |
+| 준비 → 두 프레임 생성 | 25.36 | 2.28 | 2.24 | 1.88 | 0.77 | 0.84 |
+| 영상 준비 → 두 디코딩 | 약 0.91 | 2.04 | 1.34 | 0.70 | 2.65 | 0.90 |
+| 전체 | 약 411.72 | 70.935 | 76.65 | 50.29 | 69.50 | 46.27 |
+
+최초는 제공된 과거 구간의 합, Lap 1은 이전 단일 측정이며 당시 유지 재기동은
+61.327초였다. 이번 기준은 Lap 1의 `c7dd6862`다. 빈 캐시는 69.32~78.85초에서
+48.60~53.76초로 34.39%, 유지는 68.80~73.19초에서 44.67~46.57초로
+33.43% 단축됐다. 45초와 40초 도전 목표는 미달했다. WSL 벽시계 역행과
+단조 시계의 약 8% 빠른 진행을 관측해 양 끝의 단조 시각을 SSH 왕복 중점
+표본으로 GPU2 시각에 보간했다. 보정 전 노트북 벽시계 중앙값은 각각
+75.57→49.75초, 70.31→47.28초다. SSH 표본 RTT 중앙값은 약 12ms였다.
+초기 비계측 기준 세 쌍의 벽시계 중앙값은 75.24초와 72.62초다.
+
+### 발행과 적용 범위
+
+| 구간 (초) | Lap 1 새 예열 | Lap 2 새 예열 | Lap 1 호환 | Lap 2 호환 |
+|---|---:|---:|---:|---:|
+| Numba | 36.843 | 39.005 | 1.718 | 1.849 |
+| 물리·렌더·MPPI | 358.177 | 358.615 | 3.773 | 4.337 |
+| 예열 합계 | 395.020 | 397.620 | 5.491 | 6.186 |
+| 이미지 빌드와 예열 포함 발행 | 510.498 | 512.790 | 109.342 | 112.190 |
+
+GPU2의 기존 설치와 Docker 계층을 유지했다. Lap 1 B 아카이브에 기동 관련
+Sim 변경과 설치기 변경만 적용했다. 동시 작업 중인 제어기 등 다른 변경은
+전송하지 않았다. 새 릴리스 `ace6a256`의 물리 씬 최초 빌드는 238.52초,
+렌더 예열 56.23초는 두 GPU 가시성 조건의 JAX 작업과 겹쳤다. 발행 후
+별도 빈 캐시로 첫 기동은 53.55초였다(1회, 첫 렌더 세부 계측 포함).
+영상 패키지 설명만 바꿔 다른 이미지의 릴리스 `010cdf8d`를 발행했다.
+데이터 지문 `033cdbeb`가 같고 두 설치 사본의 Numba 13개와 나머지
+306개 파일은 모두 SHA-256이 일치하고 inode는 달랐다. 호환 발행은
+예열을 98.44% 줄였지만 Lap 1보다 빨라지지는 않았다. Pilot·UI를
+재사용한 호환 빌드도 83.9초가 걸렸고 이미지 전송에 69.6초를 썼다. 기존 빌더의 이미지 전송과
+최초 물리 커널 컴파일이 남는다. 호스트와 엔진 소유권을 건드리거나
+물리 컴파일 방식을 바꾸는 작업은 이번 범위에서 제외했다.
+
+### 임계 경로와 중단 근거
+
+- 작업별 SSH 조회 채널로 원격 명령 실행 준비를 공유했다. 등록 확인
+  2.34→0.34초, 사전 검사 4.24→2.28초, 상태 조회 4.86→0.59초,
+  GPU2 실행 호출 7.51→3.39초다. 각 검사는 다시 실행한다. 노트북 API
+  준비 2.18초, GPU2 네트워크 준비 4.53초는 남는다. GPU2는 direct-host다.
+  실행 직전 검증과 변경 명령을 조회 채널에 넣지 않았다.
+- 프로파일에서 동결된 importlib 프레임 873회의 소스 조회가 4.07초였다.
+  Quadrants 1.3.3의 해당 프레임만 제외해 런타임 import가 12.67→6.81초가 됐다.
+  일반 프레임 456회는 기존 경로다. 별도 importtime에서 진입 모듈 0.61초,
+  torch 2.36초, Genesis 11.48초였으며 중첩된 누적 시간이다.
+- 관리자·UI만 바꾼 탐색 62.82초에서 카메라 import만 앞당기면 63.58초였다.
+  JAX까지 동시에 시작하면 60.82초였지만 로봇 로딩이 2.49→6.72초가 되어
+  이 순서는 폐기했다. import 수정만 추가한 탐색은 55.14초였다. 이 값은
+  각각 1회 벽시계 기록이다. 최종은 에셋 준비 후 두 워커의 import를 시작하고
+  로봇 로딩 후 MPPI를 물리 빌드와 겹쳤다. 두 렌더 씬 생성 완료가 물리 완료
+  후 19.19→3.70초로 당겨졌다. 빈 캐시에서는 제어기, 유지 시에는 관찰
+  워커가 늦게 끝났다. GPU 경합과 함께 물리 구간은 늘었다. 각 실행에서 빌드
+  진입부터 두 워커 준비까지 잰 중앙값은 빈 캐시 27.64→21.48초, 유지
+  23.22→18.65초였다. 두 씬의 동시
+  빌드나 독립 워커의 통합은 피하고 세 차례의 순서 비교에서 종료했다.
+- 물리 빌드 프로파일 8.59초 중 충돌기 초기화 3.44초, 커널 materialize
+  84회 2.50초, 지지점 표 생성 1.40초는 일부 겹친다. 충돌·솔버 설정
+  변경 없이 줄일 여지가 제한적이다. 첫 캡처에서 관찰·손목 렌더는 각각
+  0.61초·0.50초, 색상 변환은 약 8ms, 손목 깊이 변환 20ms, 공유 메모리
+  쓰기는 각각 1.2ms·2.2ms였다. UI 빌드 중 거절에만 재시도 간격을 조정했다.
+  유지 시 마지막 세션 요청부터 두 디코딩까지는 0.41초였다.
+
+### 검증과 남은 작업
+
+- 측정 중 자체 빌드·회귀 검사를 중단했다. 노트북 eth0 MTU 1360, 기존
+  Tailscale 경로와 SROS2 설정을 유지했다. 시작 전 GPU 2 사용률은
+  27~42%였고 다른 작업이 있었다. 최종 Sim 계측을 뺀 빈 캐시 1회는
+  53.52초로 관측 범위 안이다. 계측 비용 자체를 정밀 분리하지 못했다.
+- 디코딩 뒤 17.7~19.8초 관측한 노트북 두 영상은 보정 약 30 FPS였다.
+  세 쌍에서 재시작이나 기록된 step 누락이 없었다. Sim step/s 중앙값은
+  빈 캐시 8.9→14.3, 유지 12.3→17.6이다. GPU 2 전체 메모리 증가량은
+  각각 10324→8072, 8072→5568 MiB였다. 컨테이너 CPU 단일 표본의
+  중앙값은 497→911%, 546→549%로 특히 빈 캐시에서 증가했다. 공유 GPU
+  부하 및 처리량이 달라 성능 개선이나 무회귀를 확정할 수 없다. 4096개
+  샘플, 4회 반복, 50/100 Hz 설정을 확인했다. 실시간 제어 주기 충족,
+  주행·접촉의 수치 동등성, 장시간 부하, 실물, 외부 TURN/NAT는 미검증이다.
+- 설치된 개발 래퍼에서 관련 테스트 266개 통과·2개 건너뜀, 설치기 그룹
+  1521개 통과·3개 건너뜀, 네 프로세스 실제 DDS 토폴로지와 별도 릴리스
+  빌드·검증이 통과했다. Sim wheel과 생성 컨텍스트의 패치도 확인했다.
+  전체 검사 중 Pilot 정착 판정, Sim 개발 환경의 libcuda 부재, 감싸기
+  경로 한계, 클래스 길이 제한(SimScene·UiSimSession 포함), 보행 분석,
+  실험 도구의 Node 부재와 경로 한계로 여섯 그룹이 실패했다.
+- 두 시스템의 실험용 래퍼를 복원하고 전용 등록과 컨테이너를 제거했다.
+  GPU2 기존 Numba 126개, 물리 등 2232개, test 2054개 파일과 노트북
+  test 토폴로지·상태, GPU2 통합 Compose 해시가 시작 전과 같았다.
+  실험용 캐시 사본 17개만 제거했다. 발행물과 진단 기록은 보존했다.
+- GPU2 최신 Sim 발행과 설치 도구는 갱신됐다. 관리자는 설치 래퍼 사본으로,
+  UI는 기존 `9ed69ab5` 이미지에 변경 모듈을 읽기 전용으로 연결해 검증했다.
+  운영 적용 전 현재 통합 소스의 회귀 실패를 해소하고 관리자·UI를 정식
+  배포한 뒤 승인된 릴리스를 명시적으로 등록·교체해야 한다. 다음 조사 대상은
+  공유 GPU 부하를 통제한 물리 빌드와 MPPI 경합, 빈 캐시의 제어기 초기화다.
+
+측정 스크립트와 실행별 기록은 로컬
+`workbench/evidence/generated/startup-lap2-20261214/`의 README.md,
+metrics.md, timelines.md, audit.log, preserved.log와 각 실행 로그에 있다.
+
+## D100 역방향 허용오차 조회 · 2026-12-14
+
+Pilot 모바일 경로에 완전 측정 81곳 중 중심 성공 80곳의 정책별 허용 영역을 연결했다.
+15 mm 간격 117곳에서 위치 추정 3 mm 및 드리프트 4 mm를 남기면 기존 동일 분기
+17점 검사는 1곳, 새 조회는 41곳을 선택했다. GPU2 기존 Sim 환경의 자유 몸체 병렬
+재생에서 24개 정책으로 41곳 모두 감싸기·들기·5초 유지를 통과했다. 다리 명령을
+고정하면 41곳 전부 2.68~2.87초에 회전 0.5도를 초과했다. 설치된 PlantedStanceHold를
+50 ms 간격으로 적용하면 중단 조건 발생은 0곳이었다. 감시는 두 경우 모두 기록만 했다.
+재생기는 정지 상태에서 출발하며 UI·보행 직후의 실제 인계와 실물은 미검증이다.
+로컬 결과는 workbench/evidence/generated/hugcapture/inverse-test/{map.html,results.csv}.
+
+## GPU2 설치 예열과 두 영상 최초 디코딩 · 2026-12-13
+
+GPU2 merry와 노트북 warm3에 별도 SROS2 시스템 `bootbench13`을 등록했다.
+기준 Sim은 `7e7325ea`, A는 `f543d724`, B와 C는 `c7dd6862`다.
+기준은 기존 물리·JAX 예열이 적용된 버전이다. A와 B는 영상 모듈 설명만 달라
+이미지가 다르고 데이터 지문은 `033cdbeb`로 같다. 설치되어 있던 Docker 계층과
+의존성은 유지했다. A는 호환 예열 사본이 없는 새 Sim 발행이며 깨끗한 호스트의
+전체 설치 시간은 미측정이다. B는 A의 설치 사본을 재사용했다.
+
+| 설치 작업 (초) | A 새 컴파일 | B 호환 사본 |
+|---|---:|---:|
+| 기본 Numba 8개 시그니처 | 36.843 | 1.718 |
+| 물리·렌더·MPPI | 358.177 | 3.773 |
+| 위 두 순차 구간 합계 | 395.020 | 5.491 |
+| 이미지 빌드와 예열 포함 발행 전체 | 510.498 | 109.342 |
+
+A의 물리 씬 빌드 234.40초는 남는다. 그 뒤 임시 렌더 예열 55.34초는
+JAX 두 GPU 가시성 조건의 컴파일과 병렬 실행됐다. 렌더 시간을 다시 더하지
+않았다. 직전 설치기로 기본 Numba만 새로 만든 별도 측정은 43.20초였다.
+두 설치 사본의 파일 13개와 306개는 각각 SHA-256이 같고 inode는 달랐다.
+
+기동은 등록·인증서 준비 후 `./elesim connections --system bootbench13 --port 18766`
+실행 직전부터 노트북 WebRTC 두 트랙의 첫 1280×720 디코딩 중 늦은 쪽까지
+조건별 1회 측정했다. A·B는 임시 Sim 실행 캐시를 각각 비웠고 C는 B와 같은
+컨테이너·캐시로 재기동했다. 노트북은 설치 래퍼를 복사하고 변경한 연결 관리자
+모듈 하나만 읽기 전용으로 연결했다. 운영 설치본에는 적용하지 않았다.
+구간 경계는 양 호스트 Docker 시각을 사용하며 합계는 노트북 시계만 사용한다.
+
+| 구간 (초) | 기준 빈 캐시 | A | B | 기준 유지 | C |
+|---|---:|---:|---:|---:|---:|
+| 1. 연결 관리자 → Sim 시작 | 28.737 | 41.083 | 24.214 | 29.795 | 24.580 |
+| 2. Sim 시작 → 씬 빌드 진입 | 38.969 | 18.466 | 18.537 | 18.400 | 15.151 |
+| 3. 물리 씬 빌드 | 9.409 | 8.614 | 7.068 | 8.428 | 5.575 |
+| 4. 빌드 완료 → 두 렌더 워커 준비 | 44.104 | 17.184 | 16.804 | 16.046 | 13.347 |
+| 5. 준비 → 두 프레임 생성·준비 판정 | 27.622 | 2.169 | 2.276 | 0.814 | 0.696 |
+| 6. 준비 판정 → 두 영상 디코딩 | 1.512 | 2.187 | 2.035 | 2.628 | 1.979 |
+| 전체 | 150.353 | 89.703 | 70.935 | 76.110 | 61.327 |
+| 같은 실행 캐시 조건 대비 단축률 | — | 40.34% | 52.82% | — | 19.42% |
+
+- 1번은 같은 SSH 연결에서 세 명령의 응답이 일치했고 분리 실행 8.93·8.93초,
+  일괄 실행 4.47·4.44초였다. 실제 B 사전 검사는 4.40초였다. A는 개발
+  검사와 겹쳤고 노트북 네트워크 준비만 15.29초가 걸렸다. A와 B의 기동
+  차이 전체를 설치 캐시 재사용에 귀속할 수 없다.
+- 2번은 추가 Numba 묶음을 제공한 뒤 로봇 로딩이 13.73→2.27초였다.
+  3번은 기존 커널 캐시가 작동하며 솔버·충돌 경로를 유지했다. 추가로 2초
+  이상을 안정적으로 줄일 독립 작업을 확인하지 못했다.
+- 4·5번은 기준 이미지의 별도 격리 실험에서 합계 56.38초, 추가 Numba만
+  적용하면 24.23초, 렌더 예열을 포함하면 17.54초였다. 실제 B에서는
+  컨트롤러 초기화 후 워커 대기가 0.52초였다. 두 워커 모두 RTX A6000을
+  사용했다. MPPI 4096×4와 실제 두 프레임을 기다리는 절차를 유지했다.
+- 6번은 마지막 세션 요청부터 디코딩까지 0.50~0.56초였다. 나머지는 주로
+  준비 전 거절 후 재시도 대기다. 다섯 관측에서 평균 2초 미만이어서
+  요청 빈도와 세션 정책을 유지했다. A는 두 디코드 기록이 한 줄에 붙어
+  원본 로그에서 동일 시각으로 두 이벤트를 추출했다.
+
+기존 GPU2 캐시 파일 1,855개와 인스턴스 Compose 해시가 모두 일치했다.
+운영 `test`는 `af8565bf`에 고정되어 있다. 실험 등록은 양쪽에서 해제했다.
+노트북 실험 자료를 별도 보관한 뒤 이미지 정리 모의 실행의 후보는 0개였다.
+선별 231건 통과·2건 생략, 설치기 1,516건 통과·3건 생략, 실제 DDS topology,
+격리 릴리스 build/verify 통과. 전체 검사는 Pilot 제어·정렬, 개발 환경
+Sim의 libcuda.so 미탐지, wrap-grasp 경로, 기존 클래스 길이 제한과
+debug-tools·experiment-tools 실패가 남았다. 장시간 영상 FPS·화질과
+물리 궤적 동등성은 별도 검증하지 않았다. 다음 후보는 연결 관리자의 상태
+조회와 Sim·렌더 프로세스의 의존성 로딩이다.
+실측 및 검사 기록은 `workbench/evidence/generated/startup-pass-20261213/`에 있다.
+
+## W+Q 속도 추종 · 2026-12-13
+
+GPU2 merry/test Sim 이미지 `ded33b0663df`에서 기존 대각선 하중 인계와 회복기를
+유지하고 지지발 감쇠 기준에 발별 회전 속도 성분을 추가했다. 전진 가속에 비례해
+실제 달성한 명령 방향 yaw 속도만 반영한다. ZED Mini Home 평지, 10 ms에 4서브스텝,
+JAX MPPI 4096×4, 준비 180틱 후 직접 W+Q (+0.8 m/s, +0.8 rad/s) 350틱.
+대조군의 모든 링크 위치는 직전 하중 인계 실험과 같았다. 수치는 기존→수정 순이다.
+
+| 시드 | 전체 전진 m/s | 전체 회전 rad/s | 순항 전진 RMSE m/s | 순항 회전 RMSE rad/s | 해제 후 Stand |
+|---|---|---|---|---|---|
+| 42 | 0.603→0.576 | 0.429→0.666 | 0.114→0.107 | 0.363→0.188 | 1.49→1.50초 |
+| 43 | 0.567→0.577 | 0.392→0.654 | 0.132→0.096 | 0.424→0.182 | 1.50→1.49초 |
+
+매 틱 수평 변위를 해당 틱 중간 heading에 투영하고 yaw를 펼쳐 차분했다.
+순항은 입력 1.50~3.50초로 정의했다. 수정 후 순항 평균 (전진, 회전)은
+(0.791, 0.839), (0.790, 0.834)다. 전후 모두 보행 회복과 제동 발 재배치 0회,
+Stand 50표본 확인. 시드 42의 전체 전진 평균은 악화했고 최대 절대 롤은
+4.90→7.34°였다. 후보 선택과 최종 재생에 같은 두 시드를 사용했다.
+설치판 UI·미사용 시드·반대 방향은 미검증이다. 원본·지표·영상은
+`workbench/evidence/generated/wq-speed-20261213/`에 있다. 설치 서비스는 변경하지 않았다.
+
+## 테스트 전수 검토 · 2026-12-13
+
+**0~10단계 테스트 관리 검토 완료. 필수·확장 모두 실패, 릴리스 격리 검증 통과.**
+[변경별 명령과 실패 전달](../workbench/tests/README.md) · [정독 대장과 해시 대조 명령](test_review.md).
+main 651daaaa와 동시 로컬 변경을 포함한다. workbench/tests 533개 전부 대조, 미기록·변경 잔여 0개.
+Python·CJS 527개 99,855줄이다. 시작 시 523개 99,564줄과의 차이에는 다른 작업도 포함된다.
+
+공식 warm3-ram의 기존 개발 환경에서 required 18종 중 15종 통과, extended 5종 중 2종 통과.
+설치기와 실제 로컬 DDS·WebRTC, 원본 대조 후 결함 주입 7건은 통과했다.
+실패 영역은 아래와 같다. 별도로 개발 환경의 Node 부재로 확장 Hug C 2실패·10준비 오류가 발생했다.
+해당 12건은 호스트 통과. Node가 포함된 승인된 개발 환경에서 experiment-tools 재확인이 필요하다.
+실기·GPU2·훈련·신규 이미지 빌드는 하지 않았다. 그룹별 생략과 실행 근거는 대장 10절을 본다.
+
+Sim 3단계. 배포 YAML은 4fa7918b에서 MPPI 4096×4로 변경, 미지정 기본값은 2다.
+architecture 배포 예산·서브스텝 서술과 차이가 있다. Newton CUDA 그래프는 dev에서 libcuda.so
+부재, 임시 로딩 진단에서도 SM 8.6 조건부 그래프 캐시 실패. 패치된 Sim 환경에서 test_newton_graph_arguments.py 재검증 필요.
+
+Pilot 4b.2 운영 결함 재현. 이전 capture.stop 도중 새 캡처가 live가 되면 이전 종료가
+표시 상태를 stopped로 덮는다. 새 객체는 유지된다. [재현 절차](test_review.md#4b2-캡처-교체와-추적).
+운영 수정과 표시 상태 보존 검증은 Pilot 담당 후속 작업이다.
+
+Pilot 4c.2 운영 결함. docs/curobo.md의 연속 실측 3개 요구와 달리 1개 재사용으로 완료된다.
+test_arm_trajectory.py의 test_settling_requires_three_distinct_measurements_not_three_control_ticks
+실패. Pilot 담당이 새 측정마다 한 번만 안정성 카운터를 증가시킨 뒤 재검증해야 한다.
+
+Research 7b.2 분석기 결함. 낙상 없음에서 낙상으로 바뀌면 종합 실패이나 no_fall_regression은 True.
+보행 담당이 evaluate_pitch_trim의 신규 낙상 표기를 수정한 뒤 analysis-tools의 test_new_fall_is_a_regression_even_with_lower_pitch 재검증 필요.
+
+Research 7c.4 호스트 공유 mapper.html과 현재 URDF 불일치. test_baked_envelope_contains_independent_fk_between_samples 실패.
+node0와 하우징의 거리 144.5→141.5 mm로 preparation_envelope()도 거부한다. 연구 담당의 기준점·지도 갱신 전 호환 미인증.
+
+Research 7g.1 필수 wrap-grasp 실패. 퇴역 과제의 기본 경유점 −166, −166.67 mm가 현재 기구 하한 −130 mm 밖이다.
+연구 담당이 역사적 기구 재현과 현재 기구용 재설계 중 기준을 정한 후 test_start_path와 물리 경로 재검증 필요.
+
+Tools 8b 가독성 검사 실패. Pilot 2개, Sim 2개, UI 1개 운영 클래스가 1,000줄 상한을 넘었다.
+담당별 분리 검토가 필요하다.
+
+재개 시 위 대장 첫 명령으로 변경과 신규 파일부터 확인한다. 우선 재검증 대상은 Pilot 4c.2다.
+담당 수정 후 실행 안내의 settling_requires → pilot → required 순으로 재검증한다.
+Go2 기립은 10a에서 별도 프로세스로 검증했으며, 운영 분석기들을 같은 프로세스에서
+서로 다른 HiGHS 스레드 설정으로 호출하면 보정량이 0이 될 수 있다.
+
+## GPU2 Sim 릴리스 간 설치 캐시 재사용 · 2026-12-13
+
+GPU2에서 기존 `5e43e937`(이미지 `b1c34ec1`)의 설치기로 격리된 빈 물리·MPPI
+캐시를 생성했다. 이 실행에 한해 새 지문 코드를 같은 이미지에 읽기 전용으로
+연결해 두 번 일치하는지 확인하고 새로 만든 결과를 호환성별 저장 경로에
+등록했다. 기록 없는 구형 캐시를 임의로 채택하지 않았다. 새 설치기는 예열
+성공 시 이 저장 단계를 자동 수행한다. 모델·설정 스냅샷 `033cdbeb` 그대로
+새 릴리스 `7e7325ea`(이미지 `bc91f68a`)를 발행했다. 실제 발행 로그의
+물리·MPPI 캐시 준비는 **3.702초**로, 씬 빌드와 JAX 컴파일을 건너뛰었다.
+
+동일한 설치 명령의 프로세스 경과 시간은 각 1회 **361.999→3.398초**였다.
+적용 전 씬 빌드 241.93초, JAX 예열 39.681초와 40.428초를 포함한다.
+별도 측정한 이미지별 Numba는 42.944→36.826초였다. 이전 Numba 측정은
+기준 JAX 실행과 일부 겹쳤다. Numba 차이를 재사용 효과로 보지 않는다.
+구간별 합산은 404.94→40.22초이며 연속 설치나 이미지 빌드 포함 시간은 아니다.
+호환성별 사본이 없는 최초 설치에는 여전히 컴파일이 필요하다.
+
+183개 파일의 SHA-256 집계가 일치하고 복사본과 원본 inode가 달랐다.
+설치 계측 전후 기존 설치 및 엔드포인트 캐시 파일 1,475개와 Compose 해시가
+일치했다. `test`는 `af8565bf`에 고정했다. WSL 재시작 뒤 빈 임시 실행 캐시로
+새 이미지의 기동도 두 번 확인했다. 씬 빌드는 6.89초와 8.66초, JAX는
+두 번 모두 세 형식에 적중했고 두 카메라 워커가 준비됐다. 두 기동 검증 모두
+원래 캐시를 읽기 전용으로 연결했지만 다른 Sim 실행이 겹쳐 전체 해시 검사는
+실패했다. 차이는 JAX 접근 시각 파일 3개뿐이며 컴파일 파일은 그대로였다.
+호스트 선별 108건, 복구된 개발 환경 선별 109건, Sim·Setup wheel 내용,
+격리 릴리스 build/verify와 DDS topology 검사를 통과했다. 설치기 전체는
+1,508건 통과, 3건 생략이다. 전체 품질 검사의 pilot, sim, wrap-grasp,
+quality-tools, debug-tools, experiment-tools 그룹은 실패했다. Sim 실패는
+설정 기대값, 개발 환경 libcuda.so 미탐지, 씬 재구성 테스트 대역 문제였다.
+기록은
+`workbench/evidence/generated/sim-reuse-gpu2-20261213/`에 있다.
+
+## GPU2 Sim 설치 시 MPPI JAX 예열 · 2026-12-13
+
+GPU2에 발행한 Sim `5e43e937`에서 물리 씬 빌드 완료부터
+`[sim-camera] render workers ready`까지 각각 1회 측정했다.
+동일한 설치용 물리 캐시를 사용하고 매번 빈 임시 XDG 캐시에서 시작했다.
+설치 시 만든 JAX 캐시만 제외한 경우 63.24초, 포함한 경우 38.48초로
+24.76초(39.2%) 단축됐다. 두 영상의 첫 프레임과 UI 디코딩은 측정하지 않았다.
+
+모터 제약 입력 0·1·12행 모두 캐시에 적중해 JIT 예열이 50.188초에서
+5.669초로 줄었다. 병렬로 시작한 카메라 워커 두 개가 모두 준비된 시점은
+각각 씬 빌드 완료 후 39.09초와 38.48초였다. 적용 후 컨트롤러 초기화를
+마치고 워커를 기다린 시간은 21.60초다. 설치 시 GPU 3개와 1개가 보이는
+환경의 JIT에 각각 49.586초와 48.867초가 들었다.
+
+다른 작업이 기존 캐시에 쓴 예비 실행은 제외했다. 최종 두 실행은 기존
+엔드포인트 캐시를 읽기 전용으로 연결했고 전후 해시가 같았다. 앱 설정과
+Compose 파일도 동일하며 `test`는 `af8565bf`에 고정돼 있다.
+호스트 테스트 168건과 Sim·Setup wheel 내용 검사를 통과했다. 로컬 Docker
+데몬에 연결되지 않아 개발 컨테이너 전체 검사와 전체 릴리스 검증은 미실시했다.
+측정 자료는 `workbench/evidence/generated/sim-jax-install-gpu2-20261213/`에 있다.
+
+## HugCapture · D100 허용오차 · 2026-12-13
+
+오프라인 연구로 323개 q 자세, 469개 XY 중심, 45,493개 조건을 계산했다.
+기본 격자 중 11,274건에 Genesis 관측이 있다. 신규 추천점 #212는
+(−160.907, 251.577) mm로, GPU2에서 기본 97건과 추가 212건 모두
+들어올려 5초 유지했다. 같은 309건 모두 몸체 중단 조건을 넘었다.
+중단 여부만 기록하고 계속한 Stand 실험이므로 Pilot의 실제 완주를 입증하지 않는다.
+기존 4,365건에서 경량 계산 1.165초, Genesis 재생 190.97초.
+신규 3차 24점에서 단독 검출 13/16, 1,552/2,328건을 실측으로 확인하면
+16/16이다. 앞선 독립 검증에는 최대 28 mm 과대평가도 있었다.
+운영 기준은 바꾸지 않았으며 다른 직경은 미검증이다.
+[결과](../workbench/research/experiments/hugcapture/REPORT.md)와
+[방법](../workbench/research/experiments/hugcapture/README.md)을 참조한다.
+
+## D100 자유 몸체 XY 배치 오차 · 2026-12-13
+
+GPU2에서 동일 명령·다리 Stand 게인 90/6을 쓰고 몸체 고정을 해제했다.
+4초 안정화 후 실측 몸체 기준으로 배치했다. Pilot 감시식을 10 ms 간격으로
+별도 계산하고 명령은 계속 보냈다. 0 mm 45/45, 오차 4,284/4,320건에서
+5초 유지에 성공했다. 오차군 4,305건은 회전 0.5°를 먼저 초과했다.
+그중 19건은 이후 물리 오류, 2건은 시간 초과였다. 나머지 15건은 몸체
+기준 초과 전 물리 오류였다. 대조군까지 포함한 성공 4,329건 전부에서
+병진 3 mm와 좌표 변화 4 mm도 이후 초과했다. 주차 후 제어기나 실제
+Pilot 중단을 실행한 결과가 아니다. 조건당 1회이며 상세 자료는
+`workbench/evidence/generated/d100-free-offsets-20261213/`에 있다.
+
+## D100 XY 배치 오차 · 2026-12-13
+
+GPU2 merry/test Sim 단독 재생, HEAD `651daaaa`와 로컬 연구 코드. 기존 45개
+기본 해의 명령을 그대로 사용했다. 16방향 × 6반경 × 45점 중 4,300/4,320건이
+5초 유지까지 통과했다. 2·5·10·15 mm 각 720/720, 20 mm 717/720,
+30 mm 703/720이다. 내점 21개에서 2,016/2,016, 경계 24개에서 2,284/2,304.
+추가 대조군 0 mm는 45/45에서 기존 단일 환경별 판정과 성공 틱까지 일치했다.
+고정 몸체, 단일 시드, 조건별 1회다. 연속 영역은 미검증이다.
+결과는 `workbench/evidence/generated/d100-offsets-20261213/`에 있다.
+
+## W+Q 대각선 지지 인계 · 2026-12-13
+
+GPU2 merry/test Sim 이미지 `ded33b0663df`에 전후 제어기를 각각 마운트했다.
+Genesis 평지 ZED Mini Home에서 Stand 준비 180틱 후 W+Q (0.8 m/s, +0.8 rad/s)
+350틱을 직접 입력하고 해제했다. 물리 10 ms × 4서브스텝, JAX MPPI 4096×4,
+시드 42·43 각 1회다. 각 전후 최초 링크 위치 차이는 91틱이었다.
+X·yaw는 키 유지 구간의 월드 X 변위와 회전각, 최대 절대 자세와 회복 횟수는
+Stand 50표본 또는 고장까지다.
+
+| 시드·버전 | X (m) | yaw (°) | 최대 롤/피치 (°) | 회복 | 해제 후 Stand |
+|---|---:|---:|---:|---:|---|
+| 42 기존 | 0.258 | 32.69 | 30.60/17.25 | 3 | +0.24초 FL 착지 시간초과 |
+| 42 인계 수정 | 1.419 | 86.11 | 4.90/5.86 | 0 | +1.49초 |
+| 43 기존 | 1.171 | 82.83 | 13.90/30.57 | 1 | +1.19초 유한 힘 해 없음 |
+| 43 인계 수정 | 1.445 | 78.68 | 4.95/5.23 | 0 | +1.50초 |
+
+하중 확인만 추가한 시드 42 중간안은 해제 후 MPPI 고장으로 끝났다.
+최종안은 인계 대기 중 MPPI가 다음 대각 지지를 미리 계산하며 실제 발 들기는
+측정 하중으로 결정한다. 회복기는 유지했다. 발쌍을 바꾸기 직전 40 ms의
+새 지지발 수직 충격량 비중 최솟값은 31.45→40.03%, 27.00→41.03%였다.
+시드 43의 회전각은 감소했고 목표 속도 추종과 설치판 UI 전체 경로는 미검증이다.
+설치 핀·서비스는 변경하지 않았다. 로컬 관련 시험 84개 통과. 호스트 종합은
+556 통과, 39 건너뜀, pinocchio·convex_mpc·torch·casadi 부재로 60 실패.
+근거는 `workbench/evidence/generated/wq-transfer-20261213/`에 보존했다.
+
+## D100 보간삼각형 명목 위치 · 2026-12-13
+
+작업 트리 HEAD `651daaaa`에서 Pilot 입력을 준비하고 GPU2 RTX A6000의 merry/test
+설치 Sim 이미지로 64개 환경을 한 번에 재생했다. Genesis 1.4.5, ZED Mini 4.5 kg,
+고정 몸체 높이 0.32 m, 자유 D100 원기둥, 10 ms × 4서브스텝, 명령 20초 한도.
+시드 71에서 8분할 q3·q4 기본 해 45/45와 동일 자세의 추가 접촉 해 19/19가
+들어올린 상태로 5초 유지했다. 기본 해 완료 시각 중앙값 14.51초, 최장 19.49초
+(18번), 성공 구간 최대 미끄러짐 8.80 mm. 각 배치 1회이며 비영점 오차와 자유 몸체,
+UI·DDS·실물은 미검증이다. 호스트 관련 테스트 52개 통과.
+자료는 `workbench/evidence/generated/d100-grid-20261213/`의 run.log, cases.json,
+results.csv, results.json, map.html에 있다. [재생 방법](research.md#d100-보간삼각형-병렬-재생).
+
+## Protocol·DDS 테스트 검토 · 2026-12-13
+
+**테스트 본문 정독 9/9 완료. 로컬 개발 컨테이너에서 통신 검사 7종 통과.** main 651daaaa 작업 트리에서
+이미 바뀐 `docs/dds_contracts.md`, `contracts.py`, `messages.py`, `payloads.py`,
+`test_payloads.py`를 보존한다. [통신 경계](architecture.md)와 [DDS 계약](dds_contracts.md)을 기준으로 삼는다.
+
+- 검토 시작 시점 `workbench/tests/protocol` 15개 2,894줄, AST상 test_ 함수 136개
+  (매개변수 전). 품질 검사표에서 아래 통신 관련 system 6개 1,194줄을 더해
+  21개 4,088줄이다. system 파일은 해당 영역 검토 때 중복 정독을 피하도록 구분한다.
+- `payload/runtime/common/protocol/elesim_protocol`의 Python 18개 8,239줄,
+  `payload/runtime/common/elesim_interfaces` 31개 384줄(19 msg, 9 srv, 1 action 및 빌드 정의).
+  운영 코드 전체를 포함한 규모는 12,711줄이다. 생성된 서비스·액션과 실제 연결을 구분한다.
+- 앱 테스트의 직접 import 후보는 Pilot 32개 12,155줄, Robot 9개 1,703줄,
+  Sim 16개 4,807줄, UI 6개 2,513줄이다. Git 추적 및 무시되지 않은 미추적 Python에서
+  AST로 `elesim_protocol`, `elesim_interfaces`, `rclpy` 절대 import를 찾았다.
+  63개 21,178줄은 파일 전체 길이라 본 범위에 합산하지 않는다. 앱 고유 기대값은
+  해당 영역에 남기고 공통 계약의 발신·수신 근거가 필요할 때만 해당 사례를 참조한다.
+
+아래 파일명은 protocol 기준이며 확장자 .py를 생략했다. 줄 수는 테스트만 세고,
+공유 준비 코드는 최초 단계에만 계상한다. C는 `test_peer_client`, A는 `test_peer_authority`다.
+
+| 단계 | 정독한 테스트와 수정 전 구간 | 줄 | 함께 볼 운영 코드와 판정 기준 |
+| --- | --- | ---: | --- |
+| 1. v6 전송 형식 | test_protocol_v6, compatibility/test_distributed_protocol, test_contract_registry, test_ros_interface_contract | 269 | messages·contracts·serde·ROSIDL. 버전 거부, envelope 왕복, 필드와 역할 등록의 독립성 |
+| 2. 메시지별 값 검증 | test_payloads 전체 | 538 | payloads·operator·imu_model·timed_arm·messages. 유효 입력, 경계값, 라우팅 거부를 메시지별로 대조 |
+| 3. 탐색과 신원 | test_dds_settings, test_peer_directory, C 1–200 및 364–413 | 487 | peer·dds_transport의 설정과 descriptor/heartbeat 처리. 도착 순서, 동일 endpoint의 boot 충돌, 대기 만료 |
+| 4. 수신 큐와 처리량 | C 201–363, system/smoke_dds_burst | 274 | DdsPeerNode.receive·spin_once, PeerClient 로컬 큐. 시작 큐 512개와 한 회 처리 한도 64개를 구별 |
+| 5. 모션 리스 | A 1–257, C 414–539 및 752–806, system/smoke_sim_motor | 554 | MotionLeaseAuthority·PeerClient. 중복 요청, 갱신·회수·재선택, 오래된 거부 응답, Sim 전용 기능 제한 |
+| 6. UI의 Sim 세션 | A 258–377, C 540–751, system/smoke_scene_commands | 449 | SimulationSessionAuthority·PeerClient. 세션 만료, 준비 상태, 장면 명령과 WebRTC 신호 권한 |
+| 7. RGB-D | test_rgbd_types, test_encoded_rgbd, system/test_dds_rgbd | 585 | rgbd·encoded_rgbd·ROSIDL. 원본과 인코딩, 버퍼 소유권, 최신 프레임·boot·시간 보존 |
+| 8. 공통 패키지의 로컬 기능 | compatibility/test_protocol, test_linear_calibration, test_scene_artifact, test_tracing | 178 | messages의 단위 변환·pack_state, scene_artifact, tracing. 파일·보정·추적 검사를 각각 독립 판정 |
+| 9. 프로세스 간 확인 | system/smoke_topology, system/test_webrtc_media | 754 | 네 역할의 실제 RMW 경로와 두 영상 트랙. DDS 신호와 WebRTC 픽셀 전달을 따로 판정 |
+
+- 1단계. 표의 네 파일 전체, 호스트 28개 통과. 동명 왕복 검사를 endpoint 목록·trace와
+  모션 주소·lease·명령으로 구분했다. 기존 크기 검사는 송신에서 먼저 실패했다.
+  한도 정확히 1 MiB 왕복, 송신 초과, 파싱보다 먼저 수신 초과 거부를 각각 검증한다.
+  ROSIDL 실제 선언과 XML 소속, ack/error 사유 길이 경계도 대조했다.
+
+- 2단계. test_payloads 전체, 호스트 80개 통과. view_snapshot 중복을 제거하고 요청 ID 누락,
+  시뮬레이션 명령별 거부 이유, 실측 시간에 필요한 위치·시각의 단독 및 동시 누락을 구분했다.
+
+- 3단계. settings·directory 및 C 원본 1–200, 364–413. descriptor만 있는 경우,
+  boot가 다른 경우와 heartbeat 선도착을 검증했다. 대역으로 막았던 대기열 해제 경로도
+  실제 호출한다. ROS_DOMAIN_ID 원복 포함 세 파일 49개 통과. C 전체 완료는 6단계다.
+
+- 4단계. C 원본 201–363 및 smoke_dds_burst 전체. 513번째 입력 때 가장 오래된 항목 제거,
+  뒤늦은 동일 boot 발견 시 만료 항목 미전달, discovery만 64회인 경우와 다음 회 전달 순서 확인.
+  호스트 C 37개 통과. burst 실행은 rclpy·생성 인터페이스 미설치로 시작 전 종료 2.
+
+- 5단계. A 원본 1–257, C 414–539 및 752–806, smoke_sim_motor 전체. TTL 상하한과 기본값,
+  잘못된 갱신 후 기존 만료 유지, 거부 후 같은 순번 허용, 최근 갱신 ID 보존을 검사한다.
+  Sim 전용 명령은 거부 사유와 reply_to, 성공 시 전달 본문까지 대조한다. A+C 59개 통과.
+  실제 모터 DDS 프로브는 ROS 의존성 부재로 생략했다.
+
+- 6단계. A·C 나머지 및 smoke_scene_commands 전체. A·C 본문 검토 완료. 두 채널의 독립 순번,
+  UI 재시작 후 같은 토큰 거부와 동일 boot 복구·유예 만료를 분리했다. A+C 61개 통과.
+  장면 명령의 실제 DDS 전송은 ROS 의존성 부재로 생략했다.
+
+- 7단계. raw·encoded 및 system/test_dds_rgbd 전체. 발행 준비는 같은 파일에 모았다.
+  원본 변경 후 양쪽 버퍼의 바이트, 잘못된 프레임의 발행 0회, 두 구독자에서 다른
+  endpoint·boot의 덮어쓰기 차단과 정상 교체를 확인했다. 31개 통과, ROSIDL 직렬화 5개 생략.
+
+- 8단계. 로컬 기능 네 파일 전체. pack_state는 두 관절 상태 전체를 비교한다.
+  OBJ의 NaN·외부 참조는 유효한 삼각형을 함께 넣어 빈 메시 오류로 통과하지 못하게 했다.
+  manifest 필드와 OBJ별 거부 사유 검사 포함 호스트 29개 및 하위 사례 5개 통과.
+
+- 9단계. smoke_topology·test_webrtc_media 전체. UI가 일반 조회와 IMU 응답을 따로 받고
+  세 가지 Sim 명령 각각에 대해 발신자·요청 ID·세션·성공 여부를 대조한다. 영상은 최초 연결,
+  수신기 교체, 별도 워커 모두 스트림별 색상을 확인한다. 호스트 합성 입력으로 정상 응답 5종,
+  잘못된 요청 ID·명령·세션과 실패 응답 거부, 정상 영상과 바뀐 영상 구별을 확인했다.
+
+최종 호스트 재실행은 protocol 240개 통과·ROSIDL 5개 생략, dds-rgbd 3개 통과.
+호스트에서 burst·topology는 rclpy 및 생성 인터페이스 부재로 종료 2, webrtc-media는
+aiortc·av 의존성 부재로 2개 실패. 모터·장면 프로브는 ROS 부재로 실행하지 않았다.
+
+WSL에서 Linux CLI와 소켓이 사라지고 Windows npipe 오류가 나면 먼저 `wsl.exe -l -v`로
+`docker-desktop` 상태를 확인한다. 이번에는 Stopped여서 `docker.exe desktop start --timeout 90`으로
+복구했다. Running 표시 뒤에도 소켓이 늦게 생겼다. 샌드박스의 permission denied는 별개다.
+권한 있는 환경에서 `docker --context default info --format '{{.ID}}'`를 설치 래퍼의 고정 ID와 대조했다.
+
+래퍼의 warm3-ram 이미지가 없어 자동 빌드를 피하고 설치 UUID·프로젝트·서비스·Compose 경로·
+소스 마운트가 일치하는 기존 warm3-cobra에서 `docker --context default exec elesim-warm3-dev /usr/local/bin/elesim-dev-env`로
+[실행 안내](../workbench/tests/README.md#protocoldds)의 일곱 검사를 실행했다. 종료 0.
+protocol 245개(직렬화 5개 포함), dds-rgbd 3개, webrtc-media 2개 및 실제 로컬 DDS burst·
+Sim 모터·장면 명령·네 프로세스 topology 통과. 지정 이미지 동등성, 다중 호스트 통신,
+GPU2 풀런은 미확인이다. 이미지 빌드와 컨테이너 교체는 하지 않았다.
+
+**통과 후 WSL 통합 장애 발생.** 02:26:23 KST Docker의 WSL bind mount 여러 개와
+dev-mqueue·dev-hugepages가 해제된 시점에 `forkpty failed 19`가 시작됐다. 해제 원인은
+미확정이다. Ubuntu의 /dev/pts 마운트가 없고 os.openpty()도 ENODEV로 실패한다.
+Windows에서 기존 엔진은 응답하지만 WSL 경유 whoami와 root id 모두 종료 1이다.
+user는 이미 docker 그룹에 있다. 기존 dev 컨테이너는 호스트에 있는 protocol 경로를
+볼 수 없어 재시작을 반복했다.
+
+**12월 13일 후속 확인에서 연결 복구.** WSL 경유 whoami는 user, /dev/pts는 devpts이고
+default 엔진 ID는 설치 기록과 일치했다. 기존 warm3-cobra의 소유권과 저장소 마운트를
+대조했고 두 차례 모두 running, 재시작 12회였다. protocol 경로가 보이고 개발 환경에서
+pytest·rclpy·elesim_interfaces·quadruped_pympc·jax·acados_template 검색에 성공했다.
+복구 후 통신 시험은 다시 실행하지 않았다. 래퍼 지정 warm3-ram 이미지는 여전히 없다.
+
+<details>
+<summary>검토 종료 시 테스트 21개 4,104줄 · SHA-256 앞 12자 (workbench/tests 기준)</summary>
+
+```text
+5f51e1ba7ed5 protocol/compatibility/test_distributed_protocol.py
+e0d5a504bb23 protocol/compatibility/test_protocol.py
+ff2b38fe1fd8 protocol/test_contract_registry.py
+508471bca5eb protocol/test_dds_settings.py
+7dcac421869a protocol/test_encoded_rgbd.py
+2358049a484d protocol/test_linear_calibration.py
+c1b59c8a1a5a protocol/test_payloads.py
+7f81dfed8162 protocol/test_peer_authority.py
+434ff0b946da protocol/test_peer_client.py
+3e9fdfae78dd protocol/test_peer_directory.py
+e3b6917cd985 protocol/test_protocol_v6.py
+25d25c2cfa66 protocol/test_rgbd_types.py
+0fae0ce5cfe3 protocol/test_ros_interface_contract.py
+1bbae9841301 protocol/test_scene_artifact.py
+b0dbaf7a6514 protocol/test_tracing.py
+3a7ae910f317 system/smoke_dds_burst.py
+f4511cb5ccf3 system/smoke_sim_motor.py
+daa6b6e17428 system/smoke_scene_commands.py
+8402f87cf9ed system/test_dds_rgbd.py
+c1a7a8c2992f system/smoke_topology.py
+bcdf2e904111 system/test_webrtc_media.py
+```
+
+분할 전 C는 `9392f9dab2ca`, A는 `49a4308bc3b4`였다. 위 목록과 달라진 파일은 함수별로 변경 구간을 다시 확인한다.
+</details>
+
+## Sim 컨트롤러와 카메라 워커 준비 계측 · 2026-12-12
+
+GPU2 `03bfbfcd`의 물리 씬 완료 로그부터 두 워커 준비 확인까지, 같은 컨테이너에서
+조건마다 새 Sim 프로세스와 별도 쓰기 캐시로 한 번씩 측정했다. 설치 예열만
+사용하면 56.80초, 첫 실행의 MPPI JAX 캐시를 추가하면 32.79초, 같은 첫 실행의
+Quadrants·CUDA 캐시까지 재사용하면 22.87초였다. JAX 예열은 46.72→4.35초로
+줄었고, JAX만 추가한 조건에서 컨트롤러 초기화 후 워커 대기는 20.04초였다.
+세 실행에서 JAX 실행 파일 3개의 해시가 일치했다. 원본 엔드포인트 캐시는
+읽기 전용으로 연결했고 전후 해시가 같았다.
+
+기본 DDS 토픽으로 발행기 생성에 실패한 초기 계측은 제외했다. 비교는 설치된
+설정과 Sim 진입점을 사용했다. 추가 설치 예열과 첫 프레임 생성은 검증 범위
+밖이다. 원자료는 `workbench/evidence/generated/sim-controller-workers-gpu2-20261212/`에 있다.
+
+## Sim CUDA 드라이버와 거리장 설치 예열 · 2026-12-12
+
+GPU2에 Sim `03bfbfcd`를 발행했다. Quadrants 예열용 씬 빌드 한 번(233.09초)으로
+CUDA 파일 31개와 거리장 파일 35개를 추가 보관했다. `test` 핀은 `af8565bf`로
+유지했다. 이전 `b748676d`와 새 릴리스 각각 새 컨테이너에 빈 쓰기 캐시를
+사용해 설치 예열 결과만 적용했다. 물리 설정과 모델 데이터가 동일했고,
+읽기 전용 원본 캐시와 Compose의 해시는 두 측정 전후 일치했다.
+
+각 조건 1회 실측에서 `scene.build()`는 **21.92→6.52초**, 그 안의 첫 물리
+스텝은 14.57→2.66초, 충돌 초기화는 4.28→2.62초였다. 설치 캐시 복사와
+영상 준비는 측정 범위 밖이다. 선별 호스트 시험 159개와 Sim·setup wheel
+내용 검증을 통과했다. 로컬 Docker 엔진 연결 실패로 설치판 dev 전체 시험과
+전체 릴리스 build/verify는 미확인이다. 원자료는
+`workbench/evidence/generated/sim-cuda-gsd-install-gpu2-20261212/`에 있다.
+
+## Sim 첫 물리 스텝 및 충돌 초기화 계측 · 2026-12-12
+
+GPU2의 `b748676d`와 동일한 `test` 설정으로 물리 씬만 빌드했다. 설치 예열만
+사용한 상세 계측에서 첫 스텝은 13.78초(충돌 감지 7.42초), 초기화 전후
+리셋은 합계 0.45초였다. 충돌 초기화 4.22초 중 거리장은 1.61초, 지지점
+조회표 준비는 1.38초, 충돌 쌍 계산은 0.99초였다.
+
+별도 비교에서 같은 컨테이너의 새 프로세스마다 빈 쓰기 경로를 사용했다.
+기존 설치 예열만 사용하면 21.34초, 첫 실행의 거리장 35개를 복사하면
+20.21초, CUDA 드라이버 캐시까지 복사하면 6.53초였다. 각 조건 1회이며
+파일 복사와 영상 준비는 측정 구간 밖이다. 원본 캐시는 읽기 전용으로
+연결했고 전후 파일 해시가 일치했다. 설치기 반영 전의 실험이다.
+원자료는 `workbench/evidence/generated/sim-build-detail-gpu2-20261212/`에 있다.
+
+## D100 팔 경로 재생 · 2026-12-12
+
+후속 변경으로 비미러링 ideal Sim의 점군 기반 직선 Home에 적용되던 순항 시간
+4배를 제거했다. SEE의 명목 복귀 예측도 맞췄다. GPU2 동일 조건 팔 재생에서
+직전 after2 → cruise 기준 최초 계획 1,010 → 290틱, 실제 실행 876 → 317틱,
+재인증 2 → 1회, 물리 시간 9.36 → 3.39초, 벽시계 27.45 → 10.12초였다.
+최종 관절값은 동일했다. 설치판 핀은 유지했고, 전체 UI 성능은 미확인이다.
+
+GPU2 자유 몸체에서 12월 6일 B와 촬영 목표를 재생했다. 수정 전후 모두
+촬영 이동 196틱, Home 실행 876틱이며 몸체 움직임으로 각각 1회, 2회 재인증했다.
+세부 계측한 두 번째 비교에서 촬영 8.99 → 8.85초, Home 27.26 → 27.45초였다.
+첫 점군만 사용한 동기식 재생이며 실제 UI나 cuRobo 우회 성능은 미검증이다.
+
+## 설치기 테스트 검토 · 2026-12-12
+
+- [검사별 실행 안내](../workbench/tests/README.md). 업데이트 래퍼와 발행 입력을 수정했다.
+  임시 생성 셸의 빌드 뒤에 `|| true`를 넣자 빌드 종료 23, 기대 `build`,
+  실제 `build → publish`, 래퍼 종료 0과 Compose 인자가 실패 출력에 나타났다.
+  정상본에서는 성공 시 발행 1회, 실패 시 0회와 종료 코드 전달을 확인했다.
+- 발행 증거의 설치 UUID 불일치와 리비전 오류를 독립시켰다. 저장 단계의
+  복사 실패와 동시 발행 검사는 서로 다른 복구 상태를 확인하므로 유지했다.
+- 호스트에서 updater, release_publication, releases 및 tools/release 126개 통과.
+  instance_preparation, instance_runtime, scoped_multihost_registration, instances의
+  `-k 'pin or replace or rollback or activation or bad_release'` 26개 통과.
+  핀·교체와 산출물은 인접 회귀 검증까지 진행했다. 개발 컨테이너 검증은 아래
+  파일별 검토 대장에 기록한다.
+- 4단계에서 새 릴리스 발행 직후와 교체 성공·두 실패 지점의 실제 등록 핀을
+  비교했다. 원격 등록 실패 뒤 로컬 정리도 실패하면 두 원인과 복구 대상을
+  함께 검사한다. 위 인스턴스 네 파일 전체 호스트 검사 98개 통과.
+- 5단계는 Pilot wheel에 다른 앱·외부 패키지가 섞이는 경우와 경로 오류를
+  한 검사에서 구분한다. WHEELS.env도 잘못된 키와 값의 거부 사유를 확인한다.
+  호스트 tools/release 73개 통과. 전체 배포 트리 격리 검증은 아래에 기록한다.
+- 6단계는 스냅샷 필수 파일 누락 검사 다섯 곳을 전체 상대 경로 26개로
+  매개변수화했다. CMake에서 선언한 ROSIDL 누락은 별도 오류로 구분한다.
+  준비 중단 뒤 환경 재시도 검사도 주입한 중단 사유를 확인한다.
+  호스트 test_bootstrap.py 전체 115개 통과.
+- 7단계는 legacy 프로젝트와 다른 프로젝트·컨텍스트·엔진을 각각 거부한 뒤
+  소유권 파일 원본까지 비교한다. 잘못된 관리자 ID도 기존 기록을 보존해야 한다.
+  호스트 dynamic_ownership, install_transaction, uninstall, image_cleanup 228개 통과.
+- 8단계는 보안 번들 거부 사유 여섯 사례를 구분했다. 원격 doctor가 정상적으로
+  반환한 `ok=false`와 실행 실패·JSON 오류를 구분하고 오류에 호스트와 종료 코드가 있는지
+  확인했다. 호스트 secure_deployment, security_authority, security_policy,
+  instance_security, credentials 184개 통과. 실제 SROS2 강제 적용 시험은 별도다.
+- 9단계는 native 설치 조회에서 UUID, prefix, bin_dir, 스키마 오류와 관리자
+  컨테이너 이름 오류를 구분했다. [실행 안내](../workbench/tests/README.md)의
+  연결 관리자 Python 검사 168개 통과 후 샌드박스가 소켓 생성을 차단한
+  HTTP 검사 2개도 외부에서 루프백으로 재실행해 통과했다. Node 상태 표시
+  검사 파일도 통과했다. 실제 다중 호스트 배포와 SSH 연결은 미검증이다.
+- 앱 후속 후보는 실패 상태와 NaN에 같은 예외 둘을 허용하는
+  `test_51_pympc_adapter.py`, facade의 모든 ImportError를 건너뛰는
+  `test_operator_surface.py`다.
+
+- 파일별 재검토 중 잠금 래퍼가 exec 뒤에도 실제로 배타 잠금을 보유하는지
+  별도 파일 디스크립터로 검사했다. 잘못된 업데이트는 백엔드 호출 0회,
+  삭제는 소유권 레이블별 판정과 조회 명령, TURN은 리스너·릴레이 충돌을
+  구분한다. SSH 키 거부 후 파일 보존, 보안 파일 목록과 미할당 역할 거부,
+  발행 경로별 거부 사유와 미발행도 확인한다. 진행률 중복과 단일 항목 반복을 정리했다.
+- 호스트 setup 첫 실행 1,468개, 두 번째 1,484개 통과(수정 도중). 두 번째 수집 이후 변경한
+  release_publication·releases 두 파일은 별도 39개 통과. 실행 간 개수는 합산하지 않는다.
+
+- 설치 상태 v9와 현재 스키마를 분리하고 무작위 별칭 100회 대신 어휘 전체를 검사한다.
+  상태·별칭·개발 환경·관리자 수명 검사 91개 통과. 연결 UI는 Node에서
+  SSH 응답 미완료를 실패로 처리하고 함수 추출 오류에 이름을 표시한다. Python 진입점 3개 통과.
+
+- 인스턴스 준비 전후 첫 시스템 설정·역할별 이미지 ID·쓰기 경로를 대조한다.
+  누락 manifest의 파일 열기 원인과 SROS2 current 경로를 구분하고 다른 시스템의
+  로그 본문 보존을 확인했다. 준비·종료 범위 8개 통과.
+
+- 최초 등록은 서로 다른 두 릴리스의 모호성, 정확한 엔드포인트와 호출 순서를 확인한다.
+  CLI 조회 전용 명령과 세대별 정리 재시도 검사 포함 17개 통과. 인스턴스 목록은
+  메타데이터 오류별 거부 사유와 다른 설치의 핀 등을 확인해 51개 통과.
+
+- 네이티브 도구와 Robot 가상환경의 pip 호출에서 각각 버전 제약을 확인한다.
+  실제 설치 없이 16개 통과. GUI에서 DDS keystore와 SSH 키 외부 경로를 각각
+  거부하고, doctor의 같은 부팅·다른 부팅 판정을 한 대역으로 비교한다. 두 파일 43개 통과.
+
+- 런타임은 커밋 직전 대용량 데이터 미복사와 실패 뒤 임시 트리 정리를 분리했다.
+  누락 릴리스와 실제 발행본을 쓰는 레지스트리 링크 거부를 나누고, 외부 보안 세대
+  준비는 같은 파일의 도우미를 재사용한다. 35개 통과.
+
+- 연결 설정 v5·v6의 SSH 목적지 보존, Jetson 경로별 충돌, Tailscale SSH 거부 이유를
+  구분했다(66개 통과). 호스트 도우미는 직접 Docker 호출 차단과 설치 래퍼 인자별
+  차단을 모두 확인한다. 소켓 단편 수신과 조기 EOF도 처리한다(31개 통과).
+
+- CLI(40개 통과)는 Sim 설치 선택 세 경로의 실제 dry-run 호출, v9와 현재 핀,
+  SROS2의 역할 키 단독 누락을 검사한다. 이미지 정리(133개 통과)는 현행 이미지를
+  사용하는 컨테이너가 과거 데이터를 마운트한 경우도 보존하고 거부된 태그 삭제의
+  정확한 1회 시도를 확인한다. 이름과 등록 준비는 파일 내 기존 도우미로 통합했다.
+
+- 연결 실행(37개 통과)은 Jetson 빌드 실패 시 전체 시작 0회, 병렬 시작 후 역순 복구를
+  검사한다. 연결 GUI(49개 통과)는 화면 자산을 다섯 검사로 나누고 GPU 옵션 두 형식이
+  토폴로지에 저장되지 않는지 확인한다. 함수 선언 문자열 세 곳은 Node에서 실제 함수를
+  호출하는 검사로 대체했다. Node가 없으면 해당 동작은 미검증이다.
+
+- 제거(72개 통과)는 Tailscale 삭제 실패 시 같은 ID에 CONT, 필요할 때만 start를
+  시도하는지와 이중 실패 보고를 한 표로 검증한다. 보존 옵션은 실제 파일까지 비교한다.
+
+- 부트스트랩 다운로드 실패 테스트는 Docker endpoint 누락으로 curl 전에 종료 2를
+  반환해도 통과하던 것을 재현했다. 이제 부분 쓰기와 종료 22를 확인한다. 설치기
+  상대 import 검사를 전체 모듈 순회로 통합하고 pip 인자로 버전 제약을 검사했다.
+  호스트 bootstrap 전체 113개 통과.
+
+- 다중 호스트 등록 43개 통과. 네이티브 적용·등록·복구 실패를 분리하고,
+  복구 실패 대상과 오류가 예외 및 디스크 저널에 남는지 확인한다.
+
+- 보안 배포 127개 통과. 대역에 스트리밍이 없어 건너뛰던 역할별 빌드를 실행한다.
+  검증 실패 직후부터 모든 롤백과 재시작을 대조해 중간 재시작도 잡는다. 번들 경로·해시,
+  모든 호스트의 준비 완료도 확인한다. 상태·검증용 TURN 입력은 한 파일에서 공유한다.
+
+- 컨테이너 설치기에서 설치 전체 configure·restore-snapshot 거부와 Docker 호출 0회,
+  show의 tools 빌드·실행 인자를 실제 래퍼로 검증한다. Tailscale의 정지된 사이드카
+  검사에서 `-f`로 시작하는 명령에 `startswith("stop ")`를 적용하던 오류를 고쳤다.
+  실행 중·정지·재로그인 필요 세 사례의 전체 호출을 비교한다. 고정 GPU 예약 개수와
+  로그 저장 비활성 시 실시간 로그도 확인한다.
+- 별도 프로세스에서만 잘못된 `stop ui`와 롤백 도중 `start:robot`을 주입했다.
+  두 검사 모두 실패하고 첫 불일치와 기대 명령 또는 호스트를 표시했다.
+
+### 설치기 파일별 검토 대장
+
+2026-12-12 기준 `workbench/tests/setup/` 추적 파일 61개 전부 본문 검토(F).
+Python의 직접 단언·예외·반복 단언은 AST로도 대조했다. 실행 결과는 별도로 기록한다.
+아래 해시는 검토 당시 작업 트리 파일의 SHA-256 앞 12자리다. 재개할 때는
+`git ls-files --cached --others --exclude-standard workbench/tests/setup`과 표를 대조해
+새 파일과 해시가 달라진 파일부터 확인한다. 운영 코드 변경에 따른 재검증은 별도다.
+
+마지막 호스트 검증은 설치기 전체 `pytest -q --tb=short workbench/tests/setup/ -ra`
+1,499개 통과(201.94초), 릴리스 도구 73개 통과, Node 상태 표시 파일 통과.
+직전 실행에서 실패한 Sim 예열 캐시 경로는 현재 `quadrants/qdcache` 기준으로
+updater 17개와 위 전체 재실행에서 통과했다. 대장과 추적 목록·해시 일치(33,824줄).
+미정독 파일 없음.
+
+호스트에서 설치판 default 엔진 ID 일치를 확인했다. 샌드박스 내부에서는 소켓
+접근이 거부된다. 래퍼가 요구하는 `warm3-ram` 이미지가 없어 새 빌드를 피했다.
+설치 UUID·프로젝트·서비스·Compose 경로가 일치하는 기존 `elesim-warm3-dev`
+(`warm3-cobra`)에서 `docker --context default exec elesim-warm3-dev /usr/local/bin/elesim-dev-env`
+뒤에 표준 검사 명령을 붙였다. 지정 이미지와의 동등성은 미확인이다.
+
+- `dist/setup-check.zOQFuoUL/releases`에 별도 빌드 후 verify.py 통과. 네 앱
+  wheel의 격리 설치와 infra 구조를 확인했다. 원래 dist/releases와 wheels는 보존했다.
+- 필수 묶음의 `setup-tools`는 1,496개 통과, 3개 건너뜀(212.27초).
+  컨테이너에 Node.js가 없어 건너뛴 `test_connection_lookup_behavior.py` 3개는
+  호스트에서 따로 실행해 모두 통과했다. 로컬 DDS 토폴로지·명령 전달·RGBD와
+  WebRTC 검사도 통과했다. 실제 다중 호스트 통신과 GPU2 풀런은 수행하지 않았다.
+- 필수 묶음 전체는 `pilot` 6건, `sim` 3건, `wrap-grasp` 1건 실패로 종료했다.
+  Pilot은 파지 인계 시 기대한 RuntimeError 미발생 1건과 정렬 대역의
+  `SimPorts.grid` 누락 5건이 선별 실행에서도 재현됐다. Sim은
+  `mpc_gpu_iterations` 기대 2·실제 4, 장면 재구성 대역의 `go2`·`is_built`
+  누락이 재현됐다. 나머지 한 건은 Quadrants가 libcuda.so를 찾지 못해 CPU로
+  전환되면서 CUDA 그래프를 검사하기 전에 실패했다. Wrap 시작 경로는
+  -0.166 m로 하한 -0.13 m를 벗어났다.
+- 확장 묶음은 quality-tools, debug-tools, experiment-tools 실패. 1,000줄 초과
+  클래스 5개는 HEAD 651daaaa에도 존재한다. 보행 진단 pose4는 기대
+  `turn_before_translation`, 실제 `brake_before_turn`으로 재현됐다.
+  Node 부재 12건은 호스트에서 통과했다. GO2_TRIAL_MODEL_DIR에 저장소의
+  payload/data/models/assemblies/zed-mini를 지정해 half_stride 4건 통과.
+  stand_trajectory 접촉 정점 사례는 선별 실행에서 통과했으나 원인은 미확인이다.
+  필수 묶음과 같은 Wrap 시작 경로 실패도 재현됐다.
+
+중단 후 재개 시 임시 로그가 남아 있지 않아 중단 전 실행 출력으로 결과를 기록했다.
+대장과 설치기 파일 61개의 해시를 다시 대조해 모두 일치함을 확인했다.
+설치기 밖의 실패는 해당 영역에서 별도 검토해야 한다.
+
+외부 세션의 명령은 [실행 안내](../workbench/tests/README.md)에 있다.
+
+| 파일 | 범위 | 검토 지점 또는 대상 | SHA-256 앞 12자리 |
+| --- | --- | --- | --- |
+| `conftest.py` | F | local_state 기본값과 copy_role_configs | `3640dbf7de5b` |
+| `connection_runtime_status.test.cjs` | F | 작업 중 상태 응답·GPU 선택·로그 | `3a558ad964e4` |
+| `test_bootstrap.py` | F | 스냅샷 누락·캐시·준비 중단 | `b643052f14a5` |
+| `test_build_progress.py` | F | BuildKit·Compose 보고서, 로그 권한·시그널·PTY | `b52351828c55` |
+| `test_capabilities.py` | F | WSLg·GPU·Docker 탐지 | `39bafe465a93` |
+| `test_cli.py` | F | 실행 네임스페이스·정적 경로 | `ca0e4c79d5b9` |
+| `test_completion_assets.py` | F | 다운로드 검증·캐시·실패 시 미발행 | `1f3e15ed862c` |
+| `test_configuration.py` | F | 역할별 DDS·TURN 설정 생성 | `9a226b295533` |
+| `test_connection_gui.py` | F | native 조회·HTTP 경계 | `dad10bd204d6` |
+| `test_connection_lookup_behavior.py` | F | Node 실행·GPU 기본값 | `60f9249e8669` |
+| `test_connection_manager.py` | F | 토폴로지·SSH·DDS 주소 검증 | `11b5e1cd410e` |
+| `test_connections.py` | F | 시작 실패·SSH 경로 | `ff03d3e7b8b9` |
+| `test_container_installer.py` | F | 발행과 정리 순서·생성 래퍼·Tailscale·X11·로그 | `e124c88108ae` |
+| `test_credentials.py` | F | 자격 증명 | `c8e6f679a26a` |
+| `test_developer_installer.py` | F | 개발 작업 트리·이미지 재사용 | `a141bcfe1be1` |
+| `test_docker_cache_layout.py` | F | 의존성 실패·캐시 | `1f080cba97af` |
+| `test_doctor.py` | F | TCP 파싱·진단 | `915edddf89d7` |
+| `test_dynamic_ownership.py` | F | Docker 소유권 거부와 파일 보존 | `146150f7dd9d` |
+| `test_field_repairs.py` | F | Jetson 이전·ACL·UI GPU 정책 | `3035c3faf472` |
+| `test_gui.py` | F | 종료 시 호스트 인계·GUI 자산 | `e0f6d40b6d2b` |
+| `test_host_helper.py` | F | 시스템별 down·quiet stop 허용 조건 | `effb5fe3b074` |
+| `test_image_cleanup.py` | F | 이미지 정리 | `0d79468537ef` |
+| `test_install_transaction.py` | F | 취소·롤백·커밋 | `007c631bc341` |
+| `test_installer.py` | F | native 설치·서비스·로그 | `3aa4d3ca9bcd` |
+| `test_instance_compose.py` | F | 이미지 핀·마운트·IPC·의존성 | `3a85590323f8` |
+| `test_instance_configuration.py` | F | 역할·DDS·설정 경로 격리 | `8d9fd073e51f` |
+| `test_instance_identity.py` | F | UUID·서비스 이름·지문·별칭 | `8d4e1492f4a6` |
+| `test_instance_listing.py` | F | 핀·목록·활성 상태 | `e5d68050829b` |
+| `test_instance_preparation.py` | F | 누락 릴리스·SROS2 준비 | `1cd091ff1857` |
+| `test_instance_remove.py` | F | 컨테이너 조회·삭제 임대 | `49b14e38521d` |
+| `test_instance_runtime.py` | F | 핀·캐시·보안 교체 복구 | `642e3b73c2d9` |
+| `test_instance_security.py` | F | 보안 세대·활성화 | `75f833075960` |
+| `test_instance_services.py` | F | 전용 루트·교차 시스템 거부 | `ee86f5ec9b9d` |
+| `test_instance_teardown_scope.py` | F | 두 시스템 종료 범위 | `201f5e25f6b1` |
+| `test_instance_turn.py` | F | 리스너·릴레이 충돌과 할당 | `4aada21225a7` |
+| `test_instances.py` | F | 상태 스키마·레지스트리 원자성·동시 쓰기 | `4605392ef84b` |
+| `test_instances_cli.py` | F | 등록·보안 스테이징·TURN | `b9e01dc28285` |
+| `test_jetson_pilot.py` | F | L4T·CUDA wheel | `ee139724a802` |
+| `test_manager_lifecycle.py` | F | 관리자 이름·명령 | `50c0dd320fc6` |
+| `test_manager_system_selection.py` | F | 저장된 시스템과 명시적 선택 | `7d5e789cddf1` |
+| `test_network.py` | F | doctor JSON·사전 점검 | `4add708a170b` |
+| `test_operation_lock.py` | F | 잠금 인계·경합·비정규 파일 | `9fa7e167a57d` |
+| `test_profiles_state.py` | F | 설치 프로필과 상태 이전 | `039a19b60fc9` |
+| `test_protocol_doctor_integration.py` | F | 의존성·ROS 오버레이·MPC 버전 고정 | `cb306052346d` |
+| `test_readable_names.py` | F | 별칭 예약·충돌·재사용 | `63101b4c5355` |
+| `test_release_publication.py` | F | 증거·설치 UUID·소유권 재시도 | `819601563db5` |
+| `test_releases.py` | F | 저장 경쟁·실패 복구 | `a70c7ea66331` |
+| `test_request.py` | F | 요청 검증·역할 분배 | `b048d19974b5` |
+| `test_role_assignment.py` | F | 재배정·실패 복구·미할당 역할 보호 | `07f9e83f184c` |
+| `test_runtime_status.py` | F | 상태 래퍼·미디어·네이티브 서비스 | `7cd7e8d46ee5` |
+| `test_scoped_multihost_registration.py` | F | 교체·회전·보상 실패·저널 | `fc6233aa6d2d` |
+| `test_scoped_provision.py` | F | 최초 등록과 사전 점검 | `e84f1d5afa59` |
+| `test_secure_deployment.py` | F | 번들·원격 doctor·롤백 | `3a802bd4f1ee` |
+| `test_security_authority.py` | F | 권한 발급·세대 활성화 | `11ad8952592e` |
+| `test_security_policy.py` | F | 정책 생성 | `aa3d54b7c95b` |
+| `test_service.py` | F | General·Jetson 설치 분기 | `b6f5938d7b43` |
+| `test_shell.py` | F | 운영 명령·잘못된 입력·PATH | `8ee62de74659` |
+| `test_storage_retention.py` | F | 빌더·스냅샷 보존 | `9daef30dea9e` |
+| `test_ui_graphics_compose.py` | F | WSLg·GPU 예약·tools 격리 | `ca546bb2229f` |
+| `test_uninstall.py` | F | 제거 계획·소유권 | `dfe1c8274476` |
+| `test_sim_warmup_reuse.py` | F | 이미지 간 복사·변조·재컴파일 | `29e309329d3b` |
+| `test_updater.py` | F | 생성 셸·빌드·발행·예열·잠금 인계 | `d5694e1c6f0d` |
+
+## Sim 물리 솔버 Numba 설치 예열 · 2026-12-12
+
+GPU2에 Sim `b748676d`를 발행했다. 기존 다섯 시그니처에 운동학 두 개와
+충돌 초기화 한 개를 추가했다. `test` 핀은 `af8565bf`로 유지했다. 첫 발행이
+중단돼 설치판에서 재개했고 Quadrants 예열용 씬 빌드는 249.41초 걸렸다.
+
+발행 후 자동 정리로 이전 이미지가 회수돼 같은 새 이미지와 설치된 설정,
+동일한 Quadrants 캐시로 물리 씬만 빌드했다. 빈 임시 쓰기 캐시에 기존 5개와
+새 8개 설치 캐시를 각각 한 번씩 적용했다. 추가 세 시그니처 모두 디스크에서
+읽혔다. `Simulator.build()`는 16.47→6.40초, `scene.build()`는 31.42→21.03초였다.
+다른 Sim과 겹쳐 엔드포인트 캐시 해시가 달라진 최초 시도는 제외했다.
+최종 두 회차에는 원본을 읽기 전용으로 마운트했고, 캐시 파일 집계와
+Compose 해시가 모두 전후 일치했다.
+
+호스트 시험 150개와 독립 Sim wheel 내용 검증을 통과했다. 로컬 Docker 엔진
+연결 실패로 전체 개발 환경 시험은 미확인이다. 영상 준비 시간은 측정하지
+않았다. 원자료는 `workbench/evidence/generated/sim-solver-install-gpu2-20261212/`에 있다.
+
+## Sim 물리 솔버 Numba 계측 · 2026-12-12
+
+GPU2의 동일 릴리스 `d6de9564`와 `test` 설정에서 빈 임시 캐시에 기존 설치
+예열만 사용한 경우와 별도 프로세스로 세 시그니처를 추가한 경우를 한 번씩
+비교했다. 운동학의 `_np_quat_to_xyz`, `_np_quat_to_R`과 충돌 초기화의
+`_np_transform_by_quat` 모두 디스크 적중을 확인했다. `Simulator.build()`는
+18.09→7.31초, 전체 `scene.build()`는 33.49→22.80초였다. 별도 컴파일
+호출 합계 18.12초는 측정 구간에서 제외했다. 원본 캐시는 읽기 전용으로
+연결했고 파일 집계 및 Compose의 SHA-256이 두 실행 전후 동일했다.
+설치기 반영 전의 실험이다. 원자료는
+`workbench/evidence/generated/sim-solver-gpu2-20261212/`에 있다.
+
+## Sim Visualizer Numba 설치 예열 · 2026-12-12
+
+Sim 릴리스 설치 예열에 조명 방향용 `_np_z_up_to_R`과 강체 메시 회전용
+`_np_quat_to_R`의 시그니처를 추가했다. GPU2에 릴리스 `d6de9564`를
+발행했고, 적용 후 계측 로그에서 두 시그니처의 컴파일 파일 적중을 확인했다.
+
+GPU2의 같은 `test` 물리 설정과 빈 임시 쓰기 캐시로 이전 릴리스
+`f3429546` 및 새 릴리스를 비교했다. 두 조건 모두 기존 CoACD, Quadrants,
+바닥 Numba 설치 예열을 사용했다. `Visualizer.build()`는 **9.87→0.27초**,
+전체 `scene.build()`는 **39.64→30.55초**였다. 비교에는 이미지 빌드와
+겹치지 않은 적용 전 재측정과 적용 후 측정을 한 회씩 사용했다. 원래
+엔드포인트 캐시는 읽기 전용으로 연결했고 파일의 SHA-256 집계가 두 회차
+전후 모두 일치했다.
+
+선별 호스트 시험 161개가 통과했고 독립 Sim wheel에 예열 모듈과 중첩
+설정 패키지가 포함됐음을 확인했다. 전체 개발 환경 시험과 영상 준비
+계측은 수행하지 않았다. 원자료와 비교표는
+`workbench/evidence/generated/sim-visualizer-numba-install-gpu2-20261212/`에 있다.
+
+## Sim 물리 씬 Visualizer 초기화 계측 · 2026-12-12
+
+GPU2의 Sim `f3429546`과 같은 `test` 설정에서 조건별 한 번씩
+`Visualizer.build()` 진입부터 반환까지 계측했다. 번들 CoACD와 설치판의
+Quadrants·바닥 Numba 파일을 기본으로 사용했다. 기준 9.35초 중 조명 등록
+2.20초와 강체 메시 등록 6.97초가 걸렸다. 각 단계의 Numba 첫 컴파일은
+`_np_z_up_to_R` 2.20초, `_np_quat_to_R` 6.89초였다. 오프스크린 렌더러
+생성은 0.15초였다.
+
+기존 Genesis 캐시 디렉터리만 복사하면 8.86초, 조명용 Numba 파일 묶음만
+복사하면 6.66초, 메시 회전 변환 묶음만 복사하면 3.19초였다. 두 묶음
+9개만 복사하면 **0.26초**, Numba 캐시 디렉터리 전체를 복사하면 0.29초였다.
+두 묶음을 넣은 회차에서 Numba가 각 함수의 `.nbi`와 컴파일 파일
+`geom._np_z_up_to_R-1868.py310.2.nbc`,
+`geom._np_quat_to_R-1005.py310.4.nbc`를 읽었다. 조명 변환은 기존 바닥
+함수와 이름이 같고, 출력 배열 인자를 받는 별도 시그니처를 사용한다.
+
+두 묶음만 추가한 조건에서 같은 회차의 물리 씬 빌드 전체는
+**38.91→29.84초**였다. 일회성 Sim의 임시 쓰기 캐시만 사용했고, 읽기
+전용으로 연결한 원본 캐시의 SHA-256 집계는 전후 동일했다. 검증 범위는
+물리 씬 빌드 반환까지다. 원자료와 비교표는
+`workbench/evidence/generated/sim-visualizer-build-gpu2-20261212/`에 있다.
+
+## Sim Quadrants 설치 예열 · 2026-12-12
+
+Sim 릴리스 발행 시 대상 호스트에서 발행용 모델과 기본 원격 Sim 설정으로
+물리 씬을 한 번 빌드한다. 이미지 ID와 릴리스 데이터 지문으로 캐시를 저장하며,
+새 Quadrants 캐시가 필요한 Sim이 기동할 때 읽기 전용 예열본을 복사한다.
+예열에 쓰는 컨테이너는 물리 씬 빌드 뒤 종료한다.
+
+GPU2 RTX A6000의 설치 예열에서 `scene.build()`는 234.99초였고 캐시
+파일 104개를 생성했다. 최종 릴리스 `f3429546`은 동일한 이미지 ID와 데이터
+지문을 확인한 예열 결과를 사용했다. 같은 `test` 설정으로 조건별 한 번씩
+빈 쓰기 캐시에서 `scene.build()` 진입부터 반환까지 재니 **246.91→39.88초**
+였다. 207.03초(83.85%) 줄었다. 두 회 모두 기존 CoACD 번들과 바닥 Numba
+예열을 사용했다. 첫 충돌 검사 커널은 159.41→7.24초, 계측된 Quadrants
+네이티브 캐시 미스는 29→0회였다.
+
+기존 `test` 등록을 유지한 일회성 Sim 계측이다. 원본 캐시 SHA-256 집계와
+등록 상태·Compose 설정 지문이 전후 일치했다. 선별 호스트 시험 214개가
+통과했다. 생성된 Sim wheel의 예열 모듈과 중첩 설정 패키지, 설치 컨텍스트의
+호스트 예열 모듈을 확인했다. 로컬 dev 이미지 재빌드는 중단해 필수·확장
+묶음을 실행하지 못했고, 호스트 격리 릴리스 검증은 Pilot의 PyYAML 의존성에서
+멈췄다. 측정 범위는 씬 빌드 반환까지다. 원자료와
+비교표는 `workbench/evidence/generated/sim-quadrants-install-gpu2-20261212/`에 있다.
+
+## Sim 물리 씬 빌드 지연 계측 · 2026-12-12
+
+GPU2 RTX A6000에서 같은 설치판 Sim `af8565bf`, 같은 `test` 설정으로
+`scene.build()` 진입부터 반환까지 조건별 한 번씩 계측했다. 기존 캐시
+복사본은 **17.09초**, 빈 쓰기 캐시는 **250.11초**, 기존 Quadrants 캐시
+41.1 MiB만 넣으면 **36.21초**였다. CoACD 번들과 바닥 Numba 설치 예열은
+세 회 모두 적용했다.
+
+빈 캐시에서 솔버 초기화는 23.53초였고 그중 충돌 구조 초기화는 10.44초였다.
+그 다음 첫 물리 스텝의 충돌 검사 `kernel_detection` 호출이 162.43초였고,
+그 안의 Quadrants 네이티브 컴파일 호출이 123.58초였다. 접촉 제약의 초기화와
+풀이는 합계 32.46초였다. Quadrants 캐시만 넣으면 충돌 검사 호출은 6.03초,
+솔버 초기화는 14.66초, Visualizer 초기화는 10.21초였다. 기존 캐시를 전부
+복사한 조건에서 솔버와 Visualizer 초기화는 각각 5.06초와 0.27초였다.
+
+일회성 Sim은 씬 빌드 직후 종료했다. 원래 엔드포인트 캐시의 파일 SHA-256
+집계는 전후 동일했다. 검증 범위는 씬 빌드 반환까지이며 설치 예열 자동화와
+영상 기동은 이번 계측 범위 밖이다. 원자료와 비교표는
+`workbench/evidence/generated/sim-physics-build-gpu2-20261212/`에 있다.
+
+## Sim 바닥 Numba 설치 예열 · 2026-12-12
+
+GPU2에서 Sim 릴리스 `af8565bf`를 발행할 때 대상 Docker 엔진에서 해당
+Sim 이미지로 Numba 함수 세 개를 컴파일해 파일 여섯 개를 생성했다. 설치
+캐시는 이미지 ID별로 보관되며 등록된 Sim은 해당 경로를 읽기 전용으로
+받는다. 시작 시 엔드포인트에 없는 파일만 추가한다.
+
+같은 설치 설정에서 기동 캐시를 매번 비워 조건별 두 회를 계측했다. Genesis
+초기화 완료부터 로봇 로드 직전까지 적용 전 11.49·12.00초, 적용 후
+0.655·0.638초였다. 평균은 11.75→0.65초로 11.10초 줄었다. 바닥 추가
+평균은 11.20→0.066초였다. 적용 뒤 두 회 모두 세 함수의 파일을 읽었으며
+나머지 Numba 컴파일은 기존처럼 필요에 따라 진행됐다. `test`의 원래 캐시를
+보존했고, 검증 범위는 로봇 로드 직전까지다. 설치기·인스턴스·캐시 호스트
+시험 57개가 통과했다. 원자료와 비교표는
+`workbench/evidence/generated/sim-floor-numba-gpu2-20261211/`에 있다.
+
+## Sim 바닥 추가 지연 계측 · 2026-12-11
+
+GPU2 `test`의 Sim 릴리스 `4e6f2136`과 설치된 역할 설정으로 일회성
+계측을 실행했다. 빈 캐시 두 회에서 Genesis 초기화 완료부터 로봇 로드
+직전까지 11.19·11.44초였으며, 바닥 `Plane.add_entity`가 10.66·10.79초,
+`Scene` 생성이 0.53·0.65초였다. 상세 계측에서 바닥 추가 9.02초 중
+Numba 첫 컴파일이 `_np_z_up_to_R` 6.55초, `_np_quat_mul` 1.94초,
+`_np_transform_by_quat` 0.50초였다.
+다른 캐시를 비우고 세 함수의 Numba 파일 6개만 복사한 회차에서 바닥 추가
+0.064초, 로봇 로드 직전까지 0.64초였다. 이 시험은 계측과 임시 캐시만
+사용했다. 원본은 `workbench/evidence/generated/sim-scene-constructor-gpu2-20261211/`에 있다.
+
+## CoACD 분해 결과 모델 배포 · 2026-12-11
+
+ZED Mini 번들의 기존 URDF·메시와 설정은 그대로 유지하고, CoACD 네 결과를
+정점·면 배열로 저장한 `coacd-seed.json`을 번들 매니페스트에 추가했다.
+Sim은 라이브러리 버전이 일치할 때 이 배열에서 로컬 Genesis 캐시를 만든다.
+GPU2 `test`에 새 Sim 릴리스 `4e6f2136`을 발행·등록했다.
+
+Sim 컨테이너 시작부터 물리 씬 빌드 진입까지, 기존 이미지의 완전 빈 캐시는
+56.38초였고 CoACD 파일 네 개만 미리 넣으면 40.88초였다. 새 릴리스의 완전
+빈 캐시는 41.73초로, 기존 이미지의 빈 캐시보다 14.65초 빨랐다. CoACD
+계산은 세 회에서 각각 4·0·0번이었다. 새 릴리스가 설치한 네 결과를 다시
+내보내 원본 배열 파일과 바이트 단위로 일치함을 확인했다. 각 시험은 씬 빌드
+진입에서 계측을 마쳤고 `test`를 정지한 뒤 원래 캐시를 복구했다.
+번들·캐시 초기화 호스트 시험 22개가 통과했다. 원본과 비교표는
+`workbench/evidence/generated/coacd-seed-gpu2-20261211/`에 있다.
+
+## 연결 관리자 Tailscale 준비 경량화 · 2026-12-11
+
+노트북의 준비된 sidecar에서 상태와 IPv4를 한 번의 조회로 받고, 준비되지
+않았으면 기존 시작·복구 경로를 사용한다. 기존 Docker 엔진과 Compose
+소유권 검사를 유지한다. 노트북 Tools `568427e3`만 새로 발행했고 GPU2
+`test`의 릴리스·이미지·Sim 컨테이너를 재사용했다.
+
+`./elesim connections` 실행에서 Sim 컨테이너 시작까지 변경 전
+30.73·32.82초, 변경 후 26.01·26.96초였다. 조건별 두 회 평균은
+31.78→26.49초로 5.29초 줄었다. 노트북 네트워크 준비 평균은
+8.59→3.70초, 양 호스트 네트워크 단계의 완료 대기는 8.59→4.50초였다.
+네 회 모두 기존 등록을 재사용하고 DDS 준비 확인을 통과했다. 종료점은
+Docker의 Sim `StartedAt`이며 영상 준비와 이미지 발행 시간은 제외했다.
+원본은 `workbench/evidence/generated/connections-sidecar-fastpath-20261211/`에 있다.
+
+설치기·연결 관리자 시험에서 호스트 222개가 통과했고, 샌드박스의 Unix
+소켓 제한에 걸린 5개는 별도 재실행에서 통과했다. 설치 dev 이미지와
+wrapper 지문이 달라 별도 `smoke_topology.py`는 실행하지 않았다.
+
+## 새 Sim 릴리스 최초 기동 계측 · 2026-12-11
+
+동일 소스 스냅샷에서 발행한 노트북 UI·Tools `9ed69ab5`와 GPU2
+Pilot·Sim `982a7ccf`를 `test`에 등록한 후 새 컨테이너로 조건별 한 번
+기동했다. 설치된 `./elesim connections` 실행부터 UI의 1280×720 첫 프레임은
+기존 Sim 캐시 유지에서 Observer 91.24초·Hand-eye 91.24초, 빈 Sim 캐시에서
+Observer 411.70초·Hand-eye 411.73초였다. 두 영상이 모두 준비되기까지
+빈 캐시에서 320.49초 더 걸렸다. 릴리스 발행과 사전 등록은 이 시간에서
+제외했다. 사전 등록은 별도 연결 관리자 실행부터 53.36초였다.
+
+Sim 컨테이너 시작부터 준비까지 캐시 유지 54.84초, 빈 캐시 380.25초였다.
+물리 씬 빌드는 19.99초와 240.13초, JAX 예열은 5.25초와 47.15초였다.
+두 기동 모두 DDS 준비 확인과 WebRTC 첫 프레임을 통과했다. 노트북 WSL
+`eth0` MTU는 사용자가 바꾼 1500, 노트북 DDS sidecar와 GPU2의
+`tailscale0` MTU는 두 회차 모두 1280이었다.
+
+두 시험 후 `test`를 정지하고 원래 캐시의 inode와 파일 SHA-256 집계가
+같음을 확인했다. 새 릴리스 핀과 시험별 캐시 사본을 보존했다. GPU2 발행은
+디스크 증가 한도로 세 번 중단됐고 마지막 발행에만 32 GiB 한도를 적용했다.
+유지 조건의 계측기는 Docker 타임스탬프 파싱 중 중단됐으며, 같은 기동의
+기록된 실행 시각과 UI 로그로 첫 프레임 시간을 복구했다. 원본과 비교표는
+`workbench/evidence/generated/manager-new-sim-gpu2-20261211/`에 있다.
+
+## Sim 시작 지연 · 2026-12-10
+
+2026-12-11 후속 수정의 로컬 검증에서는 같은 container 등록을 재사용하는 시작에서 등록 중 정지 조회를 없애고 preflight 뒤 모든 호스트의 실시간 정지 확인만 사용한다. 등록 재사용과 무관한 replacement 전 정지 확인은 그대로다. runtime preflight는 역할에 맞는 플랫폼 검사만 수행하며 TURN 경로와 파일 유형을 한 호스트 명령으로 확인한다. GPU2 `test`는 TURN 미사용 설정이다. 직전 warm 기동에서 생략 대상 등록 정지 조회가 7.29초였고 Sim 준비는 33.19초였다. 연결 관리자·설치 관련 선별 시험 381건을 확인했다. 설치판 개발 이미지의 예정 태그가 없어 이미지 빌드를 피하고 host-only 시험을 수행했다. 이 로컬 검증 뒤의 실제 DDS/SROS2 및 첫 영상 시간은 위의 새 릴리스 계측에 기록했다. 같은 날 노트북 UI와 GPU2 Pilot·Sim의 `test`를 정지했다. 종료 로그는 각 설치판의 `instances/test/logs/runs/`에 보존했다.
+
+연결 관리자 `651daaaa`까지 노트북과 GPU2 설치판에 반영했다. 등록 계획은 GPU2의 설치 ID·GPU 정책·선택한 릴리스와 기존 등록·기존 릴리스만 한 번에 읽는다. 인스턴스 경로 검사도 SSH 25회에서 한 번으로 묶고, 정지 확인의 GPU 목록 조회를 생략했다. 이미지 정리는 DDS 확인 뒤에 설치 범위에서 실행한다. 설치판에 빠진 모듈 의존과 원격 등록 응답 형식 문제는 시작 전에 발견해 수정했다. 관련 최종 회귀시험 299개가 통과했다.
+
+기존 릴리스에 고정된 `test`를 동일한 GPU2 Sim 컨테이너·이미지와 Genesis·Quadrants·JAX 캐시로 한 번 재시작했다. 연결 관리자 실행→1280×720 첫 프레임은 Observer 174.98→79.41초, Hand-eye 174.96→79.41초였다. 등록 67.68→9.19초, GPU2 시작 명령 49.27→6.24초, DDS 확인 55.20→9.44초, Sim 준비 33.45→33.19초였다. JAX 예열은 4.23→4.07초였고 세 파일의 SHA-256과 Genesis·Quadrants 디렉터리 inode가 동일했다. DDS 통과 후 이미지 정리가 양쪽에서 완료됐다. 업데이트는 Tools 이미지만 교체했고 기동 중 빌드하지 않았다. 전체 EleSim 태그 수는 GPU2 11개, 노트북 6개로 유지됐고 설치기 기준 양쪽 추가 회수 후보는 0개다. 검증 완료 당시 `test`는 실행 중이었다. 원본과 비교는 `workbench/evidence/generated/manager-start-gpu2-20261210/`에 있다.
+
+GPU2 설치판 `79541d64`에 `ad73e629`를 반영했다. 같은 test에서 Genesis와 Quadrants 캐시의 기존 디렉터리를 유지했고, 불완전한 JAX 캐시만 별도 보관한 뒤 기동과 재시작을 완료했다. JAX 세 형태(0·1·12행)의 실행 파일이 모두 저장됐고, 재시작에서 세 파일의 SHA-256은 같고 JAX 접근 시각만 증가했다. JAX 예열은 첫 기동 38.33초, 재시작 4.23초였다. Sim 준비는 첫 기동 72.39초, 재시작 33.45초로 직전 재시작 51.40초 대비 17.95초 줄었다. 연결 관리자 실행부터 두 1280×720 영상의 최초 프레임은 첫 기동 Observer 219.46초·Hand-eye 219.46초, 재시작 Observer 174.98초·Hand-eye 174.96초였다. 기존 대비 각각 17.75초와 17.80초 단축됐다. Sim 한 이미지만 발행했고 구형 Sim 태그와 이미지가 회수됐다. GPU2의 EleSim 태그는 11개로 유지됐고 양쪽 추가 회수 후보는 0개다.
+
+등록 재사용 확인은 실제 재시작에서 67.68초였다. 기동 완료 후 같은 읽기 전용 호출을 별도 계측했다. 릴리스·설치·인스턴스 정보 계획에 10.68초, GPU2 상태 조회에 68.73초가 걸렸다. GPU2 상태 조회 중 개별 SSH 채널 25개로 링크 10회, 존재 10회, 실행 권한 5회를 검사하는 데 54.72초가 걸렸다. 같은 상태 조회가 설치 및 GPU 목록까지 조회하며 다음 단계에서 preflight와 상태 조회가 다시 실행된다. 계측은 실행 상태에서 재생한 별도 표본이다. 원본과 비교표는 `workbench/evidence/generated/sim-uid-cache-gpu2-20261210/`에 있다. test는 검증 후 실행 중이다.
+
+정식 릴리스 `a4b17311`을 노트북 `b31fd684`와 GPU2 `4a3fd798`에 반영했다. 릴리스 발행과 SROS2 전환을 측정에서 제외한 뒤 같은 `test`의 새 Sim 컨테이너를 빈 인스턴스 캐시로 실행하고, 같은 컨테이너와 캐시로 재시작했다. 둘 다 실제 DDS 검사와 두 1280×720 WebRTC 첫 프레임을 통과했다. 연결 관리자 시작→Observer/Hand-eye는 콜드 434.48/434.47초, 캐시 유지 192.74/192.75초였다. Sim 컨테이너 시작→준비는 콜드 300.56초, 캐시 유지 51.40초였다. 기존 82.81초 대비 캐시 유지에서 31.41초 감소했다. 물리 씬 빌드 187.14/7.51초, JAX 예열 37.54/27.60초, 컨트롤러 초기화 후 카메라 워커 대기는 두 번 모두 0.00초였다. 연결 관리자에서 설정이 이미 등록된 경우에도 등록 재사용 판정이 약 64초, GPU2 시작 단계가 약 48~49초 걸렸다.
+
+콜드의 JAX 세 형태 중 한 개만 저장됐다. JAX 0.4.38이 로컬 캐시에도 etils를 선택해 캐시 용량 검사 중 컨테이너의 숫자 UID 1001을 passwd에서 조회하다가 두 번째 이후 파일을 쓰지 못했다. EleSim 기본 로컬 캐시만 JAX 표준 파일 경로로 전환하는 후속 수정은 로컬에 있으며, 같은 설치 이미지의 격리 CPU 실험에서 세 형태 모두 저장됐다. 이 수정으로 재빌드 또는 추가 GPU2 부팅은 하지 않았다. 계측 도구의 타임스탬프 파싱 중단 한 번과 GPU2 부팅 전 SSH 상태 조회 중단 한 번을 결과에서 제외했다. 측정 중 이미지 빌드는 없었으며 이전 GPU2 Sim·Tools와 노트북 Tools 태그가 회수됐다. 양쪽 설치기 모두 추가 미참조 이미지 후보 0개였고 새 test는 실행 중이다. 원본 캐시는 별도 보관했다. 비교와 원본 로그는 `workbench/evidence/generated/sim-startup-gpu2-20261210/`에 있다.
+
+저장된 정식 릴리스 Sim 로그에서 컨테이너 시작→준비 82.81초를 분해했다. 프로세스 시작→자산 준비 11.77초, 이후 씬 조립 2.75초, 물리 씬 빌드 15.68초, 씬 빌드 직후→Go2 컨트롤러 준비 38.79초(그중 JAX 예열 36.50초), 컨트롤러 준비→렌더 워커 준비 12.57초, 두 카메라 최초 프레임과 준비 판정 1.25초다. 별도 GPU2 릴리스 발행에서 이미지 빌드·내보내기·가져오기가 676.8초였다. 등록된 릴리스의 시작은 해당 이미지로 실행한다. 사용자가 제보한 7~8분 실행의 단계별 기록은 확보하지 않았다.
+
+로컬 변경에서 물리 씬 빌드 후 컨트롤러 초기화와 렌더 워커 시작을 겹치게 하고, 두 카메라 모두 먼저 요청한 뒤 각 최초 프레임을 확인한다. JAX 실행 파일을 기본 256 MiB 한도의 기존 Sim 캐시에 재사용하며, 연결 관리자도 소유권과 지문이 일치하는 Tools 이미지는 재빌드 없이 실행한다. 설치기·연결 관리자 117개, 캐시·MPPI 호스트 시험 34개 통과(환경 의존 13개 건너뜀). 시작 순서와 최초 프레임 실패 정리는 의존성 대역으로 확인했다. 격리 릴리스 컨텍스트·휠은 생성했으며 전체 격리 import 검사는 호스트 verifier의 PyYAML 검색 경로 문제로 중단됐다. 현 dev wrapper의 이미지 지문이 실행 중인 dev와 달라 새 이미지를 만들지 않았다. 실제 DDS와 GPU2 수정 전후 cold/warm 시작 및 첫 프레임 시험은 남아 있다. GPU2 재실행·배포는 하지 않았다.
+
+## UI WebRTC 연결 복구 · 2026-12-10
+
+노트북 UI와 GPU2의 12월 8일 실행에서 Sim은 두 카메라 프레임을 생성하고 SDP 응답을 전달했으나 UI의 전송 연결은 성립하지 않았다. UI는 SDP 응답 대기 8초, ICE/DTLS 연결 대기 30초, 연결 후 첫 프레임 대기 8초를 따로 적용한다. 첫 프레임을 디코딩한 스트림의 재시도 횟수를 초기화하며, 첫 프레임 이후에는 기존 5초 정지 검사를 적용한다. 실패 시 스트림별로 연결·ICE 상태, TURN 구성 여부, 양쪽 SDP의 후보 유형과 읽을 수 있는 수신 RTP 통계를 기록한다.
+
+12월 10일 노트북 UI ↔ GPU2 test에서 UI 진단 수정만 적용하면 두 스트림 모두 ICE completed 뒤 DTLS에서 30초 시간초과였다. 두 설치 컨테이너의 OpenSSL 4.1.1과 aiortc 1.13.0 조합은 같은 이미지에서의 루프백에서도 재현됐다. aiortc의 1,500바이트 UDP 전송에서 마지막 DTLS 레코드의 선언 길이는 256바이트였으나 220바이트만 포함됐다. 기존 lock의 cryptography 50.0.2·pyOpenSSL 26.4.0을 test UI·Sim 컨테이너에 적용하면 OpenSSL 4.0.3으로 로드되고 루프백과 실제 두 호스트 연결 모두 통과했다. Sim 준비 67.59초, UI 시작부터 첫 디코딩 Observer 69.38초·Hand-eye 70.44초, UI의 트랙 등록부터 각각 0.26초·1.29초였다. 검증은 기존 설치 컨테이너에 적용한 상태다. 설치 이미지 재발행 또는 인스턴스 재등록 여부를 증명하지 않는다. 근거는 `workbench/evidence/generated/webrtc-gpu2-test-20261210/`에 있다.
+
+정식 릴리스 `927da096`을 노트북 `9492ff09`와 GPU2 `42fa5811`에 발행했다. 연결 관리자로 SROS2 세대를 양쪽에서 함께 회전하고, 새 `test` UI·Pilot·Sim 컨테이너가 릴리스의 이미지 ID와 일치하는 것을 확인했다. 이미지에 고정된 aiortc 1.13.0, cryptography 50.0.2, pyOpenSSL 26.4.0으로 실행했다. 노트북 UI 시작부터 Observer 82.10초, Hand-eye 82.06초에 첫 1280×720 프레임을 디코딩했다. GPU2 Sim 준비는 82.81초였고 준비 이후 최초 프레임은 각각 2.38초와 2.35초였다. 옛 노트북 UI와 GPU2 Sim·UI 태그의 제거를 확인했다. 노트북의 미참조 Tools 이미지 3개도 개별 제거했다. 결과와 타임스탬프는 `workbench/evidence/generated/webrtc-release-20261210/`에 있다.
+
+
 ## 수동 W/S 출발·제동 · 2026-12-08
 
 수동 직진·후진은 실측 Home에서 CTS 이력을 채우고 몸체 기준 속도 (±0.8, 0) m/s를 추종한다. 키 해제부터 같은 실행기가 접촉을 반영해 제동하고 기존 네 발 Stand 조건을 연속 100틱 만족하면 MPC에 인계한다. 기록된 출발·제동 위상에 맞춘 전후진 실행기는 별도로 유지한다. GPU2 merry/test 설치 이미지에 수정 모듈을 읽기 전용으로 마운트해 서버 UI로 각각 Home부터 독립 재생했다. W/S 0.75초와 16초 요청 모두 정책 출력 후 Stand 인계를 확인했다. 최대 절대 롤은 W 단/장 7.2°/2.7°, S 단/장 4.2°/3.6°였다. 전후진 정밀제동의 접지 중 최대 발 밀림은 이번 UI 데이터로 판정하지 않았다. 보행 회귀시험 51개 통과. 원본과 요약은 `workbench/evidence/generated/merry-server-ui/sagittal.tz26EAV4/`에 있다.
@@ -2655,6 +6536,435 @@ Sim 전후진 실행기와 고정발 미세이동 네 방향을 연결했다. �
 GPU2 merry/test 설치 이미지에 변경 모듈을 읽기 전용으로 붙여 서버 UI의 14개 입력을 독립 리셋·실측 Home에서 검사했다. 14종 모두 해당 모드가 모터 출력을 냈다. 일반 A/D, Q/E, 대각선 네 방향, 좌우 고정발 미세이동의 10종은 해제 후 정책이 Stand로 인계했다. W 장시간·단시간 모두 제동 중 허용 범위 이탈, 짧은 W의 최대 절대 롤은 86.5°였다. S 장시간은 108틱 뒤 입력 중 이탈했고 MPC 복귀 시 양쪽 뒷발 하중이 0 N이었다. 짧은 S는 제동 시간초과였다. 전후 고정발 미세이동은 해제 직후 고정발 지지 검사에서 탈락했다. 첫 W 준비 실패는 키 입력 전에 발생했으며 Home 재시도 후 보행을 별도로 측정했다. 양방향 연속 조작과 영구 배포는 이번 검증 범위 밖이다. 결과·원본은 `workbench/evidence/generated/merry-server-ui/keycheck.3jk15XPM/`.
 
 전후 고정발 이동은 제동 중 앞발 하중 이탈을 확인하고 토크 연속성을 보완했다. Ctrl+W/S의 목표 변위 유지와 Stand 복귀를 함께 판정하는 최종 GPU2 시험은 중단 상태다.
+
+## 수동 Home 보행 정책 진입 · 2026-12-08
+
+Sim에서 기본 키 속도의 횡보(A/D)와 피봇(Q/E)을 기존 실행기에 연결했다. 대각 네 방향을 포함해 수동 진입 시 고정된 발로 시작 자세에 닿지 못하면 지지 조건을 확인하며 한 발씩 옮긴다. 키 해제·방향 변경 시 진입을 취소한다. 전후 단독(W/S)은 연구용 실행기만 있고 설치판 전후 보행·제동 실행기가 없어 MPC로 간다. 병진과 회전을 합친 입력도 MPC 대상이다. 로컬 Sim 회귀시험으로 확인했으며 이번 변경의 설치판 동역학 검증은 남아 있다.
+
+## 수동 보행 중 자세 회복 · 2026-12-08
+
+수동 MPPI 보행에서 지지 하중이 빠지고 실측 또는 다음 착지까지 예측한 롤·피치가 기존 발들기 한도를 넘으면, 조작 키가 눌린 상태에서도 전진·회전 추종을 보류한다. 후보 발의 접촉 확인 전, 하중 상승 중, 하중 인계 후를 현재 발 위치·모터 한도의 근사 모델로 검사한다. 저장된 W+Q 입력을 로컬에서 대조한 첫 관측은 Sim 16.65초(해제 0.35초 전, 롤 16.98°, FL/FR/RL 0 N, RR 76.48 N)이다. 이 결과는 회복 진입 조건에 관한 것이며 새 제어기의 전도 방지·Stand 복귀 동역학은 미검증이다. GPU2 설치본은 이번 수정으로 갱신하지 않았다.
+
+후속 GPU2 시험 마운트에서 Home 실측 후 서버 UI W+Q 3.5초 한 회를 수행했다. 첫 준비는 키 입력 전에 Home 실측 시간초과로 종료되어 UI만 재연결했다. 시뮬레이션 해제 기준 −2.20초 및 −1.47초에 회복을 시작했고 두 차례 모두 명령이 유지된 상태에서 해제됐다. 별도 발 재배치 명령 없이 왼뒤·오른뒤 하중을 각각 회복했다. 키 해제 뒤 +1.62초 Stand, 최종 몸체 속도 0.072mm/s. 전체 최대 절대 롤·피치 11.69°·12.42°, 키 해제 후 4.48°·4.77°. 키 입력 중 전방 변위는 0.813m에서 0.329m로 감소했다. 단일 회차이며 자료는 workbench/evidence/generated/merry-server-ui/wq-walking-recovery.Bh0Cpxuf.
+
+## W+Q 제동 회복 · 2026-12-07
+
+Sim 제동 중 지지를 잃으면 남은 지지발의 체중·피치 복원 능력을 마찰 및 모터 한도 안에서 검사한다. 능력이 부족하고 재착지로 개선되는 경우에만 미지지 발 하나를 재배치한다. W+Q 보관 로그에서 첫 검사 대상은 키 해제 기준 +1.68초 FL 이탈이다. 당시의 발별 연속 상태와 야코비안이 없어 실제 발동 시각 및 전도 방지는 미검증이다.
+
+후속 GPU2 설치판 서버 UI 단일 실험(동일 W+Q 3.5초, 실제 Home 확인)에서 해제 기준 +0.58초에 우측 두 발 지지로 왼뒷발 회복을 명령했다. 왼뒷발은 0→9.26 N의 짧은 접촉 후 하중 유지에 실패했고 MPPI 유한 해 없음으로 정지했다. 해제 후 최대 절대 피치 34.45°, 롤 96.92°, Stand 실패. 직전 회차의 피치 64.7°와 전도 방향이 달라 안전 개선을 입증하지 않는다. 기록은 로컬 workbench/evidence/generated/merry-server-ui/wq-recovery.DVHGzcKQ.
+
+## 수동 보행 지지 상실 및 동시 카메라 촬영 · 2026-12-07
+
+수동 세션 보행 중 33.29초에 시뮬레이션 20.07초가 진행됐다(0.60배). 세 차례 고장 중 두 차례는 왼쪽 지지 상실이 선행했다. 소스에서 대각 지지 중 확인된 발이 빠지면 전진·회전 추종을 제동하고 착지·하중 회복을 기다리게 했다. 착지 시간초과 또는 비유한 힘 해로 정지할 때는 남은 지지와 마지막 하중을 반영한다. 두 비동기 카메라의 동시 촬영은 한 틱의 실측 스냅샷을 공유한다. GPU2 실사용 수동 보행에서 전도와 실시간 배율 개선은 미검증이며, 설치판 test는 종료 상태다.
+
+## D100 MPPI 전용 CUDA 채점 · 2026-12-07
+
+GPU2 설치 Sim의 주차 재생에서 JAX의 배치 채점만 전용 CUDA 커널로 연결했다. 4096×4와 물리 4서브스텝 유지. 시드 42/43 보행 p50은 13.94→8.54 / 12.83→8.60 ms로 두 시드 모두 10 ms 기준을 통과했다. p95는 17.97→12.29 / 17.04→12.17 ms였다. 주차 벽시계는 25.68→19.03 / 20.21→15.79초였다. 저장된 전후 궤적 640/537행과 제동·도착 틱, 잔차가 모두 일치했다. 기존 입력 11개의 180,224개 점수와 최적화기 최종 출력, 별도 경계 입력 5종도 일치했다. 각 조합 1회. CUDA 연결은 실험 마운트에서 검증했으며 운영 릴리스와 전체 감싸기 검증은 별도다. [측정 및 재현 근거](../workbench/evidence/curated/planning/d100_mppi_10ms_20261207.md).
+
+## D100 보행 10 ms 후보 비교 · 2026-12-07
+
+GPU2 실제 주차 입력 11개 × 4라운드의 180,224개 후보 점수를 대조했다. 4096×4, 4서브스텝, 기존 힘·접촉·수렴 기준 유지. 탐색한 XLA 변경 중 전체 풀이가 빨라지고 점수·실격·승자·출력까지 모두 일치하는 조합은 없었다. 소스에 남긴 호스트 입력 패킹 및 스냅샷 스테이징 변경으로 시드 42/43 보행 p50은 14.00→13.86 / 12.57→12.64 ms, 주차는 25.73→25.70 / 19.97→20.03초. 저장 궤적 640/537행, 제동 및 도착 틱 동일. 10 ms 목표 미달. 전용 CUDA 배치 채점은 동일 입력의 4096경로에서 완료까지 1.30–1.36→0.054–0.060 ms였지만 네 입력의 65,536점 중 36,209점이 달라 연구용으로만 보존했다. GPU2 Sim 회귀시험 243개 통과. 상주 설치 릴리스 미변경. [후보별 수치와 재개 지점](../workbench/evidence/curated/planning/d100_mppi_10ms_20261207.md).
+
+## D100 MPPI 가중평균 채점과 점수 재사용 · 2026-12-07
+
+동일 GPU2 설치 Sim에 코드를 마운트해 Newton GPU 수렴, 4서브스텝, MPPI 4096×4, 예측 12단계와 기존 제약을 유지했다. 가중평균 단일 경로의 6단계 묶음은 GPU 트레이스 이벤트 134→78개, 독립 채점 평균 0.419→0.287 ms였다. 첫 배치 이후 seed 비용을 재사용한다. 배치에서 선택한 경로는 비용도 이어받고, 단독으로 채점한 가중평균 승자는 배치 반올림 차이가 있으므로 다음 반복에서 배치 비용을 한 번 구한다. GPU 결과로 배치 폭을 바꾸던 중간안은 D2H 7회를 추가했다. 최종 고정 폭 구현은 전체 풀이 표본에서 D2H 0회, GPU 이벤트 1837→1612개였다. 변경 전후 8개 입력 × 1~4회 반복의 단일 점수·최종 비용·힘 궤적·난수 키가 정확히 일치했다.
+
+시드 42/43에서 보행 p50은 13.83→14.01 / 12.50→13.87 ms, 주차는 26.17→26.15 / 19.98→21.79초였다. 40 ms 표본 640/537행 모두 같고 제동→도착은 2180→2556 / 1688→2144틱으로 동일했다. JIT 준비는 20.86→58.94 / 19.79→59.28초였다. 10 ms 목표 미달, 운영 릴리스 미반영. 원자료 `workbench/evidence/generated/merry-server-ui/parking-score/summary.json`.
+
+## D100 Newton GPU 수렴 및 MPPI 입력 정리 · 2026-12-07
+
+GPU2 A6000의 설치 Sim 이미지에 수정 소스와 Quadrants 확장을 마운트해 같은 4096×4, 접촉·수렴 조건, 4서브스텝으로 주차를 비교했다. 실제 Genesis Newton 호출의 CUDA 조건부 그래프 사용과 카운터 버퍼 교체를 확인했다. MPPI는 착지 위치가 주어진 경우 중복 예측을 생략하고 압축 모터 제약을 최적화 JIT 안에서 직접 읽는다. 시드 42/43의 40 ms 간격 궤적 640/537행, 제동·도착 틱과 오차가 변경 전후 일치했다. 보행 p50은 15.11→13.10 / 15.58→13.32 ms, 주차 벽시계는 32.02→24.79 / 27.10→20.71초였다. 제동→미세주차 순변위는 13.28 / 5.08 mm. 첫 보행 중 JIT 지연을 막기 위해 제어기 초기화에서 세 패킷 형식을 실제 실행한다. 초기화 중 JIT 준비는 7.55→20.01 / 7.70→20.71초로 늘었다. GPU2 설치 릴리스 활성화와 전체 감싸기 태스크는 이번 검증 범위 밖이다. 원자료 `workbench/evidence/generated/merry-server-ui/parking-device-loop/summary.json`.
+
+## D100 같은 틱의 MPPI와 스윙·착지 토크 계산 · 2026-12-07
+
+GPU2 설치 Sim 이미지에서 선행 풀이를 끄고 같은 4096×4, 4서브스텝, 시드 42/43으로 주차 구간을 재생했다. 실측 지지력을 제출한 뒤 CPU가 스윙·착지 탐색 토크를 계산하고 지지력 소비 직전에 결과를 읽는다. 결과 수신 대기 중앙값은 6.105→5.670 / 6.088→5.677 ms. 전체 보행 p50은 15.43→15.72 / 16.55→15.61 ms, 주차 벽시계는 32.34→32.87 / 28.05→27.19초였다. 40ms마다 저장한 궤적 640 / 537행과 제동·도착 틱, 최종 오차가 각 시드에서 정확히 일치했다. 대기는 줄었지만 두 시드에서 일관된 전체 가속은 확인되지 않았다. 설치 이미지에 소스를 마운트한 주차 구간 검증이며 영구 설치 업데이트는 하지 않았다. GPU2 회귀시험 126개 통과. 원자료 `workbench/evidence/generated/merry-server-ui/parking-same-tick/summary.json`.
+
+## D100 주차 MPPI 명령 변위 비교 · 2026-12-07
+
+선행 해의 명령 차이를 한 물리 틱의 평면 변위 0.05 mm 및 회전 0.005° 이내에서 허용했다. 기존 명령 단독 탈락 중 378/392, 402/417건이 허용된다. 같은 GPU2 설치 이미지에서 시드 42/43, 4096×4로 동기·선행 모두 도착했다. 실제 선행 적용은 1015/1189, 994/1129건이었다. 동기→선행 보행 p50은 15.35→16.77, 16.19→16.37 ms, 주차 벽시계는 32.74→48.21, 27.73→46.48초였다. 최종 위치오차는 1.31→1.48, 0.39→1.35 mm였다. 기본 동기 풀이 유지. 원자료와 분석은 `workbench/evidence/generated/merry-server-ui/parking-command-tolerance/summary.json`에 있다.
+
+## D100 주차 MPPI 한 틱 선행 계산 · 2026-12-07
+
+같은 GPU2 설치 이미지에서 D100 주차를 4096×4·4서브스텝·float32 관측으로 비교했다. JAX를 다음 물리 스텝과 동시에 실행한 첫 시도는 시드 42의 Genesis 제약 솔버 동기화에서 CUDA illegal address로 중단됐다. 오류를 일으킨 커널은 특정되지 않았다. JAX 완료 후 Genesis로 넘어가는 최종 실험은 두 시드 모두 주차했다. 동기→선행의 보행 p50은 42에서 16.15→18.31 ms, 43에서 15.92→17.83 ms. 보행 실시간 배율은 0.673→0.573, 0.677→0.585. 주차 벽시계 33.57→40.52초, 27.65→39.63초. 선행 제출 중 실제 적용은 393/870, 375/922회였다. 지지발·제동 검사와 현재 모터 한계 재투영을 유지했다. 설치판 활성화 없이 Sim 전용 실험 스위치로 유지한다. 원자료 `workbench/evidence/generated/merry-server-ui/parking-lookahead/summary.json`.
+
+계측 재생에서 시드 42/43의 저장 궤적 654/667행 및 기존 카운터가 각각 일치했다. 미사용 477/547건 중 명령만 변경 392/417, 확인된 지지발 변경 48/119, 지지발 동일·착지 탐색 변경 36/10, 제동 진입 직접 초기화 1/1. 명령만 달라진 809건 모두 4틱 간격의 주차 명령 갱신 틱이었다. 세부 자료 `workbench/evidence/generated/merry-server-ui/parking-lookahead/rejections/summary.json`.
+
+## D100 주차 보행 틱의 중점 적분과 상태 공유 · 2026-12-07
+
+GPU2 설치 이미지의 변경 전후를 같은 4096×4, 4서브스텝, 시드 42/43으로 재생했다. 수정본은 RK2 두 평가의 합력을 공유하고 중점으로 토크를 옮긴다. 보행 중 같은 틱의 피드백과 MPC는 단일 Genesis 상태 스냅샷을 사용한다. 기존 재생기와 같은 float32 관측 입력에서 보행 p50은 16.70→15.88 / 17.53→16.31 ms, p95는 24.19→23.44 / 25.17→23.66 ms. 주차 벽시계 36.81→32.81 / 35.87→27.82초, 종료 틱 2668→2556 / 2472→2144. 두 시드 모두 도착했고 제동에서 미세주차까지 순변위는 11.76→13.28 / 2.39→5.08 mm였다. 10 ms 보행 중앙값은 미달이다. 관측 자료형까지 바꾼 별도 재생에서는 42번이 제동 후 재출발 여유 검사에서 중단됐고 43번은 3780틱이 걸렸다. 따라서 설치판 전체 태스크의 재현성이나 보행 품질 동등성을 보증하지 않는다. 설치 릴리스와 운영 설정은 유지했다. 원자료 `workbench/evidence/generated/merry-server-ui/parking-midpoint/summary.json`.
+
+## D100 주차 MPPI 재탐색 비교 · 2026-12-07
+
+GPU2 설치 Sim, 동일 주차 경로·4서브스텝, 시드 42/43 교차 순서. 8192×2와 4096×4 모두 2/2 도착. 4096×4의 보행 기울기 p95는 3.38/3.04°(8192×2는 3.68/3.71°), 최대 기울기는 4.19/4.88°(4.88/8.13°)였다. 전체 틱 p95는 24.39/24.23 ms(21.18/20.82 ms), 주차 벽시계는 38.11/34.99초(29.90/33.20초). 제동 후 미세주차 진입까지의 순변위는 시드별 개선 방향이 달랐다. 운영값 변경 없음. 원자료 `workbench/evidence/generated/merry-server-ui/parking-iterations.Jd5ICI8r/`.
+
+## D100 주차 MPPI 후보 폭 비교 · 2026-12-07
+
+GPU2 설치 Sim에서 같은 D100 주차 경로·4서브스텝으로 4096×2와 8192×2를 비교했다. 시드 42/43 모두 8192에서 보행 기울기 p95가 감소했다(4.14→3.68°, 4.42→3.71°). 수평축 각속도 RMS도 13.08→11.50°/s, 14.56→11.87°/s로 감소했다. 단 시드 43의 보행 최대 기울기는 6.17→8.13°로 증가했다. 4096 시드 43은 제동 후 재출발 여유 검사에서 중단, 나머지 세 실행은 도착했다. 두 폭 모두 설치 설정 변경 없이 시험했다. 이 주차 경로는 실패했던 RL 인계 구간과 구별된다. 증거 `workbench/evidence/generated/merry-server-ui/parking-width/`.
+
+## D100 주차 피봇의 발 재배치 사전 검사 · 2026-12-07
+
+Sim 소스에서 자동 피봇의 첫 발을 들기 전에 남은 발을 모두 배치할 순서를 검사한다. 매 착지 후 실측으로 다시 계획한다. 계획기는 3축 몸체 잔여 변위와 발 중심 이동 추정치를 반영하고, 실행기는 기존 30 mm·0.05 rad 실측 기준을 유지한다. 계획 가능한 순서가 없는 첫 진입은 다리 명령 없이 기존 MPC Stand로 넘어간다. 12월 7일 실패 기록의 관절·하중을 사용한 FK 재구성에서 첫 중간 디딤은 약 53 mm였다(기존 실제 명령 73 mm). 호스트 단위시험 28개 통과. 로컬 설치판 Docker 엔진 미연결. GPU2 설치판은 직전 릴리스 de3f7e79이며 이 수정본의 동역학 및 실제 RL 출력은 미검증이다.
+
+## D100 GPU2 설치판 UI 풀런 · 2026-12-07
+
+GPU2 merry/test 릴리스 de3f7e79. 최초 준비에서 관절 피드백 350 ms 초과로 초기 Home 취소. 기동된 같은 설치판에서 초기 Home 확인 후 실제 D100 시작 1회. 최초 포착 1.97초, 스캔 144.13초(재시도 포함), SEE 두 시점 누적 10,069점, 파지 계획 8.34초, 자동 Home 36.33초. 파지 주차 중 시계방향 피봇 진입이 인증된 몸체 이동 범위를 벗어나 RL 출력 0회로 MPC 인계. 이후 GPU MPC의 비유한 비용으로 중단. 시작 승인부터 실패까지 208.58초, 감싸기·들기·5초 유지 미도달. 직전 성공의 자동 Home 36.30초, 주차 81.25초. 원자료 `workbench/evidence/generated/merry-server-ui/d100-installed.oExrZvs8/task/`. 다음 재생 구간은 주차 turn_before_translation.
+
+## D100 주차 지도 색인·MPPI 입출력과 최종 채점 · 2026-12-07
+
+GPU2 설치 이미지에 동일 물리 엔진과 소스 전후를 각각 임시 적용했다. 주차 이동 중에는 지도 리비전당 장애물 색인을 재사용한다. MPPI는 선택 분기의 점수를 보존하며, 예측 궤적 전체의 유한성을 GPU에서 확인한 뒤 첫 시점 힘 12개와 비용만 호스트로 보낸다. 모터 제한의 공통 계수와 단계별 계수를 분리해 전송하고 일반 시변 입력 경로를 유지했다. 저장 지도 135건(충돌 20건)의 최초 충돌 자세가 일치했다. 동일 난수키로 5회 풀이에서 첫 힘의 최대 절대차 0, 비용 최대 절대차 1.91e−6. 100 Hz 토크·50 Hz MPPI(4096 후보·2회), 4서브스텝으로 기존→수정→수정→기존 재생. 버전별 5,352틱의 전체 틱 평균/p95는 10.709/18.154→10.106/16.677 ms, 주차 28.659→27.046초, 실시간 배율 0.934→0.989. 네 번과 별도 팔 검증에서 종전 21개 자세 및 제동·도착 틱이 일치했다. 상주 설치본 교체·UI 풀런은 미실시. 원자료 `workbench/evidence/generated/merry-server-ui/parking-mppi/{summary,diagnostics}.txt`.
+
+## D100 충돌 검출·동역학·후처리 그래프 인자 재사용 · 2026-12-07
+
+GPU2 설치 Sim 이미지에 수정 Quadrants 확장을 임시 적용했다. 같은 400–415틱에서 세 그래프의 동기 H→D는 각각 4/1/4→0/0/0회/틱, 그래프 실행은 4/1/4회/틱, 4바이트 수렴 읽기는 6.3125회/틱이었다. 4서브스텝 유지. 검증용 매 틱 동기화·팔 읽기를 분리한 D100 폐루프 주차를 기존→수정→수정→기존 순서로 실행했다. 버전별 총 5,352틱의 전체 틱 평균/p95 11.362/18.796→10.738/18.096 ms, 주차 평균 30.408→28.738초, 실시간 배율 0.880→0.931. 매 틱 팔 위치·속도를 읽는 별도 검증과 운영 방식 네 회 모두 종전 기록의 21개 자세 및 제동·도착 틱과 일치했다. 설치판 상주 서비스 교체·UI 풀런은 미실시. 원자료 `workbench/evidence/generated/merry-server-ui/parking-descriptors/`.
+
+## D100 Newton 그래프 인자 재사용 · 2026-12-07
+
+GPU2 설치 Sim 이미지에 Quadrants v1.3.3 확장만 임시 적용했다. 400–415틱의 Newton 동기 H→D는 10.3125→0회/틱, 전체 동기 H→D는 19.3125→9회/틱, 수렴 확인은 6.3125회/틱으로 동일했다. 4서브스텝 2,676틱 주차 1회씩 비교에서 scene.step 평균/p95/p99는 7.22/10.39/11.96→6.03/8.62/10.12 ms, 실경과는 36.49→33.19초였다. 같은 컴파일러에서 재사용만 끈 대조군은 7.17 ms, 37.07초였다. 세 실행의 저장 자세 21개와 제동·도착 틱이 일치했다. GPU 버퍼 내용 변경, 스칼라 변경, 입출력 재바인딩도 시험했다. 상주 이미지 교체와 UI 풀런은 미실시. 원자료는 `workbench/evidence/generated/merry-server-ui/parking-args-{count,full,control}/packed.log`.
+
+## D100 단일 장면 Newton 버퍼 재사용·초기화 그래프 · 2026-12-07
+
+GPU2 설치 이미지에 Sim 패치를 임시 적용한 폐루프 주차. 9회 결합안 대비 scene.step 평균/p95/p99 8.64/12.39/14.59 → 7.22/10.39/11.96 ms, 주차 실경과 40.78 → 36.49초(각 1회). 2,676틱의 물리 누계 23.12 → 19.32초. 21개 주차 표본과 제동(2,224틱, 잔여 42.274 mm)·Stand(2,676틱, 1.346 mm, −0.146°)가 일치했다. 같은 400–415틱의 틱당 Newton 장치 할당/해제 각 20→0, 초기화 개별 제출 96→그래프 4, 반복 개별 제출 126.25→그래프 6.3125. Newton 동기·비동기 H→D 합계 20→10.3125, 4바이트 수렴 판정 읽기 6.3125→6.3125. 4서브스텝·접촉·수렴 기준 유지. 설치 wheel 및 컨텍스트 확인. 상주 서비스 교체·UI 전체 태스크 미실시. 원자료 workbench/evidence/generated/merry-server-ui/parking-newton-{full,count}/packed.log.
+
+## D100 9회 결합안의 Newton 병목 · 2026-12-07
+
+GPU2 주차 접근 중 400–415틱 Nsight 캡처. 단계별 NVTX 귀속 결과 `_kernel_solve_graph` 한 곳에서 매 제어 틱 cuMemAlloc/cuMemFree 각 20회, 동기 H→D 12회(서브스텝마다 4·8·864바이트), D→H 4바이트 평균 6.3125회. 초기화 `func_solve_init`은 틱당 개별 커널 96회 제출. 독립 64틱 단계 동기화 계측에서 Newton 5.30ms/틱(계측한 네 단계 합계의 54%). 두 Nsight 캡처 모두 GPU 커널 실행 구간 합집합 2.85ms/틱, 평균 524.25개 커널. 프로파일러 및 구간 동기화 비용 포함. 첫 개선 후보는 Newton 실행 버퍼의 장면 수명 재사용과 비미분 CUDA 초기화 그래프화. 원자료 workbench/evidence/generated/merry-server-ui/parking-nine-{profile,kernels,copies}/packed.log. 운영 코드 수정·풀런 없음.
+
+## D100 주차 4서브스텝 GPU 그래프 결합 · 2026-12-07
+
+GPU2의 같은 설치 이미지에서 장면 초기화 및 준비 180틱 후 2,676틱을 비교했다. 서브스텝별 충돌 검출·Newton 풀이·적분은 유지했다. 물리 스텝 평균/p95/p99(ms)와 주차 실경과(s)는 기준 9.86/14.18/15.99, 44.33 → 채택한 결합안 8.64/12.39/14.59, 40.78. 더 큰 그래프는 8.75/12.09/14.20, 41.33. 세 실행의 저장 표본 21개, 제동·Stand 틱, 최종 자세가 일치했다. Sim 빌드에 9회 제출안(접촉 풀이 내부 제외)을 반영했다. 이동 중인 ideal 팔의 서브스텝 훅은 기존 경로로 실행한다. 기존 상주 서비스 교체 및 UI 풀런은 하지 않았다. 원자료는 workbench/evidence/generated/merry-server-ui/parking-four-batched/{base,packed,super}.log.
+
+## D100 주차 물리 서브스텝 4→2 비교 · 2026-12-07
+
+GPU2 단독 폐루프 주차. 100 Hz 제어와 기존 지도·판정 유지. 공통 첫 1,000틱에서 GPU 동기화로 분리한 scene.step 평균 9.788→4.977 ms. 4회는 42.274 mm에서 along_path 제동, 2,676틱에 Stand(1.346 mm, −0.146°). 2회는 89.655 mm에서 coast_blocked 제동, 1,944틱에 재출발 여유 검사 거부(RestartClearanceMiss). 운영 기본 4회 유지. 원자료 workbench/evidence/generated/merry-server-ui/parking-substeps-ab/{4,2}.log.
+
+## D100 주차의 발 자코비안과 질량중심·관성 계산 분리 · 2026-12-07
+
+GPU2 설치 이미지에 임시 적용해 같은 D100 파지 주차를 수정 전·후, 후·전 순서로 재생했다. 초기화와 준비 180틱 제외 실경과는 각각 43.19→42.60초, 43.51→43.34초. 평균 43.35→42.97초(전−후 +0.38초). 네 실행의 모든 저장 주차 표본이 일치했다. 2,224틱·42.274 mm에서 제동, 2,676틱에 Stand, 최종 오차 1.346 mm·−0.146°. 발 자코비안은 2,212개 접촉 갱신 틱 전부에서 갱신했고 전체 관성은 힘을 재계산한 1,201틱에서만 필요했다. 관련 시험 179개 통과. 상시 설치판 활성화 및 D100 UI 풀런은 이번 범위 밖이다.
+
+## GPU2 주차 MPC의 현재 지지 판정과 미래 예측 분리 · 2026-12-07
+
+기존 설치 이미지에 Sim 제어기 수정본을 임시 적용해 D100 파지 주차를 폐루프로 재생했다. 접촉 갱신 2,212회 중 현재 지지만 계산한 틱은 1,011회, 힘 풀이용 미래 예측까지 만든 틱은 1,201회였다. 이전 재생과 같은 2,676틱에서 Stand, 최종 오차 1.3463 mm·−0.1461°. Sim 관련 테스트 167개 통과. 별도 발 미끄럼 진단 수정은 기본 설정에서 발 위치만 읽어 속도를 차분하고 접촉력은 계속 읽는다. 진단 단위시험 5개 통과. 전체 벽시계 시간 및 설치판 D100 풀런은 이 변경으로 검증하지 않았다.
+
+## GPU2 고정 팔 적분과 MPC 발 상태 재사용 · 2026-12-07
+
+주차 명령 2,535틱 재생에서 기존 복원 직전 굽힘 관절 오차는 최대 0.00437 rad였다(준비 구간 포함). Genesis 발 원점과 Pinocchio 위치·속도 성분은 185표본에서 각각 0.00025 mm·0.00070 mm/s 이내로 일치했다. 고정 팔을 적분기에 명시한 시험은 507/507표본에서 Home을 유지했고, 물리 후 팔 처리 평균은 2.002→0.002 ms였다. 전체 평균 18.92→17.87 ms, p95 27.70→29.02 ms, p99 32.32→37.12 ms. 전체 MPC 상태 준비 계측은 2.28→2.63 ms/틱. 같은 CPU 입력의 운동학 계산만 번갈아 재생하면 중앙값 36.87→25.55 µs/호출. 별도 폐루프에서는 고정 중 매 틱 자세·속도가 목표와 일치했고, 26.76 시뮬레이션 초에 1.35 mm·−0.146°로 Stand 도착했다. Sim 관련 테스트 165개, 설치 컨텍스트 검사 1개 통과. 설치 이미지에 임시 적용해 검증했다. 상시 배포와 D100 감싸기 풀런은 미실시. 자료는 workbench/evidence/generated/merry-server-ui/park-arm-integrated 및 park-arm-probe.
+
+## GPU2 주차 재생 중 ideal 팔 Home 유지 · 2026-12-07
+
+같은 설치 이미지 위에 수정 전후 Sim을 각각 임시 적용해 같은 주차 명령 2,535틱을 재생했다. 물리 직전 중복 위치 쓰기 2,535→0회, 물리 후 복원은 매 틱 유지. 평균 루프 19.86→18.92 ms, p95 29.99→27.70 ms, p99 38.43→32.32 ms. 각 507개 표본에서 팔 관절은 Home에 고정됐고 발 네 개 모두 수직력이 1 N 이하인 표본은 없었다. 발별 힘은 달랐다. Sim 관련 시험 51개 통과. 전체 D100 시간과 파지 결과는 이번 재생 범위 밖이다. 자료는 workbench/evidence/generated/merry-server-ui/park-arm-{before,after}/.
+
+## D100 파지 주차 전진→제동→회전 인계 · 2026-12-06
+
+GPU2 merry/test be5e808f 서버 UI 1회 통과. 지난 실패에서는 제자리 회전 중 중심이 전진해 현재 footprint가 점유 셀 [88,-3]과 겹쳤다. 이번에는 주차 중 이동 명령을 0으로 두고 실측 정지 자세에서 회전·후속 병진 구간을 재검사했다. UI 표본 기준 제동 진입부터 회전까지 7.7초, 중심 순변위 8.2 mm. 두 시점 10,078점, 자동 Home, 파지 주차 81.25초, 감싸기·들기·5.01초 유지 통과. 접촉률 1.0, 미끄럼 3.31 mm. 판정 한도 변경 없음. 시작 승인부터 종료 260.0초, UI 시험 전체 303.65초. 관련 로컬 시험 320개 통과. 증거 workbench/evidence/generated/merry-server-ui/els-pivot-stop.QiQypK/.
+
+## GPU2 설치판 D100 촬영 제동 풀런 · 2026-12-06
+
+merry/test 9c815486 서버 UI Home 출발 1회. 첫 촬영 주차는 목표까지 89.26 mm에서 제동, 정지 후 75.17 mm 남음. 이번 SEE 목표는 종전과 달랐고 실측 정지 자세에서 팔만으로 위치 1.65 mm·광축 0.31°를 맞췄다. 추가 보행 없이 두 번째 관측에서 새 복셀 7,839개 수락. UI relocating 구간 121.21→45.69초. 자동 Home 후 파지 주차의 turn_before_translation 단계에서 회전 또는 후속 병진 경로의 자유공간 재검사 거부로 종료. 감싸기·들기·5초 유지 미도달. 세 역할 복원, 재실행 없음. 원자료 workbench/evidence/generated/merry-server-ui/camera-brake-d100/.
+
+## D100 두 번째 촬영의 첫 제동 · 2026-12-06
+
+local-gait-resources의 첫 제동은 목표까지 84.16 mm에서 발생했다. 300 ms 등속 예측은 75.86 mm였고 실제 정지까지 변위는 34.78 mm였다. 첫 주차에서 인증 후보 두 개는 같은 SEE 51번을 보며, 실측 몸체에서 각각 다시 맞춰도 24.36 mm·9.75°가 남는다. Pilot은 촬영 접근에서 장애물 검사용 전체 관성 경로를 유지하고, 자발적 제동에는 기존 접근 제동거리 안에서도 45 mm 보정 범위에 들어오는지 확인한다. 같은 제동 틱 재생 시 전진, 전체 관성 경로가 막히면 제동. 로컬 Pilot 관련 시험 318개 통과. 수정 후 실제 정지 위치·두 번째 보행 생략·촬영시간은 아직 미계측.
+
+## D100 점군·SEE·자기충돌 경량화 로컬 검증 · 2026-12-06
+
+서버 저장 RGB-D 두 장의 깊이 지도 반영은 809→299 ms, 48개 자세의 자기충돌 여유 계산은 180→168 ms. 충돌 복셀·바닥 셀·3,696개 판정은 동일했다. 같은 첫 촬영에서 CPU로 SEE 선택을 수정 전후 각각 3회 재생했다. 중앙값 12.05→10.13초이며 6회 모두 같은 SEE 광학 목표·운반 자세·주차 자세·복귀 경유점 결과를 냈다. 시간 예산 내 실제 FK 호출 중앙값은 2330→2375회였다. 실제 서버 풀런 단축은 미검증이다. 로컬 Pilot 관련 시험 343개 통과. 자료는 workbench/evidence/generated/merry-server-ui/local-gait-resources/batch-review에 있다.
+
+## 자동 Home 인증 재사용 · 2026-12-06
+
+로컬 Pilot 수정. 촬영 후 Home의 경로 전체에 추가 세계좌표 여유를 증명한 경우에만 실측 기준을 갱신한다. 2 mm와 회전행렬 차이 0.003의 한 번 관측 허용치, 추종·정지·충돌 검사는 유지한다. 같은 D100 기록의 RGB-D 두 장으로 충돌 점군 9,730복셀을 재구성했다. 중단된 14개 잔여 경로 모두 근접 시각 자세에서 재검사를 통과했고, UI 표본 재생에서는 13개가 계속 진행 가능했다(0틱 8/8). 8번째 사례는 중간 표본 간 회전 변화로 정지했다. UI 표본은 취소 순간 Pilot 피드백과 최대 0.52초 차이가 있다. 저장 경로는 workbench/evidence/generated/merry-server-ui/local-gait-resources/home-replay.csv. GPU2 배포 및 실제 Home 완료시간은 미검증이다.
+
+## GPU2 설치판 자원 계측 · 2026-12-06
+
+같은 fc7a1edc 서버 UI D100 1회는 두 시점 10,221점을 모은 뒤 자동 Home 인증 중 120초 한도로 종료됐다. Home 구간에서 궤적 발행 14회 모두 중단됐고 8회는 0틱이었다. 주차·감싸기에는 도달하지 않았다. Home 119개 1초 표본의 평균은 Sim/Pilot/UI 각 11.09/1.09/4.24 논리 코어, 호스트 전체 16.78/80 코어, GPU2 44.9%였다. 직전 주차 67.03초의 CPU/GPU 동시 계측은 없다. 원자료와 영상은 workbench/evidence/generated/merry-server-ui/local-gait-resources에 있다.
+
+## GPU2 설치판 로컬 제동·녹화 시험 · 2026-12-06
+
+merry/test 릴리스 fc7a1edc에서 서버 UI로 D100 풀런 1회. 두 관측·9844점.
+파지 주차 109.82초, 시계 피봇 175 출력틱 후 Stand 인계, 횡보·대각 요청 없음.
+재관측과 파지 승인은 통과. 감싸기 중 몸체 변위 3.0206 mm가 3 mm 기준을
+넘어 유지 검증 전 종료했다. 별도 GPU2 물리 재생에서는 이전 334 mm 구간의
+승인 명령(제동 반경 33.11 mm)을 갱신하며 재생. 우측 RL 진입 후 실측
+34.86 mm에서 로컬 제동, 최초 승인 중심에서 171.97 mm 지점에 Stand 인계.
+총 151 출력틱. 영상·기록은 workbench/evidence/generated/merry-server-ui/local-gait-cutoff/.
+
+## 자동 횡보·대각 정책의 로컬 제동 · 2026-12-06
+
+소스 수정 후 5bb91c98 D100 풀런의 두 관측과 172개 주차 샘플을 로컬에서 재생했다.
+기존 선택은 172/172 brake로 일치. 같은 자세·통로·Home 충돌 검사를 적용하면
+새 선택은 right 9개, brake 163개. 첫 right의 월드 XY 제동 반경은 33.11 mm.
+연속 시뮬레이션의 RL 출력 수는 아직 미측정이다. Sim은 제동 위치를 직접
+측정하며 명령 만료를 별도로 감시한다. 새 기능이 없는 설치본에는 종전 예약을 적용한다.
+회귀시험 354 통과, 1 skip. 실제 DDS smoke는 로컬 dev 이미지가 없어 재빌드를
+중단했고 호스트에는 ROS 2와 생성 인터페이스가 없다. 설치판 배포와 물리
+검증은 남아 있다. 근거 workbench/evidence/generated/merry-server-ui/local-gait-cutoff/replay.log.
+
+## D100 주차 제동 복구와 서버 UI 풀런 · 2026-12-06
+
+GPU2 merry/test 설치 릴리스 5bb91c98. 종전에는 목표 50.76 mm 앞에서
+coast_blocked로 제동한 뒤 Sim이 to_stand인 동안 Pilot 벽시계 90초가 만료됐다.
+파지 주차는 Sim 운동 시간을 사용하고 피드백 정체 감시는 벽시계를 사용한다.
+긴 대각 접근에서 종점 전방 관성 여유가 부족하면 두 구간을 검사하고
+횡이동 후 전진한다. 기존 충돌·정착·도착 기준 유지. 같은 점군·기존 목표의
+GPU2 단독 물리 재생은 16.32 Sim초에 1.17 mm / 0.15도로 완료됐다.
+Home 출발 서버 UI 풀런 1회는 새로 선정한 주차 목표로 완료.
+관측 2회, 10018점, 주차 91.82초, MPC 사용(RL 0틱), 재계획 보정 0회.
+D100 감싸기·들기·5.02초 유지, 접촉 비율 1.0, 미끄럼 3.16 mm,
+금지 접촉 없음. UI 총 340.93초. 증거 workbench/evidence/generated/merry-server-ui/parking-clock/full/report.json.
+
+## 팔 완료 통지 이후의 D100 설치판 실행 · 2026-12-06
+
+GPU2 merry/test 5f9c51b9, 서버 UI 1회. 팔 완료 후 1.337초에 첫 yaw −0.012045 rad/s 송신, 두 번째 SEE 촬영 7360개 새 복셀 수락. 파지 주차는 시작·목표 yaw가 같은 대각 병진 경로. 주차 텔레메트리 169개 모두 RL 요청 brake, Sim 정책 출력 0틱. 목표 50.76 mm 앞에서 coast_blocked 제동, 도착 판정 전에 base approach timeout. UI 경과 267.76초, 감싸기·유지 미도달. 서버 기본 세 역할 복원. 증거 workbench/evidence/generated/merry-server-ui/pilot-ack/.
+
+## 피봇 수정 GPU2 설치판 D100 단일 실행 · 2026-12-06
+
+merry/test 릴리스 4ef5b426. 단독 재생 통과 코드의 설치 해시 539837d2…b540a0 일치. 서버 UI Home 출발 1회, UI 경과 100.05초에 두 번째 SEE 관측을 위한 회전에서 종료. 목표 yaw 53.612도, 회전 단계 실측 0.035→0.048도. Pilot의 측정 진행 없음 판정으로 촬영 한 장만 수락했고 move_grasp 및 유지 평가에는 도달하지 않았다. 주차 RL과 정상 제동 인계는 설치판 전체 태스크에서 미검증. 기본 세 역할 복원 확인. 증거 workbench/evidence/generated/merry-server-ui/pivot-installed/.
+
+## D100 2회차 시계 피봇 주차 자세 단독 재생 · 2026-12-06
+
+피봇 진입 시 네 발 관절각, 높이, 기울기, 발 하중으로 GPU2에서 자세를 재구성했다. 기존 선택기는 뒤오른발→뒤왼발→앞오른발→뒤왼발→앞오른발 순서를 재현했고, 6번째에는 앞왼발만 보정 대상(72.3 mm)이었다. 그 발을 들 때 예측 지지 여유 −19.32 mm, 기준 +10 mm. 이는 재생 계측치이며 원 회차에는 중간 발별 하중이 없다. 최종 위치 네 곳만 방문하는 순서를 바꾸어도 초기 기록 기반 고정 하중중심 근사에서는 24개 모두 실패.
+
+진입 계획에 지지용 중간 착지와 원위치 복귀를 함께 검사하고 매 발 실측 재계획을 적용했다. 동일 재구성 자세에서 수정 전 0틱, 수정 후 뒤왼발 중간 착지→앞오른발→앞왼발→뒤왼발 복귀 후 시계 방향 피봇 주행 25틱, 제동 포함 139 출력틱, Stand 인계. 기존 몸체 이동·지지·착지·정책 진입·시간 제한 유지. 시험 파일과 소스 SHA-256 539837d2fd7d56409e30f4021b7383e723e01d921eee2abf03d2866aa5b540a0. 증거 workbench/evidence/generated/merry-server-ui/pivot2/{loadedcontrol.log,earlybridge.log,order-analysis.txt}. 설치 릴리스는 fb643e9c 그대로이며 이번 변경의 검증 범위는 GPU2 Sim 단독 재생이다.
+
+## GPU2 설치판 D100 · 촬영 여유와 자동 피봇 · 2026-12-06
+
+merry/test 릴리스 fb643e9c에 고정 몸체 대체 SEE 후보의 광학 여유 검사와 피봇 발 재배치를 배포했다. 종전 실패 기록에서 선택 시 잔차는 9.852 mm / 3.941도, 이동 후 실측은 10.865 mm / 3.920도, 재계산 결과는 10.037 mm / 4.015도였다. 대체 후보가 기존 광학 예산의 80% 이내인지 먼저 검사하며 실제 촬영·충돌·몸체 기준은 유지한다.
+
+같은 설치판 UI 첫 실행은 촬영 접근 중 base approach timeout. 두 번째는 380.19초에 성공했다. 팔 정착 후 8.405 mm / 2.913도, 두 번째 촬영 7921개 새 복셀. 이 회차는 원래 시점에서 보정 후 촬영해 대체 후보 분기는 회귀시험으로 검증했다. 파지 주차 146.87초. 시계방향 피봇을 요청해 다섯 번 발 재배치를 시작했지만 다음 지지 삼각형을 선택하지 못해 RL 출력 0틱에서 MPC로 넘겼다. 감싸고 들어올려 5.03초 유지, 미끄럼 1.64 mm, 접촉 비율 1.0. 증거 workbench/evidence/generated/merry-server-ui/see-fix/{scan.json,run1,run2}. 자동 피봇 실출력 및 촬영 접근 반복성은 미해결이다.
+
+## 자동 주차 피봇 진입 · 2026-12-06
+
+소스 수정 후 GPU2 검증용 Sim에서 D100 거부 당시 관절각·몸체 자세를 재구성했다. 정착 후 발 오차는 약 28/116/139/110 mm로 원 회차와 차이가 있다. 네 발 재배치 후 물리 시간 8.25초에 첫 반시계 피봇 출력, 주행 25틱 뒤 제동 요청, 총 139틱에 정상 Stand 인계. 최종 yaw 10.48도. 증거 `workbench/evidence/generated/merry-server-ui/entry/pivot-brake.log`. Pilot·Sim 회귀 67개 통과. 별도 서버 UI 풀런은 두 번째 SEE 촬영 시점의 10.037 mm·4.015도 잔차에서 종료되어 주차 미도달(`entry/ui-report.json`). 양산 설치 릴리스는 기존 6141dccf 그대로이며 기본 test 세 역할을 복원했다. 작업 재개 시 주차 단독 진입 성공과 전체 UI 재현을 구분할 것.
+
+## GPU2 merry/test 서버 UI D100 풀런 · 2026-12-06
+
+릴리스 6141dccf, 서버 UI Home 출발 1회 통과. UI 경과 337.31초. SEE 후속 시점 포함 2뷰 수락, AdaPoinTr 8192점. Pilot 단계 경계 기준 스캔 140.29초, 팔 복귀 27.55초, 파지 주차 107.19초. 주차 중 반시계 피봇 RL 요청은 고정된 발 위치에서 정책 시작 발배치에 도달할 수 없어 출력 0틱으로 MPC 인계. MPC 주차 후 D100 감싸기와 5.01초 유지 성공, 미끄럼 2.89 mm, 접촉 비율 1.0. 증거는 `workbench/evidence/generated/merry-server-ui/d100/{report.json,telemetry.jsonl,gait.log}`. 서버 기본 UI 복원 확인.
+
+## GPU2 merry/test 서버 단독 UI · 2026-12-06
+
+릴리스 `6141dccf`에 Pilot turkey, Sim owl, UI otter를 등록했다. 노트북 test UI를 중지하고 GPU2의 전용 Xvfb :87에서 설치판 UI 입력을 검증했다. 초기 리셋 한 번 후 W+D → 해제 → Stand(484틱) → W+A → 해제 → Stand(480틱). 두 번 모두 제동을 마친 뒤 Sim이 `handoff=stand`를 기록했다. 증거는 `workbench/evidence/generated/merry-server-ui/{keyboard.json,gait.log,report.json}`. 시험 뒤 GPU2 기본 UI를 복원했고 세 역할과 dev가 실행 중이다. 노트북의 기존 양측 Connections 프로필은 이전 배치다. GPU2에서 현재 가상 화면을 사용해 재기동할 때는 `DISPLAY=:87 ~/ws/newsim/bin/elesim-instance test up --no-build`를 쓴다. D100은 이번 수동 주행 시험 범위 밖이다.
+
+## GPU2 설치판 대각 주행 시험 · 2026-12-06
+
+GPU2 최종 Sim f295127c와 노트북 설치판 UI 조합에서 Home 출발 후 중간 리셋 없이 W+D→키 해제→실측 Stand→W+A→키 해제→실측 Stand 통과. Sim 로그는 각각 501틱·489틱에서 handoff=stand. 증거 diagonal-installed-d100/brake-chain2/{gait.log,keyboard.json}. 사용자가 GPU2 로컬 UI 사용을 지정해 노트북에서 시작하던 후속 D100 UI 시험을 중지했다. GPU2 merry에는 pilot/sim만 설치되어 있고, 같은 서버의 sandy에는 다른 설치 소유의 UI가 있으며 현재 인스턴스가 비어 있다.
+
+
+설치판 UI·Pilot·Sim의 새 릴리스가 같은 SROS2 세대에서 실행 중이며 세 역할 모두 core 한도 0/0이다. GPU2에서는 기존 이미지를 부모로 사용해 Sim 5,182,703 B, Pilot 2,370,186 B, tools 18,709,110 B만 추가했다. D100은 Home 출발, 두 번째 점군 누적, 형상 복원, 팔 Home 복귀까지 통과했다. 파지 주차 183표본에서 RL 출력은 0틱이었다. MPC가 36.7 mm를 남기고 제동을 시작했고 90초 접근 제한에 걸려 파지·유지에 도달하지 못했다. [실행 기록과 재개 지점](../workbench/evidence/curated/planning/mobile_resume_20261117.md)
+
+설치판 Manual에서 매번 Home으로 리셋하고 실제 복합키를 보낸 결과 WD/WA/SD/SA의 RL 출력은 각각 336/333/337/332틱, 키 해제 3.5초(물리 시간) 후 속도는 0.21/0.19/0.19/0.08 mm/s였다. 네 경우 모두 Sim 기록은 outside gait envelope에서 MPC로 인계했다. 정책 자체의 Stand 완료는 확인되지 않았다. 리셋 없이 WD→WA를 이어간 시험에서는 고정된 발로 정책 시작 발배치를 만들 수 없어 두 번째 RL 출력 0틱, 뒤이어 MPC가 유한한 힘 궤적을 찾지 못해 fault가 걸렸다.
+
+## Home 대각 보행의 수동·자동 연결 (2026-12-06)
+
+수동 WASD 조합과 평지 파지 주차에서 네 방향 CTS와 접촉 제동을 요청할 수 있다.
+GPU2 개발 환경에서 동결 연구 실행기와 같은 센서를 주고 방향별 12회 actor 출력과
+150틱의 12축 제동 출력을 비교했다(절대 허용차 각각 2e−6, 2e−5 Nm).
+네 방향 모두 통과했고 네 프로세스 DDS smoke도 통과했다.
+기록된 D100 주차의 전방 잔여 395 mm로는 0.5초 명령 유효기간에 해당하는
+400 mm도 확보되지 않아 MPC로 유지한다. 이 실행의 주차 단축은 확인되지 않았다.
+[정책 인수 조건](go2-home-policy-transfer.md) · [실행 설정](configuration.md)
+
+## 대각 네 방향 일반 보행·제동 확정 (2026-12-06)
+
+현재 `adaptive-impact.npz`의 같은 고정 32건에서 거리·순회전·Stand를 그대로 채점했다. 접지 중 평면 발 중심 이동 상한을 10/15/20/25 mm로 둘 때 전체 통과는 각각 23/27/31/32건이다. 20 mm에서 유일한 초과는 앞오른쪽 24.22 mm다. 별도 앞왼쪽·뒤왼쪽 32건은 25 mm에서 발 이동 자체 32/32, 거리·순회전·Stand까지 25/32였다. 4.5 kg Home 평지 시뮬레이션의 일반 보행 채택 기준을 25 mm로 확정했다. 정밀 제동 10 mm 성적은 별도로 유지한다. 실물 배포·검증은 별도다. [양도 및 재생](go2-home-policy-transfer.md) · [동결 정책](../workbench/evidence/curated/planning/go2_home_diagonal_brake.npz) · [채택 32건](../workbench/evidence/curated/planning/go2_home_diagonal_brake_results.csv) [허용치별 방향별 결과](../workbench/evidence/generated/diagonal-rear-receive/diagonal-slip-tolerance.csv)
+
+## 대각 제동 · 앞오른쪽 첫 접지와 왼쪽 독립 검증 (2026-12-06)
+
+고정 94틱·방위 −0.06 rad 앞오른쪽에서 기존 제동과 발별 착지 시각 제동 모두 정지 요청 40 ms 후 오른앞발이 하중을 받았다. 첫 접지 하중은 424.49→100.66 N, 접지가 이어진 다음 10 ms 동안 발 중심 이동은 13.92→1.07 mm, 전 구간 최대는 24.22→9.70 mm였다. [8개 출발의 접지 비교](../workbench/evidence/generated/diagonal-rear-receive/interval/first-touch.csv)
+
+기존 좌향 96건에서 학습한 정지 직전 센서 구간 규칙은 별도 32건에서 기존 7→8건이지만 기존 통과 두 건을 잃었다. 새로운 좌향 48개 출발마다 GPU2에서 두 거리 대조와 제동 후보를 실행했다. 별도 16건에서 기존은 6건 통과했다. 두 제동을 일정 비율로 섞은 후보는 1~3건, 발별 밀림 위험에 반응한 후보는 0~3건, 착지 접근 구간에만 보정을 적용한 후보는 0건이었다. 좌향에서 기존 제동이 선택됐다. [구간 규칙](../workbench/evidence/generated/diagonal-rear-receive/interval/interval.csv) · [일정 비율](../workbench/evidence/generated/diagonal-rear-receive/force-mix/left.csv) · [발별 피드백](../workbench/evidence/generated/diagonal-rear-receive/force-feedback/left.csv)
+
+## 대각 제동 · 첫 200 ms 지지발과 공중 발 분리 (2026-12-06)
+
+GPU2에서 기존과 같은 32조건의 뒤쪽 두 방향에 같은 보정식을 적용했다. 두 지지발 사이에서 시범의 토크 변화 중 두 발을 잇는 축 성분만 옮긴 경우 거리·순회전·Stand가 32/32였지만 전체 통과는 기존과 같은 23/32다. 뒤오른쪽 8건에서 힘을 옮길 수 있었던 142개 제어 틱의 보정력 크기 중앙값은 6.54 N, 최대는 27.30 N이었다. 뒤오른쪽 최악 밀림은 18.25→17.30 mm인 반면 중앙값은 14.97→15.75 mm였다. 공중 발 명령만 바꾼 경우와 수평 합력·yaw 모멘트 변화가 0인 관절 보정으로 공중·지지발을 함께 구동한 경우도 뒤오른쪽 전체 통과는 0/8이었다. 후자의 0은 접지 Jacobian으로 예측한 값이며 실제 순회전은 4/8만 통과했다. 두 기존 거리 대조 모두에 대해 제동 전 보행 및 요청 순간 궤적 일치를 확인했다. 기존 기본 후보 유지. [방향별 실측](../workbench/evidence/generated/diagonal-rear-receive/splice/allocation-comparison.csv)
+
+## 대각 제동 · 첫 0.2초만 교체한 뒤오른쪽 실측 (2026-12-06)
+
+GPU2에서 뒤쪽 두 방향에 동일한 좌향 제동표와 우향 거울 변환을 적용했다. 과거 성공 제동을 전체 구간에 쓰거나, 처음 0.2초 또는 그 이후에만 썼다. 두 제어기는 같은 물리 상태를 관측하며 선택된 하나만 모터에 쓴다. 전체 구간 대조는 이전 제동 기록 32행을 정확히 재현했고, 두 구간 실험에서 전환 시점까지 몸통·발·접지력·관절 궤적도 각각 대조와 일치했다. 뒤오른쪽 87틱·0도 출발의 밀림은 기존 15.86 mm, 첫 구간 교체 8.34 mm, 뒷구간 교체 17.16 mm, 전체 교체 9.49 mm였다. 첫 구간 교체는 고정 전체 통과를 24/32로 올렸으나 뒤오른쪽 거리와 순회전 각각 4/8, 최악 밀림 24.21 mm였다. 거리·순회전·Stand를 모두 32/32 지키는 기존 23/32 정책을 유지한다. [같은 출발 대조표](../workbench/evidence/generated/diagonal-rear-receive/splice/comparison.csv)
+
+## 대각 제동 · 출발 상태가 다른 뒤왼쪽에서 전이 검증 (2026-12-06)
+
+기존 좌향 64건은 정지 요청 때 모두 FL+RR 지지였다. 왼쪽 시범에서 얻은 17개 제동표 중 건별로 사후 최선을 고르면 18/64에서 접지발 밀림 10 mm를 지켰다. 기존 표 실험 자체의 거리 대조·순회전·Stand까지 포함하면 12/64, 한 표로는 최대 3/64였다. [64건](../workbench/evidence/generated/diagonal-rear-receive/wrench/left-rear-transfer.csv)
+
+23/32 정책 위에서 뒤왼쪽 발별 수평·수직 힘을 함께 학습했다. 좌향 제동 훈련 출발 16건 중 2건은 전 기준을 통과했지만 별도의 뒤왼쪽 출발에서는 기존·후보가 모두 0/16, 접지발 밀림 중앙값은 16.55→17.58 mm였다. 고정 뒤오른쪽은 순회전 8/8→5/8, 최대 밀림 18.25→20.82 mm여서 채택하지 않았다. 시범 토크와 착지 위치를 따로 섞는 방법, 시범의 속도·하중 추종, 모터 토크와 지지 반력을 함께 계산한 역동역학 제동에서도 좌향 검증으로 선택된 보정은 0이었다. [고정 32건 비교](../workbench/evidence/generated/diagonal-rear-receive/wrench/comparison.csv) · [미사용 좌향](../workbench/evidence/generated/diagonal-rear-receive/wrench/unseen.csv)
+
+같은 보행·제동 진입을 확인한 기존 후보 중 정지 거리를 조건별 기존 상한보다 5 cm 더 허용해 재집계해도 뒤오른쪽에서 모든 기준을 만족한 출발의 합집합은 2/8이다. 이 계산은 거리 제약 민감도만 확인한 것이며 채택 기준은 기존과 같다. 앞오른쪽은 공식 기준으로 8개 출발 각각에 성공 사례가 있다. [조건별 최선과 출처](../workbench/evidence/generated/diagonal-rear-receive/wrench/distance-sensitivity.csv)
+
+앞대각 좌향에서 동일한 128개 출발마다 기존 제동, 착지 시각 제동 및 두 거리 대조를 물리 시뮬레이션으로 실행했다. 96건으로 정지 직전 센서 기반 선택 규칙을 정했다. 별도 32건의 전체 통과는 7→9건, 거리·순회전·Stand 동시 통과는 21→20건이었다. 이 규칙만 고정해 네 방향에서 독립 실행한 결과 앞오른쪽 7/8→6/8, 전체 23/32→22/32여서 채택하지 않았다. [규칙 재생](../workbench/evidence/generated/diagonal-rear-receive/wrench/rule32/acceptance.csv) · [같은 출발 실속도](../workbench/evidence/generated/diagonal-rear-receive/wrench/rule32/realtime.mp4)
+
+## 대각 제동 · 네 방향 고정 32건 중 23건 통과 (2026-12-06)
+
+GPU2에서 앞왼쪽·뒤왼쪽 제동과 그 거울상을 같은 8개 출발에서 6초 보행 후 재생했다. 보행·정지 진입이 같은지 확인하고 기존 두 제동에 대해 최종·최대 정지 거리를 모두 비교했다. 거리·0.48초 순회전 0.25°·1초 기본 Stand 유지가 각각 32/32다. 접지발 이동 10 mm까지 포함하면 앞왼쪽 8/8, 앞오른쪽 7/8, 뒤왼쪽 8/8, 뒤오른쪽 0/8이다. 앞오른쪽의 남은 한 건은 24.22 mm, 뒤오른쪽 최악은 18.25 mm다. 미사용 좌향 출발은 앞왼쪽 8/16, 뒤왼쪽 0/16이다. 새 힘 계수는 고정값으로 선택됐고 진입 상태에 곱하는 학습 계수는 전부 0이다. [고정 32건](../workbench/evidence/generated/diagonal-rear-receive/adaptive32/acceptance.csv) · [미사용 좌향](../workbench/evidence/generated/diagonal-rear-receive/unseen-left.csv) · [정책](../workbench/evidence/generated/diagonal-rear-receive/adaptive-impact.npz) · [네 방향 실속도](../workbench/evidence/generated/diagonal-rear-receive/adaptive-film/realtime.mp4) · [최악 출발 전후 실속도](../workbench/evidence/generated/diagonal-rear-receive/adaptive32/worst-realtime.mp4)
+
+지금까지의 후보에서도 두 개별 뒤오른쪽 출발은 모든 기준을 동시에 만족했다. 기다림 87틱·방위 0 rad는 최대 밀림 9.49 mm, 100틱·+0.05 rad는 9.26 mm였다. 각 출발마다 사후에 고른 값이며 정책 성적에 합산하지 않는다. 네 방향 정밀 제동을 공통 기본값으로 채택하는 기준은 계속 32/32다. [출발별 도달 사례와 후보명](../workbench/evidence/generated/diagonal-rear-receive/attainable-per-start.csv)
+
+후진 전용 #28의 하중 인계와, 요청 후 남은 거리 안에서 대각 지지쌍을 기다리는 방식을 각각 좌향에서 비교했다. 두 실험 모두 좌향에서 기존 방식이 선택되어 네 방향 전체 통과는 23/32였다. 직선 #28 채택 5건의 정지 거리는 33.09~36.78 cm이며 대각 뒤오른쪽 8건의 최종 거리 상한은 12.44~14.43 cm다. [#28 정지 거리](../workbench/evidence/curated/planning/go2_backward_28_forefoot_handoff.csv) · [하중 인계 대조](../workbench/evidence/generated/diagonal-rear-receive/support-phase32/acceptance.csv)
+
+## 네 방향 대각 제동 · 좌향 PPO 재학습과 독립 재생 (2026-12-06)
+
+왼쪽에서 PPO를 24회 갱신하고 별도 좌향 출발에서 체크포인트를 골랐다. GPU2의 고정 32조건에서 정지 거리·0.48초 순회전 0.25°·기본 Stand가 각각 32/32다. 접지발 밀림 10 mm와 전체 통과는 앞왼쪽 8/8, 앞오른쪽 0/8, 뒤왼쪽 8/8, 뒤오른쪽 0/8. 네 방향 최악 밀림은 각각 9.92, 18.51, 9.67, 19.28 mm다. 좌향 제동표·PPO 가중치·전후 하중 제어 계수를 한 NPZ로 묶어 독립 재생했고 32건의 보행·제동 CSV가 원본과 바이트 단위로 일치했다. [정책](../workbench/evidence/generated/diagonal-rear-receive/paired-ppo-brake.npz) · [조건별 기록](../workbench/evidence/generated/diagonal-rear-receive/ppo32/acceptance.csv) · [네 방향 실속도](../workbench/evidence/generated/diagonal-rear-receive/ppo-film-post/realtime.mp4)
+
+앞왼쪽 제동에는 좌향 미사용 출발에서 전체 통과가 1/16에서 4/16이 된 초기 발별 힘을 적용하고 뒤왼쪽에는 기존 PPO를 유지했다. 오른쪽 전진·후진은 각각 같은 가중치를 거울 변환한다. 하나로 묶은 정책을 독립 실행해 거리·순회전·Stand 32/32를 유지하고 전체 통과가 16/32에서 18/32가 됐다. 앞오른쪽 2/8, 뒤오른쪽 0/8. 앞오른쪽의 최악 밀림은 18.51 mm에서 21.12 mm로 증가했다. [통합 정책](../workbench/evidence/generated/diagonal-rear-receive/directed-impact.npz) · [32건](../workbench/evidence/generated/diagonal-rear-receive/directed32/acceptance.csv) · [네 방향 영상](../workbench/evidence/generated/diagonal-rear-receive/directed32/realtime.mp4)
+
+처음 0.23초의 발별 힘을 왼쪽에서 따로 최적화한 후보는 앞오른쪽에서 2/8까지 전체 통과했다. 뒤오른쪽 순회전은 6/8이므로 네 방향 기본 제동 채택은 보류한다. [동일 출발 비교표](../workbench/evidence/generated/diagonal-rear-receive/comparison.csv)
+
+## 대각 제동 · 대각선 하중 인계와 Stand 인계 회전 (2026-12-06)
+
+같은 정지 진입을 재현한 기존 제동 43종을 비교했다. 우향 16건 중 거리·순회전·Stand를 지킨 후보가 최초 초과 발 하나를 끝까지 10 mm 이내에 붙잡은 출발은 10건, 네 발 전부를 지킨 출발은 4건이었다. 나머지 여섯 건은 모두 앞오른쪽의 오른앞발이었다. 정지 명령 60 ms 후 오른앞발 하중은 146~163 N, 대각선 왼뒷발 하중은 0 N였다. 두 발이 처음 30 N을 넘는 시점 차이는 110~130 ms였다. [출발별 대조](../workbench/evidence/generated/diagonal-internal-force/right-contact-intersection.csv) · [하중 시점](../workbench/evidence/generated/diagonal-rear-receive/paired-load.csv)
+
+좌향에서 두 거리 대조를 실제 재생해 전진은 뒷발 하중 인계, 후진은 접촉 질량행렬 보정으로 선택했다. 이 단일 정책의 고정 32건은 거리 32/32, Stand 32/32, 순회전 26/32, 밀림·전체 16/32다. 앞오른쪽·뒤오른쪽 최악 밀림은 20.61·19.26 mm. 순회전 초과 6건은 모두 뒤오른쪽이며 최악 구간은 전부 0.96~1.44초다. 최악 구간을 포함한 출발의 실속도 영상을 재생하고 32개 제동 기록을 대조했다. 공통 기본값 채택은 보류한다. [32건](../workbench/evidence/generated/diagonal-rear-receive/paired32/acceptance.csv) · [발 배치와 후반 yaw](../workbench/evidence/generated/diagonal-rear-receive/paired32/native-yaw.csv) · [최악 조건 전후 실속도](../workbench/evidence/generated/diagonal-rear-receive/paired32/worst-realtime.mp4)
+
+## 대각 네 방향 거울 보행과 정밀 제동 (2026-12-06)
+
+GPU2에서 같은 32조건을 6초 걸린 뒤 Stand까지 실측했다. 앞왼쪽·앞오른쪽·뒤왼쪽·뒤오른쪽의 순항 평균 속도는 각각 (0.809, 0.351), (0.809, −0.352), (−0.805, 0.351), (−0.804, −0.351) m/s였다. 전 틱 보행 관절 명령의 거울 오차는 0이다. 동일한 출발에서 좌우를 짝지어 6초 후 우향 관절 자세를 좌향 좌표로 변환하면, 쌍별 최대 관절각 차이는 0.52~13.22°였다. [제동 진입 실측](../workbench/evidence/generated/diagonal-internal-force/paired-stop-entry.csv)
+
+좌향에서 얻은 다섯 학습 결과를 합치자 세 학습 출발과 별도 한 출발을 통과한 제동표가 4개였다(중복 군집 포함). 고정 32조건에서 이 추가 표를 선택한 건수는 0이다. 적용된 100 Hz 제동으로 거리 유지 31/32, 주기 순회전과 Stand 각각 32/32, 접지발 밀림과 전체 통과는 16/32였다. 앞오른쪽·뒤오른쪽 최악 밀림은 20.52·29.51 mm였다. 착지 전 발 속도 보정은 뒤오른쪽 최악 31.41 mm였다. 몸통 수직 하중을 조절한 후보도 전체 16/32였다. 발마다 실측 하중에 맞춰 토크 시점을 고른 후보는 뒤오른쪽 1건을 추가했지만 정지 거리 26/32·Stand 31/32였다. 정밀 제동은 네 방향 공통 기본값으로 채택하지 않았다. [방향별 전후 표](../workbench/evidence/generated/diagonal-internal-force/four-direction-comparison.csv) · [네 방향 실속도](../workbench/evidence/generated/diagonal-internal-force/combined32/realtime.mp4) · [최악 출발 전후 실속도](../workbench/evidence/generated/diagonal-internal-force/combined32/worst-realtime.mp4)
+
+## 대각 제동 · 미사용 좌향 출발까지 통과한 세 제동표 (2026-12-06)
+
+GPU2에서 근처 세 출발에 한 제동표를 맞추고, 훈련에서 제외한 네 번째 출발에 그대로 적용했다. 네 건 모두 거리·밀림·순회전·Stand를 지킨 표는 앞왼쪽 1개·뒤왼쪽 2개였다. 네 번째의 발 밀림은 각각 9.92, 9.71, 8.89 mm였고 주기 순회전은 0.102°, 0.147°, 0.104°였다. 네 출발로 계산한 세 표의 적용 반경 안에는 고정 우향 출발이 없었다. 추가 좌향 실측으로 적용 범위를 확인하고 있다. [학습·미사용 출발별 실측](../workbench/evidence/generated/diagonal-internal-force/left-shared.csv)
+
+## 대각 제동 · 공통 제동표의 좌향 전이 검증 중 (2026-12-06)
+
+같은 새 좌향 32건에서 정지 명령 완화, 접지력·마찰 보정, 기존 적분을 유지한 2.5 ms 감쇠, 전진 두 착지 제어기 인계를 비교했다. 대조를 포함한 47개 설정 중 건별 최선을 사후에 고르는 경우에도 거리·밀림·순회전·Stand 동시 통과는 1/32였다. 별도 고정 32조건에서 100 Hz 순회전 32/32를 지킨 하중 재배분 후보의 최악 밀림은 22.17 mm, 전체 통과는 16/32다. [좌향 사후 최선](../workbench/evidence/generated/diagonal-internal-force/left-reachable.csv) · [최악 출발의 네 방향 실속도](../workbench/evidence/generated/diagonal-internal-force/fixed32/realtime.mp4)
+
+좌향 256개 실측 보행의 41개 시점에서 진입 상태 10,496개를 수집했다. 관절·접지·발 속도·몸통 상태 48개 성분으로 본 고정 출발의 최근접 거리 중앙값은 좌향 0.00844, 우향을 거울 변환하면 0.00961이다. 각 성분에 제어용 가중치를 적용한 거리이며 물리적 mm 단위가 아니다. 좌향 자료로 인접한 세 출발을 공동 최적화하고 네 번째 출발을 검증용으로 분리했다. 결과가 나오기 전까지 공통 제동 확정은 보류한다. [진입 상태 비교](../workbench/evidence/generated/diagonal-internal-force/coverage.csv)
+
+## 대각 제동 · 최초 접촉의 실측 힘과 발 이동 (2026-12-06)
+
+100 Hz PPO의 우향 16건 중 12건은 제동 요청 후 새 접지가 생긴 발에서, 4건은 요청 때부터 지지하던 발에서 10 mm를 처음 넘었다. 미사용 좌향 32건에서는 27건·5건이었다. 구형 발의 반경 22 mm와 기록한 자세로 구름 성분을 추정하면, 우향 첫 초과 순간 이동 방향 성분의 중앙값은 1.45 mm, 구름을 뺀 변위 크기의 중앙값은 9.13 mm다. 원래 발 중심 판정은 그대로 사용했다. 접촉력을 재생해 보니 16건 중 10건에서 첫 초과까지 수직력 대비 수평력 절댓값 합 비율이 0.79 이상이었다. [접지 사건별 표](../workbench/evidence/generated/diagonal-internal-force/pad-contact.csv)
+
+지지발 사이에 힘을 재배분한 후보는 100 Hz PPO 대비 최악 밀림 29.51 → 22.17 mm, 주기 순회전과 Stand 각각 32/32, 거리 31/32, 전체 16/32였다. 실측 마찰 여유에 반응한 후보는 같은 통과 수에 최악 27.09 mm였다. 완만한 속도 명령 인계는 좌향 비교에서 양쪽 전후 방향 모두 원래 제동이 선택됐다. [재배분 32조건](../workbench/evidence/generated/diagonal-internal-force/fixed32/acceptance.csv) · [마찰 여유 32조건](../workbench/evidence/generated/diagonal-internal-force/friction32/acceptance.csv)
+
+## 대각 제동 · 착지 위치와 토크를 함께 학습한 결과 (2026-12-06)
+
+좌향으로 학습하고 원래의 네 방향 32건을 GPU2에서 다시 걸렸다. 착지 위치·토크 PPO는 기존 대비 최악 접지발 밀림 **37.16 → 19.70 mm**, 최악 주기 순회전 **0.879 → 0.539°**였다. 정지 거리 유지와 기본 Stand는 각각 32/32, 발 밀림 10 mm 통과는 좌향 16/16·우향 0/16이다. 이전 후보까지 포함해 거리와 Stand를 전부 유지한 최고 동시 통과는 17/32다. 좌향 성공 궤적 수를 34개에서 53개로 늘렸지만 이를 추종한 후보는 16/32, 접지 중 궤적을 고정한 후보는 17/32에 거리 27/32였다. 공통 기본값 채택을 보류한다.
+
+최초 착지를 100 Hz로 제어한 별도 PPO는 **주기 순회전 32/32**를 통과했다(최대 0.242°). 거리 31/32, 기본 Stand 32/32, 발 밀림 16/32, 전체 16/32였다. 최대 밀림은 29.51 mm로, 순회전 개선만으로 우향 밀림은 해결되지 않았다. [100 Hz 판정](../workbench/evidence/generated/diagonal-warmup-fit/impact32/acceptance.csv)
+
+미사용 좌향 출발 8개 × 앞·뒤 × 대기 자세 2종에서 기존과 PPO를 다시 짝지었다. 각 쌍의 정지 진입 상태 6개 항목이 일치했다. 좌향에서도 기존과 PPO가 각각 0/32 동시 통과했으며, PPO는 거리 23/32·Stand 31/32였다. 현재의 병목은 좌향 정책의 새로운 접지 상태 대응에도 있다. [좌향 짝지은 실측](../workbench/evidence/generated/diagonal-warmup-fit/guided-left/pairs.csv)
+
+PPO 최악 조건은 기준 대비 초과 비율로 고른 첫 출발의 뒤오른쪽이다. 같은 출발에서 기존·PPO를 재렌더링해 각각 32행 제동 기록 일치, 25 fps·206프레임·8.24초를 확인했다. [최악 조건 실속도 전후](../workbench/evidence/generated/diagonal-warmup-fit/guided32/worst-realtime.mp4) · [PPO 32건](../workbench/evidence/generated/diagonal-warmup-fit/guided32/acceptance.csv) · [방향별 비교](../workbench/evidence/generated/diagonal-warmup-fit/comparison.csv)
+
+## 대각 제동 · 접지 피드백 후보 검증 중 (2026-12-06)
+
+같은 32조건에서 좌향 성공 사례의 발끝 궤적을 추종하는 후보는 **정지 거리 유지 32/32, 기본 Stand 32/32, 모든 기준 동시 통과 17/32**였다. 앞왼쪽·뒤왼쪽 각 8건과 뒤오른쪽 1건이 통과했다. 다른 뒤오른쪽의 최대 밀림은 54.79 mm로 네 방향 공통 기본값을 채택하지 않았다. 32회 갱신한 접지 토크 PPO는 거리 31/32, Stand 32/32, 전체 통과 16/32였다. 최대 밀림 23.14 mm, 최대 주기 순회전 0.349°였다. 기존 위상 동기화 후보는 전체 19/32지만 거리 유지가 29/32다.
+
+모든 재생은 기존 보행 전체와 정지 요청 순간의 몸통·관절·접지 상태를 대조했다. 좌향 훈련에서만 대기 자세를 반사하고 우향은 원래의 6초 보행으로 평가했다. 후속 후보와 실행 핸들은 모바일 재개 기록에 있다. [방향별 비교](../workbench/evidence/generated/diagonal-warmup-fit/comparison.csv) · [거리 32/32 후보 실측](../workbench/evidence/generated/diagonal-warmup-fit/pads32/acceptance.csv) · [PPO 실측](../workbench/evidence/generated/diagonal-warmup-fit/ppo32/acceptance.csv)
+
+## 대각 제동 · 최종 모터 입력의 직접 거울 재생 (2026-12-06)
+
+GPU2에서 기존 6초 보행과 요청 순간의 몸통·관절·발·하중을 고정했다. 8개 출발 각각에서 동일 조건 좌향의 100 Hz 최종 입력을 토크·위치 제어 모드까지 우향에 반사했다. 16개 우향에서 각 222회 복사했다. 좌향 16/16, 우향 0/16이 모든 기준을 통과했다. 우향 기본 Stand는 10/16, 최악 밀림 57.81 mm였다. 실측 관절 추종을 더한 대조도 우향 0/16이었다.
+
+별도 후보는 좌향 16개 제동표에서 측정한 관절·속도·접지 하중을 사용해 현재 위상을 선택하고, 같은 좌향 토크 보정을 거울로 적용한다. 우향 데이터를 학습에 사용하지 않았다. 앞왼쪽·뒤왼쪽 각각 8/8, 앞오른쪽 1/8, 뒤오른쪽 2/8로 전체 19/32가 동시 통과했다. 기본 Stand 32/32, 직전 검증판 대비 최종·최대 정지 거리 유지 29/32. 앞오른쪽 3건이 거리 기준을 넘고 뒤오른쪽 최대 밀림은 54.79 mm여서 네 방향 공통 기본값 채택은 보류했다. [조건별 결과](../workbench/evidence/generated/diagonal-copy/comparison.csv) · [위상 동기화 실속도](../workbench/evidence/generated/diagonal-copy/phase/realtime.mp4)
+
+## Home 대각 제동 · 왼쪽 16조건 통과 (2026-12-06)
+
+GPU2에서 같은 8개 출발 × 네 방향으로 6초 보행 후 2.2초 제동을 재생했다. 좌향 착지·하중 보정의 동시 통과는 앞왼쪽 5→8/8, 뒤왼쪽 8→8/8로 총 13→16/32다. 보관한 계수로 재실행해 32행이 일치했다. 모든 조건에서 직전 후보와 기본 하중 배분형 대비 최종·최대 정지 거리를 지켰고 기본 Stand로 복귀했다. 정지 요청까지 보행 궤적과 요청 순간의 관절·접촉 상태를 대조했다. 우향에는 같은 보정을 반사해 적용하지만 제동 진입 상태가 좌향 보정 범위 밖이어서 정밀 제동 통과는 0/16이다. 네 방향 기본값은 보류한다.
+
+받는 대각 발쌍이 75 N을 넘고 기존 지지쌍보다 더 큰 하중을 두 틱 연속 받을 때 인계하는 대조에서는 18/32가 통과했다. 최대 밀림은 37.16→22.70 mm, 최대 주기 순회전은 0.879→0.373°였지만 앞오른쪽 한 조건의 정지 거리가 9.30→9.64 cm로 늘었다. 좌향 데이터로 정한 거리 예측 조건도 이 사례를 걸러내지 못했다.
+
+[32조건 집계](../workbench/evidence/generated/diagonal-contact-arrest/comparison.csv) · [좌향 검증 계수](../workbench/evidence/curated/planning/go2_home_diagonal_left_brake.npz) · [전후 실속도](../workbench/evidence/generated/diagonal-contact-arrest/strict32/worst-realtime.mp4)
+
+## D100 첫 촬영 시점의 경로 비용 검증 (2026-12-06)
+
+5초 유지까지 통과한 9개 실험 묶음·11개 실행에서 첫 촬영 기록을 UI 단계 시간과 scan job ID로 짝지었다. 같은 실험 묶음을 학습·검증 양쪽에 쓰지 않고 주차 벽시계 예측을 비교했다. 묶음별 동일 가중 평균 절대오차는 기존 60.75초, 다른 묶음의 주차 배율을 적용하면 21.01초, 다른 묶음의 시간 중앙값을 쓰면 25.41초였다. 12월 6일 실행에서 배율 예측 40.15초, 실제 61.87초였다. 동일 Home 예측 프로필의 독립 성공 기록은 확보하지 못했다. 독립 실행 없이 벽시계 개선을 주장하지 않는다.
+
+기존 최종 후보 11개에서 시야·안전을 만족한 5개 중 기존 비용과 주차 보정 모두 52번을 골랐다. 결합 IK 96호출·최종 33개에서 기존과 같은 시야(120개 이상)로 한정하면 양쪽 모두 53번, 운영 선택의 시야 159개를 적용하면 기존 56번·보정 55번이다. 실행 속도 변화가 입증되지 않아 배율은 오프라인 비교에만 사용한다. Pilot은 인증 완료 후보별 촬영·복귀·파지 주차 예상 시간, 팔/B·주차 자세와 선택 행을 scan 기록에 보존한다. GPU2 풀런과 설치판 갱신은 보류했다.
+
+[검증 자료](../workbench/evidence/generated/d100-installed-media.t6TYgWxi/first-view/phase-validation.json) · [주차 단계·순위](../workbench/evidence/generated/d100-installed-media.t6TYgWxi/first-view/wall-cost-check.json)
+
+## 촬영 후 Home 단독 재생 (2026-12-06)
+
+GPU2에서 D100의 저장된 촬영 관절값·두 RGB-D 프레임·복귀 경유점으로 주차 후 자동 Home을 재생했다.
+같은 재생에서 몸체 이동에 따른 중단은 **13→8회**, 인증부터 실측 도착까지 **26.72→22.57초**, 물리 시간 **8.19→6.62초**였다. 두 실행의 최종 관절값과 경유점은 일치했다. 2 mm·회전행렬 차이 0.003·충돌·관절 추종 기준을 유지했다.
+기존 UI 실행의 30회·52.67초에는 실제 주차 직후의 발 접촉 상태와 DDS·UI 전달 주기가 포함된다. 단독 재생에서는 주차 위치·방향에서 자유 몸체를 다시 정착시키고 Pilot과 Sim이 틱 단위로 통신했다. 수정한 코드는 두 설치 역할의 독립 시험 프로세스에서 검증했고 설치 릴리스 핀은 종전과 같다.
+
+원래 30회 중 복합 출발 2회, 리니어 단독 구간 21회, 리니어에서 회전으로 넘어가는 구간 1회, 회전·굽힘 구간 6회였다. 촬영 자세에서 변위 없이 이동용 서브스텝을 실행해도 구버전은 17틱에 회전 한도를 넘었다. Genesis의 관절 위치 쓰기는 발까지 포함한 접촉 이력을 초기화한다. 수정본은 시간 궤적의 중간 서브스텝에서 측정한 팔·클로 위치가 명령에 충분히 가까우면 속도와 관절 한도로 적분을 계속한다. 벗어나면 해당 서브스텝에서 위치를 교정한다. GPU2 회귀 65개 통과.
+[동일 경로 비교](../workbench/evidence/generated/d100-installed-media.t6TYgWxi/home-route-comparison.json) · [중단별 기록](../workbench/evidence/generated/d100-installed-media.t6TYgWxi/home-onset-timeline.json)
+
+## D100 · 12월 6일 설치판 풀태스크 통과
+
+4.5 kg 모델로 로컬 설치판 UI에서 Home 출발 후 GPU2의 100 mm 원기둥을 감싸고 들어올려 **5.00초 유지**했다. UI 경과시간은 **280.695초**였다. 두 장에서 누적한 점 10,007개로 AdaPoinTr가 8,192점을 복원했다. 두 번째 시점은 SEE가 선택했다. Sim 실측 바닥 여유는 521.78 mm, 미끄럼은 2.71 mm, 접촉 유지 비율은 1.0이었다. 금지 접촉과 물리·관절 범위 오류는 없었다.
+
+| 단계 | 벽시계 |
+| --- | ---: |
+| 최초 물체 포착 | 2.16초 |
+| 스캔·점군 누적·복원 | 96.36초 |
+| 파지 계획 | 7.79초 |
+| 촬영 후 자동 Home | 52.67초 |
+| Go2 파지 주차 | 61.87초 |
+| 주차 후 재관측·파지 확인 | 1.19초 |
+| 감싸기·들기·유지 판정 | 27.00초 |
+
+자동 Home은 이전 주차 실패 실행의 60.36초에서 7.69초 줄었다. 이번에는 31개 명령 중 몸체 회전 한도 초과로 30개를 취소했다. 각 취소에서 병진은 1.017–1.311 mm로 2 mm 이내였고, 회전행렬 차이 노름은 0.003006–0.003794로 한도 0.003을 넘었다. 명령 발행부터 취소 또는 도착까지 합계 19.84초, 취소부터 정지 응답까지 2.88초, 정지 응답부터 다음 명령까지 28.05초였다. 주차에는 MPC가 사용됐고 보행 RL 출력은 0회였다.
+
+양쪽 설치본의 소스 아카이브는 `292ab305ae19a23811bafefb931dfb947bbc60c972c2cb326ff3604e2d203ebb`이다. 이번 실행에서 SROS2를 통해 UI와 GPU2 Pilot·Sim이 통신했고 두 WebRTC 영상이 디코딩됐다. [실행 보고서](../workbench/evidence/generated/d100-installed-media.t6TYgWxi/full/report.json) · [단계 및 Home 시간](../workbench/evidence/generated/d100-installed-media.t6TYgWxi/timings.json)
+
+별도 검사에서는 같은 GPU2 Sim 이미지와 네이티브 Robot 시험용 프로세스로 독립된 로컬 DDS 도메인에서 4개 프로세스 간 명령·응답을 검증했다. [DDS 검사 기록](../workbench/evidence/generated/d100-installed-media.t6TYgWxi/dds-smoke-gpu2.log)
+
+## D100 · 12월 6일 설치판 병목 리뷰
+
+GPU2 설치판 `8eae5404`, 4.5 kg, Home 출발. 기동 직후 첫 준비는 몸체 피드백 신선도에서 중단됐다. 준비 재시도 후 UI에서 시작한 태스크는 두 장 융합(10,059점), 복원, 파지 계획, 실측 Home 도착까지 진행했고 파지 주차에서 종료됐다. UI 전체 244.97초. 들기 미도달.
+
+| 단계 | 벽시계 | 근거 |
+| --- | ---: | --- |
+| 최초 포착 | 2.05초 | 태스크 단계 전환 |
+| 스캔·융합·복원 | 111.57초 | 두 번째 SEE 선택 39.70초, 선택 후 이동 42.35초, AdaPoinTr 추론 1.78초. 이동에는 준비 6.90초, 보행 15.79초, 주차 보정 8.20초, 정차 후 팔 6.35초가 포함됨 |
+| 파지 계획 | 20.54초 | `plan_grasp → transport` |
+| 자동 Home | 60.36초 | 준비·인증 포함. 전송 28회, 중단 27회. 실제 궤적 전진 596틱(5.96 시뮬레이션초) |
+| 파지 주차 | 23.10초 표본 구간 | 44개 표본에서 물리 시간 3.55초. 대각선 직행, RL 출력 0회, MPC. 선회를 생략한 직행의 무진전 감시가 벽시계를 사용해 중단 |
+| 감싸기·들기·유지 | 미도달 | 이 실행에는 성공 측정치가 없음 |
+
+수정 후 로컬 재생은 직행도 물리 시계로 평가하며 같은 44개 표본의 이전 중단 지점을 통과한다. Home은 정상 전송 분할과 실제 중단을 구분하고 정지 실측·동일 경로·확보된 여유 범위에서만 인증을 재사용한다. Sim은 추종으로 같은 궤적 틱에 머문 물리 스텝과 마지막 접촉 평가까지 감시한다. 17개 오차점과 48개 주차 후보의 판정 동등성은 로컬 비교로 확인했다. 이 리뷰 시점에는 로컬 수정본의 설치판 전체 소요시간과 들기 5초 성공이 미검증이었다. 12월 5일 성공은 이전 릴리스 기록이다.
+
+동일 입력 로컬 비교에서 60분할 파지 탐색 11.24→4.97초(후보 0개 동일), 20분할 1.41→0.93초(후보 7개·순서 동일), 48개 주차 후보 외곽 진단 1.20–1.71→0.21–0.22초. D100 원본 점군 리메싱은 같은 세 해상도를 거쳐 3.65→2.68초, 좌표 42,584개와 삼각형 85,164개가 동일했다. 별도 계측은 3.13→3.16초로 시간 이득이 재현되지 않았고, SDF 질의 감소(699,968→507,316개)는 확인했다. SEE는 정차 팔의 예측에 실제 설치 프로필을 적용하고 후보 제거에는 낙관적 시간 하한을 사용한다. 11월 28일 원시 스캔 재생에서는 시점이 바뀌었고 가시 프런티어 89개, 계산 위치 오차 0.114mm·광축 오차 0.734도였다. 최신 설치판 실측 시점과 구분한다. GPU2 설치된 Sim 환경에 수정 소스를 격리한 네 프로세스 루프백 DDS 시험 및 Sim 명령/접촉 회귀 63개 통과. 이는 UI 풀런 결과와 별도로 기록한다.
+
+모바일 Home은 엔코더와 몸체 측정이 어긋나면 실행 중 명령을 취소하고 같은 ID의 정지 응답을 기다린다. 새 측정 쌍으로 잔여 경로를 인증한다. 기존 엔코더 수신 한도 350 ms, 측정 쌍 시각차 200 ms를 유지했다. 최종 소스에서 Pilot·Sim·설치 UI 관련 로컬 테스트 444개와 파지 주차 실행기 테스트 16개가 통과했다. 영상 테스트 한 개는 로컬 PyAV 부재로 건너뛰었다.
+
+원자료 `workbench/evidence/generated/d100-home-progress.rLGdsu2k/warm-full/report.json`, `warm-full/telemetry.jsonl`, `warm-evidence/{pilot.log,scan-1.json,sim.log}`, `local-review/`.
+
+## D100 · Home 정지·재인증, SEE 후보 및 물리 평가 (2026-12-06)
+
+GPU2 설치판 시험 릴리스 997f32cc. 점군 복원 재생 10,080복셀·972개 Home 샘플 통과.
+CUDA 접촉 전송은 빈 배열·부분 접촉·전체 접촉에서 7개 필드의 자료형과 값이 일치했다.
+첫 준비는 실측 피드백 350ms 기준에서 종료됐다. 기동 후 실행은 2장 누적과 복원·파지 계획까지 통과했다.
+정지 확인과 0.20초의 새 몸체 실측 후 재시작했지만 복합 직선에서 120초 기한 내 리니어가 −38.91mm까지만 진행했다. 기존 2mm·회전·추종·충돌 기준 유지.
+자료 `workbench/evidence/generated/d100-audit.rc3gmo2k`. 후속 Pilot은 두 번 중단된 복합 구간에서 슬라이드 우선 경로를 인증하고, 확보된 단일축 인증 범위 안에서 실측 정지 후 잔여 구간을 재인증한다. 검증 경로 `workbench/evidence/generated/d100-home-progress.rLGdsu2k`.
+
+## D100 · 고정발 MPC → 피봇 인계 (2026-12-05)
+
+GPU2 4.5 kg 시험 릴리스 `917d6ebd`. 기존 Stand에서 CW 정책 출력 184틱 후 MPC Stand 복귀.
+발 배치가 호환되는 실측 높이 315.98 mm에서 출발한 별도 시험은 정렬 요청 590틱 → 첫 정책 출력 685틱(0.95 시뮬레이션 초), 184회 출력 후 실측 Stand 복귀. MPC 선행 보행 후 몸통 318.87 mm·발 평면 오차 15.95/59.12/123.18/88.68 mm인 시험은 고정발 기하 조건에서 거부되어 MPC로 주행했다. 높이 정렬로 보폭까지 수정할 수 없다.
+설치판 UI D100은 초기 Home 준비 재시도 후 태스크 1회 시작, 두 장 융합(10,091점), 복원과 파지 계획을 완료했다. 자동 Home에서 확인된 정지·재인증 38회, 마지막 `timed Home stop was not acknowledged`로 종료. 주차와 들기 5초 미도달. Home 재인증마다 느린 가속을 처음부터 다시 시작하는 구간과 전역 120초 예산/취소 확인 기한을 구분해 보는 것이 재개 지점이다. 기록 `workbench/evidence/generated/d100-stand-entry.tSawGWKp`의 short.log, raised-entry.log, walk-entry.log, full/report.json, pilot.log.
+
+## D100 · 자동 Home 재인증과 GPU2 풀런 (2026-12-05)
+
+직전 실패의 RGB-D 두 장에서 재구성한 충돌 지도(10,080 복셀)와 마지막 UI 실측 자세로 Home까지 972개 샘플을 재인증했다. 취소 후 동일 ID의 정지 확인과 새 실측 자세에서 시작하는 동작은 Pilot 회귀시험으로 확인했다. GPU2 릴리스 `3ad37113`에서 준비 Home의 초기 신선도 거부 후 재준비하고 태스크 1회 성공. 촬영 2회, AdaPoinTr 입력 9,871점, 자동 Home 32.82초(transport 단계), 주차 이동 83.05초 및 추가 이동 5.91초, 접촉 유지 14.48초, 미끄럼 4.81 mm. UI 준비 포함 성공 실행 343.89초. 자동 Home은 이번 라이브 경로에서 재인증 조건에 도달하지 않았다. Pilot의 cw 요청은 있었지만 Sim 정책 진입 로그는 없고 MPC 보행으로 주차했다. 재개 지점은 주차 요청 직전 Stand 진입 조건의 실측 및 명령 순서. 원자료 `workbench/evidence/generated/d100-home-recert.yXYWL7N2`.
+
+## D100 · GPU2 Home 보행 전환 풀태스크 (2026-12-05)
+
+GPU2 시험 릴리스 `055269be`, 4.5 kg, SROS2, 설치판 UI. 최초 준비는 Home 피드백 신선도(350 ms)에서 종료되어 물체 배치 전 중단. 준비 재시도 후 Home에서 D100을 배치하고 모바일 태스크를 한 번 시작했다. SEE 촬영 두 장과 점군 융합 및 AdaPoinTr 복원(입력 10,092점, 출력 8,192점), 파지 경로 계획 통과. 촬영 후 자동 Home 실행 중 몸체 기준 프레임이 인증 시점보다 1.0437 mm 이동했고 회전행렬 차이 노름이 0.003106으로 허용값 0.003을 초과해 중단했다. 파지 주차·보행 정책 인계·들기 5초 유지 미도달. UI 준비 포함 126.83초. 재개 지점은 자동 Home의 인증 기준 프레임과 정지 중 실측 회전 추이. 원자료 `workbench/evidence/generated/d100-home-gait-full.kdIJAkld/full-warm/report.json`.
+
+## Home 보행 정책 인계 (2026-12-05)
+
+Sim의 4.5 kg ZED Mini용 횡보·피봇 실행기와 D100 파지 주차 Pilot 요청을 연결했다. 기본 설정은 MPC다. 점유권·제동·이탈·리스 만료·주차 경로의 호스트 회귀 및 Sim wheel 자산 포함을 확인했다. 실제 설치판에서 좌우 횡보·양방향 피봇 각각의 출발, 제동, 실측 Stand 인계와 D100 주차시간은 미검증이다. 전체 구간에서 MPC가 선택된 경우를 정책 성공으로 세지 않는다.
+
+## D100 · 설치판 등속 촬영 결과 (2026-12-05)
+
+GPU2 설치판 `test`, Pilot `d82e225b` (merry-ibis), GPU 2 · 기존 MPC · 4.5 kg · SROS2. UI에서 Home 리셋 후 D100 (.92,0,.55) 촬영 1회 통과. 첫 SEE 목표는 11.17 mm / 3.66°에서 거부됐고 제자리 대체 SEE 목표에서 5.14 mm / 2.39°로 촬영했다. 두 프레임 융합, 8,438 → 16,043 복셀(+7,605). B 출발 실측과 두 번째 프레임 사이 약 14.45–14.95초(피드백 표본 추정·재선택 포함). 동일 설치 조건 전후 속도 차이는 미측정. 원자료 `workbench/evidence/generated/d100-parked-camera-gpu2.CJsBx9fm`.
+
+## D100 · 주차 후 등속 촬영 설치판 검증
+
+Pilot의 Sim-only ideal 경로에서 대체 B로 걷고 주차한 뒤 촬영 목표로 움직일 때만 기존 slew 기반 등속 명령을 사용한다. 재계획 시 같은 조건을 보존한다. Pilot SEE 회귀 90개 통과. 기존 로컬 설치는 UI 전용이므로 별도 로컬 설치 /home/user/ws/elesim-camera-local (camera_local, DDS 84)에 세 역할을 생성했다. 이미지 빌드와 실제 UI 결과는 `workbench/evidence/generated/d100-installed-ideal-local/`에 기록한다. 사용자 요청으로 검증을 GPU2로 전환했다. GPU2 SSH 확인. 설치본과 Docker 데이터가 있는 루트 파일시스템의 가용 공간은 89 MiB로, 새 릴리스 배포와 UI 실행은 보류했다. 등속 운영 경로의 두 번째 촬영·점군 증가·소요시간은 미측정.
+
+## D100 · 자유 몸체 B → 촬영 자세 속도 비교
+
+로컬 RTX 3050에서 3·4회차의 주차 위치·기울기와 팔 시작/끝 자세를 사용했다. 원본에 다리 엔코더와 지지 상태가 없어 접지 IK로 복원했다. 시작 팔 베이스 오차 0.304/0.322 mm. 동일 경로, 기존 속도 한도, 몸체 안정·광축·추종 기준과 연속 충돌 검사를 적용했다. 주행 없이 서 있는 자유 몸체에서 기존, 전속+0.5초 램프, 전속 등속의 명령 시작→1280×720 RGB-D 반환 벽시계는 3회차 11.05/9.62/6.67초, 4회차 19.44/7.93/5.25초(조건별 1회). 등속 명령 자체는 각각 1.67/1.42 시뮬레이션 초, 최대 팔 베이스 이동은 1.002/1.020 mm. 모두 추종 정지 0틱. 로컬 동기 렌더 실험으로 설치판 비동기 카메라·DDS 전체 시간은 미측정. 운영 속도 설정 변경 없음. 사진·원자료 `workbench/evidence/generated/d100-free-camera/`.
+
+## D100 · 정지 상태 팔 이동과 보간 파지
+
+4.5 kg ZED Mini 구성의 저장된 3·4회차 팔 경로를 로컬 RTX 3050에서 몸체 고정으로 비교했다. 이동 중 ideal 팔에 필요한 네 물리 서브스텝의 위치·속도·관절 한계를 한 번에 장치로 전송했다. 구간마다 실행 순서를 바꿔 두 번씩 측정한 벽시계 중앙값은 3회차 준비 7.21→5.91초, 촬영 13.29→10.03초, 4회차 준비 6.63→5.33초, 촬영 12.51→8.90초. 모든 틱에서 수정 전후 네 축 실측과 명령 인덱스가 동일하고 추종 정지는 0틱이었다. 비교용 재생에서는 매 틱 keepalive를 공급했고, 0.5초 만료 기준은 유지했다. 이전의 5틱 간격 진단에서 만료된 결과는 시간 비교에서 제외했다.
+
+같은 로컬 설치 개발 환경에서 기존 100 mm 삼각형 내부 보간점 5개를 각각 한 번씩 재생해 감싸기 서보 인계와 들어올리기 5초 유지 5/5를 확인했다. GPU2 설치판 전체 UI 시간과 자유 몸체에서의 촬영 정밀도는 이 측정으로 갱신하지 않는다. 측정 원본과 요약은 `workbench/evidence/generated/d100-arm-budget-interior/summary.json`.
 
 ## D100 · 감싸기 전용 위치 서보 인계
 
@@ -2704,6 +7014,46 @@ GPU2 Pilot·Sim `a78554ccbb39`와 로컬 UI `bd02b3b458e2`를 등록했다. 실�
 
 최초 포착 2.58초. 스캔은 재시도를 포함해 207.45초 후 실패했다(직전 성공 106.74초, 양쪽 모두 Sim 경과시간 기준). 첫 스캔은 추가 시점으로 갈 경로를 인증하지 못했고, 자동 재관측은 SEE 시점을 선택했으나 촬영 주차 중 목표까지 48.0 mm에서 다시 멀어져 진행 감시가 정지시켰다. 같은 스캔의 두 번째 점군, AdaPoinTr 복원, 촬영 후 Home, 파지 주차·들기·5초 유지 모두 미도달. UI 전체 268.81초는 실패 종료까지다. GPU2 Pilot 실행·Sim 정지, 로컬 UI 정지 상태로 복원했다. 실행·비교 원본은 `workbench/evidence/generated/nonwalking-d100-installed-4RUZnqe7/`.
 
+## Home 대각 제동 · 좌향 착지·토크 보정과 거울 전이 (2026-12-06)
+
+GPU2 Genesis의 기존 32조건에서 보행 6초와 정지 요청 순간 관절·하중·발 상태가 대조군과 일치했다. 초기 탐색에는 좌향 거리 한도가 같은 출발의 우향 값으로 덮어써지는 오류가 있어 해당 계수를 폐기했다. 좌향 16조건만으로 영점부터 18세대 × 36후보를 재탐색했다. 제동 요청 때의 관절각·속도·하중에 따라 0.52초 동안 첫 접지 발쌍의 관절 토크와 착지 위치·시간을 보정한다. 별도 좌향 64개 초기방위 교란으로 적용 범위를 정했다. 우향은 관측과 출력을 그대로 반사한다.
+
+| 기존 하중 배분 → 범위를 제한한 보정 | 기존 | 보정 |
+|---|---:|---:|
+| 최종·최대 정지 거리 모두 유지 | 32 | 32 |
+| 기본 Stand 유지 | 32 | 32 |
+| 밀림 ≤10 mm | 1 | 13 |
+| 최대 주기 순회전 ≤0.25° | 26 | 28 |
+| 모든 기준 동시 충족 | 1 | 13 |
+
+방향별 동시 통과는 앞왼쪽 0→5/8, 뒤왼쪽 1→8/8, 앞오른쪽·뒤오른쪽 각각 0→0/8이다. 정지 거리 중앙값 12.48→11.88 cm, 밀림 중앙값 18.40→11.04 mm. 우향 16개는 전부 적용 범위 밖이어서 기존 제동을 사용했고, 뒤오른쪽의 최악 밀림은 37.16 mm였다. 같은 계수를 범위 제한 없이 적용해도 우향 통과 0/16, 최악 54.74 mm, 거리 유지 31/32다. 네 방향 공통 정밀 제동은 미완료다. 현재 실험 후보는 `go2_diagonal_impulse.py ACTOR REFERENCE OUT --seed validated.npz`로 재생한다. 기존 기본값을 유지했다.
+
+[32조건 대조표](../workbench/evidence/generated/diagonal-brake-impulse/validated32/paired.csv) · [검증한 계수](../workbench/evidence/generated/diagonal-brake-impulse/validated.npz) · [최악 조건과 같은 출발의 반대편 실속도](../workbench/evidence/generated/diagonal-brake-impulse/validated32/worst-realtime.mp4)
+
+## Home 대각 제동 · 접지 밀림 후속 검증 (2026-12-06)
+
+기존 하중 배분 제동을 기본값으로 유지했다. 같은 32조건에서 수직 하중까지 이동하는 연구 후보(`--pressure`)를 비교했다. 정지 요청까지 보행과 요청 순간 물리 상태가 모든 조건에서 일치했다. Stand 32→32, 접지 밀림 ≤10 mm 1→2, 0.48초 순회전 ≤0.25° 26→9, 동시 통과 1→1. 정지 거리 중앙값 12.48→12.28 cm이나 개별 거리 유지 18/32, 최대 수평 변위 유지 9/32다. 최대 밀림 37.16→39.24 mm. 후보 자체 최악(허용치 대비 최대 비율)은 앞왼쪽 87틱, 0 rad, 순회전 1.965°다. 재촬영 결과표도 각각의 원본과 일치했다. 미끄럼 방향 구동 제한(`--work-fit`)은 좌향 3출발 × 2방향 × 12설정에서 네 조건(거리·Stand·밀림·순회전)을 동시에 만족한 경우가 없었다. [32조건 비교](../workbench/evidence/generated/diagonal-stance-catch/pressure32/paired.csv) · [최악 조건 실속도 비교](../workbench/evidence/generated/diagonal-stance-catch/pressure-worst-realtime.mp4).
+
+## Home 대각 제동 · 실측 하중에 따른 수평 제동력 배분 (2026-12-06)
+
+GPU2 평지 Home 4.5 kg. 동결된 대각 순항 6초 후 100 Hz로 발별 수직 하중·접지 중 변위·속도를 읽어 수평 반력과 yaw 모멘트를 배분한다. 각 발의 수평 반력을 수직 하중의 0.63배로 제한한 배분안과 기존 관절 토크를 혼합한다. 앞왼쪽·뒤왼쪽에서 고정한 계수를 반대 방향의 반사 관측·모터 출력에 사용한다. 연구 재생 기본값은 이 제동, `--previous-stand`는 직전 Stand 제동, `--baseline`은 영속도 정지다.
+
+기존과 같은 8개 출발 × 4방향. Stand 1초 유지 32→32/32. 정지 거리 중앙값 17.21→12.48 cm. 각 조건의 2.20초 순변위와 제동 중 최대 수평 변위 모두 감소했다. 접지발 밀림 1 cm 통과 0→1/32, 요청 후 0.48초 단위 최대 순회전 0.25° 통과 0→26/32, 동시 통과 0→1/32. 최대 순회전 3.537→0.879°, 최대 밀림 36.11→37.16 mm. 동시 통과는 뒤왼쪽(100틱·방위 0), 밀림 8.81 mm·최악 주기 0.147°. 최악 조건은 두 오차를 각 허용치로 나눠 더 큰 값으로 선정했다. 뒤오른쪽(103틱·초기 방위 −0.06 rad)의 동일 조건 밀림은 17.57→37.16 mm. 제동 정밀도 일반 통과는 미달. 표와 실속도 영상은 `workbench/evidence/generated/diagonal-load-brake/after-film/paired.csv` 및 `diagonal-load-brake/worst-realtime.mp4`다.
+
+## Home 대각 제동 · 기본 Stand 복귀 (2026-12-06)
+
+GPU2 평지 Home 4.5 kg에서 기존 대각 순항 후 6초에 정지를 요청했다. 왼쪽 전진·후진에서 고른 착지와 하중 보정 계수를 우향은 반사해 적용했다. 이때의 제동은 현재 `go2_diagonal_stop.py --previous-stand`이며 `--baseline`이 영속도 정지다. 기존 순항 기록과 32조건의 요청 순간까지 기록된 몸통·명령이 모두 동일했다. 새 제동의 기본 Stand 진입은 요청 후 0.64–0.95초, 1초 유지 32/32. 영속도 정지는 0/32였다. 요청 후 2.20초까지 수평 순변위 중앙값 9.19→17.21 cm, 접지발 최대 밀림 67.29→36.11 mm, 종료 시점 순회전 절댓값 최대 4.57→2.07°, 요청 시점부터 0.48초씩 나눈 완전 구간의 최대 순회전 1.32→3.54°. 밀림 10 mm와 구간 순회전 0.25°는 각각 양쪽 방법 0/32. 현재 검증 범위는 정해진 32조건의 연구용 Stand 복귀이고 정밀 제동은 미달이다. 표·영상·원자료는 `workbench/evidence/generated/diagonal-stop/{paired.csv,comparison.mp4,baseline/,stand/}`.
+
+## Home 대각 보행 · 좌향 기준과 우향 반사 (2026-12-06)
+
+GPU2 4.5 kg 평지 Home, 원본 CTS 150k의 가중치를 동결했다. 앞·뒤 부호에 따라 좌향 기준 명령을 만들고 우향은 관측 이력 및 최종 관절 출력을 좌우 반사한다. 명령 순간의 위치·방위를 고정하고 매 20 ms 목표 직선 위치와 yaw 오차·각속도·yaw 오차 적분으로 몸체축 명령을 보정한다. 같은 가상 반사 관측에 대한 12축 출력 최대 오차 0. 실제 좌우 물리는 방향마다 독립적으로 실행했다.
+
+시작 방위와 CTS 대기 시간을 바꾼 8개 출발 × 4방향, 6초 명령. 32조건 전부 경로 최대 이탈 1.872 cm 이내, 최대 순간 yaw 1.124° 이내, 마지막 1초 평균 yaw 절댓값 0.062° 이내. 단일 대각선 기준은 (±0.8, ±0.35) m/s이다. 평지 연구 재생이며 정밀 제동·기본 Stand 복귀 및 설치판 인계는 별도다. 실행기는 `workbench/research/experiments/go2_diagonal_mirror.py`, 입력 가중치는 `workbench/evidence/generated/flat4500-three/go2_cts_150k.pt`, 최종 32조건 표·관측 궤적·실속도 영상은 `workbench/evidence/generated/cts-diagonal-mirror/final/`에 있다.
+
+## Home 대각 보행 · 원본 CTS 동시 속도 명령 (2026-12-06)
+
+GPU2 Genesis 평지, 상부 4.5 kg Home에서 CTS 150k 원본에 몸체축 (vx, vy, wz) = (±0.8, ±0.35, 0)을 6초간 직접 주었다. 추가 학습·방위 피드백 없이 네 방향 모두 의도한 사분면으로 이동했다. 명령 후 1–6초 몸체축 속도 절댓값은 x 0.710–0.742, y 0.299–0.316 m/s. 출발 방위 기준 6초 끝점은 앞왼쪽 (4.36, 1.43), 앞오른쪽 (4.01, −2.33), 뒤왼쪽 (−3.90, 2.30), 뒤오른쪽 (−4.15, −2.21) m. 목표 직선까지 끝점 수직 거리는 0.361–0.548 m, 최대 절대 yaw 변화는 9.33–15.81°. 한 출발 시드의 원본 정책 기초 시험이며 채택된 단일축 보행의 결합, 정밀 제동, 설치판 도입은 미검증. 실행기는 `go2_cts_diagonal_probe.py`, 자료는 `workbench/evidence/generated/cts-home-diagonal-probe/`.
+
 ## Go2 동작별 feasibility와 PPO 시행 현황
 
 평지 시뮬레이션, 4.5 kg 상부, 팔 Home·촬영 자세 기준. 속도는 몸체 좌표계, 쭉쭉이는 접지 상태의 변위다.
@@ -2721,6 +7071,113 @@ GPU2 Pilot·Sim `a78554ccbb39`와 로컬 UI `bd02b3b458e2`를 등록했다. 실�
 | 좌우 횡보 0.025 m/s | 6초 목표 150 mm, 거리 선행량 보정 32 m⁻¹에서 좌 163–164 mm·우 157–167 mm, 각 6/6 | 기존 PPO 가중치. 원본 idle에서 독립 좌 24/24·우 22/24. 통합 6초 고정 4/4, 짧은 반전 초과. 촬영 전용 추가 PPO 8세대 완료, 우향 40조건 27/40. Home 과주·촬영 교대 미달로 일반 채택 보류 |
 | 좌우 피봇 ±0.15 rad/s | 우회전 정지 이득 8 적용 후 선택·독립 조건 통과. 독립 32/32 회전각, 무낙상 | 보정 CTS가 PPO 2회 후보보다 우세. 통합 40개 무낙상, 우측 제동 4개 개선·다른 36개 완전 일치 |
 | 고정발 전방 10 mm, 후·좌·우 25 mm | 독립 두 방위·두 자세·네 방향 16/16에서 9초 무낙상·발 접촉 손실 0틱. 유지 종료 몸통 오차 최대 3.17 mm | 전방 전용 배율 보정 후 PPO 4회 갱신, 독립 재생 완료 |
+
+## Home 제자리 피봇 채택본 · CCW/CW ±0.8 rad/s
+
+평지 Home 시뮬레이션의 제자리 회전은 CCW(좌회전) +0.8 rad/s 정책과 이를 거울 반사한 CW(우회전) −0.8 rad/s 정책으로 확정했다. 출발부터 대각선 교대 회전, 위상·하중에 따른 제동, 기본 Stand 복귀까지를 채택 범위로 한다.
+
+0.8 피봇의 기본 제동은 정지 요청 틱에서 주기 위상과 두 대각선의 하중 차이를 저장해 마지막 착지 위치와 중심 보정을 정한다. GPU2 Home 평지, 좌향 보정 후 고정·우향 거울 재생. 같은 48조건에서 중심 밀림 ≤1 cm와 기본 Stand 1초 유지 동시 통과는 좌 2→24/24, 우 3→24/24. 최대 0.927 cm (right, 5.96초). 보정에서 제외한 같은 주기의 나머지 제어 틱 좌우 8/8, 최대 0.829 cm. 정지 요청까지 이전 48개 궤적과 몸통·발 위치·하중 일치. 재생은 `go2_pivot_steps.py OUT --speed .8`, 이전 위상 독립 제동은 `--fixed-landing`. 표 `go2_home_pivot_080_phase_landing_results.csv`, 영상 `workbench/evidence/generated/pivot-080-phase-landing/worst.mp4`. 아래는 이전 보정 결과다.
+
+GPU2 평지 Home, 고정한 0.8 피봇으로 정지 시각을 사전 공개하지 않고 좌우 각각 한 주기를 24등분해 시험했다. 100 Hz 제어 틱에 맞춘 실제 정지 시각 5.84–6.10초. 요청 이후 최대 중심 밀림 ≤1 cm와 기본 Stand 복귀 동시 통과는 좌 2/24, 우 3/24, Stand 단독 48/48. 최대 밀림 1.623 cm (left, 위상 39.3°, 정지 5.86초). 원시 위상별 표는 `go2_home_pivot_080_stop_phases.csv`, 영상은 `workbench/evidence/generated/pivot-080-phase24/worst.mp4`. 앞선 6초 표는 착지 목표 계산에 정지 예정 시각이 주어진 재생이었다.
+
+0.8 rad/s 기본 제동은 정지 요청 순간의 중심에 기준을 잡고 마지막 착지와 하중 인계를 보정한다. 기존 제동은 `--original-brake`로 재생한다. GPU2 평지 Home 같은 좌/우 6초 시뮬레이션에서 정지 요청 이후 최대 중심 밀림 2.05/2.04 → 0.96/0.96 cm, 출발부터 Stand까지 중심 최대 변위 3.26/3.25 cm. 정지 요청까지 몸통 상태·발 좌표·접지하중은 이전 궤적과 양방향 동일했다. 양쪽 모두 요청 1.03초 뒤 기본 Stand 1초 유지. 좌향에서만 보정한 결과이며, 비교표 `go2_home_pivot_ui_brake_results.csv`, 실속도 영상 `workbench/evidence/generated/pivot-ui-brake-chosen/brake-comparison.mp4`. 아래 0.8 수치는 기존 제동 결과다.
+
+UI 속도 피봇은 `go2_pivot_steps.py OUT --speed .8`로 재생한다. 같은 GPU2 Home 평지에서 좌향 128후보로 맞추고 우향은 고정한 좌향 정책을 반사했다. 6초 좌/우 순항 +0.79808/−0.79807 rad/s, 최대 꼬임 1.80/1.80°, 최대 한 발 보폭 8.44/8.44 cm, 대각선 교대 구간 각각 43회. 출발점 기준 중심 최대 변위는 회전 중 2.65/2.63 cm, Stand까지 4.35/4.33 cm였고, 두 방향 모두 정지 요청 후 1.03초부터 기본 Stand를 1초 유지했다. 비교표 `go2_home_pivot_ui_speed_results.csv`, 실속도 영상 `workbench/evidence/generated/pivot-ui-080/speed-comparison.mp4`. 같은 Home 출발에 대한 오프라인 검증이다.
+
+짧은 대각선 교대형은 `go2_pivot_steps.py OUT`으로 재생한다. 좌향 128후보로 0.422초 주기와 발 배치·하중 계수를 골랐고 우향은 같은 좌향 기준을 반사했다. CTS 출력은 제한된 관절 보정으로 사용한다. GPU2 정면 Home 평지 6초에서 좌/우 최대 몸통–발 배치각 1.39°/1.39°, 최대 이륙–착지 거리 2.29/2.29 cm, 대각선 교대 지지 구간 각각 29회였다. 순항 +0.15120/−0.15123 rad/s, 최종 +0.90002/−0.90003 rad, 기본 Stand 1초 유지 시작 양쪽 1.03초. 정지 후 최종 중심 변위 1.45/1.42 cm. 이전 정책과 재현한 비교표는 `go2_home_pivot_015_short_results.csv`, 영상은 `workbench/evidence/generated/pivot-short/pivot-before-after-realtime.mp4`. 아래 기록은 기존 대조군이다.
+
+GPU2 Genesis 평지, 4.5 kg Home, 같은 기본 Stand에서 좌 +0.15 / 우 −0.15 rad/s를 6초 명령했다. 기존 CTS 피봇 actor와 방위·위치 오차 이득 2/4에서 시작해 좌향 물리 재생으로만 회전 명령 선행 보정과 두 대각발쌍의 Stand 착지 계수를 선택했다. 우향은 같은 actor·계수에 IMU, 관절, 명령과 출력을 좌우 반사한다. 새 PPO 갱신 없음. 기본 재생은 `go2_pivot_mirror.py OUT`, 계수는 `go2_home_pivot_015.npz`.
+
+목표 ±0.900 rad에 좌/우 최종 +0.89973/−0.90082 rad. 출발 몸통 중심의 지면 좌표에서 회전 중 최대 1.68/1.68 cm, 제동까지 포함해 최대 4.74/4.75 cm(각각 정지 요청 후 0.52초), 마지막 1.18/1.19 cm. 기본 Stand 1초 유지 시작은 요청 후 0.99/1.00초. 이 결과는 정면 Home 출발 한 쌍의 측정이다. 실측표 `workbench/evidence/curated/planning/go2_home_pivot_015_results.csv`, 양방향 실속도 영상 `workbench/evidence/generated/pivot-mirror/pivot-realtime.mp4`.
+
+## Home 좌우 횡보 ±0.35 m/s
+
+GPU2 Genesis 평지, Home 상부 4.5 kg. 좌향 0.48초 한 주기의 대각선 스윙, 접지하중 분배, 방향·경로 보정 및 제동 계수를 좌향 물리 재생만으로 보정했다. 우향은 같은 계수로 관측·다리 순서·hip 부호와 힘/모멘트를 반사한다. 기본 재생은 `go2_lateral_mirror.py OUT`, 계수는 `go2_home_lateral_35.npz`. PPO 추가 갱신 없이 물리 시뮬레이션에서 직접 보정했다.
+
+정면 출발과 별도 방위 −2°/+2°(Stand 160/140틱)에서 좌우 모두 출발·30주기·제동·기본 Stand 1초 유지, 종합 6/6. 정면 출발 실측 속도 좌 +0.34944, 우 −0.34947 m/s, 제동까지 횡이동 각 4.94 m. 여섯 재생 전체 최대 전후 경로 이탈 1.21 cm, 최대 주기 순회전 0.210°, 최대 주기 평균 정면 오차 0.357°, 최악 제동 발 밀림 9.51 mm, 앞무릎 최소 여유 16.60 cm. 순항 28주기 각각에서 두 대각선 발쌍이 번갈아 공중에 있고 반대 발쌍이 접지한 샘플을 확인했다. 기본 Stand 유지 시작은 제동 요청 후 1.04초. 결과는 `workbench/evidence/curated/planning/go2_home_lateral_35_results.csv`, 좌우 실속도 영상은 `workbench/evidence/generated/lateral-mirror/lateral-realtime.mp4`. 검증 범위는 위 Home 평지 연구 조건이다.
+
+## Home 전후진 · 기본 Stand 복귀
+
+GPU2 Genesis 평지 Home 4.5 kg. Sim 기본 Stand 명령 실행 후 몸통 높이 중앙값 0.30037 m, 최종 1초 네 발 하중 유지, 발 좌표 축별 최대 변화폭 1.28 mm, 관절각 최대 변화폭 0.267°. 기준 원본은 `workbench/evidence/generated/stand-return/stand-loaded.npz`. 기본 자세 복귀는 1.20초까지 시작해 1초간 네 발 접지, 속력 ≤3 cm/s, 몸통 이동 ≤1 cm, 몸통 기준 발별 수평 오차 ≤1 cm, 높이 ≤1 cm, roll/pitch ≤1°, 관절별 ≤3°를 모두 만족해야 한다. 제동 전 구간의 기존 거리·미끄럼·회전·무릎 기준도 함께 검사한다.
+
+후진은 먼저 움직인 앞발이 공중에서 돌아와 10 N 이상을 두 틱 연속 받은 뒤 반대 앞발을 옮긴다. 양쪽 모두 하중이 걸린 채 진입하면 하중이 감소하는 발을 먼저 옮긴다. GPU2에서 이 동작을 후진 기본 계수 `go2_home_backward_28_stand_return.npz`로 채택하고 일반 경로 `go2_stop28.py OUT --case all`로 다시 재생했다. 다섯 출발의 제동 전 몸통·발 하중이 기존과 일치했고 기본 Stand 및 제동 종합 5/5. 먼저 옮긴 발의 하중 확인은 정지 요청 후 0.58–0.59초, 반대 앞발의 실제 이탈은 0.64–0.66초였다. 정지 요청 후 0.45–2.20초에 100 Hz로 측정한 앞발 동시 이탈은 70–120 ms에서 5조건 모두 0 ms, 몸통 최대 반등은 2.52–2.98 cm에서 0–0.42 cm로 줄었다. 정지 거리 33.09–36.78 cm, 목표 오차 최대 3.07 cm, 1초 Stand 유지 시작 1.09–1.20초, 최악 발 밀림 9.9591 mm, 주기 순회전 최대 0.24691°, 최소 앞무릎 여유 16.62 cm. 조건별 전후 실측은 `workbench/evidence/curated/planning/go2_backward_28_forefoot_handoff.csv`, 다섯 조건의 비교 영상은 `workbench/evidence/generated/back-smooth/adopted/five-stops.mp4`.
+
+전진은 `go2_home_forward_80_regulated.json`에서 첫 대각발쌍 제동과 기본 Stand 인계 계수 `go2_home_forward_80_stand_return.npz`를 함께 불러온다. GPU2에서 보정한 기존 출발 120개와 10 ms 중간 시점 20개를 같은 기본 경로로 처음부터 재생했다. 제동 전 몸통·발 하중·최종 관절 명령 일치, 보행 30주기 후 기본 Stand 인계 및 제동 종합 140/140. 원래 첫 발쌍 제동은 네 발 정지 140/140, 정시 Stand 0/140, 종합 0/140. 새 정책의 1초 유지 시작 1.10–1.20초, 정지 거리 34.17–41.00 cm, 최악 밀림 9.984 mm, 최대 주기 순회전 0.24989°, 최대 주기 평균 정면 오차 0.49937°, 최소 앞무릎 여유 15.40 cm, 최종 몸통 기준 발 수평 오차 최대 0.58 cm. 전진 보정 개시 후 5 mm 이상 들었다 재착지한 개별 발 횟수는 3–5회다. 연구 시뮬레이션 결과이며 실물 배포는 수행하지 않았다.
+
+재생표는 `workbench/evidence/generated/stand-return/gold-test-summary.csv`, 전진 비교 영상은 `forward-gold-test-whole.mp4`. 후진은 기존 여섯 주기 + 정지 위상을 유지했다. 전진 제동 보정은 첫 0.12초 밀림을 제어하도록 0.07초부터 실제 움직이는 첫 착지를 추종하고, 후속 발 배치와 지지 하중을 조정해 Sim의 기본 Stand 목표로 인계한다. 전진 계수는 측정한 진입 관절 상태에서 선택한다. 140조건 모두 보정에 사용했다.
+
+보정에 사용하지 않은 50–59틱 +10 ms의 두 소스 20조건에서 네 발 정지 20/20, 정시 Stand 19/20, 거리 18/20, 앞무릎 20/20, 밀림 11/20, 순회전 8/20, 종합 0/20. 2.20초 시점의 자세는 20조건 모두 기본 Stand 허용 범위였지만 제동 중 최악 밀림 22.37 mm, 주기 순회전 1.2132°였다. 새로운 진입에서 주요 실패 항목은 발 미끄럼과 정면 오차였다. 기본 연구 정책의 통과 범위는 보정한 출발로 한정한다. 보정 전후와 독립 검증표는 `workbench/evidence/curated/planning/go2_home_stand_return_results.csv`. 관련 연구 회귀 검사 10개 통과.
+
+## Home 전진 제동 · 첫 발쌍 하중과 마지막 앞발 위치
+
+GPU2 Genesis, 같은 Home 120+20개 출발에서 정지 요청 전 관절 목표·몸통 상태·발 하중이 기존 기록과 일치했다. 두 번의 실제 하중 인수를 140/140 확인했다. 첫 발쌍의 두 착지 사이 제동 충격량 중앙값 4.42→5.18 N·s, 두 번째 앞발의 어깨 앞 거리 중앙값은 착지 때 26.36→14.30 cm, 정지 끝 14.69→5.48 cm. 정지 거리·네 발 1초 유지 각 140/140. 발 밀림 10 mm는 140→3/140, 최대 9.995→14.941 mm. 앞무릎 최소 여유 6.91→14.51 cm, 주기 순회전 최대 2.14→1.82°, 종합 0/140. 연구 후보로 보존한다. 동기 영상·재생 NPZ·140조건 표는 `workbench/evidence/generated/short-front/first-pair` 접두사로 저장했다.
+
+## Home +0.8 m/s 전진 · 두 대각선 착지 제동
+
+GPU2 호스트 Genesis 평지, Home 4.5 kg. 기존 CTS 정지와 같은 출발에서 30주기와 6틱을 걸은 뒤 정지를 요청했다. 제동 전 726틱의 모터 목표와 몸통 상태·발 하중이 기존 기록과 정확히 일치했다. 첫 대각 발쌍 착지는 0.13초, 두 번째는 0.44~0.50초였다. 두 쌍 모두 이륙과 하중 인수를 100 Hz 하중 기록에서 확인했다. 제동기는 접지발 중심 변위와 속도로 22 ms 뒤 이동을 예측해 7 mm를 넘을 때 관절 토크를 보정한다.
+
+| 시뮬레이션 출발 | 제동 | 정지 거리 통과 | 네 발 1초 유지 | 접지발 밀림 ≤10 mm | 최대 밀림 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 기존 120 | CTS | 120/120 | 120/120 | 0/120 | 43.104 mm |
+| 기존 120 | 두 착지 | 120/120 | 120/120 | 120/120 | 9.976 mm |
+| 10 ms 뒤 20 | CTS | 20/20 | 20/20 | 0/20 | 39.700 mm |
+| 10 ms 뒤 20 | 두 착지 | 20/20 | 20/20 | 20/20 | 9.995 mm |
+| 선택 후 추가 20 | 두 착지 | 20/20 | 20/20 | 20/20 | 9.806 mm |
+
+기존 140조건에서 정지 거리 35.68~36.83 cm, 최악 거리 오차 3.88 cm(허용 ±5 cm). 착지 보정 중 앞무릎 최소 여유 6.91 cm, 주기 순회전 최대 2.14°로 기존 종합 기준(15 cm, 0.25°)은 0/140. 제동 전 보행과 기존 기본 정지는 유지한다. 별도 20출발은 45 ms 예측 후보 실패 후 22 ms 후보도 비교한 조건이다. 추가 20출발은 선택 후 실제 CTS 대기 상태 10 ms 시점에서 독립 재생했다.
+
+연구 재생에는 기존 보행 JSON·CTS 정지 인자에 `--brake-policy workbench/evidence/curated/planning/go2_home_forward_80_two_landing_brake.npz`를 추가한다. 동일 조건별 실측·요약·영상은 `workbench/evidence/generated/forward-precision/{short.csv,short-summary.csv,short-comparison.mp4}`, 추가 20개는 `short-independent/scores.csv`. 실물 적용 및 운영 기본값 변경 없음.
+
+## Home +0.8 m/s 전진 · GPU2 평지 보행 정책 채택
+
+Home 4.5 kg, Genesis 1.4.5, 24틱(0.48 s) 주기. 같은 20개 CTS 정지 자세에서 출발–30주기–CTS 정지를 재생했을 때 기존 전진의 보행 종합 4/20이 20/20으로 개선됐다. 대기 40~99틱 × 두 원본 소스의 120개 자세에서는 120/120, 정책 동결 후 기존 20출발보다 물리 10 ms 뒤의 미사용 상태에서도 20/20이다. 120조건은 후보 선발에 사용했다. 최종 20조건은 실제 CTS 대기 명령의 첫 물리 서브스텝 후 상태를 복원했고 후보 선택에 쓰지 않았다.
+
+| 실측 | 기존 같은 20 | 채택 같은 20 | 채택 전체 120 | 동결 후 새 20 |
+| --- | ---: | ---: | ---: | ---: |
+| 순항 최저 m/s | 0.79758 | 0.80831 | 0.80778 | 0.80875 |
+| 30주기 중 최악 순회전 ° | 1.40026 | 0.16738 | 0.24569 | 0.18611 |
+| 최대 누적 순회전 ° | 0.89510 | 0.25835 | 0.28003 | 0.25634 |
+| 최대 주기 평균 정면 오차 ° | 0.77990 | 0.31522 | 0.43651 | 0.36066 |
+| 보행 매 제어틱 최대 옆밀림 cm | 9.350 | 3.485 | 4.052 | 3.590 |
+| 보행 최소 앞무릎 여유 cm | 16.11 | 16.16 | 16.07 | 16.28 |
+| 네 발 1초 정지 유지 | 20/20 | 20/20 | 120/120 | 20/20 |
+| 정밀 정지 종합 통과 | 0/20 | 0/20 | 0/120 | 0/20 |
+
+120조건의 30주기 이동거리는 11.229~11.281 m이다. 원래 20출발에서 2~4주기 대각 하중 분담 중앙값은 54.87%에서 53.15%로, 순항 몸통 높이 진폭 중앙값은 1.33 cm에서 1.36 cm로 바뀌었다. 순항 모터 위치 목표는 한 번의 출발마다 678틱 전체에서 12틱 전 목표의 거울상과 정확히 일치한다. #28의 접지 피드백은 모터의 별도 토크 채널로 전달한다. 추가 PPO 없이 실제 관절 토크를 바꾼 학습 궤적으로 출발 8주기의 몸통·관절 응답을 식별했다. 이 제어기는 직전 주기 시작각을 기억하고, 주기 말 두 각도의 차이에 비용을 매긴다. 출발 12주기까지 접지발로 yaw를 보조한다. CTS 정지 요청 0.96초 후에도 정지 자세를 포착하지 못했으면, 저하중 발을 최대 6 mm 내려 접지시키고 잔류 수평 속도를 제동한다. 120조건에서 제동 중 접지발 미끄럼은 3.37~4.31 cm로 정밀 정지 1 cm 기준을 넘었다. 보행 채택은 이 평지 시뮬레이션의 Home에 한한다.
+
+재생 정책과 계수는 `workbench/evidence/curated/planning/go2_home_forward_80_regulated.{json,npz}`. `go2_forward_mirror.py`에 해당 JSON을 `--policy`로 주고 `--cts-stop workbench/evidence/generated/flat4500-three/go2_cts_150k.pt --cycles 30`으로 실행한다. 연구 근거는 `workbench/evidence/generated/forward28-gpu2/{matched-20.csv,net.csv,net120,net-mid,verified-video,all-20-starts.mp4}`. Go2 연구 회귀 25개 통과. 설치판 배포 및 실물 시험은 수행하지 않았다.
+
+## Home +0.8 m/s 전진 · 반주기 대각선 하중 인계
+
+기존 전진의 직진 보정·출발 설정·CTS 제동을 고정하고 12틱 관절표만 수정했다. 70/88, 76/86틱 × 두 소스에서 후보를 고르고, 기존 20출발을 Genesis에서 출발–30주기–정지까지 재생했다. 기존 / 뒷발 인계 조정 / 보폭 복원 / 수직 착지와 추진 분리의 순항 속도 중앙값 0.796 / 0.768 / 0.796 / 0.808 m/s. 완주 18/20 → 세 수정표 각 20/20, 주기 끝 경로 10 cm도 동일. 전체 30주기 순회전 0.25° 통과 0 / 6 / 3 / 4. 최종형은 매 틱 최대 이탈 9.35 cm, 실측 순항 0.7976~0.8097 m/s, 실측 0.800 이상과 세 기준 동시 통과는 소스 1의 78/92/91/85틱 4개. 종합 #28 보행 4/20, 정지 유지 20/20, 정지 종합 0/20. 공식 채택 보류.
+
+2~4주기에 대각선 양발의 작은 하중을 두 배 하여 두 대각쌍을 합하고 전체 발하중으로 나눈 값의 조건 중앙값은 55.75 / 57.37 / 51.88 / 54.87%. 후진 #28의 기존 92/99틱 네 출발 중앙값은 68.66%. 최종형은 최저 하중 분담이 27.32%에서 49.22%로 개선되고 20출발 모두 해당 구간에서 지배 대각쌍이 6회 교체됐다. 최악 주기 순회전의 조건 중앙값 0.520°→0.352°, 최대 1.400°. 2~4주기 내 순회전 0.25°는 7/20. 미달 16건을 성공 처리하지 않는다.
+
+재생 후보와 증거는 `workbench/evidence/generated/forward28-diagonal-table/transfer-at-speed/{selected.json,comparison.csv,20-starts.mp4,strides-2-4.mp4}`. 수정 전과 각 후보의 실측을 모두 담았다. 기본 보행표의 12틱 거울 오차 0을 원본 명령에서 검증했다. 최종 모터 명령에는 기존 접지 보정이 적용된다.
+
+## Home +0.8 m/s 전진 · #28 접지 보정 이식
+
+고정 반주기 보행표를 선택한 뒤 후진의 `PlanarTracking`으로 실제 접지 하중에 따라 최종 관절 목표를 보정했다. 기존 지상 출발과 CTS 제동을 공통으로 사용했다. 70/88틱 × 두 소스에서 보정 세기와 위상별 yaw 기준을 맞추고 계수를 고정했다. 추가 PPO 없음. 같은 20개 평가 출발에서 보정 없음 / 후진 계수 직접 이식 / 전진 계수 맞춤의 순항 속도 중앙값 0.799 / 0.794 / 0.796 m/s, 주기 끝 최대 경로 이탈 중앙값 73.87 / 4.05 / 4.90 cm. 30주기 완주 20 / 18 / 18, 전체 보행 합격 및 전체 정지 합격 각 0 / 0 / 0. 맞춤 후보 첫 주기 순회전 20/20 통과, 전체 주기 순회전 0/20, 누적 yaw 18/20, 주기 평균 정면 14/20. 최초 순회전 초과가 2~4주기인 경우 17/20. 소스 2의 84/85틱에서 각각 4/6주기만 완주했다. 정지 유지 13/20. 후보 미채택. 표 자체의 거울 오차는 0, 접지 보정 후 최종 목표는 거울 일치 조건 미달. 후진도 대표 네 출발의 최종 목표는 678틱씩 모두 불일치한다.
+
+재개 근거는 `workbench/evidence/generated/forward28-feedback/`의 `refit-best.json`, `comparison.csv`, `cycle-audit.csv`, `final-selection/motion.npz`, `video/paired.mp4`이다. 2~4주기의 지지 발쌍과 제어 가능한 회전 모멘트를 확인할 것.
+
+## 전진 마지막 반주기 직접 인계 맞춤 · 후보 미채택
+
+직전 출발 PPO의 0~0.48초와 0.72초 이후 순항·CTS 제동을 고정하고 마지막 12틱 발 위치만 유한차분과 제한 최소제곱으로 조정했다. 추가 PPO 없음. 65/70틱 × 두 소스의 순항 80주기에서 주기 평균을 뺀 위상 yaw, 직전 20 ms 변화율, 좌앞–우뒤 대각선 수직 하중 비율을 측정했다. 관측 중앙 80% 범위는 각각 +1.654~+2.039°, −2.545~+4.161°/s, 0이다. 최종 평가 20출발 모두 첫 주기 순회전이 직전 후보와 같았다. 첫 주기 기준은 이미 11/20에서 미달이다.
+
+직전 대비 세 목표 동시 일치 0→4/20. 일치 4조건에서도 세 번째 주기 오른쪽 순회전 2.72~3.45°, 0.25° 통과 0/4. 별도 정상 순항 기록(92/99틱)에서도 일치한 51개 위상 표본 중 다음 완전한 주기의 순회전 0.25° 통과는 26개였다. 전체에서 셋째 순회전 절댓값 중앙값 3.37→2.66°, 주기 끝 최대 옆밀림 중앙값 17.80→74.23 cm, 경로 10 cm 통과 4→0/20. 30주기 완주와 네 발 정지 유지 각 20/20, 첫 세 주기·#28 보행 종합 각 0/20. 해당 세 지표로 출발을 더 튜닝하는 작업을 종료하고 다음 진단을 순항의 방향 안정성으로 전환한다. 실측 `workbench/evidence/generated/forward-phase-match/fit/comparison.csv`, `fit/decision.json`, `steady-check-independent.csv`.
+
+## 전진 출발 0.72초만 PPO · 3주기 인계 판정
+
+기존 약 0.8 m/s 순항표와 CTS 제동을 고정했다. 처음 36틱에만 대각선별 인계 시간 및 세 반주기·다리별 앞뒤 착지 위치 펄스를 조정했다. 3주기 PPO 6회 × 24행동 × 네 출발, 별도 12출발에서 후보를 고정한 뒤 동일 20출발 × 30주기를 대조했다. 학습 전 대조군의 순항 속도·최대 주기 순회전·주기 끝 경로 및 정지 유지 시각이 이전 20조건 원본과 일치한다.
+
+순항 속도 중앙값 0.799→0.802 m/s, 보행 30주기 완주와 정지 유지 각 20/20, 순항 최종 명령 거울오차 0 rad. 첫 0.96초 거리 23.67→22.66 cm로 기존 거리 유지 0/20, 높이 범위 기준 18/20, 한 발 지지 기준 20/20. 인계 시 절대 yaw 중앙값 1.73→0.44°, 직전 20 ms 절대 yaw 변화율 0.81→4.65°/s. 1·2·3주기 순회전 절댓값 중앙값 1.23/2.07/4.80→0.48/2.97/3.37°. 20조건 모두 1·3주기는 감소, 2주기는 증가. 주기 끝 최대 옆밀림 중앙값 73.87→17.80 cm, 10 cm 통과 0→4/20. 첫 세 주기 복합 합격 0/20, #28 보행 종합 0/20. 후보 미채택. 원본은 `workbench/evidence/generated/forward-entry-handoff-ppo/{comparison.csv,decision.json,candidate.json}`. 인계는 정면 각도와 함께 남은 회전 운동을 점검해야 한다.
+
+## 전진 PPO 갱신 보상까지 #28 비용 적용
+
+최신 전진 출발·고정 거울 순항표에서 시작해, 같은 방향의 직접 무학습 대조를 매 배치 첫 행으로 실행했다. 학습 입력은 각 행동과 같은 네 출발에서 계산한 `-centered_cost`다. 대조행은 경사 갱신에서 제외했다. 기존 10주기 학습량을 유지해 PPO 4회 × 24행동 × 네 출발을 실행했다. PPO 저장 점수 96개가 모두 대조행을 제외한 음의 #28 비용과 정확히 같고 네 번 모두 정책 평균이 변했다. 비용 함수는 과거 후진 후보 768개 기록으로 대조했다. 최종 평가는 30주기, 순항 거울반복, 원래 CTS 정지를 적용했다.
+
+7개 출발 쌍에서 선발한 후보 3은 5개 평가 쌍 × 두 소스(20조건)에서 보행 종합 0/20으로 미채택이다. 같은 배치에서 학습 전 정책과 짝지어 측정했다. 순항 속도 중앙값 0.799→0.443 m/s, 직접 대조 속도 통과 20→0/20. 각 조건의 주기 끝 최대 옆밀림 중앙값 73.87→14.06 cm(10 cm 통과 0→8/20), 최대 누적 yaw 7.70→3.05°(통과 0→1/20), 최대 주기 순회전 4.80→1.37° 및 최대 주기 평균 정면 6.40→1.75°(각 0/20). 양 정책 모두 30주기 완주·정지 유지·최종 명령 거울오차 0 rad가 20/20이다. 정밀 정지 종합은 모두 0/20. 낮은 비용은 목표 속도에서의 직진성을 입증하지 않는다. `workbench/evidence/generated/forward-path28-cost-ppo/before-after.csv`와 `decision.json`에 기록했다.
 
 ## #28 후진·전진 보행 공통 채점
 
@@ -3134,6 +7591,16 @@ Home 전진 +25 mm/s 출발·유지 배율 PPO 8회 완료. 출발 배율 .16에
 정지→MPC 40 mm/s 전진→PPO 전진 또는 후진 80 mm/s 300틱→기록된 Pilot 주차 671틱→정지를 같은 물리 에피소드에서 재생했다. Home 전·후진 및 촬영 후진은 모두 1325틱 완료, 최종 stand, 최종 평균 수평 속력 0.06 mm/s 미만. 촬영 전진은 552.4 mm 진행했고, 출력 주체 전환 전후 물리 상태 변화 0, 낙상 0이었지만 622번째 틱에서 MPC 지지 판정 실패. 자세를 다시 수평으로 맞춘 후 네 발 중 마지막 하중이 4.1 N으로 기존 5 N 문턱 미달. 해당 에피소드의 Pilot 118틱은 모두 인계 대기 중이었다. `cts-local-ppo-pilot-handoff`의 네 JSON/NPZ. 실패 분리용으로 같은 명령 시각에 PPO 영속도 제동을 15틱 먼저 수행한 뒤 MPC로 넘기는 네 조건을 등록했다. 이동 시작·종료 시점과 MPC 지지 판정은 동일하다. 기존 보행 후보들의 전진→우횡보→우피봇→후진→정지 연속 재생도 `cts-local-walking-circuit`에 등록했다.
 
 고정발 독립 두 방위의 16조건은 동일 크기·방향에 대한 기존 MPC 1초 유지 점수, 정지 대조, 발끌기 대조를 모두 상회했다. MPC 기록의 초기 방위는 0이다. 독립 실측 입력 64개씩 총 128개에서 저장 actor와 학습 actor 출력 최대 차이 0. `cts-local-planted-issued/{plus,minus}/{hold.csv,export-parity.json}`.
+
+## 고정발 쭉쭉이 채택본 · 전후좌우 네 방향
+
+Home 좌우의 기본 재생은 `go2_planted_shift_replay.py`이다. GPU2 Genesis에서 네 발로 선 Home의 높이와 pitch를 보존하고, 시작 시점에 한해 roll·yaw와 속도를 0으로 두고 양쪽 다리 각을 대칭으로 맞춘다. 두 실행의 전체 초기 관절·몸통 상태와 발 위치가 일치했다. 왼쪽 정책에서 만든 단일 관절 목표표를 공통 배율 0.1484로 사용한다. 오른쪽은 다리 교환과 hip 부호 반전으로 얻는다. 450틱 모두 관절 목표 거울 오차 0 rad. 9초 후 좌 24.995 mm·우 25.022 mm, 전 구간 횡변위 거울 오차 최대 0.027 mm. 발 최대 밀림 좌 5.915 mm·우 5.924 mm, 각 900틱 접지 손실 0. 자료와 실속도 영상은 `workbench/evidence/generated/planted-left-mirror/common-stand/`. 이 검증의 범위는 평지의 지정된 정지 Home 초기 상태다.
+
+### 이전 CTS 대기 후 출발 기록
+
+평지 시뮬레이션에서 기존 전방 10 mm·후방 25 mm와 좌향 25 mm·거울 우향 25 mm를 최종본으로 확정했다. Home 네 방향 실속도 영상은 `workbench/evidence/generated/planted-left-mirror/home-final-four-realtime.mp4`이다.
+
+현재 연구용 정책은 `workbench/evidence/curated/planning/go2_home_planted_left_mirror.pt`이다. 원본 독립 시험(두 방위 × Home·촬영)에서 유지 종료 위치 오차 최댓값은 좌향 1.67 mm, 우향 2.93 mm여서 좌향을 선택했다. 이전 44열 입력 뒤 45번째 열에 발행 시점의 순수 횡변위(m)를 유지한다. 우향은 다리 순서·hip 부호·IMU·몸통 목표·발 변위를 반사한 좌향 정책을 호출하고 출력을 반사한다. 정지·전방·후방·좌향은 기존 출력을 사용한다. 저장된 독립 시험 관측으로 내보낸 정책을 확인한 결과 보존 명령 100개, 좌향과 반사쌍 28개, 실제 우향 상태에서의 반사 명령 28개가 각각 최대 관절 출력 차이 0이었다. 재생 진입점은 `go2_planted_mirror.py --replay`. GPU2에서 고정 정책을 다시 불러와 두 시작 방위(±0.05 rad) × Home·촬영 자세 × 좌우를 9초씩 재생했다. 좌향의 몸통·발 좌표·하중은 기존 좌향과 일치했다. Home 최종 명령축 변위는 좌 26.32 mm, 우 26.94–26.95 mm. 8조건 모두 100 Hz 접촉 손실 0/900, 모든 조건 중 최대 발 밀림 5.743 mm. 표는 `go2_home_planted_mirror_replay.csv`, Home 양방향 실속도 영상은 `workbench/evidence/generated/planted-left-mirror/gpu2-replay/home-realtime.mp4`. 아래 16조건은 변경 전 기록이다.
 
 ## 고정발 네 방향 독립 재생
 
@@ -13444,3 +17911,34 @@ full DDS/RGB-D observation→walking→scan→hug acceptance remain unrun. The 5
 is physical fixture transfer evidence, not completion of those operational gates.
 Normal containers were unchanged and stopped; all owned diagnostics ended. No
 new GA/PPO training, physical Robot motion or NewtonGym lifecycle action occurred.
+
+## GPU2 D100 물리 루프 실시간성 · 2026-12-14
+
+GPU2 서버 UI와 설치판 invhug14의 전용 역할에 Sim과 엔진 변경만 읽기 전용으로
+연결했다. 정식 릴리스와 사용자 인스턴스는 전환하지 않았다. 물리 dt 10ms,
+4서브스텝, Newton 수렴, MPPI 4096×4, 접촉과 5초 유지 조건은 그대로다.
+기존 0.545배에서 모터 전송 및 실측 패킷을 합친 15~18회는 4/4 성공,
+59,420틱 합산 0.9484배, 의도적 대기 제외 평균 9.806ms, p50 8.862ms였다.
+OpenBLAS 제한과 스레드 전환 간격 변경은 채택하지 않았다.
+
+Quadrants의 고정 입력 CUDA 그래프에 실행 컨텍스트 재사용을 적용한 25~28회 모두
+두 시점과 점군 누적, 복원, Home, 주차, 감싸기 및 5초 유지에 성공했다. 실제
+592.40초에 물리 563.58초로 합산 0.9514배다. 56,358틱에서 대기 제외 평균
+9.642ms, p50 8.754ms, p95 19.353ms, p99 25.476ms다. 회차별 배율은
+0.95041 / 0.94860 / 0.92904 / 0.97556으로 네 번 중 두 번만 0.95 이상이다.
+정지 시 대기 여유가 있지만 주차는 합산 166.23초 진행에 196.68초가 걸렸다.
+29회는 계측을 추가한 별도 진단이다. 현재 수치로 매회 실시간을 보장하지 않는다.
+실행별 영상과 로그 및 단계별 계산은
+`workbench/evidence/generated/flow-d100-20261214/realtime/`의
+`results.md`, `table.csv`, `diagnosis.md`, `README.ko.md`, `checkpoint.md`에 남긴다.
+
+## Sim 관절·접촉 통합 읽기 · 2026-12-14
+
+D100 평가 시 관절과 자세·접촉을 한 CUDA 그래프에서 읽는다. 설치판의 기존
+보행 코드를 유지한 GPU2 진단 30·31회에서 모두 5초 유지에 성공했다.
+매 5번째 틱에 물리 스트림 완료를 확인하고 다음 루프 시작까지의 시간에서
+속도 제한 대기를 제외했다. 평가 대상 평균 3.316→2.602ms, 전체 1.168→1.098ms.
+유지 구간만 보면 동기화 표본 3.836→4.342ms로 증가했다. 동기화하지 않은
+유지 표본은 호출 반환 기준 7.749→7.342ms였다. 두 회는 시점 재탐색 여부가
+다르다. 정식 릴리스 반영 전이며 상세 비교는
+`workbench/evidence/generated/flow-d100-20261214/realtime/comparison31.md`에 있다.

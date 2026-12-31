@@ -15,6 +15,7 @@ def test_ros_interface_package_declares_all_phase_one_surfaces() -> None:
         "msg/EndpointHeartbeat.msg",
         "msg/EncodedRgbdFrame.msg",
         "msg/LeaseFence.msg",
+        "msg/LidarScan.msg",
         "msg/MotionAck.msg",
         "msg/MotionCommand.msg",
         "msg/MotionLease.msg",

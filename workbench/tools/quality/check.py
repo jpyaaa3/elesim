@@ -176,7 +176,7 @@ CHECKS: tuple[Check, ...] = (
     ),
     Check(
         "analysis-tools",
-        ("workbench/tests/research/analysis",),
+        ("workbench/tests/research/analysis", "workbench/tests/system/test_go2_gen2_commands.py"),
         (PROTOCOL_SRC, "payload/runtime/docker/pilot/app", "payload/runtime/docker/sim/app", "model"),
         group="extended",
         description="Offline analysis helpers",
@@ -190,7 +190,8 @@ CHECKS: tuple[Check, ...] = (
     ),
     Check(
         "experiment-tools",
-        ("workbench/tests/research/experiments",),
+        ("workbench/tests/research/experiments", "workbench/tests/research/support",
+         "workbench/tests/system/test_go2_gen2_arm.py"),
         (PROTOCOL_SRC, "payload/runtime/docker/pilot/app", "payload/runtime/docker/sim/app", "model"),
         group="extended",
         description="Repeatable experiment orchestration",

@@ -10,6 +10,12 @@ def test_control_roundtrip_keeps_the_same_sampled_physical_points(variant):
     points=np.random.default_rng(42).normal(size=(137,3)).astype(np.float32)*.07+[.3,-.1,.2]
     original=points.copy()
     prepared,frame=prepare_control(points,variant,seed=9)
+    observed_center = points.mean(axis=0)
+    radius = np.linalg.norm(points - observed_center, axis=1).max()
+    expected_center = np.zeros(3) if variant in ('native', 'scale_only_r05') else observed_center
+    scale = {'native': 1., 'center_only': 1., 'center_scale_r10': radius}.get(variant, 2 * radius)
+    np.testing.assert_allclose(frame.center, expected_center)
+    assert frame.meters_per_unit == pytest.approx(scale)
     restored=restore_completion(prepared,frame)
     np.testing.assert_allclose(restored,sample_input(points,seed=9),atol=1e-7)
     np.testing.assert_array_equal(points,original)

@@ -1,0 +1,20 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -547,7 +547,8 @@
+                             from go2_lateral_support import LateralSupport
+                             finish=LateralSupport(gait.ref,stand,support)
+                     else:
+-                        finish=LoadedFinish(gait.ref,stand)
++                        from go2_robust_front_arc import FrontArc
++                        finish=FrontArc(gait.ref,stand,case['front_study'])
+                 if release is not None and np.any(u) and k%2==0 and finish.hold and ready:
+                     entry=release=None
+                     gait.frames.fill(0.)
+@@ -722,6 +723,7 @@
+                                if landing_loads is not None else {}),
+                             **(terrain.export() if terrain else {}),
+                             **(lead.export() if lead else {}),
++                            front_log=np.asarray(finish.front_log,dtype=float).reshape(-1,8),
+                             **measured_gate,
+                             **({'settle_trace':timed_trace[:len(rows)]} if timed_trace is not None else {}),
+                             **({'floor_trace':floor_trace[:len(rows)]} if floor_return is not None else {}),

@@ -24,7 +24,7 @@ def test_further_cycles_use_distinct_valid_networks_without_replacing_old_runs()
 
 @pytest.mark.parametrize('attempt', [0,255,-1,True,1.5])
 def test_out_of_range_cycle_never_creates_resources(attempt):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='invalid scan-cycle attempt'):
         cycle_network(attempt)
 
 

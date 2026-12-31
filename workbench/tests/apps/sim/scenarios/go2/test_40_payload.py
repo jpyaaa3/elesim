@@ -75,6 +75,45 @@ class _BulkEntity(_FakeEntity):
 
 
 class PayloadModelTests(unittest.TestCase):
+    def test_snapshot_rebind_and_rotating_link_velocity(self):
+        rng = np.random.default_rng(146)
+        offsets = rng.normal(size=(3, 3))
+        masses = np.array([1., 2., 4.])
+        payload = None
+        for rows in ([4, 2, 6], [3, 1, 0]):
+            links = [_FakeLink(str(i), mass, np.zeros(3), inertial_pos=offsets[i])
+                     for i, mass in enumerate(masses)]
+            for link, index in zip(links, rows):
+                link.idx_local = index
+            entity = _FakeEntity(links)
+            if payload is None:
+                payload = ArmPayloadCompensator(entity)
+            else:
+                payload.rebind_entity(entity)
+            for _ in range(3):
+                snapshot = SimpleNamespace(
+                    entity=entity, pos=rng.normal(size=(7, 3)),
+                    quat=rng.normal(size=(7, 4)), vel=rng.normal(size=(7, 3)),
+                    ang=rng.normal(size=(7, 3)),
+                )
+                rotation = Rotation.from_quat(snapshot.quat[rows][:, [1, 2, 3, 0]])
+                world = rotation.apply(offsets)
+                velocity = snapshot.vel[rows] + np.cross(snapshot.ang[rows], world)
+                result = payload.measure(snapshot=snapshot)
+                np.testing.assert_allclose(result.vel_world, masses @ velocity / masses.sum())
+                np.testing.assert_allclose(result.com_world, masses @ (snapshot.pos[rows] + world) / masses.sum())
+            snapshot.ang[rows[1], 2] = np.nan
+            with self.assertRaisesRegex(ValueError, 'payload ang'):
+                payload.measure(snapshot=snapshot)
+
+    def test_prefetch_defers_link_errors_to_the_control_read(self):
+        link = _FakeLink('node2', .075, [.2, -.1, .4], inertia=np.eye(3))
+        payload = ArmPayloadCompensator(_BulkEntity([link]))
+        link.desc.inertia = np.ones(2)
+        payload.prefetch_properties()
+        with self.assertRaises(ValueError):
+            payload.measure()
+
     def test_payload_reuses_invariant_inertia_until_reset_but_refreshes_live_pose(self):
         from elesim_sim.robot.go2.mpc import payload_model
         link = _FakeLink('node2', .075, [.2, -.1, .4],
@@ -83,6 +122,10 @@ class PayloadModelTests(unittest.TestCase):
         payload = ArmPayloadCompensator(entity)
         with patch.object(payload_model, 'inertia_in_link_frame',
                           wraps=payload_model.inertia_in_link_frame) as prepare:
+            payload.prefetch_properties()
+            self.assertEqual(prepare.call_count, 1)
+            self.assertIsNone(payload._previous_snapshot)
+            self.assertIsNone(payload._previous_com_world)
             first = payload.measure()
             self.assertEqual(prepare.call_count, 1)
             entity.states[11][0] += np.array([.1, .2, -.05])

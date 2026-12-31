@@ -14,7 +14,7 @@ class ContinuityTests(unittest.TestCase):
 
     def test_branches_match_existing_scalar_function(self):
         point=(-110,340,100);old=f.evaluate(*point)
-        for roll,band in zip((-90,90),old['bands']):
+        for roll,band in zip((-90,90),old['bands'],strict=True):
             roots=c.branches(*point,roll)['candidates']
             self.assertAlmostEqual(roots[0]['mu'],band['mu_required'],places=9)
             self.assertTrue(all(r['q_deg'][1]<0 for r in roots))

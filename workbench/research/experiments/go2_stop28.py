@@ -75,6 +75,8 @@ class Samples:
         self.points=[]
 
     def physics(self,plant,floor):
+        if getattr(self,'finish',None) is not None:
+            self.finish.sample()
         points,force=self.trial.probe.contacts()
         self.impacts.append(force.copy())
         self.points.append(points.copy())
@@ -408,8 +410,12 @@ class SupportedStop(Stop):
         return torch.from_numpy(out),vref,ref,rate,force
 
 
-def save_trace(path,trial,stop,lanes=8):
+def save_trace(path,trial,stop,lanes=8,*,pose_lanes=None):
     streams={k:np.asarray(v)[:,:lanes] for k,v in trial.recording.items()}
+    if pose_lanes is not None:
+        for key in ('pos','quat'):
+            streams[key]=streams[key][:,pose_lanes]
+        streams['pose_lanes']=np.asarray(pose_lanes)
     entries=np.tile(trial.entries,(2,1))[:lanes]
     np.savez_compressed(path,state=trial.history[:,:lanes],heading=trial.h[:lanes],entries=entries,
                         idle_ticks=entries[:,1]+trial.warm,stop_ticks=stop.onsets[:lanes],
@@ -437,13 +443,23 @@ def main():
     cli.add_argument('--two-landings',action='store_true',help='Load-triggered two-diagonal braking placement')
     cli.add_argument('--record-shear',action='store_true')
     cli.add_argument('--shear-caps',type=float,nargs=4,metavar=('FL','FR','RL','RR'))
+    cli.add_argument('--original-stop',action='store_true',help='Replay the adopted braking-only baseline')
+    cli.add_argument('--record-stand-teacher',action='store_true')
+    cli.add_argument('--stand-trajectory',type=Path)
+    cli.add_argument('--stand-reference',type=Path,help='Finish the brake in the measured loaded Home Stand')
     args=cli.parse_args()
+    if args.stand_trajectory and not args.stand_reference:cli.error('A Stand trajectory requires the loaded reference')
     if args.source is None and args.policy is None:
         args.case=args.case or 'best-heading'
         args.source=EVIDENCE/'curated/planning/go2_home_backward_28_idle.npz'
         args.policy=EVIDENCE/'curated/planning/go2_home_backward_28_centered.json'
     elif args.source is None or args.policy is None:
         cli.error('Specify OUT or SOURCE POLICY OUT')
+    if args.original_stop and (args.stand_reference or args.stand_trajectory):
+        cli.error('Choose either the original stop or a Stand return')
+    if args.case and not (args.original_stop or args.record_stand_teacher or args.stand_reference):
+        args.stand_reference=EVIDENCE/'curated/planning/go2_home_loaded_stand.npz'
+        args.stand_trajectory=EVIDENCE/'curated/planning/go2_home_backward_28_stand_return.npz'
     if args.case and (args.previous_i or args.previous_support or args.legacy_ramp or args.support
                       or args.screen or args.previous_ramp or args.stance_damping is not None
                       or args.pitch_damping is not None or args.adaptive_rear or args.rear_brake
@@ -524,6 +540,8 @@ def main():
         if bank==0:
             trial=build_knee_trial(source,entries,batch)
         else:
+            trial.plant.stand_finish=None
+            trial.plant.brake_recording=None
             trial.replay_entries(source,entries)
         methods=('ramp',) if args.case or args.screen or args.previous_ramp else ('instant','ramp')
         for method in methods:
@@ -538,6 +556,12 @@ def main():
             if args.shear_caps and method=='ramp':
                 stop.shear_caps=np.asarray(args.shear_caps)
                 stop.shear_log=np.full((len(onsets),43,2),np.nan)
+            if args.stand_reference:
+                from go2_stand_finish import StandFinish
+                trial.plant.stand_finish=samples.finish=StandFinish(stop,args.stand_reference,-1.,args.stand_trajectory)
+            if args.record_stand_teacher:
+                from go2_stand_finish import BrakeRecording
+                trial.plant.brake_recording=BrakeRecording(stop)
             ctrl=PlanarTracking(trial,settings,cfg['leg_kp'],stop=stop)
             _,rows=trial.measure(coeff,CYCLES,knee_metrics=True,tracking_gains=gains,command_filter=ctrl,
                                  phase_probe=samples,record=True,record_lanes=8)
@@ -579,14 +603,22 @@ def main():
                         np.testing.assert_array_equal(data[key],previous[key])
                     for key in ('body','feet','loads'):
                         np.testing.assert_array_equal(data[key][0],previous[key][0])
+            if args.record_stand_teacher:
+                trial.plant.brake_recording.save(data,k,args.out/f'teacher-{bank}.npz')
+            if args.stand_reference:
+                owner=samples.finish
+                data['handoff']=np.where(owner.owner[k],np.ceil(owner.handover[k]*50-1.e-8),-1)
+            scores=score(method,data)
+            if args.stand_reference:
+                samples.finish.score(data,frame,k,scores)
             np.savez_compressed(args.out/f'{method}-{bank}.npz',**data)
-            all_rows.extend(score(method,data))
+            all_rows.extend(scores)
             print(bank,method,'done',flush=True)
     with (args.out/'comparison.csv').open('w',newline='') as f:
         writer=csv.DictWriter(f,fieldnames=list(all_rows[0]))
         writer.writeheader()
         writer.writerows(all_rows)
-    if args.case and not all(r['passed'] for r in all_rows):
+    if args.case and not all(r['stand_and_brake_pass' if args.stand_reference else 'passed'] for r in all_rows):
         raise SystemExit('An adopted stop missed its acceptance gates; see comparison.csv')
 
 

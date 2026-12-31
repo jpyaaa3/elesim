@@ -237,3 +237,53 @@ def test_hand_eye_capture_caches_frame_pose_without_another_genesis_readback() -
     assert np.array_equal(origin, np.array([1.0, 2.0, 3.0]))
     assert np.array_equal(look, np.array([0.0, 1.0, 0.0]))
     assert np.array_equal(right, np.array([1.0, 0.0, 0.0]))
+
+
+@pytest.mark.parametrize("active,video_only", [
+    ("hand_eye_preview", "observer"), ("observer", "hand_eye_preview")])
+def test_video_only_frame_does_not_wake_or_wait_for_unrelated_dds(active, video_only):
+    from unittest.mock import Mock
+
+    sink = Mock()
+    sink.publish.side_effect = RuntimeError("DDS unavailable")
+    scene = SimScene(
+        frame_hub=FrameHub(("rgbd", "observer", "hand_eye_preview")),
+        camera_publisher=sink if active == "hand_eye_preview" else None,
+        observer_camera_publisher=sink if active == "observer" else None,
+    )
+    scene.configure_frame_dispatchers()
+    scene.start_frame_dispatchers()
+    try:
+        assert not scene.flush_video_frame(video_only, timeout_s=.1)
+        scene._on_async_frame(video_only, object())
+        assert scene.flush_video_frame(video_only)
+        assert scene.rgbd_dispatcher.stats()[video_only]["submitted"] == 0
+        sink.publish.assert_not_called()
+        frame = object()
+        scene._on_async_frame(active, frame)
+        assert not scene.flush_video_frame(active)
+        sink.publish.assert_called_once_with(frame)
+        assert scene.rgbd_dispatcher.stats()[active]["failed"] == 1
+    finally:
+        scene.close_frame_dispatchers(strict=True)
+
+
+def test_idle_frame_dispatch_waits_for_signal_and_close_wakes_it():
+    entered = threading.Event()
+    worker = FrameDispatchWorker(("observer",), lambda *args: None)
+    wait = worker._event.wait
+    timeouts = []
+
+    def record_wait(timeout=None):
+        timeouts.append(timeout)
+        entered.set()
+        return wait(timeout)
+
+    worker._event.wait = record_wait
+    worker.start()
+    try:
+        assert entered.wait(1.)
+        assert timeouts == [None]
+    finally:
+        worker.close()
+    assert not worker.alive

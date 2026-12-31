@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import multiprocessing as mp
 from types import SimpleNamespace as NS
 import threading
@@ -22,6 +23,133 @@ def worker():
     return value
 
 
+@pytest.mark.parametrize("failure", [False, True])
+def test_scene_teardown_waits_for_admitted_camera_callback(failure):
+    from elesim_sim.runtime import SimScene
+    from elesim_sim.simulation.runtime_scene_edit import _stop_cameras
+
+    publishing, suspended, release = threading.Event(), threading.Event(), threading.Event()
+    events = []
+
+    class Staging(dict):
+        def clear(self):
+            super().clear()
+            suspended.set()
+
+    def publish(stream, frame):
+        publishing.set()
+        assert release.wait(5.)
+        events.append((stream, frame))
+        if failure:
+            raise RuntimeError("injected publisher failure")
+
+    hub = NS(publish=publish, clear=lambda: events.append("cleared"))
+    scene = SimScene(frame_hub=hub, _staged_camera_frames=Staging())
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        callback = pool.submit(scene._on_async_frame, "observer", "old")
+        try:
+            assert publishing.wait(2.)
+            stopping = pool.submit(_stop_cameras, scene)
+            # Suspension must acquire the lock even while the sink is busy.
+            assert suspended.wait(1.)
+            assert not stopping.done()
+        finally:
+            release.set()
+        if failure:
+            with pytest.raises(RuntimeError, match="injected publisher failure"):
+                callback.result(timeout=2.)
+        else:
+            callback.result(timeout=2.)
+        stopping.result(timeout=2.)
+    assert events == [("observer", "old"), "cleared"]
+    assert not scene.staged_camera_streams()
+
+
+def test_scene_activation_prevents_new_frames_overtaking_the_staged_pair():
+    from elesim_sim.runtime import SimScene
+
+    publishing, release = threading.Event(), threading.Event()
+    delivered = []
+
+    def publish(frame):
+        if frame == "wrist-1":
+            publishing.set()
+            assert release.wait(5.)
+        delivered.append(frame)
+
+    sink = NS(publish=publish)
+    scene = SimScene(camera_publisher=sink, observer_camera_publisher=sink)
+    scene.suspend_camera_delivery()
+    scene._on_async_frame("hand_eye_preview", "wrist-1")
+    scene._on_async_frame("observer", "observer-1")
+    assert delivered == []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        activation = pool.submit(scene.resume_camera_delivery)
+        try:
+            assert publishing.wait(2.)
+            for frame in ("wrist-2", "wrist-3"):
+                pool.submit(scene._on_async_frame, "hand_eye_preview", frame).result(timeout=1.)
+            assert delivered == []
+            assert scene.staged_camera_streams() == {"hand_eye_preview"}
+        finally:
+            release.set()
+        activation.result(timeout=2.)
+    scene._on_async_frame("observer", "observer-2")
+    assert delivered == ["wrist-1", "observer-1", "wrist-3", "observer-2"]
+    assert not scene.staged_camera_streams()
+
+
+@pytest.mark.parametrize("second_ready", [False, True])
+def test_both_camera_epochs_verified_while_delivery_is_private(second_ready):
+    from elesim_sim.runtime import SimScene
+    from elesim_sim.simulation.runtime_scene_edit import _start_cameras, _stop_cameras
+
+    checked, delivered = [], []
+    scene = SimScene(hand_eye_enabled=True, observer_enabled=True,
+                     camera_publisher=NS(publish=delivered.append),
+                     frame_hub=NS(publish=lambda name, frame: delivered.append(name), clear=lambda: None))
+    cfg = NS(sim_camera_width=2, sim_camera_height=2, sim_observer_camera_width=2,
+             sim_observer_camera_height=2, sim_camera_max_hz=10., sim_observer_camera_max_hz=10.,
+             sim_camera_rgb=True, sim_camera_depth=True, camera_first_frame_timeout_s=1.)
+    app = NS(sim_scene=scene, cfg=cfg, params=NS(dt=.01))
+
+    def ready(name, **kwargs):
+        assert not delivered and scene._camera_delivery_suspended
+        assert scene.staged_camera_streams() == {"hand_eye_preview", "observer"}
+        checked.append(name)
+        return second_ready or name != "observer"
+
+    scene.camera_render_worker = NS(failure="", wait_for_frame=ready)
+    scene.configure_frame_dispatchers = scene.start_frame_dispatchers = lambda: None
+    captures = []
+    pose = object()
+
+    def capture(**kw):
+        captures.append(kw)
+        return NS(resolved=pose)
+
+    def receive(name, snapshot_factory, **kw):
+        assert snapshot_factory(**kw) is pose
+        scene._on_async_frame(name, name)
+        return True
+
+    scene._capture_camera_pose = capture
+    scene.maybe_publish_camera = lambda **kw: receive("hand_eye_preview", **kw)
+    scene.maybe_publish_observer_camera = lambda **kw: receive("observer", **kw)
+    scene.suspend_camera_delivery()
+    args = (app, lambda: True, NS(wait=lambda: None), "room.json", "a" * 64)
+    if second_ready:
+        assert _start_cameras(*args) == ("hand_eye_preview", "observer")
+    else:
+        with pytest.raises(RuntimeError, match="not ready: observer"):
+            _start_cameras(*args)
+    assert checked == ["hand_eye_preview", "observer"]
+    assert len(captures) == 1 and captures[0]["require_measured"]
+    assert not delivered and scene._camera_delivery_suspended
+    _stop_cameras(scene)
+    assert not delivered and not scene.staged_camera_streams()
+
+
 def test_scene_edit_is_reliable_and_waits_for_both_current_epoch_acknowledgements():
     value = worker()
     errors, seen = [], []
@@ -33,9 +161,12 @@ def test_scene_edit_is_reliable_and_waits_for_both_current_epoch_acknowledgement
                 assert edit == _CameraSceneEdit(1, 'new/scene.json', 'a'*64)
                 assert not value.submit(CameraStateSnapshot(1, 0, 0.), ('observer',))
                 seen.append((stream, edit))
-                value._receive_message({'type':'scene_rebuilt', 'epoch':0, 'ok':True}, stream_hint=stream)
-                assert not value._edit_done.is_set()
-                value._receive_message({'type':'scene_rebuilt', 'epoch':edit.epoch, 'ok':True}, stream_hint=stream)
+                ack = {'type': 'scene_rebuilt', 'epoch': edit.epoch, 'revision': edit.revision, 'ok': True}
+                for wrong_epoch in (0, 2, True):
+                    value._receive_message(dict(ack, epoch=wrong_epoch), stream_hint=stream)
+                    assert not value._edit_done.is_set()
+                    assert stream not in value.diagnostics()['scene_acks']
+                value._receive_message(ack, stream_hint=stream)
         except BaseException as error:
             errors.append(error)
 
@@ -49,6 +180,8 @@ def test_scene_edit_is_reliable_and_waits_for_both_current_epoch_acknowledgement
             raise errors[0]
         assert {stream for stream, _ in seen} == {'observer', 'hand_eye_preview'}
         assert value.spec.scene_revision == 'a'*64
+        assert value.diagnostics()['scene_acks'] == {
+            name: {'epoch': 1, 'revision': 'a'*64} for name in value.streams}
         with pytest.raises(ValueError, match='advance'):
             value.rebuild_scene('', '', epoch=1, timeout_s=.1)
     finally:
@@ -63,7 +196,7 @@ def test_failed_camera_edit_does_not_commit_spec_and_worker_can_accept_rollback(
         for stream, state in value._processes.items():
             assert state.commands.get(timeout=2.) == _CameraSceneEdit(epoch, manifest, revision)
             failed = epoch == 1 and stream == 'hand_eye_preview'
-            value._receive_message({'type': 'scene_rebuilt', 'epoch': epoch,
+            value._receive_message({'type': 'scene_rebuilt', 'epoch': epoch, 'revision': revision,
                 'ok': not failed, 'error': 'bad mesh' if failed else ''}, stream_hint=stream)
         return ticket
 
@@ -76,7 +209,32 @@ def test_failed_camera_edit_does_not_commit_spec_and_worker_can_accept_rollback(
         assert not value.failure
         prepare(2, '', '').wait()
         assert value.spec == original
+        assert value.diagnostics()['scene_acks'] == {
+            name: {'epoch': 2, 'revision': ''} for name in value.streams}
         assert not value.failure
+    finally:
+        value.close()
+
+
+@pytest.mark.parametrize('revision', [None, '', 'a'*12, 'b'*64])
+def test_camera_edit_requires_matching_full_revision_from_each_stream(revision):
+    value = worker()
+    try:
+        ticket = value.begin_scene_rebuild('new/scene.json', 'a'*64, epoch=1, timeout_s=2.)
+        for stream, state in value._processes.items():
+            edit = state.commands.get(timeout=1.)
+            ack = dict(type='scene_rebuilt', epoch=edit.epoch, ok=True)
+            digest = edit.revision if stream == 'observer' else revision
+            if digest is not None:
+                ack['revision'] = digest
+            value._receive_message(ack, stream_hint=stream)
+        # A duplicate cannot turn a failed edit into a committed scene.
+        value._receive_message(dict(ack, revision=edit.revision), stream_hint='hand_eye_preview')
+        with pytest.raises(RuntimeError, match='hand_eye_preview: scene revision mismatch'):
+            ticket.wait()
+        assert not value.spec.scene_manifest
+        assert 'hand_eye_preview' not in value.diagnostics()['scene_acks']
+        assert not value.failure  # The process remains available for a rollback.
     finally:
         value.close()
 
@@ -89,7 +247,7 @@ def test_preparation_runs_before_wait_and_does_not_commit_or_accept_snapshots_ea
         assert not value.submit(CameraStateSnapshot(1, 0, 0.), ('observer',))
         for stream, state in value._processes.items():
             assert state.commands.get(timeout=1.).epoch == 1
-            value._receive_message({'type':'scene_rebuilt', 'epoch':1, 'ok':True}, stream_hint=stream)
+            value._receive_message({'type':'scene_rebuilt', 'epoch':1, 'revision':'a'*64, 'ok':True}, stream_hint=stream)
             state.ready.set()
         assert value.spec.scene_manifest == ''
         snapshot = CameraStateSnapshot(1, 0, 0.)
@@ -127,7 +285,7 @@ def test_late_acknowledgement_is_rejected_even_if_physics_finishes_later():
         ticket = value.begin_scene_rebuild('new/scene.json', 'a'*64, epoch=1, timeout_s=2.)
         for stream, state in value._processes.items():
             state.commands.get(timeout=1.)
-            value._receive_message({'type':'scene_rebuilt', 'epoch':1, 'ok':True}, stream_hint=stream)
+            value._receive_message({'type':'scene_rebuilt', 'epoch':1, 'revision':'a'*64, 'ok':True}, stream_hint=stream)
         value._edit_completed_at = ticket.deadline + .01
         with pytest.raises(TimeoutError, match='deadline'):
             ticket.wait()

@@ -1,0 +1,14 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -171,6 +171,11 @@
+             raise ValueError('Joint control requires the D2 walking and landing path')
+         switch=Intervention(case['ablate'],n) if 'ablate' in case else None
+         robust=RobustControl(case['robust'],gait.ref['feet'],intervention=switch)
++        if 'rear_probe' in case:
++            if freeze or 'role' in evidence:
++                raise ValueError('No intervention in registered evaluation')
++            from go2_robust_rear_absorption import RearProbe
++            robust.actor=RearProbe(case)
+     if path=='D1':
+         from go2_compound_residual import ResidualPPO
+         policy=ResidualPPO.load(Path(case['checkpoint']),resume=False)

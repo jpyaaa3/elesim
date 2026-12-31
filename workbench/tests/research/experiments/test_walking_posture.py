@@ -47,7 +47,7 @@ def test_crouch_fades_continuously_with_the_shaped_command():
 
 @pytest.mark.parametrize('vx,drop', [(float('nan'), .02), (.8, -.01), (.8, .04), (.8, float('inf'))])
 def test_invalid_diagnostic_reference_is_rejected(vx, drop):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='diagnostic crouch'):
         trailing_crouch_reference(Reference(np.zeros(3), np.zeros(3)), command_vx=vx, crouch_m=drop)
 
 
@@ -68,7 +68,8 @@ def test_all_axes_intervention_reproduces_the_installed_reference():
     from elesim_sim.robot.go2.pympc_controller import swing_damping_reference_torque
     args = (np.eye(3), np.ones(3), np.array([2., 3., 4.]), np.array([.8, 0., -.4]))
     options = dict(damping=1.6, velocity_limits=np.full(3, 30.))
-    expected = swing_damping_reference_torque(*args, **options)
+    # Identity Jacobian, base velocity [1, 2, 3] and no clipping.
+    expected = 1.6 * np.array([-.2, -2., -3.4])
     actual = swing_reference_for_axes(swing_damping_reference_torque, *args,
                                      axes='all', scale=.5, **options)
     np.testing.assert_allclose(actual, .5*expected)

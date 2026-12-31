@@ -151,7 +151,9 @@ class FrameDispatchWorker:
 
     def _run(self) -> None:
         while not self._stop.is_set():
-            self._event.wait(0.1)
+            # Both submit and close signal this event. The empty check
+            # and clear share the submission lock, so no poll is needed.
+            self._event.wait()
             while not self._stop.is_set():
                 batch = self._take_batch()
                 if not batch:

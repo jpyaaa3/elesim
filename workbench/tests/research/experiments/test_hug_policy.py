@@ -24,23 +24,29 @@ def test_normalization_elu_and_output_dimensions(tmp_path):
     expected = [[np.expm1(-1/1.01)+1/1.01+.5, 1/1.01-.5]]
     np.testing.assert_allclose(p(x), expected, rtol=1e-6)
     assert p.metadata['case_id'] == 'test'
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="actor observations"):
         p(np.zeros((1, 16)))  # old Wrap observation convention is not this task
 
 
-@pytest.mark.parametrize('change', [dict(norm_std=-np.ones(7)), dict(w1=np.zeros((4, 3))),
-                                    dict(schema=np.asarray('elesim-command-trajectory'))])
-def test_reject_wrong_model(tmp_path, change):
-    with pytest.raises(ValueError):
-        NumpyPolicy(policy_file(tmp_path, **change))
+@pytest.mark.parametrize('change, reason', [
+    (dict(norm_std=-np.ones(7)), 'Invalid normalization'),
+    (dict(w1=np.zeros((4, 3))), 'Invalid layer dimensions'),
+    (dict(w1=np.zeros((4, 3)), b1=np.zeros(4)), 'Expected two Hug actions'),
+    (dict(schema=np.asarray('elesim-command-trajectory')), 'Not an exported Hug policy'),
+])
+def test_reject_wrong_model(tmp_path, change, reason):
+    path = policy_file(tmp_path, **change)
+    with pytest.raises(ValueError, match=reason):
+        NumpyPolicy(path)
 
 
 def test_policy_and_trajectory_npz_are_not_interchangeable(tmp_path):
-    with pytest.raises(ValueError):
-        Trajectory.load(policy_file(tmp_path))
+    policy = policy_file(tmp_path)
+    with pytest.raises(ValueError, match="Unsupported trajectory NPZ"):
+        Trajectory.load(policy)
     path = tmp_path/'motion.npz'
     Trajectory([0, 1], [[0], [1]], ('q',)).save(path)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Not an exported Hug policy"):
         NumpyPolicy(path)
 
 

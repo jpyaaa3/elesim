@@ -1,0 +1,28 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -170,7 +170,15 @@
+                 or case.get('stand_only') or not case.get('event_stop')):
+             raise ValueError('Joint control requires the D2 walking and landing path')
+         switch=Intervention(case['ablate'],n) if 'ablate' in case else None
+-        robust=RobustControl(case['robust'],gait.ref['feet'],intervention=switch)
++        if 'pitch_relief' in case:
++            if (case.get('split')!='development' or not case.get('command_history')
++                    or not case.get('guarded_landing') or 'evidence' in case):
++                raise ValueError('Expected exposed pitch comparison')
++            from go2_robust_pitch_relief import PitchRelief
++            robust=PitchRelief(case['robust'],gait.ref['feet'],intervention=switch,
++                              sign=case['pitch_relief'])
++        else:
++            robust=RobustControl(case['robust'],gait.ref['feet'],intervention=switch)
+     if path=='D1':
+         from go2_compound_residual import ResidualPPO
+         policy=ResidualPPO.load(Path(case['checkpoint']),resume=False)
+@@ -643,7 +651,7 @@
+                 if robust is not None:
+                     goal=robust.target(k,sensed,u,gait.cts[0],False,
+                                        'walk' if age<0 else 'decel')
+-                    if np.any(robust.delta):
++                    if np.any(robust.delta) or ('pitch_relief' in case and np.any(robust.offset)):
+                         # The unmodified torque feeds the fixed landing planner.
+                         # Apply the intervention only to the final servo output.
+                         demand=(20*(goal-s.q[0])-.5*dq)*factor

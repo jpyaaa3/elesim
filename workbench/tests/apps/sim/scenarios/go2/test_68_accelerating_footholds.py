@@ -171,6 +171,44 @@ def test_controller_routes_both_liftoff_and_future_preview_through_one_predictio
         np.testing.assert_array_equal(candidates, expected)
 
 
+@pytest.mark.parametrize("target_rate", [0., .4, -.4])
+def test_held_heading_skips_only_the_redundant_yaw_preview(monkeypatch, target_rate):
+    from unittest.mock import Mock
+
+    c = PyMpcGenesisController.__new__(PyMpcGenesisController)
+    c._solver = SimpleNamespace(backend='jax_mppi')
+    c._config = SimpleNamespace(foot_placement_scale=1.35, z_pos_des_m=.3)
+    c._nominal_foot_offsets_body = FEET.copy()
+    shaper = Go2CommandShaper(current=Go2Command(vx=.1, yaw_rate=-0.),
+                              target=Go2Command(vx=.6, yaw_rate=target_rate))
+    c._command_shaper = shaper
+    preview = Mock(wraps=shaper.preview_yaw_displacement)
+    monkeypatch.setattr(shaper, "preview_yaw_displacement", preview)
+    times = np.arange(8, dtype=float)[::2] / 30.
+    rotation = Rotation.from_euler("xyz", [.2, -.1, .3]).as_matrix()
+    rotation.setflags(write=False)
+    duration = .6 / 2.2
+
+    def predict(t):
+        return c._predict_touchdowns([0., 0., .3], np.eye(3), [.1, 0., 0.],
+            np.zeros(3), [.1, 0., 0.], 0., t, duration, base_rotation=rotation)
+
+    _, bases, rotations = predict(times)
+    assert bases.flags.owndata and rotations.flags.owndata
+    if target_rate == 0.:
+        preview.assert_not_called()
+        np.testing.assert_array_equal(rotations, np.broadcast_to(rotation, rotations.shape))
+    else:
+        preview.assert_called_once()
+        np.testing.assert_array_equal(preview.call_args.args[0],
+                                      np.concatenate((times, times + duration + .06)))
+        assert not np.array_equal(rotations[0, 1], rotation)
+    rotations[0, 0] = 0.
+    assert rotations[1, 0].any()
+    with pytest.raises(ValueError, match="swing time"):
+        predict([0., 0., np.nan, .1])
+
+
 def sample_controller():
     from pathlib import Path
     from unittest.mock import Mock
@@ -276,3 +314,21 @@ def test_reverse_landing_shifts_toward_loaded_com_without_moving_base_prediction
     c._reverse_start = False
     turning_into_reverse, _, _ = c._predict_touchdowns(*args, com_forward=.10)
     np.testing.assert_array_equal(turning_into_reverse, unloaded)
+
+
+@pytest.mark.parametrize("times", [0.125, [0.125], np.full(8, 0.125)[::2]])
+def test_touchdown_preview_broadcast_and_strides(times):
+    shaper = Go2CommandShaper(current=Go2Command(.11, -.15, .2),
+                             target=Go2Command(.31, .13, -.4))
+
+    def forecast(t):
+        return accelerating_touchdown_candidates(
+            [0., 0., .3], FEET, yaw_rotation=Rotation.from_euler('z', .4).as_matrix(),
+            velocity_world=[-.15, .27, .1], command_shaper=shaper, yaw_rate=.2,
+            remaining_swing_s=t, stance_duration_s=.22, placement_scale=1., body_height_m=.3)
+
+    expected = forecast(np.full(4, .125))
+    for value, reference in zip(forecast(times), expected, strict=True):
+        np.testing.assert_array_equal(value, reference)
+    with pytest.raises(ValueError, match="remaining swing time"):
+        forecast([0., np.nan, .1, .2])

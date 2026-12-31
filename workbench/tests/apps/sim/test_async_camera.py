@@ -847,6 +847,60 @@ def test_camera_worker_reports_a_dead_render_process() -> None:
         worker.close()
 
 
+def test_camera_edit_ack_reports_verified_build_revision(monkeypatch):
+    import sys
+    from unittest.mock import Mock
+    from elesim_sim.vision.sim_camera import async_worker, convert
+
+    monkeypatch.setitem(sys.modules, "genesis", Mock())
+    monkeypatch.setattr(convert, "prepare_raster_converters", lambda **kwargs: None)
+    # A different build result makes an echo of the requested digest detectable.
+    builds = [(Mock(), None, {}, None, None, None, (), digest) for digest in ("", "b"*64)]
+    monkeypatch.setattr(async_worker, "_build_camera_scene", Mock(side_effect=builds))
+    commands, results = queue.Queue(), queue.Queue()
+    commands.put(async_worker._CameraSceneEdit(7, "new/scene.json", "a"*64))
+    commands.put(None)
+    _camera_render_process_main(_observer_spec(), ("observer",), {}, commands, results, {},
+                                threading.Event(), threading.Event())
+    assert results.get_nowait() == {"type": "ready", "ok": True}
+    assert results.get_nowait() == {
+        "type": "scene_rebuilt", "epoch": 7, "revision": "b"*64, "ok": True}
+
+
+def test_camera_first_frame_must_match_current_epoch(monkeypatch):
+    delivered = []
+    worker = CameraRenderWorker(_observer_spec(), {"observer": (2, 2)},
+                                lambda name, frame: delivered.append(frame.seq))
+    monkeypatch.setattr(worker, "_stream_ready", lambda name: True)
+
+    def notify(epoch, origin="observer"):
+        seq = worker.mailboxes["observer"].publish(
+            np.zeros((2, 2, 3), np.uint8), None, captured_at=1.)
+        worker._receive_message(dict(type="frame", stream="observer", sequence=seq,
+                                     epoch=epoch, intrinsics=(1., 1., 1., 1., 2, 2)),
+                                stream_hint=origin)
+        return seq
+
+    try:
+        first = notify(0)
+        assert worker.wait_for_frame("observer", timeout_s=.01)
+        assert worker.bump_epoch() == 1
+        for invalid in (0, 2, True, 1.5):
+            notify(invalid)
+        assert not worker.wait_for_frame("observer", timeout_s=.01)
+        assert delivered == [first]
+        assert worker.diagnostics()["last_frame_epoch"]["observer"] == 0
+        current = notify(1)
+        assert worker.wait_for_frame("observer", timeout_s=.01)
+        assert delivered == [first, current]
+        assert worker.diagnostics()["last_frame_epoch"]["observer"] == 1
+        notify(1, "hand_eye_preview")
+        assert "different render stream" in worker.failure
+        assert delivered == [first, current]
+    finally:
+        worker.close()
+
+
 def test_camera_worker_marks_frame_complete_after_dispatch_callback() -> None:
     worker: CameraRenderWorker
     completed_seen: list[int] = []
@@ -1295,6 +1349,36 @@ def test_real_async_camera_workers_keep_hand_eye_and_observer_live() -> None:
         worker.close()
 
 
+@pytest.mark.parametrize("depth", [False, True])
+def test_hand_eye_render_slot_respects_depth_setting(depth):
+    from dataclasses import replace
+
+    spec = replace(_observer_spec(), hand_eye_depth=depth)
+    frames = []
+    worker = CameraRenderWorker(spec, {"observer": (4, 3), "hand_eye_preview": (4, 3)},
+                                lambda name, frame: frames.append(frame))
+    try:
+        assert worker.mailboxes["observer"]._depth is None
+        mailbox = worker.mailboxes["hand_eye_preview"]
+        assert (mailbox._depth is not None) == depth
+        color = np.full((3, 4, 3), 23, np.uint8)
+        if depth:
+            with pytest.raises(ValueError, match="missing depth"):
+                mailbox.publish(color, None, captured_at=1.)
+        pixels = np.full((3, 4), 1000, np.uint16) if depth else None
+        seq = mailbox.publish(color, pixels, captured_at=2.)
+        worker._receive_message(dict(type="frame", stream="hand_eye_preview", sequence=seq,
+                                     epoch=0, intrinsics=(2., 2., 1.5, 1., 4, 3)),
+                                stream_hint="hand_eye_preview")
+        frame, = frames
+        np.testing.assert_array_equal(frame.color_bgr, color)
+        np.testing.assert_array_equal(frame.depth_raw, 1000 if depth else 0)
+        if not depth:
+            assert frame.depth_raw.strides == (0, 0)
+    finally:
+        worker.close()
+
+
 def test_observer_mailbox_skips_depth_and_drops_overwritten_pixels(monkeypatch):
     mailbox = SharedRgbdMailbox.create(mp.get_context("fork"), width=4, height=3, with_depth=False)
     assert mailbox._depth is None
@@ -1391,7 +1475,7 @@ def test_install_render_builds_one_disposable_scene_without_publishing(monkeypat
     spec = SimpleNamespace(use_gpu=True, gpu_convert=False, hand_eye_rgb=True, hand_eye_depth=True)
     gs = SimpleNamespace(gpu="gpu", cpu="cpu", init=Mock())
     scene, view, eye = Mock(), Mock(), Mock()
-    build = Mock(return_value=(scene, None, {}, None, eye, view, ()))
+    build = Mock(return_value=(scene, None, {}, None, eye, view, (), ""))
     monkeypatch.setattr(async_worker, "_build_camera_scene", build)
     if fail:
         eye.capture.side_effect = RuntimeError("render failed")
@@ -1406,3 +1490,84 @@ def test_install_render_builds_one_disposable_scene_without_publishing(monkeypat
                                         force_render=True)
     scene.destroy.assert_called_once_with()
     scene.step.assert_not_called()
+
+
+@pytest.mark.parametrize("pipes", [True, False])
+def test_receive_loop_drains_both_channels_and_detects_idle_exit(pipes):
+    from types import SimpleNamespace
+
+    context = mp.get_context("spawn")
+    make_queue = context.Queue if pipes else queue.Queue
+    sentinel, signal = context.Pipe(duplex=False)
+    live = threading.Event()
+    live.set()
+    active = SimpleNamespace(sentinel=sentinel.fileno(), is_alive=live.is_set, exitcode=3)
+    state = SimpleNamespace(process=active, ready=threading.Event(), stop=threading.Event(),
+                            results=make_queue(2), frame_results=make_queue(1))
+    worker = CameraRenderWorker.__new__(CameraRenderWorker)
+    worker._processes = {"observer": state}
+    worker._started = True
+    worker._closed = False
+    worker._lock = threading.Lock()
+    worker._ready_streams = set()
+    worker._ready_ok = threading.Event()
+    state.ready.set()
+    received = queue.Queue()
+    errors = queue.Queue()
+    worker._receive_message = lambda msg, stream_hint: received.put((stream_hint, msg))
+    worker._set_failure = errors.put
+    receiver = threading.Thread(target=worker._receive_loop, daemon=True)
+    receiver.start()
+    try:
+        assert worker._ready_ok.wait(2.)
+        for channel, value in ((state.results, "edit"), (state.frame_results, "frame")):
+            channel.put_nowait(value)
+            assert received.get(timeout=2.) == ("observer", value)
+        live.clear()
+        signal.close()
+        assert "observer (exitcode=3)" in errors.get(timeout=2.)
+        state.results.put_nowait("error")
+        assert received.get(timeout=2.) == ("observer", "error")
+    finally:
+        worker._closed = True
+        receiver.join(1.)
+        signal.close()
+        sentinel.close()
+        if pipes:
+            for channel in (state.results, state.frame_results):
+                channel.close()
+                channel.join_thread()
+    assert not receiver.is_alive()
+
+
+def test_receiver_waits_for_frame_control_or_exit_before_probing_queues(monkeypatch):
+    import select
+    from unittest.mock import Mock
+
+    if not hasattr(select, "poll"):
+        pytest.skip("requires descriptor polling")
+    worker = CameraRenderWorker.__new__(CameraRenderWorker)
+    state = Mock()
+    state.results._reader.fileno.return_value = 11
+    state.frame_results._reader.fileno.return_value = 12
+    state.process.sentinel = 13
+    state.results.get_nowait.side_effect = AssertionError("unexpected idle read")
+    state.frame_results.get_nowait.side_effect = AssertionError("unexpected idle read")
+    worker._processes = {"observer": state}
+    worker._ready_ok = threading.Event()
+    worker._closed = False
+    worker._check_process_health = Mock(side_effect=worker._ready_ok.set)
+    poller = Mock()
+
+    def poll(timeout):
+        if worker._ready_ok.is_set():
+            worker._closed = True
+        return []
+
+    poller.poll.side_effect = poll
+    monkeypatch.setattr(select, "poll", lambda: poller)
+    worker._receive_loop()
+    assert {call.args[0] for call in poller.register.call_args_list} == {11, 12, 13}
+    worker._check_process_health.assert_called_once()
+    state.results.get_nowait.assert_not_called()
+    state.frame_results.get_nowait.assert_not_called()

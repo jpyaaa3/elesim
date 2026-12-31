@@ -30,7 +30,7 @@ class ArcRailTests(unittest.TestCase):
     def test_roll_is_only_coordinate_transform(self):
         left=a.forward(60,-150,150,-90,False);right=a.forward(60,-150,150,90,False)
         self.assertTrue(left)
-        for l,r in zip(left,right):
+        for l,r in zip(left,right,strict=True):
             self.assertEqual(l['x'],-r['x']);self.assertEqual(l['y'],r['y']);self.assertEqual(l['mu'],r['mu'])
 
 if __name__=='__main__':unittest.main()

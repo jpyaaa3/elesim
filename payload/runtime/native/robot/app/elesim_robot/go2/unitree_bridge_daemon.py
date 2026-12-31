@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import signal
 import socket
@@ -42,10 +43,14 @@ def _notify_systemd_ready() -> None:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="EleSim Unitree local DDS bridge")
+    parser = argparse.ArgumentParser(description="EleSim Unitree local DDS bridge", allow_abbrev=False)
     parser.add_argument(
         "--config",
         default=os.environ.get("ELESIM_ROBOT_CONFIG", str(PROJECT_CONFIG)),
+    )
+    parser.add_argument(
+        "--inspect-lidar", action="store_true",
+        help="Observe private LiDAR and IMU metadata for five seconds without starting control or IPC.",
     )
     return parser
 
@@ -107,7 +112,7 @@ def _source_workspace_environment(workspace: str) -> Path | None:
     return setup
 
 
-def _ensure_workspace_environment(workspace: str, *, config_path: str) -> None:
+def _ensure_workspace_environment(workspace: str, *, config_path: str, inspect_lidar: bool = False) -> None:
     configured = str(workspace).strip()
     if not configured:
         return
@@ -122,6 +127,7 @@ def _ensure_workspace_environment(workspace: str, *, config_path: str) -> None:
             sys.executable,
             "-m",
             "elesim_robot.go2.unitree_bridge_daemon",
+            *(["--inspect-lidar"] if inspect_lidar else []),
             "--config",
             str(Path(config_path).expanduser().resolve()),
         ],
@@ -141,17 +147,27 @@ def _run() -> None:
     signal.signal(signal.SIGTERM, stop)
 
     if not config.go2.is_active(use_go2=config.use_go2):
+        if args.inspect_lidar:
+            raise SystemExit("LiDAR inspection requires an enabled Go2 bridge in the Robot configuration.")
         _notify_systemd_ready()
         while not stop_event.wait(1.0):
             pass
         return
 
     assert config.go2.ros_domain_id is not None  # Enforced by schema v4.
-    _ensure_workspace_environment(config.go2.ros_workspace, config_path=args.config)
+    _ensure_workspace_environment(
+        config.go2.ros_workspace, config_path=args.config, inspect_lidar=args.inspect_lidar,
+    )
     _apply_unitree_environment(
         interface=config.go2.network_interface,
         domain_id=int(config.go2.ros_domain_id),
     )
+    if args.inspect_lidar:
+        from elesim_robot.go2.lidar_inspect import inspect_lidar
+
+        report = inspect_lidar(stop_event, domain_id=int(config.go2.ros_domain_id))
+        print(json.dumps(report, allow_nan=False, sort_keys=True), flush=True)
+        return
     backend = UnitreeRos2Bridge(config.go2)
     UnitreeBridgeServer(
         config.go2, config.safety, backend, on_ready=_notify_systemd_ready,

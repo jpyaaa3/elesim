@@ -72,7 +72,7 @@ def test_ga_seed_uses_grasp_q_then_raised_roll_without_constraining_search():
 @pytest.mark.parametrize('change',[{'lift_roll_target_rad':-.5},
     {'lift_roll_tolerance_rad':0},{'lift_roll_tolerance_rad':math.radians(90)}])
 def test_settings_cannot_silently_relax_full_lift_to_old_partial_lift(change):
-    with pytest.raises(ValueError):cfg.validate_settings(dict(cfg.DEFAULTS,**change))
+    with pytest.raises(ValueError, match="lift_roll_tolerance_rad must be positive|Lift requires canonical roll"):cfg.validate_settings(dict(cfg.DEFAULTS,**change))
 
 
 def test_old_partial_lift_experiments_and_policies_are_rejected(tmp_path):

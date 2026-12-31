@@ -34,8 +34,7 @@ def test_recording_keeps_zero_and_very_low_friction_solutions():
 def test_map_settings_do_not_expose_a_lower_friction_filter():
     from dataclasses import asdict
     assert 'mu_min' not in asdict(m.NeedleSettings())
-    assert 'recordMu' not in m.browser_document('test')
-    with pytest.raises(m.InputError):
+    with pytest.raises(m.InputError, match='Unknown needle-map field'):
         m.build_needle_settings(dict(needle_settings=dict(mu_min=.2)))
 
 
@@ -44,6 +43,23 @@ def test_unbounded_or_missing_friction_is_not_a_recordable_solution(mu):
     c = candidate()
     c['friction']['mu_critical'] = mu
     assert m.make_needle(c, m.NeedleSettings(), 'a') is None
+
+
+@pytest.mark.parametrize('mu', [0., .3, .3000000001])
+def test_recording_also_requires_mu_strictly_above_the_contact_threshold(mu):
+    n = m.make_needle(candidate(.3), m.NeedleSettings(), 'a', operating_mu=mu)
+    assert (n is not None) == (mu > .3)
+
+
+def test_gathering_defends_its_cutoff_and_does_not_let_high_mu_change_the_band():
+    a = m.make_needle(candidate(.1), m.NeedleSettings(), 'a', operating_mu=1.)
+    b = m.make_needle(candidate(.8, base=(3., 3.)), m.NeedleSettings(), 'b', operating_mu=1.)
+    source = map_with([a, b])
+    source['filter'] = dict(maximum=.5)
+    g = m.gather_needles(source)
+    assert g['friction_cutoff_excluded'] == 1
+    assert [n['friction']['mu_critical'] for n in g['needles']] == [.1]
+    assert g['band_m'][1] < 1.
 
 
 def test_invalid_geometry_never_becomes_a_needle():
@@ -67,7 +83,7 @@ def test_needles_are_go2_positions_and_not_first_hinge_positions():
 
 def test_segment_circle_intersections_include_both_branches_and_tangency_once():
     roots = m.segment_circle_intersections([[-2., .5], [2., .5]], [0., 0.], 1.)
-    assert len(roots) == 2
+    assert sorted(p[0] for _, p in roots) == pytest.approx([-math.sqrt(.75), math.sqrt(.75)])
     for _, p in roots:
         assert np.linalg.norm(p) == pytest.approx(1.)
     assert len(m.segment_circle_intersections([[-2., 1.], [2., 1.]], [0, 0], 1.)) == 1
@@ -137,15 +153,17 @@ def test_map_options_fail_explicitly(kwargs):
 
 def test_map_records_all_accepted_candidates_before_top_result_truncation(monkeypatch):
     def fake_solve(vertices, geometry, settings, **kwargs):
-        for i in range(12):
-            kwargs['on_candidate'](candidate(.3+i/100, base=(.2+i/100, .3)))
-        return dict(candidates=[candidate()], target_vertices_m=vertices.tolist(),
-                    search=dict(status='candidates_found', attempts=12))
+        for i, score in enumerate((0., .01, .1, .25, .5, .75)):
+            kwargs['on_candidate'](candidate(score, base=(.2+i/100, .3)))
+        return dict(candidates=[candidate(0.)], target_vertices_m=vertices.tolist(),
+                    search=dict(status='candidates_found', attempts=6))
     monkeypatch.setattr(m, 'solve', fake_solve)
-    result = m.collect_needle_map(m.template('circle', .1, .1), needle_settings=m.NeedleSettings(iterations=12),
+    result = m.collect_needle_map(m.template('circle', .1, .1), needle_settings=m.NeedleSettings(iterations=6),
                                   circle_radius_m=.05)
     assert len(result['candidates']) == 1
-    assert len(result['needle_map']['needles']) == 12
+    assert [n['friction']['mu_critical'] for n in result['needle_map']['needles']] == [0., .01, .1, .25]
+    assert result['needle_map']['filter']['maximum'] == .5
+    assert result['needle_map']['filter']['maximum_inclusive'] is False
     assert result['needle_map']['filter']['operator'] == '<'
     assert 'minimum' not in result['needle_map']['filter']
 
@@ -180,7 +198,8 @@ def test_annulus_clipping_preserves_two_separate_rail_sections_and_the_hole():
 @pytest.mark.parametrize('kwargs', [dict(band_m=[.5, .3]), dict(band_m=[.3, float('inf')]),
                                    dict(support_fraction=0), dict(support_fraction=1.1)])
 def test_bad_band_parameters_fail_instead_of_warping_needles(kwargs):
-    with pytest.raises(m.InputError):
+    reason = 'Gather band' if 'band_m' in kwargs else 'support fraction'
+    with pytest.raises(m.InputError, match=reason):
         m.gather_needles(map_with([]), **kwargs)
 
 

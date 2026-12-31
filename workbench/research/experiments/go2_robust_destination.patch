@@ -1,0 +1,31 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -28,6 +28,9 @@
+             or 'train_block' in case or type(case['lateral_ramp_probe']) is not int
+             or case['lateral_ramp_probe'] not in (-2, 0)):
+         raise ValueError('Ramp probes require an exposed lateral development case')
++    if 'destination_probe' in case and (case.get('lateral_ramp_probe') != -2
++            or type(case['destination_probe']) is not bool):
++        raise ValueError('Expected registered limit profile')
+     if meta is None:
+         return case, dict(plan_hash=worker_hash, freeze=legacy_freeze)
+     if (legacy_freeze or 'train_block' in case or set(meta) != {
+@@ -559,6 +562,9 @@
+                         else:
+                             from go2_lateral_support import LateralSupport
+                             finish=LateralSupport(gait.ref,stand,support)
++                    elif 'destination_probe' in case:
++                        from go2_robust_destination import Destination
++                        finish=Destination(gait.ref,stand,case['destination_probe'])
+                     else:
+                         finish=LoadedFinish(gait.ref,stand)
+                 if release is not None and np.any(u) and k%2==0 and finish.hold and ready:
+@@ -721,6 +727,8 @@
+     if actor is not None and not instrumented_domain(case) and not case.get('dynamic'):
+         evidence['rl_arm_source'] = np.asarray(arm_history[:len(writes)]).reshape(-1, 24)
++    if 'destination_probe' in case:
++        evidence['destination_log'] = np.asarray(finish.decision,dtype=float).reshape(-1,15)
+     with (out/(name+'.partial')).open('wb') as file:
+         np.savez_compressed(file,rows=rows,stages=states,write=writes,ms=costs,pos=links,quat=quats,
+                             links=[l.name for l in robot.links],stand=stand,arm0=arm0,prep=prep,
+                             case=json.dumps(case),mu=mu,trace=trace,entry=-1 if entry is None else entry,

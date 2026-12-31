@@ -110,11 +110,28 @@ class SimConfig:
     perf_log_path: str = ""
     scene_manifest: str = ""
     scene_import_root: str = ""
+    lidar_hz: float = 0.0  # Opt-in, independent of both camera streams.
+    lidar_stride: int = 1  # Keep one in N staggered azimuths on every ring.
+    lidar_process: bool = False  # Isolate geometry, keep DDS in Sim.
+    cpu_physics: bool = False  # Override only the foreground Genesis rigid solver.
+    physics_core: int = -1  # Inherit scheduler affinity unless explicitly selected.
+    physics_isolate_workers: bool = False
 
     def __post_init__(self):
         # Installed configurations may still contain the old prescribed modes.
         if self.arm_control_mode in {"ideal", "kinematic"}:
             object.__setattr__(self, "arm_control_mode", "position")
+
+
+def gpu_physics(config: SimConfig) -> bool:
+    """Keep the solver device separate from the renderer's GPU request."""
+    return bool(config.use_gpu and not getattr(config, "cpu_physics", False))
+
+
+def static_physics_arrays(config: SimConfig, *, force_cpu: bool = False) -> bool:
+    """Use the same requested array mode at discovery, build and scene changes."""
+    return bool(getattr(config, "genesis_performance_mode", False)
+                and not force_cpu and gpu_physics(config))
 
 
 @dataclass(frozen=True)

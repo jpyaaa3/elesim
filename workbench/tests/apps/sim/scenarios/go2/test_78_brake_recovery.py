@@ -115,3 +115,81 @@ def test_right_pair_cannot_bridge_to_left_rear_even_if_endpoint_balances():
     assert not survives_transfer(sample, feet, np.array([0,1,0,1]), 2, feet[2], .10, 1.,
                                  force, np.eye(3), motors,
                                  SimpleNamespace(optimization_friction=.5, fz_max_n=180))
+
+
+def test_recovery_keeps_existing_highs_pool_when_single_thread_option_conflicts(monkeypatch):
+    from elesim_sim.robot.go2 import brake_recovery as recovery
+
+    calls = []
+    def solve(*args, **kwargs):
+        calls.append(kwargs.get("options"))
+        return SimpleNamespace(status=4 if "options" in kwargs else 0)
+
+    monkeypatch.setattr(recovery, "_use_existing_pool", False)
+    monkeypatch.setattr(recovery, "linprog", solve)
+    for _ in range(2):
+        assert recovery._solve_recovery_lp([1.], method="highs").status == 0
+    assert calls == [{"threads": 1}, None, None]
+
+
+def test_infeasible_recovery_does_not_retry_or_change_thread_policy(monkeypatch):
+    from elesim_sim.robot.go2 import brake_recovery as recovery
+
+    calls = []
+    def solve(*args, **kwargs):
+        calls.append(kwargs["options"])
+        return SimpleNamespace(status=2)
+
+    monkeypatch.setattr(recovery, "_use_existing_pool", False)
+    monkeypatch.setattr(recovery, "linprog", solve)
+    assert recovery._solve_recovery_lp([1.], method="highs").status == 2
+    assert calls == [{"threads": 1}]
+    assert not recovery._use_existing_pool
+
+
+def test_expired_confirmation_window_never_starts_force_solve():
+    assert choose_brake_step(None, None, np.array([True, False, False, False]),
+                             None, None, None, None, None, None, None, None, None,
+                             .025, 0., np.array([.06 + .04, .2, .2, .2])) is None
+
+
+def test_force_blocks_keep_foot_order_and_actuator_offsets():
+    from scipy.linalg import block_diag
+    from elesim_sim.robot.go2.brake_recovery import force_system
+
+    arms = np.arange(12).reshape(4, 3) * .01
+    axes = np.eye(3)[:2]
+    maps = np.arange(36).reshape(4, 3, 3) * .02
+    bias = arms * 5.
+    limits = 20. + arms
+    friction = [[1,0,-.5], [-1,0,-.5], [0,1,-.5], [0,-1,-.5]]
+    for mask in range(1, 16):
+        load = np.array([.5 if mask & (1 << i) else 0. for i in range(4)])
+        active = np.flatnonzero(load)
+        force, moment, rows, rhs, variables = force_system(
+            arms, load, axes, (maps, bias, limits), .5, 160.)
+        np.testing.assert_array_equal(force, np.tile(np.eye(3), len(active)))
+        np.testing.assert_array_equal(moment, np.hstack([np.cross(axes, arms[i]) for i in active]))
+        np.testing.assert_array_equal(rows, block_diag(*[
+            np.vstack((maps[i], -maps[i], friction)) for i in active]))
+        np.testing.assert_array_equal(rhs, np.concatenate([
+            np.r_[limits[i]-bias[i], limits[i]+bias[i], np.zeros(4)] for i in active]))
+        assert variables == [(None, None), (None, None), (0., 80.)] * len(active)
+
+
+def test_missing_or_incompatible_binding_uses_public_solver(monkeypatch):
+    from elesim_sim.robot.go2 import brake_recovery as recovery
+
+    calls = []
+    def solve(*args, **kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(status=0, success=True, x=[.75])
+
+    monkeypatch.setattr(recovery, "_use_existing_pool", False)
+    monkeypatch.setattr(recovery, "linprog", solve)
+    for binding in (None, object()):
+        monkeypatch.setattr(recovery, "_highs", binding)
+        assert wrench_fraction(np.zeros((4, 3)), np.ones(4), [0,0,100,0],
+                               [0,1,0], bounds(100), .5, 160) == .75
+    assert len(calls) == 2
+    assert all(call["method"] == "highs" for call in calls)

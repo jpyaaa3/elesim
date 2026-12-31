@@ -64,7 +64,8 @@ class MapperOptimizationTests(unittest.TestCase):
         model = html[html.index('const rot='):html.index('let current=')]
         collision = html[html.index('const CONTACT_OVERLAP_TOL_MM='):html.index('function muLimit()')]
         report = json.loads(subprocess.check_output(
-            ['node'], input=model + collision + REFERENCE + PROBE, text=True))
+            ['node'], input=model + collision + REFERENCE + PROBE, text=True, timeout=60))
+        self.assertEqual((report['poses'], report['pairs'], report['objects']), (1800, 1810, 14400))
         self.assertEqual(report['gapMismatch'], 0, report)
         self.assertEqual(report['selfMismatch'], 0, report)
         self.assertEqual(report['objectMismatch'], 0, report)

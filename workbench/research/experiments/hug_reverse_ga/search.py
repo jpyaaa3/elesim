@@ -13,6 +13,33 @@ def seed_population(count, knots, start, home, lower, upper, rng):
     return p
 
 
+def seed_release_schedules(population, start, home, lower, upper, rng):
+    """Keep the direct and random controls, vary release order in other lanes.
+
+    Q4 must open through zero. Some grasps also need the proximal segment
+    to unbend before it curls back to Home. Each degree of such a detour
+    costs two degrees of extra travel. These are GA proposals only.
+    """
+    from .motion_budget import LIMITS_DEG, SCALE, grouped, increment
+    slack=LIMITS_DEG[2]-grouped(increment(start,home))[2]
+    unbend=min(upper[2]-start[2], max(0.,slack)/(2*SCALE[2]))
+    knots=population.shape[1]-1
+    phase=np.linspace(0.,1.,knots+2)[1:-1]
+    for i in range(1,1+3*len(population)//4):
+        genome=population[i]
+        genome[:-1,4]=.95  # equal intervals before mutation
+        genome[-1,4]=rng.uniform(.25,.55)
+        delay=rng.uniform([0.,0.,0.,0.],[.45,.55,.45,.1])
+        finish=rng.uniform([.8,.7,.9,.8],1.)
+        progress=np.clip((phase[:,None]-delay)/(finish-delay),0.,1.)
+        points=start+progress*(home-start)
+        if i%3:
+            pivot=rng.uniform(.25,.55)
+            points[:,2]=np.interp(phase,[0,pivot,1],
+                                  [start[2],start[2]+rng.uniform(.1,.95)*unbend,home[2]])
+        genome[:-1,:4]=np.clip((points-lower)/(upper-lower),0.,1.)
+
+
 def decode(genomes, start, home, lower, upper, rates, steps):
     """Per-physics-tick slew; fixed endpoints, freely timed intermediate knots.
 
@@ -23,14 +50,18 @@ def decode(genomes, start, home, lower, upper, rates, steps):
     if g.ndim != 3 or g.shape[2] != 5 or not np.isfinite(g).all() or np.any((g<0)|(g>1)):
         raise ValueError('Expected finite normalized (population, knots+1, 5) genomes')
     paths = np.empty((len(g), steps+1, 4)); paths[:, 0] = start
+    ticks=np.arange(1,steps+1)
     for i, genome in enumerate(g):
         points = np.vstack((start, lower+genome[:-1, :4]*(upper-lower), home))
         weights = np.r_[.05+genome[:-1, 4], 1.]
         times = np.r_[0., np.cumsum(weights)]
         times *= (1+genome[-1, 4]*(steps-1))/times[-1]
-        for t in range(1, steps+1):
-            target = np.array([np.interp(t, times, points[:, j]) for j in range(4)])
-            paths[i,t] = paths[i,t-1]+np.clip(target-paths[i,t-1], -rates, rates)
+        for j in range(4):
+            paths[i,1:,j]=np.interp(ticks,times,points[:,j])
+    # Preserve the sequential slew recurrence while advancing all lanes at once.
+    for t in ticks:
+        previous=paths[:,t-1]
+        paths[:,t]=previous+np.clip(paths[:,t]-previous,-rates,rates)
     return paths
 
 

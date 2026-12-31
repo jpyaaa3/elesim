@@ -1,6 +1,8 @@
 """Capture a single physics state for the visual replicas at a camera deadline."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from elesim_sim.simulation.mock_objects import cylinder_radius
 
 import time
@@ -147,13 +149,20 @@ class SceneCameraSnapshots:
                 position, quaternion, *measured_joints = reader.read()
             else:
                 self._camera_pose_reader = None
-                raw = [entity.get_pos(), entity.get_quat()]
-                if names:
-                    raw.append(entity.get_dofs_position() if all_joints else
-                               entity.get_dofs_position(dofs_idx_local=list(self._camera_dof_indices)))
-                if target is not None:
-                    raw.extend((target.get_pos(), target.get_quat()))
-                position, quaternion, *measured_joints = self._camera_vectors(*raw)
+                capture = getattr(self.go2, "measured_camera_pose", None)
+                pose = capture(entity) if names and target is None and callable(capture) else None
+                if pose is not None:
+                    position, quaternion, joints = pose
+                    measured_joints = [joints]
+                    all_joints = True
+                else:
+                    raw = [entity.get_pos(), entity.get_quat()]
+                    if names:
+                        raw.append(entity.get_dofs_position() if all_joints else
+                                   entity.get_dofs_position(dofs_idx_local=list(self._camera_dof_indices)))
+                    if target is not None:
+                        raw.extend((target.get_pos(), target.get_quat()))
+                    position, quaternion, *measured_joints = self._camera_vectors(*raw)
             if names:
                 values = measured_joints[0]
                 if all_joints:
@@ -204,6 +213,7 @@ class SceneCameraSnapshots:
         arm_q: Optional[tuple[float, float, float, float]],
         sim_time_s: Optional[float],
         mock_snapshot: Optional[Mapping[str, Any]] = None,
+        require_measured: bool = False,
     ) -> CameraStateSnapshot:
         """Collect one bounded state sample for the visual replica.
 
@@ -219,8 +229,8 @@ class SceneCameraSnapshots:
             hand_eye_robot_joint_positions,
             hand_eye_root_pos,
             hand_eye_root_quat,
-        ) = self._camera_visual_state(measured=arm_q is not None, mock=mock)
-        if self.mover is not None and arm_q is not None:
+        ) = self._camera_visual_state(measured=require_measured or arm_q is not None, mock=mock)
+        if self.mover is not None and (require_measured or arm_q is not None):
             if (self._camera_measured_entity is not None and
                     getattr(self.mover, "entity", None) is self._camera_measured_entity and
                     getattr(self.mover, "joint_names", ())):
@@ -276,12 +286,35 @@ class SceneCameraSnapshots:
             capture_time_s=capture_time_s,
         )
 
-    def _capture_camera_pose(self, *, arm_q, sim_time_s, mock_snapshot):
+    def _capture_lidar_pose(self, sim_time_s, *, moving_target):
+        """Force a measured ticket even without an arm command or camera."""
+        return self._capture_camera_pose(arm_q=None, sim_time_s=sim_time_s,
+            mock_snapshot=self._render_mock_snapshot, require_measured=True, moving_target=moving_target)
+
+    def _capture_camera_pose(self, *, arm_q, sim_time_s, mock_snapshot, require_measured=False,
+                             moving_target=None):
+        item = self._camera_pose_ticket(arm_q=arm_q, sim_time_s=sim_time_s,
+            mock_snapshot=mock_snapshot, require_measured=require_measured)
+        # Camera-only frames between LiDAR deadlines must not put a falling
+        # target back at the last commanded position in the visual replica.
+        target = self.sim_target_entity
+        if moving_target is None:
+            moving_target = target is not None and not target.base_link.is_fixed
+        if not moving_target:
+            return item
+        xyz, wxyz = self._camera_vectors(target.get_pos(), target.get_quat())
+        state = item.metadata if isinstance(item, MeasuredFrame) else item
+        updated = replace(state, target_position=tuple(map(float, xyz)),
+                          target_quat_wxyz=tuple(map(float, wxyz)))
+        return replace(item, metadata=updated) if isinstance(item, MeasuredFrame) else updated
+
+    def _camera_pose_ticket(self, *, arm_q, sim_time_s, mock_snapshot, require_measured):
         # The first sample binds the gather and validates the ordered names.
         # Unsupported scenes, rebinds and startup barriers use the inline path.
         reader = self._camera_pose_reader
         mover = self.mover
-        if (arm_q is not None and reader is not None and self._pose_dispatch is not None
+        if ((arm_q is not None or require_measured) and reader is not None
+                and (self._pose_dispatch is not None or require_measured)
                 and mover is not None and mover.entity is self._camera_measured_entity
                 and self.go2_entity is mover.entity and mover.joint_names):
             mock = dict(mock_snapshot or {})
@@ -302,6 +335,7 @@ class SceneCameraSnapshots:
                 )
         return self._camera_state_snapshot(
             arm_q=arm_q, sim_time_s=sim_time_s, mock_snapshot=mock_snapshot,
+            **({"require_measured": True} if require_measured else {}),
         )
 
     def _finish_camera_pose(self, name, item):

@@ -176,7 +176,7 @@ def geometry(gl,urdf,names):
     return objects
 
 
-def render(gl,objects,pos,rot,ref,corridor=None):
+def render(gl,objects,pos,rot,ref,corridor=None,*,floor_patch=None):
     gl.glClearColor(.88,.91,.93,1.);gl.glClear(0x4100)
     target=ref.copy();target[2]=.36
     eye=target+1.24*np.array([.76,-1.20,.49])
@@ -186,7 +186,14 @@ def render(gl,objects,pos,rot,ref,corridor=None):
     matrix(gl,'glLoadMatrixd',view)
     gl.glDisable(0x0B50);gl.glColor3f(.85,.87,.86);gl.glBegin(7)
     for x,y in [(-28,-28),(28,-28),(28,28),(-28,28)]:gl.glVertex3f(x,y,0.)
-    gl.glEnd();gl.glColor3f(.72,.76,.76);gl.glBegin(1)
+    gl.glEnd()
+    if floor_patch is not None:
+        gl.glColor3f(.65, .77, .84)
+        gl.glBegin(7)
+        for x, y in floor_patch:
+            gl.glVertex3f(x, y, .0005)
+        gl.glEnd()
+    gl.glColor3f(.72,.76,.76);gl.glBegin(1)
     cx,cy=np.floor(ref[:2])
     for u in np.arange(-4.,4.25,.25):
         for x,y in [(cx+u,cy-4),(cx+u,cy+4),(cx-4,cy+u),(cx+4,cy+u)]:gl.glVertex3f(x,y,.001)

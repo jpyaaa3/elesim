@@ -24,15 +24,19 @@ def digest():
     return h.hexdigest()
 
 
-def shared(settings):
+def shared(settings, *, d100_physics=False):
     from workbench.research.experiments.hug_c.configure import asset_digest,VERSIONS
     from .linear import contract
     from .policy import OBSERVATIONS
-    return dict(model_sha256=asset_digest(),code_sha256=digest(),versions=VERSIONS,settings=settings,
+    context=dict(model_sha256=asset_digest(),code_sha256=digest(),versions=VERSIONS,settings=settings,
         control_mode='pipeline-linear-budget-four-dof-v2',reset_contract='reverse-full-state-home-debited-v3',
         reward_contract='bounded-milestones-lift90-v5+bounded-command-variation-v1+linear133mm-end0-v2',
         linear_motion_contract=contract(),observation_names=list(OBSERVATIONS),
         command_convention='linear m, roll rad, bends per-node rad; public q3/q4 = 5*bend')
+    if d100_physics:
+        from workbench.research.experiments.hug_c.fixture import profile
+        context['fixture'] = profile(settings)
+    return context
 
 
 def make_case(row,diameter,home):
@@ -55,7 +59,9 @@ def load_study(root):
     from workbench.research.experiments.hug_c.configure import load_mechanism
     root=Path(root);p=json.loads((root/'plan.json').read_text())
     if (p.get('schema')!='hug-pipeline' or p.get('version')!=1 or p['source_sha256']!=digest()
-        or p['shared_context']!=shared(p['settings']) or p['home']!=list(load_mechanism().presets['home'])
+        or p['shared_context']!=shared(p['settings'], d100_physics=p.get('d100_physics', False))
+        or p['home']!=list(load_mechanism().presets['home'])
+        or any(sha(root/name)!=value for name,value in p.get('plan_inputs',{}).items())
         or sha(root/'mapper.html')!=p['mapper_sha256']):raise ValueError('Study source/model/mapper mismatch')
     return p
 

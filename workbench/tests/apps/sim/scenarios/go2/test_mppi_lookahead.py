@@ -123,3 +123,85 @@ def test_measured_force_is_consumed_after_airborne_work_even_on_fault(fail):
     else:
         c._torques(*args)
     assert events == ["submit", "airborne", "receive"]
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_previous_force_projection_overlaps_measured_solve_and_drains_on_fault(monkeypatch, fail):
+    from elesim_sim.robot.go2 import pympc_controller as module
+
+    c, state = controller()
+    c._step_i = c._solve_stride
+    events = []
+    project = module.project_support_motor_limits
+
+    def submit(sample):
+        events.append("submit")
+
+        def receive():
+            events.append("receive")
+            return np.tile([0., 0., 50.], (4, 1))
+
+        return receive
+
+    def track(*args):
+        events.append("project")
+        if fail:
+            raise ValueError("projection failed")
+        return project(*args)
+
+    c._solver.dispatch_measured = submit
+    monkeypatch.setattr(module, "project_support_motor_limits", track)
+    args = state, state.feet_world, np.zeros((4, 3)), np.tile(np.eye(3), (4, 1, 1)), np.zeros(12)
+    if fail:
+        with pytest.raises(ValueError, match="projection failed"):
+            c._torques(*args)
+        np.testing.assert_array_equal(c._forces, np.zeros((4, 3)))
+    else:
+        c._torques(*args)
+    assert events == ["submit", "project", "receive"]
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_torque_history_is_prepared_before_receive_without_early_commit(monkeypatch, fail):
+    from elesim_sim.robot.go2 import pympc_controller as module
+
+    c, state = controller()
+    c._step_i = c._solve_stride
+    c._tau_filt[:] = np.linspace(-1., 1., 12)
+    c._forces[:] = np.arange(12).reshape(4, 3)
+    original = c._tau_filt.copy(), c._forces.copy()
+    weight = module._filter_weight
+    events = []
+
+    def prepare(value):
+        events.append("weight")
+        if len(events) == 3 and fail:
+            raise ValueError("bad filter")
+        return weight(value)
+
+    def receive():
+        events.append("receive")
+        np.testing.assert_array_equal(c._tau_filt, original[0])
+        np.testing.assert_array_equal(c._forces, original[1])
+        return np.tile([0., 0., 50.], (4, 1))
+
+    def submit(sample):
+        events.append("submit")
+        return receive
+
+    monkeypatch.setattr(module, "_filter_weight", prepare)
+    c._solver.dispatch_measured = submit
+    args = state, state.feet_world, np.zeros((4, 3)), np.tile(np.eye(3), (4, 1, 1)), np.zeros(12)
+    if fail:
+        with pytest.raises(ValueError, match="bad filter"):
+            c._torques(*args)
+    else:
+        c._torques(*args)
+    assert events == ["submit", "weight", "weight", "receive"]
+
+
+@pytest.mark.parametrize("value", [-np.inf, -.2, .05, .4, 1., np.inf, np.nan])
+def test_filter_weight_keeps_clipping_and_nan(value):
+    from elesim_sim.robot.go2.pympc_controller import _filter_weight
+
+    np.testing.assert_equal(_filter_weight(value), float(np.clip(value, .05, 1.)))

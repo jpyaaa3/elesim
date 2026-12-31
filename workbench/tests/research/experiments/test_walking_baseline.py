@@ -12,7 +12,7 @@ class WalkingBaselinePreviewTests(unittest.TestCase):
 
     def test_validate_pitch_preview_requires_enable(self) -> None:
         cfg = GazeStabilizerConfig(preview_enable=False)
-        with self.assertRaises(SystemExit):
+        with self.assertRaisesRegex(SystemExit, "gaze_preview_enable=false"):
             _validate_gaze_config("pitch_preview", cfg)
 
     def test_validate_pitch_preview_ok_when_enabled(self) -> None:

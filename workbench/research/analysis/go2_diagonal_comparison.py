@@ -13,8 +13,13 @@ def main():
     cli.add_argument('out',type=Path)
     cli.add_argument('urdf',type=Path)
     cli.add_argument('traces',type=Path,nargs='+',help='Backward, forward before, optional forward after')
-    cli.add_argument('--all-starts',action='store_true',help='Render each of the four starts as its own row')
+    views=cli.add_mutually_exclusive_group()
+    views.add_argument('--lane',type=int,choices=range(4),default=0)
+    cli.add_argument('--foot-loads',action='store_true',help='Show measured vertical load per foot in newtons')
+    views.add_argument('--all-starts',action='store_true',help='Render each of the four starts as its own row')
     cli.add_argument('--labels',nargs='+',help='Panel titles in trace order')
+    cli.add_argument('--frame-step',type=int,choices=(1,2,4),default=2,help='Recorded control ticks per video frame')
+    cli.add_argument('--yaw-overlay',action='store_true',help='Show most recent complete walking stride turn and lateral offset')
     cli.add_argument('--from-brake',action='store_true',help='Start one gait cycle before the stop request')
     args=cli.parse_args()
     if len(args.traces) not in (2,3):
@@ -28,6 +33,7 @@ def main():
     replays=[mesh.Replay.load(p) for p in args.traces]
     rows=[]
     supports=[]
+    forces=[]
     onsets=[]
     stop_rows=[]
     locked_cruise=[]
@@ -36,7 +42,9 @@ def main():
         np.testing.assert_array_equal(r.idle_ticks,replays[0].idle_ticks)
         with np.load(p) as trace:
             onsets.append(trace.get('stop_ticks'))
-            contact=trace['foot_loads_n']>1.
+            force=trace['foot_loads_n']
+            forces.append(force)
+            contact=force>1.
         score_path=p.parent/'scores.csv'
         scores={}
         if score_path.exists():
@@ -84,9 +92,9 @@ def main():
                              bob_cm=100*np.ptp(z,axis=1).mean() if cycles>2 else np.nan,signed_speed_m_s=speed))
     with (args.out/'paired.csv').open('w') as f:
         writer=csv.DictWriter(f,fieldnames=rows[0]);writer.writeheader();writer.writerows(rows)
-    lanes=range(len(replays[0].idle_ticks)) if args.all_starts else [0]
+    lanes=range(len(replays[0].idle_ticks)) if args.all_starts else [args.lane]
     mesh.W,mesh.H=(480,240) if args.all_starts else (600,300)
-    panel_height=mesh.H+68
+    panel_height=mesh.H+68+28*args.yaw_overlay
     gl=mesh.gl_context()
     geometry=mesh.geometry(gl,args.urdf,replays[0].links)
     # Stop at the shortest recorded rollout to avoid constructing an artificial stop.
@@ -98,13 +106,13 @@ def main():
             cli.error('--from-brake requires a stop tick in every trace')
         first_frame=max(0,min(int(np.min(onset)) for onset in onsets)-24)
     with subprocess.Popen(['ffmpeg','-loglevel','error','-n','-f','rawvideo','-pix_fmt','bgr24','-s',
-                           f'{width}x{len(lanes)*panel_height}','-r','25','-i','-','-c:v','libx264','-crf','19','-pix_fmt',
+                           f'{width}x{len(lanes)*panel_height}','-r',str(50/args.frame_step),'-i','-','-c:v','libx264','-crf','19','-pix_fmt',
                            'yuv420p','-movflags','+faststart',str(args.out/'paired.mp4')],stdin=subprocess.PIPE) as proc:
-        for t in range(first_frame,frames,2):
+        for t in range(first_frame,frames,args.frame_step):
             rendered_rows=[]
             for lane in lanes:
                 panels=[]
-                for label,r,c,onset,scores,locked in zip(labels,replays,supports,onsets,stop_rows,locked_cruise):
+                for label,r,c,onset,scores,locked,force in zip(labels,replays,supports,onsets,stop_rows,locked_cruise,forces):
                     source=int(r.entries[lane,0])+1
                     idle=int(r.idle_ticks[lane])
                     panel=np.full((panel_height,mesh.W,3),243,np.uint8)
@@ -122,7 +130,20 @@ def main():
                     mesh.label(panel,f'{label}   |   {source}/{idle}   |   {stage}',(10,mesh.H+24),.54)
                     if t:
                         feet=' '.join(n if hit else '--' for n,hit in zip(('FL','FR','RL','RR'),c[2*t-1,lane]))
-                        mesh.label(panel,f'{t*.02:.2f} s    Support   {feet}',(10,mesh.H+52),.52)
+                        note=f'Support   {feet}'
+                        if args.foot_loads:
+                            names=('FL','FR','RL','RR')
+                            note='   '.join(f'{name} {load:.0f}' for name,load in zip(names,force[2*t-1,lane]))+' N'
+                        mesh.label(panel,f'{t*.02:.2f} s    {note}',(10,mesh.H+52),.52)
+                    if args.yaw_overlay:
+                        gait_tick=t if onset is None else min(t,int(onset[lane]))
+                        idx=gait_tick//24-1
+                        last=f'{r.net_yaw[idx,lane]:+.3f} deg' if idx>=0 else 'pending'
+                        delta=r.states[t,lane,:2]-r.states[0,lane,:2]
+                        h=r.heading[lane]
+                        side=100*(delta@[-np.sin(h),np.cos(h)])
+                        mesh.label(panel,f'Last stride turn  {last}     Offset  {side:+.1f} cm',
+                                   (10,mesh.H+78),.51)
                     panels.append(panel)
                 rendered_rows.append(np.concatenate(panels,axis=1))
             proc.stdin.write(np.concatenate(rendered_rows,axis=0).tobytes())

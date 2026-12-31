@@ -101,3 +101,51 @@ def test_mounted_leg_positions_share_the_measured_pose_and_canonical_leg_order()
         with telemetry.frame() as frame:
             frame.send_go2_base(entity, snapshot=snapshot, leg_dof_indices=indices)
     assert len(packets) == 2
+
+
+def test_feedback_vectors_are_owned_lists_from_strided_measurements():
+    xyz = np.arange(6, dtype=np.float32)[::2]
+    vector = RuntimeTelemetry._vec3(xyz)
+    xyz[:] = -1
+    assert vector == [0., 2., 4.]
+    assert all(type(component) is float for component in vector)
+
+
+def test_body_velocity_rotation_preserves_both_vectors_and_rounding():
+    from types import SimpleNamespace
+
+    from scipy.spatial.transform import Rotation
+
+    packets = []
+    telemetry = RuntimeTelemetry(packets.append)
+    rng = np.random.default_rng(771)
+    for dtype in (np.float32, np.float64):
+        for i in range(128):
+            q = rng.normal(size=4).astype(dtype)
+            vectors = rng.normal(size=(2, 6)).astype(dtype)[:, ::2]
+            if i == 0:
+                q[:] = [1., 0., 0., 0.]
+                vectors[:] = np.copysign(0., vectors)
+            vectors.setflags(write=False)
+            snapshot = SimpleNamespace(base_fields=lambda _: (np.zeros(3), q, *vectors))
+            telemetry.send_go2_base(None, snapshot=snapshot)
+            packet = packets.pop()
+            actual = np.array([packet["go2_base_lin_vel_body"], packet["go2_base_ang_vel"]])
+            expected = Rotation.from_quat(q[[1, 2, 3, 0]].astype(float)).inv().apply(list(vectors))
+            assert actual.tobytes() == expected.tobytes()
+
+
+def test_incomplete_base_velocities_cannot_broadcast_into_telemetry():
+    from types import SimpleNamespace
+
+    import pytest
+
+    emitted = []
+    telemetry = RuntimeTelemetry(emitted.append)
+    snapshot = SimpleNamespace(base_fields=lambda _: (
+        np.zeros(3), np.array([1., 0., 0., 0.]), np.ones(1), np.ones(1)))
+    with pytest.raises(ValueError):
+        with telemetry.frame() as sample:
+            sample.send_actual_tip(np.zeros(3))
+            sample.send_go2_base(None, snapshot=snapshot)
+    assert not emitted

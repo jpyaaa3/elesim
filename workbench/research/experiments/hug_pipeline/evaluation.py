@@ -70,6 +70,11 @@ def evaluate(study,case,output,*,policy_path=None,commands=None,repetitions=3,vi
             maximum_hold_slip_m=float(env.hold.maximum_slip[0]))
         summaries.append(summary)
         state={k:np.asarray([s[k][0] for s in frames]) for k in frames[0]}
+        if 'touch' in state:
+            touch=state['touch']>0
+            summary['first_proper_contact_ticks']=[
+                int(np.argmax(channel)) if channel.any() else None
+                for channel in (touch[:,0],touch[:,1],touch.all(axis=1))]
         np.savez_compressed(output/f'rollout-{rep+1}.npz',commands=np.asarray(trace),**state,
             events=np.asarray(events if events else [],int),metadata_json=np.asarray(json.dumps(dict(summary,shared_context=study['shared_context'],case=case))))
     result=dict(accepted=all(r['accepted'] for r in summaries),repetitions=repetitions,results=summaries,

@@ -24,15 +24,27 @@ class Scene(WrapGraspScene):
     """Reuse robot indexing/gains only; this task owns entities and materials."""
     def build_task(self, experiment, case, asset_dir, *, video=False):
         import genesis as gs
+        from . import fixture
         s = experiment['settings']
         init_genesis(self.cfg.runtime.backend, s['seed'])
-        self.scene = create_scene(PhysicsConfig(s['dt'], s['solver_substeps'], s['max_collision_pairs'],
-                                               self.cfg.scene.show_viewer, max_contacts=s['max_contacts']))
+        self.fixture = experiment['simulation_context'].get('fixture')
+        if self.fixture is not None:
+            if self.fixture != fixture.profile(s):
+                raise ValueError('Replay physics profile mismatch')
+            rigid = dict(self.fixture['rigid_options'], constraint_solver=gs.constraint_solver.Newton)
+            self.scene = gs.Scene(sim_options=gs.options.SimOptions(dt=s['dt'], substeps=s['solver_substeps']),
+                                  rigid_options=gs.options.RigidOptions(**rigid), show_viewer=False)
+            robot_path = fixture.URDF
+            urdf_options = dict(self.fixture['urdf_options'], visualization=video)
+        else:
+            self.scene = create_scene(PhysicsConfig(s['dt'], s['solver_substeps'], s['max_collision_pairs'],
+                                                   self.cfg.scene.show_viewer, max_contacts=s['max_contacts']))
+            robot_path = materialize_robot(Path(asset_dir)/'robot.urdf')
+            urdf_options = dict(default_armature=0., decompose_robot_error_threshold=.15)
         self.floor = self.scene.add_entity(gs.morphs.Plane(), material=gs.materials.Rigid(friction=s['floor_friction']))
-        robot_path = materialize_robot(Path(asset_dir)/'robot.urdf')
         self.robot = self.scene.add_entity(gs.morphs.URDF(
             file=str(robot_path), pos=(0, 0, s['spawn_height_m']), fixed=True,
-            merge_fixed_links=False, default_armature=0., decompose_robot_error_threshold=.15),
+            merge_fixed_links=False, **urdf_options),
             material=gs.materials.Rigid(friction=s['friction']))
         radius = case['diameter_mm']/2000
         self.object = self.scene.add_entity(
@@ -57,7 +69,10 @@ class Scene(WrapGraspScene):
         from elesim_sim.rl.arm_kinematics import resolve_dof_index
         self.arm_dofs = resolve_dof_index(self.robot, self.cfg.arm)
         self.links = self._resolve_links()
-        self._configure_arm_gains(); self._configure_go2_legs()
+        if self.fixture is None:
+            self._configure_arm_gains(); self._configure_go2_legs()
+        else:
+            fixture.configure_joints(self, self.fixture)
         self.initial_state = self.scene.get_state()
         return self
 
@@ -158,7 +173,10 @@ class HugEnv:
         self.scene.robot.set_dofs_position(targets,dofs_idx_local=self.dofs,envs_idx=ids,zero_velocity=True)
         self.scene.robot.control_dofs_position(targets,dofs_idx_local=self.dofs,envs_idx=ids)
         legs=self.scene.go2_leg_dofs
-        if legs:
+        if self.scene.fixture is not None:
+            from .fixture import support_hold
+            support_hold(self.scene, ids, initialize=True)
+        elif legs:
             pose=torch.tensor(self.scene.cfg.scene.go2.leg_pose_rad,device=self.device).repeat(len(legs)//3).expand(n,len(legs))
             self.scene.robot.set_dofs_position(pose,dofs_idx_local=legs,envs_idx=ids,zero_velocity=True)
             self.scene.robot.control_dofs_position(pose,dofs_idx_local=legs,envs_idx=ids)

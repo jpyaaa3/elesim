@@ -20,7 +20,9 @@ class ExplanationTests(unittest.TestCase):
             self.assertEqual(h.inspect_pose(q,center,.5,D/2000) is not None,not expected)
             if expected==['friction']:
                 self.assertIsNotNone(h.inspect_pose(q,center,.51,D/2000))
-            if (x,y)==(-70,315):self.assertTrue(all(o.startswith('camera') for o in result['obstacles']))
+            if (x,y)==(-70,315):
+                self.assertTrue(result['obstacles'], result)
+                self.assertTrue(all(o.startswith('camera') for o in result['obstacles']), result)
 
     @unittest.skipUnless(shutil.which('node'),'Node unavailable')
     def test_explanation_viewer_modes_and_candidate_drawing(self):

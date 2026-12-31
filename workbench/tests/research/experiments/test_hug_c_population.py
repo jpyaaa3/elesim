@@ -44,8 +44,9 @@ def test_mutation_is_bounded_and_restore_on_rejection():
             self.mlp = torch.nn.Sequential(torch.nn.Linear(20,16),torch.nn.ELU(),torch.nn.Linear(16,4))
         def forward(self, obs):
             return self.mlp(obs['policy'])
-    torch.manual_seed(12)
-    actor=Actor(); bank={'policy':torch.randn(32,20)}
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(12)
+        actor=Actor(); bank={'policy':torch.randn(32,20)}
     before=actor(bank).detach().clone()
     result=mutate(actor,bank,8)
     assert result['accepted']
@@ -86,7 +87,7 @@ def test_precontact_stepping_stone_and_bounded_niches():
     assert cell(report(descriptor=[-.01,0.,1.,1.01])) == (0,0,4,4)
 
 
-def test_pinned_ppo_population_resume_and_branching():
+def test_pinned_ppo_population_resume_and_branching(request):
     """Real PPO/NPZ APIs on a synthetic environment; no robot or Genesis."""
     torch=pytest.importorskip('torch')
     pytest.importorskip('rsl_rl')
@@ -130,6 +131,15 @@ def test_pinned_ppo_population_resume_and_branching():
                 self.record.append(np.zeros(shape))
             if self.auto_reset:self.episode_length_buf[done]=0
             return self.get_observations(),-(actions**2).sum(-1),done,{'time_outs':torch.zeros_like(done)}
+
+    # The real runner reseeds all three global generators at each generation.
+    import random
+    from functools import partial
+    request.addfinalizer(partial(random.setstate, random.getstate()))
+    request.addfinalizer(partial(np.random.set_state, np.random.get_state()))
+    request.addfinalizer(partial(torch.set_rng_state, torch.get_rng_state()))
+    if torch.cuda.is_initialized():
+        request.addfinalizer(partial(torch.cuda.set_rng_state_all, torch.cuda.get_rng_state_all()))
 
     real_runner=experiment.runner
     def small_runner(env,directory):

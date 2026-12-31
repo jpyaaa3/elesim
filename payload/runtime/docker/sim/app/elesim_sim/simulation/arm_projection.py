@@ -1,7 +1,19 @@
 """Shared decoding of the ordered arm joints in a measured state."""
 from dataclasses import dataclass
+from math import isfinite
 
 import numpy as np
+
+
+def _segment_mean(values):
+    # Five joints per segment on the ZED Mini assembly. Keep the original
+    # reduction order without constructing a NumPy array for five floats.
+    if len(values) == 5:
+        a, b, c, d, e = values
+        total = 0. + a + b + c + d + e
+        if isfinite(total):
+            return total / 5.
+    return float(np.mean(values)) if values else 0.
 
 
 @dataclass(frozen=True)
@@ -21,5 +33,4 @@ class ArmProjection:
         split = max(0, min(self.nodes_per_segment, len(bends)))
         first, second = bends[:split], bends[split:]
         return (read(self.linear), read(self.roll),
-                float(np.mean(first)) if first else 0.,
-                float(np.mean(second)) if second else 0.)
+                _segment_mean(first), _segment_mean(second))

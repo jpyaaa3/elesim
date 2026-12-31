@@ -145,6 +145,7 @@ class CameraStateSnapshot:
     arm_ghost_q: Optional[tuple[float, float, float, float]] = None
     arm_ghost_base: object = None
     capture_time_s: float = 0.
+    target_quat_wxyz: Optional[tuple[float, float, float, float]] = None
 
 
 @dataclass(frozen=True)
@@ -235,6 +236,8 @@ class SharedRgbdMailbox:
                 f"got {color_arr.dtype} {tuple(color_arr.shape)}"
             )
         if self._depth is not None:
+            if depth is None:
+                raise ValueError("missing depth pixels for RGB-D mailbox")
             depth_arr = np.asarray(depth)
             if depth_arr.dtype != np.uint16 or depth_arr.shape != self.depth_shape:
                 raise ValueError(
@@ -473,8 +476,16 @@ def _apply_snapshot(
 
     if target_entity is not None and snapshot.target_position is not None:
         target_pos = np.asarray(snapshot.target_position, dtype=float).reshape(3)
-        if changed(("target_pos",), target_pos):
+        move_target = changed(("target_pos",), target_pos)
+        target_quat = snapshot.target_quat_wxyz
+        rotate_target = target_quat is not None and changed(("target_quat",), target_quat)
+        if move_target:
             target_entity.set_pos(target_pos)
+        if rotate_target:
+            # Genesis returns the target's world orientation. The mounted
+            # hand-eye root transform applies only to the robot replica.
+            target_entity.set_quat(np.asarray(target_quat, dtype=float).reshape(4))
+        if move_target or rotate_target:
             zero_velocity = getattr(target_entity, "zero_all_dofs_velocity", None)
             if callable(zero_velocity):
                 zero_velocity()
@@ -555,7 +566,12 @@ def _build_camera_scene(
         if rigid_options is not None:
             scene_kwargs["rigid_options"] = rigid_options
         scene = gs.Scene(**scene_kwargs)
-        if bool(spec.floor):
+        from elesim_sim.simulation.scene_artifact import (
+            add_scene_artifact, scene_floor_recipe, verify_scene_revision,
+        )
+        default_floor, scene_revision = scene_floor_recipe(
+            spec.floor, spec.scene_manifest, replica_revision=spec.scene_revision or "")
+        if default_floor:
             _add_base_entity(scene, base_descriptions, 'floor',
                 lambda: scene.add_entity(gs.morphs.Plane()))
         target_entity = None
@@ -606,9 +622,8 @@ def _build_camera_scene(
             ))
 
         if spec.scene_manifest:
-            from elesim_sim.simulation.scene_artifact import add_scene_artifact, verify_scene_revision
             imported_scene, _ = add_scene_artifact(scene, gs, spec.scene_manifest,
-                collision=False, expected_revision=spec.scene_revision)
+                collision=False, expected_revision=scene_revision)
 
         eye = None
         if "hand_eye_preview" in streams and str(spec.hand_eye_config).strip():
@@ -633,8 +648,9 @@ def _build_camera_scene(
             return None
         t_build = time.perf_counter()
         scene.build()
+        verified_revision = ""
         if spec.scene_manifest:
-            verify_scene_revision(spec.scene_manifest, imported_scene.revision)
+            verified_revision = verify_scene_revision(spec.scene_manifest, imported_scene.revision).revision
         from elesim_sim.vision.render_device import check_camera_renderer
 
         rasterizer = scene.visualizer.rasterizer
@@ -651,7 +667,7 @@ def _build_camera_scene(
         robot_dof_indices = resolve_single_dof_indices(entity, spec.robot_joint_names)
         if eye is not None:
             eye.bind(entity, hand_eye_path=str(spec.hand_eye_config))
-        return scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices
+        return scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices, verified_revision
     except Exception:
         if scene is not None:
             scene.destroy()
@@ -668,7 +684,7 @@ def warm_render_cache(gs, spec: CameraRenderSpec, *, observer: bool, hand_eye: b
     gs.init(**_genesis_init_kwargs(gs, use_gpu=spec.use_gpu))
     from .convert import prepare_raster_converters
     prepare_raster_converters(depth=hand_eye and spec.hand_eye_depth)
-    scene, _, _, _, eye, view, _ = _build_camera_scene(gs, spec, streams, {})
+    scene, _, _, _, eye, view, _, _ = _build_camera_scene(gs, spec, streams, {})
     try:
         if view is not None:
             view.capture(prefer_gpu=spec.gpu_convert, force_render=True)
@@ -723,7 +739,7 @@ def _camera_render_process_main(
         )
         if replica is None:
             return
-        scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices = replica
+        scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices, _ = replica
         snapshot_cache.fixed_pose = _FixedReplicaPose.bind(gs, entity, robot_dof_indices)
         results.put_nowait({"type": "ready", "ok": True})
         ready.set()
@@ -755,9 +771,11 @@ def _camera_render_process_main(
                     scene = None
                     candidate_spec = replace(spec, scene_manifest=command.manifest,
                         scene_revision=command.revision)
-                    scene, entity, mock_entities, target_entity, eye, observer, robot_dof_indices = _build_camera_scene(
+                    replica = _build_camera_scene(
                         gs, candidate_spec, streams, base_descriptions, private_worker=True,
                     )
+                    (scene, entity, mock_entities, target_entity, eye, observer,
+                     robot_dof_indices, verified_revision) = replica
                     spec = candidate_spec
                     ik_marker = IkTargetMarker()
                     arm_ghost = ArmGhost(spec.hand_eye_urdf_path or spec.urdf_path)
@@ -766,7 +784,8 @@ def _camera_render_process_main(
                     )
                     capture_logged.clear()
                     ready.set()
-                    response = {'type':'scene_rebuilt', 'epoch':command.epoch, 'ok':True}
+                    response = {'type': 'scene_rebuilt', 'epoch': command.epoch,
+                                'revision': verified_revision, 'ok': True}
                 except Exception as exc:
                     response = {'type':'scene_rebuilt', 'epoch':command.epoch,
                         'ok':False, 'error':str(exc)[:512] or type(exc).__name__}
@@ -866,9 +885,10 @@ def _camera_render_process_main(
                         raise RuntimeError(f"unknown camera stream requested: {stream}")
                     mailbox = mailboxes[stream]
                     render_ms = 1000.0 * max(0.0, time.perf_counter() - started)
+                    depth = frame.depth_raw if stream == "hand_eye_preview" and spec.hand_eye_depth else None
                     sequence = mailbox.publish(
                         np.asarray(frame.color_bgr, dtype=np.uint8),
-                        None if stream == "observer" else np.asarray(frame.depth_raw, dtype=np.uint16),
+                        None if depth is None else np.asarray(depth, dtype=np.uint16),
                         captured_at=float(frame.ts),
                     )
                     _put_latest_frame_result(
@@ -1029,7 +1049,7 @@ class CameraRenderWorker:
                 self._context,
                 width=int(size[0]),
                 height=int(size[1]),
-                with_depth=name != "observer",
+                with_depth=name != "observer" and spec.hand_eye_depth,
             )
             for name, size in streams.items()
         }
@@ -1079,6 +1099,7 @@ class CameraRenderWorker:
         self._dropped = 0
         self._completed = {name: 0 for name in self.streams}
         self._last_sequence = {name: 0 for name in self.streams}
+        self._last_frame_epoch = {name: -1 for name in self.streams}
         self._render_count = {name: 0 for name in self.streams}
         self._render_sum_ms = {name: 0.0 for name in self.streams}
         self._render_max_ms = {name: 0.0 for name in self.streams}
@@ -1088,6 +1109,7 @@ class CameraRenderWorker:
         self._edit_epoch = -1
         self._edit_done = threading.Event()
         self._edit_replies: dict[str, str] = {}
+        self._scene_acks: dict[str, tuple[int, str]] = {}
         self._edit_ticket: Optional[CameraScenePreparation] = None
         self._edit_completed_at = 0.
 
@@ -1237,12 +1259,14 @@ class CameraRenderWorker:
     def _submit_snapshot(self, snapshot: CameraStateSnapshot, requested: tuple[str, ...]) -> bool:
         if self._closed:
             return False
-        with self._lock:
-            if self._editing:
-                return False
         names = tuple(name for name in requested if name in self.mailboxes)
         if not names:
             return False
+        with self._lock:
+            if self._editing or snapshot.epoch < self._epoch:
+                return False
+            # Install the generation before a fast renderer can send its first frame.
+            self._epoch = int(snapshot.epoch)
         accepted = False
         dropped_any = False
         for name in names:
@@ -1268,7 +1292,6 @@ class CameraRenderWorker:
                 self._submitted += 1
             if dropped_any:
                 self._dropped += 1
-            self._epoch = max(self._epoch, int(snapshot.epoch))
         return accepted
 
     def rebuild_scene(self, manifest: str, revision: str, *, epoch: int, timeout_s: float) -> None:
@@ -1291,6 +1314,7 @@ class CameraRenderWorker:
                 self._editing = True
                 self._epoch = self._edit_epoch = int(epoch)
                 self._edit_replies.clear()
+                self._scene_acks.clear()
                 self._edit_done.clear()
                 self._edit_ticket = ticket
                 self._edit_completed_at = 0.
@@ -1321,6 +1345,8 @@ class CameraRenderWorker:
                     raise TimeoutError(self.failure)
             with self._lock:
                 errors = [f'{name}: {error}' for name, error in self._edit_replies.items() if error]
+                if self._epoch != ticket.edit.epoch:
+                    errors.append('camera render epoch changed during scene rebuild')
                 ticket.build_s = max(0., self._edit_completed_at - ticket.started)
                 late = self._edit_completed_at > ticket.deadline
             if late:
@@ -1353,15 +1379,15 @@ class CameraRenderWorker:
         deadline = time.monotonic() + max(0.01, float(timeout_s))
         while time.monotonic() < deadline:
             with self._lock:
-                if int(self._completed.get(name, 0)) > 0:
-                    return True
                 if self._failure:
                     return False
+                if self._last_frame_epoch.get(name) == self._epoch:
+                    return True
             if not self._stream_ready(name):
                 return False
             time.sleep(0.005)
         with self._lock:
-            return int(self._completed.get(name, 0)) > 0 and not self._failure
+            return self._last_frame_epoch.get(name) == self._epoch and not self._failure
 
     def diagnostics(self) -> dict[str, Any]:
         with self._lock:
@@ -1385,6 +1411,11 @@ class CameraRenderWorker:
                 "dropped": int(self._dropped),
                 "completed": dict(self._completed),
                 "last_sequence": dict(self._last_sequence),
+                "last_frame_epoch": dict(self._last_frame_epoch),
+                "scene_acks": {
+                    name: {"epoch": epoch, "revision": revision}
+                    for name, (epoch, revision) in self._scene_acks.items()
+                },
                 "render_avg_ms": {
                     name: (
                         float(self._render_sum_ms[name]) / max(1, int(self._render_count[name]))
@@ -1425,7 +1456,39 @@ class CameraRenderWorker:
         self._started = False
 
     def _receive_loop(self) -> None:
+        import select
+
+        # Wait on the pipes, but consume through Queue so the bounded
+        # queues retain their locking and semaphore accounting. Other
+        # multiprocessing implementations may not expose a pipe reader.
+        poller = None
+        exits = set()
+        if hasattr(select, "poll"):
+            try:
+                candidate = select.poll()
+                for state in self._processes.values():
+                    for channel in (state.results, state.frame_results):
+                        candidate.register(channel._reader.fileno(), select.POLLIN)
+                    exits.add(state.process.sentinel)
+                for fd in exits:
+                    candidate.register(fd, select.POLLIN)
+                poller = candidate
+            except (AttributeError, OSError, ValueError, TypeError):
+                pass
         while not self._closed:
+            if poller is not None:
+                # Keep startup checks frequent until every renderer is
+                # ready. Child exit wakes poll independently of frames.
+                events = poller.poll(50 if self._ready_ok.is_set() else 5)
+                if self._closed:
+                    break
+                if not events:
+                    self._check_process_health()
+                    continue
+                if any(fd in exits or flags & ~select.POLLIN for fd, flags in events):
+                    # An exit sentinel stays readable. Continue draining
+                    # queued errors and surviving streams without spinning.
+                    poller = None
             messages: list[tuple[str, Any]] = []
             for stream, state in self._processes.items():
                 try:
@@ -1439,7 +1502,7 @@ class CameraRenderWorker:
             for stream, message in messages:
                 self._receive_message(message, stream_hint=stream)
             self._check_process_health()
-            if not messages:
+            if not messages and poller is None:
                 time.sleep(0.005)
 
     def _receive_message(self, message: Any, *, stream_hint: str = "") -> None:
@@ -1449,12 +1512,23 @@ class CameraRenderWorker:
         kind = str(message.get("type", ""))
         if kind == 'scene_rebuilt':
             with self._lock:
-                if not self._editing or message.get('epoch') != self._edit_epoch:
+                epoch = message.get('epoch')
+                if not self._editing or type(epoch) is not int or epoch != self._edit_epoch:
                     return
-                if stream_hint not in self._processes:
+                if (self._edit_ticket is None or stream_hint not in self._processes
+                        or stream_hint in self._edit_replies):
                     return
-                self._edit_replies[stream_hint] = ('' if message.get('ok') is True else
-                    str(message.get('error') or 'scene rebuild failed')[:512])
+                revision = message.get('revision')
+                edit = self._edit_ticket.edit
+                if message.get('ok') is not True:
+                    error = str(message.get('error') or 'scene rebuild failed')[:512]
+                elif (not isinstance(revision, str) or revision != edit.revision
+                      or len(revision) != (64 if edit.manifest else 0)):
+                    error = 'scene revision mismatch'
+                else:
+                    self._scene_acks[stream_hint] = (epoch, revision)
+                    error = ''
+                self._edit_replies[stream_hint] = error
                 if set(self._edit_replies) == set(self.streams):
                     self._edit_completed_at = time.monotonic()
                     self._edit_done.set()
@@ -1486,20 +1560,22 @@ class CameraRenderWorker:
             self._set_failure(f"camera render worker sent unknown message type: {kind}")
             return
         stream = str(message.get("stream", ""))
+        if stream_hint and stream != stream_hint:
+            self._set_failure("camera frame came from a different render stream")
+            return
         mailbox = self.mailboxes.get(stream)
         if mailbox is None:
             self._set_failure(f"camera render worker sent an unknown stream: {stream}")
             return
         try:
-            message_epoch = int(message["epoch"])
+            message_epoch = message["epoch"]
             expected = int(message["sequence"])
         except (KeyError, TypeError, ValueError) as exc:
             self._set_failure(f"invalid camera frame metadata: {exc}")
             return
         with self._lock:
-            current_epoch = int(self._epoch)
-        if message_epoch < current_epoch:
-            return
+            if self._editing or type(message_epoch) is not int or message_epoch != self._epoch:
+                return
         color, depth, sequence, captured_at = mailbox.latest(expected_sequence=expected)
         if color is None or depth is None or sequence != expected:
             # A newer frame overwrote this metadata before the receiver
@@ -1539,6 +1615,8 @@ class CameraRenderWorker:
             self._set_failure(f"invalid camera render timing: {exc}")
             return
         with self._lock:
+            if self._editing or message_epoch != self._epoch:
+                return
             self._render_count[stream] = int(self._render_count.get(stream, 0)) + 1
             self._render_sum_ms[stream] = (
                 float(self._render_sum_ms.get(stream, 0.0)) + render_ms
@@ -1554,6 +1632,7 @@ class CameraRenderWorker:
         with self._lock:
             self._completed[stream] = int(self._completed.get(stream, 0)) + 1
             self._last_sequence[stream] = sequence
+            self._last_frame_epoch[stream] = message_epoch
 
 
 __all__ = [

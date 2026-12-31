@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
 from elesim_protocol import (
+    CAPABILITY_LIDAR,
     CAPABILITY_MOTION_ARM,
     CAPABILITY_MOTION_GO2,
     CAPABILITY_ROBOT_STATE_MIRROR,
@@ -103,6 +104,7 @@ class SimEndpoint:
         turn_credential_provider: Optional[Callable[[str, str, float], Any]] = None,
         endpoint_factory: Callable[..., Any] = PeerClient,
         scene_rebuild_enabled: bool = False,
+        lidar_enabled: bool = False,
     ) -> None:
         self.endpoint_id = str(endpoint_id)
         self.state = state
@@ -124,6 +126,7 @@ class SimEndpoint:
         self.turn_credential_provider = turn_credential_provider
         self.endpoint_factory = endpoint_factory
         self.scene_rebuild_enabled = bool(scene_rebuild_enabled)
+        self.lidar_enabled = bool(lidar_enabled)
 
         self.pilot_id = ""
         self.active_lease = ""
@@ -928,6 +931,8 @@ class SimEndpoint:
         capabilities.append(CAPABILITY_PRESENTATION_TARGET)
         if self.scene_rebuild_enabled:
             capabilities.append(CAPABILITY_SIM_SCENE_REBUILD)
+        if self.lidar_enabled:
+            capabilities.append(CAPABILITY_LIDAR)
         if "rgbd" in self.streams:
             capabilities.append(CAPABILITY_STREAM_RGBD)
         if "observer" in self.streams:

@@ -1,0 +1,35 @@
+--- go2_compound_trial.py
++++ go2_compound_trial.py
+@@ -245,6 +245,8 @@
+                 or case.get('timed_settle') or case.get('arm_settle')):
+             raise ValueError('Expected a common control path without development switches')
+         routes = CommandHistory(admission(arm0)[0])
++    from go2_robust_support_couple import request as couple_request
++    couple_trace = []
+     landing_loads = None
+     if case.get('guarded_landing'):
+         if routes is None or not case.get('event_stop'):
+@@ -634,6 +636,15 @@
+                             raise ValueError('Excess final joint correction')
+                 if entry is None:
+                     entry=k
++                probe_feedback = np.concatenate((u,sensed.rpy[0],sensed.world_velocity[0],
++                                      sensed.omega[0],sensed.loads[0],sensed.q[0],
++                                      sensed.dq[0],sensed.feet[0].reshape(-1)))
++                correction_request = couple_request(k,finish.phase,probe_feedback,robust.feedback[-1],
++                                                    actor.clocks[k][1],actor.clocks[k-1][1])
++                if correction_request is not None:
++                    extra,forces,moments = correction_request
++                    couple_trace.append(np.r_[k,extra,landing,forces.ravel(),moments])
++                    landing = landing+extra
+                 states[-1]=finish.phase
+                 fault=finish.fault
+                 if robust is not None:
+@@ -718,6 +729,7 @@
+                             **(correction.export() if correction else {}),
+                             **(robust.export() if robust is not None else {}),
+                             **({'route_log':routes.log} if routes is not None else {}),
++                            couple_trace=np.asarray(couple_trace).reshape(-1,39),
+                             **({'landing_log':np.asarray(landing_loads.log).reshape(-1,11)}
+                                if landing_loads is not None else {}),
+                             **(terrain.export() if terrain else {}),

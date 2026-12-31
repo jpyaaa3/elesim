@@ -14,6 +14,37 @@ def test_inverse_roundtrip(leg):
     np.testing.assert_allclose(foot_angles_body(leg, foot_position_body(leg, angles)), angles, atol=1e-10)
 
 
+@pytest.mark.parametrize("leg", range(4))
+def test_reach_checks_each_inclusive_joint_bound_without_rounding(leg):
+    target = foot_position_body(leg, [.1, .9, -1.8])
+    angles = foot_angles_body(leg, target)
+    assert angles.shape == (3,) and angles.flags.owndata
+    args = leg, target, np.zeros(3), np.eye(3)
+    assert reachable(*args, angles, angles) is True
+    assert reachable(*args, LO.tolist(), HI.tolist()) is True
+    assert reachable(*args, LO.astype(np.float32), HI.astype(np.float32)) is True
+    for i in range(3):
+        lower, upper = LO.copy(), HI.copy()
+        lower[i] = np.nextafter(angles[i], np.inf)
+        upper[i] = np.nextafter(angles[i], -np.inf)
+        assert reachable(*args, lower, HI) is False
+        assert reachable(*args, LO, upper) is False
+        lower[i] = np.nan
+        assert reachable(*args, lower, HI) is False
+
+
+@pytest.mark.parametrize("leg", range(4))
+def test_extension_roundoff_is_clamped_but_unreachable_targets_stay_invalid(leg):
+    target = foot_position_body(leg, [0., 0., 0.])
+    target[2] -= 1.e-13
+    angles = foot_angles_body(leg, target)
+    assert np.isfinite(angles).all() and angles[2] == 0.
+    target[2] -= 1.e-7
+    assert foot_angles_body(leg, target) is None
+    target[2] = np.nan
+    assert foot_angles_body(leg, target) is None
+
+
 def test_rear_target_is_recovered_on_the_ground_after_body_advances():
     base = np.array([.24, 0., .3])
     rotation = np.eye(3)

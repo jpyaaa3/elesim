@@ -1,0 +1,153 @@
+--- frozen_import.patch
++++ frozen_import.patch
+@@ -22 +22 @@
+-+from quadrants.lang._rigid_replay import cpu_launches, recording
+++from quadrants.lang._rigid_replay import recording
+@@ -104 +104 @@
+-@@ -846,6 +868,21 @@
++@@ -846,6 +868,16 @@
+@@ -111,5 +110,0 @@
+-+                cpu = cpu_launches.get()
+-+                if (cpu is not None and qd_stream is None and not callbacks
+-+                        and self.autodiff_mode == _NONE and not self.runtime.target_tape
+-+                        and not self.runtime.fwd_mode_manager):
+-+                    cpu.remember(self, key, args, args_hash, launch_ctx, compiled_kernel_data, prog)
+@@ -126,27 +120,0 @@
+-@@ -1023,6 +1060,25 @@
+-                 if py_args_l is not None:
+-                     py_args = tuple(py_args_l)
+--
+-+
+-+        # Preserve argument fusion and Tensor unwrapping. A changed binding
+-+        # must pass through the standard compiler and context validation.
+-+        cpu = cpu_launches.get()
+-+        if (cpu is not None and qd_stream is None and not self.use_checkpoints
+-+                and self.autodiff_mode == _NONE and not self.runtime.target_tape
+-+                and not self.runtime.fwd_mode_manager):
+-+            entry = cpu.take(self, py_args)
+-+            if entry is not None:
+-+                try:
+-+                    _, _, _, context, code, program, _ = entry
+-+                    program.launch_kernel(code, context)
+-+                except Exception as e:
+-+                    e = handle_exception_from_cpp(e)
+-+                    if impl.get_runtime().print_full_traceback:
+-+                        raise e
+-+                    raise e from None
+-+                cpu.entries[self] = entry
+-+                return None
+-+
+-         # Transform the primal kernel to forward mode grad kernel
+-         # then recover to primal when exiting the forward mode manager
+-         if self.runtime.fwd_mode_manager and not self.runtime.grad_replaced:
+@@ -155,2 +123,2 @@
+-@@ -0,0 +1,142 @@
+-+"""Track synchronous CPU bindings and single-tick SM86 Newton replay."""
++@@ -0,0 +1,85 @@
+++"""SM86 Newton replay. Scope all prepared calls to one physics tick."""
+@@ -158,57 +125,0 @@
+-+from operator import is_
+-+from threading import current_thread, get_ident
+-+
+-+
+-+cpu_launches = ContextVar("rigid_cpu_launches", default=None)
+-+_CPU_KERNELS = frozenset((
+-+    "kernel_substep_dynamics", "kernel_detection", "kernel_substep_inequality",
+-+    "func_solve_init", "_kernel_solve_monolith", "kernel_substep_post",
+-+))
+-+
+-+
+-+class CpuLaunches:
+-+    """Check every launch, including the first call after a successful CPU tick."""
+-+
+-+    def __init__(self, solver=None, previous=None):
+-+        self.owner = get_ident()
+-+        self.thread = current_thread()
+-+        self.solver = solver
+-+        self.entries = {}
+-+        self.pending = {}
+-+        if (previous is not None and solver is not None and previous.solver is solver
+-+                and previous.thread is self.thread):
+-+            # Consume only the immediately preceding step. A kernel absent
+-+            # from this step cannot keep its older bindings alive.
+-+            self.pending, previous.entries = previous.entries, {}
+-+
+-+    def remember(self, kernel, key, args, token, context, code, program):
+-+        if (get_ident() != self.owner or kernel.func.__name__ not in _CPU_KERNELS
+-+                or kernel.has_print or kernel.return_type or kernel.use_checkpoints
+-+                or kernel._mutable_nd_cached_val or kernel._struct_primitive_launch_info_by_key.get(key)):
+-+            return
+-+        cache = kernel.launch_context_buffer_cache
+-+        template = cache._launch_ctx_cache.get(token)
+-+        if template is not None and cache._launch_ctx_cache_tracker.get(token):
+-+            self.entries[kernel] = (key, args, token, context, code, program, template)
+-+
+-+    def take(self, kernel, args):
+-+        if get_ident() != self.owner:
+-+            return None
+-+        # Remove before launching. Restore only after a successful call.
+-+        entry = self.entries.pop(kernel, None)
+-+        if entry is None:
+-+            entry = self.pending.pop(kernel, None)
+-+            if entry is None:
+-+                return None
+-+        key, previous, token, context, code, program, template = entry
+-+        cache = kernel.launch_context_buffer_cache
+-+        if (len(args) == len(previous) and all(map(is_, args, previous))
+-+                and kernel.runtime.prog is program and kernel._last_launch_key is key
+-+                and kernel.compiled_kernel_data_by_key.get(key) is code
+-+                and id(kernel.materialized_kernels.get(key)) == token[0]
+-+                and not kernel._mutable_nd_cached_val
+-+                and not kernel._struct_primitive_launch_info_by_key.get(key)
+-+                and cache._launch_ctx_cache.get(token) is template
+-+                and cache._launch_ctx_cache_tracker.get(token)):
+-+            return entry
+-+        return None
+--- rigid_substeps.patch
++++ rigid_substeps.patch
+@@ -8 +8 @@
+-+from quadrants.lang._rigid_replay import CpuLaunches, cpu_launches, recording, replay_middle
+++from quadrants.lang._rigid_replay import recording, replay_middle
+@@ -12,14 +12 @@
+-@@ -247,4 +249,5 @@
+-     def reset(self, state: SimState, envs_idx=None):
+-+        vars(self).pop("_cpu_launches", None)
+-         for solver, solver_state in zip(self._solvers, state):
+-             if solver.n_entities > 0:
+-                 solver.set_state(0, solver_state, envs_idx)
+-@@ -401,4 +404,6 @@
+-     def step(self, in_backward=False):
+-+        previous_cpu = vars(self).pop("_cpu_launches", None)
+-+        current_cpu = None
+-         # Check errno at the very beginning of the step.
+-         # This will trigger GPU sync, but it is not a big deal at the point, since we are going to enqueue very large
+-         # kernel right away. Moreover, if computations are still not done at this point, then the queue will just
+-@@ -411,11 +416,69 @@
++@@ -411,11 +413,57 @@
+@@ -79,12 +65,0 @@
+-+                elif (self._substeps == 4 and not in_backward and gs.device.type == "cpu"
+-+                      and rigid.n_envs == 0 and not rigid._use_hibernation and not rigid._subscribers
+-+                      and not rigid._is_backward and "substep" not in vars(rigid)
+-+                      and not qd_impl.current_cfg().debug and cpu_launches.get() is None):
+-+                    current_cpu = CpuLaunches(rigid, previous_cpu)
+-+                    token = cpu_launches.set(current_cpu)
+-+                    try:
+-+                        for _ in range(self._substeps):
+-+                            rigid.substep(self.cur_substep_local)
+-+                            self._cur_substep_global += 1
+-+                    finally:
+-+                        cpu_launches.reset(token)
+@@ -98 +73 @@
+-@@ -435,12 +498,16 @@
++@@ -435,7 +483,7 @@
+@@ -107,10 +81,0 @@
+-             self._sensor_manager.step()
+-+        if current_cpu is not None:
+-+            # Publish only after every substep, force clear and sensor succeeds.
+-+            current_cpu.pending.clear()
+-+            self._cpu_launches = current_cpu
+--
+-+
+-     def _step_grad(self):
+-         self._steps -= 1
+-         for _ in range(self._substeps - 1, -1, -1):

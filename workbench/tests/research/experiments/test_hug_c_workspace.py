@@ -46,6 +46,7 @@ def test_marker_rotation_and_torch_geometry_agree_with_numpy():
     q=np.array([[[1.,0,0,0],[np.sqrt(.5),0,0,np.sqrt(.5)]]],np.float32)
     markers=np.array([[.1,0,0],[.1,0,0]],np.float32)
     expected=w.transform_markers(p,q,markers)
+    np.testing.assert_allclose(expected, [[[1.1, 2., 3.], [4., 5.1, 6.]]], atol=1e-6)
     actual=w.transform_markers(torch.tensor(p),torch.tensor(q),torch.tensor(markers),torch).numpy()
     np.testing.assert_allclose(expected,actual,atol=1e-6)
     polygon=w.hull_2d([[0,0],[1,0],[1,1],[0,1],[1,1+1e-15]]).astype(np.float32)

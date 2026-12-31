@@ -102,10 +102,10 @@ class LinearContractTests(unittest.TestCase):
             p=Path(d)/'policy.npz';np.savez(p,**arrays);policy=NumpyPolicy(p)
             obs=np.zeros((2,21));obs[1,-1]=1
             self.assertAlmostEqual(policy(obs)[1,0]-policy(obs)[0,0],1,places=6)
-            with self.assertRaises(ValueError):policy(np.zeros((1,20)))
+            with self.assertRaisesRegex(ValueError,"actor observations"):policy(np.zeros((1,20)))
             arrays['schema']=np.asarray('elesim-c-hug-policy');arrays['schema_version']=np.asarray(4)
             np.savez(p,**arrays)
-            with self.assertRaises(ValueError):NumpyPolicy(p)
+            with self.assertRaisesRegex(ValueError,"Not an exported Hug policy"):NumpyPolicy(p)
 
 
 if __name__=='__main__':unittest.main()

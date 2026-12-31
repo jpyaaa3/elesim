@@ -19,9 +19,8 @@ from typing import Any, Callable, Optional
 from .dds_transport import (
     DdsRuntimeSettings,
     DdsTransportError,
-    peer_node_key,
-    ros_name_component,
 )
+from .sensor_dds import SensorEndpoint
 
 
 @dataclass(frozen=True)
@@ -102,17 +101,6 @@ class RgbdSample:
     camera_world_right: Optional[tuple[float, float, float]] = None
 
 
-def _validate_topic(value: object) -> str:
-    topic = str(value).strip()
-    if (
-        not topic.startswith("/")
-        or len(topic) > 512
-        or any(character.isspace() for character in topic)
-    ):
-        raise ValueError("DDS RGB-D topic must be an absolute ROS topic")
-    return topic
-
-
 def _stamp(message: Any, value: float) -> None:
     timestamp = float(value)
     if not math.isfinite(timestamp) or timestamp <= 0.0:
@@ -136,86 +124,17 @@ def _fixed_float_vector(value: object, size: int, label: str) -> list[float]:
     return result
 
 
-class _RgbdRosEndpoint:
-    def __init__(
-        self,
-        *,
-        topic: str,
-        endpoint_id: str,
-        settings: Optional[DdsRuntimeSettings],
-        node_suffix: str,
-    ) -> None:
-        self.topic = _validate_topic(topic)
-        self.endpoint_id = str(endpoint_id).strip() or "rgbd"
-        self.settings = settings or DdsRuntimeSettings.from_env(
-            endpoint_id=self.endpoint_id
-        )
-        ros_args = self.settings.apply_environment()
+class _RgbdRosEndpoint(SensorEndpoint):
+    def __init__(self, **kwargs):
         try:
-            import rclpy
-            from elesim_interfaces.msg import RgbdFrame as RosRgbdFrame
-            from rclpy.context import Context
-            from rclpy.duration import Duration
-            from rclpy.executors import SingleThreadedExecutor
-            from rclpy.qos import (
-                DurabilityPolicy,
-                HistoryPolicy,
-                QoSProfile,
-                ReliabilityPolicy,
-            )
+            from elesim_interfaces.msg import RgbdFrame
         except ImportError as exc:
             raise DdsTransportError(
                 "ROS 2 RGB-D transport is unavailable. Source the ROS 2 and "
                 "EleSim interfaces overlays before starting this role."
             ) from exc
-        self._RosRgbdFrame = RosRgbdFrame
-        self._context = Context()
-        try:
-            self._context.init(
-                args=list(ros_args),
-                domain_id=self.settings.domain_id,
-            )
-        except TypeError:
-            self._context.init(args=list(ros_args))
-        node_name = (
-            f"elesim_rgbd_{node_suffix}_"
-            f"{peer_node_key(self.endpoint_id)}_"
-            f"{ros_name_component(uuid.uuid4().hex, fallback='node')}"
-        )[:255]
-        self._node = rclpy.create_node(
-            node_name,
-            context=self._context,
-            namespace=self.settings.namespace,
-            use_global_arguments=True,
-        )
-        self._executor = SingleThreadedExecutor(context=self._context)
-        self._executor.add_node(self._node)
-        self._qos = QoSProfile(
-            history=HistoryPolicy.KEEP_LAST,
-            depth=1,
-            reliability=ReliabilityPolicy.BEST_EFFORT,
-            durability=DurabilityPolicy.VOLATILE,
-            lifespan=Duration(seconds=1.0),
-        )
-        self._closed = False
-
-    def close(self) -> None:
-        if self._closed:
-            return
-        self._closed = True
-        try:
-            self._executor.remove_node(self._node)
-        except Exception:
-            pass
-        try:
-            self._node.destroy_node()
-        finally:
-            try:
-                self._executor.shutdown(timeout_sec=1.0)
-            except Exception:
-                pass
-            if self._context.ok():
-                self._context.shutdown()
+        super().__init__(sensor_kind="rgbd", **kwargs)
+        self._RosRgbdFrame = RgbdFrame
 
 
 class DdsRgbdPublisher(_RgbdRosEndpoint):

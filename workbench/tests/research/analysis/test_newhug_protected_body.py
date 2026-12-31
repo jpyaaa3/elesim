@@ -70,7 +70,7 @@ def test_final_validator_rejects_a_protected_or_unknown_contact_surface(part):
 
 @pytest.mark.parametrize('gap', [-.001, .051, float('nan')])
 def test_body_margin_is_validated_independently_of_camera_margin(gap):
-    with pytest.raises(m.InputError):
+    with pytest.raises(m.InputError, match='Body clearance'):
         m.SearchSettings(body_clearance_m=gap).checked()
 
 

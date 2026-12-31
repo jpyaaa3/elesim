@@ -6,9 +6,9 @@ from workbench.research.support.scan_cycle_run import preservation_ok
 
 def test_old_absence_is_reported_separately_from_preserved_prelaunch_resources():
     historical = dict(missing=['absent-before-this-run'], changed=[])
-    assert preservation_ok(dict(historical, prelaunch_before=202,
-        prelaunch_missing=[], prelaunch_changed=[]))
-    assert historical['missing'] == ['absent-before-this-run']
+    audit = dict(historical, prelaunch_before=202, prelaunch_missing=[], prelaunch_changed=[])
+    assert preservation_ok(audit)
+    assert audit['missing'] == ['absent-before-this-run']
 
 
 @pytest.mark.parametrize('field', ['prelaunch_missing', 'prelaunch_changed'])

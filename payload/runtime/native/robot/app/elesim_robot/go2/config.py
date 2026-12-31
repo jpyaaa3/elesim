@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Tuple
+from typing import TYPE_CHECKING, Tuple
+
+if TYPE_CHECKING:
+    from .lidar_cloud import LidarConfig
 
 
 @dataclass(frozen=True)
@@ -62,7 +65,21 @@ class Go2HardwareConfig:
     fallback_position_xyz: Tuple[float, float, float] = (0.0, 0.0, 0.32)
     fallback_rpy: Tuple[float, float, float] = (0.0, 0.0, 0.0)
 
+    # A missing profile leaves both the private subscription and public
+    # capability off. Never derive physical calibration from the Sim model.
+    lidar: LidarConfig | None = None
+
+    @property
+    def lidar_socket_path(self) -> str:
+        return self.ipc_socket_path + ".lidar"
+
     def __post_init__(self) -> None:
+        if type(self.enabled) is not bool:
+            raise ValueError("go2.enabled requires a boolean")
+        if self.lidar is not None:
+            from .lidar_cloud import LidarConfig
+            if not isinstance(self.lidar, LidarConfig):
+                raise ValueError("go2.lidar requires a calibrated LiDAR profile")
         if (type(self.pose_timeout_s) not in (float, int) or not math.isfinite(self.pose_timeout_s)
                 or self.pose_timeout_s <= 0):
             raise ValueError("go2.pose_timeout_s must be finite and positive")

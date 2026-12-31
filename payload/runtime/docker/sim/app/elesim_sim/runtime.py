@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gc
 import hashlib
 import json
 import math
@@ -53,6 +54,7 @@ from elesim_sim.robot.go2.locomotion.kinematics import (
     Go2KinematicsModel,
 )
 from elesim_sim.config.defaults import build_mapping_config
+from elesim_sim.config.schema import gpu_physics, static_physics_arrays
 from elesim_sim.robot.arm.rates import command_rates
 from elesim_sim.core.runtime_urdf import select_runtime_urdf
 from elesim_protocol.tracing import configure_tracing, shutdown_tracing, span
@@ -131,12 +133,13 @@ def _camera_publish_due(
     max_hz: float,
     sim_time_s: Optional[float],
     force: bool,
+    request_wall_s: Optional[float] = None,
 ) -> tuple[bool, float, float]:
     """Apply the wall/simulation camera cadence shared by both streams."""
 
     period = 1.0 / max(1.0, float(max_hz))
-    now_mono = time.monotonic()
-    blocked = last_wall_s > 0.0 and now_mono - float(last_wall_s) < period
+    now_mono = time.monotonic() if request_wall_s is None else request_wall_s
+    blocked = last_wall_s > 0.0 and now_mono < float(last_wall_s) + period
     if not force and sim_time_s is not None:
         blocked = blocked or float(sim_time_s) + 1e-9 < float(next_sim_s)
     return not blocked, period, now_mono
@@ -1052,6 +1055,12 @@ class Go2Locomotion:
         self._gait_moving = moving
         self._controller.set_command(Go2Command(vx=float(vx), vy=float(vy), yaw_rate=float(wz)))
 
+    def measured_camera_pose(self, entity):
+        reader = getattr(self._controller, "_state_reader", None)
+        if reader is None or self._mirror:
+            return None
+        return reader.read_camera_pose(entity)
+
     def posture_feedback_snapshot(self):
         # Stand does not request a gait sample. Reuse the same authored
         # getters for telemetry only, without changing controller inputs.
@@ -1436,7 +1445,18 @@ class _SimSceneKinematicsMixin:
                     + ([str(layout.tip_link_name)] if layout.tip_link_name else [])
                 )
             )
-            if required_names and all(
+            if required_names and snapshot is not None and snapshot.entity is entity:
+                # Keep writable scalar rows for the existing Genesis JIT
+                # signature even when the control snapshot is read-only.
+                binding = self._tip_link_binding
+                if binding is None or binding[0] is not entity or binding[1] != required_names:
+                    indices = tuple(int(entity.get_link(name).idx_local) for name in required_names)
+                    self._tip_link_binding = (entity, required_names, indices)
+                else:
+                    indices = binding[2]
+                for name, index in zip(required_names, indices):
+                    poses[name] = (snapshot.pos[index].copy(), snapshot.quat[index].copy())
+            elif required_names and all(
                 hasattr(entity, method)
                 for method in ("get_links_pos", "get_links_quat")
             ):
@@ -1452,10 +1472,7 @@ class _SimSceneKinematicsMixin:
                         raw = raw.numpy()
                     return np.asarray(raw, dtype=float).reshape(-1, width)
 
-                if snapshot is not None and snapshot.entity is entity:
-                    positions = snapshot.pos[indices]
-                    quaternions = snapshot.quat[indices]
-                elif getattr(getattr(self.mover, "_direct_tensor_options", {}).get("device"), "type", None) == "cuda":
+                if getattr(getattr(self.mover, "_direct_tensor_options", {}).get("device"), "type", None) == "cuda":
                     pos, quat = self._camera_vectors(entity.get_links_pos(), entity.get_links_quat())
                     positions = pos.reshape(-1, 3)[indices]
                     quaternions = quat.reshape(-1, 4)[indices]
@@ -1497,7 +1514,9 @@ class _SimSceneKinematicsMixin:
                             dtype=float,
                         )
                     )
-                if points:
+                if len(points) == 2:
+                    tip_result = (points[0] + points[1]) * .5
+                elif points:
                     tip_result = np.mean(np.stack(points, axis=0), axis=0)
             elif layout.tip_link_name:
                 p, q_wxyz = pose(str(layout.tip_link_name))
@@ -1656,11 +1675,13 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
     rgbd_dispatcher: object = None
     camera_render_worker: Optional[CameraRenderWorker] = None
     camera_render_epoch: int = 0
+    lidar_worker: object = None
     robot_urdf_path: str = ""
     scene_rebuilder: object = None
     _camera_delivery_suspended: bool = False
     _staged_camera_frames: dict = field(default_factory=dict)
-    _camera_delivery_lock: object = field(default_factory=threading.RLock)
+    _camera_delivery_lock: threading.Condition = field(default_factory=threading.Condition)
+    _camera_callbacks_in_flight: int = 0
     scene_section: object = None
     sample_solved_contacts: Callable[[], None] | None = None
     camera_timing_sink: object = None
@@ -1677,6 +1698,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
     n_nodes: int = 0
     n_seg: int = 0
     sim_step_count: int = 0
+    _isolated_cpu_pacing: bool = False
     _sim_wall_start_s: float = field(default_factory=time.perf_counter)
     _last_camera_publish_t: float = 0.0
     _last_observer_camera_publish_t: float = 0.0
@@ -1703,6 +1725,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
     _forced_pose: dict[str, tuple[int, int]] = field(default_factory=dict)
     _camera_pose_reader: Any = None
     _camera_measured_entity: Any = None
+    _tip_link_binding: tuple[Any, list[str], tuple[int, ...]] | None = field(default=None, init=False, repr=False)
     _camera_joint_position_cache: dict[str, float] = field(default_factory=dict)
     _camera_root_pos_cache: Optional[tuple[float, float, float]] = None
     _camera_root_quat_cache: Optional[tuple[float, float, float, float]] = None
@@ -1735,6 +1758,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         self._camera_measured_names = ()
         self._camera_pose_reader = None
         self._camera_measured_entity = None
+        self._tip_link_binding = None
         self._camera_joint_position_cache.clear()
         self._camera_root_pos_cache = None
         self._camera_root_quat_cache = None
@@ -1778,6 +1802,18 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
                 if name in {"hand_eye_preview", "observer"}:
                     self._staged_camera_frames[name] = frame
                 return
+            self._camera_callbacks_in_flight += 1
+        try:
+            self._deliver_camera_frame(name, frame)
+        finally:
+            with self._camera_delivery_lock:
+                self._camera_callbacks_in_flight -= 1
+                if not self._camera_callbacks_in_flight:
+                    self._camera_delivery_lock.notify_all()
+
+    def _deliver_camera_frame(self, name: str, frame: Any) -> None:
+        # The direct diagnostic publishers may block. Keep them and all
+        # dispatcher submissions outside the scene handover lock.
         if name not in self._async_frame_seen:
             self._async_frame_seen.add(name)
             intrinsics = getattr(frame, "intrinsics", None)
@@ -1805,12 +1841,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
             self.frame_dispatcher.submit(name, frame)
         else:
             self._dispatch_video_frame(name, frame)
-        if self.rgbd_dispatcher is not None:
-            self.rgbd_dispatcher.submit(name, frame)
-        elif name == "hand_eye_preview" and self.camera_publisher is not None:
-            self.camera_publisher.publish(frame)
-        elif name == "observer" and self.observer_camera_publisher is not None:
-            self.observer_camera_publisher.publish(frame)
+        self._submit_rgbd(name, frame)
 
     @staticmethod
     def _to_numpy_1d(raw) -> np.ndarray:
@@ -2077,17 +2108,35 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
             return 0.0
         return self.sim_time_s(float(dt)) / wall
 
-    def throttle_realtime(self, dt: float, *, realtime_factor: float = 1.0) -> None:
+    def pacing_deadline(self, dt: float, realtime_factor: float) -> float:
+        factor = max(1e-6, float(realtime_factor))
+        return float(self._sim_wall_start_s) + self.sim_time_s(float(dt)) / factor
+
+    def uses_isolated_pacing(self, dt: float, realtime_factor: float) -> bool:
+        return self._isolated_cpu_pacing and dt == .01 and realtime_factor == 1.0
+
+    def throttle_realtime(self, dt: float, *, realtime_factor: float = 1.0,
+                          feedback_due: bool = False) -> None:
         if self.scene is None or int(self.sim_step_count) <= 0:
             return
-        factor = max(1e-6, float(realtime_factor))
-        target_wall = float(self._sim_wall_start_s) + self.sim_time_s(float(dt)) / factor
-        delay_s = target_wall - time.perf_counter()
+        target_wall = self.pacing_deadline(dt, realtime_factor)
+        # A short spin absorbs ordinary sleep overshoot on the reserved core.
+        # Keep the absolute deadline so the simulated clock never runs ahead.
+        # Wake-up latency has a longer tail on telemetry publication steps.
+        spin_s = 0.
+        if self.uses_isolated_pacing(dt, realtime_factor):
+            spin_s = .0007 if feedback_due else .0002
+        delay_s = target_wall - time.perf_counter() - spin_s
         if delay_s > 0.0:
             time.sleep(delay_s)
+        if spin_s:
+            while time.perf_counter() < target_wall:
+                pass
 
     def reset_environment(self, *, mapping_cfg: Optional[proto.SimMappingConfig] = None) -> None:
         cfg = mapping_cfg if mapping_cfg is not None else proto.SimMappingConfig()
+        if self.lidar_worker is not None:
+            self.lidar_worker.suspend()
         self._arm_mirror_active = False
         if self.scene is not None:
             try:
@@ -2135,10 +2184,13 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         self._camera_measured_names = ()
         self._camera_pose_reader = None
         self._camera_measured_entity = None
+        self._tip_link_binding = None
         self._camera_joint_position_cache.clear()
         self._camera_root_pos_cache = None
         self._camera_root_quat_cache = None
         self.camera_render_epoch += 1
+        if self.lidar_worker is not None:
+            self.lidar_worker.reset(self.camera_render_epoch)
         if self.camera_render_worker is not None:
             self.camera_render_worker.bump_epoch()
         print(
@@ -2164,12 +2216,14 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         force: bool = False,
         rgb_enabled: bool = True,
         depth_enabled: bool = True,
+        request_wall_s: Optional[float] = None,
         snapshot_factory: Optional[Callable[..., CameraStateSnapshot]] = None,
     ) -> bool:
         if not self.hand_eye_enabled:
             return False
         due, period, now_mono = _camera_publish_due(
             last_wall_s=float(self._last_camera_publish_t),
+            request_wall_s=request_wall_s,
             next_sim_s=float(self._next_camera_publish_sim_t),
             max_hz=max_hz,
             sim_time_s=sim_time_s,
@@ -2199,12 +2253,19 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
                     )
             return bool(accepted)
         try:
-            if self.mover is not None and arm_q is not None:
+            captured_at = None
+            if snapshot_factory is not None:
+                # In synchronous diagnostics the scene is still at the
+                # same tick as the independently scheduled LiDAR sample.
+                ticket = snapshot_factory(arm_q=arm_q, sim_time_s=sim_time_s,
+                                          mock_snapshot=self._render_mock_snapshot)
+                captured_at = getattr(ticket, "metadata", ticket).capture_time_s
+            if self.mover is not None and (arm_q is not None or snapshot_factory is not None):
                 q=self.mover.measured_4dof_q()
                 arm_q=(q.linear_m,q.roll_rad,q.theta1_rad,q.theta2_rad)
             frame = self.eye_camera.capture(
                 arm_q=arm_q,
-                ts=time.time(),
+                ts=time.time() if captured_at is None else captured_at,
                 rgb_enabled=bool(rgb_enabled),
                 depth_enabled=bool(depth_enabled),
                 prefer_gpu=bool(self.camera_gpu_convert),
@@ -2232,10 +2293,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
                             mailbox.publish(frame.color_bgr)
                         except Exception as exc:
                             print(f"[sim-media] hand-eye mailbox rejected frame: {exc}")
-            if self.rgbd_dispatcher is not None:
-                self.rgbd_dispatcher.submit("hand_eye_preview", frame)
-            elif self.camera_publisher is not None:
-                self.camera_publisher.publish(frame)
+            self._submit_rgbd("hand_eye_preview", frame)
             self._last_camera_publish_t = now_mono
             if sim_time_s is not None:
                 self._next_camera_publish_sim_t = _advance_capture_deadline(
@@ -2309,10 +2367,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
                             mailbox.publish(frame.color_bgr)
                         except Exception as exc:
                             print(f"[sim-media] observer mailbox rejected frame: {exc}")
-            if self.rgbd_dispatcher is not None:
-                self.rgbd_dispatcher.submit("observer", frame)
-            elif self.observer_camera_publisher is not None:
-                self.observer_camera_publisher.publish(frame)
+            self._submit_rgbd("observer", frame)
             self._last_observer_camera_publish_t = now_mono
             if sim_time_s is not None:
                 self._next_observer_camera_publish_sim_t = _advance_capture_deadline(
@@ -2345,14 +2400,30 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         if mailbox is not None and color is not None:
             mailbox.publish(color)
 
+    def _rgbd_publisher(self, stream: str):
+        if stream == "hand_eye_preview":
+            return self.camera_publisher
+        if stream == "observer":
+            return self.observer_camera_publisher
+        return None
+
+    def _submit_rgbd(self, stream: str, frame: Any) -> None:
+        # The preview and observer share a dispatcher, but only streams
+        # with a DDS sink should wake it or participate in its barrier.
+        publisher = self._rgbd_publisher(stream)
+        if publisher is None:
+            return
+        if self.rgbd_dispatcher is not None:
+            self.rgbd_dispatcher.submit(stream, frame)
+        else:
+            publisher.publish(frame)
+
     def _dispatch_rgbd_frame(self, stream: str, frame: Any) -> None:
         """Publish the typed RGB-D sample outside the Genesis loop."""
 
-        name = str(stream)
-        if name == "hand_eye_preview" and self.camera_publisher is not None:
-            self.camera_publisher.publish(frame)
-        elif name == "observer" and self.observer_camera_publisher is not None:
-            self.observer_camera_publisher.publish(frame)
+        publisher = self._rgbd_publisher(str(stream))
+        if publisher is not None:
+            publisher.publish(frame)
 
     def _report_camera_failure(
         self, stream: str, exc: Exception, *, reason: str = "capture/publish failed"
@@ -2404,18 +2475,29 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         with self._camera_delivery_lock:
             self._camera_delivery_suspended = True
             self._staged_camera_frames.clear()
+            # An admitted callback may still be handing off to the old
+            # dispatchers. Do not detach them or clear their sinks under it.
+            if not self._camera_delivery_lock.wait_for(
+                lambda: not self._camera_callbacks_in_flight, timeout=2.0
+            ):
+                raise RuntimeError("camera callback did not stop before scene rebuild")
 
     def staged_camera_streams(self) -> set[str]:
         with self._camera_delivery_lock:
             return set(self._staged_camera_frames)
 
     def resume_camera_delivery(self) -> None:
-        with self._camera_delivery_lock:
-            frames = dict(self._staged_camera_frames)
-            self._staged_camera_frames.clear()
-            self._camera_delivery_suspended = False
-        for name, frame in frames.items():
-            self._on_async_frame(name, frame)
+        # Only the physics owner suspends/resumes. Keep the receiver staging
+        # its latest frame per stream until all approved frames have gone
+        # first. No new capture requests are issued during this handover.
+        while True:
+            with self._camera_delivery_lock:
+                if not self._staged_camera_frames:
+                    self._camera_delivery_suspended = False
+                    return
+                frames, self._staged_camera_frames = self._staged_camera_frames, {}
+            for name, frame in frames.items():
+                self._deliver_camera_frame(name, frame)
 
     def camera_axes_world(self, *, hand_eye_path: str, parent_link: str = "node9") -> Optional[tuple[np.ndarray, np.ndarray, np.ndarray]]:
         if self._latest_camera_axes is not None:
@@ -2485,7 +2567,7 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         """Close camera publishers and report cleanup failures once."""
 
         failures: list[str] = []
-        for attr in ("camera_publisher", "observer_camera_publisher"):
+        for attr in ("lidar_worker", "camera_publisher", "observer_camera_publisher"):
             publisher = getattr(self, attr)
             if publisher is None:
                 continue
@@ -2525,6 +2607,8 @@ class SimScene(_SimSceneKinematicsMixin, SceneCameraSnapshots):
         ):
             if dispatcher is None:
                 continue
+            if dispatcher_name == "rgbd" and self._rgbd_publisher(name) is None:
+                continue
             remaining = deadline - time.monotonic()
             if remaining <= 0.0 or not dispatcher.flush(
                 name, timeout_s=remaining
@@ -2553,6 +2637,18 @@ class RateLimiter:
         max_step = self._max_rate * dt
         dq_clamped = np.clip(dq, -max_step, +max_step)
         return q_cmd + dq_clamped
+
+
+def _clip_arm_scalar(value: float, low: float, high: float) -> float:
+    """Limit a single command without constructing zero-dimensional arrays."""
+    # NumPy versions choose different signs for zero on an exact boundary.
+    if not low <= high or (value == 0. and (low == 0. or high == 0.)):
+        return float(np.clip(value, low, high))
+    if value < low:
+        return float(low)
+    if value > high:
+        return float(high)
+    return float(value)
 
 
 class SimMover:
@@ -2894,8 +2990,10 @@ class SimMover:
 
     def _step_claws(self) -> None:
         max_step = float(self._claw_rate) * float(self.p.dt)
-        self._claw_left_cmd = float(np.clip(self._claw_left_target, self._claw_left_cmd - max_step, self._claw_left_cmd + max_step))
-        self._claw_right_cmd = float(np.clip(self._claw_right_target, self._claw_right_cmd - max_step, self._claw_right_cmd + max_step))
+        self._claw_left_cmd = _clip_arm_scalar(
+            self._claw_left_target, self._claw_left_cmd - max_step, self._claw_left_cmd + max_step)
+        self._claw_right_cmd = _clip_arm_scalar(
+            self._claw_right_target, self._claw_right_cmd - max_step, self._claw_right_cmd + max_step)
 
     def set_claw_closed(self, closed: bool) -> None:
         self._claw_closed = bool(closed)
@@ -2903,10 +3001,10 @@ class SimMover:
         self._claw_right_target = 0.02 if self._claw_closed else 0.0
 
     def target_from_4dof(self, linear_m: float, roll: float, theta1: float, theta2: float) -> np.ndarray:
-        linear = float(np.clip(float(linear_m), -proto.LINEAR_TRAVEL_M, 0.0))
-        rl = float(np.clip(float(roll), self.limit.roll_min_rad(), self.limit.roll_max_rad()))
-        t1 = float(np.clip(float(theta1), -self.bend_lim, +self.bend_lim))
-        t2 = float(np.clip(float(theta2), -self.bend_lim, +self.bend_lim))
+        linear = _clip_arm_scalar(float(linear_m), -proto.LINEAR_TRAVEL_M, 0.0)
+        rl = _clip_arm_scalar(float(roll), self.limit.roll_min_rad(), self.limit.roll_max_rad())
+        t1 = _clip_arm_scalar(float(theta1), -self.bend_lim, +self.bend_lim)
+        t2 = _clip_arm_scalar(float(theta2), -self.bend_lim, +self.bend_lim)
         vals: Dict[str, float] = {self._linear_joint_name: linear, self._roll_joint_name: rl}
         for i in range(self.n_nodes):
             base = t1 if i < self.n_seg else t2
@@ -3558,8 +3656,9 @@ class RuntimePrep:
         a = self.app
         t_init = time.perf_counter()
         use_go2 = bool(getattr(a.cfg, "use_go2", False))
-        backend = gs.gpu if a.cfg.use_gpu else gs.cpu
-        backend_name = "gpu" if a.cfg.use_gpu else "cpu"
+        physics_gpu = gpu_physics(a.cfg)
+        backend = gs.gpu if physics_gpu else gs.cpu
+        backend_name = "gpu" if physics_gpu else "cpu"
         print(f"[runtime] genesis backend requested: {backend_name}")
         _ensure_genesis_cache_dir()
         from elesim_sim.coacd_seed import seed_collision_cache
@@ -3578,9 +3677,7 @@ class RuntimePrep:
             # debug/synchronization switch. Default dynamic arrays reuse the
             # frontend kernel cache between processes, avoiding repeated AST
             # specialization during scene.build(). Keep static mode opt-in.
-            "performance_mode": bool(
-                a.cfg.use_gpu and getattr(a.cfg, "genesis_performance_mode", False)
-            ),
+            "performance_mode": static_physics_arrays(a.cfg),
         }
         gs.init(**init_kwargs)
         a.sim_scene.robot_urdf_path = urdf_path
@@ -3640,10 +3737,13 @@ class RuntimePrep:
             show_viewer=bool(a.cfg.enable_viewer),
         )
 
-        if a.cfg.floor:
-            floor_ent = a.sim_scene.scene.add_entity(gs.morphs.Plane())
-        else:
-            floor_ent = None
+        from elesim_sim.simulation.scene_artifact import (
+            add_scene_artifact, bind_floor, scene_floor_recipe, verify_built_environment,
+            verify_scene_revision,
+        )
+        default_floor, scene_revision = scene_floor_recipe(a.cfg.floor, a.cfg.scene_manifest)
+        if default_floor:
+            a.sim_scene.scene.add_entity(gs.morphs.Plane())
 
         t_robot = time.perf_counter()
         from elesim_sim.robot.arm.gear_chain import GearedModel, bind_gears
@@ -3665,7 +3765,7 @@ class RuntimePrep:
 
             validate_initial_stand_pose(ent)
             go2_entity = ent
-            print(f"[runtime] GO2+arm spawned at {go2_pos} fixed=false from {urdf_path}")
+            print(f"[runtime] GO2+arm spawned at {go2_pos} fixed={str(diagnostic_base_fixed).lower()} from {urdf_path}")
         else:
             go2_entity = None
             ent = a.sim_scene.scene.add_entity(
@@ -3699,11 +3799,10 @@ class RuntimePrep:
             a.sim_scene.mock_object_entities[artifact.asset_id] = a.sim_scene.scene.add_entity(morph, **options)
 
         if a.cfg.scene_manifest:
-            from elesim_sim.simulation.scene_artifact import add_scene_artifact, verify_scene_revision
             a.imported_scene, a.imported_scene_entities = add_scene_artifact(
-                a.sim_scene.scene, gs, a.cfg.scene_manifest)
+                a.sim_scene.scene, gs, a.cfg.scene_manifest, expected_revision=scene_revision)
 
-        if a.cfg.genesis_warm_nonconvex and not a.cfg.genesis_performance_mode:
+        if a.cfg.genesis_warm_nonconvex and not init_kwargs["performance_mode"]:
             from elesim_sim.simulation.scene_rebuild import add_collision_warmup
 
             add_collision_warmup(a.sim_scene.scene, gs)
@@ -3748,8 +3847,10 @@ class RuntimePrep:
         if before_build is not None:before_build(a.sim_scene.scene)
         t_build = time.perf_counter()
         print("[runtime] building scene: solver, collision filtering and kernel compilation", flush=True)
-        warm_ideal = a.cfg.use_gpu and a.cfg.arm_control_mode == "ideal"
+        warm_ideal = physics_gpu and a.cfg.arm_control_mode == "ideal"
         build_physics_scene(a.sim_scene.scene, warmup=_warm_ideal_substeps if warm_ideal else None)
+        if a.cfg.scene_manifest:
+            verify_built_environment(a.imported_scene, a.imported_scene_entities)
         if build_only:
             print("[runtime] scene built in %.2fs" % (time.perf_counter() - t_build), flush=True)
             if use_go2 and go2_entity is not None and not diagnostic_base_fixed:
@@ -3763,9 +3864,7 @@ class RuntimePrep:
             renderer = a.sim_scene.scene.visualizer.rasterizer._renderer
             if renderer is not None:
                 check_camera_renderer(renderer, use_gpu=bool(a.cfg.use_gpu), label="sync_legacy")
-        if floor_ent is not None:
-            floor_ent.set_friction(float(a.cfg.floor_friction))
-            a.sim_scene.floor_link_indices = tuple(link.idx for link in floor_ent.links)
+        floor_ent = bind_floor(a.sim_scene, gs, enabled=a.cfg.floor, friction=a.cfg.floor_friction)
         from elesim_sim.robot.arm.actuation import PositionGains
         from elesim_sim.simulation.materials import apply_link_friction
         apply_link_friction(ent,arm=a.cfg.arm_friction,feet=a.go2_locomotion_config.mpc_physical_friction)
@@ -3862,6 +3961,8 @@ class RuntimePrep:
                 from elesim_sim.vision.sim_camera.publisher_process import SimCameraPublisherProcess
                 publisher = SimCameraPublisherProcess
                 dimensions = dict(width=int(a.cfg.sim_camera_width), height=int(a.cfg.sim_camera_height))
+                if a.rgbd_wire_format == "encoded-rgbd-v1":
+                    dimensions["send_depth"] = bool(a.cfg.sim_camera_depth)
             else:
                 from elesim_sim.vision.sim_camera import SimCameraPublisher
                 publisher = SimCameraPublisher
@@ -4622,6 +4723,13 @@ class SimRuntime:
                         and scene.go2_entity is not None and scene.go2 is not None
                         and not scene.go2.mirror_mode):
                     feedback_snapshot = scene.go2.posture_feedback_snapshot()
+                if (feedback_due and feedback_snapshot is None and scene.go2_entity is not None
+                        and (scene.go2 is None or not scene.go2.mirror_mode)
+                        and scene.mover is not None and scene.mover.entity is scene.go2_entity
+                        and getattr(a.cfg, "cpu_physics", False)):
+                    from elesim_sim.simulation.genesis.control_state import EntityFeedback
+
+                    feedback_snapshot = EntityFeedback.read_cpu(scene.go2_entity)
                 self._refresh_tip_feedback_cache(feedback_due, feedback_snapshot)
                 sim_tip = self._sim_tip_cache
                 sim_tip_dir = self._sim_tip_dir_cache
@@ -4718,12 +4826,33 @@ class SimRuntime:
                 camera_options = {}
                 if share_camera_state:
                     camera_options["snapshot_factory"] = a.sim_scene._shared_camera_snapshot()
+                lidar = getattr(scene, "lidar_worker", None)
+                # Sample both request clocks before either sensor reads Genesis.
+                # Separate reads can straddle a wall deadline and leave two
+                # equal-rate streams one physics tick apart for an entire run.
+                # Actual timestamps still belong to the measured pose.
+                request_wall_s = None
+                defer_camera = False
+                if lidar is not None and did_step:
+                    request_wall_s = time.monotonic()
+                    capture_time = scene.sim_time_s(float(a.params.dt))
+                    ticket = lidar.capture(capture_time, partial(
+                        scene._capture_lidar_pose, capture_time,
+                        moving_target=a.spawn.sim_target_enable and a.spawn.sim_target_gravity,
+                    ), request_wall_s=request_wall_s)
+                    if ticket is not None:
+                        camera_options["snapshot_factory"] = lambda ticket=ticket, **_: ticket
+                    elif not (self._force_hand_eye_capture or hand_eye_needs_frame):
+                        # Rejoin the next common deadline after a forced camera
+                        # shot, e.g. while paused or priming a replacement scene.
+                        defer_camera = lidar.awaiting_shared_pose(float(a.cfg.sim_camera_max_hz))
                 if did_step or self._force_hand_eye_capture or hand_eye_needs_frame:
-                    hand_eye_submitted = a.sim_scene.maybe_publish_camera(
+                    hand_eye_submitted = not defer_camera and a.sim_scene.maybe_publish_camera(
                         arm_q=arm_q,
                         max_hz=float(a.cfg.sim_camera_max_hz),
                         sim_time_s=a.sim_scene.sim_time_s(float(a.params.dt)),
                         force=self._force_hand_eye_capture,
+                        request_wall_s=request_wall_s,
                         rgb_enabled=bool(a.cfg.sim_camera_rgb),
                         depth_enabled=bool(a.cfg.sim_camera_depth),
                         **camera_options,
@@ -4758,24 +4887,33 @@ class SimRuntime:
                             max_hz=float(a.cfg.sim_observer_camera_max_hz),
                             sim_time_s=a.sim_scene.sim_time_s(float(a.params.dt)),
                             force=observer_dirty,
-                            **camera_options,
+                            **(camera_options if share_camera_state else {}),
                         )
+                paced = did_step and bool(getattr(a.params, "realtime", True))
+                if paced:
+                    factor = float(getattr(a.params, "realtime_factor", 1.0)) * float(self.operator.speed)
+                    window = getattr(lidar, "publication_window", None)
+                    if window is not None:
+                        window.offer(scene.pacing_deadline(float(a.params.dt), factor))
                 perf.section("camera", t_sec)
                 t_sec = time.perf_counter()
-                if did_step and bool(getattr(a.params, "realtime", True)):
-                    a.sim_scene.throttle_realtime(
-                        float(a.params.dt),
-                        realtime_factor=(
-                            float(getattr(a.params, "realtime_factor", 1.0))
-                            * float(self.operator.speed)
-                        ),
-                    )
+                # Publish the solved state in the available slack. This keeps
+                # status publication off the path to the next step.
+                status_first = paced and scene.uses_isolated_pacing(a.params.dt, factor)
+                if status_first:
+                    self._publish_simulation_status()
+                    perf.section("status", t_sec)
+                    t_sec = time.perf_counter()
+                if paced:
+                    a.sim_scene.throttle_realtime(float(a.params.dt), realtime_factor=factor,
+                                                  feedback_due=feedback_due)
                 elif not did_step:
                     time.sleep(min(0.02, float(a.params.dt)))
                 perf.section("pacing", t_sec)
-                t_sec = time.perf_counter()
-                self._publish_simulation_status()
-                perf.section("status", t_sec)
+                if not status_first:
+                    t_sec = time.perf_counter()
+                    self._publish_simulation_status()
+                    perf.section("status", t_sec)
                 perf.report_if_due()
         except KeyboardInterrupt:
             pass
@@ -4831,6 +4969,9 @@ class GenesisApp:
         viewer_enabled = bool(self.cfg.enable_viewer)
         visualizer_max_hz = max(0.0, float(getattr(self.cfg, "visualizer_max_hz", 0.0)))
         self.sim_scene = SimScene(
+            _isolated_cpu_pacing=bool(getattr(self.cfg, "cpu_physics", False)
+                                      and getattr(self.cfg, "physics_core", -1) >= 0
+                                      and getattr(self.cfg, "physics_isolate_workers", False)),
             frame_hub=frame_hub,
             video_mailboxes=video_mailboxes,
             camera_gpu_convert=bool(self.cfg.camera_gpu_convert),
@@ -4952,6 +5093,24 @@ class GenesisApp:
                     f"wait after controller initialization={time.perf_counter() - t_wait:.2f}s",
                     flush=True,
                 )
+            if getattr(self.cfg, "lidar_hz", 0.) > 0:
+                from elesim_sim.simulation.lidar_worker import LidarWorker
+
+                spec = runtime.camera_render_spec(urdf_path)
+                # Even a camera-free run needs the full named joint order.
+                self.sim_scene.camera_joint_names = tuple(spec.robot_joint_names)
+                lidar = self.sim_scene.lidar_worker = LidarWorker(
+                    hz=self.cfg.lidar_hz, stride=self.cfg.lidar_stride,
+                    separate_process=self.cfg.lidar_process, settings=self.dds_settings,
+                    pace_publication=bool(self.cfg.lidar_process and self.cfg.cpu_physics
+                                          and self.cfg.physics_isolate_workers and self.params.realtime),
+                    endpoint_id=self.rgbd_endpoint_id, boot_id=self.rgbd_boot_id,
+                )
+                lidar.configure(spec, self.sim_scene.camera_render_epoch,
+                                timeout_s=self.cfg.camera_worker_start_timeout_s)
+                print(f"[sim-lidar] virtual Go2 sensor ready at up to {self.cfg.lidar_hz:g} Hz, "
+                      f"stride={self.cfg.lidar_stride}, separate_process={self.cfg.lidar_process}",
+                      flush=True)
         except BaseException:
             # A worker may already own a CUDA context when the main scene
             # fails to build (or vice versa).  Always tear it down before
@@ -5002,11 +5161,21 @@ class GenesisApp:
             self.sim_scene.close_frame_dispatchers()
             self.sim_scene.close_camera_publishers()
             raise
-        if self.runtime_ready_event is not None:
-            self.runtime_ready_event.set()
-            print("[runtime] scene/media readiness gate opened", flush=True)
         try:
-            SimRuntime(self).run()
+            from elesim_sim.simulation.physics_cpu import physics_affinity
+            with physics_affinity(getattr(self.cfg, "physics_core", -1)):
+                # Scene and JIT setup create a large Python object graph.
+                # Pay one full scan before admitting the first control tick.
+                # Keep automatic collection and its thresholds unchanged.
+                if getattr(self.cfg, "cpu_physics", False) and gc.isenabled():
+                    started = time.perf_counter()
+                    reclaimed = gc.collect(2)
+                    print(f"[runtime] CPU startup GC reclaimed={reclaimed} "
+                          f"elapsed_ms={(time.perf_counter()-started)*1000.:.2f}", flush=True)
+                if self.runtime_ready_event is not None:
+                    self.runtime_ready_event.set()
+                    print("[runtime] scene/media readiness gate opened", flush=True)
+                SimRuntime(self).run()
         finally:
             self.sim_scene.close_frame_dispatchers()
             # Construction can fail before SimRuntime enters its cleanup block.
@@ -5091,8 +5260,8 @@ def run_runtime(
         manifest = Path(args.scene_manifest).expanduser().absolute()
         sim_cfg = replace(sim_cfg, scene_manifest=str(manifest))
     if sim_cfg.scene_manifest:
-        from elesim_protocol.scene_artifact import SceneArtifact
-        SceneArtifact.load(sim_cfg.scene_manifest)
+        from elesim_sim.simulation.scene_artifact import verify_scene_revision
+        verify_scene_revision(sim_cfg.scene_manifest)
     spawn_cfg = bundle.spawn_config
     if str(model_bundle).strip():
         sim_cfg = replace(
@@ -5167,7 +5336,11 @@ def run_runtime(
         elif build_only:
             app.build_physics()
         else:
-            app.run()
+            from elesim_sim.simulation.physics_cpu import worker_affinity
+
+            with worker_affinity(getattr(sim_cfg, "physics_core", -1),
+                                 isolate_workers=getattr(sim_cfg, "physics_isolate_workers", False)):
+                app.run()
     finally:
         # The supported Genesis teardown persists compiled kernels. Do not
         # dump Quadrants caches while the live runtime still owns the kernels.

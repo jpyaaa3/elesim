@@ -6,6 +6,53 @@
 registry다. 새 메시지·field·QoS는 구현보다 먼저 protocol/schema 결정을
 기록하고 registry, validator, contract test, process smoke를 함께 바꾼다.
 
+### 라이다 관측 v1
+
+기존 v6의 선택 capability `sensor.lidar.v1`를 추가한다. 전용 typed DDS
+`elesim_interfaces/msg/LidarScan`을 쓰고 기존 PeerEnvelope, 영상 IDL,
+descriptor 필드와 구동·세션 계약은 유지한다. 구독은 capability를 제공하는
+선택 대상에 한정한다. 이 계약을 모르는 v6 노드는 해당 토픽을 열지 않는다.
+
+|항목|규약|
+|---|---|
+|토픽|기존 DDS namespace 아래 `sensors/<peer_node_key(endpoint_id)>/lidar`|
+|방향|Sim 또는 Robot이 자기 토픽만 발행, Pilot만 구독. Unitree 사설 DDS와 분리|
+|QoS|BEST_EFFORT, VOLATILE, KEEP_LAST 1, lifespan 1초|
+|식별|매 샘플의 PeerRef endpoint 및 boot 일치, uint64 scan_sequence와 양의 촬영 시각 증가|
+|좌표|센서 좌표의 XYZ m, float32 최대 65,536점, 행 우선 T_BL float64 16개, calibration_id 고정|
+|시간|capture_time은 발행 호스트의 영상과 같은 시계로 보정한 기준 시각. raw_time_s와 clock_kind는 원시 시각과 종류, uncertainty_s는 보정 불확도|
+|스캔|point_time_s는 비어 있거나 점별 기준 시각 대비 초 단위 오프셋. 이미 기준 시각으로 보정한 점에는 빈 배열과 deskewed=true를 보낸다|
+|효과|관측 전용. lease, 명령 순번, 제어 큐와 독립이며 RGB가 없을 때도 본체를 추적한다|
+
+명시된 최대 길이, 유한성, 강체 변환, 채널 정합을 검사한다. 세션 도중
+부팅·보정·변환·시계가 달라지면 기존 지도에 이어 붙이지 않는다.
+시각을 확인할 수 없는 영상은 짝짓지 않는다. 라이다가 끊기면 손실을
+표시하고 다른 거리 모드의 관측을 자동으로 섞지 않는다.
+
+### Unitree 전용 라이다 IPC v1
+
+전용 브리지 내부에서만 [Go2의 `/utlidar/cloud`](https://github.com/unitreerobotics/unitree_ros2/blob/668d1ec5a05d1c38d3306bdca7d59f2ba3581a88/README.md#L529)를
+`sensor_msgs/msg/PointCloud2`로 구독한다. 실제 기기의 프레임·시간과
+외부 보정을 확인한 경우에만 켠다. 이 경로는 선택적이며 Robot의 공용
+라이다 관측 v1과 DDS v6의 IDL·QoS·권한은 그대로 유지한다.
+
+제어 IPC v2의 64 KiB 패킷과 분리해 같은 경로 뒤에 `.lidar`를 붙인
+로컬 `AF_UNIX SOCK_STREAM`을 사용한다. 양쪽에서 `SO_PEERCRED`로 상대
+계정을 확인하고 Robot은 제어 IPC에서 받은 브리지 부팅 ID와 대조한다.
+전용 브리지가 Robot으로만 관측을 보낸다. 별도 역방향 명령이나 응답은 없다.
+최신 관측 한 건을 대기시키며 아직 송신 중인 관측을 포함해 수명은 0.5초다.
+형식·길이·시각·순서 위반은 센서 경로에서 거부한다. 제어 keepalive와
+deadman, 팔 및 본체 안전 처리는 이 관측에 의존하지 않는다.
+
+바이너리 v1은 little-endian 헤더 `<4sBBHIIQ4d32sHH`로 시작한다.
+순서대로 ELDR, 버전, flags, 헤더 전체 바이트, 점 데이터 바이트, 점 개수,
+순번, 보정 시각·원시 시각·불확도·인계 단조 시각, 브리지 부팅 UUID hex,
+보정 ID와 시계 종류의 UTF-8 바이트 길이다. 이어서 T_BL 16개 float64,
+보정 ID와 시계 종류를 붙인다. 헤더는 최대 380바이트다. 본문은 XYZ와
+선택 점별 시각의 float32 배열이며 최대 1 MiB다. flags 0은 점 시각 없음,
+1은 점별 시각, 2는 보정 완료다. Robot에서 설정과 시계를 대조한 뒤
+선택된 Robot endpoint와 boot를 써서 공용 라이다 메시지로 발행한다.
+
 ### 현장 진단 필드
 
 Protocol 6, view schema 1의 선택 필드 `arm_trajectory.failure_origin`은
@@ -40,6 +87,16 @@ lease가 없다. 이 경우 마지막 송신 당시 경로와 현재 경로가 �
 `scene_artifact.py`가 JSON/OBJ를 검증하며 scene bundle은 별도로 staging한다.
 DDS wire major 6, registry, QoS와 motion authority에는 변경이 없다.
 파일 경계는 [`model_integration.md`](model_integration.md)를 참조한다.
+
+환경 번들 schema 2와 3도 로컬 파일 계약이다. 3은 라이다 환경의 기존
+6개 파일에 `inspection/` 아래 `environment.obj`, `environment.mtl`,
+`atlas_000.png`, `observed.u8` 네 개와 최상위 `inspection` 정보를 더한다.
+각 파일의 고정 경로, 크기, SHA-256, 메시·재질·텍스처·면별 마스크를 검증한다.
+출처는 보강 방식(`rgbd` 또는 `stereo`), 녹화 지문과 부모 보고서·추정·광선
+파일의 지문이다. 원본 대조는 Pilot이 내보낼 때 수행한다. Sim은 파일
+집합과 지문 형식을 검증하고 요청된 전체 manifest 지문과 비교한다.
+구판은 schema 3을 거절한다. 기존 schema 2와 DDS의 명령·응답·버전·권한은
+유지한다. 번들 자체를 DDS로 전송하지 않는다.
 
 자동 평지 병진용 선택 필드 `home_gait_brake_circle`은 protocol 6에서
 `simulation.home_gait.local_brake.v1`을 광고한 Sim에만 보낸다. 값은
@@ -538,6 +595,88 @@ it uses the same encoded frame type with `has_depth=false`. The left-eye
 `rgbd` stream remains the perception input and carries registered depth. This
 named optional stream and separate topic do not change the ROS message or
 protocol major version.
+
+For asynchronous Sim with wrist depth explicitly disabled, the encoded left-eye
+stream uses the existing color-only representation. It sets `has_depth=false`,
+omits depth bytes and codec metadata, and sets the scale to zero. Identity,
+time, calibration, joints and color are preserved. This uses the existing
+optional-depth fields and does not change v6, topic names, QoS or permissions.
+Depth consumers must still require a valid depth channel.
+
+SLAM은 v6의 기존 operator 요청과 상태 메시지를 확장한다. Pilot이
+`slam_status`를 제공하면 UI가 `start_slam`, `pause_slam`, `resume_slam`,
+`finish_slam`, `cancel_slam`, `export_slam`을 요청할 수 있다. 지도는 최대
+768점과 256개 경로 표본으로 줄인다. 이 요청들은 구동 권한을 만들지 않는다.
+기본 `start_slam(mode)`는 한 프레임의 관측도 최종 지도에 허용한다.
+UI는 `slam_status.modes`에 `auto`가 있을 때만 이 값을 보낼 수 있다.
+Pilot은 `requested_mode`에 요청을 보존한다. 자동 선택 중에는 `mode`가
+`auto`이고 정합이 확인되면 `lidar` 또는 `rgbd`로 고정된다.
+Pilot이 라이다와 왼쪽 RGB-D 브로커를 모두 지원하고 `slam_status.modes`에
+`lidar_inspection`을 명시했을 때만 UI에서 이 값을 선택할 수 있다.
+요청한 경우 `requested_mode`는 `lidar_inspection`, 실제 `mode`는
+`lidar`다. `auto`는 보강을 선택하지 않는다. 별도의 토픽이나 구동 권한이
+필요하지 않은 v6 선택 기능이다. 기존 사진의 시간·식별 검사를 유지한다.
+`selection_reason`은 현재 추적 상태의 `reason`과 별도로 선택 근거를 전한다.
+선택 필드 `recoveries`는 검증된 장시간 단절 복구 횟수다. `path_breaks`는
+축소된 `path`에서 바로 앞 점과 선을 잇지 않을 위치의 오름차순 인덱스다.
+0부터 세며 첫 점을 제외한다. 최대 255개다. UI는 단절 표시가 잘못되거나
+복구 후 누락된 경우 경로선을 숨기고 자세와 표면은 유지한다.
+수집 상태는 다음 선택 필드를 쓴다. 값이 없는 필드는 수치 0과 구분한다.
+
+| 필드 | 의미 |
+| --- | --- |
+| `tracking_hz` | Pilot이 최근 1초에 채택한 자세 수. 최근 256개까지만 센다. |
+| `scan_points` | 마지막 라이다 입력의 점 수. 정합에 실패한 입력도 포함한다. |
+| `pair_skew_ms` | 일치한 사진과 스캔의 시각 차이 절댓값. 사진이나 시각이 없으면 null이다. |
+| `recorded_bytes` | 센서 프레임과 인덱스의 누적 바이트 수. 기록 확정 후 manifest도 포함한다. |
+| `inspection_frames` | 명시적 손목 검사에서 저장한 깊이 프레임 수. 최대 128장이다. |
+| `inspection_faces` | 내보낸 시각용 보조 메시의 삼각형 수. 생성되지 않았으면 0이다. |
+| `inspection_reason` | 보강하지 못한 이유. 최대 256자이며 성공 시 빈 문자열이다. |
+| `accepted_loops` | 최적화가 끝난 뒤 `loops` 후보 중 그래프에 사용한 수. |
+
+`age_s`는 Pilot 수집기가 마지막으로 채택된 입력을 읽은 뒤의 경과 시간이다.
+`latency_ms`는 이번 입력을 읽은 뒤 기록과 정합, 미리보기 처리를 마칠 때까지의
+시간이다. UI는 스냅샷 캐시에 머문 시간을 더해 이전 자세의 경과 시간을 표시한다.
+모두 기존 v6 스냅샷의 선택 필드로 IDL과 QoS는 유지한다.
+Pilot이 `slam_status.support_options`로 정수 배열 `[1, 3]`을 보낸 경우에만
+UI가 선택적인 두 번째 인자 3을 보낸다. 최종 지도 기준을 바꾸는 옵션이다.
+`slam_status.icp_point_options`의 정수 배열이 `[6000, 3072, 1536]`과 정확히
+일치하고 모드가 `auto`, `lidar`, `lidar_inspection` 중 하나일 때만 UI가 정합 상한을 선택하게 한다.
+기본값을 선택하면 기존 호출 형식을 유지한다. 다른 상한을 고르면
+`start_slam(mode, min_scans, icp_points)`를 보내며 기본 `min_scans`는 1이다.
+Pilot은 지원하지 않는 모드·형식·값을 센서 열기 전에 거부한다. 라이다가
+선택되면 해당 세션의 `slam_status.icp_points`와 지도 보고서에 실제 상한을
+기록한다. RGB-D로 전환한 경우 이 값은 표시하지 않는다. 이 추가 선택
+필드는 기존 operator 요청·상태에만 적용하며 v6 IDL, 레지스트리의 메시지
+종류, QoS, 명령권과 타임아웃을 그대로 유지한다.
+환경 파일은 DDS 밖에서 준비하며 기존 Sim 장면 명령과 별도 세션을 사용한다.
+
+기본 `export_slam(x, y, z, yaw_deg)`는 모든 조각을 남긴다. 선택적 상태
+`collision_patches`, `collision_limit`, `omitted_patch_area_m2`는 실제
+조각 수와 Sim 한도, 이미 제외한 면적이다. 한도를 초과하면 UI는 불러오기를
+막는다. Pilot이 `patch_retry`에 남길 수와 제외할 수·면적·최소 면적을
+제안하면, 사용자 선택 시에만 `export_placement`의 네 숫자 뒤에 기존
+`scene_revision`을 다섯 번째 인자로 보낸다. Pilot은 세션 내 원본과 요청한
+배치, 입력 파일 지문과 제외량을 대조한다. UI는 임의의 면적 기준을 정하거나
+메시를 전송하지 않는다. 기존 v6 operator 요청에 선택적 인자만 추가했다.
+
+기존 v6 Robot telemetry의 선택적 `slam_arm_samples`는 원래 계측한
+팔 관절을 라이다 자체 반사 제거에 사용한다. `q_source=measured`일 때만
+1~16행을 시간순으로 보낸다. 행은 숫자 여섯 개
+`[wall_s, monotonic_s, linear_m, roll_rad, bend1_rad, bend2_rad]`다.
+두 시각은 양의 초 단위이며 엄격히 증가하고 단일 묶음은 0.5초 이내다.
+한 묶음 안에서 두 시계의 차이가 2 ms 이상 바뀌면 이력을 다시 시작한다.
+Pilot은 같은 Robot endpoint와 boot의 실측만 최대 64개 유지하고
+시각이 일치하거나 양옆 간격이 50 ms 이하인 점에만 해당 관절을 사용한다.
+센서가 없거나 구버전 Robot이 이 필드를 생략하면 기존 사진의 촬영 시각
+관절 또는 미측정 범위를 사용한다. 기존 v6 수신자는 미사용 필드를
+무시할 수 있다. 메시지 형식·토픽·QoS·권한·구동 계약은 변경하지 않는다.
+
+Robot telemetry의 선택적 `slam_gravity`에는 카메라 seq, 촬영 시각,
+calibration_id와 왼쪽 광학 좌표의 위 방향이 들어간다. Pilot은 source와
+boot를 포함해 정확히 대응하는 관측만 받는다. 최대 4프레임 또는 150 ms를
+기다리고 짝이 없으면 수직 기준 없이 추적한다. 영상 IDL, QoS와 사설
+Unitree DDS 접근 범위는 유지한다.
 
 Pilot also publishes the left-eye color-only preview to the configured
 `rgbd.wire.left_preview_topic` (normally

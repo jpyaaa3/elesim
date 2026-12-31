@@ -39,7 +39,10 @@ elesim-dev python3 workbench/tests/system/smoke_topology.py
 
 Prefer `python -m workbench...` when importing another workbench module. New
 raw output goes under `evidence/generated/`; promote only compact, reproducible
-evidence to `evidence/curated/`.
+evidence to `evidence/curated/`. Use a run-owned temporary directory for staging copies,
+frames and temporary dependencies. After verifying the retained results and media,
+remove that run’s staging files on each host and confirm the space reclaimed.
+Preserve shared caches and original experiment evidence.
 
 Test folders are selected by the matrix in `tools/quality/check.py`. Numeric
 scenario filenames encode workflow phase, not pytest ordering or shared state.

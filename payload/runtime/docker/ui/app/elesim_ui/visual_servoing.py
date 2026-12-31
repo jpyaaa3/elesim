@@ -39,6 +39,7 @@ class ServoingController:
         self.asset_id = 'demo_box'
         self.position, self.euler_deg = [.5, 0., .4], [0., 0., 0.]
         self.scene_reference = ''
+        self.scene_digest = ''
         self.strategy = 0
         self.notice = self.error = ''
         self.solution = {}
@@ -167,6 +168,10 @@ class ServoingController:
                 return 'Selected Sim does not support runtime scene loading.'
             if action == 'load_scene' and not self.scene_reference.strip():
                 return 'Enter a staged scene bundle reference.'
+            if action == 'load_scene' and self.scene_digest.strip():
+                digest = self.scene_digest.strip()
+                if len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
+                    return 'Enter the 64 lowercase hexadecimal digits of the manifest SHA-256.'
             if action == 'apply':
                 if not v.reconstructed or not v.scan.get('scene_reference') or not v.scan.get('scene_revision'):
                     return 'Complete a scan with a published scene bundle first.'
@@ -359,6 +364,8 @@ class ServoingController:
                     'clear_scene':('clear_scene',None), 'apply':('load_scene',None),
                     'resume_sim':('resume',None),
                 }[action]
+                if action == 'load_scene' and self.scene_digest.strip():
+                    args['expected_revision'] = self.scene_digest.strip()
                 request = self.session.load_scan_result(self.service.object_scan) if action == 'apply' else self.session.send_command(command,args)
                 if not request:
                     raise ValueError(self.session.snapshot.last_error or 'Sim did not accept this command.')

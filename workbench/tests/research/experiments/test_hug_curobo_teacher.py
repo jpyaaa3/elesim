@@ -14,6 +14,8 @@ from workbench.tests.research.experiments.test_hug_reverse_rl import path_fixtur
 
 def evidence(tmp_path):
     path, task=path_fixture()
+    path['joint_qd'][100, 3] = .125
+    path['object_vel'][100, 0] = .004
     task.update(schema='hug-reverse-ga-plan',version=1,source_sha256=digest(),
                 simulation_context=dict(model_sha256=asset_digest()))
     root=tmp_path/'native';root.mkdir()
@@ -47,12 +49,21 @@ def test_native_teacher_preserves_provenance_and_velocities_without_ga_generatio
     assert result['reference_producer']=='curobo-v2' and result['reverse_plan']==task
     assert (tmp_path/'ppo/teacher-provenance.json').read_bytes()==(root/'provenance.json').read_bytes()
     assert result['physical_reset_pool_validated'] is False
+    with np.load(tmp_path/'ppo/reference-path.npz') as saved:
+        assert saved['joint_qd'][100, 3] == .125
+        assert saved['object_vel'][100, 0] == .004
     assert not list(root.glob('generation-*'))
     assert 'candidate-0001/verification-3/states.npz' in result['source_files']
 
 
-@pytest.mark.parametrize('damage',['native_collision','prefix','replay_failed','unsafe_replay','winner_escape'])
-def test_rejected_or_modified_native_evidence_never_enters_ppo(tmp_path,damage):
+@pytest.mark.parametrize('damage,reason', [
+    ('native_collision', 'Native path/collision/dynamics'),
+    ('prefix', 'Native path/collision/dynamics'),
+    ('replay_failed', 'three successful independent replays'),
+    ('unsafe_replay', 'Rejected samples'),
+    ('winner_escape', 'Invalid cuRobo winner'),
+])
+def test_rejected_or_modified_native_evidence_never_enters_ppo(tmp_path,damage,reason):
     root,_=evidence(tmp_path)
     completion=json.loads((root/'completion.json').read_text())
     if damage=='native_collision':completion['planner_result']['candidates'][0]['validation']['collision_valid']=[[False]]
@@ -64,7 +75,7 @@ def test_rejected_or_modified_native_evidence_never_enters_ppo(tmp_path,damage):
         with np.load(f,allow_pickle=False) as raw:data={k:raw[k].copy() for k in raw.files}
         data['wrong'][100,0]=True;np.savez_compressed(f,**data)
     contracts.save(root/'completion.json',completion)
-    with pytest.raises(ValueError):teacher.prepare(root,tmp_path/'ppo')
+    with pytest.raises(ValueError, match=reason):teacher.prepare(root,tmp_path/'ppo')
     assert not (tmp_path/'ppo').exists()
 
 

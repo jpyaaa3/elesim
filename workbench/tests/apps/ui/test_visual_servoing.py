@@ -146,6 +146,18 @@ def test_running_scan_blocks_scene_changes_and_competing_motion(ready, action):
     assert not cache.requests
 
 
+def test_staged_environment_revision_checked_before_sending(ready):
+    c, _, _, session = ready
+    calls = []
+    session.send_command = lambda name, args: calls.append((name, args)) or 'load-1'
+    c.scene_reference = 'room/bundle/scene.json'
+    c.scene_digest = 'invalid'
+    assert not c.perform('load_scene') and not calls
+    c.scene_digest = 'a' * 64
+    assert c.perform('load_scene')
+    assert calls == [('load_scene', {'manifest': c.scene_reference, 'expected_revision': 'a' * 64})]
+
+
 def test_apply_uses_published_revision_and_only_its_matching_ack(ready):
     c, _, cache, session = ready
     scan = dict(phase='completed',active=False,job_id='job-a', sim_id='sim-preview',

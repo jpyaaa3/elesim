@@ -136,13 +136,13 @@ def test_base_travel_forecast_does_not_depend_on_world_heading_during_sideways_d
     np.testing.assert_allclose(rotated_end, end @ rotation.T, atol=1e-12)
 
 
-@pytest.mark.parametrize('current_yaw', [0., .8])
-def test_blocked_support_never_forecasts_operator_yaw_while_balance_requests_zero(current_yaw):
+@pytest.mark.parametrize('blocked,current_yaw', [(True, 0.), (True, .8), (False, 0.)])
+def test_touchdown_heading_respects_support_gate_and_pending_turn(blocked, current_yaw):
     from workbench.tests.apps.sim.scenarios.go2.test_68_accelerating_footholds import FEET
     c = PyMpcGenesisController.__new__(PyMpcGenesisController)
     c._solver = SimpleNamespace(backend='jax_mppi')
     c._config = SimpleNamespace(foot_placement_scale=1.35, z_pos_des_m=.3)
-    c._contact_gait = SimpleNamespace(blocked=True)
+    c._contact_gait = SimpleNamespace(blocked=blocked)
     c._nominal_foot_offsets_body = FEET.copy()
     c._command_shaper = Go2CommandShaper(
         current=Go2Command(vx=.8,yaw_rate=current_yaw), target=Go2Command(vx=.8,yaw_rate=.8))
@@ -150,6 +150,18 @@ def test_blocked_support_never_forecasts_operator_yaw_while_balance_requests_zer
     _, _, future_rotations = c._predict_touchdowns([0.,0.,.3],
         Rotation.from_euler('z',.7).as_matrix(), [.5,.4,0.], np.zeros(3), [.8,0.,0.],
         0., np.full(4,.18), .6/2.2, base_rotation=rotation)
-    np.testing.assert_allclose(future_rotations, np.broadcast_to(rotation,(4,2,3,3)),atol=1e-12)
+    if blocked:
+        expected = np.broadcast_to(rotation, (4, 2, 3, 3))
+    else:
+        times = np.array([.18, .18 + .6/2.2 + .06])
+        angles = c._command_shaper.preview_yaw_displacement(times)
+        assert np.all(angles > 0.)
+        expected = np.broadcast_to(Rotation.from_euler('z', angles).as_matrix() @ rotation,
+                                   (4, 2, 3, 3))
+    np.testing.assert_allclose(future_rotations, expected, atol=1e-12)
+    np.testing.assert_array_equal(c._nominal_foot_offsets_body, FEET)
+    assert not np.shares_memory(future_rotations, rotation)
+    future_rotations[0, 0] = 0.
+    np.testing.assert_allclose(future_rotations[1:], expected[1:], atol=1e-12)
     assert c._command_shaper.current.yaw_rate == current_yaw
     assert c._command_shaper.target.yaw_rate == .8

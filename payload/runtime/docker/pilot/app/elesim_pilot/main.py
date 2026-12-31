@@ -107,6 +107,7 @@ class _ControlFacade:
         self._mock_hug: MockHugCoordinator | None = None
         self._arm_trajectory: ArmTrajectory | None = None
         self._object_scan: LiveScan | None = None
+        self._slam = None
         self._mobile = None
         self._home_return = None
         self._home_payload = None
@@ -128,6 +129,30 @@ class _ControlFacade:
 
     def cancel_mobile_manipulation(self):
         return self._mobile.cancel()
+
+    @property
+    def slam_status(self):
+        return self._slam.status() if self._slam else {}
+
+    def start_slam(self, mode, min_scans=1, icp_points=None):
+        if not self._slam:
+            raise RuntimeError("SLAM requires a configured Go2 arm and ZED Mini")
+        return self._slam.start(mode, min_scans=min_scans, icp_points=icp_points)
+
+    def pause_slam(self):
+        return self._slam.pause()
+
+    def resume_slam(self):
+        return self._slam.resume()
+
+    def finish_slam(self):
+        return self._slam.finish()
+
+    def cancel_slam(self):
+        return self._slam.cancel()
+
+    def export_slam(self, x, y, z, yaw_deg, retry_revision=None):
+        return self._slam.export(x, y, z, yaw_deg, retry_revision)
 
     @property
     def object_scan(self):
@@ -669,10 +694,14 @@ class _ControlFacade:
         return self._connection.select_imu_model(model.command_payload())
 
     def configure_target_stream(self, descriptor: dict) -> None:
+        if self._slam:
+            self._slam.bind(None)
         self._close_rgbd_relays()
         streams = descriptor.get("streams", {})
         raw_stream = streams.get("rgbd") if isinstance(streams, dict) else None
         if not isinstance(raw_stream, dict):
+            if self._slam:
+                self._bind_mapping_source(descriptor, "", "")
             return
         stream = MediaStreamDescriptor.from_dict(raw_stream)
         if stream.transport != MEDIA_TRANSPORT_DDS or stream.media_kind != MEDIA_KIND_RGBD:
@@ -713,6 +742,7 @@ class _ControlFacade:
                 f"[pilot_agent] RGB-D left preview source={source_topic} "
                 f"broker={self._rgbd_left_preview_topic} depth=omitted"
             )
+        right_broker_topic = ""
         raw_right_stream = streams.get("rgbd_right")
         if isinstance(raw_right_stream, dict):
             right_stream = MediaStreamDescriptor.from_dict(raw_right_stream)
@@ -752,16 +782,48 @@ class _ControlFacade:
             sim_camera_wire_format=consumer_format,
         )
         self._service.update_perception_config(updated)
+        if self._slam:
+            self._bind_mapping_source(descriptor, broker_topic, right_broker_topic)
         print(
             f"[pilot_agent] RGBD source={stream.endpoint} "
             f"target={descriptor.get('endpoint_id', '')} transport=DDS"
         )
 
+    def _bind_mapping_source(self, descriptor, broker_topic, right_broker_topic):
+        from .slam.laser import LidarSource
+        from .slam.session import Route
+        from .slam.source import BrokerSource, available_modes
+
+        modes = available_modes(descriptor)
+        if not modes:
+            return
+        if "lidar" in modes and "rgbd" in modes and broker_topic:
+            modes += ("lidar_inspection",)
+        identity = (descriptor['endpoint_id'], descriptor['instance_id'], descriptor['role'])
+
+        def open_source(mode):
+            args = dict(role=identity[2], wrist_digest=self._slam.wrist.digest)
+            left = self._rgbd_left_preview_topic or broker_topic
+            if mode == "lidar_inspection":
+                return LidarSource(broker_topic, self._dds_settings, *identity[:2], inspection=True, **args)
+            if mode == "lidar":
+                return LidarSource(left if "rgbd" in modes else "", self._dds_settings,
+                                   *identity[:2], **args)
+            return BrokerSource(left if mode == "stereo" else broker_topic, self._dds_settings,
+                                *identity[:2], right_topic=right_broker_topic if mode == "stereo" else "",
+                                **args)
+
+        self._slam.bind(Route(*identity, modes, open_source))
+
     def close(self) -> None:
+        if self._slam:
+            self._slam.close()
         self._close_rgbd_relays()
 
     def target_lost(self) -> None:
         self._manual_report = None
+        if self._slam:
+            self._slam.bind(None)
         self._close_rgbd_relays()
 
     def _close_rgbd_relays(self) -> None:
@@ -875,6 +937,14 @@ def _run() -> None:
         other_busy=lambda: trajectory.active or mock_hug.running or
             (facade._mobile is not None and facade._mobile.active and facade._mobile.phase != 'scan'))
     facade._object_scan = object_scan
+    mount = runtime.service._go2_arm_mount
+    if mount is not None and bundle.sim_config.camera_profile == 'zed_mini':
+        from .slam.geometry import Wrist
+        from .slam.session import SlamSession
+        plate = mount.arm_base_world_transform((0., 0., 0.), (0., 0., 0.))
+        wrist = Wrist(trajectory.model_dir.parents[1]/'arm/default.json', object_scan.hand_eye, plate)
+        facade._slam = SlamSession(object_scan.output_root, wrist)
+        simulation_sync.add_cancel_callback(facade._slam.cancel)
     facade._hug_model_root = trajectory.model_dir.parents[2] / 'policies/hug-d100'
     from elesim_pilot.mobile_manipulation.runtime import SimPorts
     from elesim_pilot.mobile_manipulation.coordinator import Coordinator
@@ -893,6 +963,8 @@ def _run() -> None:
     facade._mobile = mobile
 
     def _telemetry(payload, **source):
+        if facade._slam:
+            facade._slam.accept_telemetry(payload, **source)
         runtime.service.accept_floor_telemetry(payload, **source)
         object_scan.accept_telemetry(payload, **source)
         mobile_ports.accept_telemetry(payload, **source)
@@ -904,6 +976,8 @@ def _run() -> None:
         mobile.tick()
 
     def _closing():
+        if facade._slam:
+            facade._slam.cancel("Pilot stopping")
         facade._cancel_home("Pilot stopping")
         if mobile.active:
             mobile.cancel('Pilot stopping')

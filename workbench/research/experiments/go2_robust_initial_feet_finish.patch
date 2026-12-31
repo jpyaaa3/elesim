@@ -1,0 +1,22 @@
+--- go2_compound_finish.py
++++ go2_compound_finish.py
+@@ -56,7 +56,18 @@
+         self.front_ticks = 10 if excess > 0. else 12
+         self.center[2] = self.ref['body'][2]
+         self.level = np.r_[self.ref['rpy'][:2], self.attitude[2]]
+-        self.targets = self.center+Rotation.from_euler('xyz', self.level).apply(self.ref['feet'])
++        rotation = Rotation.from_euler('xyz', self.level)
++        self.targets = self.center+rotation.apply(self.ref['feet'])
++        if hasattr(self, 'initial_xy'):
++            # Only swing destinations move. Preserve target height, gains and
++            # neutral joint preload, as well as timing and contact thresholds.
++            delta = self.initial_xy-self.ref['feet'][:,:2]
++            if not np.isfinite(delta).all() or np.linalg.norm(delta,axis=1).max()>.01:
++                raise ValueError('Invalid initial geometry')
++            change = rotation.apply(np.column_stack((delta,np.zeros(4))))
++            before = self.targets.copy()
++            self.targets[:,:2] += change[:,:2]
++            self.initial_targets = np.vstack((self.level,before,self.targets))
+         self.anchors = s.feet[0].copy()
+         self.anchors[:, 2] = self.targets[:, 2]
+ 

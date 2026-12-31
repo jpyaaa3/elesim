@@ -46,6 +46,23 @@ def test_endpoint_list_round_trip_preserves_trace_and_descriptor() -> None:
     assert EndpointDescriptor.from_dict(decoded.payload["endpoints"][0]) == descriptor
 
 
+def test_map_preview_numbers_are_detached_and_keep_scalar_validation():
+    import numpy as np
+
+    row = [1., -0., np.float32(.25), 0, np.int32(12), 255]
+    points = [row] * 768
+    encoded = encode_value({"points": points, "meta": [None, True, np.bool_(False)]})
+    assert encoded["meta"] == [None, True, False]
+    assert encoded["points"][0] == [1., -0., .25, 0, 12, 255]
+    assert type(encoded["points"][0][2]) is float and type(encoded["points"][0][4]) is int
+    row[0] = 2.
+    encoded["points"][1][0] = 3.
+    assert encoded["points"][0][0] == 1.
+    for invalid in (float('nan'), float('inf'), np.float32('-inf')):
+        with pytest.raises(ProtocolError, match="non-finite"):
+            encode_value({"points": [*points, [invalid]]})
+
+
 def test_v5_is_rejected() -> None:
     message = make_envelope("discover", "robot-a", seq=1).to_dict()
     message["version"] = 5

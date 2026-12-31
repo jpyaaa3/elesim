@@ -26,9 +26,13 @@ from elesim_protocol import (
     PeerAmbiguityError,
     PeerClient,
 )
+from elesim_protocol.messages import CAPABILITY_LIDAR
 from elesim_robot.camera.process import CameraPublisherProcess
 from elesim_robot.config import load_config
 from elesim_robot.go2 import create_go2_client_if_enabled
+from elesim_robot.go2.lidar_joints import LidarJoints
+from elesim_robot.go2.lidar_relay import RobotLidar
+from elesim_robot.go2.unitree_ipc import resolve_user_uid
 from elesim_robot.runtime import RobotRuntime
 from elesim_protocol.tracing import (
     configure_tracing,
@@ -78,11 +82,13 @@ def _close_resources(
     camera: CameraPublisherProcess | None,
     runtime: RobotRuntime | None,
     client: PeerClient | None,
+    lidar: RobotLidar | None = None,
 ) -> list[tuple[str, Exception]]:
     failures: list[tuple[str, Exception]] = []
     for operation, resource, method in (
         ("camera stop", camera, "stop"),
         ("robot runtime close", runtime, "close"),
+        ("LiDAR close", lidar, "close"),
         ("DDS peer close", client, "close"),
     ):
         if resource is None:
@@ -120,6 +126,8 @@ def hardware_report(config, *, device="", camera=None, library_path=None):
     if active:
         go2 = config.go2
         report.update(unitree_interface=go2.network_interface, unitree_domain=go2.ros_domain_id)
+        if go2.lidar is not None:
+            report.update(lidar_frame=go2.lidar.frame_id, lidar_calibration=go2.lidar.calibration_id)
         link = Path("/sys/class/net") / go2.network_interface / "carrier"
         try:
             if link.read_text().strip() != "1":
@@ -208,9 +216,12 @@ def _run() -> None:
         capabilities.append(CAPABILITY_MOTION_GO2)
     if config.go2.is_active(use_go2=config.use_go2):
         capabilities.append(CAPABILITY_GO2_SIT)
+        if config.go2.lidar is not None:
+            capabilities.append(CAPABILITY_LIDAR)
     client: PeerClient | None = None
     runtime: RobotRuntime | None = None
     camera: CameraPublisherProcess | None = None
+    lidar: RobotLidar | None = None
     primary_error: BaseException | None = None
     try:
         client = PeerClient(
@@ -254,6 +265,17 @@ def _run() -> None:
         )
 
         runtime.open()
+        if CAPABILITY_LIDAR in capabilities:
+            bridge = runtime.go2
+            pinned = bridge.bridge_boot_id
+            lidar = RobotLidar(
+                config.go2.lidar, config.go2.lidar_socket_path, settings=config.dds,
+                endpoint_id=endpoint_id, boot_id=client.node.identity.boot_id,
+                bridge_boot_id=pinned, expected_uid=resolve_user_uid(config.go2.ipc_bridge_user),
+                connected=lambda: bridge.connected and bridge.bridge_boot_id == pinned,
+            )
+            lidar.start()
+        lidar_joints = LidarJoints() if lidar is not None else None
         if camera is not None:
             camera.start()
         last_state = 0.0
@@ -294,12 +316,24 @@ def _run() -> None:
                                 lease_id=message.lease_id,
                             )
                 runtime.tick()
+                if camera is not None or lidar_joints is not None:
+                    measurement = runtime.camera_arm_measurement()
+                    if camera is not None:
+                        camera.submit_arm(measurement)
+                    if lidar_joints is not None:
+                        lidar_joints.submit(measurement)
                 now = time.monotonic()
                 if now - last_state >= config.safety.telemetry_period_s:
                     last_state = now
                     state = runtime.state()
                     if camera is not None:
-                        state["camera"] = camera.status()
+                        status = camera.status()
+                        gravity = status.pop("slam_gravity", None)
+                        state["camera"] = status
+                        if gravity is not None:
+                            state["slam_gravity"] = gravity
+                    if lidar_joints is not None:
+                        lidar_joints.attach(state)
                     publish_mirror_telemetry(client, state)
                     if runtime.pilot_id:
                         client.send(
@@ -312,6 +346,8 @@ def _run() -> None:
                 # A lost DDS peer must not stop the local safety loop.  Revoke
                 # the motion lease so arm safe-hold runs, keep ticking the
                 # deadman/telemetry monitor, and let DDS discovery recover.
+                if lidar_joints is not None:
+                    lidar_joints.clear()
                 if runtime.active_lease:
                     runtime.revoke_lease()
                 runtime.tick()
@@ -330,7 +366,7 @@ def _run() -> None:
     except BaseException as exc:
         primary_error = exc
     finally:
-        cleanup_failures = _close_resources(camera, runtime, client)
+        cleanup_failures = _close_resources(camera, runtime, client, lidar)
 
     if primary_error is not None:
         if cleanup_failures:

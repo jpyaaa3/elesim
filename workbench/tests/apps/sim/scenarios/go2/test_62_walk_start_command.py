@@ -16,6 +16,7 @@ def ready_controller(command, backend='jax_mppi'):
     c._faulted = False
     c._torque_mode_active = False
     c._contact_diagnostics = None
+    c._payload = None
     c._command_shaper = Go2CommandShaper(current=command, target=command)
     c._cmd = command
     c._config.command_idle_threshold = .05
@@ -71,3 +72,19 @@ def test_cpu_retains_its_existing_ready_command_and_quintic_ramp():
     assert actual.vx == pytest.approx(.8)
     # First 10 ms of the 150 ms quintic ramp.
     assert scale == pytest.approx(0.002674567901234568)
+
+
+def test_only_last_ready_tick_prefetches_fixed_payload_data():
+    from unittest.mock import Mock
+
+    c, observed = ready_controller(Go2Command(vx=.8))
+    c._payload = Mock()
+    c._ready_until = c._sim_time + .015
+    c._step()
+    c._payload.prefetch_properties.assert_not_called()
+    c._step()
+    assert not observed
+    c._payload.prefetch_properties.assert_called_once_with()
+    c._step()
+    assert len(observed) == 1
+    c._payload.prefetch_properties.assert_called_once_with()

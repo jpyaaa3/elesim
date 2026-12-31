@@ -47,20 +47,20 @@ def test_residual_preserves_target_endpoints_and_shape():
                                        ('branch', 'separate'), ('simulation_context', {'friction': 1})])
 def test_cannot_mix_families_or_physics(key, value):
     target = case([2, 3]); target[key] = value
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=f"Incompatible or missing {key}"):
         interpolate(anchors(), target)
 
 
 def test_must_replay_originals_first():
     data = anchors(); data[1].diagnostics['replay_success'] = False
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='Replay every original'):
         interpolate(data, case([2, 3]))
 
 
 def test_no_extrapolation_or_degenerate_triangles():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='Extrapolation'):
         weights([[0, 0], [1, 0], [0, 1]], [1, 1])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='Degenerate'):
         weights([[0, 0], [1, 1], [2, 2]], [.5, .5])
 
 
@@ -89,10 +89,11 @@ def test_prepare_two_local_triangles_without_split_leakage(tmp_path):
     assert result['simulation_context'] is None
     for c in result['cases']:
         assert c['goal_command'][3] == pytest.approx(np.deg2rad(-120)/5)
-    rows.pop(0)
+    first = rows.pop(0)
     path.write_text(json.dumps(table))
     with pytest.raises(ValueError, match='gaps'):
         prepare(path)
+    rows.insert(0, first)
     table['metadata']['schema_version'] = 2
     path.write_text(json.dumps(table))
     with pytest.raises(ValueError, match='v3'):

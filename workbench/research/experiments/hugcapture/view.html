@@ -1,0 +1,43 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HugCapture · D100</title>
+<style>
+body{max-width:1460px;margin:32px auto;padding:0 22px;font:16px/1.65 system-ui;color:#173048;background:#f3f6fa}
+header,nav{display:flex;align-items:center;gap:15px;flex-wrap:wrap}h1{font-size:28px;margin:0}
+select,button{color:inherit;font:inherit;border:1px solid #bbcddd;background:white;padding:6px;border-radius:6px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+svg{display:block;width:100%;height:auto;border-radius:10px}g[data-id],button{cursor:pointer}g[data-id]:hover circle{stroke:black;stroke-width:2}
+section{padding:14px 20px;background:white;border-radius:10px}p{margin:10px 0}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style>
+<header><h1>HugCapture　D100</h1>469개 물체 위치 · 323개 관절 자세 · 16방향</header>
+<p>점 하나를 누르면 해당 명령을 유지한 채 실제 물체만 옮겼을 때의 결과가 열립니다. 낮은 값은 파랑, 높은 값은 빨강입니다.</p>
+<nav><select id="mode"><option value="xy">XY</option><option value="q">q3–q4</option></select>
+<select id="metric"><option value="min">전 방향 · 확인값 우선</option><option value="raw">전 방향 · 경량 예측</option><option value="area">포획 면적</option></select>
+<label>허용 반경 <select id="limit"></select> mm 이상</label>
+<label><input id="verified" type="checkbox">97건 모두 실측</label>
+<label><input id="overlay" type="checkbox" checked>Genesis 겹치기</label>
+<select id="point"></select><button id="best">추천점</button></nav>
+<main><div id="map"></div><div id="delta"></div></main>
+<section id="detail"></section>
+<p>왼쪽 테두리　초록 = 전수 실측 · 회색 = 일부 실측 · 주황 = 추가 확인이 필요한 미검증 · 흰색 = 그 외 미검증 · 진보라 = 예측 불일치 포함. 검은 고리는 선택점입니다. q 평면에서 동일 자세의 두 중심은 좌우로 조금씩 벌려 표시했습니다.</p>
+<p>오른쪽 바깥색은 예측, 안쪽 점은 실측입니다. ×는 불일치, 추천점의 작은 녹색 점은 추가 실측 성공입니다. 주황 테두리는 미검증 주의 구간입니다. X가 −130 mm보다 크면 모든 미확인 표본을 주의로 둡니다. 전 방향 반경과 필터는 실측이 있으면 우선 사용합니다. 면적은 반경 30 mm 원판에서 반경 중점으로 나눈 부채꼴 근사입니다.</p>
+<p>30 mm는 시험 상한입니다. −1은 명목점 실패, 0은 첫 반경부터 실패가 있다는 뜻입니다. 연속 구간이나 실제 로봇의 성공을 보증하지 않습니다. 몸체 중단 조건은 별도로 감시하며 물리 재생은 계속했습니다.</p>
+<script>
+const data=/*DATA*/;
+/*DRAW*/
+const el=id=>document.getElementById(id);
+for(let p of data.points)el('point').add(new Option('#'+p.id,p.id));
+for(let r of ring)el('limit').add(new Option(r,r));
+for(let i=0;i<16;i++)el('metric').add(new Option(i*22.5+'° '+({0:'좌우 +X',4:'전후 +Y',8:'좌우 −X',12:'전후 −Y'}[i]||''),i));
+function show(id){
+ const p=data.points[id-1],on=el('overlay').checked;el('point').value=id;
+ el('map').innerHTML=plot(data,el('mode').value,id,el('metric').value,+el('limit').value,el('verified').checked,on);
+ el('delta').innerHTML=capture(p,on,p.id===data.aim?data.extra:[]);
+ const n=p.g.filter(g=>g>=0).length,miss=p.g.filter((g,i)=>g>=0&&g!==p.p[i]).length;
+ el('detail').innerHTML='<b>#'+id+'　XY '+p.xy.join(', ')+' mm　 q3, q4 '+p.q.join(', ')+'°　 μ_min '+p.mu+'　 가중치 '+p.w.join(' / ')+'</b><br>기본 실측 '+n+'/97'+(p.id===data.aim?' · 추가 실측 성공 '+data.extra.filter(v=>v[2]).length+'/'+data.extra.length:'')+' · 불일치 '+miss+' · 미검증 주의 '+p.u.filter((v,i)=>v&&p.g[i]<0).length+' · 예측 반경 '+Math.min(...p.raw)+' mm · 확인값 우선 '+Math.min(...p.d)+' mm · 면적 '+p.area+' mm²<br>'+p.d.map((d,i)=>i*22.5+'° → '+d).join('　');
+}
+el('map').onclick=e=>{const g=e.target.closest('[data-id]');if(g)show(+g.dataset.id)};
+document.querySelector('nav').onchange=()=>show(+el('point').value);
+el('best').onclick=()=>show(data.aim);
+show(data.aim);
+</script></html>

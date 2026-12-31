@@ -408,6 +408,10 @@ Sim의 `simulation.runtime`에는 카메라 실행 정책도 있다.
 ```yaml
 simulation:
   runtime:
+    use_gpu: true                   # 렌더링과 기본 물리 백엔드
+    cpu_physics: false              # true이면 Genesis 강체 계산만 CPU 사용
+    physics_core: -1                 # Linux에서 물리 루프에 지정할 논리 CPU 번호
+    physics_isolate_workers: false   # Sim에서 시작하는 작업자에게서 이 CPU 제외
     genesis_performance_mode: false # GPU static arrays는 명시적으로 선택
     genesis_warm_nonconvex: true    # 기본값; 첫 build에서 비볼록 충돌 커널 준비
     scene_import_root: ""          # 기본값; XDG cache 아래 scene-imports
@@ -415,7 +419,68 @@ simulation:
     camera_worker_start_timeout_s: 180.0
     camera_first_frame_timeout_s: 30.0
     visualizer_max_hz: 30.0          # 0이면 legacy per-step refresh
+    lidar_hz: 0.0                    # 0으로 끄기, Go2 사용 시 1~30 Hz
+    lidar_stride: 1                  # 각 고도에서 남길 방위각 간격, 1~4 정수
+    lidar_process: false             # true이면 가상 광선 계산을 별도 프로세스에서 실행
 ```
+
+`cpu_physics`는 기존 설정에 없으면 `false`다. `use_gpu: true`와
+`cpu_physics: true`를 함께 지정하면 부모 프로세스의 Genesis 강체 계산은
+CPU에서 실행하고, 비동기 카메라는 GPU OpenGL 렌더링을 유지한다. 이때
+`genesis_performance_mode`를 켜도 CPU 물리는 동적 배열을 요청한다.
+`use_gpu: false` 또는 `--cpu`가 적용되면 물리와 카메라 모두 CPU 설정을
+따른다. `cpu_physics`는 보행 제어기의 `solver_backend`, 영상 인코더,
+물리 시간 간격과 서브스텝 수를 바꾸지 않는다. GPU가 필요한 JAX MPPI는
+기존 장치 조건을 그대로 확인한다.
+
+`physics_core: -1`은 운영체제의 CPU 배정을 유지한다. Linux에서는 컨테이너에
+허용된 논리 CPU 번호를 지정하면 센서와 렌더러를 시작한 뒤 Sim 메인 루프
+스레드를 그 CPU에 고정하고 종료 시 원래 범위로 되돌린다. 지정한 번호를
+쓸 수 없으면 준비 완료 전에 실패한다. CPU를 독점하지 않으므로 같은 코어에서
+실행 중인 다른 작업과 부하에 따라 오히려 느려질 수 있다.
+
+`physics_isolate_workers: true`를 선택하려면 `physics_core`와 사용 가능한
+논리 CPU 두 개 이상이 필요하다. Sim은 시작할 때 카메라·미디어·센서·통신
+작업자가 물리 루프의 CPU를 제외한 범위를 물려받게 한다. 장면 전환이나
+복구 중 다시 시작하는 작업자에도 같은 범위를 적용한다. 다른 애플리케이션,
+기존 스레드와 같은 물리 코어의 다른 논리 CPU에는 적용되지 않는다.
+컨테이너나 호스트의 전역 CPU 배정은 변경하지 않는다.
+
+실시간 실행에서 `physics_isolate_workers`, `cpu_physics`, `lidar_process`를
+함께 켜면 라이다 작업자는 다음 물리 스텝까지 1.5 ms 이상 남은 구간에
+발행을 시도한다. 여유가 부족할 때 라이다 스레드의 대기 제한은 8 ms다.
+이후에는 남은 시간과 관계없이 장면과 시각을 재검사해 발행한다. 이 동작은
+센서 전달을 늦출 수 있다. 물리 스레드에서 센서 완료를 기다리지 않는다.
+
+`simulation.runtime.use_go2: true`일 때 `lidar_hz`를 예를 들어 `5.0`으로
+두면 Sim이 본체 라이다를 제공한다. 0은 기본값이며 발행과 capability를
+함께 끈다. 설정값은 모의 시각과 실제 실행 시각 양쪽에 적용하는 상한이다.
+카메라가 꺼져 있어도 쓸 수 있다. 라이다와 손목 카메라는 같은 스텝에서
+요청 시각을 한 번만 읽고, 주기 상한이 같으면 강제 촬영 뒤에도 다음 공통
+측정 시점에 맞춘다. 노출에 대응하는 자세와 시각을 기록하는 규칙과
+Pilot의 사진 허용 오차는 유지한다.
+
+`lidar_stride` 값이 1, 2, 3, 4이면 한 번에 가상 광선 5,760개, 2,880개,
+1,920개, 1,440개를 각각 계산한다. 모든 고도에서 360도를 훑고 고도마다
+첫 방위각을 한 칸씩 옮긴다. 매번 같은 방향을 사용해 정지 중 정합 편향을 줄인다.
+각 스캔은 해당 시각에 측정한 자세 한 개만 사용한다. 예를 들어 `lidar_hz: 20`,
+`lidar_stride: 3`은 기본 해상도 10 Hz 대비 초당 광선 상한을 2/3로 줄인다.
+작은 물체를 놓칠 수 있으며 실제 수신 주기는 부하에 따라 달라진다. 방향 집합이
+달라지면 센서 보정 ID도 바뀐다. 실물 라이다 설정과 Pilot의 정합점 상한은 별개다.
+
+`lidar_process: true`는 활성 라이다의 광선 계산을 Sim의 자식 프로세스로 옮긴다.
+물리 루프는 측정 자세를 넘기고 다음 스텝을 계속한다. 계산 중 도착한 자세는
+가장 최근 한 개만 보관한다. DDS 발행과 장면 전환 시 오래된 출력 폐기는
+기존 Sim 센서 스레드가 담당한다. 다른 프로세스로 보내는 비용과 시작 시간도
+있으므로 설정을 바꾸면 제어 스텝과 실제 스캔 수신률을 함께 확인한다.
+
+바닥 한 면만 보이면 본체의 수평 이동과
+회전을 추정하기 어렵다. 서로 다른 방향의 벽과 구조물이 있는 환경을 선택한다.
+카메라와 라이다가 모두 켜져 있어도 허용 시간차를 넘긴 사진은 제외한다.
+거리 입력이 라이다로 고정된 시험에서는 `simulation.cameras.hand_eye.depth`를
+`false`로 두면 비동기 Sim의 인코딩 발행 경로가 손목 RGB와 보정값·관절만
+보낸다. 깊이 복사와 압축을 생략한다. RGB-D 추적이나 깊이를 쓰는 인식이
+필요하면 기본값 `true`를 유지한다. 이 설정은 Sim에만 적용된다.
 
 `async_process`는 physics/authority와 visual-only Genesis camera scene을
 분리한다. physics 프로세스는 bounded state snapshot만 보내고, 렌더 프로세스는
@@ -563,6 +628,50 @@ values further restrict Sim. Robot and Sim have separate installation configs.
 방향과 실제 정책 진입은 별개이며, Sim은 네 발 접지와 몸통 자세를 검사한다.
 Home Gait라는 이름은 정책 묶음을 가리킨다. Sim은 팔 Home 여부와 관계없이
 보행·회전·고정발 이동 정책을 선택한다. Pilot의 자동 파지 시작 자세 조건은 별도다.
+
+### Robot의 Go2 라이다
+
+Robot schema 5에서 `go2.lidar`를 생략하거나 `null`로 두면 센서 소켓을
+열지 않으며 라이다 capability를 알리지 않는다. 브리지와 Robot 모두 같은
+설정을 읽는다. `runtime.use_go2`와 `go2.enabled`는 실제 불리언 `true`여야
+한다. Sim 모델의 장착 변환이나 예시 시각을 실물의 보정값으로 복사하지 않는다.
+
+Jetson에서 브리지 계정과 해당 설치의 환경을 사용한다. 설치된
+`elesim-unitree-bridge --help`에서 `--inspect-lidar`를 먼저 확인한다.
+사설 인터페이스와 도메인이 설정되어 있으면 라이다 보정 전에 다음을 실행할 수 있다.
+
+```bash
+elesim-unitree-bridge --inspect-lidar --config "$ROBOT_CONFIG"
+```
+
+5초 동안 사설 `/utlidar/cloud`와 `/utlidar/imu`를 관측하고 JSON을 출력한다.
+제어 백엔드·소켓·준비 알림은 시작하지 않는다. `publisher_count`와
+`messages`를 같이 본다. 수신이 없어도 진단은 정상 종료할 수 있다.
+첫 메시지의 필드와 바이트 수, 마지막 좌표계와 변경 횟수, 주기와 시각 역행,
+발행자 QoS를 확인한다. `arrival_minus_stamp_s`에는 전송 지연도 포함되므로
+시계 보정값으로 쓰지 않는다. IMU의 물리량은 수집하지 않는다.
+
+실측한 항목만 `go2.lidar` 아래에 넣는다. 다음 표의 마지막 두 항목은
+점별 상대 시각을 확인한 경우에만 쌍으로 설정한다.
+
+| 항목 | 의미 |
+| --- | --- |
+| `frame_id` | 사설 PointCloud2 헤더와 정확히 일치하는 센서 좌표계 |
+| `body_from_lidar` | 센서 XYZ를 Go2 본체로 옮기는 4×4 강체 변환 T_BL. 행 우선 숫자 16개, 이동 단위 m |
+| `stamp_offset_s` | 헤더 시각에 더해 Jetson의 ZED 촬영 시계와 맞춘 초 단위 보정량 |
+| `uncertainty_s` | 시계 보정 불확도 0~0.010초. Pilot은 사진 시각 차이와 이 값의 합이 10 ms 이하여야 사진을 붙인다 |
+| `deskewed` | 센서가 헤더 기준 시각으로 스캔 왜곡을 이미 보정했으면 `true` |
+| `time_field` | `deskewed: false`일 때 헤더 시각 대비 개별 점의 상대 시각 필드. 절대 시각은 지원하지 않는다 |
+| `time_unit` | 상대 시각의 단위 `s`, `ms`, `us`, `ns` 중 하나. 허용 범위 ±200 ms |
+
+왜곡 보정 전이고 점별 시각도 없으면 `deskewed: false`만 지정하고
+두 시각 필드를 생략한다. 이때 운동 왜곡이 남는다. 고정 시각 보정으로
+동기화되지 않는 센서에는 이 경로를 사용하지 않는다. `x`, `y`, `z`는
+각각 미터 단위 단일 float32여야 한다. 8 MiB 및 131,072개 슬롯 이내에서
+비정상 점을 제외한 뒤 60~65,536점을 허용한다. 파일 형식만으로 좌표축,
+거리 단위, 헤더의 스캔 기준 시점이나 광학 보정을 확인할 수 없다.
+`elesim-robot --check-hardware`에 나타나는 `lidar_calibration`은 설정의
+지문이다. 센서가 실제 연결됐는지는 수신 통계로 확인한다.
 
 ### Robot 하드웨어와 자세 진단
 

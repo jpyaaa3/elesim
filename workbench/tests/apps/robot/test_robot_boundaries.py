@@ -40,3 +40,17 @@ def test_only_the_dedicated_daemon_imports_the_unitree_ros2_bridge() -> None:
         and (name == bridge or name.startswith(bridge + "."))
     }
     assert importers == {"go2/unitree_bridge_daemon.py"}
+
+
+def test_private_lidar_subscription_and_inspection_stay_in_the_bridge():
+    owners = {
+        "elesim_robot.go2.lidar_bridge": "go2/unitree_ros2_bridge.py",
+        "elesim_robot.go2.lidar_inspect": "go2/unitree_bridge_daemon.py",
+    }
+    imports = list(_imports())
+    for module, owner in owners.items():
+        assert {str(path) for path, _, name in imports
+                if name == module or name.startswith(module + ".")} == {owner}
+    assert {str(path) for path, _, name in imports if name.startswith("sensor_msgs.msg.")} == {
+        "go2/lidar_bridge.py", "go2/lidar_inspect.py",
+    }

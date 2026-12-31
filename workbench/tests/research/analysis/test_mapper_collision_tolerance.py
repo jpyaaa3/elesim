@@ -33,7 +33,7 @@ for(let i=0;i<DATA.rows.length;i++){
 for(let q1=-180;q1<=-120;q1+=5)for(let q2=-180;q2<0;q2+=5){const p=collisionGeometry(q1,q2);for(const c of model(q1,q2,150,-90).candidates)if(c.mu<=.5&&c.x<=0&&c.y>=0&&Math.hypot(c.x,c.y)<=500){report.severe++;report.severeRejected+=selfCollision(p)||finalObjectCollision(p,c,150,-90);}}
 console.log(JSON.stringify(report));
 '''
-        cls.report = json.loads(subprocess.check_output(['node'], input=data + model + collision + probe, text=True))
+        cls.report = json.loads(subprocess.check_output(['node'], input=data + model + collision + probe, text=True, timeout=60))
 
     def test_reconstruction_contact_error_is_tolerated(self):
         self.assertGreater(self.report['reconstructed'], 28000)

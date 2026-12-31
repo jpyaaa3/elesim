@@ -16,7 +16,9 @@ class ContactGeometryTests(unittest.TestCase):
 
     def test_vertex_vertex_centers_and_no_real_intersection(self):
         a=dict(kind='v',point=np.array([0.,0.]));b=dict(kind='v',point=np.array([1.,0.]))
-        for center in g.centers(a,b,1):
+        centers = g.centers(a,b,1)
+        np.testing.assert_allclose(sorted(c[1] for c in centers), [-math.sqrt(.75), math.sqrt(.75)])
+        for center in centers:
             self.assertAlmostEqual(np.linalg.norm(center-a['point']),1)
             self.assertAlmostEqual(np.linalg.norm(center-b['point']),1)
         self.assertEqual(g.centers(a,b,.4),[])
@@ -26,7 +28,7 @@ class ContactGeometryTests(unittest.TestCase):
         a=dict(kind='e',point=np.zeros(2),t=np.array([1.,0.]),n=np.array([0.,1.]),length=10.)
         b=dict(kind='v',point=np.array([1.,1.]))
         candidates=g.centers(a,b,1)
-        self.assertEqual(len(candidates),2)
+        np.testing.assert_allclose(sorted(c[0] for c in candidates), [0., 2.])
         for c in candidates:
             self.assertAlmostEqual(c[1],1)
             self.assertAlmostEqual(np.linalg.norm(c-b['point']),1)

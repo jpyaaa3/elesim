@@ -155,6 +155,18 @@ class RemoteControlService:
     def object_scan(self):
         return dict(self.session.service_value('object_scan', {}))
 
+    @property
+    def slam_status(self):
+        value = self.session.service_value("slam_status", {})
+        return dict(value) if isinstance(value, dict) else {}
+
+    def slam_async(self, name, *args, on_result, on_error):
+        if name not in {"start_slam", "pause_slam", "resume_slam",
+                        "finish_slam", "cancel_slam", "export_slam"}:
+            raise ValueError("unsupported SLAM operation")
+        return self.session.submit("service_call", name, *args,
+            on_result=on_result, on_error=on_error, request_timeout_s=5.)
+
     def object_scan_async(self, name, *args, on_result, on_error):
         if name not in {'start_object_scan', 'cancel_object_scan'}:
             raise ValueError('unsupported object scan operation')

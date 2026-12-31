@@ -6,11 +6,9 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-import numpy as np
 import pytest
 
 from workbench.research.support import newhug as m
-from workbench.tests.research.analysis.test_newhug_needles import candidate, map_with
 
 
 def test_friction_score_has_one_coefficient_and_no_added_normal_error():
@@ -22,18 +20,13 @@ def test_friction_score_has_one_coefficient_and_no_added_normal_error():
     assert 'normal_error_deg' not in score
 
 
-@pytest.mark.parametrize('raw', [dict(settings=dict(normal_error_deg=2)),
-                                dict(needle_settings=dict(mu_field='mu_robust'))])
-def test_removed_error_options_are_rejected_instead_of_silently_applied(raw):
-    with pytest.raises(m.InputError):
-        m.build_request(raw)
-        m.build_needle_settings(raw)
-
-
-@pytest.mark.parametrize('mu', [0., .3, .3000000001])
-def test_recording_also_requires_mu_strictly_above_the_contact_threshold(mu):
-    n = m.make_needle(candidate(.3), m.NeedleSettings(), 'a', operating_mu=mu)
-    assert (n is not None) == (mu > .3)
+@pytest.mark.parametrize('parse, raw, reason', [
+    (m.build_request, dict(settings=dict(normal_error_deg=2)), 'Unknown search field'),
+    (m.build_needle_settings, dict(needle_settings=dict(mu_field='mu_robust')), 'Unknown needle-map field'),
+])
+def test_removed_error_options_are_rejected_instead_of_silently_applied(parse, raw, reason):
+    with pytest.raises(m.InputError, match=reason):
+        parse(raw)
 
 
 def test_solver_filters_before_ranking_and_before_callback():
@@ -45,21 +38,6 @@ def test_solver_filters_before_ranking_and_before_callback():
     assert r['search']['rejections']['friction_cutoff'] > 0
     assert all(c['friction']['mu_critical'] < .15 for c in accepted+r['candidates'])
     assert all(c['planar_force_closure_at_operating_mu'] for c in accepted)
-
-
-def test_map_records_every_valid_score_below_the_global_cutoff(monkeypatch):
-    def fake_solve(vertices, geometry, settings, **kwargs):
-        for score in (0., .01, .1, .25, .5, .75):
-            kwargs['on_candidate'](candidate(score))
-        return dict(candidates=[], target_vertices_m=vertices.tolist(), settings=dict(operating_mu=.5),
-                    search=dict(status='candidates_found', attempts=4))
-    monkeypatch.setattr(m, 'solve', fake_solve)
-    r = m.collect_needle_map(m.template('circle', .1, .1), needle_settings=m.NeedleSettings(),
-                             circle_radius_m=.05)
-    assert [n['friction']['mu_critical'] for n in r['needle_map']['needles']] == [0., .01, .1, .25]
-    assert 'minimum' not in r['needle_map']['filter']
-    assert r['needle_map']['filter']['maximum'] == .5
-    assert r['needle_map']['filter']['maximum_inclusive'] is False
 
 
 def collected():
@@ -85,17 +63,6 @@ def test_refiltering_updates_arms_raw_needles_band_and_json_without_mutating_sou
     assert empty['needle_map']['gathered']['needles'] == []
     assert empty['needle_map']['gathered']['band_m'] is None
     ET.fromstring(m.needle_svg_document(empty, gathered=True))
-
-
-def test_gathering_defends_its_cutoff_and_does_not_let_high_mu_change_the_band():
-    a = m.make_needle(candidate(.1), m.NeedleSettings(), 'a', operating_mu=1.)
-    b = m.make_needle(candidate(.8, base=(3., 3.)), m.NeedleSettings(), 'b', operating_mu=1.)
-    source = map_with([a, b])
-    source['filter'] = dict(maximum=.5)
-    g = m.gather_needles(source)
-    assert g['friction_cutoff_excluded'] == 1
-    assert all(n['friction']['mu_critical'] < .5 for n in g['needles'])
-    assert g['band_m'][1] < 1.
 
 
 def test_arm_svg_never_exports_a_pose_that_fails_an_overridden_cutoff():

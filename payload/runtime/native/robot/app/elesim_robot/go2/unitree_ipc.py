@@ -80,6 +80,11 @@ class UnitreeIpcClient:
     def connected(self) -> bool:
         return self._socket is not None
 
+    @property
+    def bridge_boot_id(self) -> str:
+        """Bind ancillary sensor streams only to the current authenticated hello."""
+        return self._server_boot_id if self.connected else ""
+
     def start(self) -> None:
         if self._socket is not None:
             return
@@ -305,6 +310,11 @@ class UnitreeBridgeServer:
         try:
             self._listener = self._open_listener()
             self._listener.settimeout(0.25)
+            if self._config.lidar is not None:
+                try:
+                    self._backend.start_lidar(boot_id=self._boot_id, expected_uid=expected_uid)
+                except Exception as exc:
+                    print(f"[unitree_ipc] LiDAR unavailable: {exc}", flush=True)
             if self._on_ready is not None:
                 self._on_ready()
             while not stopping.is_set():

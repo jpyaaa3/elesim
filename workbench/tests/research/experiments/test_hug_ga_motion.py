@@ -50,12 +50,12 @@ def test_boundary_and_disabled_bound():
 
 @pytest.mark.parametrize('limit',[0,-1,float('nan'),float('inf'),True])
 def test_invalid_limits_rejected(limit):
-    with pytest.raises(ValueError):motion_contract(limit)
+    with pytest.raises(ValueError, match="Object XY limit"):motion_contract(limit)
 
 
 def test_wrong_metric_cannot_silently_pass_as_verified_constraint():
     contract=motion_contract(50);contract['metric']='xyz-distance'
-    with pytest.raises(ValueError):read_motion_contract(dict(constraints=contract))
+    with pytest.raises(ValueError, match="Unsupported GA object motion contract"):read_motion_contract(dict(constraints=contract))
 
 
 def test_violation_cannot_be_rescued_by_success_or_progress():

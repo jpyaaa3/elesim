@@ -13,6 +13,25 @@ def test_every_declared_peer_message_has_one_contract() -> None:
         assert contract.message_type == name
 
 
+def test_passive_mapping_and_optional_stationary_gravity():
+    from elesim_protocol import SERVICE_CALLS
+
+    for method in ("start", "pause", "resume", "finish", "cancel", "export"):
+        assert method + "_slam" in SERVICE_CALLS
+        assert method + "_slam" in DDS_CONTRACTS["operator_intent"].notes
+    for field in ("tracking_hz", "scan_points", "pair_skew_ms", "recorded_bytes", "accepted_loops"):
+        assert field in DDS_CONTRACTS["operator_intent"].notes
+    for term in ("lidar_inspection", "inspection_frames", "inspection_faces", "inspection_reason"):
+        assert term in DDS_CONTRACTS["operator_intent"].notes
+    assert "slam_gravity" in DDS_CONTRACTS["telemetry"].notes
+    level = dict(seq=42, stamp=2., calibration_id="zed", up_optical=[0., -1., 0.])
+    validate_routed_payload("telemetry", {"slam_gravity": level})
+    for bad in [dict(seq=True), dict(stamp=0.), dict(up_optical=[0., 0., 0.]),
+                dict(up_optical=[1., 0., float("nan")]), dict(yaw=1.), dict(calibration_id=None)]:
+        with pytest.raises(ProtocolError):
+            validate_routed_payload("telemetry", {"slam_gravity": dict(level, **bad)})
+
+
 def test_planned_robot_path_is_a_capability_gated_motion_command():
     from elesim_protocol.payloads import ARM_PATH_CAPABILITY
 
