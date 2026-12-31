@@ -288,6 +288,10 @@ def restage_native_binding(
         managed = dds["security_profile"] == "sros2"
         binding = dict(previous, job_id=job_id, key=key, sha=sha, artifact=artifact,
                        generation="g-" + job_id if managed else "")
+        # Changing only motor polarity on the selected release reuses the
+        # operator's current DDS enrollment. The config and ticket are new.
+        if adopt_inverted_bends and key == previous["key"] and sha == previous["sha"]:
+            binding["generation"] = previous["generation"]
         del binding["files"], binding["config"]
         if root.exists():
             saved = _read_existing_binding(prefix, system, root, binding)

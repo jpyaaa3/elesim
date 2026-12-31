@@ -347,6 +347,10 @@ def test_scoped_security_rebind_copies_only_robot_view_and_preserves_hardware(si
     )
 
     prefix, source = site
+    profile = prefix / "apps/robot/config/installed.yaml"
+    previous = yaml.safe_load(profile.read_text())
+    previous["arm"]["motor_direction"] = [1, 1, 1, -1]
+    profile.write_text(yaml.safe_dump(previous))
     bundle = source.parent / "security"
     identity = EnclaveIdentity("trial", "robot", "robot-go2")
     for keystore in (bundle / "keystore", bundle / "apps/robot/keystore"):
@@ -381,6 +385,11 @@ def test_scoped_security_rebind_copies_only_robot_view_and_preserves_hardware(si
     assert env["ROS_SECURITY_STRATEGY"] == "Enforce"
     assert env["ROS_SECURITY_KEYSTORE"] == str(root / "redeploy/keystore")
     assert data["arm"]["baudrate"] == 57600
+    mounted = pins.restage_native_binding(prefix, "trial", new_key, "b" * 40, "mounted",
+                                          candidate, adopt_inverted_bends=True)
+    assert mounted["generation"] == candidate["generation"]
+    assert mounted["config"] != candidate["config"]
+    assert pins.binding_identity(prefix, "trial", mounted)["dds"]["system_id"] == "trial"
 
 
 def test_lock_contention_refuses_registration(site, monkeypatch, tmp_path):
