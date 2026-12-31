@@ -4,7 +4,7 @@ import math
 
 
 def lift_roll_error(actual, settings, xp=np):
-    """Measured roll error from the raised pose (canonical roll0, not wrap -90)."""
+    """Measured roll error from the mount-specific raised pose."""
     return xp.abs(actual[...,1]-settings['lift_roll_target_rad'])
 
 
@@ -58,6 +58,9 @@ class HoldTracker:
     def __init__(self,n,settings,xp=np,device=None):
         self.s,self.xp=settings,xp
         kwargs={'device':device} if device is not None else {}
+        self.c_bend_sign = settings.get('c_bend_sign', -1)
+        if self.c_bend_sign not in (-1, 1):
+            raise ValueError("Invalid C bend sign")
         self.count=xp.zeros(n,dtype=xp.int64,**kwargs)
         self.hits=xp.zeros(n,dtype=xp.float32,**kwargs)
         self.reference=xp.zeros((n,3),dtype=xp.float32,**kwargs)
@@ -76,7 +79,7 @@ class HoldTracker:
 
     def update(self,clearance,floor,touch,actual,fault,relative,invalid_contact=None):
         xp=self.xp
-        eligible=(clearance>=self.s['lift_clearance_m'])&~floor&~fault&(actual[:,2]<0)&(actual[:,3]<0)
+        eligible=(clearance>=self.s['lift_clearance_m'])&~floor&~fault&(actual[:,2]*self.c_bend_sign>0)&(actual[:,3]*self.c_bend_sign>0)
         eligible&=lift_posture_complete(actual,self.s,xp)
         if invalid_contact is not None:eligible&=~invalid_contact
         delta=relative-self.reference;slip=xp.sqrt((delta*delta).sum(-1))

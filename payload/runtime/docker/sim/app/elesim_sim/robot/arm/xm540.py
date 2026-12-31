@@ -111,6 +111,9 @@ class MotorBank:
         # scale rounds neutral Roll just below 2047.5 instead of to tick 2048.
         fraction = np.clip((goal-self.origin)/self.span_q, 0., 1.)
         ticks = np.rint((self.min_deg+fraction*self.span_deg)*(RAW_MAX/360.)).clip(0,RAW_MAX)
+        # Only Roll supports multi-turn targets. The joint envelope above
+        # bounds the signed shaft coordinate before register quantization.
+        ticks[1] = np.rint((self.min_deg[1]+fraction[1]*self.span_deg[1])*(RAW_MAX/360.))
         target = (self.origin+(ticks-self.base_ticks)/self.scale).clip(self.target_low,self.high)
         if direct:
             # Profile Velocity = 0. Only the setpoint steps, never the joints.

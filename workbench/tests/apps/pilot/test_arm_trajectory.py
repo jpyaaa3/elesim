@@ -993,9 +993,8 @@ def _underslung_hug_model(rig, models):
     assembly = root / "assemblies/zed-mini"
     plan.mkdir(parents=True, exist_ok=True)
     assembly.mkdir(parents=True, exist_ok=True)
-    for name in ("arm.urdf", "metadata.json"):
+    for name in ("arm.urdf", "metadata.json", "robot.yml"):
         shutil.copyfile(fixture / name, plan / name)
-    shutil.copyfile(models / "planning/zed-mini/robot.yml", plan / "robot.yml")
     shutil.copyfile(fixture / "assembly.urdf", assembly / "arm.urdf")
     shutil.copytree(models / "assemblies/zed-mini/assets", assembly / "assets", dirs_exist_ok=True)
     return plan
@@ -1076,7 +1075,7 @@ def _robot_hug_fixture(rig):
             from workbench.research.debug.mounted_hug_collision import MountedGeometry
             np.testing.assert_allclose(body_from_plate, body)
             assert not world
-            self.geometry = MountedGeometry()
+            self.geometry = MountedGeometry(model_dir)
             self.bounds = self.geometry.original.bounds
 
         def set_base(self, base):
@@ -2181,3 +2180,38 @@ def test_prepared_path_keepalive_without_fresh_progress_then_revoke(prepared_pat
     assert all(m["op"] == "keepalive" for m in rig.sent[2:])
     assert 12 <= len(rig.sent[2:]) <= 14
     assert r._phase == "failed" and rig.released == [r._route]
+
+
+def test_upper_mount_button_sends_signed_multiturn_path_to_sim_only(rig):
+    from pathlib import Path
+    import json
+    from elesim_pilot.config import load_app_config
+    from elesim_pilot.reconstruction.hug import start_manual_hug, upper_179_commands
+
+    policy, scan, profile = _servo_sim_hug_fixture(rig)
+    root = Path(__file__).resolve().parents[4] / "payload"
+    rig.c.mapping = load_app_config(str(root / "config/pilot/config.yaml")).mapping_config
+    assert (rig.c.mapping.roll_u_min, rig.c.mapping.roll_u_max) == (-180., 540.)
+    rig.r.model_dir = root / 'data/models/planning/zed-mini'
+    urdf = root / 'data/models/assemblies/zed-mini/robot.physics.urdf'
+    target = [.407, .102, .55]
+    rig.s.target_x, rig.s.target_y, rig.s.target_z = target
+    with pytest.raises(ValueError, match='physics differ'):
+        start_manual_hug(rig.r, scan, policy, target, 100)
+    profile['model_sha256'] = hashlib.sha256(urdf.read_bytes()).hexdigest()
+    data = {k: v for k, v in profile.items() if k not in ('sha256', 'mirroring')}
+    profile['sha256'] = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    start_manual_hug(rig.r, scan, policy, target, 100)
+    rig.r._worker.join(timeout=10)
+    rig.time[0] = rig.c.telemetry_received_at = 10.5
+    rig.r.tick()
+    assert rig.r._phase == 'executing' and len(rig.sent) == 1, rig.r._reason
+    msg = rig.sent[0]
+    assert msg['operation'] == 'start_hug' and msg['dt_s'] == .01
+    path = np.asarray(msg['q'])
+    np.testing.assert_array_equal(path, upper_179_commands(policy))
+    assert path.shape == (2206, 4)
+    assert np.all(path[805:1306, 1] == np.pi/2)
+    assert np.all(path[1605:, 1] == np.pi)
+    assert np.all(np.diff(path[1305:, 1]) >= 0)
+    assert np.all(path[805:, [0, 2, 3]] == path[805, [0, 2, 3]])

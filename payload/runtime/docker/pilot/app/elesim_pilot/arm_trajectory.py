@@ -829,9 +829,13 @@ class ArmTrajectory(_ResidentPlanner):
             [mapping.roll_q_min_rad, mapping.roll_q_max_rad],
             [mapping.seg1_q_min_rad, mapping.seg1_q_max_rad],
             [mapping.seg2_q_min_rad, mapping.seg2_q_max_rad]])
-        if (positions.shape != (2001, 4) or dt != .01 or not np.isfinite(positions).all()
+        from .reconstruction.hug import UPPER_179_COMMANDS, UPPER_179_SAMPLES
+        valid_shape = positions.shape == (2001, 4) or (
+            positions.shape == (UPPER_179_SAMPLES, 4) and diameter_mm == 100
+            and hashlib.sha256(positions.astype('<f8').tobytes()).hexdigest() == UPPER_179_COMMANDS)
+        if (not valid_shape or dt != .01 or not np.isfinite(positions).all()
                 or np.any(positions < bounds[:, 0]-1e-8) or np.any(positions > bounds[:, 1]+1e-8)):
-            raise ValueError('Hug path does not match configured limits / 20-second contract')
+            raise ValueError('Hug path does not match configured limits / qualified replay contract')
         if np.any(np.abs(q_values(host.q)-positions[0]) > [.001, .015, .015, .015]):
             raise RuntimeError('Return to Home before preparing the hug; no scripted connector is added')
         validator()
@@ -1340,6 +1344,9 @@ class ArmTrajectory(_ResidentPlanner):
         elif robot_hug_diameter is not None:
             raise RuntimeError("Execute Hug requires a Robot Hug plan")
         host = self._feedback(torque=True)
+        if self._plan_kind not in ("reconstructed-hug", "wrap-demo-sim"):
+            if np.any(np.abs(self._plan[0][:, 1]) > np.pi/2 + 1e-9):
+                raise RuntimeError("Multi-turn Roll requires a Sim target")
         if self._manual_hug_plan:
             from .robot_hug import require_home
             require_home(q_values(host.q), self._plan[0][0])

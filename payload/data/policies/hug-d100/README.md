@@ -1,5 +1,16 @@
 # Experimental reconstructed-cylinder hug
 
+## Upper ZED Mini assembly, stationary Sim only
+
+`upper-179.npz` contains a single `commands` array (2206 × 4, float64,
+metres and radians, 10 ms). Reproduce it with `upper_179_commands()` in
+`workbench/research/debug/hug_camera_mount.py`. It blends from Home into
+the reversed wrap, settles at +90°, lifts to +180° and holds for six seconds.
+Pilot checks the command digest, model and physics profile before playback.
+The original anchors and physical Robot commands remain separate.
+
+## Original anchors
+
 Three phase-aligned D100 C-hug command paths from
 `hug-linear200-interpolation-v2-20261114`; this is not a neural-weight blend.
 `manifest.json` pins the paths and the exact data-free mapper kernel. Node.js is

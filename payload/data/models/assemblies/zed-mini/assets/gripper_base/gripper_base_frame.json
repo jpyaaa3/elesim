@@ -1,9 +1,9 @@
 {
-  "notes": "The gripper base attaches at local origin. In the raw mesh, local -Z is the forward direction.",
+  "notes": "The complete gripper and camera assembly is rolled 180 degrees about node9 +X. In the raw mesh, local -Z is the forward direction.",
   "connectors": {
     "from": {
       "p": [0.0, 0.012, 0.0],
-      "q": [0.0, 0.70710678, 0.0, 0.70710678],
+      "q": [0.70710678, 0.0, -0.70710678, 0.0],
       "joint": {
         "type": "fixed",
         "axis": [1.0, 0.0, 0.0]

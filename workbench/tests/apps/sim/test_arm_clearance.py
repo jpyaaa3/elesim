@@ -22,7 +22,7 @@ def q(a, b):
 def test_model_distances_and_no_total_angle_cutoff(envelope):
     body, floor = envelope.gaps([q(-95,135), q(90,-90), q(65,40), q(45,45)])
     np.testing.assert_allclose(body*1000, [80.7,-8.6,24.5,49.3], atol=.06)
-    np.testing.assert_allclose(floor*1000, [455.7,138.3,-8.7,50.4], atol=.06)
+    np.testing.assert_allclose(floor*1000, [455.7,130.86,-3.31,50.4], atol=.06)
     envelope.check([q(-91,-90), q(45,45)])
 
 
@@ -34,8 +34,8 @@ def test_reference_no_go_map(envelope):
         [envelope.gaps(rows[i:i+128]) for i in range(0, len(rows), 128)], axis=1
     )
     clear = (body > .020) & (floor > .020)
-    assert ((body <= .020).sum(), (floor <= .020).sum(), clear.sum()) == (1928, 429, 3369)
-    assert (clear & (abs(np.sum(pairs, axis=1)) > 180)).sum() == 614
+    assert ((body <= .020).sum(), (floor <= .020).sum(), clear.sum()) == (1953, 432, 3348)
+    assert (clear & (abs(np.sum(pairs, axis=1)) > 180)).sum() == 600
 
 
 @pytest.mark.parametrize("operation", ["start", "start_home"])

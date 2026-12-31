@@ -110,7 +110,7 @@ def test_faces_use_current_frames_with_mixed_contact_order_and_thresholds(dtype)
                normal=np.array([[0, 0, 1], [0, 0, -1], [0, 0, 1], [0, 0, 1]], dtype),
                position=np.array([[0, 0, -.04], [0, 0, -.04], [0, 0, .04], [0, 0, .04]], dtype),
                force_a=np.array([[0, 0, 1], [0, 0, 1], [0, 0, .01], [0, 0, 1]], dtype))
-    q = [0., 0., -.3, -.3]
+    q = [0., np.pi, .3, .3]
 
     def sample():
         return ev.sample(robot, obj, q, q, .01, joints, (fields, (raw, raw)))

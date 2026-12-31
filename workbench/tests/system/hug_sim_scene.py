@@ -101,7 +101,7 @@ def fixture(bundle, profile, *, initial_q=None, cylinder=True, on_settle_step=No
                         arm_entity=robot, arm_link_names={part['name'] for part in parts},
                         go2_urdf_path=ASSEMBLY/'assets/go2/go2.urdf', optimizer_factory=object)
     legs = go2.leg_dof_indices
-    mover = SimMover(robot, params, JointLimit(-90,90,36), 10, mapping_cfg=mapping,
+    mover = SimMover(robot, params, bundle.joint_limit, 10, mapping_cfg=mapping,
                      motor_settings=MotorSettings.from_config(bundle.sim_config),
                      linear_joint_name='j_plate_housing', roll_joint_name='j_housing_wedge', bend_joint_names=BENDS)
     sim = SimScene(scene=scene, mover=mover, go2=go2, go2_entity=robot)

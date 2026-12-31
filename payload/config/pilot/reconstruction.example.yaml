@@ -12,10 +12,10 @@ models:
     assets:
       arm:
         path: ../../data/models/arm/default.json
-        sha256: fd15586a6a7a65e82fc969ccec578aad9684c7d9b29d481df2d8df59cbd7589f
+        sha256: c6893665aa31358b420ae9738f936d8d5f0ee32b123088c2c5551121ce97e824
       hand_eye:
         path: ../../data/calibration/cameras/zed_mini.hand_eye.json
-        sha256: 4cfba6124c6ab1287932ffc75f057ab2f1f1f3c808ab0b0b2b05a4dbbaf5579d
+        sha256: 3c1a623f8e0556c412d4de98f569d7e9db94e2d703b1bc8ceaa4474cd1e56374
   pose_corrections: []
   completion:
     factory: elesim_pilot.reconstruction.providers:ObservedOnly

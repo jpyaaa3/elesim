@@ -4953,17 +4953,16 @@ class GenesisApp:
     ):
         self.params = params if params is not None else SimParam()
         self.cfg = cfg if cfg is not None else SimConfig()
-        self.limit = limit if limit is not None else JointLimit(
-            roll_min_deg=-90.0,
-            roll_max_deg=90.0,
-            bend_deg=36.0,
-        )
+        from .config.defaults import build_mapping_config, default_app_config_bundle
+        defaults = default_app_config_bundle()
+        self.limit = limit if limit is not None else defaults.joint_limit
         self.spawn = model if model is not None else SpawnConfig()
         self.urdf_export_cfg = urdf_export_cfg if urdf_export_cfg is not None else UrdfExportConfig()
         self.go2_locomotion_config = (
             go2_locomotion_config if go2_locomotion_config is not None else Go2LocomotionConfig()
         )
-        self._proto_cfg = mapping_cfg if mapping_cfg is not None else proto.SimMappingConfig()
+        self._proto_cfg = mapping_cfg if mapping_cfg is not None else build_mapping_config(
+            self.limit, defaults.arm_mapping_config)
         self.layout = JointLayout()
         self.markers = MarkerSet()
         viewer_enabled = bool(self.cfg.enable_viewer)

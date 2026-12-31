@@ -1,5 +1,13 @@
 # 구현 상태와 수용시험
 
+## 상부 ZED Mini와 그리퍼 반전 · D100 179번
+
+CPU Genesis 자유 본체에서 UI·Pilot·Sim을 새로 시작해 첫 명령으로 Hug를 실행했다.
+월드 좌표 (0.401, 0.102, 0.55) m에서 2,206개 목표와 가상 모터 틱이 일치했다.
+연속 파지 6.47초, 양측 접촉률 100%, 최대 상대 미끄러짐 1.02 mm로 기존 5초 기준을 통과했다.
+재현 시험은 `workbench/tests/system/smoke_d100_ui.py`다. 다른 위치의 포획 범위,
+GPU 실행과 실물 다회전 운용은 이 결과로 검증되지 않는다.
+
 ## 환경 SLAM 개발 기준선 · 2026-12-30
 
 [목표](../workbench/evidence/curated/planning/slam_goal/00_prompt.md) ·

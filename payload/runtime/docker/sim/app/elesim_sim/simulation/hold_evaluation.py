@@ -21,9 +21,10 @@ def array(raw):
 
 
 class HoldEvaluation:
-    def __init__(self, *, radius_m=.05, height_m=1.1):
+    def __init__(self, *, radius_m=.05, height_m=1.1, roll_bounds=(-math.pi, math.pi)):
         if not all(math.isfinite(v) and v > 0 for v in (radius_m, height_m)):
             raise ValueError('Cylinder dimensions must be finite and positive')
+        self.roll_bounds = roll_bounds
         self.radius_m = radius_m
         self.height_m = height_m
         self.ident = None
@@ -34,13 +35,17 @@ class HoldEvaluation:
         self.topology_entities = None
         self.hold=None
         self.report=dict(id=ident,scope='Sim contact evaluation; unavailable on Robot',success=False)
-    def update(self,*,dt,clearance,floor,touch,proper,actual,command,relative,forbidden=False,physical_fault=False):
+    def update(self,*,dt,clearance,floor,touch,proper,actual,command,relative,forbidden=False,physical_fault=False,
+               c_bend_sign=-1):
+        if self.hold is None:
+            self.hold = HoldTracker(1, dict(SETTINGS, dt=dt, c_bend_sign=c_bend_sign,
+                                           lift_roll_target_rad=math.pi if c_bend_sign == 1 else 0.))
+        physical_fault |= self.hold.c_bend_sign != c_bend_sign
         self.wrong_face=bool(forbidden);self.physical_fault|=bool(physical_fault)
         self.fault|=bool(physical_fault)
-        grasp=all(touch) and proper and not forbidden and actual[2]<0 and actual[3]<0 and not self.fault
+        grasp=all(touch) and proper and not forbidden and actual[2]*c_bend_sign>0 and actual[3]*c_bend_sign>0 and not self.fault
         self.confirm=self.confirm+1 if grasp else 0
         self.grasp|=self.confirm*dt>=.2
-        if self.hold is None:self.hold=HoldTracker(1,dict(SETTINGS,dt=dt))
         valid_linear=abs(actual[0])<=END_TOLERANCE_M and abs(command[0])<=END_TOLERANCE_M
         result=self.hold.update(np.array([clearance]),np.array([floor]),np.array([touch]),
             np.asarray([actual]),np.array([self.fault]),np.asarray([relative]),np.array([not valid_linear or forbidden]))
@@ -165,7 +170,7 @@ class HoldEvaluation:
         spread=np.ptp(q[2:].reshape(2,5),axis=1)
         joint_fault=bool(not np.isfinite(q).all() or bool(np.any(spread>.05))
             or bool(np.any(abs(q[2:])>math.pi/5+.025)) or not -0.13-.003<=q[0]<=.003
-            or abs(q[1])>math.pi/2+.03)
+            or not self.roll_bounds[0]-.03 <= q[1] <= self.roll_bounds[1]+.03)
         self.report.update(joint_spread_rad=spread.tolist(),joint_bounds_fault=joint_fault)
         return faults or joint_fault
 
@@ -244,4 +249,4 @@ class HoldEvaluation:
         anchor = self.names['gripper_base'].idx_local
         relative = rotations[self._anchor_frame].T @ (pos - positions[anchor])
         return self.update(dt=dt,clearance=clearance,floor=floor,touch=touch,proper=not wrong,
-            actual=actual,command=command,relative=relative,forbidden=wrong,physical_fault=faults)
+            c_bend_sign=int(axes["node9"][2]), actual=actual,command=command,relative=relative,forbidden=wrong,physical_fault=faults)

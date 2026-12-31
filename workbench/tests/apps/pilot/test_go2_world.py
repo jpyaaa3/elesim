@@ -308,7 +308,7 @@ def test_mounted_hug_samples_and_negative_controls():
     from workbench.research.debug.mounted_hug_collision import MountedGeometry, batch_contacts
     geometry = MountedGeometry()
     assert len(geometry.all_radii) == 866
-    assert len(geometry.pair_radii) == 63
+    assert len(geometry.pair_radii) == 64
     qs = np.array([EXTEND, [0., -.59649104, -.26424032, -.59151935],
                    [-.02413606, .19157067, .29308539, .43241396],
                    [-.1240848, .8998791, .31651764, .44376004],
@@ -326,9 +326,10 @@ def test_mounted_hug_samples_and_negative_controls():
 @pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
 def test_mounted_profile_checks_every_sample_of_servo_d100():
     from workbench.research.debug.mounted_hug_collision import MountedGeometry, batch_contacts, commands
-    point, path = commands(100)
+    legacy = Path(__file__).parent / "fixtures/hug_underslung"
+    point, path = commands(100, legacy)
     assert point == 179 and path.shape == (2001, 4)
-    geometry = MountedGeometry()
+    geometry = MountedGeometry(legacy)
     q = np.clip(path, *geometry.original.bounds.T)
     assert np.max(abs(path-q)) <= 1e-7
     assert not geometry.original.configuration_free(q[844])

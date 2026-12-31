@@ -991,7 +991,7 @@
     <child link="wedge" />
     <origin xyz="0 0 0.103" rpy="0 0 0" />
     <axis xyz="1 0 0" />
-    <limit lower="-1.5707963267948966" upper="1.5707963267948966" effort="200" velocity="3" />
+    <limit lower="-3.1415926535897931" upper="3.1415926535897931" effort="200" velocity="3" />
     <dynamics damping="0.12" friction="0.06" />
   </joint>
   <joint name="j_wedge_node0" type="revolute">
@@ -1077,7 +1077,7 @@
   <joint name="j_node9_gripper_base" type="fixed">
     <parent link="node9" />
     <child link="gripper_base" />
-    <origin xyz="0.05 -0.012 0" rpy="0 -1.57079633 0" />
+    <origin xyz="0.05 0.012 0" rpy="3.14159265 1.57079633 0" />
     <axis xyz="0 0 -1" />
   </joint>
   <joint name="j_gripper_base_claw_left" type="fixed">
@@ -1093,8 +1093,8 @@
   <joint name="j_gripper_base_camera" type="fixed">
     <parent link="gripper_base" />
     <child link="camera" />
-    <origin xyz="0.042062 0.03032 -0.005021" rpy="-1.57079633 2.22044605e-16 -1.57079633" />
-    <axis xyz="0 0 1" />
+    <origin xyz="-0.042062 -0.00632 -0.005021" rpy="-1.57079633 -2.22044605e-16 1.57079633" />
+    <axis xyz="0 0 -1" />
   </joint>
   <joint name="j_go2_base_arm_plate" type="fixed">
     <parent link="base" />

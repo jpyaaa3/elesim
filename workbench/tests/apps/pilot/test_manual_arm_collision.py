@@ -998,3 +998,16 @@ def test_manual_dispatch_error_preserves_previous_send_and_clearance(rig, manual
     assert report['reason'] == 'DDS write failed'
     assert rig.connection.arm_command_status()['sent'] == prior
     assert len(rig.messages) == 1
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_wide_roll_is_sim_only(rig, sign):
+    q = [-.1, sign * 2., 0., 0.]
+    rig.measure([-.1, sign * 1.5, 0., 0.])
+    assert rig.roll(q[1])['ok']
+    assert rig.messages[-1]['q'] == pytest.approx(q)
+    rig.select_robot()
+    rig.messages.clear()
+    rig.measure([-.1, sign * 1.5, 0., 0.])
+    assert not rig.roll(q[1])['ok']
+    assert not rig.messages

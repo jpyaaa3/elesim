@@ -28,13 +28,13 @@ BASE = MOUNT.copy()
 BASE[2, 3] += .32
 
 
-def commands(diameter):
+def commands(diameter, model_dir=MODEL):
     ctx = json.loads((DATA/'models/arm/default.json').read_text())['context']
     ctx['limit'] = JointLimit(**ctx['limit']['value'])
     ctx['base_world_T'] = BASE
     origin, rotation = _forward_link_tf(ctx, [0.]*4)['node0']
     model = HugModel(DATA/'policies/hug-d100')
-    model.validate_robot(MODEL/'arm.urdf')
+    model.validate_robot(model_dir/'arm.urdf')
     if diameter == 100:
         bind_robot_d100(model)
     target = {100: [.407, .102, .55], 180: [.4703, .1391, .55]}[diameter]
@@ -49,10 +49,10 @@ def box_gap(points, radii, low, high):
 
 
 class MountedGeometry:
-    def __init__(self):
-        self.original = ArmSelfCollision(MODEL, margin_m=0.)
-        kin = yaml.safe_load((MODEL/'robot.yml').read_text())['robot_cfg']['kinematics']
-        profile = json.loads((MODEL/'metadata.json').read_text())['mounted_collision']
+    def __init__(self, model=MODEL):
+        self.original = ArmSelfCollision(model, margin_m=0.)
+        kin = yaml.safe_load((model/'robot.yml').read_text())['robot_cfg']['kinematics']
+        profile = json.loads((model/'metadata.json').read_text())['mounted_collision']
         self.boxes, _ = apply_mounted_geometry(kin, profile)
         data = kin['collision_spheres']
         self.local = {n: np.array([s['center'] for s in rows]) for n, rows in data.items()}

@@ -224,7 +224,7 @@ def test_evaluation_counts_each_physics_tick_once_and_resets_for_a_new_execution
     # No-contact fixture: hold time can accrue, but grasp success must not.
     names=['node0','node5','node9','camera','gripper_base']
     links=[NS(name=name,idx=i,idx_local=i) for i,name in enumerate(names)]
-    positions=np.zeros((5,3));positions[3,2]=.05
+    positions=np.zeros((5,3));positions[3,2]=-.05
     quats=np.tile([1.,0.,0.,0.],(5,1))
     robot=NS(links=links,get_links_pos=lambda:positions,get_links_quat=lambda:quats)
     contacts=dict(valid_mask=np.zeros(0,bool),link_a=np.zeros(0,int),link_b=np.zeros(0,int),
@@ -551,3 +551,27 @@ def test_failed_combined_read_stops_home_at_same_boundary(mode, monkeypatch):
     assert state.timed_arm_status()['reason'] == 'physical_evaluation_failed'
     assert state.estimate_q() == (home if mode == 'ideal' else measured)
     assert mover.measured_4dof_q.call_count == int(mode == 'position')
+
+
+def test_upper_mount_requires_positive_c_and_positive_half_turn_for_five_seconds():
+    import math
+    from elesim_sim.simulation.hold_evaluation import HoldEvaluation
+
+    ev = HoldEvaluation()
+    ev.reset('upper')
+
+    def sample(roll, bend=.3):
+        q = [0., roll, bend, bend]
+        return ev.update(dt=.01, clearance=.03, floor=False, touch=[True, True],
+                         proper=True, actual=q, command=q, relative=[0., 0., 0.],
+                         c_bend_sign=1)
+
+    assert sample(0.)['hold_s'] == 0
+    assert sample(-math.pi)['hold_s'] == 0
+    assert sample(math.pi, -.3)['hold_s'] == 0
+    assert sample(math.radians(174.99))['hold_s'] == 0
+    for _ in range(499):
+        assert not sample(math.pi)['success']
+    result = sample(math.pi)
+    assert result['success'] and result['hold_s'] == 5.
+    assert not sample(0.)['success']

@@ -548,7 +548,8 @@ class SimulationStateSource:
             self._hold_sample_key=key
             from .simulation.hold_evaluation import HoldEvaluation
             if self._hold_evaluation is None:
-                self._hold_evaluation=HoldEvaluation(radius_m=radius_m)
+                self._hold_evaluation = HoldEvaluation(
+                    radius_m=radius_m, roll_bounds=(self.mapping.roll_q_min_rad, self.mapping.roll_q_max_rad))
                 self._hold_evaluation.reset(report['id'])
             evaluation=self._hold_evaluation
             home = self._home_evaluation

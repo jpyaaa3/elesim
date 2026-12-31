@@ -131,7 +131,10 @@ Demo Mode에서 Pilot은 10월 27일 Wrap 정책과 인터페이스의 SHA-256�
 계획 ID와 지름을 확인한다. 지원하는 Robot에는 기존 lease로 전체 궤적을
 미리 전송한다. Sim은 물리 프로필을 검사하고 `timed_arm`으로 전체 경로를 받는다.
 
-일반 Robot D100과 정지 상태의 XM540 Sim D100 179번은 같은 위치 서보용 목표를 생성한다. 기존
+상부 ZED Mini Sim의 D100 179번은 전용 `upper-179.npz`를 사용한다.
+Home에서 진입해 양의 Bend로 감싸고 Roll을 +90°에서 +180°까지 올린다.
+장착 방향에 맞춰 파지 판정의 굽힘 부호와 최종 Roll만 바뀐다.
+일반 Robot D100과 구형 하부 장착 XM540 Sim은 다음 위치 서보 보정을 공유한다. 기존
 Genesis 명령은 부하에 따른 추종 오차가 없으면 그리퍼가 하우징에 접근한다.
 따라서 마디당 굽힘각 b1, b2에 대해 e = max(0, −0.56 − b1 − 0.5 b2)를
 계산하고 (b1 + e/2, b2 + e)를 목표로 쓴다. 단위는 rad다. 두 축의 굽힘을
@@ -844,7 +847,7 @@ UI는 observer와 hand-eye를 별도 WebRTC track으로 받는다. Observer는 G
 휠클릭 드래그는 카메라의 screen-right/screen-up 평면에서 거리와 FOV에 비례한
 CAD식 시점 평행이동, 휠 회전은 확대/축소를 수행한다. Hand-eye의
 operator view는 상단 ZED Mini의 영상을 그대로 표시한다. 이전 하단 장착에서
-node9의 X축 기준으로 카메라만 180° 회전한 공칭 배치다. 모터 축과 Home은
+node9의 X축 기준으로 그리퍼 베이스·양쪽 클로·카메라를 함께 180° 회전한 배치다. 모터 축과 Home은
 그대로다. 광학 +Z는 node9 +X, 화면 위는 node9 +Z다. 하단 장착용 Hug 정책은
 기존 URDF 해시에 묶여 있으며 상단 장착 모델에는 적용하지 않는다.
 UI는 선택하지 않은 스트림도 계속 디코딩한다. 첫 장과 해상도 변경을 확인한
@@ -1905,7 +1908,9 @@ resolver and timed executor with reconstructed C-hug. The projected horizontal
 centre in the zero-pose node0 frame selects the path. The legacy profile uses
 three-anchor D100 interpolation and separate capture tables for other diameters.
 The mounted XM540 profile admits only the exact normal-mode D100 #179 digest,
-with the Robot capture table and Bend2 closure. A cancellable worker computes
+with the original capture selector. The upper gripper assembly requires a
+separate planning, physics and command digest. It uses signed multi-turn Roll
+ticks in Sim. The legacy assembly retains the Robot Bend2 closure. A cancellable worker computes
 the path for the UI click. The DDS thread rechecks the original boot, lease,
 epoch, model, target, profile, measured Home and capture region before upload.
 The existing Sim tracking and physical hold tests still run on each physics tick.

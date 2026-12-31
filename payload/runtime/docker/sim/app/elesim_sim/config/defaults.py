@@ -20,11 +20,16 @@ def build_mapping_config(
     joint_limit: JointLimit,
     arm_mapping: ArmMappingConfig,
 ) -> proto.SimMappingConfig:
+    if not -180 <= joint_limit.roll_min_deg < joint_limit.roll_max_deg <= 180:
+        raise ValueError("Roll limits must be ordered within ±180 degrees")
     return proto.SimMappingConfig(
         linear_u_max=float(arm_mapping.linear_u_max_deg),
         linear_u_limit=float(arm_mapping.linear_u_limit_deg),
         linear_q_min_m=-proto.LINEAR_TRAVEL_M,
         linear_q_max_m=0.0,
+        # Neutral shaft position is 180 degrees with a 2:1 reduction.
+        roll_u_min=180. + 2. * joint_limit.roll_min_deg,
+        roll_u_max=180. + 2. * joint_limit.roll_max_deg,
         roll_q_min_rad=joint_limit.roll_min_rad(),
         roll_q_max_rad=joint_limit.roll_max_rad(),
         seg1_q_min_rad=-joint_limit.bend_lim_rad(),
@@ -37,7 +42,7 @@ def build_mapping_config(
 
 def default_app_config_bundle() -> AppConfigBundle:
     arm_mapping = ArmMappingConfig()
-    limits = JointLimit(roll_min_deg=-90.0, roll_max_deg=90.0, bend_deg=36.0)
+    limits = JointLimit(roll_min_deg=-180.0, roll_max_deg=180.0, bend_deg=36.0)
     return AppConfigBundle(
         sim_param=SimParam(),
         sim_config=SimConfig(),

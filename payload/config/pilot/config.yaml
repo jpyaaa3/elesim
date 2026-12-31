@@ -238,8 +238,8 @@ robot:
       u_offset_s2: 0.0
     model:
       bend_deg: 36.0
-      roll_max_deg: 90.0
-      roll_min_deg: -90.0
+      roll_max_deg: 180.0
+      roll_min_deg: -180.0
     spawn:
       n_seg: null
       pitch: 0.05

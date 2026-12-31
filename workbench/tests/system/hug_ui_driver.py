@@ -134,7 +134,7 @@ def run_hug_ui(settings, *, ui_id, pilot_id, target_xyz, timeout_s=180.):
                     assert request["args"] == [xyz, 100] and request["kwargs"] == {}, request
                     ack = decode_value(reply["result"])
                     assert ack["diameter_mm"] == status["hug_diameter_mm"] == 100
-                    assert ack["plan_id"] and status["waypoint"] == 2000 and status["waypoints"] == 2001
+                    assert ack["plan_id"] and status["waypoint"] == 2205 and status["waypoints"] == 2206
                     labels = _draw_hug(panel, click=False)
                     return dict(request=request, ack=ack, status=status, phases=phases, click_xy=point,
                                 rendered_summary=next((line for line in labels if "Sim hold" in line), ""))

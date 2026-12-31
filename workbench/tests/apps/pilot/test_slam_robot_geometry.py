@@ -37,8 +37,8 @@ def _tool_points(wrist, q):
     # at each end of the 20 mm closing stroke, in addition to the fixed base.
     local = np.array([
         [.05, -.044, -.035], [.05, .044, .035],
-        [.05, -.062, -.025], [.0835, .038, .0355],
-        *[[.139, y, z] for y in (-.04687, -.04187, -.02687, -.02187, -.00213, .00287, .01787, .02287)
+        [.05, .062, .025], [.0835, -.038, -.0355],
+        *[[.139, -y, -z] for y in (-.04687, -.04187, -.02687, -.02187, -.00213, .00287, .01787, .02287)
           for z in (-.01454, .03546)],
     ])
     parent = wrist(q) @ np.linalg.inv(wrist.arm.mount)
@@ -78,12 +78,12 @@ def test_camera_housing_does_not_hide_the_view_from_either_lens():
     visual = (np.concatenate([boxes, np.stack([fingers.min(1), fingers.max(1)], axis=1)]), caps)
     assert _inside(geometry.volumes(_Q), eyes).all()
     assert not _inside(visual, eyes).any()
-    # The right lens now looks over the claw at 6.60 / 53.73 mm.
-    for index, eye in enumerate(eyes):
-        for slope in (0., .12, .13):
+    # Both lenses look over the swept claws at 27.52 / 53.73 mm.
+    for eye in eyes:
+        for slope in (0., .50, .52):
             ray = camera[:3, :3] @ [0., slope, 1.]
             samples = eye + np.linspace(.001, .15, 600)[:, None]*ray
-            assert bool(_inside(visual, samples).any()) == (index == 1 and slope == .13)
+            assert bool(_inside(visual, samples).any()) == (slope == .52)
 
 
 @pytest.mark.parametrize("q", [_Q, [-.024, -1.25, -.17, .31], [-.13, np.pi/2, .19, -.16]])
@@ -166,7 +166,7 @@ def test_missing_arm_samples_use_a_reproducible_bounded_sweep_without_a_camera_p
 
 
 @pytest.mark.parametrize("q", [[0., 0., 0.], [[0., 0., 0., 0.]], [np.nan, 0., 0., 0.],
-                               [-.15, 0., 0., 0.], [0., 0., 1., 0.], [0., 2., 0., 0.]])
+                               [-.15, 0., 0., 0.], [0., 0., 1., 0.], [0., 3.2, 0., 0.]])
 def test_invalid_arm_pose_cannot_silently_substitute_a_neutral_robot(q):
     with pytest.raises(ValueError):
         RobotGeometry(_wrist()).volumes(q)

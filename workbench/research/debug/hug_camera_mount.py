@@ -39,8 +39,21 @@ def candidate(variant):
     return q
 
 
+def upper_179_commands():
+    """Reproduce upper-179.npz at 100 Hz from the original #179 anchors."""
+    q = candidate("entry")
+    # Finish wrapping at +90 degrees and settle for five seconds.
+    q[500:, 1] = np.minimum(q[500, 1] + .009 * np.arange(len(q)-500), np.pi/2)
+    wrap = np.vstack((q[:806], np.tile(q[805], (500, 1))))
+    # Lift in the positive direction for three seconds, then hold for six.
+    lift = np.tile(wrap[-1], (900, 1))
+    lift[:, 1] = np.pi
+    lift[:300, 1] = np.pi - np.pi/4 * (1 + np.cos(np.pi * np.arange(1, 301)/300))
+    return np.vstack((wrap, lift))
+
+
 def run(variant):
-    path = candidate(variant)
+    path = upper_179_commands() if variant == "upper" else candidate(variant)
     _, bundle, profile = setup()
     sim, obj, target, dt, _ = fixture(bundle, profile)
     if variant == "mirror":
@@ -67,5 +80,5 @@ def run(variant):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("variant", choices=("original", "mirror", "flip", "entry"))
+    parser.add_argument("variant", choices=("original", "mirror", "flip", "entry", "upper"))
     run(parser.parse_args().variant)

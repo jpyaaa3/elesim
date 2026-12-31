@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import math
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -60,10 +61,14 @@ def export_physics_urdf(source, output, *, fixed_open=False, mapping=None):
 
 def build_physics_models(bundle):
     bundle = Path(bundle)
+    wedge = bundle / 'assets/wedge/wedge_frame.json'
+    limit = json.loads(wedge.read_text()).get('simulation_roll_limit_deg', 90) if wedge.exists() else 90
+    if limit not in (90, 180):
+        raise ValueError('unsupported simulation Roll range')
+    m = SimMappingConfig(roll_q_min_rad=-math.radians(limit), roll_q_max_rad=math.radians(limit))
     for key, filename in PHYSICS_FILES.items():
         source = bundle / ('arm.urdf' if key.startswith('arm') else 'robot.urdf')
-        export_physics_urdf(source, bundle / filename, fixed_open=key.endswith('fixed_open'))
-    m = SimMappingConfig()
+        export_physics_urdf(source, bundle / filename, fixed_open=key.endswith('fixed_open'), mapping=m)
     return dict(schema_version=1, entrypoints=dict(PHYSICS_FILES), camera_collision=True,
                 command_convention='linear m, roll rad, per-node bends rad',
                 lower=[m.linear_q_min_m, m.roll_q_min_rad, m.seg1_q_min_rad, m.seg2_q_min_rad],

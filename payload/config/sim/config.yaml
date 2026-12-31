@@ -139,8 +139,8 @@ robot:
       linear_u_max_deg: 260.0
       linear_u_limit_deg: 260.0
     model:
-      roll_min_deg: -90.0
-      roll_max_deg: 90.0
+      roll_min_deg: -180.0
+      roll_max_deg: 180.0
       bend_deg: 36.0
     spawn:
       pitch: 0.05

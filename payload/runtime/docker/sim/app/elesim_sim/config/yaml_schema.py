@@ -397,6 +397,11 @@ def build_bundle_from_yaml(data: Mapping[str, Any], *, config_dir: str) -> AppCo
     except CameraProfileError as exc:
         raise ConfigValidationError(str(exc)) from exc
 
+    if selected.name == "d435":
+        # This independent bundle still has its original single-turn Roll.
+        limit = components["joint_limit"]
+        components["joint_limit"] = replace(limit, roll_min_deg=max(-90., limit.roll_min_deg),
+                                             roll_max_deg=min(90., limit.roll_max_deg))
     mapping = build_mapping_config(components["joint_limit"], components["arm_mapping_config"])
     try:
         command_rates(components["sim_param"], mapping)

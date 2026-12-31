@@ -139,7 +139,7 @@ def test_floor_endpoint_refines_the_same_tracking_box_after_the_fast_gate_fails(
     assert not safety.configuration_free(q)
     fast=safety.floor_endpoint(q)
     assert not fast['accepted'] and fast['reason']=='self_margin'
-    assert fast['self_pair']==['plate','gripper_claw_left']
+    assert fast['self_pair']==['plate','gripper_claw_right']
     refined=safety.floor_endpoint(q,refine=True,max_boxes=512)
     assert refined['accepted'] and refined['reason']=='self_box_certified'
     assert refined['refinement']['reason']=='certified'

@@ -257,16 +257,34 @@ DEMO_PRESET = "oct27-wrap-100"
 D100_179_PHYSICS_SHA256 = '1dd74d8146466257f43add6820bc0f6f56bcb065bbbe01bc0e09ae609fb1b34c'
 
 
-def _validate_d100_179_physics(profile):
+# Separate approval for the upper assembly. Never admit this replay through
+# validate_robot(), which also protects physical and mobile interpolation.
+UPPER_179_PLANNING = 'a09a28b1349516f82f88bfdce921c7e9518b992ba4305e9a519517900e0dd567'
+UPPER_179_PHYSICS = '94b98818d73b95ad528122d8e9a74bad7c743bf1c13335d6d2fc45b90f181f5b'
+UPPER_179_COMMANDS = '5668339eb1e5019f029a8df99179e58ec16d729f243e3275a796ebc7189d3322'
+UPPER_179_SAMPLES = 2206
+
+
+def upper_179_commands(root):
+    with np.load(Path(root) / 'upper-179.npz', allow_pickle=False) as archive:
+        path = archive['commands'].astype('<f8')
+    if (path.shape != (UPPER_179_SAMPLES, 4) or not np.isfinite(path).all()
+            or hashlib.sha256(path.tobytes()).hexdigest() != UPPER_179_COMMANDS):
+        raise ValueError('Invalid upper-mount D100 #179 trajectory')
+    return path
+
+
+def _validate_d100_179_physics(profile, *, upper=False):
     if not isinstance(profile, dict) or profile.get('mirroring') is not False:
         raise ValueError('A source-matched physical Sim profile is required')
     data = {k: v for k, v in profile.items() if k not in ('mirroring', 'sha256')}
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-    if digest != D100_179_PHYSICS_SHA256 or profile.get('sha256') != digest:
+    expected = UPPER_179_PHYSICS if upper else D100_179_PHYSICS_SHA256
+    if digest != expected or profile.get('sha256') != digest:
         raise ValueError('Sim physics differ from D100 #179 (mounted normal XM540 step goals required)')
 
 
-def _d100_179_commands(model, xy, allowance):
+def _d100_179_commands(model, xy, allowance, *, upper=False):
     from ..robot_hug import bind_robot_d100, robot_d100_commands
 
     bind_robot_d100(model)
@@ -275,11 +293,11 @@ def _d100_179_commands(model, xy, allowance):
     row = model.capture_solution(xy, allowance, diameter=100)
     if row is None or row['point'] != 179:
         raise ValueError('XM540 Sim Hug requires a D100 target selecting capture point 179')
-    path = robot_d100_commands(model, row)
+    path = upper_179_commands(model.root) if upper else robot_d100_commands(model, row)
     if (np.any(abs(np.diff(path, axis=0)) > np.asarray(model.meta['max_step']) + 1e-7)
             or abs(np.diff(path[:, 0])).sum() > TRAVEL_BUDGET_M + 1e-9):
         raise ValueError('Invalid D100 #179 step or linear travel')
-    return path, dict(row, duration_s=model.meta['episode_s'], scope=model.meta['scope'],
+    return path, dict(row, duration_s=(len(path)-1)*model.meta['dt_s'], scope=model.meta['scope'],
                       physical_success_verified=False)
 
 
@@ -288,10 +306,19 @@ def prepare_stationary_hug(executor, model_root, base, fit, validate_scene, *, e
     from elesim_pilot.robot.arm.iklib.kinematics import _forward_link_tf, base_world_transform_from_context
 
     model = HugModel(model_root)
-    model.validate_robot(executor.model_dir/'arm.urdf')
+    planning = executor.model_dir / 'arm.urdf'
     profile = executor.connection.trajectory_telemetry.get('physics_profile')
     servo = isinstance(profile, dict) and 'arm_transmission' in profile
-    validate_physics = _validate_d100_179_physics if servo else model.validate_physics
+    upper = servo and hashlib.sha256(planning.read_bytes()).hexdigest() == UPPER_179_PLANNING
+    if not upper:
+        model.validate_robot(planning)
+
+    def validate_physics(value):
+        if servo:
+            _validate_d100_179_physics(value, upper=upper)
+        else:
+            model.validate_physics(value)
+
     validate_physics(profile)
     host = executor._feedback(plan_kind="reconstructed-hug")
     context = executor._context(host)
@@ -314,12 +341,15 @@ def prepare_stationary_hug(executor, model_root, base, fit, validate_scene, *, e
 
     def solve():
         if servo:
-            commands, report = _d100_179_commands(model, xy, allowance)
+            commands, report = _d100_179_commands(model, xy, allowance, upper=upper)
         else:
             commands, report = model.resolve(xy, diameter_mm=fit['diameter_mm'], allowance_mm=allowance)
         # Both policies use float32 training limits. Apply the anchor loader's
         # roundoff bound before strict admission.
-        bounded = np.clip(commands, model.meta['lower'], model.meta['upper'])
+        low, high = list(model.meta['lower']), list(model.meta['upper'])
+        if upper:
+            low[1], high[1] = -np.pi, np.pi
+        bounded = np.clip(commands, low, high)
         if np.any(np.abs(bounded - commands) > 1e-7):
             raise ValueError('Hug policy exceeds its joint limits')
         if servo or 'commands_sha256' in report:

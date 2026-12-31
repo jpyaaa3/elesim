@@ -83,8 +83,8 @@ def test_hand_eye_optical_axes_match_camera_calibration() -> None:
     transform = load_hand_eye_offset_T(calibration)
     rotation = transform[:3, :3]
     np.testing.assert_allclose(rotation[:, 2], [1.0, 0.0, 0.0], atol=1e-6)
-    np.testing.assert_allclose(rotation[:, 0], [0.0, 1.0, 0.0], atol=1e-6)
-    np.testing.assert_allclose(rotation[:, 1], [0.0, 0.0, 1.0], atol=1e-6)
+    np.testing.assert_allclose(rotation[:, 0], [0.0, -1.0, 0.0], atol=1e-6)
+    np.testing.assert_allclose(rotation[:, 1], [0.0, 0.0, -1.0], atol=1e-6)
 
 
 def test_genesis_camera_object_matches_link_attachment() -> None:

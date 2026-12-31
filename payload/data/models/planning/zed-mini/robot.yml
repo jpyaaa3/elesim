@@ -4375,7 +4375,6 @@ robot_cfg:
       gripper_base:
       - gripper_claw_left
       - gripper_claw_right
-      - node7
       - node8
       - node9
       gripper_claw_left:

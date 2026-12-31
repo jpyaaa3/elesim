@@ -10,10 +10,9 @@ import json
 from .first_motion import main, run_scenario
 
 # Frozen independently of the generator to catch a changed or uncorrected path.
-CLOSURE_SHA256 = "e8fdad96808c6d3911ec1b1d70165e4cb70357d9b10c5de8d1662cbe68c7ecc4"
-# Full 2,001 x 4 signed little-endian int64 targets before suppressing duplicate
-# writes in Jetson's 1 Mbps serial test, run 8d88d8809001.
-TICKS_SHA256 = "8e2230c04122e3f51227ac1b96dc6d34e2dcf55f4ca87fc236e8ab1628e2fa3b"
+UPPER_SHA256 = "3cfb5d4397b623d1830dc62712c42cb044571f6ac75b6f8c4c8690f48e6e061b"
+# Signed Sim motor targets include the second turn of the Roll shaft.
+TICKS_SHA256 = "5c396d6db061439207eab9d1f4c12a4d5c9322a12d23231909f44dff341356bc"
 
 
 def _sim(output, settings):
@@ -36,8 +35,8 @@ def _check(ui, sim):
     playback, evaluation = sim["timed_arm"], sim["evaluation"]
     assert sim["first_motion"] == {"operation": "start_hug", "id": playback["id"]}, sim["first_motion"]
     assert ui["ack"]["plan_id"] == playback["id"] == evaluation["id"], (playback, evaluation)
-    assert playback["state"] == "completed" and playback["tick"] == evaluation["tick"] == 2000, playback
-    assert sim["count"] == 2001 and sim["plan_sha256"] == CLOSURE_SHA256, sim["plan_sha256"]
+    assert playback["state"] == "completed" and playback["tick"] == evaluation["tick"] == 2205, playback
+    assert sim["count"] == 2206 and sim["plan_sha256"] == UPPER_SHA256, sim["plan_sha256"]
     assert sim["ticks_sha256"] == TICKS_SHA256, sim["ticks_sha256"]
     # Telemetry is latest-only. Verify even the samples the Pilot never received.
     linear, angular = sim["peak_stand_rms"]

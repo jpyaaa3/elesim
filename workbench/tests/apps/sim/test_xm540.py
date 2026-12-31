@@ -177,3 +177,12 @@ def test_driving_at_free_speed_blocks_integrator_but_allows_braking():
     assert m.velocity.any()
     servo.disable()
     assert not m.velocity.any() and not servo.integral.any()
+
+
+def test_roll_can_cross_single_turn_in_both_directions():
+    motors = bank()
+    for roll in (-np.pi, -.75*np.pi, 0., .75*np.pi, np.pi):
+        pose = np.array([-.1, roll, 0., 0.])
+        motors.reset()
+        result = motors.step(pose, pose, automatic=True)
+        assert abs(result[1]-roll) <= np.pi/4095
