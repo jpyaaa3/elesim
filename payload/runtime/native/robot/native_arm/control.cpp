@@ -1281,9 +1281,9 @@ class ArmController {
       const std::string mismatch = "goal preload mismatch ID " + std::to_string(id) +
           " expected=" + std::to_string(tick) + " read=" + std::to_string(goal);
       std::cerr << "[robot-arm] " << mismatch << '\n';
-      // Only retry a one-count Roll transition corroborated by a fresh encoder
+      // Only retry a one-count transition corroborated by a fresh encoder
       // sample. Never accept a mismatched goal or follow continuing motion.
-      if (attempt != 0 || id != 2 || std::abs(int64_t(goal) - tick) != 1)
+      if (attempt != 0 || std::abs(int64_t(goal) - tick) != 1)
         throw std::runtime_error(mismatch);
       const auto present = static_cast<int32_t>(read_register<uint32_t>(id, kPresentPosition));
       if (present != goal)
