@@ -42,6 +42,7 @@ extern "C" void fake_register(int id, int address, unsigned value) {
   dynamixel::registers[id][address] = value;
 }
 extern "C" void fake_ignore_write(int address) { dynamixel::ignored_write_address = address; }
+extern "C" void fake_roll_preload(int count) { dynamixel::roll_preload_changes = count; }
 extern "C" void fake_overrun_once(int id) { dynamixel::single_overrun_id = id; }
 extern "C" int fake_overrun_pending() { return dynamixel::single_overrun_id; }
 extern "C" int fake_current_at_enable(int id) { return dynamixel::current_at_enable[id]; }
@@ -190,6 +191,25 @@ def test_gain_failure_prevents_even_first_torque_enable(controller_library, mode
         assert all(lib.fake_read(i, 64) == 0 for i in arm.ids)
         assert not arm.snapshot().torque_enabled
     finally:
+        arm.close()
+
+
+@pytest.mark.parametrize("changes", [1, 2])
+def test_roll_preload_requires_exact_readback_after_one_tick_change(controller_library, changes):
+    arm, lib = make_arm(controller_library)
+    try:
+        lib.fake_set_position(2, 2126)
+        lib.fake_roll_preload(changes)
+        if changes == 1:
+            arm.torque_on_all()
+            assert lib.fake_bad_enable() == 0
+            assert lib.fake_read(2, 116) == lib.fake_read(2, 132) == 2127
+        else:
+            with pytest.raises(RuntimeError, match="goal preload mismatch ID 2"):
+                arm.torque_on_all()
+            assert lib.fake_enables() == 0
+    finally:
+        lib.fake_roll_preload(0)
         arm.close()
 
 

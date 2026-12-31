@@ -714,10 +714,7 @@ class ArmController {
       read_positions(ticks);
       std::array<double, 4> degrees{};
       for (size_t i = 0; i < ids_.size(); ++i) {
-        limits_[i].check_position(kIds[i], ticks[i]);
-        write4(kIds[i], kGoalPosition, static_cast<uint32_t>(ticks[i]));
-        if (read_register<uint32_t>(kIds[i], kGoalPosition) != static_cast<uint32_t>(ticks[i]))
-          throw std::runtime_error("goal preload mismatch ID " + std::to_string(kIds[i]));
+        preload_goal(i, ticks[i]);
         if (i < 4) {
           degrees[i] = measured_motor_deg(i, ticks[i]);
         }
@@ -1272,6 +1269,27 @@ class ArmController {
   void read_positions(std::array<int32_t, 5>& ticks) {
     read_position_group(ticks);
     confirm_positions(ticks);
+  }
+
+  void preload_goal(size_t index, int32_t& tick) {
+    const auto id = kIds[index];
+    for (int attempt = 0; ; ++attempt) {
+      limits_[index].check_position(id, tick);
+      write4(id, kGoalPosition, static_cast<uint32_t>(tick));
+      const auto goal = static_cast<int32_t>(read_register<uint32_t>(id, kGoalPosition));
+      if (goal == tick) return;
+      const std::string mismatch = "goal preload mismatch ID " + std::to_string(id) +
+          " expected=" + std::to_string(tick) + " read=" + std::to_string(goal);
+      std::cerr << "[robot-arm] " << mismatch << '\n';
+      // Only retry a one-count Roll transition corroborated by a fresh encoder
+      // sample. Never accept a mismatched goal or follow continuing motion.
+      if (attempt != 0 || id != 2 || std::abs(int64_t(goal) - tick) != 1)
+        throw std::runtime_error(mismatch);
+      const auto present = static_cast<int32_t>(read_register<uint32_t>(id, kPresentPosition));
+      if (present != goal)
+        throw std::runtime_error(mismatch + " present=" + std::to_string(present));
+      tick = present;
+    }
   }
 
   void confirm_positions(std::array<int32_t, 5>& ticks) {

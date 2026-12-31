@@ -15,6 +15,7 @@
 namespace dynamixel {
 inline std::atomic<int> gain_failure{0};
 inline std::atomic<int> ignored_write_address{-1};
+inline std::atomic<int> roll_preload_changes{0};
 inline std::atomic<int> current_at_live_pid_write{-1};
 inline std::array<std::atomic<int>, 6> current_at_enable{};
 inline std::atomic<int> torque_enables{0};
@@ -80,6 +81,10 @@ class PacketHandler {
   int write4ByteTxRx(PortHandler*, uint8_t id, uint16_t address, uint32_t value, uint8_t* error) {
     *error = hardware_errors[id].load() ? 0x80 : 0;
     if (id == 4 && ignored_write_address == address) return COMM_SUCCESS;
+    if (id == 2 && address == 116 && !registers[id][64] && roll_preload_changes > 0) {
+      --roll_preload_changes;
+      registers[id][132] = ++value;
+    }
     registers[id][address] = value;
     return 0;
   }
