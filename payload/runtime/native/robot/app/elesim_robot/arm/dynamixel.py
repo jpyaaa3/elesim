@@ -185,7 +185,7 @@ def _load_library(path: Path | None = None) -> ctypes.CDLL:
         raise RuntimeError("Robot C++ arm ABI mismatch; rebuild the native controller")
     abi.argtypes = []
     abi.restype = ctypes.c_int
-    if abi() != 6 or not all(hasattr(library, name) for name in (
+    if abi() != 7 or not all(hasattr(library, name) for name in (
         "elesim_arm_set_startup_current", "elesim_arm_set_motor_tuning", "elesim_arm_set_profile",
         "elesim_arm_enqueue", "elesim_arm_consumed",
         "elesim_arm_load_path", "elesim_arm_start_path", "elesim_arm_keepalive_path",

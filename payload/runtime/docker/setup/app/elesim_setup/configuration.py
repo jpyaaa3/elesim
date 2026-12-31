@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import os
 import re
 import shutil
@@ -782,6 +783,23 @@ def robot_default_current_ma(template: Path) -> int | None:
     return _read_yaml(template).get("arm", {}).get("current_limit_ma")
 
 
+def migrate_robot_roll(mapping: dict, previous: Mapping, target: Mapping) -> None:
+    """Only the old implicit 0..360 profile inherits a new multi-turn default."""
+    if (target.get("roll_u_min"), target.get("roll_u_max")) != (-180., 540.):
+        return
+    old_q = (previous.get("roll_q_min_rad"), previous.get("roll_q_max_rad"))
+    if old_q == (None, None) or old_q == (-math.pi, math.pi):
+        return
+    implicit = "roll_u_min" not in previous and "roll_u_max" not in previous
+    if implicit and old_q == (-math.pi/2, math.pi/2):
+        for key in ("roll_u_min", "roll_u_max", "roll_q_min_rad", "roll_q_max_rad"):
+            mapping[key] = target[key]
+    else:
+        # Do not mix retained single-turn joint limits with new shaft bounds.
+        mapping["roll_u_min"] = previous.get("roll_u_min", 0.)
+        mapping["roll_u_max"] = previous.get("roll_u_max", 360.)
+
+
 def migrate_robot_current(arm: dict, previous_ma: int | None, target_ma: int | None) -> None:
     # Only the known Jetson profile crosses this release boundary. In particular,
     # never reinterpret a later operator edit or a network-only regeneration.
@@ -828,10 +846,12 @@ def _robot_config(
                     "world_frame_offset_xyz", "world_frame_yaw_deg", "leg_sync"):
             if key in (existing.get("go2") or {}):
                 raw["go2"][key] = existing["go2"][key]
+        target_mapping = dict(raw["mapping"])
         target_current = raw["arm"].get("current_limit_ma")
         for section in ("arm", "mapping", "safety"):
             if isinstance(existing.get(section), Mapping):
                 raw[section].update(existing[section])
+        migrate_robot_roll(raw["mapping"], existing.get("mapping") or {}, target_mapping)
         migrate_robot_current(raw["arm"], previous_robot_current_ma, target_current)
         raw["camera"].update({key: value for key, value in (existing.get("camera") or {}).items()
                               if key not in {"topic", "right_topic"}})

@@ -19,7 +19,11 @@ from xml.etree import ElementTree
 _SHA = re.compile(r"[0-9a-f]{40}")
 # The v6 wire layout is shared with the installed manager's role permissions.
 # A new layout needs an explicit protocol compatibility decision.
-_ROSIDL_V6 = "89a668081033c5a744e10814ed982fbae9111bd681c4e1428ac3eca0acdeb0df"
+# Protocol 6 permits the optional sensor.lidar.v1 message (docs/dds_contracts.md).
+_ROSIDL_V6 = {
+    "89a668081033c5a744e10814ed982fbae9111bd681c4e1428ac3eca0acdeb0df",
+    "36bcf6a18589393b10867376b1a2a6df214cdd237a35eeeba97d877db6336627",
+}
 _REPOSITORY = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9_][a-zA-Z0-9_.-]*")
 
 
@@ -51,7 +55,7 @@ def validate_runtime_contract(source: Path, roles: tuple[str, ...]) -> None:
             layouts[path.relative_to(interfaces).as_posix()] = [line for line in lines if line]
     wire = json.dumps(layouts, sort_keys=True, separators=(",", ":")).encode()
     cmake = (interfaces / "CMakeLists.txt").read_text(encoding="utf-8")
-    if (hashlib.sha256(wire).hexdigest() != _ROSIDL_V6
+    if (hashlib.sha256(wire).hexdigest() not in _ROSIDL_V6
             or not layouts.keys() <= set(re.findall(r'"((?:msg|srv|action)/[^"]+)"', cmake))):
         raise ValueError("unsupported ROSIDL layout for protocol v6")
 

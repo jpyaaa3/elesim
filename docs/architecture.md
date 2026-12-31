@@ -283,8 +283,10 @@ Drive Mode 비트 3과 기존 단일 회전 좌표계를 바꾸는 Homing Offset
 실패하면 활성화를 중단하고 전 축 토크 OFF를 다시 시도한다.
 
 모드 5에서는 모터가 EEPROM의 단일 회전 위치 한도를 적용하지 않는다. Robot은
-원시 tick 단위로 이 한도를 읽고 기존 매핑과 함께 목표 송신 시 검사한다.
-토크 ON 중 0~4095를 벗어난 위치 표본은 전체 축을 한 번 더 읽어 확인한다.
+단일 회전 축은 이 한도를 읽고 목표 송신 시 검사한다. 다회전 Roll은 EEPROM
+위치 한도가 0~4095인 경우에만 허용한다. ID 2에서만 회전당 4096틱으로
+−2048~6144를 부호 있는 32비트로 송수신한다. 중립은 2048이다.
+토크 ON 중 축별 범위를 벗어난 위치 표본은 전체 축을 한 번 더 읽어 확인한다.
 재측정도 이 범위를 벗어나면 단일 회전 자세로 변환하지 않고 안전 고장을 기록한다.
 
 운용 중 `set_arm_profile`은 한 번의 버스 잠금 안에서 네 축 전류 한도를 먼저
@@ -2100,8 +2102,9 @@ regularize the numerical solve. Only the driver receives the combined effort.
 The four XM540 models use the same calibrated shaft travel as Pilot. Their
 default ratios are 2°/mm for Linear, 2:1 for Roll and 5:1 per Bend hinge.
 Virtual work scales shaft effort by this ratio and servo gains by its square.
-Manual and compliant references round the endpoint to the native 0–4095
-scale and retain velocity when retargeting. In automatic normal mode the
+Manual and compliant references retain velocity when retargeting. Sim uses
+the historical 4095 scale with signed Roll targets beyond one turn. Native
+multi-turn Roll uses 4096 counts per turn. In automatic normal mode the
 first step starts at measured position. Each subsequent step limits the
 unrounded reference at the configured axis speed before native tick conversion.
 There is no second acceleration profile or velocity feedforward. The physical

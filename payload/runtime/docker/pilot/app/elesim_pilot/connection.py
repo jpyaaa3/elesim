@@ -964,11 +964,6 @@ class PilotConnection:
                 reason="no_active_lease",
             )
             return False
-        if (payload.get("q") is not None and abs(payload["q"][1]) > math.pi/2 + 1e-9
-                and not any(d.get("endpoint_id") == self.active_target and d.get("role") == "sim"
-                            for d in self.endpoints)):
-            self.state_sink.accept_error("multi_turn_roll_requires_sim")
-            return False
         if payload.get("go2_sport_pose") == "sit_down":
             descriptor = next(
                 (item for item in self.endpoints if item.get("endpoint_id") == self.active_target),

@@ -1344,9 +1344,6 @@ class ArmTrajectory(_ResidentPlanner):
         elif robot_hug_diameter is not None:
             raise RuntimeError("Execute Hug requires a Robot Hug plan")
         host = self._feedback(torque=True)
-        if self._plan_kind not in ("reconstructed-hug", "wrap-demo-sim"):
-            if np.any(np.abs(self._plan[0][:, 1]) > np.pi/2 + 1e-9):
-                raise RuntimeError("Multi-turn Roll requires a Sim target")
         if self._manual_hug_plan:
             from .robot_hug import require_home
             require_home(q_values(host.q), self._plan[0][0])

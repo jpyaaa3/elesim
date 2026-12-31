@@ -254,6 +254,11 @@ def _validate_mapping(config: SimMappingConfig) -> None:
     for name, lower, upper in bounds:
         if _finite(lower, name=f"mapping.{name}_min") >= _finite(upper, name=f"mapping.{name}_max"):
             raise ValueError(f"mapping.{name} minimum must be less than maximum")
+    if (config.roll_u_min < 0 or config.roll_u_max > 360 or
+            config.roll_q_min_rad < -math.pi/2 or config.roll_q_max_rad > math.pi/2):
+        if (config.roll_u_min, config.roll_u_max, config.roll_q_min_rad,
+                config.roll_q_max_rad) != (-180., 540., -math.pi, math.pi):
+            raise ValueError("multi-turn Roll requires -180..540 motor and -pi..pi joint bounds")
     limit = _finite(config.linear_u_limit, name="mapping.linear_u_limit")
     if not float(config.linear_u_min) <= limit <= float(config.linear_u_max):
         raise ValueError("mapping.linear_u_limit must lie inside linear_u bounds")

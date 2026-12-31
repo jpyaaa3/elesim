@@ -73,6 +73,17 @@ class ArmPath:
         return dict(id=self.id, received=self.received, consumed=self.consumed, state=self.state)
 
 
+def _encoder_degrees(hw, mapping, ticks):
+    result = {}
+    for motor_id, tick in ticks.items():
+        direction = int(hw.direction.get(motor_id, 1))
+        if motor_id == hw.cfg.id_roll and mapping.roll_u_min == -180.:
+            result[motor_id] = (4096 - tick if direction < 0 else tick) * 360. / 4096
+        else:
+            result[motor_id] = tick_to_deg_0_360(tick, direction)
+    return result
+
+
 class RobotRuntime:
     """Own physical actuation state and enforce safety locally."""
 
@@ -368,12 +379,7 @@ class RobotRuntime:
 
     def _arm_snapshot_from_native(self, sample: Any) -> ArmSnapshot:
         ticks = dict(sample.ticks)
-        degrees = {
-            motor_id: tick_to_deg_0_360(
-                tick, int(self.hw.direction.get(motor_id, 1))
-            )
-            for motor_id, tick in ticks.items()
-        }
+        degrees = _encoder_degrees(self.hw, self.mapping, ticks)
         cfg = self.hw.cfg
         motor = ControlU(
             degrees[cfg.id_linear],
@@ -395,13 +401,7 @@ class RobotRuntime:
             int(motor_id): int(value)
             for motor_id, value in self.hw.get_present_positions().items()
         }
-        degrees = {
-            motor_id: tick_to_deg_0_360(
-                ticks[motor_id],
-                int(self.hw.direction.get(motor_id, 1)),
-            )
-            for motor_id in ticks
-        }
+        degrees = _encoder_degrees(self.hw, self.mapping, ticks)
         currents_ma = {
             int(motor_id): int(
                 round(self.hw.get_present_current(int(motor_id)) * DXL_CURRENT_UNIT_MA)

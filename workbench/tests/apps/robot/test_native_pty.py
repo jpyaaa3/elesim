@@ -17,7 +17,7 @@ import pytest
 
 from elesim_protocol import SimMappingConfig
 from elesim_robot.arm.dynamixel import NativeArm
-from elesim_robot.config import HardwareConfig, SafetyConfig
+from elesim_robot.config import HardwareConfig, SafetyConfig, load_config
 
 NATIVE = Path(__file__).resolve().parents[4] / "payload/runtime/native/robot/native_arm"
 HEADER = b"\xff\xff\xfd\x00"
@@ -150,10 +150,12 @@ def library(tmp_path_factory):
 
 
 @pytest.fixture
-def robot(library):
+def robot(library, request):
     bus = Bus()
+    mapping = (load_config(NATIVE.parents[3] / "config/robot/default.yaml").mapping
+               if getattr(request, "param", None) == "wide" else SimMappingConfig())
     arm = NativeArm(os.ttyname(bus.slave), hardware=HardwareConfig(claw_enabled=True),
-                    mapping=SimMappingConfig(), safety=SafetyConfig(), library_path=library)
+                    mapping=mapping, safety=SafetyConfig(), library_path=library)
     bus.start()
     try:
         arm.open()
@@ -334,3 +336,29 @@ def test_profile_mismatch_blocks_goal(robot, restore):
     assert arm.stream_consumed() == -1
     time.sleep(.05)
     assert not bus.goals
+
+
+@pytest.mark.parametrize("robot", ["wide"], indirect=True)
+def test_signed_roll(robot):
+    from types import SimpleNamespace
+    from elesim_robot.runtime import RobotRuntime
+
+    arm, bus = robot
+    mapping = load_config(NATIVE.parents[3] / "config/robot/default.yaml").mapping
+    runtime = SimpleNamespace(hw=arm, mapping=mapping)
+    for roll, expected in [(-math.pi, -2048), (-math.pi/2, 0), (0., 2048),
+                           (math.pi/2, 4096), (math.pi, 6144)]:
+        arm.manual_q((-.07, roll, 0., 0.))
+        wait_for(lambda: arm.snapshot().ticks[2] == expected)
+        assert struct.unpack_from("<i", bus.reg[2], 116)[0] == expected
+        feedback = RobotRuntime._arm_snapshot_from_native(runtime, arm.snapshot())
+        assert feedback.q.roll_rad == pytest.approx(roll)
+        arm.safe_hold_arm()
+        assert struct.unpack_from("<i", bus.reg[2], 116)[0] == expected
+        arm.set_arm_profile("compliant")
+        arm.set_arm_profile("normal")
+        arm.torque_off_all()
+        arm.torque_on_all()
+        assert struct.unpack_from("<i", bus.reg[2], 116)[0] == expected
+    with pytest.raises(RuntimeError):
+        arm.manual_q((-.07, math.pi + .01, 0., 0.))

@@ -113,8 +113,8 @@ extern "C" double probe_stalled_step(double elapsed) {
     return library
 
 
-def make_arm(path, *, safety=None, hardware=None):
-    arm = NativeArm("test-only-no-hardware", hardware=hardware or HardwareConfig(), mapping=SimMappingConfig(),
+def make_arm(path, *, safety=None, hardware=None, mapping=None):
+    arm = NativeArm("test-only-no-hardware", hardware=hardware or HardwareConfig(), mapping=mapping or SimMappingConfig(),
                     safety=safety or SafetyConfig(), library_path=path)
     lib = arm._library
     lib.fake_reset()
@@ -1169,3 +1169,16 @@ def test_buffered_arm_cannot_resume_old_path(controller_library, action):
         assert lib.fake_arm_writes() == writes
     finally:
         runtime.close()
+
+
+@pytest.mark.parametrize("address,value", [(132, -2049), (132, 6145), (48, 3999), (52, 1)])
+def test_wide_roll_preflight(controller_library, address, value):
+    mapping = load_config(ROOT / "payload/config/robot/default.yaml").mapping
+    arm, lib = make_arm(controller_library, mapping=mapping)
+    try:
+        lib.fake_register(2, address, value)
+        with pytest.raises(RuntimeError, match="position outside|custom EEPROM limits"):
+            arm.torque_on_all()
+        assert lib.fake_enables() == 0
+    finally:
+        arm.close()

@@ -192,7 +192,7 @@ for name in ("elesim-robot", "elesim-unitree-bridge"):
     if not callable(entry.load()):
         raise RuntimeError("missing native entry point")
 library = _load_library()
-if library.elesim_arm_abi_version() != 6:
+if library.elesim_arm_abi_version() != 7:
     raise RuntimeError("unsupported native arm ABI")
 settings = load_config(sys.argv[1])
 if settings.camera.enabled and settings.camera.backend == "zed" and util.find_spec("pyzed") is None:

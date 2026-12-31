@@ -129,16 +129,20 @@ uint16_t current_raw(int32_t ma) {
 }
 
 struct AxisLimits {
-  uint32_t min_tick = 0;
-  uint32_t max_tick = kTickMax;
+  int32_t min_tick = 0;
+  int32_t max_tick = kTickMax;
   uint16_t device_current_raw = 0;
 
   bool exceeds_current(int32_t ma, int32_t trip_ma) const {
     return ma > trip_ma || int64_t(ma) * 100 > device_current_raw * 269;
   }
 
+  bool contains(int64_t tick) const {
+    return tick >= min_tick && tick <= max_tick;
+  }
+
   void check_position(uint8_t id, int64_t tick) const {
-    if (tick < min_tick || tick > max_tick)
+    if (!contains(tick))
       throw std::runtime_error("motor position outside permitted range ID " +
                                std::to_string(id) + " tick " + std::to_string(tick));
   }
@@ -186,6 +190,12 @@ void validate_config(const ElesimArmConfig& cfg) {
         cfg.motor_min_deg[i] >= cfg.motor_max_deg[i]) {
       throw std::invalid_argument("invalid arm axis mapping");
     }
+  }
+  if (cfg.motor_min_deg[1] < 0 || cfg.motor_max_deg[1] > 360) {
+    if (cfg.motor_min_deg[1] != -180 || cfg.motor_max_deg[1] != 540 ||
+        std::abs(cfg.q_min[1] + std::acos(-1.)) > 1e-9 ||
+        std::abs(cfg.q_max[1] - std::acos(-1.)) > 1e-9)
+      throw std::invalid_argument("invalid multi-turn Roll mapping");
   }
   for (int i = 0; i < 5; ++i) {
     if (cfg.profile_velocity[i] <= 0 || cfg.profile_acceleration[i] <= 0) {
@@ -354,8 +364,8 @@ class ArmController {
       if (axis.byte(kTorqueEnable) != 1)
         throw MissingFeedback("unexpected torque OFF ID " + std::to_string(id));
       verify_mode(id, kCurrentBasedPositionMode);
-      if (axis.dword(kPresentPosition) > kTickMax)
-        AxisLimits{}.check_position(id, static_cast<int32_t>(read_register<uint32_t>(id, kPresentPosition)));
+      if (!encoder_range(index).contains(static_cast<int32_t>(axis.dword(kPresentPosition))))
+        encoder_range(index).check_position(id, static_cast<int32_t>(read_register<uint32_t>(id, kPresentPosition)));
       // These are constraints on the active setpoint. A small measured
       // overshoot does not turn a valid in-range goal into a bad one.
       limits.check_position(id, static_cast<int32_t>(axis.dword(kGoalPosition)));
@@ -709,8 +719,7 @@ class ArmController {
         if (read_register<uint32_t>(kIds[i], kGoalPosition) != static_cast<uint32_t>(ticks[i]))
           throw std::runtime_error("goal preload mismatch ID " + std::to_string(kIds[i]));
         if (i < 4) {
-          const int oriented = config_.motor_direction[i] < 0 ? kTickMax - ticks[i] : ticks[i];
-          degrees[i] = static_cast<double>(oriented) * 360.0 / kTickMax;
+          degrees[i] = measured_motor_deg(i, ticks[i]);
         }
       }
       commanded_degrees_ = degrees;
@@ -766,8 +775,7 @@ class ArmController {
     for (int i = 0; i < 4; ++i) {
       const int tick = ticks[i];
       limits_[i].check_position(kIds[i], tick);
-      const int oriented = config_.motor_direction[i] < 0 ? kTickMax - tick : tick;
-      degrees[i] = static_cast<double>(oriented) * 360.0 / kTickMax;
+      degrees[i] = measured_motor_deg(i, tick);
     }
     return degrees;
   }
@@ -843,6 +851,8 @@ class ArmController {
     std::array<int32_t, 5> ticks{};
     read_positions(ticks);
     const int32_t present_tick = ticks[static_cast<size_t>(motor_id - 1)];
+    // Reboot collapses the encoder into one turn. Never preload a multi-turn
+    // target across that discontinuity.
     if (present_tick < 0 || present_tick > kTickMax) {
       throw std::runtime_error("faulted_motor_position_unavailable");
     }
@@ -1065,12 +1075,31 @@ class ArmController {
       throw std::runtime_error("unsafe Drive Mode: automatic torque ON ID " + std::to_string(id));
   }
 
+  bool wide_roll(size_t index) const {
+    return index == 1 && config_.motor_min_deg[1] == -180.;
+  }
+
+  AxisLimits encoder_range(size_t index) const {
+    // Mode 5 uses signed positions. One complete revolution is 4096 counts.
+    return wide_roll(index) ? AxisLimits{-2048, 6144} : AxisLimits{};
+  }
+
+  double measured_motor_deg(size_t i, int tick) const {
+    const int turn = wide_roll(i) ? 4096 : kTickMax;
+    return (config_.motor_direction[i] < 0 ? turn - tick : tick) * 360. / turn;
+  }
+
   AxisLimits read_position_limits(uint8_t id, bool allow_hardware_alert = false) {
     AxisLimits limits;
     limits.min_tick = read_register<uint32_t>(id, kMinPositionLimit, allow_hardware_alert);
     limits.max_tick = read_register<uint32_t>(id, kMaxPositionLimit, allow_hardware_alert);
-    if (limits.min_tick > limits.max_tick || limits.max_tick > kTickMax)
+    if (limits.min_tick < 0 || limits.min_tick > limits.max_tick || limits.max_tick > kTickMax)
       throw std::runtime_error("invalid position limits ID " + std::to_string(id));
+    if (wide_roll(id - 1)) {
+      if (limits.min_tick != 0 || limits.max_tick != kTickMax)
+        throw std::runtime_error("custom EEPROM limits incompatible with multi-turn Roll");
+      return encoder_range(id - 1);
+    }
     return limits;
   }
 
@@ -1211,6 +1240,14 @@ class ArmController {
     const double high = i == 0
                             ? std::min(config_.linear_motor_limit_deg, config_.motor_max_deg[i])
                             : config_.motor_max_deg[i];
+    if (wide_roll(i)) {
+      if (!std::isfinite(degrees) || degrees < -180. || degrees > 540.)
+        throw std::invalid_argument("Roll outside configured limits");
+      const int oriented = static_cast<int>(std::nearbyint(degrees * 4096. / 360.));
+      const int raw = config_.motor_direction[i] < 0 ? 4096 - oriented : oriented;
+      limits_[i].check_position(kIds[i], raw);
+      return static_cast<uint32_t>(raw);
+    }
     const auto tick = tick_for_degrees(degrees, config_.motor_direction[i],
                                        config_.motor_min_deg[i], high);
     limits_[i].check_position(kIds[i], tick);
@@ -1240,13 +1277,12 @@ class ArmController {
   void confirm_positions(std::array<int32_t, 5>& ticks) {
     if (!torque_enabled_) return;
     // EEPROM limits constrain goals. They are not a trip threshold for
-    // measured overshoot. Confirm a genuinely multi-turn reading using a
-    // second coherent scan before invalidating the single-turn mapping.
+    // measured overshoot. Confirm an out-of-range sample with a second scan.
     for (size_t i = 0; i < 4; ++i) {
-      if (ticks[i] >= 0 && ticks[i] <= kTickMax) continue;
+      if (encoder_range(i).contains(ticks[i])) continue;
       read_position_group(ticks);
       for (size_t j = 0; j < 4; ++j)
-        AxisLimits{}.check_position(kIds[j], ticks[j]);
+        encoder_range(j).check_position(kIds[j], ticks[j]);
       break;
     }
   }
@@ -1530,9 +1566,8 @@ class ArmController {
     bool wait = false;
     for (size_t i = 0; i < 4; ++i) {
       const int raw = snapshot_.ticks[i];
-      const int oriented = config_.motor_direction[i] < 0 ? kTickMax - raw : raw;
       const double low = config_.motor_min_deg[i], high = config_.motor_max_deg[i];
-      const double ratio = std::clamp((oriented * 360. / kTickMax - low) / (high - low), 0., 1.);
+      const double ratio = std::clamp((measured_motor_deg(i, raw) - low) / (high - low), 0., 1.);
       const double span = config_.q_max[i] - config_.q_min[i];
       const double q = i == 0 ? config_.q_max[i] - ratio * span : config_.q_min[i] + ratio * span;
       if (stream_.consumed &&
@@ -1737,7 +1772,7 @@ ArmController& arm(void* handle) {
 
 extern "C" {
 
-int elesim_arm_abi_version() { return 6; }
+int elesim_arm_abi_version() { return 7; }
 
 void* elesim_arm_create(const char* device, const ElesimArmConfig* config,
                         char* error, size_t error_size) {

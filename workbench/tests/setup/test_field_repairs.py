@@ -322,3 +322,20 @@ def test_invalid_robot_profile_options_are_rejected(key, value):
     from elesim_setup.robot_profile import RobotProfile
     with pytest.raises(ValueError):
         RobotProfile.from_env({"ELESIM_ROBOT_" + key: value})
+
+
+def test_roll_upgrade_keeps_explicit_limits_and_migrates_implicit_pair():
+    import math
+
+    target = dict(roll_q_min_rad=-math.pi, roll_q_max_rad=math.pi,
+                  roll_u_min=-180., roll_u_max=540.)
+    old = dict(roll_q_min_rad=-math.pi/2, roll_q_max_rad=math.pi/2)
+    for previous, expected in (
+        (old, target),
+        (target, target),
+        (dict(old, roll_u_min=0., roll_u_max=360.), dict(old, roll_u_min=0., roll_u_max=360.)),
+        (dict(old, roll_q_max_rad=1.), dict(old, roll_q_max_rad=1., roll_u_min=0., roll_u_max=360.)),
+    ):
+        for merged in (dict(previous), {**target, **previous}):
+            configuration.migrate_robot_roll(merged, previous, target)
+            assert merged == expected

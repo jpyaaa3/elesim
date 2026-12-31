@@ -75,8 +75,11 @@ mapping:
   # Physical calibration: 2 motor degrees/mm, capped at 260 degrees.
   linear_q_min_m: -0.13
   linear_q_max_m: 0.0
-  roll_q_min_rad: -1.5707963267948966
-  roll_q_max_rad: 1.5707963267948966
+  # Mode 5, 2:1 Roll. Verify the shaft is in the central turn at power-up.
+  roll_u_min: -180.0
+  roll_u_max: 540.0
+  roll_q_min_rad: -3.141592653589793
+  roll_q_max_rad: 3.141592653589793
   seg1_q_min_rad: -0.6283185307179586
   seg1_q_max_rad: 0.6283185307179586
   seg2_q_min_rad: -0.6283185307179586

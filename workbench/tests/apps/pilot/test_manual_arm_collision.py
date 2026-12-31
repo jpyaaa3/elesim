@@ -1001,13 +1001,12 @@ def test_manual_dispatch_error_preserves_previous_send_and_clearance(rig, manual
 
 
 @pytest.mark.parametrize("sign", [-1, 1])
-def test_wide_roll_is_sim_only(rig, sign):
-    q = [-.1, sign * 2., 0., 0.]
-    rig.measure([-.1, sign * 1.5, 0., 0.])
-    assert rig.roll(q[1])['ok']
-    assert rig.messages[-1]['q'] == pytest.approx(q)
-    rig.select_robot()
-    rig.messages.clear()
-    rig.measure([-.1, sign * 1.5, 0., 0.])
-    assert not rig.roll(q[1])['ok']
-    assert not rig.messages
+@pytest.mark.parametrize("robot", [False, True])
+def test_wide_roll_slider(rig, sign, robot, manual_library):
+    if robot:
+        rig.select_robot()
+        rig.facade._configure_manual_checker(manual_library)
+    rig.measure([-.1, sign * 3., 0., 0.])
+    result = rig.call("apply_partial_control_u", {"roll": 180. + sign * 360.})
+    assert result["ok"], result
+    assert rig.messages[-1]["q"] == pytest.approx([-.1, sign * np.pi, 0., 0.])
