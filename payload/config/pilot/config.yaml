@@ -230,8 +230,8 @@ robot:
       motor_direction:
       - 1
       - 1
-      - 1
       - -1
+      - 1
       u_offset_linear: 0.0
       u_offset_roll: 0.0
       u_offset_s1: 0.0

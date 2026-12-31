@@ -58,7 +58,11 @@ ID 5 그리퍼는 제외한다. 기존 YAML에 이 항목 전체가 없으면 �
 Robot의 `arm.baudrate` 기본값은 다섯 모터가 공유하는 1,000,000 bps다. 기존 설치에
 명시한 통신 속도는 그대로 사용하며 모터의 EEPROM 통신 속도는 변경하지 않는다.
 기존 버스의 속도를 전환할 때는 Robot 서비스를 정지하고, ID 1~5의
-Baud Rate(8)를 모두 4로 설정한 뒤 1 Mbps에서 각 ID의 응답을 확인한다.
+토크가 꺼져 있는지 확인한다. Baud Rate(8)를 모터별로 3으로 설정하고
+각 ID가 1 Mbps에서 응답하는지 확인한다. 값 4는 2 Mbps다.
+[XM540-W150](https://emanual.robotis.com/docs/en/dxl/x/xm540-w150/#baud-rate8) ·
+[XM540-W270](https://emanual.robotis.com/docs/en/dxl/x/xm540-w270/#baud-rate8) ·
+[XL430-W250](https://emanual.robotis.com/docs/en/dxl/x/xl430-w250/#baud-rate8)
 Robot의 설치 설정도 같은 값으로 맞춘 후 서비스를 시작한다.
 Robot은 시작 시 YAML을 읽고 토크를 켤 때마다 ID 1~4를 모드 5로 설정한다.
 모터별로 `position`, `velocity`와 같은 단계에 선택 항목 `goal_current_ma`를
@@ -91,6 +95,15 @@ Pilot은 승인된 목표를 한 번만 보낸다. 송신 성공은 실측 도�
 
 Pilot의 PC와 Jetson 프로필은 공통 Roll 오프셋 0°를 사용한다.
 Home의 Roll 관절 0 rad는 모터와 기본 슬라이더에서 모두 180°에 해당한다.
+
+팔 모듈을 뒤집어 장착한 구성에서 Robot의 `arm.motor_direction`은
+`[1, 1, -1, 1]`이다. `arm.command_direction`은 기존 `[1, 1, 1, -1]`을 유지한다.
+ID 3과 4는 슬라이더 10°에서 각각 약 350°(3981틱)를 송신한다.
+실측값에도 같은 역변환을 적용한다. Roll, Linear, 그리퍼는 기존 방향을 유지한다.
+기존 설치는 업데이트 시 장착 방향을 보존한다. 기존 정방향 설치를 전환할 때만
+정지한 Native Robot의 새 설정 세대를 `restage_native_binding`의
+`adopt_inverted_bends=True`로 준비하고 해당 인스턴스에 선택한다.
+토크를 켜기 전에 실물 자세와 미러링 방향이 일치하는지 확인한다.
 
 ## 1. 구성 계층
 

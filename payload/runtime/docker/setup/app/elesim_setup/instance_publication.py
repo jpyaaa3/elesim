@@ -66,8 +66,26 @@ def validate_hug_assets(source: Path) -> None:
     model = json.loads(raw)
     if model.get("schema") != "elesim-hug-interpolation" or model.get("version") != 1:
         raise ValueError("unsupported Pilot Hug model")
-    checked(data / "models/planning/zed-mini/arm.urdf", model["planning_urdf_sha256"])
-    checked(data / "models/assemblies/zed-mini/robot.physics.urdf", model["required_physics"]["model_sha256"])
+    planning = data / "models/planning/zed-mini/arm.urdf"
+    physics = data / "models/assemblies/zed-mini/robot.physics.urdf"
+    upper = base / "upper-179.npz"
+    if upper.is_file():
+        # The stationary Sim replay has its own geometry. Never relabel the
+        # shared Robot anchors as qualified for the upper assembly.
+        checked(base / "manifest.json", "7ca28b2239f2eb77815d6da61a4ff897c83a90e155fca7804bf36e42a6541ad1")
+        checked(planning, "a09a28b1349516f82f88bfdce921c7e9518b992ba4305e9a519517900e0dd567")
+        checked(physics, "2172143399b624efd362b657c6cf19f74560d456e9d1f7fe727fcdb4492841e5")
+        checked(upper, "702925f61c33003c46511ad9f4455c6e4c88426e01f80007ab50f801b5393174")
+        replay = pilot / "reconstruction/hug.py"
+        checked(planning, declared(replay, "UPPER_179_PLANNING"))
+        with np.load(upper, allow_pickle=False) as archive:
+            path = archive["commands"].astype("<f8")
+            if (path.shape != (2206, 4) or not np.isfinite(path).all()
+                    or hashlib.sha256(path.tobytes()).hexdigest() != declared(replay, "UPPER_179_COMMANDS")):
+                raise ValueError("Pilot upper D100 #179 command mismatch")
+    else:
+        checked(planning, model["planning_urdf_sha256"])
+        checked(physics, model["required_physics"]["model_sha256"])
     for name in ("anchors.npz", "kernel.js", "capture.json"):
         checked(base / name, model["files"][name])
     executor = pilot / "reconstruction"

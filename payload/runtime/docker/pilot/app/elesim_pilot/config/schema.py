@@ -85,7 +85,7 @@ class HardwareConfig(PhysicalArmProfile):
     # Display/canonical coordinates: increasing Roll slider increases
     # canonical roll.  Raw motor polarity remains in motor_direction below.
     command_direction: Tuple[int, int, int, int] = (1, 1, 1, -1)
-    motor_direction: Tuple[int, int, int, int] = (1, 1, 1, -1)
+    motor_direction: Tuple[int, int, int, int] = (1, 1, -1, 1)
     u_offset_linear: float = 0.0
     u_offset_roll: float = 0.0
     u_offset_s1: float = 0.0

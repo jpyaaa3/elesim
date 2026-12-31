@@ -865,3 +865,23 @@ def test_no_lock_does_not_prove_stopped(site, monkeypatch):
         activation.device_occupied(prefix)
     with pytest.raises(ValueError, match="legacy service"), activation.stopped_native_host(prefix):
         pytest.fail("unmanaged service accepted")
+
+
+def test_inverted_bends_require_explicit_restage(site):
+    prefix, source = site
+    profile = prefix / "apps/robot/config/installed.yaml"
+    old = yaml.safe_load(profile.read_text())
+    old["arm"]["motor_direction"] = [1, 1, 1, -1]
+    profile.write_text(yaml.safe_dump(old))
+    key = native.publish_native_candidate(prefix, source, _SHA, _JOB)
+    initial = pins.prepare_native_instance(prefix, "trial", key, _SHA, _JOB)
+    generations = prefix / "native/instances/trial/generations"
+    def read_arm(job):
+        return yaml.safe_load((generations / job / "installed.yaml").read_text())["arm"]
+    pins.restage_native_binding(prefix, "trial", key, _SHA, "preserved", initial)
+    assert read_arm("preserved") == read_arm(_JOB)
+    pins.restage_native_binding(prefix, "trial", key, _SHA, "inverted", initial,
+                                adopt_inverted_bends=True)
+    assert read_arm("inverted") == dict(read_arm(_JOB), motor_direction=[1, 1, -1, 1])
+    with pytest.raises(ValueError, match="different arm settings"):
+        pins.restage_native_binding(prefix, "trial", key, _SHA, "inverted", initial)

@@ -254,6 +254,7 @@ def select_native_instance(
 
 def restage_native_binding(
     prefix: Path, system: str, key: str, sha: str, job_id: str, previous: dict,
+    *, adopt_inverted_bends: bool = False,
 ) -> dict:
     """Rebind the same validated credentials to a new version of this system."""
     from .configuration import _read_yaml, _write_yaml, migrate_robot_current, migrate_robot_roll, robot_default_current_ma
@@ -266,6 +267,15 @@ def restage_native_binding(
         root = secure_absolute(old.parent / job_id)
         data = _read_yaml(old / "installed.yaml")
         releases = prefix / "native/releases"
+        if adopt_inverted_bends:
+            # A release change alone cannot establish how the arm was assembled.
+            arm = data["arm"]
+            target = _read_yaml(releases / key / "config/default.yaml")["arm"]
+            if (arm.get("motor_direction") != [1, 1, 1, -1]
+                    or arm.get("command_direction") != [1, 1, 1, -1]
+                    or target.get("motor_direction") != [1, 1, -1, 1]):
+                raise ValueError("unexpected Bend mounting profile")
+            arm["motor_direction"] = target["motor_direction"]
         migrate_robot_current(
             data["arm"], robot_default_current_ma(releases / previous["key"] / "config/default.yaml"),
             robot_default_current_ma(releases / key / "config/default.yaml"),
@@ -280,7 +290,10 @@ def restage_native_binding(
                        generation="g-" + job_id if managed else "")
         del binding["files"], binding["config"]
         if root.exists():
-            return _read_existing_binding(prefix, system, root, binding)
+            saved = _read_existing_binding(prefix, system, root, binding)
+            if _read_yaml(root / "installed.yaml")["arm"] != data["arm"]:
+                raise ValueError("native job already used with different arm settings")
+            return saved
         root.mkdir(mode=0o700)
         try:
             if managed:

@@ -23,7 +23,7 @@ from .smoke_arm_trajectory import ROOT, FixtureService, settings
 DATA = ROOT / "payload/data"
 NATIVE = ROOT / "payload/runtime/native/robot/native_arm"
 clock = time.monotonic
-HOME_TICKS = [2730, 2048, 114, 114]
+HOME_TICKS = [2730, 2048, 3981, 3981]
 
 
 def config():
@@ -38,6 +38,8 @@ def ticks(path, cfg):
     t[:, 0] = 1 - t[:, 0]
     lo, hi = np.array(c.motor_min_deg), np.array(c.motor_max_deg)
     raw = np.rint((lo + t*(hi-lo))*4095/360).astype(int)
+    if cfg.mapping.roll_u_min == -180.:
+        raw[:, 1] = np.rint((lo[1] + t[:, 1]*(hi[1]-lo[1]))*4096/360).astype(int)
     return np.where(np.array(c.motor_direction) < 0, 4095-raw, raw)
 
 

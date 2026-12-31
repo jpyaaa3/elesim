@@ -75,7 +75,7 @@ class HardwareConfig(PhysicalArmLimits):
         MotorGains(), MotorGains(), MotorGains(position_d=4), MotorGains(position_d=2),
     )
     command_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
-    motor_direction: tuple[int, int, int, int] = (1, 1, 1, -1)
+    motor_direction: tuple[int, int, int, int] = (1, 1, -1, 1)
     baudrate: int = 1_000_000
     linear_u_max_deg: float = LINEAR_U_MAX_DEG
     linear_u_limit_deg: float = LINEAR_U_MAX_DEG

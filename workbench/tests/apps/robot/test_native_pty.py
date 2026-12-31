@@ -362,3 +362,31 @@ def test_signed_roll(robot):
         assert struct.unpack_from("<i", bus.reg[2], 116)[0] == expected
     with pytest.raises(RuntimeError):
         arm.manual_q((-.07, math.pi + .01, 0., 0.))
+
+
+@pytest.mark.parametrize("robot", ["wide"], indirect=True)
+def test_inverted_bend_roundtrip(robot):
+    from types import SimpleNamespace
+    from elesim_protocol import ControlU, control_u_to_sim_q, sim_q_to_control_u
+    from elesim_robot.runtime import RobotRuntime
+
+    arm, bus = robot
+    cfg = load_config(NATIVE.parents[3] / "config/robot/default.yaml")
+    assert cfg.arm.motor_direction == (1, 1, -1, 1)
+    runtime = SimpleNamespace(hw=arm, mapping=cfg.mapping)
+    for profile, s1, s2 in [("normal", 10, 10), ("compliant", 45, 270), ("normal", 46, 269)]:
+        arm.set_arm_profile(profile)
+        q = control_u_to_sim_q(ControlU(240, 180, s1, s2), cfg.mapping)
+        target = (q.linear_m, q.roll_rad, q.theta1_rad, q.theta2_rad)
+        if s1 == 46:
+            arm.enqueue_q(target, index=0, count=1, period_us=10000)
+            wait_for(lambda: arm.stream_consumed() == 1)
+        else:
+            arm.manual_q(target)
+        expected = [round((360-v)*4095/360) for v in (s1, s2)]
+        wait_for(lambda: [arm.snapshot().ticks[i] for i in (3, 4)] == expected)
+        assert [struct.unpack_from("<i", bus.reg[i], 116)[0] for i in (3, 4)] == expected
+        measured = RobotRuntime._arm_snapshot_from_native(runtime, arm.snapshot())
+        u = sim_q_to_control_u(measured.q, cfg.mapping)
+        assert (u.u_s1, u.u_s2) == pytest.approx((s1, s2), abs=.045)
+        assert u.u_roll == pytest.approx(180)

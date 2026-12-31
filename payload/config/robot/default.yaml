@@ -47,7 +47,8 @@ arm:
   linear_u_max_deg: 260.0
   linear_u_limit_deg: 260.0
   command_direction: [1, 1, 1, -1]
-  motor_direction: [1, 1, 1, -1]
+  # Inverted Bend assembly. Keep command_direction in logical slider space.
+  motor_direction: [1, 1, -1, 1]
   baudrate: 1000000
   # Software trip threshold on |Present Current| for XM540 IDs 1–4.
   current_limit_ma: 4400

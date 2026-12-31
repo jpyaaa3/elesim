@@ -697,7 +697,7 @@ def test_manual_goal_writes_once_and_auto_restarts_at_measurement(controller_lib
         arm.manual_q(goal)
         writes = lib.fake_arm_writes()
         assert [lib.fake_read(i, 116) for i in range(1, 5)] == [
-            round(200 * 4095 / 360), 4095, 4095, 4095]
+            round(200 * 4095 / 360), 4095, 0, 0]
         time.sleep(.04)
         assert lib.fake_arm_writes() == writes
         arm.manual_q((-.06, -1., 0., 0.))
