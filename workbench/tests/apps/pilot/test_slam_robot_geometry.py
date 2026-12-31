@@ -71,17 +71,19 @@ def test_camera_housing_does_not_hide_the_view_from_either_lens():
     geometry = RobotGeometry(wrist)
     camera = wrist(_Q)
     eyes = camera[:3, 3] + np.array([[0.], [.063]]) * camera[:3, 0]
-    np.testing.assert_allclose(eyes[0], [.81127, -.04332, .14794], atol=1e-7)
-    visual = geometry.camera_volumes(_Q)
+    np.testing.assert_allclose(eyes[0], [.81127, .04332, .23206], atol=1e-7)
+    # Use the same swept finger boxes as the camera filter. The coarse
+    # LiDAR capsules extend past the upper edge of the right finger.
+    boxes, caps, fingers = geometry.camera_parts(_Q)
+    visual = (np.concatenate([boxes, np.stack([fingers.min(1), fingers.max(1)], axis=1)]), caps)
     assert _inside(geometry.volumes(_Q), eyes).all()
     assert not _inside(visual, eyes).any()
-    # The front lower edge projects at y/z = 27.52/53.73. A point at the
-    # edge of a narrow synthetic view should not be occluded by a round cap.
-    for eye in eyes:
-        for slope, covered in [(0., False), (.46, False), (.51, False), (.52, True)]:
+    # The right lens now looks over the claw at 6.60 / 53.73 mm.
+    for index, eye in enumerate(eyes):
+        for slope in (0., .12, .13):
             ray = camera[:3, :3] @ [0., slope, 1.]
             samples = eye + np.linspace(.001, .15, 600)[:, None]*ray
-            assert bool(_inside(visual, samples).any()) == covered
+            assert bool(_inside(visual, samples).any()) == (index == 1 and slope == .13)
 
 
 @pytest.mark.parametrize("q", [_Q, [-.024, -1.25, -.17, .31], [-.13, np.pi/2, .19, -.16]])

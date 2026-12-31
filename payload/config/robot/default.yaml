@@ -97,7 +97,7 @@ camera:
   enabled: true
   topic: /elesim/robot_go2/rgbd/frame
   right_topic: /elesim/robot_go2/rgbd/right
-  rotate_180: true
+  rotate_180: false
   width: 640
   height: 480
   fps: 30

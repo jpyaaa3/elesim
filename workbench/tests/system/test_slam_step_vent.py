@@ -62,7 +62,7 @@ def test_wrist_sees_four_inner_faces_and_cap_across_insertion(scene, slide, lens
     wrist = Wrist(DATA/"models/arm/default.json", DATA/"calibration/cameras/zed_mini.hand_eye.json", plate)
     camera = wrist(np.array([slide, 0., 0., 0.]))
     origin = camera[:3, 3] + spec.robot_pos
-    np.testing.assert_allclose(origin, [lens_x, -.04332, .46794], atol=1e-6)
+    np.testing.assert_allclose(origin, [lens_x, .04332, .55206], atol=1e-6)
     np.testing.assert_allclose(camera[:3, 2], [1., 0., 0.], atol=1e-6)
 
     # Sample the remote 16:9 camera frustum against the fixture only.
@@ -88,7 +88,7 @@ def test_observer_frames_mouth_lens_and_claw_without_wall_occlusion(scene):
     right /= np.linalg.norm(right)
     up = np.cross(right, forward)
     mouth = [(.84, y, z) for y in (-.17, .17) for z in (.29, .66)]
-    lens = [(x, -.04332, .46794) for x in (.76627, .88627)]
+    lens = [(x, .04332, .55206) for x in (.76627, .88627)]
     claw = [(.94, y, z) for y in (-.0509, .0269) for z in (.4955, .5455)]
     rays = np.asarray(mouth + lens + claw + [(.315, 0., .407)]) - eye
     half_height = (rays @ forward) * np.tan(np.deg2rad(spec.observer_fov_deg/2))

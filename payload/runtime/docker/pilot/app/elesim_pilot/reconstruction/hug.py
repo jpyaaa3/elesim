@@ -100,6 +100,8 @@ class HugModel:
             raise ValueError('Anchor exceeds linear travel budget')
 
     def validate_robot(self, planning_urdf):
+        # The old capture set collides with the upper ZED mount. A new
+        # replay must be qualified before accepting its planning model.
         if hashlib.sha256(Path(planning_urdf).read_bytes()).hexdigest()!=self.meta['planning_urdf_sha256']:
             raise ValueError('Hug model does not match the configured arm model')
 

@@ -135,8 +135,6 @@ def _orient_stream_uv(
     """Return presentation UVs for one camera stream."""
 
     u0, v0, u1, v1 = (float(value) for value in uv)
-    if str(stream) == "hand_eye_preview":
-        return u1, v1, u0, v0
     return u0, v0, u1, v1
 
 

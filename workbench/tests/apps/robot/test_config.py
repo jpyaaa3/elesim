@@ -28,7 +28,7 @@ def test_checked_in_default_config_is_valid() -> None:
     assert config.camera.topic.startswith("/")
     assert config.camera.backend == "zed"
     assert config.camera.right_topic == "/elesim/robot_go2/rgbd/right"
-    assert config.camera.rotate_180 is True
+    assert config.camera.rotate_180 is False
     assert config.safety.command_deadman_s > 0.0
     assert config.go2.network_interface != config.dds.network_interface
     assert config.go2.ros_domain_id != config.dds.domain_id

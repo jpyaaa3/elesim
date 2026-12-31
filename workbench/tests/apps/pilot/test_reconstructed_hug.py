@@ -62,12 +62,14 @@ def test_changed_model_is_rejected(tmp_path):
     with pytest.raises(ValueError,match='checksum'):HugModel(tmp_path/'m')
 
 
-def test_packaged_hug_accepts_the_shipped_urdf_hashes_with_original_dynamics():
+def test_underslung_hug_rejects_upper_camera_even_with_original_dynamics():
     assets = ROOT / 'payload/data/models'
     model = HugModel(MODEL)
-    model.validate_robot(assets / 'planning/zed-mini/arm.urdf')
+    with pytest.raises(ValueError, match='does not match'):
+        model.validate_robot(assets / 'planning/zed-mini/arm.urdf')
     physics = assets / 'assemblies/zed-mini/robot.physics.urdf'
-    model.validate_physics(dict(model.meta['required_physics'], mirroring=False,
+    with pytest.raises(ValueError, match='model_sha256'):
+        model.validate_physics(dict(model.meta['required_physics'], mirroring=False,
                                 model_sha256=hashlib.sha256(physics.read_bytes()).hexdigest()))
 
 

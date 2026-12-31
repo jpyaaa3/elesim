@@ -843,8 +843,10 @@ UI는 observer와 hand-eye를 별도 WebRTC track으로 받는다. Observer는 G
 좌클릭 드래그는 카메라 위치와 world-Z up을 고정한 pan/tilt만 수행하고,
 휠클릭 드래그는 카메라의 screen-right/screen-up 평면에서 거리와 FOV에 비례한
 CAD식 시점 평행이동, 휠 회전은 확대/축소를 수행한다. Hand-eye의
-operator view는 under-slung 180도 roll mount를
-화면에서 보정하며, DDS RGB-D와 calibration frame은 원본 방향을 유지한다.
+operator view는 상단 ZED Mini의 영상을 그대로 표시한다. 이전 하단 장착에서
+node9의 X축 기준으로 카메라만 180° 회전한 공칭 배치다. 모터 축과 Home은
+그대로다. 광학 +Z는 node9 +X, 화면 위는 node9 +Z다. 하단 장착용 Hug 정책은
+기존 URDF 해시에 묶여 있으며 상단 장착 모델에는 적용하지 않는다.
 UI는 선택하지 않은 스트림도 계속 디코딩한다. 첫 장과 해상도 변경을 확인한
 뒤 0.5초 이상 조회가 없으면 정상 YUV420P 영상은 최신 한 장만 보관하고
 다음 조회 시 필요한 색 형식으로 변환한다. WSLg에서 Sim의 1280×720

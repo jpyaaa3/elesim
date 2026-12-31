@@ -26,9 +26,9 @@
     ]
   ],
   "sources": {
-    "arm.urdf": "ed3e892ee74a0186539380543d6a25a36b5d7c842a2de1c954f26da11e651862",
-    "robot_config.yaml": "a8f87bbd1dd34839b7859f359473624c4c9b084f9c35e13030ff69d6976ada81",
-    "arm_model.json": "fd15586a6a7a65e82fc969ccec578aad9684c7d9b29d481df2d8df59cbd7589f",
+    "arm.urdf": "e2deceed7bcbe6f46ef00f6fd0f268b207048203f2fdba6003556d3fb9cd79c8",
+    "robot_config.yaml": "a3932888864d50c0ea057ac1edd83814ab6fc13e40e1763387fe7153a56f4c3d",
+    "arm_model.json": "c939b8c6684eb123d326de7d939e485d89e0bed666dcd2f4b0b4b9cf829aa41d",
     "assets/plate/plate_mesh.obj": "9fea24abf554a3f5f06c2d877120d9bca5c1d0e10ca874a458d027362c6206b1",
     "assets/housing/housing_mesh.obj": "eccb75c5979f167e0d1f16ddd80d31a515bb89d05f0ed8da1c054781c4d9f559",
     "assets/wedge/wedge_mesh.obj": "c9e69f7897c51b2c175d0f20e11fcd54de643cb043b05a26beef1059b811224a",
@@ -4031,7 +4031,7 @@
     }
   },
   "artifacts": {
-    "arm.urdf": "7b40feba09818c9fb591e619151f60f1d46fbaa52234882355c5cb9df51680d2",
+    "arm.urdf": "f7ea272126d04092d3bb118c3564004a8ecb31b1d89c04e53e8dfd710b54a2ae",
     "robot.yml": "8ed256b5397f4feb0f7bc698895786cd0d30fe3a70ea12c903c47dbfec5c2f05"
   }
 }

@@ -90,11 +90,11 @@ def test_observer_drag_sends_only_the_selected_command(monkeypatch, drag, comman
     assert sent == [(command, {"dx": -.1, "dy": .1})]
 
 
-def test_hand_eye_operator_view_compensates_the_rolled_mount() -> None:
+def test_hand_eye_operator_view_preserves_upright_mount() -> None:
     uv = (0.1, 0.2, 0.9, 0.8)
 
     assert _orient_stream_uv("observer", uv) == uv
-    assert _orient_stream_uv("hand_eye_preview", uv) == (0.9, 0.8, 0.1, 0.2)
+    assert _orient_stream_uv("hand_eye_preview", uv) == uv
 
 
 def test_genesis_wheel_zoom_uses_the_pinned_ninety_percent_ratio() -> None:

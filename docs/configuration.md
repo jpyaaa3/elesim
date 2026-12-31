@@ -328,7 +328,9 @@ ID/boot를 capability 협상으로 전달한다. `runtime.mirror_robot_id`는 �
 
 UI generated config의 `presentation.robot_camera_topic`와
 `robot_camera_right_topic`은 해당 system/Robot endpoint의 source topic이다.
-Control Target과 Camera View는 따로 선택한다. `zed_swap_left_right`와 hand-eye 180° 보상은 표시 변환이며 Robot 원본이나 Pilot 관측을 바꾸지 않는다.
+Control Target과 Camera View는 따로 선택한다. `zed_swap_left_right`는 미리보기 창만 교체한다.
+상단 ZED Mini는 Robot의 `camera.rotate_180: false`와 상단용 hand-eye를 함께 쓴다.
+기존 설치에서 명시적으로 지정한 `true`는 유지되므로 실물 장착 방향과 대조한다.
 Hardware 표는 모터 ID 1–5를 축에 대응시키며 Gripper mA는 실제 전류 필드가 있을
 때만 표시한다. Gripper load는 별도 단위/필드로 유지한다.
 

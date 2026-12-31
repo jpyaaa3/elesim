@@ -984,6 +984,23 @@ def test_manual_hug_rejects_invalid_diameter_before_motion(rig, diameter):
     assert not rig.sent
 
 
+def _underslung_hug_model(rig, models):
+    """Keep exercising the pinned legacy policy against its original URDFs."""
+    from pathlib import Path
+    fixture = Path(__file__).parent / "fixtures/hug_underslung"
+    root = rig.r.world_path.parent / "legacy"
+    plan = root / "planning/zed-mini"
+    assembly = root / "assemblies/zed-mini"
+    plan.mkdir(parents=True, exist_ok=True)
+    assembly.mkdir(parents=True, exist_ok=True)
+    for name in ("arm.urdf", "metadata.json"):
+        shutil.copyfile(fixture / name, plan / name)
+    shutil.copyfile(models / "planning/zed-mini/robot.yml", plan / "robot.yml")
+    shutil.copyfile(fixture / "assembly.urdf", assembly / "arm.urdf")
+    shutil.copytree(models / "assemblies/zed-mini/assets", assembly / "assets", dirs_exist_ok=True)
+    return plan
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="Node solver unavailable")
 @pytest.mark.parametrize("diameter", range(50, 201, 5))
 def test_manual_hug_starts_bundled_sim_policy_without_scan_or_execute(rig, diameter):
@@ -1018,8 +1035,8 @@ def test_manual_hug_starts_bundled_sim_policy_without_scan_or_execute(rig, diame
         physics_profile=dict(meta["required_physics"], mirroring=False))
     rig.c.send_workflow_motion = lambda payload, route: rig.sent.append(payload["timed_arm"])
     rig.r._phase = "idle"
+    rig.r.model_dir = _underslung_hug_model(rig, models)
     rig.r.world_path = None
-    rig.r.model_dir = models / "planning/zed-mini"
     rig.r._context = lambda host: ctx
     sim = NS(paused=False, epoch=1)
     scan = NS(route=lambda: rig.r.route(plan_kind="reconstructed-hug"),
@@ -1051,7 +1068,7 @@ def _robot_hug_fixture(rig):
     ctx = context()
     ctx["base_world_T"] = body.copy()
     ctx["base_world_T"][2, 3] += .32
-    rig.r.model_dir = data / "models/planning/zed-mini"
+    rig.r.model_dir = _underslung_hug_model(rig, data / "models")
 
     # Exercise the mounted model on CPU when the isolated CUDA process is absent.
     class OfflineValidator:

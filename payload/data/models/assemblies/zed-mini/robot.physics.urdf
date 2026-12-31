@@ -1099,8 +1099,8 @@
   <joint name="j_gripper_base_camera" type="fixed">
     <parent link="gripper_base" />
     <child link="camera" />
-    <origin xyz="-0.042062 -0.00632 -0.005021" rpy="-1.57079633 -2.22044605e-16 1.57079633" />
-    <axis xyz="0 0 -1" />
+    <origin xyz="0.042062 0.03032 -0.005021" rpy="-1.57079633 2.22044605e-16 -1.57079633" />
+    <axis xyz="0 0 1" />
   </joint>
   <joint name="j_go2_base_arm_plate" type="fixed">
     <parent link="base" />

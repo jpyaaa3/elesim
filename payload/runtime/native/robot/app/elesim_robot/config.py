@@ -449,9 +449,6 @@ def load_config(path: str | Path) -> RobotConfig:
                 str(camera_values.get("topic", CameraConfig.topic))
             ),
         )
-        # The ZED Mini on the GO2 mount is installed upside down. Keep legacy
-        # installed configs working while allowing an explicit override.
-        camera_values.setdefault("rotate_180", True)
     camera = CameraConfig(**camera_values)
     rgbd_root = _mapping(root.get("rgbd"), context="rgbd")
     wire_root = _mapping(rgbd_root.get("wire"), context="rgbd.wire")

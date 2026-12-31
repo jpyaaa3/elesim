@@ -810,7 +810,7 @@ def _robot_config(
     camera["topic"] = rgbd_topic(state, "robot")
     if str(camera.get("backend", "realsense")).strip().lower() == "zed":
         camera["right_topic"] = rgbd_right_topic(state, "robot")
-        camera.setdefault("rotate_180", True)
+        camera.setdefault("rotate_180", False)
     else:
         camera.pop("right_topic", None)
     raw["camera"] = camera

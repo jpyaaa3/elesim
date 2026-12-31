@@ -16,9 +16,9 @@ class TestHandEye(unittest.TestCase):
         T, meta = load_hand_eye_transform(cfg_path)
         self.assertEqual(meta["parent_frame"], "node9")
         p_look = transform_point(T, [0.0, 0.0, 0.5])
-        np.testing.assert_allclose(p_look, [0.58527, -0.04332, -0.04206], atol=1e-6)
+        np.testing.assert_allclose(p_look, [0.58527, 0.04332, 0.04206], atol=1e-6)
         p_right = transform_point(T, [0.1, 0.0, 0.0])
-        np.testing.assert_allclose(p_right, [0.08527, 0.05668, -0.04206], atol=1e-6)
+        np.testing.assert_allclose(p_right, [0.08527, -0.05668, 0.04206], atol=1e-6)
 
 
 if __name__ == "__main__":
