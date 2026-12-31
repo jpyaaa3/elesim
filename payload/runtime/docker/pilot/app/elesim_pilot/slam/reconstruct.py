@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -20,6 +21,28 @@ from .export import export_environment, filter_patches
 from .recording import read_recording
 from .surface import build_surface
 from .texture import bake_texture, render_texture
+
+
+@dataclass(frozen=True)
+class BodyPhoto:
+    """Rectified front RGB matched to a tracked scan, with optical axes in body coordinates."""
+
+    seq: int
+    bgr: np.ndarray
+    K: np.ndarray
+    body_from_camera: np.ndarray
+    valid: np.ndarray
+
+    def view(self, sequence, bodies):
+        matches = np.flatnonzero(sequence == self.seq)
+        if len(matches) != 1:
+            raise ValueError("front photo requires one tracked body pose")
+        return self.bgr, self.K, bodies[matches[0]] @ self.body_from_camera, self.valid
+
+    def metadata(self):
+        return dict(seq=int(self.seq), K=self.K.tolist(), body_from_camera=self.body_from_camera.tolist(),
+                    size=list(self.bgr.shape[:2][::-1]), bgr_sha256=sha256(self.bgr.tobytes()).hexdigest(),
+                    mask_sha256=sha256(self.valid.tobytes()).hexdigest())
 
 
 def _archive(directory, name, fields, hashes):
@@ -169,7 +192,8 @@ def _evaluate(directory, pairs, held, cameras, mesh, texture, inspection):
 def reconstruct(sensors, result, output, *, world_from_map, surface_voxel=.10,
                 view_stride=1, hold_out=5, alignment="explicit", collision_thickness=.01,
                 min_patch_area=0., expected_inputs=None, expected_patches=None, inspection=None,
-                optional_inspection=False, smooth_ground=False, wrist_gaps=False):
+                optional_inspection=False, smooth_ground=False, wrist_gaps=False,
+                body_photo: BodyPhoto | None = None):
     """Build a new bundle and evaluate every kth tracked RGB image (0 disables)."""
     started = perf_counter()
     if (type(view_stride) is not int or view_stride < 1 or type(hold_out) is not int
@@ -189,6 +213,8 @@ def reconstruct(sensors, result, output, *, world_from_map, surface_voxel=.10,
     if report["sensor_digest"] != meta["sha256"] or report["frames"] != meta["count"]:
         raise ValueError("sensor digest or frame count differs from replay")
     mode = report["mode"]
+    if body_photo is not None and mode != "lidar":
+        raise ValueError("front texture requires a LiDAR map")
     if smooth_ground:
         placement = np.asarray(world_from_map, dtype=float)
         if (mode != "lidar" or placement.shape != (4, 4) or not np.allclose(
@@ -213,6 +239,8 @@ def reconstruct(sensors, result, output, *, world_from_map, surface_voxel=.10,
     held, selected, available, with_depth = np.zeros((4, n), bool)
 
     def views():
+        if body_photo is not None:
+            yield body_photo.view(seq, bodies)
         # Gaps in wrist acquisition do not consume training or holdout slots.
         ordinal = 0
         for i, frame in _paired(frames, seq, stamps, cameras):
@@ -290,6 +318,8 @@ def reconstruct(sensors, result, output, *, world_from_map, surface_voxel=.10,
             baked_seq=seq[selected].tolist(), heldout=evaluation,
             timing_s=dict(load_and_surface=surface_done-started, texture=baked-surface_done,
                           export=exported-inspected, heldout=perf_counter()-exported))
+        if body_photo is not None:
+            summary["body_photo"] = body_photo.metadata()
         if inspection is not None:
             summary["inspection"] = inspection_summary
             summary["combined_heldout"] = composite

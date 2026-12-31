@@ -1,7 +1,7 @@
 """Replay one Sim vent session with and without the recorded wrist channels.
 
 Both sides share the original LiDAR self-mask decisions. The blind replay
-receives no photos, depth, joint measurements or arm history. Placement is
+receives no wrist photos, depth, joint measurements or arm history. Placement is
 the operator's fixed-base display setting and is used only during export.
 """
 import argparse
@@ -15,7 +15,7 @@ import numpy as np
 
 from elesim_pilot.slam.geometry import Wrist
 from elesim_pilot.slam.recording import Observation, read_recording, write_recording
-from elesim_pilot.slam.reconstruct import reconstruct
+from elesim_pilot.slam.reconstruct import BodyPhoto, reconstruct
 from elesim_pilot.slam.replay import replay
 from elesim_protocol.scene_artifact import regular_file
 
@@ -82,7 +82,41 @@ def _compare(original, candidate, *, photos):
     return checked
 
 
-def _scene(sensors, root, surface_voxel, *, inspection, proposal=None, wrist_gaps=False):
+def _front_photo(trial, meta, root):
+    """The mount stays stationary, so one decoded frame covers the full sweep."""
+    def load(name):
+        return json.loads(regular_file(trial/name, 32 << 20))
+
+    info, media = load("summary.json"), load("media.json")
+    fixture = info["fixture"]
+    if (not info["fixed"] or not info["vent"] or fixture.get("front_fov_y_deg") != 75.
+            or fixture["observer"] != [.34, 0., .33] or fixture["look_at"] != [1.34, 0., .33]
+            or any(media[k] != meta[k] for k in ("source", "boot"))):
+        raise ValueError("expected matching fixed Go2 front camera session")
+    with np.load(root/"map/estimate.npz", allow_pickle=False) as poses:
+        if not np.allclose(poses["bodies"], np.eye(4), atol=1e-5):
+            raise ValueError("moving base requires exposure-time alignment")
+        seq = int(poses["seq"][0])
+    stamp = next(row["t"] for row in load("publications.json") if row["seq"] == seq and row["ok"])
+    row = min(media["captures"]["observer"], key=lambda r: abs(r["t"]-stamp))
+    path = Path(row["file"])
+    if abs(row["t"]-stamp) > .15 or path.parent != Path("views") or not path.name.startswith("observer-"):
+        raise ValueError("missing nearby front frame")
+    image = cv2.imdecode(np.frombuffer(regular_file(trial/path, 4 << 20), np.uint8), cv2.IMREAD_COLOR)
+    if image is None or list(image.shape[1::-1]) != media["sizes"]["observer"]:
+        raise ValueError("invalid front image")
+    h, w = image.shape[:2]
+    f = h / (2 * np.tan(np.deg2rad(fixture["front_fov_y_deg"] / 2)))
+    K = np.array([[f, 0, (w-1)/2], [0, f, (h-1)/2], [0, 0, 1]])
+    mount = np.array([[0, 0, 1, .34], [-1, 0, 0, 0], [0, -1, 0, .01], [0, 0, 0, 1.]])
+    valid = np.ones((h, w), bool)
+    # Conservative silhouette of the extended arm and gripper for this fixed vent pose.
+    contour = np.array([[260, 0], [380, 0], [379, 132], [285, 132]])
+    cv2.fillConvexPoly(valid.view(np.uint8), np.rint(contour * [w/640, h/360]).astype(np.int32), 0)
+    return BodyPhoto(seq, image, K, mount, valid)
+
+
+def _scene(sensors, root, surface_voxel, *, inspection, body_photo=None, proposal=None, wrist_gaps=False):
     placement = np.eye(4)
     placement[2, 3] = .32
     retry = {}
@@ -93,7 +127,7 @@ def _scene(sensors, root, surface_voxel, *, inspection, proposal=None, wrist_gap
     report = reconstruct(sensors, root/"map", root/"environment", world_from_map=placement,
                          alignment="operator-xyz-yaw-unverified", surface_voxel=surface_voxel,
                          hold_out=0, inspection="rgbd" if inspection else None,
-                         optional_inspection=inspection, wrist_gaps=wrist_gaps, **retry)
+                         optional_inspection=inspection, wrist_gaps=wrist_gaps, body_photo=body_photo, **retry)
     collision = root/"environment/bundle/collision/environment.obj"
     return dict(scene=f"{root.name}/environment/bundle/scene.json",
                 collision_sha256=sha256(collision.read_bytes()).hexdigest(),
@@ -101,9 +135,9 @@ def _scene(sensors, root, surface_voxel, *, inspection, proposal=None, wrist_gap
                                           "surface_area_m2", "observed_area_m2", "baked_seq")}), report
 
 
-def run(session: Path, output: Path, data=Path("payload/data"), surface_voxel=.10):
+def run(session: Path, output: Path, data=Path("payload/data"), surface_voxel=.10, go2_front=False):
     """Create fresh full/ and blind/ replays. Never reuse the captured estimate as a prior."""
-    return _run(session, output, data, surface_voxel, None)
+    return _run(session, output, data, surface_voxel, None, go2_front=go2_front)
 
 
 def stress_pair(session: Path, output: Path, data=Path("payload/data"), *, min_scans=1, surface_voxel=.065,
@@ -114,7 +148,7 @@ def stress_pair(session: Path, output: Path, data=Path("payload/data"), *, min_s
     return _run(session, output, data, surface_voxel, min_scans, refine_lidar)
 
 
-def _run(session, output, data, surface_voxel, stress_support, refine_lidar=False):
+def _run(session, output, data, surface_voxel, stress_support, refine_lidar=False, go2_front=False):
     if not np.isfinite(surface_voxel) or surface_voxel <= 0:
         raise ValueError("expected a positive finite surface voxel in metres")
     if output.resolve().is_relative_to(session.resolve()):
@@ -158,10 +192,11 @@ def _run(session, output, data, surface_voxel, stress_support, refine_lidar=Fals
         elif root == blind:
             comparisons["blind"] = _compare(full/"map", blind/"map", photos=False)
 
-    paired, full_report = _scene(sensors, full, surface_voxel, inspection=True)
-    bare, _ = _scene(blind/"sensors", blind, surface_voxel, inspection=False)
+    photo = _front_photo(session.parent, meta, blind) if go2_front else None
+    paired, full_report = _scene(sensors, full, surface_voxel, inspection=True, body_photo=photo)
+    bare, _ = _scene(blind/"sensors", blind, surface_voxel, inspection=False, body_photo=photo)
     layer = full_report["inspection"]
-    if (layer["collision"] or bare["observed_faces"] or bare["baked_seq"]
+    if (layer["collision"] or bool(bare["observed_faces"]) != go2_front or bare["baked_seq"]
             or paired["faces"] != bare["faces"]
             or paired["collision_sha256"] != bare["collision_sha256"]):
         raise ValueError("blind texture or unexpected change to base geometry")
@@ -171,6 +206,8 @@ def _run(session, output, data, surface_voxel, stress_support, refine_lidar=Fals
                    surface_voxel_m=surface_voxel, world_from_map=full_report["world_from_map"],
                    alignment=full_report["alignment"],
                    full=paired, blind=bare, inspection=layer)
+    if photo is not None:
+        summary["body_photo"] = photo.metadata()
     if stress is not None:
         summary.update(stress=stress, refine_lidar=refine_lidar, identical_to_offline_full=comparisons)
     else:
@@ -181,6 +218,7 @@ def _run(session, output, data, surface_voxel, stress_support, refine_lidar=Fals
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--go2-front", action="store_true")
     parser.add_argument("--refine-lidar", action="store_true", help="only for stress replays")
     parser.add_argument("--stress-support", type=int, help="offline stress replay only, minimum distinct scans")
     parser.add_argument("--session", type=Path, required=True, help="captured slam-* directory")
@@ -196,6 +234,8 @@ def main(argv=None):
             parser.error("live replay uses the captured odometry parameters")
         result = run(**args)
     else:
+        if args.pop("go2_front"):
+            parser.error("front camera requires a live session")
         result = stress_pair(**args, min_scans=support)
     print(json.dumps(result, allow_nan=False, indent=2))
 

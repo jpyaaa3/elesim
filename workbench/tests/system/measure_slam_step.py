@@ -708,6 +708,13 @@ def _run(args, owners):
             raise ValueError("enable depth on the virtual wrist for the inspection trial")
         if args.control == "vent":
             cfg = replace(cfg, sim_observer_camera_pos=OBSERVER, sim_observer_camera_lookat=LOOK_AT)
+    if getattr(args, "go2_front", False):
+        if not (inspection and args.control == "vent" and args.fixed and args.media):
+            raise ValueError("the simulated front mount requires the fixed vent media trial")
+        # Reuse the second WebRTC encoder. Only a fixed body makes a world
+        # camera equivalent to this rigid mount just ahead of Head_upper.
+        cfg = replace(cfg, sim_observer_camera_pos=(.34, 0., .33),
+                      sim_observer_camera_lookat=(1.34, 0., .33), sim_observer_camera_fov_deg=75.)
     if args.small_observer:
         cfg = replace(cfg, sim_observer_camera_width=640, sim_observer_camera_height=360,
                       sim_observer_camera_max_hz=10.)
@@ -945,6 +952,8 @@ def _run(args, owners):
                                  ticks=len(counts), contact_ticks=sum(n > 0 for n in counts),
                                  max_pairs=max(counts), observer=cfg.sim_observer_camera_pos,
                                  look_at=cfg.sim_observer_camera_lookat)
+        if getattr(args, "go2_front", False):
+            result["fixture"]["front_fov_y_deg"] = cfg.sim_observer_camera_fov_deg
     if timings.scheduler is not None:
         _save(output/"scheduler.json", timings.scheduler.report())
     if timings.collections is not None:
@@ -997,6 +1006,8 @@ if __name__ == "__main__":
                         help="isolated Sim lease for feedback, arm motion, walking, floor scan or straight vent insertion")
     parser.add_argument("--media", action="store_true", help="encode and receive both WebRTC streams via a UI session")
     parser.add_argument("--panel", action="store_true", help="capture live SLAM tab and both decoded views")
+    parser.add_argument("--go2-front", action="store_true",
+                        help="use the observer stream for a simulated fixed Go2 front camera")
     parser.add_argument("--painted", action="store_true", help="textured version of the same straight duct")
     parser.add_argument("--terrain", type=Path, help="reconstructed environment manifest for walking")
     parser.add_argument("--terrain-read", choices=("public", "verify", "views"), default="public",

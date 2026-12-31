@@ -141,6 +141,7 @@ class Trial:
         self.times = _clock(rows)+(self.work+np.array([r.get("pacing", 0.) for r in rows]))/1000.
         if not np.isfinite(self.times).all() or np.any(np.diff(self.times) < 0.):
             raise ValueError("invalid step completion times")
+        self.front = (trial/"summary.json").is_file() and "front_fov_y_deg" in _read(trial/"summary.json").get("fixture", {})
         media = _read(trial/"media.json")
         panel = _read(trial/"panel/report.json")
         self.identity = (media["source"], media["boot"])
@@ -193,7 +194,7 @@ class Trial:
         canvas[17:39, 16:20] = _AQUA
         _text(canvas, "GENESIS", 31, 36, .69, _WHITE, weight=2)
         _text(canvas, "Go2 + ZED Mini", 155, 36, .59, _WHITE)
-        _text(canvas, "OBSERVER", 390, 35, .47, _GREY)
+        _text(canvas, "GO2 FRONT" if self.front else "OBSERVER", 390, 35, .47, _GREY)
         _text(canvas, f"1x    {elapsed:05.2f} / {self.duration:05.2f} s", 832, 36, .52, _AQUA, right=True)
         _text(canvas, "WRIST CAMERA", 16, 537, .44, _GREY)
         _text(canvas, "PILOT SLAM", 848, 36, .60, _WHITE, weight=2)

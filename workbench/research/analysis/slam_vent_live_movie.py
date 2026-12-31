@@ -43,7 +43,8 @@ def _verify(info, motion, visibility):
             or not visibility["raised"] or visibility["tolerance_m"] != .05
             or any(visibility["aperture_m"][k] != v for k, v in aperture.items())
             or pair["inspection"]["collision"] or pair["blind"]["collision_sha256"] !=
-            pair["full"]["collision_sha256"] or pair["blind"]["observed_faces"]
+            pair["full"]["collision_sha256"]
+            or bool(pair["blind"]["observed_faces"]) != bool(pair.get("body_photo"))
             or motion["contact_steps"] or not motion["entered_pairs"]):
         raise ValueError("inconsistent fixture, contact, sensor or collision data")
     for key in ("full", "blind"):
@@ -115,6 +116,7 @@ class Film:
         window = self.live.start-.5, self.live.end
         self.observer = _Track(trial, captures["observer"], window, (32, 178, 736, 414))
         self.eye = _Track(trial, captures["hand_eye_preview"], window, (788, 178, 460, 259))
+        self.front = bool(self.info["comparison"].get("body_photo"))
         self.path = _path(self.info["scenes"])
         self.root = render
         self.photos = {name: {view: _image(render, r) for view, r in scene["views"].items()}
@@ -145,6 +147,8 @@ class Film:
             self.labels.draw(img, "최종 지도   ·   가상 관찰 시점", 940, 88, 21, _SILVER)
         a, b = ("reference", "blind") if original else ("blind", "full")
         labels = dict(reference="가상 원본", blind="Go2 라이다", full="Go2 라이다 + ZED Mini")
+        if self.front:
+            labels.update(blind="Go2 라이다 + 전방 RGB", full="Go2 라이다 + 전방 RGB + ZED Mini")
         colors = dict(reference=_ORANGE, blind=_BLUE, full=_GREEN)
         for x, name in ((32, a), (648, b)):
             color = colors[name]
@@ -178,7 +182,7 @@ class Film:
         x0, y0, width, height = self.eye.box
         wrist = img[y0:y0+height, x0:x0+width]
         wrist[:] = cv2.rotate(wrist, cv2.ROTATE_180)
-        self.labels.draw(img, "외부 카메라", 32, 140, 20, _SILVER)
+        self.labels.draw(img, "Go2 전방 카메라" if self.front else "외부 카메라", 32, 140, 20, _SILVER)
         self.labels.draw(img, "손목 카메라   ·   180° 회전", 788, 140, 20, _SILVER)
         _text(img, f"1x    /    {elapsed:.2f} s", 1248, 109, .72, _GREEN, 1, "right")
         self.labels.draw(img, "입구 기준 렌즈 위치", 788, 480, 21, _WHITE)

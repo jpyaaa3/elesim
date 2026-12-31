@@ -37,7 +37,8 @@ def _inputs(pair):
     layer = summary["inspection"]
     if (summary["world_from_map"] != placement.tolist() or layer["collision"]
             or summary["alignment"] != "operator-xyz-yaw-unverified"
-            or layer["mode"] != "rgbd" or blind["baked_seq"] or blind["observed_faces"]
+            or layer["mode"] != "rgbd" or blind["baked_seq"]
+            or bool(blind["observed_faces"]) != bool(summary.get("body_photo"))
             or blind["collision_sha256"] != full["collision_sha256"]
             or summary["original"] != full["sensor_digest"] or full["sensor_digest"] == blind["sensor_digest"]):
         raise ValueError("inconsistent fixed-base comparison")
@@ -56,6 +57,7 @@ def _inputs(pair):
                 or any(scene[k] != summary[k] or report[k] != summary[k] for k in ("world_from_map", "alignment"))
                 or any(report[k] != expected[k] for k in ("sensor_digest", "revision", "faces",
                                                           "observed_faces", "baked_seq"))
+                or report.get("body_photo") != summary.get("body_photo")
                 or (name == "full" and report["inspection"] != layer)
                 or (has_layer and scene["inspection"]["sensor_digest"] != summary["original"])):
             raise ValueError(f"unexpected {name} environment")
