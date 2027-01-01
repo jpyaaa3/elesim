@@ -3,7 +3,8 @@
 ## Start here
 
 - For workstation transfer, test reduction and Sim control, start with [HANDOFF.md](HANDOFF.md).
-
+- For EleSim UI work on a new PC, read [the UI handoff](docs/elesim-ui-handoff.md)
+  for mock launch commands, operator controls, window icons and update scopes.
 - On a replacement workstation, read [the boot and installer handoff](docs/boot-handoff.md)
   before reusing an installation or reconnecting to existing systems.
 - `docs/status.md` alone owns current progress, unresolved limitations and
