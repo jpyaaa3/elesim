@@ -2,6 +2,7 @@
 
 ## Start here
 
+- On a replacement PC, read [HANDOFF.md](HANDOFF.md) before setup or deployment.
 - `docs/status.md` alone owns current progress, unresolved limitations and
   acceptance gates. Historical passing tests do not prove the current revision.
 - Before resuming mobile experiments, read
