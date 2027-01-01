@@ -2,6 +2,8 @@
 
 ## Start here
 
+- On a replacement workstation, read [the boot and installer handoff](docs/boot-handoff.md)
+  before reusing an installation or reconnecting to existing systems.
 - `docs/status.md` alone owns current progress, unresolved limitations and
   acceptance gates. Historical passing tests do not prove the current revision.
 - Before resuming mobile experiments, read
