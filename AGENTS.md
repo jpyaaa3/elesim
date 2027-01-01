@@ -2,10 +2,14 @@
 
 ## Start here
 
+- For workstation transfer, test reduction and Sim control, start with [HANDOFF.md](HANDOFF.md).
+
 - On a replacement workstation, read [the boot and installer handoff](docs/boot-handoff.md)
   before reusing an installation or reconnecting to existing systems.
 - `docs/status.md` alone owns current progress, unresolved limitations and
   acceptance gates. Historical passing tests do not prove the current revision.
+- When taking over robot-arm work on a new machine, start with
+  `docs/arm-codex-handoff.md` for model history, policy recovery and Sim replay.
 - Before resuming mobile experiments, read
   `workbench/evidence/curated/planning/mobile_resume_20261117.md`.
   Resume from its recorded deployment and failure; do not repeat completed setup
