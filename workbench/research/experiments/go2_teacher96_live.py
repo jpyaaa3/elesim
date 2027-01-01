@@ -88,6 +88,7 @@ def solve_child(pipe, solver_source):
                 status = "bound_violation"
             if status=="finite":
                 pipe.send(dict(status=status,forces=q.engine.sequence,loads=loads,
+                               mass=float(sample.mass_kg), yaw_inertia=float(sample.inertia_body[2, 2]),
                                cost=float(q.engine.feedback[12]),
                                fraction=q.engine._jnp.values.copy()))
             else:
@@ -146,6 +147,8 @@ class Controller:
         self.mode = None
         self.issued,self.log = [],[]
         self.observer = self.finish = self.restart = None
+        self.limited = False
+        self.after_cycle = None
 
     def use_handoff(self, loaded_restart=False, one_cycle=False):
         from .go2_teacher96_handoff import ContactObserver, RestartTransfer
@@ -161,6 +164,8 @@ class Controller:
             self.finish = None
         support = a.confirmed_support(obs,self.obs,phase)
         handed_over = self.restart is None or self.restart.update(obs, phase, support)
+        if self.after_cycle is not None:
+            self.after_cycle.update(obs, phase, support)
         self.age = np.where(support,self.age+1,0)
         ramp = np.minimum(1.,self.age/6.)
         dyaw = self.yaw-obs[5]
@@ -199,7 +204,9 @@ class Controller:
                         packet["preview"] = preview.record()
                     else:
                         packet = self.oracle.call(msg)
-                    self.issued.append(dict(k=k,**packet))
+                    # Keep the very same packet so later stage diagnostics survive export.
+                    packet["k"] = k
+                    self.issued.append(packet)
                     self.due = k+8
                     self.planned = (k,packet) if packet["status"]=="finite" else None
                 if self.planned is not None:
@@ -221,6 +228,16 @@ class Controller:
                         if self.observer is not None:
                             action[:6] = self.observer.request(action[:6], bool(target[1]))
                         action = a.clip_action(action)
+                        if self.limited and phase == "walk" and obs[:3].any() and not target[1]:
+                            from .go2_teacher96_handoff import limited_mppi
+                            candidate = limited_mppi(action, args, options, plan, j, plan["mass"])
+                            # Let the nominal transfer establish a stride. Change
+                            # allocation only on front support after that stride.
+                            use = self.after_cycle is None or (
+                                self.after_cycle.finished and support[:2].all() and not support[2:].any())
+                            plan["limited"][-1]["applied"] = bool(use)
+                            if use:
+                                action = candidate
                 reason = "no_plan" if self.planned is None else "zero"
             else:
                 reason = "support"
@@ -416,6 +433,10 @@ def experiment(a,rows,plan,ab,oracle):
             actor = probe(r,branch,oracle)
             if a.handoff:
                 actor.use_handoff(a.loaded_restart, a.one_cycle)
+                actor.limited = a.limited
+                if a.front_transfer:
+                    from .go2_teacher96_handoff import RestartTransfer
+                    actor.after_cycle = RestartTransfer(one_cycle=True)
             t = folder/(branch+".npz")
             print(branch,rank,flush=True)
             capture(bundle,case,t,actor)
@@ -450,6 +471,8 @@ def main(argv=None):
     parser.add_argument("--ranks",required=True)
     parser.add_argument("--zero",action="store_true")
     parser.add_argument("--transition",action="store_true")
+    parser.add_argument("--front-transfer",action="store_true")
+    parser.add_argument("--limited",action="store_true")
     parser.add_argument("--handoff",action="store_true")
     parser.add_argument("--loaded-restart",action="store_true")
     parser.add_argument("--one-cycle",action="store_true")
@@ -467,6 +490,8 @@ def main(argv=None):
     require(not a.scale or not (a.zero or a.transition),"separate scale study")
     require(not a.handoff or not (a.zero or a.scale),"handoff requires live solver")
     require(not a.loaded_restart or a.handoff,"restart transfer requires handoff")
+    require(not a.front_transfer or (a.limited and a.loaded_restart), "front transfer requires loaded restart")
+    require(not a.limited or a.handoff, "limited MPPI requires preview")
     require(not a.one_cycle or a.loaded_restart,"cycle requires restart transfer")
     oracle = None if a.zero or a.scale else Oracle(a.solver_source)
     try:
@@ -503,7 +528,7 @@ def main(argv=None):
             json.dump(dict(accepted=True,scope="zero controller collection",training=False,
                            promote=False,zero=stats),f,sort_keys=True)
             return
-        json.dump(dict(accepted=True,handoff=a.handoff,loaded_restart=a.loaded_restart,one_cycle=a.one_cycle,
+        json.dump(dict(accepted=True,front_transfer=a.front_transfer,limited=a.limited,handoff=a.handoff,loaded_restart=a.loaded_restart,one_cycle=a.one_cycle,
                        scope="transition diagnosis" if a.transition else
                        "diagnostic collection only",oracle=oracle.proof,
                        training=False,promote=False,records=stats),f,sort_keys=True)

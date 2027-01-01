@@ -208,3 +208,65 @@ class ContactObserver:
         if position or self.phase != "walk" or not self.command.any():
             return np.zeros(6)
         return np.clip(wrench, -LIMITS[:6], LIMITS[:6])
+
+
+def limited_mppi(request, args, options, packet, stage, mass):
+    """Short residual MPPI on the exact feasible actions at the current state.
+
+    Hold the measured Jacobian, PD operating point and nominal velocity for
+    at most four 20 ms intervals. Truncate on a predicted change of support.
+    Only the first command is used, then all projections are rebuilt.
+    """
+    from . import go2_teacher96_action as a
+    obs, _, _, target = args
+    active = options['allowed']
+    future = packet['preview']['contacts'][stage:stage+4]
+    changed = np.flatnonzero(np.any(future != active, axis=1))
+    horizon = int(changed[0]) if len(changed) else len(future)
+    if horizon < 1 or target[1] or not np.any(obs[:3]):
+        raise ValueError('no support for residual planning')
+    c, s = np.cos(obs[5]), np.sin(obs[5])
+    velocity = np.array([c*obs[6]+s*obs[7], c*obs[7]-s*obs[6], obs[11]])
+    error = obs[:3]-velocity
+    # Include the original request, a neutral action, planar thrust in
+    # either direction, and thrust combined with the original moments.
+    push = np.zeros(9)
+    push[:2] = 4.*error[:2]/max(np.linalg.norm(error[:2]), .04)
+    mixed = request.copy()
+    mixed[:2] = push[:2]
+    candidates = np.stack([np.zeros(9), request, .5*request, push, mixed,
+                           .5*(push+request), *np.diag(a.LIMITS)[:2], *-np.diag(a.LIMITS)[:2]])
+    bank = [a.project_action(u, *args, **options) for u in candidates]
+    valid = np.array([d.active[0] for d in bank])
+    if not valid[0]:
+        raise ValueError('nominal projection unavailable')
+    delta = np.stack([d.delta for d in bank])
+    legal = np.max(abs(delta[:, None]-delta[None]), axis=2) <= a.SLEW+1.e-10
+    w = np.stack([d.achieved for d in bank])
+    # Local velocity error dynamics. The yaw inertia is estimated from
+    # the current composite body in the force solver.
+    dv = .02*w[:, [0, 1, 5]]/[mass, mass, packet['yaw_inertia']]
+    rng = np.random.default_rng(42)
+    n = len(bank)
+    probs = np.full((horizon, n), 1./n)
+    best = np.inf
+    for _ in range(3):
+        paths = np.column_stack([rng.choice(n, 512, p=p) for p in probs])
+        paths[:n] = np.arange(n)[:, None]
+        admissible = valid[paths].all(1) & legal[paths[:, :-1], paths[:, 1:]].all(1)
+        remaining = error - np.cumsum(dv[paths], axis=1)
+        tracking = np.sum((remaining/[.12, .12, .18])**2, axis=2)
+        balance = np.sum(((w[paths, 2:5]-w[1, 2:5])/a.LIMITS[2:5])**2, axis=2)
+        cost = np.where(admissible, np.mean(tracking+.025*balance, axis=1), np.inf)
+        i = int(cost.argmin())
+        if cost[i] < best:
+            best, chosen = cost[i], int(paths[i, 0])
+        weights = np.exp(-(cost-cost[i])/.01)
+        freq = np.array([np.bincount(column, weights=weights, minlength=n)
+                         for column in paths.T])
+        probs = .9*freq/weights.sum()+.1/n
+    packet.setdefault('limited', []).append(dict(stage=stage, horizon=horizon,
+        input=request, chosen=chosen, cost=best, nominal_cost=cost[0],
+        teacher_cost=float(cost[1]) if np.isfinite(cost[1]) else None,
+        predicted=w[chosen], delta=delta[chosen]))
+    return candidates[chosen]

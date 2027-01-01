@@ -147,6 +147,12 @@ def _attempt(job, name, lane, original, sources):
         loaded = job.name.startswith(("live-handoff-loaded-", "transition-handoff-loaded-"))
         require(receipt.get("loaded_restart", False) is loaded and ("--loaded-restart" in command) == loaded,
                 "wrong restart authority")
+        limited = job.name.startswith(("live-handoff-loaded-limited-", "transition-handoff-loaded-limited-"))
+        require(receipt.get("limited", False) is limited and ("--limited" in command) == limited,
+                "wrong residual optimizer")
+        front = job.name.startswith(("live-handoff-loaded-limited-front-", "transition-handoff-loaded-limited-front-"))
+        require(receipt.get("front_transfer", False) is front and ("--front-transfer" in command) == front,
+                "wrong transfer gate")
         cycle = job.name.startswith(("live-handoff-loaded-cycle-", "transition-handoff-loaded-cycle-"))
         require(receipt.get("one_cycle", False) is cycle and ("--one-cycle" in command) == cycle,
                 "wrong restart end rule")
@@ -338,7 +344,9 @@ def _handoff_version(attempt):
     code = attempt.manifest["source"]["code_sha256"]
     hashes = {name: code[f"workbench/research/experiments/go2_teacher96_{name}.py"]
               for name in ("action", "solver", "live", "handoff")}
-    return dict(hashes=hashes, loaded_restart=attempt.receipt.get("loaded_restart", False),
+    return dict(hashes=hashes, front_transfer=attempt.receipt.get("front_transfer", False),
+                limited=attempt.receipt.get("limited", False),
+                loaded_restart=attempt.receipt.get("loaded_restart", False),
                 one_cycle=attempt.receipt.get("one_cycle", False))
 
 
