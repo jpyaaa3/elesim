@@ -160,3 +160,27 @@ def test_isolated_panel_queue_keeps_restart_and_regular_controls_separate(tmp_pa
         ("a", "transition-handoff-a", "24"), ("a", "live-handoff-a", "24"),
         ("b", "transition-handoff-b", "36"), ("b", "live-handoff-b", "36"),
         ("c", "live-handoff-c", "7,28")}
+
+
+def test_realized_wrench_choices_and_swing_deadline(monkeypatch):
+    from workbench.research.experiments import go2_teacher96_action as a
+    from workbench.research.experiments.go2_teacher96_handoff import limited_mppi
+    def projection(u, *args, **kw):
+        # The teacher asks for forward force. Only negative force is effective.
+        fx = min(u[0], 0.)
+        return SimpleNamespace(active=[True], delta=np.zeros(12),
+                               achieved=np.r_[fx, np.zeros(5)])
+    monkeypatch.setattr(a, 'project_action', projection)
+    state = feedback([80, 0, 0, 50], [.022]*4)
+    mask = np.array([1, 0, 0, 1], bool)
+    contacts = np.tile(mask, (12, 1))
+    contacts[2:] = ~mask
+    plan = dict(preview=dict(contacts=contacts), yaw_inertia=.5)
+    args = (state, None, 'walk', np.zeros(50))
+    request = np.r_[4., np.zeros(8)]
+    chosen = limited_mppi(request, args, dict(allowed=mask), plan, 0, 20.)
+    decision, = plan['limited']
+    assert decision['horizon'] == 2 and chosen[0] == -4.
+    assert decision['cost'] < decision['nominal_cost']
+    with pytest.raises(ValueError):
+        limited_mppi(request, args, dict(allowed=mask), plan, 2, 20.)

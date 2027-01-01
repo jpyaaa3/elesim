@@ -110,7 +110,7 @@ class Installed(ComposeExecutor):
 
 
 def make_plan(name, ranks=None, *, refine=None, zero=False, transition=False, scale=False,
-              handoff=False, loaded_restart=False, one_cycle=False):
+              handoff=False, loaded_restart=False, one_cycle=False, limited=False, front_transfer=False):
     if name in ("force","points"):
         inputs = dict(sim_source=str(ROOT/"payload/runtime/docker/sim/app"),
                       protocol_source=str(ROOT/"payload/runtime/common/protocol"),
@@ -176,6 +176,11 @@ def make_plan(name, ranks=None, *, refine=None, zero=False, transition=False, sc
         require(ranks and not (zero or scale or refine) and name not in ("force", "points"),
                 "handoff is a live diagnostic only")
         argv=(*argv,"--handoff")
+    if limited:
+        require(handoff, "limited MPPI requires handoff")
+        argv=(*argv,"--limited")
+    if front_transfer:
+        argv=(*argv,"--front-transfer")
     if loaded_restart:
         require(handoff, "restart transfer requires handoff")
         argv=(*argv,"--loaded-restart")
@@ -285,6 +290,8 @@ def execute(name, key, ranks, *, refine=None):
     try:
         require(shutil.disk_usage(ROOT).free > 8*2**30,"disk reserve")
         plan = make_plan(name,ranks,refine=refine,zero=key.startswith("zero-"),
+                         front_transfer=key.startswith(("live-handoff-loaded-limited-front-","transition-handoff-loaded-limited-front-")),
+                         limited=key.startswith(("live-handoff-loaded-limited-","transition-handoff-loaded-limited-")),
                          handoff=key.startswith(("live-handoff-","transition-handoff-")),
                          loaded_restart=key.startswith(("live-handoff-loaded-","transition-handoff-loaded-")),
                          one_cycle=key.startswith(("live-handoff-loaded-cycle-","transition-handoff-loaded-cycle-")),
