@@ -1,0 +1,206 @@
+{
+  "original": "c08c70c013fb475ac1a70c87fc167b1f36767fd9b656231bc5763eb0c25db9b5",
+  "scans": 58,
+  "tracked": 58,
+  "photos": 58,
+  "depth_frames": 58,
+  "icp_points": 3072,
+  "mask_model": "go2-zed-mini-v1-mask2",
+  "map_voxel_m": 0.04,
+  "min_scans": 1,
+  "surface_voxel_m": 0.065,
+  "world_from_map": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.32
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "alignment": "operator-xyz-yaw-unverified",
+  "full": {
+    "scene": "full/environment/bundle/scene.json",
+    "collision_sha256": "129dff6ce73c75336a1bc715790dccbdf37a4f47ef5bdf3e32c543390b8970cc",
+    "sensor_digest": "c08c70c013fb475ac1a70c87fc167b1f36767fd9b656231bc5763eb0c25db9b5",
+    "revision": "8ef594d02f2f4abbd369565612a2caf6cec6334f0977387f4a335e2c5214e4f5",
+    "faces": 2451,
+    "observed_faces": 259,
+    "surface_area_m2": 7.004904577492548,
+    "observed_area_m2": 0.541359465887638,
+    "baked_seq": [
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134,
+      135,
+      136,
+      137,
+      138,
+      139,
+      140,
+      141,
+      142,
+      143,
+      144,
+      145,
+      146,
+      147,
+      148,
+      149,
+      150,
+      151
+    ]
+  },
+  "blind": {
+    "scene": "blind/environment/bundle/scene.json",
+    "collision_sha256": "129dff6ce73c75336a1bc715790dccbdf37a4f47ef5bdf3e32c543390b8970cc",
+    "sensor_digest": "7dd58dc4b37f39da889d1402249b0b41752476bd23bfca39d1c9e9b9127d431f",
+    "revision": "11f4ed79181f5a7b01ed7edbf85604ebbc2adcacfa841615a31337c535fc82a8",
+    "faces": 2451,
+    "observed_faces": 255,
+    "surface_area_m2": 7.004904577492548,
+    "observed_area_m2": 0.5318249986778463,
+    "baked_seq": []
+  },
+  "inspection": {
+    "mode": "rgbd",
+    "views": 58,
+    "anchor_seq": 94,
+    "voxel_m": 0.012,
+    "far_m": 1.6,
+    "margin_m": 0.04,
+    "proposed": 3118,
+    "added": 3118,
+    "faces": 2111,
+    "omitted_faces": 40,
+    "ray_conflicts": 0,
+    "collision": false,
+    "observed_faces": 2105
+  },
+  "body_photo": {
+    "seq": 94,
+    "K": [
+      [
+        234.58056711141703,
+        0.0,
+        319.5
+      ],
+      [
+        0.0,
+        234.58056711141703,
+        179.5
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "body_from_camera": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.34
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.01
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "bgr_sha256": "df2ad810a439e5992e031f0d45b78cbe90566e260d7900a82426308ea683696a",
+    "mask_sha256": "63d9ec21456523b91cb3f0035b8d8f80b6f51397ec890929f60e2efd5d9a182a"
+  },
+  "identical_to_live": {
+    "full": [
+      "seq",
+      "bodies",
+      "uncorrected_bodies",
+      "points",
+      "cameras",
+      "origins",
+      "timestamps"
+    ],
+    "blind": [
+      "seq",
+      "bodies",
+      "uncorrected_bodies",
+      "points",
+      "origins",
+      "timestamps"
+    ]
+  }
+}

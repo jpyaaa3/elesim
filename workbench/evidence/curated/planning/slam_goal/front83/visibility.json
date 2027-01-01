@@ -1,0 +1,356 @@
+{
+  "fixture": "straight_duct_raised",
+  "raised": true,
+  "aperture_m": {
+    "front": 0.84,
+    "cap": 2.14,
+    "low_y": -0.17,
+    "high_y": 0.17,
+    "low_z": 0.36,
+    "high_z": 0.66,
+    "width": 0.34,
+    "height": 0.3
+  },
+  "sensor_digest": "c08c70c013fb475ac1a70c87fc167b1f36767fd9b656231bc5763eb0c25db9b5",
+  "revisions": {
+    "full": "8ef594d02f2f4abbd369565612a2caf6cec6334f0977387f4a335e2c5214e4f5",
+    "blind": "11f4ed79181f5a7b01ed7edbf85604ebbc2adcacfa841615a31337c535fc82a8"
+  },
+  "emitter_world_m": [
+    0.28945,
+    0.0,
+    0.273175
+  ],
+  "max_estimated_origin_offset_m": 0.0,
+  "grid_m": 0.005,
+  "tolerance_m": 0.05,
+  "coverage": {
+    "interior": {
+      "samples": 70640,
+      "area_m2": 1.766,
+      "map_points": {
+        "samples": 8704,
+        "area_m2": 0.21760000000000002,
+        "fraction": 0.1232163080407701
+      },
+      "blind": {
+        "samples": 6230,
+        "area_m2": 0.15575,
+        "fraction": 0.08819365798414495
+      },
+      "full": {
+        "samples": 31896,
+        "area_m2": 0.7974,
+        "fraction": 0.45152887882219706
+      },
+      "inspection": {
+        "samples": 26483,
+        "area_m2": 0.6620750000000001,
+        "fraction": 0.374900906002265
+      },
+      "added": {
+        "samples": 25666,
+        "area_m2": 0.64165,
+        "fraction": 0.3633352208380521
+      },
+      "textured_inspection": {
+        "samples": 26483,
+        "area_m2": 0.6620750000000001,
+        "fraction": 0.374900906002265
+      }
+    },
+    "exposed": {
+      "samples": 39512,
+      "area_m2": 0.9878,
+      "map_points": {
+        "samples": 7698,
+        "area_m2": 0.19245,
+        "fraction": 0.194826888034015
+      },
+      "blind": {
+        "samples": 5233,
+        "area_m2": 0.130825,
+        "fraction": 0.1324407774853209
+      },
+      "full": {
+        "samples": 6360,
+        "area_m2": 0.159,
+        "fraction": 0.16096375784571776
+      },
+      "inspection": {
+        "samples": 1611,
+        "area_m2": 0.040275000000000005,
+        "fraction": 0.04077242356752379
+      },
+      "added": {
+        "samples": 1127,
+        "area_m2": 0.028175000000000002,
+        "fraction": 0.02852298036039684
+      },
+      "textured_inspection": {
+        "samples": 1611,
+        "area_m2": 0.040275000000000005,
+        "fraction": 0.04077242356752379
+      }
+    },
+    "hidden": {
+      "samples": 31128,
+      "area_m2": 0.7782,
+      "map_points": {
+        "samples": 1006,
+        "area_m2": 0.025150000000000002,
+        "fraction": 0.03231817013621177,
+        "longest_any_m": 0.165,
+        "longest_half_m": 0.05
+      },
+      "blind": {
+        "samples": 997,
+        "area_m2": 0.024925000000000003,
+        "fraction": 0.032029041377537905,
+        "longest_any_m": 0.23,
+        "longest_half_m": 0.05
+      },
+      "full": {
+        "samples": 25536,
+        "area_m2": 0.6384000000000001,
+        "fraction": 0.8203546646106399,
+        "longest_any_m": 1.3,
+        "longest_half_m": 1.075
+      },
+      "inspection": {
+        "samples": 24872,
+        "area_m2": 0.6218,
+        "fraction": 0.799023387304035,
+        "longest_any_m": 1.2650000000000001,
+        "longest_half_m": 1.025
+      },
+      "added": {
+        "samples": 24539,
+        "area_m2": 0.613475,
+        "fraction": 0.7883256232331021,
+        "longest_any_m": 1.25,
+        "longest_half_m": 1.02
+      },
+      "textured_inspection": {
+        "samples": 24872,
+        "area_m2": 0.6218,
+        "fraction": 0.799023387304035,
+        "longest_any_m": 1.2650000000000001,
+        "longest_half_m": 1.025
+      }
+    },
+    "hidden_floor": {
+      "samples": 17680,
+      "area_m2": 0.442,
+      "map_points": {
+        "samples": 739,
+        "area_m2": 0.018475000000000002,
+        "fraction": 0.04179864253393665
+      },
+      "blind": {
+        "samples": 707,
+        "area_m2": 0.017675,
+        "fraction": 0.03998868778280543
+      },
+      "full": {
+        "samples": 13359,
+        "area_m2": 0.333975,
+        "fraction": 0.7555995475113122
+      },
+      "inspection": {
+        "samples": 12711,
+        "area_m2": 0.31777500000000003,
+        "fraction": 0.718947963800905
+      },
+      "added": {
+        "samples": 12652,
+        "area_m2": 0.3163,
+        "fraction": 0.7156108597285068
+      },
+      "textured_inspection": {
+        "samples": 12711,
+        "area_m2": 0.31777500000000003,
+        "fraction": 0.718947963800905
+      }
+    },
+    "hidden_ceiling": {
+      "samples": 0,
+      "area_m2": 0.0,
+      "map_points": {
+        "samples": 0,
+        "area_m2": 0.0,
+        "fraction": null
+      },
+      "blind": {
+        "samples": 0,
+        "area_m2": 0.0,
+        "fraction": null
+      },
+      "full": {
+        "samples": 0,
+        "area_m2": 0.0,
+        "fraction": null
+      },
+      "inspection": {
+        "samples": 0,
+        "area_m2": 0.0,
+        "fraction": null
+      },
+      "added": {
+        "samples": 0,
+        "area_m2": 0.0,
+        "fraction": null
+      },
+      "textured_inspection": {
+        "samples": 0,
+        "area_m2": 0.0,
+        "fraction": null
+      }
+    },
+    "hidden_negative_y": {
+      "samples": 5330,
+      "area_m2": 0.13325,
+      "map_points": {
+        "samples": 139,
+        "area_m2": 0.0034750000000000002,
+        "fraction": 0.026078799249530958
+      },
+      "blind": {
+        "samples": 148,
+        "area_m2": 0.0037,
+        "fraction": 0.02776735459662289
+      },
+      "full": {
+        "samples": 4080,
+        "area_m2": 0.10200000000000001,
+        "fraction": 0.7654784240150094
+      },
+      "inspection": {
+        "samples": 4071,
+        "area_m2": 0.101775,
+        "fraction": 0.7637898686679174
+      },
+      "added": {
+        "samples": 3932,
+        "area_m2": 0.0983,
+        "fraction": 0.7377110694183865
+      },
+      "textured_inspection": {
+        "samples": 4071,
+        "area_m2": 0.101775,
+        "fraction": 0.7637898686679174
+      }
+    },
+    "hidden_positive_y": {
+      "samples": 5330,
+      "area_m2": 0.13325,
+      "map_points": {
+        "samples": 128,
+        "area_m2": 0.0032,
+        "fraction": 0.02401500938086304
+      },
+      "blind": {
+        "samples": 142,
+        "area_m2": 0.00355,
+        "fraction": 0.026641651031894933
+      },
+      "full": {
+        "samples": 5317,
+        "area_m2": 0.13292500000000002,
+        "fraction": 0.9975609756097561
+      },
+      "inspection": {
+        "samples": 5310,
+        "area_m2": 0.13275,
+        "fraction": 0.9962476547842402
+      },
+      "added": {
+        "samples": 5175,
+        "area_m2": 0.12937500000000002,
+        "fraction": 0.9709193245778611
+      },
+      "textured_inspection": {
+        "samples": 5310,
+        "area_m2": 0.13275,
+        "fraction": 0.9962476547842402
+      }
+    },
+    "hidden_cap": {
+      "samples": 2788,
+      "area_m2": 0.0697,
+      "map_points": {
+        "samples": 0,
+        "area_m2": 0.0,
+        "fraction": 0.0
+      },
+      "blind": {
+        "samples": 0,
+        "area_m2": 0.0,
+        "fraction": 0.0
+      },
+      "full": {
+        "samples": 2780,
+        "area_m2": 0.0695,
+        "fraction": 0.9971305595408895
+      },
+      "inspection": {
+        "samples": 2780,
+        "area_m2": 0.0695,
+        "fraction": 0.9971305595408895
+      },
+      "added": {
+        "samples": 2780,
+        "area_m2": 0.0695,
+        "fraction": 0.9971305595408895
+      },
+      "textured_inspection": {
+        "samples": 2780,
+        "area_m2": 0.0695,
+        "fraction": 0.9971305595408895
+      }
+    },
+    "hidden_floor_inset": {
+      "samples": 11520,
+      "area_m2": 0.28800000000000003,
+      "map_points": {
+        "samples": 0,
+        "area_m2": 0.0,
+        "fraction": 0.0
+      },
+      "blind": {
+        "samples": 7,
+        "area_m2": 0.000175,
+        "fraction": 0.0006076388888888889
+      },
+      "full": {
+        "samples": 7585,
+        "area_m2": 0.18962500000000002,
+        "fraction": 0.6584201388888888
+      },
+      "inspection": {
+        "samples": 7585,
+        "area_m2": 0.18962500000000002,
+        "fraction": 0.6584201388888888
+      },
+      "added": {
+        "samples": 7578,
+        "area_m2": 0.18945,
+        "fraction": 0.6578125
+      },
+      "textured_inspection": {
+        "samples": 7585,
+        "area_m2": 0.18962500000000002,
+        "fraction": 0.6584201388888888
+      }
+    }
+  },
+  "inspection": {
+    "faces": 2111,
+    "area_m2": 0.3877684113799381,
+    "p95_m": 0.0008156154650000857,
+    "hidden_hit_fraction": 1.0,
+    "hidden_hit_area_m2": 0.3877684113799381,
+    "observed_hidden_hit_area_m2": 0.386975171100294
+  },
+  "scope": "Fixed emitter and aperture occlusion only. Lighting, self-occlusion and angular sampling gaps do not define the reference shadow. Mesh proximity includes triangle edges. Area precision uses three samples per inspection face. Axial runs exclude the cap."
+}

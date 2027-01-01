@@ -1,0 +1,34 @@
+{
+  "source": "sim_slam_step_a1ea2e03",
+  "boot": "24a95c04a64a44d1a0292e4f32ef0e85",
+  "digest": "c08c70c013fb475ac1a70c87fc167b1f36767fd9b656231bc5763eb0c25db9b5",
+  "scene_revision": "d7f90a26e0dc885d86037518218f47a6d8f6dd346891c1f2188ea2c0a0d1518a",
+  "aperture_m": {
+    "front": 0.84,
+    "cap": 2.14,
+    "low_y": -0.17,
+    "high_y": 0.17,
+    "low_z": 0.36,
+    "high_z": 0.66
+  },
+  "contact_checks": 1827,
+  "contact_steps": 0,
+  "floor_pairs": 3654,
+  "samples": 50,
+  "paired": 49,
+  "entered_pairs": 21,
+  "start_m": -0.07802822783437513,
+  "end_m": 0.041971431523608715,
+  "travel_m": 0.11999965935798385,
+  "max_inside_m": 0.04197143165359041,
+  "first_positive_s": 3.4672358999960124,
+  "min_clearance_inside_m": {
+    "gap_camera": 0.06690884636424821,
+    "gap_gripper_base": 0.09824924337738883,
+    "gap_gripper_claw_left": 0.10197660234197792,
+    "gap_gripper_claw_right": 0.1020185016888353
+  },
+  "max_aim_deg": 4.58146776683818,
+  "peak_sag_m": 0.02910436050257409,
+  "scope": "Collision pairs at step boundaries and tool bounds at published poses only."
+}
