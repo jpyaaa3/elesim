@@ -1,0 +1,2227 @@
+{
+  "schema_version": 1,
+  "benchmark": "teacher96",
+  "family": "walking",
+  "scope": {
+    "task": "force",
+    "training": false,
+    "promote": false,
+    "scope": "diagnostic collection"
+  },
+  "complete": true,
+  "accepted": true,
+  "stages": [
+    {
+      "name": "probe",
+      "phase": "run",
+      "command": [
+        "/home/hckang/ws/newsim/bin/elesim-compose",
+        "-f",
+        "/home/hckang/ws/newsim/containers/compose.yaml",
+        "-f",
+        "/home/hckang/ws/newsim/containers/compose.instances.yaml",
+        "-f",
+        "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1256/results/force-map84/try-1798656063475607353/control/probe.yaml",
+        "run",
+        "--rm",
+        "-T",
+        "--no-deps",
+        "--pull",
+        "never",
+        "--name",
+        "elesim-bench-0786a2dd6f6443ad-probe",
+        "--entrypoint",
+        "python3",
+        "svc-demo-sim-readiness-ff682c948f18f02a09da2a4a8415bfcc6b97bf92b2e638a28b2261fb36206ea6",
+        "-m",
+        "workbench.research.support.worker",
+        "--metadata",
+        "/bench/run/metadata/probe.json",
+        "--module",
+        "workbench.research.experiments.go2_teacher96_worker",
+        "--role",
+        "sim",
+        "--",
+        "force",
+        "--base",
+        "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1256/public",
+        "--inventory",
+        "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1256/workbench/evidence/curated/planning/go2_wrench_map/teacher96_inventory.csv",
+        "--out",
+        "/bench/run/trials",
+        "--ranks",
+        "8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,25,26,27,29,30,31,32,33,34,35,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96"
+      ],
+      "timeout_s": 2400,
+      "exit_code": 0,
+      "wall_s": 735.6179858110845
+    }
+  ],
+  "timings": {
+    "preflight_s": 0.9310928308404982,
+    "run_s": 736.2719444609247,
+    "input_recheck_s": 0.36819795798510313,
+    "cleanup_s": 0.1291726571507752,
+    "collect_s": 0.01680324086919427,
+    "total_wall_s": 737.7181888180785
+  },
+  "started_utc": "2026-12-30T18:41:04Z",
+  "source": {
+    "git_head": null,
+    "git_status": null,
+    "code_sha256": {
+      "workbench/research/__init__.py": "29abf3209ea342b28304cd5d2116844be334e201a7f4f83bbe9f32a917f37da7",
+      "workbench/research/analysis/__init__.py": "37782ee90be627ac538dfcad5479b31f72c25066e97e11aa77e357047e5f3d6e",
+      "workbench/research/analysis/rebuild_mapper_collision.py": "c6340af1fe8f525c8e91e019de5878753bbd598ed3e531b30e9c0524d27c66e0",
+      "workbench/research/experiments/__init__.py": "52fed286a24decdd9417001cd07b114bfa749a6f1ccf40d3bfe50d50f5851910",
+      "workbench/research/experiments/go2_arm_settle.py": "336154b941280435ef0e18896610aa4eadceaaa4df3699db9655612ebea4e0ed",
+      "workbench/research/experiments/go2_compound_boot.py": "a95015f8c86af9a5eddc1979d342c74f2e0e37b24c580659f6f82c71e983a5b0",
+      "workbench/research/experiments/go2_compound_domains.py": "44b08aea3a9245a2824b42cf2535bf212c7dd0781f5dfd02c8251884f136397e",
+      "workbench/research/experiments/go2_compound_finish.py": "ae2773a758f311485e00fc22fe32660a7a8f0d10336f9d9a20ed11815f28c0fd",
+      "workbench/research/experiments/go2_compound_matrix.py": "eb1b4016cea93e2bc0b9b893af7eadf24b6e0eeafd99ef75e4b9111b5fec8768",
+      "workbench/research/experiments/go2_compound_registry.py": "170057885f174fdb7bc267e4f1af1b8c6bf3aed7530168409408c628ba5d4765",
+      "workbench/research/experiments/go2_compound_regression.py": "1cdd1d358fc88c71d12ce0edf58e104c0bf17c3205cbe8e2b60f32785cc33dfb",
+      "workbench/research/experiments/go2_compound_reward.py": "36aa7a9782286cc08506502d1e461f163d3424728c61f5d5d5f1721dba620fcb",
+      "workbench/research/experiments/go2_gen2_actor.py": "3c5be15c5367c1a66c419ed239350ac4a55e9e7a423749360e80c51a823781f7",
+      "workbench/research/experiments/go2_gen2_arm.py": "8b5cbece0a8e16501422554b2abf46ceeaf597422ee2b4b77e5a802dd3f00714",
+      "workbench/research/experiments/go2_gen2_carry.py": "d31f79d92f9fd3706b2fc4e3251c1eed6ef283cfc7f3042778ac237f6ff53877",
+      "workbench/research/experiments/go2_gen2_credit_clock.py": "886c0087b847bb8941e870c7467d582a237f8dafa31390ee06d85f6c5fbb9be6",
+      "workbench/research/experiments/go2_gen2_deadline_contract.py": "466685896818c816afdaaf6d70132ed67d3e5282848128e344ee451acd67cafa",
+      "workbench/research/experiments/go2_gen2_deadline_training_worker.py": "26f39a08788eae5044d19b591b9602ea08e9355782cf57293701ec5e9810ae66",
+      "workbench/research/experiments/go2_gen2_floor_reach.py": "ef6159f2c11b2b2033f2d7f19e1fc2ce739db27061f6f07468c2465d2836519f",
+      "workbench/research/experiments/go2_gen2_grip_sweep.py": "f3e3deb52a606b63809d701a479375039907c52729dee60e60a4bc91a732127c",
+      "workbench/research/experiments/go2_gen2_hug.py": "4829e72aaabafc412073f2521172d2d78f59ae41b769988aafc7f05ead4c9a65",
+      "workbench/research/experiments/go2_gen2_impact.py": "3b987d656bca3e3f20f431d65451f1bba2ce02fd5472a07eab925f0cd1178f09",
+      "workbench/research/experiments/go2_gen2_impact_credit.py": "1fe4e352c27091fc6f69da0bdf2309a75596b24b61a7c4f9546ba00f16d233f0",
+      "workbench/research/experiments/go2_gen2_landing_preload.py": "73504e0e3ac11fcc4d267707a4ce6aa97a29dfbb170711a11886365c435147d0",
+      "workbench/research/experiments/go2_gen2_mixed_terrain.py": "07942f713b2b4acef18daebabc7b3b49595820515abebe56310d0146abe6e5bb",
+      "workbench/research/experiments/go2_gen2_payload.py": "540ed9715e54b0ea5074a792044e88a922555840500e100c06f9837163426418",
+      "workbench/research/experiments/go2_gen2_physics.py": "9d603a8773c581513c38ffe99809a6f42caf30a32dcf4b4679d04b77c4caf8b1",
+      "workbench/research/experiments/go2_gen2_static.py": "40847256319873d8657d0f075c7453f383b07a635c8175be263c70faef4b98fd",
+      "workbench/research/experiments/go2_gen2_support.py": "5d2f162d7e74db3845d54feea70326efc351ac27d88b315920e5950f96714509",
+      "workbench/research/experiments/go2_gen2_surface.py": "762f7e370268ccb4f0b60edab2a9c8ce3d8b635c5dfbabc056fdab323592d58f",
+      "workbench/research/experiments/go2_gen2_surface_credit.py": "3c8d4fc8eb064563f769f484630520028935a29b7ccda78c150e6bba102169fc",
+      "workbench/research/experiments/go2_gen2_surface_field_path.py": "07198c206797d6b10fd02e5a4472871ed8371caf7203b7189f88d429f16a7675",
+      "workbench/research/experiments/go2_gen2_surface_field_roles.py": "2bb64c21f220b0cb880a887343829ed9ba12b3a643c505c87aebb7a93735398b",
+      "workbench/research/experiments/go2_gen2_surface_phase_path.py": "1525281b79ade0fcbc6a3c39014e91192ebd3d089020afdb9a96854f71d324fc",
+      "workbench/research/experiments/go2_gen2_surface_rail.py": "4a34888c05f3c42cc4a092d9af5f9c931bffc7ac258f6788e427ed04a1cd01f1",
+      "workbench/research/experiments/go2_gen2_surface_roles.py": "677f7b6949b8a8a483b14c61691018332f51d584724b49fc6a9fabbf5434e972",
+      "workbench/research/experiments/go2_gen2_tracking_credit.py": "8f89af9b9178f1247e8132522cf9ec7b5078c14c93b57796a29c073cd45f372e",
+      "workbench/research/experiments/go2_gen2_wrench.py": "7a0edd6896c1d20c3b26d6068d267fa58a5867b8915445fcd1259d7e306dccf5",
+      "workbench/research/experiments/go2_lateral_damping.py": "4ae6403412aee556d1b0d81aa5ec21c1dba78102400f87e502d65832451d5b8a",
+      "workbench/research/experiments/go2_lateral_support.py": "0c7e5f6aae878e5f4c0483917bb18f8435765dfc09aa77e37fcd913c32437721",
+      "workbench/research/experiments/go2_repair_evaluation.py": "214a667585594d6bcfbfd2f90b88a2ae40f3df61d2b62d3212035d37ae5f4008",
+      "workbench/research/experiments/go2_repair_finish.py": "a072776f15eabf3e60f0ab15282f50e958eff14bc7374141bfe6e91437f5dae5",
+      "workbench/research/experiments/go2_repair_home.py": "e011e1ea84dc74e991853314978325323d6d6b2c33b751b8ce25325f19a2e188",
+      "workbench/research/experiments/go2_repair_home_landing.py": "ca56969b7a3bb230e3a74ee2ccb4113b82ab0ceb34eda0907860212eb5c841f4",
+      "workbench/research/experiments/go2_repair_home_plan.py": "2aa38d4576ef5d1aa6d0c43b81b3e86082179885f581a0be91adacfc062911b5",
+      "workbench/research/experiments/go2_repair_home_receive.py": "094d038131bbbcd7cdbd202077df4be85f86a0b2bc3ec3381f02ddc081880ef7",
+      "workbench/research/experiments/go2_repair_home_support.py": "ff2d667b2113dd2c12d4fea1c5205f20f679f4070044d90a345f052f7f0d1811",
+      "workbench/research/experiments/go2_repair_reward.py": "a8c9087bdb5c2d96933052d13c9e59d154b9c495d218cfabed9fc3b29dca24bf",
+      "workbench/research/experiments/go2_repair_routes.py": "cc920209bf7e614ee75e732fe618ec651e2512cfaed4d5d86234c4720238ab7c",
+      "workbench/research/experiments/go2_repair_training_plan.py": "d0e1cd9ed3c56c877c1fa7a9cf4e8e9bc6db02c307eb38395e2d526c278cf7a8",
+      "workbench/research/experiments/go2_repair_transfer.py": "f7cfdbf18b048d432b7e85e1a12a0065ea5bad4583fb9d5af3d280e30faeeb79",
+      "workbench/research/experiments/go2_robust_actor.py": "a23bd00d378299633cd38c8bf8e972923f89c167c6f1295b38e334c92797ba02",
+      "workbench/research/experiments/go2_robust_binary.py": "1b70024a209005c74592bd6665167719fc34716593d199bc9b4c6c0fa4ece87c",
+      "workbench/research/experiments/go2_robust_context.py": "86ca7932205548f148b3a694b1e36781a236e9798cb7f38ce8012e1c66d27fe4",
+      "workbench/research/experiments/go2_robust_control.py": "44f324b978153033a36414c79a3d463369e110a26cbc95b97417059897a36bec",
+      "workbench/research/experiments/go2_robust_factor_design.py": "62a3c86be7ed71b506768ac76d6e30ea40c8b99a9a8e102e285fd57a14168df8",
+      "workbench/research/experiments/go2_robust_heading.py": "dbe017097b7784882ef63c8c96fb6fd5a35ff1d9243f3b63e99199b4b855829d",
+      "workbench/research/experiments/go2_robust_reserve_cases.py": "358dc5c6a3eb384fb2e9361ae35a9a2038a163730d2412eece701269355b4768",
+      "workbench/research/experiments/go2_robust_reward.py": "7049b0740533f3c50c19f987934ef441c76fe7818ec47bbff599ba82c8e5c347",
+      "workbench/research/experiments/go2_robust_terrain.py": "340b987069574d306076fda78c63afa46a79db18b04bbeada4913f2f06bf0cc5",
+      "workbench/research/experiments/go2_teacher96_solver.py": "b37b348d7714cf7d0bb9a1a7c9fa339800037ac6c21d077941bda46f428a60da",
+      "workbench/research/experiments/go2_teacher96_worker.py": "edb52f3b98c40ce28fd9dab85caf4055021ae9c02b4df9ea33de0c088a5390af",
+      "workbench/research/experiments/go2_virtual_payload_geometry.py": "1a78b8a6dfd92a80475f66407d3d062568cc95ca0085f292ded9a8a1bc4c6730",
+      "workbench/research/experiments/hug_c/__init__.py": "2f51021bae2af149022181201373ed2e3d045d21b32cf151be8e3bc86ed9803a",
+      "workbench/research/experiments/hug_c/configure.py": "5ce7a87e72a908991b898d290b22e97ab45cb41dab114219badbcd47aed2b855",
+      "workbench/research/experiments/hug_c/contacts.py": "14fb655db2c203c8905c39106666ea94ce08115cc19c0acf3e8186daf069246a",
+      "workbench/research/experiments/hug_c/control.py": "6ad357fcd0d896aca6d2a4d641d279630a80fdc5eaebd26c0119205eef9878a1",
+      "workbench/research/experiments/hug_c/source.py": "84e9fba6e53704491dc1938e6bced55b10c3c6cd78d01de084b66151193b444e",
+      "workbench/research/experiments/hug_c/triangle.py": "eb73b3c31e57388cb9b753b6419d51b318cc944fe78023b893f93062f357c56f",
+      "workbench/research/experiments/hug_diameter/__init__.py": "3a97edd2a7d01b1669614ab713fb26f0d4a634af33c3107ff28903a141e6e7f6",
+      "workbench/research/experiments/hug_diameter/geometry.py": "624c2ecea6e5e5e30f81623822a89795ac11ebf40f82bb73f7470ad4215c1dff",
+      "workbench/research/experiments/hug_interpolation/__init__.py": "f2f2b26f2d46edcb8a4bdb4b3fd060d4677a489a45263394c1cf4da72597e438",
+      "workbench/research/experiments/hug_interpolation/configure.py": "237de00d04a838a8bbe838d139779d4b41dce536692be950fa2fe142321b325b",
+      "workbench/research/experiments/wrap_grasp/__init__.py": "b9d4ad82e663d339c61d3381f80e3433c14477af72fa118048d5b5fe10df60bc",
+      "workbench/research/experiments/wrap_grasp/app_config.py": "8f04f0d1deb2972c7afda34841f0acb5ebf3041ffeb27d50aae3a7d850c97029",
+      "workbench/research/experiments/wrap_grasp/configs/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "workbench/research/experiments/wrap_grasp/configs/loader.py": "f0886e475f43f5a70c65b35b18e3d3d92b6d47dfc00830212f9685c229d3e73c",
+      "workbench/research/support/__init__.py": "127cad9c35fe6ed5f528456aaf115c4afde6fa25e20122b78c8def5818a82628",
+      "workbench/research/support/go2_gen2_criteria.py": "1e75de8192589d8a66d12f589fc1053a9faca339950a2e80d457cdd7632bbb4f",
+      "workbench/research/support/go2_gen2_development.py": "3a4b704c1300b8d2ee786c58695ac5ba1dbafb913bf5a264682ca871b5b0ae85",
+      "workbench/research/support/go2_gen2_first.py": "f2f9d05b6736b4b436fc909eef6d894894b6d83037020f7ac89c4ec516c76cf0",
+      "workbench/research/support/go2_teacher96_bench.py": "2ea334bdda67df8e1c5f92e92ca855f8eebfcfaeb228fefc78a8d5ea2fe613a1",
+      "workbench/research/support/worker.py": "8b61dba5ecf467acab756571d43eaf1861e0f7ea270b0fc483bdd870605d4dd0",
+      "workbench/tools/bench/__init__.py": "7f58d3b8f515186b24e12ce9c349715c6c9f2db6fc63b5b84336ff02522741ab",
+      "workbench/tools/bench/__main__.py": "0986e7e55aab6c9ae9db7aa83fa8c41fb8c8f56248ac9577a430a3a1ac96a01d",
+      "workbench/tools/bench/catalog.py": "221abb0f9c8062c6d5790591b82929523a6d22e2118dfee067ee320933836d59",
+      "workbench/tools/bench/compose.py": "3d471ec0f4584893134468e53793a6037d26a0cbe202881828df256b5265f51e",
+      "workbench/tools/bench/evidence.py": "6c5c01625d4de76d4b46d8de719d4d7de6e90cc33cbb1226b93e3bff310b053a",
+      "workbench/tools/bench/remote.py": "f3eb82ac7f23c3d23553dc1eda5f7fa0faa61d6bbace5b63cd4ba62bef942784",
+      "workbench/tools/bench/remote_fetch.py": "187e6b7c2298f67566b08da5873217a1216218d53243ee6e1b6308b55e4b7bff",
+      "workbench/tools/bench/runner.py": "1521c1fa48333d981eda6d6a065419f55632916c81b4f296876ada28c2291cd0"
+    },
+    "python": "3.11.15 (main, Jun 11 2026, 15:20:16) [GCC 14.3.0]",
+    "platform": "Linux-6.8.0-40-generic-x86_64-with-glibc2.35",
+    "packages": {
+      "numpy": "1.26.4",
+      "scipy": "1.15.3",
+      "torch": "2.12.1",
+      "genesis-world": "1.4.1"
+    }
+  },
+  "inputs": {
+    "sim_source": {
+      "elesim_sim/__init__.py": {
+        "bytes": 34,
+        "sha256": "af8f4646bc65a0a9db914f22b5e2c1a8779e229ae34b6a00878bd9a48a391e27"
+      },
+      "elesim_sim/cache.py": {
+        "bytes": 12311,
+        "sha256": "4f6222d556e294421cd66b28af6cb05aac761a502e583b4f8c37cf0dd2d877d1"
+      },
+      "elesim_sim/coacd_seed.py": {
+        "bytes": 3646,
+        "sha256": "d54cc7a5fc02f2f67bdad8ab8503071b351160907bf3fb04bd55bd2a4aed1705"
+      },
+      "elesim_sim/config/__init__.py": {
+        "bytes": 768,
+        "sha256": "c931882fce46d28046cd6fee7cb660cfad62afb24960bef27b2fc761510a7171"
+      },
+      "elesim_sim/config/defaults.py": {
+        "bytes": 1621,
+        "sha256": "d791ff35b285b07a4d044a8f099cb0453bc840ac4283175b75268ad8d5627320"
+      },
+      "elesim_sim/config/distributed.py": {
+        "bytes": 6255,
+        "sha256": "fee9ac119f52aa04c57d13d4715f82a4ae6fbd0795631e2dc3c98ed6a2af8075"
+      },
+      "elesim_sim/config/loader.py": {
+        "bytes": 604,
+        "sha256": "ac766bddbfb24b4ca2265c8fee80d7e6598bd3361f3a79ed5e6029c2a0898bd4"
+      },
+      "elesim_sim/config/schema.py": {
+        "bytes": 8338,
+        "sha256": "e7e4dd9c7269eb71fd4913f06547f50450f1c798d74cc9a3833baf054f1f1323"
+      },
+      "elesim_sim/config/yaml_loader.py": {
+        "bytes": 6916,
+        "sha256": "c8acff51be43ede391409827f2653f2f772587efc4848a5005a6a969c8d1d97d"
+      },
+      "elesim_sim/config/yaml_schema.py": {
+        "bytes": 16608,
+        "sha256": "e58ec8fab699ee3f4ad23cb17feb75e9c7d9ef882b96776f950c91bd4dfa8353"
+      },
+      "elesim_sim/control_state.py": {
+        "bytes": 38771,
+        "sha256": "fb0bebb78a563cc12969663bdedb30ab9ce33eaac2fa19b9bf94a51a5dbb1a0f"
+      },
+      "elesim_sim/core/__init__.py": {
+        "bytes": 60,
+        "sha256": "4664b43a4fb5f82c163992ffb2870b5a4b0493d31fb2c84bf5e431f3bf48e265"
+      },
+      "elesim_sim/core/runtime_urdf.py": {
+        "bytes": 177,
+        "sha256": "5055b829b0beff9a73facda281c97f21499912d6f7d06d37a87cb82259f6f825"
+      },
+      "elesim_sim/dds_process.py": {
+        "bytes": 7800,
+        "sha256": "1edbb6efcd6c81d494894b94409b463b2cdbb0c2c560eedb1e776fc9a32c7c37"
+      },
+      "elesim_sim/endpoint.py": {
+        "bytes": 40218,
+        "sha256": "398fed88cefb8ffda76552c4e09542b26d4505413a60e2d33b660a0115a4a369"
+      },
+      "elesim_sim/experiment/__init__.py": {
+        "bytes": 61,
+        "sha256": "2b8d590e5c00eae6769f333a90121278d4de6c1f1f453fe72cfc4f7df90d3d36"
+      },
+      "elesim_sim/floor_numba.py": {
+        "bytes": 5403,
+        "sha256": "4afab10a3e1eaa261998a6858ec0c4225c5345f86e3a3a87acc0a3b96013b2bb"
+      },
+      "elesim_sim/main.py": {
+        "bytes": 13849,
+        "sha256": "82ad2fe8dc9279599d7a40e1e678142e03d4dd1cdf83e70274e928c0fb58663a"
+      },
+      "elesim_sim/media/__init__.py": {
+        "bytes": 669,
+        "sha256": "b9fe19212e13326feed4e688e4c87e45177916d506dfe27dbde5314231d941a6"
+      },
+      "elesim_sim/media/dispatch.py": {
+        "bytes": 7106,
+        "sha256": "34d20a49f7132d5607686ff93c1eb97bfba03d9c1943fcd2ecd49b0bb335b2ed"
+      },
+      "elesim_sim/media/worker.py": {
+        "bytes": 16760,
+        "sha256": "2bc0525c4675e920900f8dec7ba7cb1a451276bc1784f0b49c4650e42a298b83"
+      },
+      "elesim_sim/model_bundle.py": {
+        "bytes": 11217,
+        "sha256": "08d02be588ce4453999550287e4e3e54733494d0a881da0ee39872cc5b7aac03"
+      },
+      "elesim_sim/observability/__init__.py": {
+        "bytes": 14,
+        "sha256": "1c9c2ccb516617fe4498c0dae3fc1d3116c02d741ce1939765e45e00f981f7fe"
+      },
+      "elesim_sim/observability/walking_metrics.py": {
+        "bytes": 24679,
+        "sha256": "37686a699b3a7a092c8036658f02c2074cb72b5028ad0cda78b5d955374a1d56"
+      },
+      "elesim_sim/quadrants_warmup.py": {
+        "bytes": 4016,
+        "sha256": "ff532861f71b611440d7c893b17648fe13d72670eeb27da3c1a0122f47a95fbd"
+      },
+      "elesim_sim/rl/__init__.py": {
+        "bytes": 189,
+        "sha256": "20f824289a9d3867fe72e58ba4fdae1c669cb30704f2f2bd5c4a6ddf2e5f48d9"
+      },
+      "elesim_sim/rl/arm_kinematics.py": {
+        "bytes": 11329,
+        "sha256": "3e3be9409cd2bbfb4c8ea7fa15aa97d9f71db677be67ce5c771f0bec7bed438b"
+      },
+      "elesim_sim/rl/execution.py": {
+        "bytes": 1533,
+        "sha256": "23b9794f52172d9d745c335ac23dd53c8d3f8155a1addd610d6b47310a5d77ce"
+      },
+      "elesim_sim/rl/headless_gl.py": {
+        "bytes": 1247,
+        "sha256": "8c33e27630b37f719e275f2821a9d31901046bc48ef1f84613049cc6b34bcc91"
+      },
+      "elesim_sim/rl/replay.py": {
+        "bytes": 1631,
+        "sha256": "4d94b49dccf097d33d55e2ac026acf44f2a27a1440f8e3324cc69a93bf4eb288"
+      },
+      "elesim_sim/rl/runner.py": {
+        "bytes": 426,
+        "sha256": "a896a847956d55ac26c6ac372bc4e2ab17b1417d47ebe390c901a313fc307fac"
+      },
+      "elesim_sim/rl/scene.py": {
+        "bytes": 1656,
+        "sha256": "54f90b146e52c0286dc5f698ed84f5565a705164f9fce2e3b8016a0a9e396291"
+      },
+      "elesim_sim/rl/trajectory.py": {
+        "bytes": 4196,
+        "sha256": "eab7f8c9e4b1306f35362b51c1683f029fe9e91e55ae19b99fad591767d333a7"
+      },
+      "elesim_sim/robot/__init__.py": {
+        "bytes": 60,
+        "sha256": "4664b43a4fb5f82c163992ffb2870b5a4b0493d31fb2c84bf5e431f3bf48e265"
+      },
+      "elesim_sim/robot/arm/__init__.py": {
+        "bytes": 60,
+        "sha256": "4664b43a4fb5f82c163992ffb2870b5a4b0493d31fb2c84bf5e431f3bf48e265"
+      },
+      "elesim_sim/robot/arm/actuation.py": {
+        "bytes": 10803,
+        "sha256": "25a85d5560559568658d2ccb53a96f958d34f8dd945dc2179e13113b7a7aac5d"
+      },
+      "elesim_sim/robot/arm/gear_chain.py": {
+        "bytes": 2316,
+        "sha256": "b8a73307d226e7293c1f7204b827bc31205ab4c58986dac8d401145beb92455f"
+      },
+      "elesim_sim/robot/arm/joint_defs.py": {
+        "bytes": 878,
+        "sha256": "1877bc23f3e0ddeadbb38d8bc53892a7e3d99531fbf8c42f0e73e6f2474be444"
+      },
+      "elesim_sim/robot/arm/rates.py": {
+        "bytes": 622,
+        "sha256": "621441ddffa37a2a921aa8567c1003bef387a902a13fd9e77961555d881e762c"
+      },
+      "elesim_sim/robot/arm/xm540.py": {
+        "bytes": 6795,
+        "sha256": "66021821c642991b80a26d84a4ea25b8b73a88635bf014bc9c5139474ea82668"
+      },
+      "elesim_sim/robot/go2/__init__.py": {
+        "bytes": 60,
+        "sha256": "4664b43a4fb5f82c163992ffb2870b5a4b0493d31fb2c84bf5e431f3bf48e265"
+      },
+      "elesim_sim/robot/go2/brake_recovery.py": {
+        "bytes": 7982,
+        "sha256": "8ca5932701edae97cfc0af34095bde276d8bb74e09772eb19a5dff49c0a8751c"
+      },
+      "elesim_sim/robot/go2/flat_cts.py": {
+        "bytes": 4093,
+        "sha256": "0130c4ab658d454c30a6f2bc9cf3ec25f36917d5295a4eee5ea5e97429c252ad"
+      },
+      "elesim_sim/robot/go2/foot_workspace.py": {
+        "bytes": 5372,
+        "sha256": "37e77501987239263275d6bf658dc1e16a3f76561bbb4c5fc3dd7eab3f352650"
+      },
+      "elesim_sim/robot/go2/home_gait/__init__.py": {
+        "bytes": 42,
+        "sha256": "8edd69d789641eccfa4bac3e6b583fda6d47cf7d9ce63340e5065b4d8ed69298"
+      },
+      "elesim_sim/robot/go2/home_gait/backward_28_centered_params.npz": {
+        "bytes": 924,
+        "sha256": "58f4ce87adaab5b27da58ecff6e2f5a5d6f27d499da74e81e3b03c76cc05bbc1"
+      },
+      "elesim_sim/robot/go2/home_gait/backward_28_stand_return.npz": {
+        "bytes": 7087,
+        "sha256": "4cc7730b6e72c92dc600e7057476aad03bfe84c147caa01a67160ba76f07b1be"
+      },
+      "elesim_sim/robot/go2/home_gait/controller.py": {
+        "bytes": 25253,
+        "sha256": "178d2b2fe64eb2c5ca28ad66ca217f59ad0737ce82f435805c611492a6175654"
+      },
+      "elesim_sim/robot/go2/home_gait/diagonal.py": {
+        "bytes": 4816,
+        "sha256": "d782b14d0b3e17d83f2ed57f88c0ed8927b30380479c7482b065a6717fe12e66"
+      },
+      "elesim_sim/robot/go2/home_gait/diagonal_brake.npz": {
+        "bytes": 81750,
+        "sha256": "ca338346b05109f6b49659d5ae284b9a546285240e617a3190f6e79c4e03b6d5"
+      },
+      "elesim_sim/robot/go2/home_gait/diagonal_brake.py": {
+        "bytes": 22941,
+        "sha256": "203607c68977011f2f6e3c3b277066006a27c8fb857892810c2cf6797531b86d"
+      },
+      "elesim_sim/robot/go2/home_gait/diagonal_cts.pt": {
+        "bytes": 1864600,
+        "sha256": "3e102d0d5e69aebd25e071bcdd87637596561111f924b160ed5ceb0d5c70f400"
+      },
+      "elesim_sim/robot/go2/home_gait/entry_steps.py": {
+        "bytes": 14170,
+        "sha256": "961f9aae3a21d3f05e62c32c7e40d102b1ada9964ad997c559e5988d23cd5778"
+      },
+      "elesim_sim/robot/go2/home_gait/equations.py": {
+        "bytes": 14328,
+        "sha256": "a8641794fff4c61071c5db114904561c2cdc80cc853cb72b59ac7c5096a55806"
+      },
+      "elesim_sim/robot/go2/home_gait/forward_80_regulated.npz": {
+        "bytes": 704265,
+        "sha256": "39ea44feff87b5e97f9c03e997447348efb03ed594ccade605be53bf8cd0c160"
+      },
+      "elesim_sim/robot/go2/home_gait/forward_80_regulated_params.npz": {
+        "bytes": 5290,
+        "sha256": "8941cfb25781019a7d0bfccf41fd8b3359900863259b622694e6547e8f37c78e"
+      },
+      "elesim_sim/robot/go2/home_gait/forward_80_stand_return.npz": {
+        "bytes": 913330,
+        "sha256": "2a4f2fba8dc8fe4229fb990bbd26023ea8d8a8c608812622ce2c1c4283bc3e7a"
+      },
+      "elesim_sim/robot/go2/home_gait/lateral_35.npz": {
+        "bytes": 1182,
+        "sha256": "bf6327e7cfa208a7aba546885b14432eda45610071602d3af005dd97969d933a"
+      },
+      "elesim_sim/robot/go2/home_gait/loaded_stand.npz": {
+        "bytes": 1327,
+        "sha256": "66f9c60c49e4184efc6c39d67ec5beceabe0044ec46b20a4f0f19790e77e7223"
+      },
+      "elesim_sim/robot/go2/home_gait/pivot.pt": {
+        "bytes": 1882578,
+        "sha256": "1fa1c359033672bd4175b15019d1dd06db17c495806157acefaebf659e6f336b"
+      },
+      "elesim_sim/robot/go2/home_gait/pivot_015.npz": {
+        "bytes": 386,
+        "sha256": "2ee44aa21928b8bba921650fae66e635b778e7ad1cb31fbd5557e2240429c655"
+      },
+      "elesim_sim/robot/go2/home_gait/pivot_080_brake.npz": {
+        "bytes": 320,
+        "sha256": "8b4382197f0082a7791f334f157877179a34bb620e67c69a68ee58af93d089d8"
+      },
+      "elesim_sim/robot/go2/home_gait/pivot_080_phase_landing.npz": {
+        "bytes": 2578,
+        "sha256": "f6fd7157698fe5cd970b3e8bac82fae4bbc3761aa445dcc64d82ab654169c4b0"
+      },
+      "elesim_sim/robot/go2/home_gait/pivot_080_short_step.npz": {
+        "bytes": 322,
+        "sha256": "776cd8f38a1005aa2c8f1e537253cbac72ca62769e097aaaf968eec7e9d9f7fa"
+      },
+      "elesim_sim/robot/go2/home_gait/planted.pt": {
+        "bytes": 1892445,
+        "sha256": "28cb8575d9352b672acb9d7d5bfadcbbd2f10a155b120624e764edcdaa3f0d5c"
+      },
+      "elesim_sim/robot/go2/home_gait/planted.py": {
+        "bytes": 5926,
+        "sha256": "6f8f3d49d4233729e061de1309a4e6e6332dfceacf958d2a496d8ee0adb8902c"
+      },
+      "elesim_sim/robot/go2/home_gait/straight.py": {
+        "bytes": 7985,
+        "sha256": "d8f2194de8fcdc9542531a8a359362ae8201724887c731b94ccd79c3036e0e5d"
+      },
+      "elesim_sim/robot/go2/home_gait/straight_catch.py": {
+        "bytes": 27528,
+        "sha256": "788d6826ce4e99311ea57a44f929ff97ed0e4840b65aab5e4db19c60fc1b9e8f"
+      },
+      "elesim_sim/robot/go2/home_gait/straight_servo.py": {
+        "bytes": 7788,
+        "sha256": "3361167aeda5b5323ecd67c9f77ea8af92be023a931235b83e7f89078939d06e"
+      },
+      "elesim_sim/robot/go2/home_gait/straight_stand.py": {
+        "bytes": 18417,
+        "sha256": "019dd9e1ba4741a4ac61e260095f4a478a5b936a7656822744af7391e8086d49"
+      },
+      "elesim_sim/robot/go2/home_gait/straight_tracking.py": {
+        "bytes": 25400,
+        "sha256": "34cff7aff2f9656c0f0852ed4116f1d41eda0f6e84ee5cf3c028037261be29c2"
+      },
+      "elesim_sim/robot/go2/home_gait/transfer.py": {
+        "bytes": 3479,
+        "sha256": "4c5b2f69a6926e604a41c040442f1d0589f8e230782cf556f160b975f388f2ca"
+      },
+      "elesim_sim/robot/go2/initial_pose.py": {
+        "bytes": 1781,
+        "sha256": "c7759f6e33367bdcda5aea19d1878f705d4e63db0bd65f7e21f02365f99b35ee"
+      },
+      "elesim_sim/robot/go2/locomotion/__init__.py": {
+        "bytes": 911,
+        "sha256": "ee7772d3918a1696fe0852524bac06a8f433572b5f1c9e71c9d6bfc385e5f690"
+      },
+      "elesim_sim/robot/go2/locomotion/command.py": {
+        "bytes": 9719,
+        "sha256": "0572a56d7e105711233ab0f812ad458b3c578203d06c3fbafd260f50313538d9"
+      },
+      "elesim_sim/robot/go2/locomotion/config.py": {
+        "bytes": 2496,
+        "sha256": "4d346030f7c2c742023107881481a623dbb7d15c0e84c2290f53649964688208"
+      },
+      "elesim_sim/robot/go2/locomotion/controller.py": {
+        "bytes": 14235,
+        "sha256": "0cf5235192c9d429e483cd281a535c823d21c71726beb419cb9ab4697666ba88"
+      },
+      "elesim_sim/robot/go2/locomotion/gait.py": {
+        "bytes": 1335,
+        "sha256": "4a0b97afd75ba19699ecc778c6ca98aae8018d50591261cda3af395076c84749"
+      },
+      "elesim_sim/robot/go2/locomotion/kinematics.py": {
+        "bytes": 6720,
+        "sha256": "89c92518ecdf3384894d9104b305cfb461111ac288ccde11a58acce23497dc35"
+      },
+      "elesim_sim/robot/go2/locomotion/pose.py": {
+        "bytes": 3183,
+        "sha256": "d36e16af62e51be11b1fdb10838cbe4a8666016c4f6bee58e3ec493eea49eb7e"
+      },
+      "elesim_sim/robot/go2/locomotion/raibert.py": {
+        "bytes": 1286,
+        "sha256": "9ccc9245816efddca678ed6ebeaba649cbaddd58cccc8722022c66d6dd252c25"
+      },
+      "elesim_sim/robot/go2/locomotion/swing.py": {
+        "bytes": 599,
+        "sha256": "18d1fe8d2c5c15e02db88fe1f5e6ea3512c871be28705148e30e661ee726fe5f"
+      },
+      "elesim_sim/robot/go2/locomotion/types.py": {
+        "bytes": 814,
+        "sha256": "af3cccae32a76b25b3c284c4cbe49ded0daef77a16aba4255549105f10cdb0d6"
+      },
+      "elesim_sim/robot/go2/mpc/__init__.py": {
+        "bytes": 1465,
+        "sha256": "b03ca262efdfc1f10a5cd37b815f2a42d4812625652f3856ba46e33e4b08d5cd"
+      },
+      "elesim_sim/robot/go2/mpc/config.py": {
+        "bytes": 1711,
+        "sha256": "e2443b5ab867e5b24e613dd9577353d8304388e1186fb8fe1d98c71bbbc749b6"
+      },
+      "elesim_sim/robot/go2/mpc/constraints.py": {
+        "bytes": 3678,
+        "sha256": "4eb481d21f9447ed82bc34536e4299342885b1f896c2348b2dad6394ba224a22"
+      },
+      "elesim_sim/robot/go2/mpc/contact_diagnostics.py": {
+        "bytes": 10867,
+        "sha256": "38e25253525d63038924e5d7977af76a9b717e4b7ef7238ed621eef3740e084f"
+      },
+      "elesim_sim/robot/go2/mpc/control_rate.py": {
+        "bytes": 771,
+        "sha256": "6bd1063f3e7c3943f30065df0b6fb210dd86d5700c002eb041f65d3fd7d4cb08"
+      },
+      "elesim_sim/robot/go2/mpc/controller.py": {
+        "bytes": 31403,
+        "sha256": "e3dfbcb3338646ce00339963b8eb00eebb617332d2d836141823c21a5e2e897b"
+      },
+      "elesim_sim/robot/go2/mpc/gait_adapter.py": {
+        "bytes": 3801,
+        "sha256": "0c011ed60b302b84c6d2c19b60a526773162c83af4c00079911bb4df3b5197bd"
+      },
+      "elesim_sim/robot/go2/mpc/genesis_pin_bridge.py": {
+        "bytes": 7394,
+        "sha256": "e2f6f69f7c54825969d1173b4303daaf17e5e7b8064a7e0150bb40ba8c71de0a"
+      },
+      "elesim_sim/robot/go2/mpc/payload_model.py": {
+        "bytes": 13566,
+        "sha256": "69d5a47ad063182326a09617aa9bddfd0e6c1b76fdb4542a0809c69d14d02725"
+      },
+      "elesim_sim/robot/go2/mpc/rebind.py": {
+        "bytes": 1586,
+        "sha256": "19f70eba75659175f4a1bbc14a6523db01f50efc46152c46156e9c98db7acd80"
+      },
+      "elesim_sim/robot/go2/mppi_cuda/__init__.py": {
+        "bytes": 1412,
+        "sha256": "2a68b5f68fcb1b99963e1e6a85e0005a22c0b4e8472b593469fe7b969cda80f3"
+      },
+      "elesim_sim/robot/go2/mppi_cuda/build.sh": {
+        "bytes": 406,
+        "sha256": "95c9dd58a69f4e94f2d521d244bd98ce7d511be333fd24b2b0ce3d8ab17efde2"
+      },
+      "elesim_sim/robot/go2/mppi_cuda/handler.cc": {
+        "bytes": 1430,
+        "sha256": "f24bea31a7d8141d353eb262b5ee0c43d4407de70c21e24694f6e9a66c6bd087"
+      },
+      "elesim_sim/robot/go2/mppi_cuda/rollout.cu": {
+        "bytes": 7918,
+        "sha256": "e18d6ee394a978d3f1ff9760d81d8fb26421680e85ea835f317b804b04bc8693"
+      },
+      "elesim_sim/robot/go2/mppi_cuda/score_sm86.so": {
+        "bytes": 884688,
+        "sha256": "57ad619cacb224fb54e12adbcd02440e2b5e405204c9b3bc4385ff62dce64eb4"
+      },
+      "elesim_sim/robot/go2/planted_stance.py": {
+        "bytes": 3762,
+        "sha256": "a57100ce55a5a542e74f1d2d349684111290694d509d56f53cf935d9c74345a2"
+      },
+      "elesim_sim/robot/go2/pympc_controller.py": {
+        "bytes": 135406,
+        "sha256": "7cfe37068c62afc0bfcff629f2e45a4a6e9b13131f8ef68ab9167683870b1842"
+      },
+      "elesim_sim/robot/go2/pympc_jax.py": {
+        "bytes": 30187,
+        "sha256": "c39eded4e969fe9394e7ce701b095fdcd3e4f487f733b0963882c93817c84508"
+      },
+      "elesim_sim/robot/go2/pympc_solver.py": {
+        "bytes": 22305,
+        "sha256": "850d9f985ac3022a5773c0950216a7e15776f8c167ff3f828cd766b472253f84"
+      },
+      "elesim_sim/runtime.py": {
+        "bytes": 247209,
+        "sha256": "78afc909aac1804e3f6383fbbfeacc21d53218764d23be1f147403e16789775c"
+      },
+      "elesim_sim/shutdown.py": {
+        "bytes": 536,
+        "sha256": "1f732747a4956083c0f8a3e9368d6df86bb4463219c5e488a7256b95f1c3bd8a"
+      },
+      "elesim_sim/simulation/__init__.py": {
+        "bytes": 60,
+        "sha256": "4664b43a4fb5f82c163992ffb2870b5a4b0493d31fb2c84bf5e431f3bf48e265"
+      },
+      "elesim_sim/simulation/arm_clearance.py": {
+        "bytes": 5347,
+        "sha256": "8e75a71680c8db642bca9a957a0cbdc30eef1c78d1bd10973bea3216e234182c"
+      },
+      "elesim_sim/simulation/arm_ghost.py": {
+        "bytes": 4602,
+        "sha256": "73b5080c18645c4da8d94f89694aff669400803675c3b6a632814683d57a297d"
+      },
+      "elesim_sim/simulation/arm_projection.py": {
+        "bytes": 817,
+        "sha256": "3f5f23686232d4137fab60e806765b7f52d63190569ad3ad6f3b69b32139a6f4"
+      },
+      "elesim_sim/simulation/contact_metrics.py": {
+        "bytes": 6259,
+        "sha256": "eb25b474b6a41012398a024c9fa3d20dd7ed41325bbb412eac43976064b30778"
+      },
+      "elesim_sim/simulation/environment_collision.py": {
+        "bytes": 3670,
+        "sha256": "9ed6ac21da5eca21f6a7847868ba41b650eff22b8945d1a9c5c608ebf3eff272"
+      },
+      "elesim_sim/simulation/genesis/Dockerfile.import": {
+        "bytes": 506,
+        "sha256": "59e1b29083b316c080eb96aa01fcf398b90e55169691dd089d32d903c8784e23"
+      },
+      "elesim_sim/simulation/genesis/__init__.py": {
+        "bytes": 145,
+        "sha256": "1ad109bcd456a561b85c21830db0507d7812c1cec6a6ac5b700e8d3747cbd420"
+      },
+      "elesim_sim/simulation/genesis/camera_pose.py": {
+        "bytes": 2916,
+        "sha256": "f7c202783689d12483a5228a027c3615d19523a86131dbde91b3138293adbd86"
+      },
+      "elesim_sim/simulation/genesis/control_state.py": {
+        "bytes": 10196,
+        "sha256": "ecaccf6f066d5fd00a9243673dbd8e515e0132e2e27fb36e0cfe78aa318d4d1b"
+      },
+      "elesim_sim/simulation/genesis/frozen_import.patch": {
+        "bytes": 11032,
+        "sha256": "45349ff02fe7c0d7461a5f08f72a37fa9f5c7e2907614ae8d96d7b3cf638ef0b"
+      },
+      "elesim_sim/simulation/genesis/rigid_substeps.patch": {
+        "bytes": 48929,
+        "sha256": "b8155db16f31e0e22701c356696ec17f53907d8f1badfac5ab2d721dff76d353"
+      },
+      "elesim_sim/simulation/genesis/solved_contacts.py": {
+        "bytes": 7122,
+        "sha256": "061e5c58847e8b810a32806e2aacbbbb70453f9ada2945e75b8e809bd44f8948"
+      },
+      "elesim_sim/simulation/genesis/source_cache.py": {
+        "bytes": 2500,
+        "sha256": "134e7b0545e0b6bc04cec47bde1c37a92c12f182443484ad58ad702af3d19902"
+      },
+      "elesim_sim/simulation/genesis/stationary_joints.patch": {
+        "bytes": 3072,
+        "sha256": "dfa378b8786f4996d2220a5dd8a268b8cb933c6bfc26531413ae482cac9d1bbf"
+      },
+      "elesim_sim/simulation/genesis/utils.py": {
+        "bytes": 658,
+        "sha256": "b8a62ad695a29ab56c6f1265072d7820192833d8e09efb1e6c6c4e6ca5947757"
+      },
+      "elesim_sim/simulation/genesis/verify_engine.py": {
+        "bytes": 1583,
+        "sha256": "c0153d99f5c314cd69dc30263b0eb554cee29671615b449e70a6d862c46fbc8b"
+      },
+      "elesim_sim/simulation/grasp_metrics.py": {
+        "bytes": 4561,
+        "sha256": "5c3ee8a5d8e829db313d09d6c6ad37dbf1bf49714dbe00ce5686c2859feb1a9a"
+      },
+      "elesim_sim/simulation/hold_evaluation.py": {
+        "bytes": 13901,
+        "sha256": "da1be03d767a4558eb6f535bf7034260917d05ae33258d28038d4ffd14a6c277"
+      },
+      "elesim_sim/simulation/ik_marker.py": {
+        "bytes": 1705,
+        "sha256": "71586d0355637151892cb08c6bf5faf6b70fc073e439ba09c7a4d1a770d09427"
+      },
+      "elesim_sim/simulation/lidar_geometry.py": {
+        "bytes": 17827,
+        "sha256": "bfcc68dc4df55eda4568b818673332250b78785ae656b74dfce19d09a2b9c573"
+      },
+      "elesim_sim/simulation/lidar_process.py": {
+        "bytes": 5789,
+        "sha256": "78e2ca414244bd68df7d004bcc77c03a2fe21e1d4b6c486dd065f2f44c604795"
+      },
+      "elesim_sim/simulation/lidar_worker.py": {
+        "bytes": 11479,
+        "sha256": "578a7e8a8bbdaf89e25f335cf454fbbf805b4743f102056699376c94409e5a4f"
+      },
+      "elesim_sim/simulation/materials.py": {
+        "bytes": 615,
+        "sha256": "3d381ccd3365ed9307958be591a85797b487dab9f8d432e3f212aa5e16c9d53f"
+      },
+      "elesim_sim/simulation/mock_object_state.py": {
+        "bytes": 12398,
+        "sha256": "8962996d8da4da821baa34b602aefaf58cafb73c000b02fbab95977f4c9d5a2e"
+      },
+      "elesim_sim/simulation/mock_objects.py": {
+        "bytes": 15002,
+        "sha256": "97d88a3ce7e7f36a92f4da86962880214b6cfa7ca79c2bb55cc925647d2489a5"
+      },
+      "elesim_sim/simulation/model_frames.py": {
+        "bytes": 932,
+        "sha256": "8c83ee9e0d991f321004bd1a6e50b1e4840e11ec826902fc5cfbc94daf2f9fd8"
+      },
+      "elesim_sim/simulation/operator_control.py": {
+        "bytes": 12655,
+        "sha256": "a76b8af1a34761a87c2ec21f3fd970326b694edeb5552238c56d20e85532860a"
+      },
+      "elesim_sim/simulation/physics_cpu.py": {
+        "bytes": 2799,
+        "sha256": "653c6face51a681bcd1074dcc13f035385f2fe85ffefa621184eea7fc7bde96b"
+      },
+      "elesim_sim/simulation/physics_options.py": {
+        "bytes": 567,
+        "sha256": "4becadf8f59ac431e6f7d0d979e068856ca46a0ef0b7de15fcdc82ea9e61793a"
+      },
+      "elesim_sim/simulation/physics_profile.py": {
+        "bytes": 2015,
+        "sha256": "eec7a83d4868ce5e73b3324daf6ea402f14cebbf8f94616626e92d92e9567695"
+      },
+      "elesim_sim/simulation/robot_colors.py": {
+        "bytes": 2345,
+        "sha256": "522b9eb9e3993eb61e7dc03b34e06b21eaa548c277c15302f801a9669bdc671d"
+      },
+      "elesim_sim/simulation/runtime_scene_edit.py": {
+        "bytes": 14251,
+        "sha256": "44dee0cc90bacd625dd22fb97c40fbc2cc82ebc8af6ff4e396cbfce870591bcb"
+      },
+      "elesim_sim/simulation/scene_artifact.py": {
+        "bytes": 5992,
+        "sha256": "2434763e9f2ecf73e5128452c2c6c942c885f39ee07e4fa06ebc79dcff40bb7f"
+      },
+      "elesim_sim/simulation/scene_rebuild.py": {
+        "bytes": 9507,
+        "sha256": "72b49d81aef71f65b61bb02bb61b85104eb3bf617713e7fb39f7e9d248c683a6"
+      },
+      "elesim_sim/simulation/target_geometry.py": {
+        "bytes": 4139,
+        "sha256": "4e5b09dba5e091e7dac77f1fef8c8b3b9b0cb8eea13843b317841f62d49c3027"
+      },
+      "elesim_sim/telemetry.py": {
+        "bytes": 7089,
+        "sha256": "6d4f305ba375ca77aafc53b258aab6c8614c2f20030ed53c6449590070deff63"
+      },
+      "elesim_sim/turn.py": {
+        "bytes": 6256,
+        "sha256": "b272a699bab17ae3c3c0ad92949f43207f334702c4a4177681905f99bf809b03"
+      },
+      "elesim_sim/vision/__init__.py": {
+        "bytes": 60,
+        "sha256": "4664b43a4fb5f82c163992ffb2870b5a4b0493d31fb2c84bf5e431f3bf48e265"
+      },
+      "elesim_sim/vision/camera_profile.py": {
+        "bytes": 2317,
+        "sha256": "501077449bc7d2cd33293b78584237b642226962b7fde9f1cfd2ecb451ac97f4"
+      },
+      "elesim_sim/vision/frame_hub.py": {
+        "bytes": 1933,
+        "sha256": "00b29f113578e6633de7a83c0053eeb437cd9422d1b93143b7afe82901dd2c32"
+      },
+      "elesim_sim/vision/render_device.py": {
+        "bytes": 1593,
+        "sha256": "3b0311cc9945993bee503371de8b7b7f155923a9874dd51dd11a3c2d7ee0b0c4"
+      },
+      "elesim_sim/vision/rgbd/__init__.py": {
+        "bytes": 89,
+        "sha256": "3f423b40ed85c49e9bcab31f98fedced08809463024579d287f47ab3a7e9d211"
+      },
+      "elesim_sim/vision/rgbd/types.py": {
+        "bytes": 178,
+        "sha256": "a191f8e00a0e1db3f01e831ee1b100b81033e3c00917afc6b62c496b2c293611"
+      },
+      "elesim_sim/vision/sim_camera/__init__.py": {
+        "bytes": 909,
+        "sha256": "87afed33a3f1a75c5b8bea8b240b0f5d29be325ce2ba7dec4de894e2efc8cdee"
+      },
+      "elesim_sim/vision/sim_camera/_camera_preload.py": {
+        "bytes": 1344,
+        "sha256": "5432e2c682b75ef88ed27978f26c5cba2444062fa98507de7743a375eaa54f53"
+      },
+      "elesim_sim/vision/sim_camera/async_worker.py": {
+        "bytes": 68478,
+        "sha256": "f9f04ac83018149a1edc19c2daaf58312b817ed672e83e52f1ea6a1789d44732"
+      },
+      "elesim_sim/vision/sim_camera/calibration.py": {
+        "bytes": 1188,
+        "sha256": "2d222b2162f250b00b41dba00e80144c14aa707f08d428327ae4aa6be59b0274"
+      },
+      "elesim_sim/vision/sim_camera/convert.py": {
+        "bytes": 13057,
+        "sha256": "25d100f69ade9c973d69fcf06d22009c685783c04661dd2ea21b2c44eb1f57f2"
+      },
+      "elesim_sim/vision/sim_camera/mount.py": {
+        "bytes": 21133,
+        "sha256": "9cd4ae16c4f21cca968f123d71a13fc48336482f2069603fc38f0b2d08bbe47d"
+      },
+      "elesim_sim/vision/sim_camera/pose.py": {
+        "bytes": 4439,
+        "sha256": "5013b45be807afffb54e1a1aa80e13955ff58f7e4ce53322e69f3bd1f86d312b"
+      },
+      "elesim_sim/vision/sim_camera/pose_dispatch.py": {
+        "bytes": 3128,
+        "sha256": "21c86c933d84198c94820bec304d26fc219c74cd852dd6be5010fb3990fc8ce2"
+      },
+      "elesim_sim/vision/sim_camera/publisher.py": {
+        "bytes": 4599,
+        "sha256": "e5404c01f1aff39d3b0f93aedeca28ae424d1504558d40f3c2b9493e0f7da0ed"
+      },
+      "elesim_sim/vision/sim_camera/publisher_process.py": {
+        "bytes": 8102,
+        "sha256": "dd64f35c6293e2861ced3f3c1b6d2b6761df1053765f2118dc0be9885e0f3fd7"
+      },
+      "elesim_sim/vision/sim_camera/scene_snapshot.py": {
+        "bytes": 18266,
+        "sha256": "fc9ea4972baeefaf5918935ac8a02d9cc086c43b8d520246768975010e7935a6"
+      },
+      "elesim_sim/vision/sim_camera/subscriber.py": {
+        "bytes": 3098,
+        "sha256": "f53b78748aff8b1f0fb5866106b2114626f3c926edc2a74ad9943471691115ef"
+      },
+      "elesim_sim/vision/sim_camera/types.py": {
+        "bytes": 329,
+        "sha256": "9aec91314045cefab87d1435209194b84fd49f768284c2e7075d03db01a64501"
+      },
+      "elesim_sim/vision/webrtc.py": {
+        "bytes": 26848,
+        "sha256": "3af2ba2ff979c10e7bdf41591a92ab2a89dab19ec197f1591e0f74b55084c0b1"
+      },
+      "elesim_sim/warmup_identity.py": {
+        "bytes": 3634,
+        "sha256": "6bdf63df2cc14f71898ea6171268cbde4039fc457704c1db2218f9d89b2ce140"
+      },
+      "pyproject.toml": {
+        "bytes": 963,
+        "sha256": "8f15e5efde85e1829adb6ddfed1dca90c6b57a2b3a11e95f9a80be50625913ce"
+      }
+    },
+    "protocol_source": {
+      "README.md": {
+        "bytes": 652,
+        "sha256": "53cd81473ad06bc188732e23c62d733bb559bd09117876d1cac40085a7be1688"
+      },
+      "elesim_protocol/__init__.py": {
+        "bytes": 2458,
+        "sha256": "fee8b672557e1db56599c99540b94210afcbf2b69a4bd315ab6fb2ca357fdef4"
+      },
+      "elesim_protocol/arm_speed.py": {
+        "bytes": 3253,
+        "sha256": "ec37c53cf871732006e66551f86e841e41e89354a515cd3323a3ebdb7231bf3f"
+      },
+      "elesim_protocol/authority.py": {
+        "bytes": 24839,
+        "sha256": "933c8c630c80a6da6240f11c1b44d132fa9273ce3ebe8dc24d5b10004b60b2ec"
+      },
+      "elesim_protocol/contracts.py": {
+        "bytes": 18873,
+        "sha256": "e4f06b8c7a69ded6e57e5b3e3c1d7bc64b6fd27edd3f0251f55254e50fe28a68"
+      },
+      "elesim_protocol/dds_transport.py": {
+        "bytes": 96747,
+        "sha256": "c710bc70e5ae6416831790829cdbd4527c479797e3a03dfd6aab1b42cf8e8bc5"
+      },
+      "elesim_protocol/encoded_rgbd.py": {
+        "bytes": 33370,
+        "sha256": "713532e1d78752f2cf17abc4227c49f5efa7c4689aa30b24b614572d28c16f6e"
+      },
+      "elesim_protocol/environment_artifact.py": {
+        "bytes": 13506,
+        "sha256": "234ff53622262baea683ce5fe826c30c820f81da0b841e85858f3dc10104dcd0"
+      },
+      "elesim_protocol/hug_linear.py": {
+        "bytes": 169,
+        "sha256": "232559882e5a1199272c59bf09bd05aa70635159b61c3da5380529d468a49dc0"
+      },
+      "elesim_protocol/imu_model.py": {
+        "bytes": 5612,
+        "sha256": "3862cff94dcdd5a5ef2673793a4f87bf3360f15542075a98a8a1320ce1eac36d"
+      },
+      "elesim_protocol/lidar.py": {
+        "bytes": 7891,
+        "sha256": "4926e0a33374db892fa8803d45b9eb5555fca263b0a69120e754391e1e608a99"
+      },
+      "elesim_protocol/messages.py": {
+        "bytes": 39733,
+        "sha256": "a82167b400da5983bd942a3a0b1e70e79f01c97a0b8844516ce0f95421d1b194"
+      },
+      "elesim_protocol/operator.py": {
+        "bytes": 2406,
+        "sha256": "dc432441b6c41b2056262c179df13f465da4b4288bf19c441d80360688f1f413"
+      },
+      "elesim_protocol/payloads.py": {
+        "bytes": 63002,
+        "sha256": "eb46b5ca1399b21f3b69929b93140e0a6d782c001c7f1b68397f8ae44845eb93"
+      },
+      "elesim_protocol/peer.py": {
+        "bytes": 10745,
+        "sha256": "99c3073983c6dc37ff430ca1bdb81576fa10748bac2c62f0b60fb2f98ec60f68"
+      },
+      "elesim_protocol/rgbd.py": {
+        "bytes": 18187,
+        "sha256": "3917aa558d38ec3657b4764ba8a6ca82bd7b4549800f8bd6a6a79afb5613c3e6"
+      },
+      "elesim_protocol/scene_artifact.py": {
+        "bytes": 6454,
+        "sha256": "3437cba51d0a0608fba736125783dda5e738ee013bd21c6a65a654ebfb318b1e"
+      },
+      "elesim_protocol/sensor_dds.py": {
+        "bytes": 3227,
+        "sha256": "e4ea5a027e2df44072ddc703db6f90809a88bede672383dc1ab2c20ffcb6249e"
+      },
+      "elesim_protocol/serde.py": {
+        "bytes": 3342,
+        "sha256": "9a9cf5ca3f953891e8bb1e299de8b1e2b1ae261f02aff8cd04fd9a2b49e4c5f2"
+      },
+      "elesim_protocol/timed_arm.py": {
+        "bytes": 1894,
+        "sha256": "0ec57428aae1fccd042602752afca10d6232f4b999bc2eab142c207eeff245ab"
+      },
+      "elesim_protocol/tracing.py": {
+        "bytes": 16040,
+        "sha256": "f129a1d41817183d5dd80441e314eb2ff81d0681212ec85b5fd8b12785d0111b"
+      },
+      "elesim_protocol/transport.py": {
+        "bytes": 267,
+        "sha256": "375685802ce4f9d8d8a7c0db7f359162efac947c958da40e94d73c59591fa1cb"
+      },
+      "pyproject.toml": {
+        "bytes": 364,
+        "sha256": "d39d320bed32d42e7bafe933cecc6aaf7d23a992e90f4423e5dd94e3819083f6"
+      }
+    },
+    "tapes": {
+      "jobs-pair1017gabrupt/optimized/work/trials/results/gabrupt-dr226101-train3-carry-G-226102-0-AQ.npz": {
+        "bytes": 2622087,
+        "sha256": "3844b9cd337a9a887ed759f48492f5e7cd548b03b5533c9de0f17c7c28b98d3b"
+      },
+      "jobs-pair1017gabrupt/optimized/work/trials/results/gabrupt-dr226101-train3-carry-G-226102-0-DE.npz": {
+        "bytes": 2597409,
+        "sha256": "0ca5d456c33cf436a1bfdeb6ab8cd912e2cd18c011882a4d223109842eddb97e"
+      },
+      "jobs-pair1017gabrupt/optimized/work/trials/results/gabrupt-dr226101-train3-carry-G-226102-0-SE.npz": {
+        "bytes": 2475218,
+        "sha256": "ca6dd0347d726223f07225c947dfcdf41c43a635418cee2b42be7ef277dac2fa"
+      },
+      "jobs-pair1017gabrupt/optimized/work/trials/results/gabrupt-dr226101-train3-carry-G-226102-0-WQ.npz": {
+        "bytes": 2584287,
+        "sha256": "31ffd09c9e2530d9d8ffb2e6176fe19ebefa695aa44042d7cadbaaebdf49fe42"
+      },
+      "jobs-pair1017gabrupt/optimized/work/trials/results/gabrupt-dr226102-train3-carry-G-226102-0-AQ.npz": {
+        "bytes": 2624306,
+        "sha256": "76d31edffc032d4da112c560e473509aa08bc083a015a2da59a1fd9057c9abc5"
+      },
+      "jobs-pair1017gabrupt/optimized/work/trials/results/gabrupt-dr226102-train3-carry-G-226102-0-SE.npz": {
+        "bytes": 2476465,
+        "sha256": "e5abaff71bce1041efef91b26935366ce92ceb8e0c0c79a7b7c2319a8341d5e8"
+      },
+      "jobs-pair1017gabrupt/optimized/work/trials/results/gabrupt-dr226102-train3-carry-G-226102-0-WQ.npz": {
+        "bytes": 2584272,
+        "sha256": "2b1b6943779ccf7715543f3da03bd12f13679b8de03f24ef31542327b7f09618"
+      },
+      "jobs-pair1017gfloor/optimized/work/trials/results/gfloor-dr226101-train3-carry-G-226101-0-AQ.npz": {
+        "bytes": 2610524,
+        "sha256": "22cb20ab3c97a148314efcf49c0338aeb37142dea01b8db909074fb788743e20"
+      },
+      "jobs-pair1017gfloor/optimized/work/trials/results/gfloor-dr226101-train3-carry-G-226101-0-SE.npz": {
+        "bytes": 2506870,
+        "sha256": "927e4210135203dfa1e4396789cf595459dfcbb0c3603228387795c44d80cc0c"
+      },
+      "jobs-pair1017gfloor/optimized/work/trials/results/gfloor-dr226102-train3-carry-G-226101-0-DE.npz": {
+        "bytes": 2565676,
+        "sha256": "ddadc90569f697bb518cd7bcb1a051905755e5fea6cb213151e50bd62ec5760c"
+      },
+      "jobs-pair1017gfloor/optimized/work/trials/results/gfloor-dr226102-train3-carry-G-226101-0-SE.npz": {
+        "bytes": 2509276,
+        "sha256": "0b456e6f035fbc389f9769c134c53ef56fcdd6805ae3ab9ee16b97a4b41c415e"
+      },
+      "jobs-pair1017gload/optimized/work/trials/results/gload-dr226101-train3-carry-G-226101-0-SE.npz": {
+        "bytes": 2510898,
+        "sha256": "8360f993a08c97077d6cd2f9e5e30686712dc688460b8f9dc578f178321c459b"
+      },
+      "jobs-pair1017gload/optimized/work/trials/results/gload-dr226102-train3-carry-G-226101-0-AQ.npz": {
+        "bytes": 2601078,
+        "sha256": "01e773ffd61a7a1da54142a444e78141f2b3d302c7dac02946c1c789a6dbb68a"
+      },
+      "jobs-pair1017gload/optimized/work/trials/results/gload-dr226102-train3-carry-G-226101-0-DE.npz": {
+        "bytes": 2564804,
+        "sha256": "0064ed190b2861c9bb00cc0337d9ad9df957909aa47d83328a1f6f70f0922de8"
+      },
+      "jobs-pair1017gload/optimized/work/trials/results/gload-dr226102-train3-carry-G-226101-0-SE.npz": {
+        "bytes": 2518298,
+        "sha256": "c5849e81bd6bf7bc2570f6f4844d9f375cb90727e4961ee9089659e85af12eb6"
+      },
+      "jobs-pair1017gload/optimized/work/trials/results/gload-dr226102-train3-carry-G-226101-0-WQ.npz": {
+        "bytes": 2566763,
+        "sha256": "86f3516009ec8b6bcada779d36d81b9d258aaf5a75ef70b3f284ac572ab20656"
+      },
+      "jobs-pair1017habrupt/optimized/work/trials/results/habrupt-dr226101-surface3-carry-3-AQ.npz": {
+        "bytes": 2767117,
+        "sha256": "0400562590d65ea83dc1b24e79aeb1fd00bba76c638be0e3cde1a3d8fac90830"
+      },
+      "jobs-pair1017habrupt/optimized/work/trials/results/habrupt-dr226101-surface3-carry-3-DE.npz": {
+        "bytes": 2772346,
+        "sha256": "f2d992a193ae3361f892d64cddc65c5079d1039ce7adfe06b467dab677881a74"
+      },
+      "jobs-pair1017habrupt/optimized/work/trials/results/habrupt-dr226102-surface3-carry-3-AQ.npz": {
+        "bytes": 2770292,
+        "sha256": "7474c091e108d84c64bab46f3586472bf977d499e7551b86cfd6c3f790699aa3"
+      },
+      "jobs-pair1017hfloor/optimized/work/trials/results/hfloor-dr226101-surface3-carry-3-2703892-AQ.npz": {
+        "bytes": 2565948,
+        "sha256": "12fe2231674c3ffd4526f2fc9885c912877dd8f127ec3499c715fdc95cd7ff7c"
+      },
+      "jobs-pair1017hfloor/optimized/work/trials/results/hfloor-dr226101-surface3-carry-3-2703892-WQ.npz": {
+        "bytes": 2556902,
+        "sha256": "ee1def644f5a470df57c2f8fb43878ace5d4073071c306fa80ddf06466b12393"
+      },
+      "jobs-pair1017hfloor/optimized/work/trials/results/hfloor-dr226102-surface3-carry-3-2703892-DE.npz": {
+        "bytes": 2573797,
+        "sha256": "ef1c05c6daed559c47c66af9240543fefa9ac4ce725dc0080120186e22d51c43"
+      },
+      "jobs-pair1017hfloor/optimized/work/trials/results/hfloor-dr226102-surface3-carry-3-2703892-SE.npz": {
+        "bytes": 2545200,
+        "sha256": "5329fe51430bafa020152d385fe5ec0694d130c19615bdeddcd568d0f49a9fd7"
+      },
+      "jobs-pair1017hfloor/optimized/work/trials/results/hfloor-dr226102-surface3-carry-3-2703892-WQ.npz": {
+        "bytes": 2534923,
+        "sha256": "74243922b357d8d6e1a5522a39039975b606fda439af89a2638d0463abb73f2f"
+      },
+      "jobs-pair1017hload/optimized/work/trials/results/hload-dr226101-surface3-carry-3-2703892-AQ.npz": {
+        "bytes": 2566834,
+        "sha256": "dd98acc7eb6c90f6b8c5ddc787f846eff6d3822ef8db8ee62209b67c46d79649"
+      },
+      "jobs-pair1017hload/optimized/work/trials/results/hload-dr226101-surface3-carry-3-2703892-WQ.npz": {
+        "bytes": 2552552,
+        "sha256": "36820085e0540ba9a19fc41a0d009a8b40ed5eafa1025637f17a679570ec851e"
+      },
+      "jobs-pair1017hload/optimized/work/trials/results/hload-dr226102-surface3-carry-3-2703892-AQ.npz": {
+        "bytes": 2567828,
+        "sha256": "eabf418e76cb2204f03cb5b343c3a27c9e136c2aaa5eacbcceac20bd90a5505b"
+      },
+      "jobs-pair1017hload/optimized/work/trials/results/hload-dr226102-surface3-carry-3-2703892-SE.npz": {
+        "bytes": 2526179,
+        "sha256": "4f05d15a7763e1e6628bedbddad7161c6166f6d026d6f1bd43d85b5c73a35756"
+      },
+      "jobs-pair1017hload/optimized/work/trials/results/hload-dr226102-surface3-carry-3-2703892-WQ.npz": {
+        "bytes": 2545778,
+        "sha256": "ba0b759cf5be961e45017260751d3d3982a004b624b555b68ca601805f470f72"
+      },
+      "v2-raw1206/jobs-control120610b0/optimized/work/trials/results/actor-qualification-1182-m2-weak-DE.npz": {
+        "bytes": 2813739,
+        "sha256": "6de84d4e062c765ab50d2344f291d2d64a980539e082b3af7f9bcc58caee148d"
+      },
+      "v2-raw1206/jobs-control120610b0/optimized/work/trials/results/actor-qualification-1182-m2-weak-SE.npz": {
+        "bytes": 2801069,
+        "sha256": "8ed3726dc13fd20b9f90af2092904602ba69d87070c6fc212eaf665d32d9124e"
+      },
+      "v2-raw1206/jobs-control120610b1/optimized/work/trials/results/actor-qualification-1182-m2-new-AQ.npz": {
+        "bytes": 2519681,
+        "sha256": "3e37d6eadd34058e9d12f0ae690da6b98867d9b5098de630822fc61d7571f241"
+      },
+      "v2-raw1206/jobs-control120610b1/optimized/work/trials/results/actor-qualification-1182-m2-new-DE.npz": {
+        "bytes": 2471739,
+        "sha256": "bd4da58798a44524a4e8718d7debec738700bb5030d08b600d2214fc07d429fb"
+      },
+      "v2-raw1206/jobs-control120610b1/optimized/work/trials/results/actor-qualification-1182-m2-new-SE.npz": {
+        "bytes": 2631299,
+        "sha256": "42354987e9d72a805a701c4ab7d3136d3ae94c58b17887b065ba0fbd42322c9d"
+      },
+      "v2-raw1206/jobs-control120610b1/optimized/work/trials/results/actor-qualification-1182-m2-new-WQ.npz": {
+        "bytes": 2533208,
+        "sha256": "d5b445ef77d7a71b606f0e9550b1dbbf755bb632196592aa464b07efcdd348b8"
+      },
+      "v2-raw1206/jobs-control120620b0/optimized/work/trials/results/actor-qualification-1182-m2-weak-DE.npz": {
+        "bytes": 2813152,
+        "sha256": "d99950ebd8646878bd117341356a2de959fe27060abc4e0874937fa144f35f83"
+      },
+      "v2-raw1206/jobs-control120620b0/optimized/work/trials/results/actor-qualification-1182-m2-weak-SE.npz": {
+        "bytes": 2807036,
+        "sha256": "b5272a5bb6cd1ce976a7a014201b9d75a4b973eaa08bbc5b9dbb795a3f42dec7"
+      },
+      "v2-raw1206/jobs-control120620b1/optimized/work/trials/results/actor-qualification-1182-m2-new-AQ.npz": {
+        "bytes": 2522193,
+        "sha256": "ff44e681ed67607e15c95cd1cca578bcbcb6c8168883c1b26f327be93e18edf8"
+      },
+      "v2-raw1206/jobs-control120620b1/optimized/work/trials/results/actor-qualification-1182-m2-new-SE.npz": {
+        "bytes": 2583667,
+        "sha256": "661655753f7c9544e94b6b6149bbc602c46b1b6a59705baf2f4f66be640829a7"
+      },
+      "v2-raw1206/jobs-control120620b1/optimized/work/trials/results/actor-qualification-1182-m2-new-WQ.npz": {
+        "bytes": 2558285,
+        "sha256": "5a673576939257c924df1e92a4a619d1617121a3a10af134d5be84a067ef8ae6"
+      }
+    },
+    "catalog": {
+      ".": {
+        "bytes": 36458,
+        "sha256": "79c3d6e5162fb855e2349c63f903046b668bead1b2590125036c32a7dd19079e"
+      }
+    }
+  },
+  "executor": {
+    "kind": "installed-compose",
+    "install_uuid": "3fc3487e-0788-4a76-a152-e485144b0d0b",
+    "context": "default",
+    "engine_id": "2ee9c1c8-0d97-43a9-82eb-dfef7cda0ae3",
+    "project": "elesim-merry",
+    "instance": "demo",
+    "gpu_uuid": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+    "roles": {
+      "sim": {
+        "service": "svc-demo-sim-readiness-ff682c948f18f02a09da2a4a8415bfcc6b97bf92b2e638a28b2261fb36206ea6",
+        "image_id": "sha256:158b50f53ca8199ec83421f78dd807add41f97a531c3125c72f65bffdaf94d7d",
+        "image_labels": {
+          "com.docker.compose.project": "elesim-merry",
+          "com.docker.compose.service": "sim",
+          "com.docker.compose.version": "5.0.1",
+          "io.elesim.build_fingerprint": "03a2e6f95fecc3ec43651249a8072242bdc460509b32a7912859c50d9474fdea",
+          "io.elesim.install_uuid": "3fc3487e-0788-4a76-a152-e485144b0d0b",
+          "org.opencontainers.image.version": "22.04"
+        },
+        "pythonpath": "/opt/openrobots/lib/python3.10/site-packages"
+      }
+    },
+    "normal_containers_before": [
+      {
+        "id": "504135c5a34a80497399b8ee61aac9c8195e629e17277b2528bd7daa94357cd2",
+        "image": "sha256:d50154fa659d1d795bf18d108218e600fb8bc51da552a30fe6be1b2be69ab502",
+        "running": false
+      },
+      {
+        "id": "0bd4d9b8ea025cd4e8b0dded483fcda2dcc00620b3915e07af99e3716ae87cab",
+        "image": "sha256:85ce3e8b5b7e56f40197497fb5adf3207213a8285f7487c11a79dde475a35172",
+        "running": false
+      },
+      {
+        "id": "bc3fa1cc088a683d5c09ac2703dc46111ca65a6690cedb9061e8042a8896da94",
+        "image": "sha256:158b50f53ca8199ec83421f78dd807add41f97a531c3125c72f65bffdaf94d7d",
+        "running": false
+      },
+      {
+        "id": "81a0e603cdcf8e4440b6e21c2c5344774c305bd5f8271076eafb6d2874f5cca0",
+        "image": "sha256:88360d1e9738172e5a9baf754dded8051ef71aa379a0137e60e0f6a4f2d628bd",
+        "running": false
+      },
+      {
+        "id": "911d6afa54c7aca932ab613018f3ae44156d7e8297caa16bd81802e5c0dbd2a7",
+        "image": "sha256:d10248f3c2dacfb4ec7332e52b7756790aae7fc0d88ce03490075abe68ff7c8a",
+        "running": true
+      }
+    ],
+    "bench_id": "0786a2dd6f6443ad9083d260be7cd524",
+    "isolation": "no network; stage-scoped read-only inputs; truth excluded from consumers"
+  },
+  "decision": {
+    "complete": true,
+    "accepted": true,
+    "result": {
+      "accepted": true,
+      "applied": false,
+      "promote": false,
+      "results": {
+        "rank-008.npz": {
+          "queries": 20,
+          "sha256": "27be99387303ebc8149a1968d4d04c2d45badaa42e9bed8bed17af60c4561398",
+          "valid": [
+            18,
+            18
+          ]
+        },
+        "rank-009.npz": {
+          "queries": 19,
+          "sha256": "a79b7b2ed739af5797334e7dfdca6ae036d10c724ab85f0ad56e12a9f6c8a5ef",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-010.npz": {
+          "queries": 20,
+          "sha256": "3b75d0e13f37f330f0fd5670fd298d260ca7974e563b5485fb74d5ef0661781a",
+          "valid": [
+            12,
+            12
+          ]
+        },
+        "rank-011.npz": {
+          "queries": 18,
+          "sha256": "ac98f446df05d196edadec4e8113d1eaaef0349771435ee1c208cbae79988880",
+          "valid": [
+            13,
+            13
+          ]
+        },
+        "rank-012.npz": {
+          "queries": 20,
+          "sha256": "e6fd2003015ad4e4e6998f7b0a638f390d8672e0547bd7583633a5c9c3dc7741",
+          "valid": [
+            14,
+            14
+          ]
+        },
+        "rank-013.npz": {
+          "queries": 16,
+          "sha256": "1b777c6efe3c3d290a9bbcd2bc963cd702f2e989883765e65b5bd6da7b4aecfc",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-014.npz": {
+          "queries": 21,
+          "sha256": "6c9f9a381ad09ca09f531720d4e0dcf9b0b205664fc92cfa306f511fff2f5ce3",
+          "valid": [
+            21,
+            21
+          ]
+        },
+        "rank-015.npz": {
+          "queries": 21,
+          "sha256": "dd8bf63563a41746e0476ae40eca37a169471e9267e289754dd23a9a1bb535b6",
+          "valid": [
+            19,
+            19
+          ]
+        },
+        "rank-016.npz": {
+          "queries": 18,
+          "sha256": "14c2a78a1fb66896299f081f15315a2707ab2ec28442057efe52efc8e484bd1f",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-017.npz": {
+          "queries": 20,
+          "sha256": "fb316178ce0865f26c377a0d598aed011f4d09871186d72ff88a8bfe15a3d96f",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-018.npz": {
+          "queries": 15,
+          "sha256": "0e9b1f3628ee4a7fb2e6fdfca0b1277d7f5afdef6a59770dadd6ed7e36c0cb8e",
+          "valid": [
+            10,
+            10
+          ]
+        },
+        "rank-019.npz": {
+          "queries": 19,
+          "sha256": "77fb244f6f352796a16db578882025adaed07ef4138bc749887b8ca5706bddfd",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-020.npz": {
+          "queries": 23,
+          "sha256": "5287ad6bef45c1ce94c0c52c4ae01f4d8befa70d64d965003ca80d6024d4ce5f",
+          "valid": [
+            17,
+            17
+          ]
+        },
+        "rank-021.npz": {
+          "queries": 24,
+          "sha256": "8e679f2f6e2b19ff184fbd223e53e7af4f1b7a1101564e2688ffcfddf338828f",
+          "valid": [
+            20,
+            20
+          ]
+        },
+        "rank-022.npz": {
+          "queries": 26,
+          "sha256": "0a30600ed7610c96ad824f763ba82724ce7363c9e7b854ab58f9b36e84657b71",
+          "valid": [
+            22,
+            22
+          ]
+        },
+        "rank-025.npz": {
+          "queries": 18,
+          "sha256": "439404a57548e61de67e566f7dc53ab57ac2f1ebf4596c8634d166da6858a94d",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-026.npz": {
+          "queries": 16,
+          "sha256": "32a9ba6974d18e20a628dfa8d7a5cf3d0ff1ac4aa2f7ab3d923b942441da3cdf",
+          "valid": [
+            11,
+            11
+          ]
+        },
+        "rank-027.npz": {
+          "queries": 21,
+          "sha256": "02c9cdb9672cb2a61f3aa3acc46639ab018aff5111561ac8f55d5ea26c2df5f2",
+          "valid": [
+            21,
+            21
+          ]
+        },
+        "rank-029.npz": {
+          "queries": 21,
+          "sha256": "18e7eb6c2957ad7c92b6dcf5b829cfaeaf50cbf6a8a9928395f60608d7233394",
+          "valid": [
+            14,
+            14
+          ]
+        },
+        "rank-030.npz": {
+          "queries": 17,
+          "sha256": "410642aa716802ea1a3a23d88f33b733b7c41e2ba438bc27409b769631c17e25",
+          "valid": [
+            14,
+            14
+          ]
+        },
+        "rank-031.npz": {
+          "queries": 19,
+          "sha256": "9bb90f334abbfec8475c45ec7194d18ac67d32195f7fa45bafc820583fb1f909",
+          "valid": [
+            12,
+            12
+          ]
+        },
+        "rank-032.npz": {
+          "queries": 22,
+          "sha256": "b4699f34df791d99bad626de428750a30118516f395614c9bb06a9a822efd53d",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-033.npz": {
+          "queries": 19,
+          "sha256": "6319e3f5aa49bd2e65274ebe7e85c829a516c8d77a0b738e2ab477686073d438",
+          "valid": [
+            18,
+            18
+          ]
+        },
+        "rank-034.npz": {
+          "queries": 19,
+          "sha256": "34a186375dd7494e180497e94f4242288fe1b65ee6cf2b5e7f3a01fea87ffb30",
+          "valid": [
+            17,
+            17
+          ]
+        },
+        "rank-035.npz": {
+          "queries": 20,
+          "sha256": "b17efc3bca00c5d9c14ad512c4ca6e503093fb465476da8c1ed8a8453dbc83f0",
+          "valid": [
+            14,
+            14
+          ]
+        },
+        "rank-037.npz": {
+          "queries": 20,
+          "sha256": "9e22216e720365a798f56a95ba3dd543be8c72ffad4478995a16f5174c8e10d6",
+          "valid": [
+            14,
+            14
+          ]
+        },
+        "rank-038.npz": {
+          "queries": 19,
+          "sha256": "b58cb1d86fca7fc4145071905ea936932a037e5c270a1355ffb4377dec704602",
+          "valid": [
+            17,
+            17
+          ]
+        },
+        "rank-039.npz": {
+          "queries": 23,
+          "sha256": "0ca18e45383c4ccf95e6f12a8faa5ae19c95a2566a6cb84f23d72325f65b220f",
+          "valid": [
+            19,
+            19
+          ]
+        },
+        "rank-040.npz": {
+          "queries": 14,
+          "sha256": "bbb4ee3313e613f189b5e80afd0f407f6a74be72408cc87a544bffa188426ddd",
+          "valid": [
+            11,
+            11
+          ]
+        },
+        "rank-041.npz": {
+          "queries": 14,
+          "sha256": "650093258b22f6bcf18f70120c6c8daad266787978223616de103fb397cb32c0",
+          "valid": [
+            10,
+            10
+          ]
+        },
+        "rank-042.npz": {
+          "queries": 19,
+          "sha256": "f4d418b5a68d9999f9c98bada46899ff7a993da58388d8a31e54d2cdb072a95d",
+          "valid": [
+            19,
+            19
+          ]
+        },
+        "rank-043.npz": {
+          "queries": 17,
+          "sha256": "c88f0f11bd4ef0b0de263a166e1fd0c36687036da7e57a8da7839c25d71c3ab0",
+          "valid": [
+            11,
+            11
+          ]
+        },
+        "rank-044.npz": {
+          "queries": 17,
+          "sha256": "c45335e981cc90a01523a080e0ab28b2aab6fcb584c5806d7649a12e16d74ed6",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-045.npz": {
+          "queries": 20,
+          "sha256": "653733d08b45b420a5d61a99c69c66ef831a2d2c9a485544c7763de44ec610ea",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-046.npz": {
+          "queries": 22,
+          "sha256": "a83b6c0fbf6c872ec733130f65bbdf53851f0d9ea8e449efa9ab6b1746ef3a83",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-047.npz": {
+          "queries": 17,
+          "sha256": "f97e0ad484b4d0ff5bdb4c545b8f4c43b058b731b63108c098a675d098f1a3d1",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-048.npz": {
+          "queries": 20,
+          "sha256": "56288dc0410554c71679e80588b9da5474978097c09a26ff0aee6d49aae48013",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-049.npz": {
+          "queries": 16,
+          "sha256": "f233cf4aee26393650351a126444ed5cacdb69e15cd026a4b5077689da13a320",
+          "valid": [
+            12,
+            12
+          ]
+        },
+        "rank-050.npz": {
+          "queries": 20,
+          "sha256": "d2845a9a419eaba03003d974ef2bf844166b56c25b1fa72d13d199bd401d45c7",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-051.npz": {
+          "queries": 15,
+          "sha256": "a7f1db9c6198d53aab854a6f87ad0a3afd6ce75af49096aed753c7f0a4c70494",
+          "valid": [
+            11,
+            11
+          ]
+        },
+        "rank-052.npz": {
+          "queries": 23,
+          "sha256": "f6543927eb4d3e2363015fb216c150480067570852f199c65c8e0b27fd7f530c",
+          "valid": [
+            21,
+            21
+          ]
+        },
+        "rank-053.npz": {
+          "queries": 15,
+          "sha256": "8181d63e2603d3d4f67b4df55c756d9dae0285572ae50aa37f3da83f90a661df",
+          "valid": [
+            11,
+            11
+          ]
+        },
+        "rank-054.npz": {
+          "queries": 25,
+          "sha256": "a40238f95031a8900de47547c42fe337a06aa62dffcaff2e799151c505442e56",
+          "valid": [
+            23,
+            23
+          ]
+        },
+        "rank-055.npz": {
+          "queries": 21,
+          "sha256": "5d1f36bc05d5c5559589420202d86e0c15bb0260e199d788ce4c419639fec46e",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-056.npz": {
+          "queries": 16,
+          "sha256": "d79e034b013582c10df907316700a13b4afbc50ba0ba1108670f72950e5aadfb",
+          "valid": [
+            12,
+            12
+          ]
+        },
+        "rank-057.npz": {
+          "queries": 15,
+          "sha256": "d9955b4cdd93325cd5ed7f229127dc17b3b5d191233215ff2304be741c41b3c9",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-058.npz": {
+          "queries": 24,
+          "sha256": "ed938e84276215a93e74ce1056729a67a83308d0c32f5fe31eaea32c363d269d",
+          "valid": [
+            23,
+            23
+          ]
+        },
+        "rank-059.npz": {
+          "queries": 22,
+          "sha256": "a9b3c09fdb21e6867d860ae7976647474a6d5a6ac10e5886464753e3a36bf672",
+          "valid": [
+            18,
+            18
+          ]
+        },
+        "rank-060.npz": {
+          "queries": 19,
+          "sha256": "acb48ac15964f2c71eab220d47f7fcdaef6ce8b2e8642c56f99093172bcaa8d3",
+          "valid": [
+            18,
+            18
+          ]
+        },
+        "rank-061.npz": {
+          "queries": 19,
+          "sha256": "5dba6ee61629c1eeb56f126165908d016ca9194c6a77c3f7c49f01caa90890fe",
+          "valid": [
+            14,
+            14
+          ]
+        },
+        "rank-062.npz": {
+          "queries": 22,
+          "sha256": "75cfe34aa8459bfff88f5c559fc2e07b6541013bbc9a07b2ce2b59953d3601bf",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-063.npz": {
+          "queries": 16,
+          "sha256": "942648e5def26279cd8d16445b85625fe7f69d1be215fe6528143c51a9cc8763",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-064.npz": {
+          "queries": 14,
+          "sha256": "3ce3a86e7fbadbef201afc59c29fc3e380328c18c2d9a4d7ec6418d9b711bddf",
+          "valid": [
+            14,
+            14
+          ]
+        },
+        "rank-065.npz": {
+          "queries": 24,
+          "sha256": "849e691b801dc617e0dec72f54bf879ab15615b131dfc7a3e3e82db15522e06b",
+          "valid": [
+            18,
+            18
+          ]
+        },
+        "rank-066.npz": {
+          "queries": 22,
+          "sha256": "b08f52153a1f6f09e067d54df4afba25be4c8a5a72dc6e233025c84fa85f9d15",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-067.npz": {
+          "queries": 20,
+          "sha256": "dcd73a84b83d23bb8bd3808db4ade0accdaa50b8b5b7ff9b1a07b90f68689f40",
+          "valid": [
+            12,
+            12
+          ]
+        },
+        "rank-068.npz": {
+          "queries": 19,
+          "sha256": "952eec8c1338f5dadedb04dd78913b4c7796c625879fe42090246ed97b99a434",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-069.npz": {
+          "queries": 24,
+          "sha256": "d297a110b0092de1a0a0c08750537cab0a3ac34bc188c910ce383bb1b105bfe8",
+          "valid": [
+            19,
+            19
+          ]
+        },
+        "rank-070.npz": {
+          "queries": 16,
+          "sha256": "15c2a67dd2faff1ad889162825f0ee9d12e7ec7c73476ee14e53b679987c8548",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-072.npz": {
+          "queries": 26,
+          "sha256": "bf87e843ba00b21028040710c99897d40af0f978eaf5dbeda0cdf8a4ea0b1f7a",
+          "valid": [
+            24,
+            24
+          ]
+        },
+        "rank-073.npz": {
+          "queries": 20,
+          "sha256": "fa3024c6d265d9492d05854d5fffadf9e8d67fe47de345165aa6189b9b82916e",
+          "valid": [
+            14,
+            14
+          ]
+        },
+        "rank-074.npz": {
+          "queries": 19,
+          "sha256": "63440bfa907d8b9ad9d71f9e0e9888b764500002d1a0025fa05897aebb7b90bf",
+          "valid": [
+            17,
+            17
+          ]
+        },
+        "rank-075.npz": {
+          "queries": 21,
+          "sha256": "fc4a9882b854fd967b2eb1dd31182d94b2ceb1ac7961f3d474cc1a52b89ea868",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-076.npz": {
+          "queries": 19,
+          "sha256": "d4226784f0e690c15d092afa4459ac9292d4353efa1b727f0065be06eaeb688d",
+          "valid": [
+            18,
+            18
+          ]
+        },
+        "rank-077.npz": {
+          "queries": 21,
+          "sha256": "3bde446b0a3f56e2b32b37c1321334306935d71cb5eb48d6f918d38f6cfa725f",
+          "valid": [
+            17,
+            17
+          ]
+        },
+        "rank-078.npz": {
+          "queries": 25,
+          "sha256": "056359f95f4719a03f50b973d4e602479a7519c7618d877bb9729db8ddfe8539",
+          "valid": [
+            21,
+            21
+          ]
+        },
+        "rank-079.npz": {
+          "queries": 21,
+          "sha256": "2567ba5b7f262c91cac226ac25b86cc0eaf10e1639c2dfc2de739c032b8f6687",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-080.npz": {
+          "queries": 24,
+          "sha256": "5a0c9eb6f4c97ece21b8fdd4660f52007d879676050d03dda5292343804ccb73",
+          "valid": [
+            20,
+            20
+          ]
+        },
+        "rank-081.npz": {
+          "queries": 21,
+          "sha256": "85bd30725235b088147bf4cd4eba7678415c284b5c582001ab15c5630b0b64bb",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-082.npz": {
+          "queries": 22,
+          "sha256": "de3c8cb4aa7fc3e20ec57d262e38f16d161b3ee93e76acd1f5b5cbe6fdf0b263",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-083.npz": {
+          "queries": 24,
+          "sha256": "17f9e48d12d3361b7c290861f145165a4dc3b2a0b932f5c290b9ff8e32d54c48",
+          "valid": [
+            15,
+            15
+          ]
+        },
+        "rank-084.npz": {
+          "queries": 29,
+          "sha256": "1313f9b54327b296349b2463e5400196254eb270a4d31a8b492cbcef9f7bba66",
+          "valid": [
+            26,
+            26
+          ]
+        },
+        "rank-085.npz": {
+          "queries": 21,
+          "sha256": "f440efbdf35aa0366af0ae20d702456264047a99ba69fec67bfa1f464418dff4",
+          "valid": [
+            17,
+            17
+          ]
+        },
+        "rank-086.npz": {
+          "queries": 19,
+          "sha256": "a3393cb44e1812b52d6bb4009634dc869f2837e9d33b602e8b5897de2d391354",
+          "valid": [
+            18,
+            18
+          ]
+        },
+        "rank-087.npz": {
+          "queries": 24,
+          "sha256": "d0ef7128d4bde7b1c2c8fc40c3b9385acc55cef3efe1700902f1105e6addc70b",
+          "valid": [
+            21,
+            21
+          ]
+        },
+        "rank-088.npz": {
+          "queries": 21,
+          "sha256": "60fad576ae2a0e486be1a206b26ff8cbb4ac838974956ccd04b8d518c9b343a5",
+          "valid": [
+            17,
+            17
+          ]
+        },
+        "rank-089.npz": {
+          "queries": 22,
+          "sha256": "061d460661b252de4dd21a11873ef2078def98d362bec0f105135dc037fff7ce",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-090.npz": {
+          "queries": 16,
+          "sha256": "92e7ea1958eaf8367b5914e9dbabd1d71b312ea5c576b85ead642ed11a500991",
+          "valid": [
+            12,
+            12
+          ]
+        },
+        "rank-091.npz": {
+          "queries": 22,
+          "sha256": "f60c7035b4a36b4061d99061410aaf18dcf72763d4e5d26bb38266d8bff5e492",
+          "valid": [
+            20,
+            20
+          ]
+        },
+        "rank-092.npz": {
+          "queries": 14,
+          "sha256": "4ab5d9274fd96106d0e3adc5e8c267e200718aa0193934a35c84f91556ec1a59",
+          "valid": [
+            14,
+            14
+          ]
+        },
+        "rank-093.npz": {
+          "queries": 21,
+          "sha256": "acb53a8538df78394baa996b3a55f9ca13e339ac64a17eb31c0cb7eb9e865ac2",
+          "valid": [
+            21,
+            21
+          ]
+        },
+        "rank-094.npz": {
+          "queries": 20,
+          "sha256": "d3733fd5ced4b88e6cbaff24926888fcb5638d66c72fabd63c403d550bcaf54d",
+          "valid": [
+            17,
+            17
+          ]
+        },
+        "rank-095.npz": {
+          "queries": 22,
+          "sha256": "f80b6a5225fee2a74a2f0292d19efd6bd7eafa87326683bb1f889e22fb46a7bb",
+          "valid": [
+            16,
+            16
+          ]
+        },
+        "rank-096.npz": {
+          "queries": 20,
+          "sha256": "224bd49471c4410aedd36ac443d86a772f404afd90d94c575aa798cd966240dd",
+          "valid": [
+            16,
+            16
+          ]
+        }
+      },
+      "scope": "force capture only",
+      "training": false
+    }
+  },
+  "cleanup": {
+    "own_processes_stopped": [],
+    "own_containers_removed": [],
+    "normal_containers_after": [
+      {
+        "id": "504135c5a34a80497399b8ee61aac9c8195e629e17277b2528bd7daa94357cd2",
+        "image": "sha256:d50154fa659d1d795bf18d108218e600fb8bc51da552a30fe6be1b2be69ab502",
+        "running": false
+      },
+      {
+        "id": "0bd4d9b8ea025cd4e8b0dded483fcda2dcc00620b3915e07af99e3716ae87cab",
+        "image": "sha256:85ce3e8b5b7e56f40197497fb5adf3207213a8285f7487c11a79dde475a35172",
+        "running": false
+      },
+      {
+        "id": "bc3fa1cc088a683d5c09ac2703dc46111ca65a6690cedb9061e8042a8896da94",
+        "image": "sha256:158b50f53ca8199ec83421f78dd807add41f97a531c3125c72f65bffdaf94d7d",
+        "running": false
+      },
+      {
+        "id": "81a0e603cdcf8e4440b6e21c2c5344774c305bd5f8271076eafb6d2874f5cca0",
+        "image": "sha256:88360d1e9738172e5a9baf754dded8051ef71aa379a0137e60e0f6a4f2d628bd",
+        "running": false
+      },
+      {
+        "id": "911d6afa54c7aca932ab613018f3ae44156d7e8297caa16bd81802e5c0dbd2a7",
+        "image": "sha256:d10248f3c2dacfb4ec7332e52b7756790aae7fc0d88ce03490075abe68ff7c8a",
+        "running": true
+      }
+    ]
+  },
+  "artifacts": {
+    "plan.json": {
+      "bytes": 1725,
+      "sha256": "7e74368c19ca805d53a00599d06b0f7ab45b8c88f044588732e547682919e89c"
+    },
+    "logs/probe.log": {
+      "bytes": 3838,
+      "sha256": "13873a1be1e9c209ca2e605f3c4639ece71ced587251bec4df70118edf037d7f"
+    },
+    "work/metadata/probe.json": {
+      "bytes": 17267,
+      "sha256": "d62953ad93002fe8cef90982219ce1bcc7bbcc7a7d9c7a8e8b8512374f29b2e0"
+    },
+    "work/trials/rank-008.npz": {
+      "bytes": 43428,
+      "sha256": "27be99387303ebc8149a1968d4d04c2d45badaa42e9bed8bed17af60c4561398"
+    },
+    "work/trials/rank-009.npz": {
+      "bytes": 41860,
+      "sha256": "a79b7b2ed739af5797334e7dfdca6ae036d10c724ab85f0ad56e12a9f6c8a5ef"
+    },
+    "work/trials/rank-010.npz": {
+      "bytes": 37981,
+      "sha256": "3b75d0e13f37f330f0fd5670fd298d260ca7974e563b5485fb74d5ef0661781a"
+    },
+    "work/trials/rank-011.npz": {
+      "bytes": 37300,
+      "sha256": "ac98f446df05d196edadec4e8113d1eaaef0349771435ee1c208cbae79988880"
+    },
+    "work/trials/rank-012.npz": {
+      "bytes": 40256,
+      "sha256": "e6fd2003015ad4e4e6998f7b0a638f390d8672e0547bd7583633a5c9c3dc7741"
+    },
+    "work/trials/rank-013.npz": {
+      "bytes": 40612,
+      "sha256": "1b777c6efe3c3d290a9bbcd2bc963cd702f2e989883765e65b5bd6da7b4aecfc"
+    },
+    "work/trials/rank-014.npz": {
+      "bytes": 48730,
+      "sha256": "6c9f9a381ad09ca09f531720d4e0dcf9b0b205664fc92cfa306f511fff2f5ce3"
+    },
+    "work/trials/rank-015.npz": {
+      "bytes": 46957,
+      "sha256": "dd8bf63563a41746e0476ae40eca37a169471e9267e289754dd23a9a1bb535b6"
+    },
+    "work/trials/rank-016.npz": {
+      "bytes": 39384,
+      "sha256": "14c2a78a1fb66896299f081f15315a2707ab2ec28442057efe52efc8e484bd1f"
+    },
+    "work/trials/rank-017.npz": {
+      "bytes": 41252,
+      "sha256": "fb316178ce0865f26c377a0d598aed011f4d09871186d72ff88a8bfe15a3d96f"
+    },
+    "work/trials/rank-018.npz": {
+      "bytes": 31922,
+      "sha256": "0e9b1f3628ee4a7fb2e6fdfca0b1277d7f5afdef6a59770dadd6ed7e36c0cb8e"
+    },
+    "work/trials/rank-019.npz": {
+      "bytes": 41071,
+      "sha256": "77fb244f6f352796a16db578882025adaed07ef4138bc749887b8ca5706bddfd"
+    },
+    "work/trials/rank-020.npz": {
+      "bytes": 44265,
+      "sha256": "5287ad6bef45c1ce94c0c52c4ae01f4d8befa70d64d965003ca80d6024d4ce5f"
+    },
+    "work/trials/rank-021.npz": {
+      "bytes": 48750,
+      "sha256": "8e679f2f6e2b19ff184fbd223e53e7af4f1b7a1101564e2688ffcfddf338828f"
+    },
+    "work/trials/rank-022.npz": {
+      "bytes": 50997,
+      "sha256": "0a30600ed7610c96ad824f763ba82724ce7363c9e7b854ab58f9b36e84657b71"
+    },
+    "work/trials/rank-025.npz": {
+      "bytes": 38409,
+      "sha256": "439404a57548e61de67e566f7dc53ab57ac2f1ebf4596c8634d166da6858a94d"
+    },
+    "work/trials/rank-026.npz": {
+      "bytes": 35387,
+      "sha256": "32a9ba6974d18e20a628dfa8d7a5cf3d0ff1ac4aa2f7ab3d923b942441da3cdf"
+    },
+    "work/trials/rank-027.npz": {
+      "bytes": 47858,
+      "sha256": "02c9cdb9672cb2a61f3aa3acc46639ab018aff5111561ac8f55d5ea26c2df5f2"
+    },
+    "work/trials/rank-029.npz": {
+      "bytes": 40690,
+      "sha256": "18e7eb6c2957ad7c92b6dcf5b829cfaeaf50cbf6a8a9928395f60608d7233394"
+    },
+    "work/trials/rank-030.npz": {
+      "bytes": 36443,
+      "sha256": "410642aa716802ea1a3a23d88f33b733b7c41e2ba438bc27409b769631c17e25"
+    },
+    "work/trials/rank-031.npz": {
+      "bytes": 37432,
+      "sha256": "9bb90f334abbfec8475c45ec7194d18ac67d32195f7fa45bafc820583fb1f909"
+    },
+    "work/trials/rank-032.npz": {
+      "bytes": 42667,
+      "sha256": "b4699f34df791d99bad626de428750a30118516f395614c9bb06a9a822efd53d"
+    },
+    "work/trials/rank-033.npz": {
+      "bytes": 43548,
+      "sha256": "6319e3f5aa49bd2e65274ebe7e85c829a516c8d77a0b738e2ab477686073d438"
+    },
+    "work/trials/rank-034.npz": {
+      "bytes": 41070,
+      "sha256": "34a186375dd7494e180497e94f4242288fe1b65ee6cf2b5e7f3a01fea87ffb30"
+    },
+    "work/trials/rank-035.npz": {
+      "bytes": 39507,
+      "sha256": "b17efc3bca00c5d9c14ad512c4ca6e503093fb465476da8c1ed8a8453dbc83f0"
+    },
+    "work/trials/rank-037.npz": {
+      "bytes": 39507,
+      "sha256": "9e22216e720365a798f56a95ba3dd543be8c72ffad4478995a16f5174c8e10d6"
+    },
+    "work/trials/rank-038.npz": {
+      "bytes": 41168,
+      "sha256": "b58cb1d86fca7fc4145071905ea936932a037e5c270a1355ffb4377dec704602"
+    },
+    "work/trials/rank-039.npz": {
+      "bytes": 48951,
+      "sha256": "0ca18e45383c4ccf95e6f12a8faa5ae19c95a2566a6cb84f23d72325f65b220f"
+    },
+    "work/trials/rank-040.npz": {
+      "bytes": 31202,
+      "sha256": "bbb4ee3313e613f189b5e80afd0f407f6a74be72408cc87a544bffa188426ddd"
+    },
+    "work/trials/rank-041.npz": {
+      "bytes": 30175,
+      "sha256": "650093258b22f6bcf18f70120c6c8daad266787978223616de103fb397cb32c0"
+    },
+    "work/trials/rank-042.npz": {
+      "bytes": 46135,
+      "sha256": "f4d418b5a68d9999f9c98bada46899ff7a993da58388d8a31e54d2cdb072a95d"
+    },
+    "work/trials/rank-043.npz": {
+      "bytes": 34003,
+      "sha256": "c88f0f11bd4ef0b0de263a166e1fd0c36687036da7e57a8da7839c25d71c3ab0"
+    },
+    "work/trials/rank-044.npz": {
+      "bytes": 39412,
+      "sha256": "c45335e981cc90a01523a080e0ab28b2aab6fcb584c5806d7649a12e16d74ed6"
+    },
+    "work/trials/rank-045.npz": {
+      "bytes": 42196,
+      "sha256": "653733d08b45b420a5d61a99c69c66ef831a2d2c9a485544c7763de44ec610ea"
+    },
+    "work/trials/rank-046.npz": {
+      "bytes": 42371,
+      "sha256": "a83b6c0fbf6c872ec733130f65bbdf53851f0d9ea8e449efa9ab6b1746ef3a83"
+    },
+    "work/trials/rank-047.npz": {
+      "bytes": 40208,
+      "sha256": "f97e0ad484b4d0ff5bdb4c545b8f4c43b058b731b63108c098a675d098f1a3d1"
+    },
+    "work/trials/rank-048.npz": {
+      "bytes": 41870,
+      "sha256": "56288dc0410554c71679e80588b9da5474978097c09a26ff0aee6d49aae48013"
+    },
+    "work/trials/rank-049.npz": {
+      "bytes": 34614,
+      "sha256": "f233cf4aee26393650351a126444ed5cacdb69e15cd026a4b5077689da13a320"
+    },
+    "work/trials/rank-050.npz": {
+      "bytes": 40939,
+      "sha256": "d2845a9a419eaba03003d974ef2bf844166b56c25b1fa72d13d199bd401d45c7"
+    },
+    "work/trials/rank-051.npz": {
+      "bytes": 31917,
+      "sha256": "a7f1db9c6198d53aab854a6f87ad0a3afd6ce75af49096aed753c7f0a4c70494"
+    },
+    "work/trials/rank-052.npz": {
+      "bytes": 49443,
+      "sha256": "f6543927eb4d3e2363015fb216c150480067570852f199c65c8e0b27fd7f530c"
+    },
+    "work/trials/rank-053.npz": {
+      "bytes": 32958,
+      "sha256": "8181d63e2603d3d4f67b4df55c756d9dae0285572ae50aa37f3da83f90a661df"
+    },
+    "work/trials/rank-054.npz": {
+      "bytes": 53082,
+      "sha256": "a40238f95031a8900de47547c42fe337a06aa62dffcaff2e799151c505442e56"
+    },
+    "work/trials/rank-055.npz": {
+      "bytes": 43471,
+      "sha256": "5d1f36bc05d5c5559589420202d86e0c15bb0260e199d788ce4c419639fec46e"
+    },
+    "work/trials/rank-056.npz": {
+      "bytes": 33426,
+      "sha256": "d79e034b013582c10df907316700a13b4afbc50ba0ba1108670f72950e5aadfb"
+    },
+    "work/trials/rank-057.npz": {
+      "bytes": 38901,
+      "sha256": "d9955b4cdd93325cd5ed7f229127dc17b3b5d191233215ff2304be741c41b3c9"
+    },
+    "work/trials/rank-058.npz": {
+      "bytes": 52575,
+      "sha256": "ed938e84276215a93e74ce1056729a67a83308d0c32f5fe31eaea32c363d269d"
+    },
+    "work/trials/rank-059.npz": {
+      "bytes": 45120,
+      "sha256": "a9b3c09fdb21e6867d860ae7976647474a6d5a6ac10e5886464753e3a36bf672"
+    },
+    "work/trials/rank-060.npz": {
+      "bytes": 43581,
+      "sha256": "acb48ac15964f2c71eab220d47f7fcdaef6ce8b2e8642c56f99093172bcaa8d3"
+    },
+    "work/trials/rank-061.npz": {
+      "bytes": 37405,
+      "sha256": "5dba6ee61629c1eeb56f126165908d016ca9194c6a77c3f7c49f01caa90890fe"
+    },
+    "work/trials/rank-062.npz": {
+      "bytes": 42248,
+      "sha256": "75cfe34aa8459bfff88f5c559fc2e07b6541013bbc9a07b2ce2b59953d3601bf"
+    },
+    "work/trials/rank-063.npz": {
+      "bytes": 37386,
+      "sha256": "942648e5def26279cd8d16445b85625fe7f69d1be215fe6528143c51a9cc8763"
+    },
+    "work/trials/rank-064.npz": {
+      "bytes": 36516,
+      "sha256": "3ce3a86e7fbadbef201afc59c29fc3e380328c18c2d9a4d7ec6418d9b711bddf"
+    },
+    "work/trials/rank-065.npz": {
+      "bytes": 46474,
+      "sha256": "849e691b801dc617e0dec72f54bf879ab15615b131dfc7a3e3e82db15522e06b"
+    },
+    "work/trials/rank-066.npz": {
+      "bytes": 42666,
+      "sha256": "b08f52153a1f6f09e067d54df4afba25be4c8a5a72dc6e233025c84fa85f9d15"
+    },
+    "work/trials/rank-067.npz": {
+      "bytes": 37463,
+      "sha256": "dcd73a84b83d23bb8bd3808db4ade0accdaa50b8b5b7ff9b1a07b90f68689f40"
+    },
+    "work/trials/rank-068.npz": {
+      "bytes": 41158,
+      "sha256": "952eec8c1338f5dadedb04dd78913b4c7796c625879fe42090246ed97b99a434"
+    },
+    "work/trials/rank-069.npz": {
+      "bytes": 47467,
+      "sha256": "d297a110b0092de1a0a0c08750537cab0a3ac34bc188c910ce383bb1b105bfe8"
+    },
+    "work/trials/rank-070.npz": {
+      "bytes": 37355,
+      "sha256": "15c2a67dd2faff1ad889162825f0ee9d12e7ec7c73476ee14e53b679987c8548"
+    },
+    "work/trials/rank-072.npz": {
+      "bytes": 54675,
+      "sha256": "bf87e843ba00b21028040710c99897d40af0f978eaf5dbeda0cdf8a4ea0b1f7a"
+    },
+    "work/trials/rank-073.npz": {
+      "bytes": 40546,
+      "sha256": "fa3024c6d265d9492d05854d5fffadf9e8d67fe47de345165aa6189b9b82916e"
+    },
+    "work/trials/rank-074.npz": {
+      "bytes": 41590,
+      "sha256": "63440bfa907d8b9ad9d71f9e0e9888b764500002d1a0025fa05897aebb7b90bf"
+    },
+    "work/trials/rank-075.npz": {
+      "bytes": 41406,
+      "sha256": "fc4a9882b854fd967b2eb1dd31182d94b2ceb1ac7961f3d474cc1a52b89ea868"
+    },
+    "work/trials/rank-076.npz": {
+      "bytes": 43552,
+      "sha256": "d4226784f0e690c15d092afa4459ac9292d4353efa1b727f0065be06eaeb688d"
+    },
+    "work/trials/rank-077.npz": {
+      "bytes": 42367,
+      "sha256": "3bde446b0a3f56e2b32b37c1321334306935d71cb5eb48d6f918d38f6cfa725f"
+    },
+    "work/trials/rank-078.npz": {
+      "bytes": 50812,
+      "sha256": "056359f95f4719a03f50b973d4e602479a7519c7618d877bb9729db8ddfe8539"
+    },
+    "work/trials/rank-079.npz": {
+      "bytes": 40244,
+      "sha256": "2567ba5b7f262c91cac226ac25b86cc0eaf10e1639c2dfc2de739c032b8f6687"
+    },
+    "work/trials/rank-080.npz": {
+      "bytes": 48768,
+      "sha256": "5a0c9eb6f4c97ece21b8fdd4660f52007d879676050d03dda5292343804ccb73"
+    },
+    "work/trials/rank-081.npz": {
+      "bytes": 43106,
+      "sha256": "85bd30725235b088147bf4cd4eba7678415c284b5c582001ab15c5630b0b64bb"
+    },
+    "work/trials/rank-082.npz": {
+      "bytes": 44571,
+      "sha256": "de3c8cb4aa7fc3e20ec57d262e38f16d161b3ee93e76acd1f5b5cbe6fdf0b263"
+    },
+    "work/trials/rank-083.npz": {
+      "bytes": 43002,
+      "sha256": "17f9e48d12d3361b7c290861f145165a4dc3b2a0b932f5c290b9ff8e32d54c48"
+    },
+    "work/trials/rank-084.npz": {
+      "bytes": 59516,
+      "sha256": "1313f9b54327b296349b2463e5400196254eb270a4d31a8b492cbcef9f7bba66"
+    },
+    "work/trials/rank-085.npz": {
+      "bytes": 43366,
+      "sha256": "f440efbdf35aa0366af0ae20d702456264047a99ba69fec67bfa1f464418dff4"
+    },
+    "work/trials/rank-086.npz": {
+      "bytes": 43328,
+      "sha256": "a3393cb44e1812b52d6bb4009634dc869f2837e9d33b602e8b5897de2d391354"
+    },
+    "work/trials/rank-087.npz": {
+      "bytes": 50538,
+      "sha256": "d0ef7128d4bde7b1c2c8fc40c3b9385acc55cef3efe1700902f1105e6addc70b"
+    },
+    "work/trials/rank-088.npz": {
+      "bytes": 43268,
+      "sha256": "60fad576ae2a0e486be1a206b26ff8cbb4ac838974956ccd04b8d518c9b343a5"
+    },
+    "work/trials/rank-089.npz": {
+      "bytes": 43945,
+      "sha256": "061d460661b252de4dd21a11873ef2078def98d362bec0f105135dc037fff7ce"
+    },
+    "work/trials/rank-090.npz": {
+      "bytes": 34596,
+      "sha256": "92e7ea1958eaf8367b5914e9dbabd1d71b312ea5c576b85ead642ed11a500991"
+    },
+    "work/trials/rank-091.npz": {
+      "bytes": 48575,
+      "sha256": "f60c7035b4a36b4061d99061410aaf18dcf72763d4e5d26bb38266d8bff5e492"
+    },
+    "work/trials/rank-092.npz": {
+      "bytes": 37606,
+      "sha256": "4ab5d9274fd96106d0e3adc5e8c267e200718aa0193934a35c84f91556ec1a59"
+    },
+    "work/trials/rank-093.npz": {
+      "bytes": 49459,
+      "sha256": "acb53a8538df78394baa996b3a55f9ca13e339ac64a17eb31c0cb7eb9e865ac2"
+    },
+    "work/trials/rank-094.npz": {
+      "bytes": 44273,
+      "sha256": "d3733fd5ced4b88e6cbaff24926888fcb5638d66c72fabd63c403d550bcaf54d"
+    },
+    "work/trials/rank-095.npz": {
+      "bytes": 42688,
+      "sha256": "f80b6a5225fee2a74a2f0292d19efd6bd7eafa87326683bb1f889e22fb46a7bb"
+    },
+    "work/trials/rank-096.npz": {
+      "bytes": 40937,
+      "sha256": "224bd49471c4410aedd36ac443d86a772f404afd90d94c575aa798cd966240dd"
+    },
+    "work/trials/receipt.json": {
+      "bytes": 11037,
+      "sha256": "c059ac26ae033916e4a800375a3234878abf011c51b90bacc8395808a4ca85f4"
+    },
+    "control/probe.yaml": {
+      "bytes": 24251,
+      "sha256": "6bca35c32289e9389be9ee85f444c1b7c1755781838d99da1c5d28a70d946561"
+    },
+    "control/resources.json": {
+      "bytes": 61483,
+      "sha256": "ec41e48aa642b787122a860d09e418658b8d6a1cb78b05db5aa2175cdc3cbf52"
+    }
+  }
+}

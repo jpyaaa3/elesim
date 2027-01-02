@@ -1,0 +1,1144 @@
+{
+  "summary": {
+    "originals": {
+      "matched": 40
+    },
+    "live_jobs": {
+      "collected": 4
+    },
+    "live": {
+      "collected": 7,
+      "missing": 5
+    },
+    "zero": {
+      "matched": 2,
+      "missing": 1
+    },
+    "refinement": {
+      "collected": 2,
+      "missing": 1
+    },
+    "transition": {
+      "collected": 2,
+      "missing": 2
+    },
+    "live_comparison": {
+      "compared": 7,
+      "missing": 5
+    }
+  },
+  "originals": [
+    {
+      "panel": "pair1017gfloor",
+      "filename": "gfloor-dr226102-train3-carry-G-226101-0-DE.npz",
+      "source": "ddadc90569f697bb518cd7bcb1a051905755e5fea6cb213151e50bd62ec5760c",
+      "ranks": [
+        1,
+        60,
+        64
+      ],
+      "copy": "92c3bc566a9f2db4ab3cba1e89b635e09dd6564e4eaeb777746ee92b12927be7",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657161835386366",
+      "manifest": "f449c7a84b0e03c360e21fa0ff9b168ecd51719d3893930bb7ec951cd9342f1c",
+      "result": "8fe988b24dac56740bfd8a5b0c0a85804cbe8a89dff74a39cbc1feee468bd647",
+      "receipt": "96c2156759dec907cc39ad9414c16327cdf39f559d0739876a40c331b6850dc8"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226102-train3-carry-G-226102-0-SE.npz",
+      "source": "e5abaff71bce1041efef91b26935366ce92ceb8e0c0c79a7b7c2319a8341d5e8",
+      "ranks": [
+        2,
+        41,
+        43,
+        51,
+        67
+      ],
+      "copy": "d2a1a37e3a09ce7a6919e8936f90e795db4435a3c7c1771cfab7f7b3b5f82d62",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226101-train3-carry-G-226102-0-SE.npz",
+      "source": "ca6dd0347d726223f07225c947dfcdf41c43a635418cee2b42be7ef277dac2fa",
+      "ranks": [
+        3,
+        55,
+        56,
+        81
+      ],
+      "copy": "3505ec9cfde4232182dd7b450e0589cfd69d611e1665f539e1b956ff7c12786d",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226102-surface3-carry-3-2703892-DE.npz",
+      "source": "ef1c05c6daed559c47c66af9240543fefa9ac4ce725dc0080120186e22d51c43",
+      "ranks": [
+        4
+      ],
+      "copy": "42d807e8234e7afbcbd982261918c04a14578253a9aced535c9cc3c22464875a",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658029566562446",
+      "manifest": "c53fb035e359ea8fa176cabaa3ec2e59a057063755903ec684a65e0e4d67c08e",
+      "result": "5acf08506f029f8f966b0ac65c615866c41b31eb6fcb1449c193d600fc2ac400",
+      "receipt": "ce06c831e4898ca3ce27344deaa4753337193098d8e3f03eadb6ef6bf111ce47"
+    },
+    {
+      "panel": "pair1017gfloor",
+      "filename": "gfloor-dr226102-train3-carry-G-226101-0-SE.npz",
+      "source": "0b456e6f035fbc389f9769c134c53ef56fcdd6805ae3ab9ee16b97a4b41c415e",
+      "ranks": [
+        5,
+        96
+      ],
+      "copy": "809aa9cf5411a2f59e5e936ba784fd881812f54e41fb2d633685882245f3a2c0",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657161835386366",
+      "manifest": "f449c7a84b0e03c360e21fa0ff9b168ecd51719d3893930bb7ec951cd9342f1c",
+      "result": "8fe988b24dac56740bfd8a5b0c0a85804cbe8a89dff74a39cbc1feee468bd647",
+      "receipt": "96c2156759dec907cc39ad9414c16327cdf39f559d0739876a40c331b6850dc8"
+    },
+    {
+      "panel": "control120620b1",
+      "filename": "actor-qualification-1182-m2-new-WQ.npz",
+      "source": "5a673576939257c924df1e92a4a619d1617121a3a10af134d5be84a067ef8ae6",
+      "ranks": [
+        6,
+        12,
+        40,
+        73,
+        74,
+        78,
+        82
+      ],
+      "copy": "a824e6e91608b1bb10e608d51deaab33c8296568e9e474dcb14e85fa734f41b4",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658395776478272",
+      "manifest": "021eb33f02779c421eb9b010ee5d6bf4731011565e4751fba0ea820a38e64139",
+      "result": "9f3fb00479476d32487ebd365af17952d59abeb4e81dac7b58d921573d702649",
+      "receipt": "4d4c787a525571d8af3e73dacd949f22a14d995b99c31668e1a1a0f7ad8cefc8"
+    },
+    {
+      "panel": "pair1017habrupt",
+      "filename": "habrupt-dr226101-surface3-carry-3-AQ.npz",
+      "source": "0400562590d65ea83dc1b24e79aeb1fd00bba76c638be0e3cde1a3d8fac90830",
+      "ranks": [
+        7,
+        54,
+        72
+      ],
+      "copy": "f4175a10d37f3a02b3cf3870390d7890f244eac11a3a9f251a7f83d64123565d",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658765106057696",
+      "manifest": "1444000379152ad3bb71b4fee37fa030ea54b309b7ecf563fd42b0f366f531d4",
+      "result": "281ab19b6b858557fe96c2a0590b9638c50137299a122448d58fe481f04c75f5",
+      "receipt": "75f3de72c5aaec5f217cafb94247bcd0028cba991dd0d555ea4590f9606b943e"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226102-train3-carry-G-226101-0-SE.npz",
+      "source": "c5849e81bd6bf7bc2570f6f4844d9f375cb90727e4961ee9089659e85af12eb6",
+      "ranks": [
+        8
+      ],
+      "copy": "2360f2a7d04f8844a629153751827257477880ed9d56736078d170dd581cb122",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798659857249771845",
+      "manifest": "9bf25a441694e77d11e2a0642d01f4591c9e9e0f9e3d33d87b46cc1142d78897",
+      "result": "1b0d0f307a78deb2798a809bbcf3a401bae9191ade6e0083bc5a144e54502081",
+      "receipt": "f4eff3b44b0835915b98514efa47ac3b458e43a512141f2838ce56418c92255e"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226101-surface3-carry-3-2703892-AQ.npz",
+      "source": "12fe2231674c3ffd4526f2fc9885c912877dd8f127ec3499c715fdc95cd7ff7c",
+      "ranks": [
+        9
+      ],
+      "copy": "dc14de51b28d08125a6057d00745ac1eab43cd5f5ad22a7d5cdc0e534fafbe21",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658029566562446",
+      "manifest": "c53fb035e359ea8fa176cabaa3ec2e59a057063755903ec684a65e0e4d67c08e",
+      "result": "5acf08506f029f8f966b0ac65c615866c41b31eb6fcb1449c193d600fc2ac400",
+      "receipt": "ce06c831e4898ca3ce27344deaa4753337193098d8e3f03eadb6ef6bf111ce47"
+    },
+    {
+      "panel": "control120610b1",
+      "filename": "actor-qualification-1182-m2-new-AQ.npz",
+      "source": "3e37d6eadd34058e9d12f0ae690da6b98867d9b5098de630822fc61d7571f241",
+      "ranks": [
+        10,
+        31
+      ],
+      "copy": "7961908b94758435259d1000cf0bcafa682de44a76818134ec0e633b3c964992",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798659130947391522",
+      "manifest": "8c43d7789fb8e6021dd22f13a312a67f80b547c81857ca93396e814d760fa87a",
+      "result": "9eb1dac21433b5ce033d0478ec2d330795740e502df296de29b7a5f4227f46cb",
+      "receipt": "445c3949230a0082f252c0f55fb18c33da53312d1bf0b85959f20f46f880eb79"
+    },
+    {
+      "panel": "control120620b1",
+      "filename": "actor-qualification-1182-m2-new-AQ.npz",
+      "source": "ff44e681ed67607e15c95cd1cca578bcbcb6c8168883c1b26f327be93e18edf8",
+      "ranks": [
+        11,
+        25,
+        42
+      ],
+      "copy": "94fe37bd82438c0eed85371fc73cea264039871d29c9306c80ea279dc3525024",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658395776478272",
+      "manifest": "021eb33f02779c421eb9b010ee5d6bf4731011565e4751fba0ea820a38e64139",
+      "result": "9f3fb00479476d32487ebd365af17952d59abeb4e81dac7b58d921573d702649",
+      "receipt": "4d4c787a525571d8af3e73dacd949f22a14d995b99c31668e1a1a0f7ad8cefc8"
+    },
+    {
+      "panel": "control120610b0",
+      "filename": "actor-qualification-1182-m2-weak-SE.npz",
+      "source": "8ed3726dc13fd20b9f90af2092904602ba69d87070c6fc212eaf665d32d9124e",
+      "ranks": [
+        13,
+        36,
+        75,
+        83
+      ],
+      "copy": "cbce84ecf934e759a913fdcf0bf8ab4ec517bb96c8e0c7c584f2b18902b388ec",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798656807298856281",
+      "manifest": "d75c33d5be403daece96f28c1907c8932524739d4732836f5660d0f4dd61140c",
+      "result": "a554104f75b71d8cc4725dfc98596f1e24ce256a3289b277fd43d8aa11c10834",
+      "receipt": "1ed21d412440a8b2b138011ce0ad092803f15c3fa1e3d2288fd79c0e556a214a"
+    },
+    {
+      "panel": "pair1017gfloor",
+      "filename": "gfloor-dr226101-train3-carry-G-226101-0-AQ.npz",
+      "source": "22cb20ab3c97a148314efcf49c0338aeb37142dea01b8db909074fb788743e20",
+      "ranks": [
+        14
+      ],
+      "copy": "436111ccfd6da22e1db33707d4b52e5bcb08d7b07c2b900fce9bac3ea3d463c7",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657161835386366",
+      "manifest": "f449c7a84b0e03c360e21fa0ff9b168ecd51719d3893930bb7ec951cd9342f1c",
+      "result": "8fe988b24dac56740bfd8a5b0c0a85804cbe8a89dff74a39cbc1feee468bd647",
+      "receipt": "96c2156759dec907cc39ad9414c16327cdf39f559d0739876a40c331b6850dc8"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226102-surface3-carry-3-2703892-AQ.npz",
+      "source": "eabf418e76cb2204f03cb5b343c3a27c9e136c2aaa5eacbcceac20bd90a5505b",
+      "ranks": [
+        15,
+        91
+      ],
+      "copy": "71d83a46bd0ee1724b8c6292f3931dcd5037da8bc11a55c5a9901eeb6ea4afe0",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798664523194299172",
+      "manifest": "f057049b53bdb08186cb8f95f55d773303ad7490fac1b10f8f8e27067073852b",
+      "result": "2d727b576c1c4a0326f2da73b755945cec1cbfbb2058648f85ed3ae6b7b28435",
+      "receipt": "701297693f633ed92a370cb5f115ae219279167d52a94f533a1eb479ee098240"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226101-train3-carry-G-226102-0-DE.npz",
+      "source": "0ca5d456c33cf436a1bfdeb6ab8cd912e2cd18c011882a4d223109842eddb97e",
+      "ranks": [
+        16
+      ],
+      "copy": "7d7c208133c5e60b2d52a464e25810c60012384c0c206a57ab750a405a9500bb",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017gfloor",
+      "filename": "gfloor-dr226101-train3-carry-G-226101-0-SE.npz",
+      "source": "927e4210135203dfa1e4396789cf595459dfcbb0c3603228387795c44d80cc0c",
+      "ranks": [
+        17,
+        59,
+        61,
+        69,
+        85
+      ],
+      "copy": "6945bac5ac08cc10343c547de067d9463530469141158860c6560a38d9a9bb07",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657161835386366",
+      "manifest": "f449c7a84b0e03c360e21fa0ff9b168ecd51719d3893930bb7ec951cd9342f1c",
+      "result": "8fe988b24dac56740bfd8a5b0c0a85804cbe8a89dff74a39cbc1feee468bd647",
+      "receipt": "96c2156759dec907cc39ad9414c16327cdf39f559d0739876a40c331b6850dc8"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226101-train3-carry-G-226102-0-WQ.npz",
+      "source": "31ffd09c9e2530d9d8ffb2e6176fe19ebefa695aa44042d7cadbaaebdf49fe42",
+      "ranks": [
+        18,
+        29,
+        32,
+        46
+      ],
+      "copy": "58de76c8b9a7adb67e24559de57cbf55fca2db8e3b8a682c146cf8fc7b86f301",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226102-train3-carry-G-226101-0-AQ.npz",
+      "source": "01e773ffd61a7a1da54142a444e78141f2b3d302c7dac02946c1c789a6dbb68a",
+      "ranks": [
+        19,
+        68
+      ],
+      "copy": "9d5d35b47a2e3f880c33bde76a76588fc8ac38f09fb87ada05ee325d2ea446c6",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798659857249771845",
+      "manifest": "9bf25a441694e77d11e2a0642d01f4591c9e9e0f9e3d33d87b46cc1142d78897",
+      "result": "1b0d0f307a78deb2798a809bbcf3a401bae9191ade6e0083bc5a144e54502081",
+      "receipt": "f4eff3b44b0835915b98514efa47ac3b458e43a512141f2838ce56418c92255e"
+    },
+    {
+      "panel": "control120620b0",
+      "filename": "actor-qualification-1182-m2-weak-DE.npz",
+      "source": "d99950ebd8646878bd117341356a2de959fe27060abc4e0874937fa144f35f83",
+      "ranks": [
+        20,
+        45,
+        47,
+        89,
+        92
+      ],
+      "copy": "5b58f7d40e40ed9aff33f3619cce05a7e6d1d25b508c17744b467a2e1c05268b",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798655707371681837",
+      "manifest": "ef402b878654565ebaf89fa034e91394d9a4f7b650758da348c72a7a87bd1d87",
+      "result": "94a3d102ff4bdca8af1212686c787574c0c685f9e6c4f99fa9f0ebc203a508d8",
+      "receipt": "80b2f4baef6f5ac599268e221fd02ca58836a260061ef1c4502b113abd8ddd0b"
+    },
+    {
+      "panel": "control120620b1",
+      "filename": "actor-qualification-1182-m2-new-SE.npz",
+      "source": "661655753f7c9544e94b6b6149bbc602c46b1b6a59705baf2f4f66be640829a7",
+      "ranks": [
+        21,
+        80,
+        94
+      ],
+      "copy": "bb2a1605be3b975010285a1f3faedf19fbafb7d7a6a95993266c112485d024d6",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658395776478272",
+      "manifest": "021eb33f02779c421eb9b010ee5d6bf4731011565e4751fba0ea820a38e64139",
+      "result": "9f3fb00479476d32487ebd365af17952d59abeb4e81dac7b58d921573d702649",
+      "receipt": "4d4c787a525571d8af3e73dacd949f22a14d995b99c31668e1a1a0f7ad8cefc8"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226101-train3-carry-G-226101-0-SE.npz",
+      "source": "8360f993a08c97077d6cd2f9e5e30686712dc688460b8f9dc578f178321c459b",
+      "ranks": [
+        22
+      ],
+      "copy": "f246d4349a17b2c62aa0623d1174730018574be4cfb0666a47e0806ac366bf97",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798659857249771845",
+      "manifest": "9bf25a441694e77d11e2a0642d01f4591c9e9e0f9e3d33d87b46cc1142d78897",
+      "result": "1b0d0f307a78deb2798a809bbcf3a401bae9191ade6e0083bc5a144e54502081",
+      "receipt": "f4eff3b44b0835915b98514efa47ac3b458e43a512141f2838ce56418c92255e"
+    },
+    {
+      "panel": "control120610b1",
+      "filename": "actor-qualification-1182-m2-new-SE.npz",
+      "source": "42354987e9d72a805a701c4ab7d3136d3ae94c58b17887b065ba0fbd42322c9d",
+      "ranks": [
+        23,
+        33,
+        35,
+        37,
+        76,
+        86
+      ],
+      "copy": "987208ef786e20b8bbdaef9b3750c7f20f5390df43a8f77941035b3d41b9b923",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798659130947391522",
+      "manifest": "8c43d7789fb8e6021dd22f13a312a67f80b547c81857ca93396e814d760fa87a",
+      "result": "9eb1dac21433b5ce033d0478ec2d330795740e502df296de29b7a5f4227f46cb",
+      "receipt": "445c3949230a0082f252c0f55fb18c33da53312d1bf0b85959f20f46f880eb79"
+    },
+    {
+      "panel": "control120620b0",
+      "filename": "actor-qualification-1182-m2-weak-SE.npz",
+      "source": "b5272a5bb6cd1ce976a7a014201b9d75a4b973eaa08bbc5b9dbb795a3f42dec7",
+      "ranks": [
+        24,
+        52,
+        88
+      ],
+      "copy": "dd92cf941ab7fdc21b86b066169c66c34b1d5953c41ba8cc4f662f99c9009795",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798655707371681837",
+      "manifest": "ef402b878654565ebaf89fa034e91394d9a4f7b650758da348c72a7a87bd1d87",
+      "result": "94a3d102ff4bdca8af1212686c787574c0c685f9e6c4f99fa9f0ebc203a508d8",
+      "receipt": "80b2f4baef6f5ac599268e221fd02ca58836a260061ef1c4502b113abd8ddd0b"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226101-surface3-carry-3-2703892-WQ.npz",
+      "source": "ee1def644f5a470df57c2f8fb43878ace5d4073071c306fa80ddf06466b12393",
+      "ranks": [
+        26
+      ],
+      "copy": "a81878e40dd4fe66708eff81e1dc2ac4af02f6107b5d3709e362a545efce8f16",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658029566562446",
+      "manifest": "c53fb035e359ea8fa176cabaa3ec2e59a057063755903ec684a65e0e4d67c08e",
+      "result": "5acf08506f029f8f966b0ac65c615866c41b31eb6fcb1449c193d600fc2ac400",
+      "receipt": "ce06c831e4898ca3ce27344deaa4753337193098d8e3f03eadb6ef6bf111ce47"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226102-train3-carry-G-226102-0-WQ.npz",
+      "source": "2b1b6943779ccf7715543f3da03bd12f13679b8de03f24ef31542327b7f09618",
+      "ranks": [
+        27,
+        58,
+        65,
+        71,
+        79
+      ],
+      "copy": "07a10d69962bb38b43b9d804a3c24c512ccea95365f373808dc7597492dc3495",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017habrupt",
+      "filename": "habrupt-dr226101-surface3-carry-3-DE.npz",
+      "source": "f2d992a193ae3361f892d64cddc65c5079d1039ce7adfe06b467dab677881a74",
+      "ranks": [
+        28,
+        87
+      ],
+      "copy": "22235e73e51136070376be513413755945540275057ddfcb88e13af175c1c1f7",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658765106057696",
+      "manifest": "1444000379152ad3bb71b4fee37fa030ea54b309b7ecf563fd42b0f366f531d4",
+      "result": "281ab19b6b858557fe96c2a0590b9638c50137299a122448d58fe481f04c75f5",
+      "receipt": "75f3de72c5aaec5f217cafb94247bcd0028cba991dd0d555ea4590f9606b943e"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226101-surface3-carry-3-2703892-WQ.npz",
+      "source": "36820085e0540ba9a19fc41a0d009a8b40ed5eafa1025637f17a679570ec851e",
+      "ranks": [
+        30,
+        63
+      ],
+      "copy": "70868718593723a6c88fa9a9d51458cefc880e78bced06714eaba4f2504cffff",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798664523194299172",
+      "manifest": "f057049b53bdb08186cb8f95f55d773303ad7490fac1b10f8f8e27067073852b",
+      "result": "2d727b576c1c4a0326f2da73b755945cec1cbfbb2058648f85ed3ae6b7b28435",
+      "receipt": "701297693f633ed92a370cb5f115ae219279167d52a94f533a1eb479ee098240"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226102-surface3-carry-3-2703892-SE.npz",
+      "source": "5329fe51430bafa020152d385fe5ec0694d130c19615bdeddcd568d0f49a9fd7",
+      "ranks": [
+        34
+      ],
+      "copy": "bb52e7272cb6f3306694204a3bd7f193b64be00cfdc8b1a825e361f9e12aaed8",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658029566562446",
+      "manifest": "c53fb035e359ea8fa176cabaa3ec2e59a057063755903ec684a65e0e4d67c08e",
+      "result": "5acf08506f029f8f966b0ac65c615866c41b31eb6fcb1449c193d600fc2ac400",
+      "receipt": "ce06c831e4898ca3ce27344deaa4753337193098d8e3f03eadb6ef6bf111ce47"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226102-surface3-carry-3-2703892-SE.npz",
+      "source": "4f05d15a7763e1e6628bedbddad7161c6166f6d026d6f1bd43d85b5c73a35756",
+      "ranks": [
+        38
+      ],
+      "copy": "8414d8456187198e028b4abddbb5ea43b8370b9fd1e5492a459545aafe8582b4",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798664523194299172",
+      "manifest": "f057049b53bdb08186cb8f95f55d773303ad7490fac1b10f8f8e27067073852b",
+      "result": "2d727b576c1c4a0326f2da73b755945cec1cbfbb2058648f85ed3ae6b7b28435",
+      "receipt": "701297693f633ed92a370cb5f115ae219279167d52a94f533a1eb479ee098240"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226101-surface3-carry-3-2703892-AQ.npz",
+      "source": "dd98acc7eb6c90f6b8c5ddc787f846eff6d3822ef8db8ee62209b67c46d79649",
+      "ranks": [
+        39
+      ],
+      "copy": "9680d26525adf45e378a8540253ddfd874ac3e035ea643496276bbfd40c6c8f2",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798664523194299172",
+      "manifest": "f057049b53bdb08186cb8f95f55d773303ad7490fac1b10f8f8e27067073852b",
+      "result": "2d727b576c1c4a0326f2da73b755945cec1cbfbb2058648f85ed3ae6b7b28435",
+      "receipt": "701297693f633ed92a370cb5f115ae219279167d52a94f533a1eb479ee098240"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226102-train3-carry-G-226102-0-AQ.npz",
+      "source": "76d31edffc032d4da112c560e473509aa08bc083a015a2da59a1fd9057c9abc5",
+      "ranks": [
+        44
+      ],
+      "copy": "6c1fb1739721426474bf40be448fd38e05e5bdfbb19fb97adec2c3f9e2752953",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226102-surface3-carry-3-2703892-WQ.npz",
+      "source": "ba0b759cf5be961e45017260751d3d3982a004b624b555b68ca601805f470f72",
+      "ranks": [
+        48
+      ],
+      "copy": "45abf85c8b409011b18bf728f744c86caaf889dbff5c9e910f3921011dbb2c14",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798664523194299172",
+      "manifest": "f057049b53bdb08186cb8f95f55d773303ad7490fac1b10f8f8e27067073852b",
+      "result": "2d727b576c1c4a0326f2da73b755945cec1cbfbb2058648f85ed3ae6b7b28435",
+      "receipt": "701297693f633ed92a370cb5f115ae219279167d52a94f533a1eb479ee098240"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226102-train3-carry-G-226101-0-WQ.npz",
+      "source": "86f3516009ec8b6bcada779d36d81b9d258aaf5a75ef70b3f284ac572ab20656",
+      "ranks": [
+        49,
+        90
+      ],
+      "copy": "5e0e28608e2f58b07354f8307f2e4d809da1119a4412ddab74801caf0b5d0b0e",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798659857249771845",
+      "manifest": "9bf25a441694e77d11e2a0642d01f4591c9e9e0f9e3d33d87b46cc1142d78897",
+      "result": "1b0d0f307a78deb2798a809bbcf3a401bae9191ade6e0083bc5a144e54502081",
+      "receipt": "f4eff3b44b0835915b98514efa47ac3b458e43a512141f2838ce56418c92255e"
+    },
+    {
+      "panel": "control120610b1",
+      "filename": "actor-qualification-1182-m2-new-WQ.npz",
+      "source": "d5b445ef77d7a71b606f0e9550b1dbbf755bb632196592aa464b07efcdd348b8",
+      "ranks": [
+        50
+      ],
+      "copy": "b59e2e7eb89771da7caaed01c33cb09496f93b8f576f99dfee54e7f57e60b86e",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798659130947391522",
+      "manifest": "8c43d7789fb8e6021dd22f13a312a67f80b547c81857ca93396e814d760fa87a",
+      "result": "9eb1dac21433b5ce033d0478ec2d330795740e502df296de29b7a5f4227f46cb",
+      "receipt": "445c3949230a0082f252c0f55fb18c33da53312d1bf0b85959f20f46f880eb79"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226102-surface3-carry-3-2703892-WQ.npz",
+      "source": "74243922b357d8d6e1a5522a39039975b606fda439af89a2638d0463abb73f2f",
+      "ranks": [
+        53
+      ],
+      "copy": "33ca4793855ac2943a205201ace2ce68f7187f48802d108c94810a0bc7438467",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658029566562446",
+      "manifest": "c53fb035e359ea8fa176cabaa3ec2e59a057063755903ec684a65e0e4d67c08e",
+      "result": "5acf08506f029f8f966b0ac65c615866c41b31eb6fcb1449c193d600fc2ac400",
+      "receipt": "ce06c831e4898ca3ce27344deaa4753337193098d8e3f03eadb6ef6bf111ce47"
+    },
+    {
+      "panel": "control120610b0",
+      "filename": "actor-qualification-1182-m2-weak-DE.npz",
+      "source": "6de84d4e062c765ab50d2344f291d2d64a980539e082b3af7f9bcc58caee148d",
+      "ranks": [
+        57,
+        62,
+        66,
+        95
+      ],
+      "copy": "2c94c20eba2aca70b2fa04c659649e0bd3fbf185b428a39eca21933fcab6eb84",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798656807298856281",
+      "manifest": "d75c33d5be403daece96f28c1907c8932524739d4732836f5660d0f4dd61140c",
+      "result": "a554104f75b71d8cc4725dfc98596f1e24ce256a3289b277fd43d8aa11c10834",
+      "receipt": "1ed21d412440a8b2b138011ce0ad092803f15c3fa1e3d2288fd79c0e556a214a"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226101-train3-carry-G-226102-0-AQ.npz",
+      "source": "3844b9cd337a9a887ed759f48492f5e7cd548b03b5533c9de0f17c7c28b98d3b",
+      "ranks": [
+        70
+      ],
+      "copy": "a87309f4f8382ba60eb5304d948ef68f90a69aba4feb0bd6bd2926caed2c6e51",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "control120610b1",
+      "filename": "actor-qualification-1182-m2-new-DE.npz",
+      "source": "bd4da58798a44524a4e8718d7debec738700bb5030d08b600d2214fc07d429fb",
+      "ranks": [
+        77
+      ],
+      "copy": "846944a854fe7ff838f32e6be6dfb9d1ddec7e937f12e1e4a4055b15a80f8c77",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798659130947391522",
+      "manifest": "8c43d7789fb8e6021dd22f13a312a67f80b547c81857ca93396e814d760fa87a",
+      "result": "9eb1dac21433b5ce033d0478ec2d330795740e502df296de29b7a5f4227f46cb",
+      "receipt": "445c3949230a0082f252c0f55fb18c33da53312d1bf0b85959f20f46f880eb79"
+    },
+    {
+      "panel": "pair1017habrupt",
+      "filename": "habrupt-dr226102-surface3-carry-3-AQ.npz",
+      "source": "7474c091e108d84c64bab46f3586472bf977d499e7551b86cfd6c3f790699aa3",
+      "ranks": [
+        84
+      ],
+      "copy": "c03a819165a473af1163fab9a28af46178bf7df8188c4d267a7f9a30f74e227f",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798658765106057696",
+      "manifest": "1444000379152ad3bb71b4fee37fa030ea54b309b7ecf563fd42b0f366f531d4",
+      "result": "281ab19b6b858557fe96c2a0590b9638c50137299a122448d58fe481f04c75f5",
+      "receipt": "75f3de72c5aaec5f217cafb94247bcd0028cba991dd0d555ea4590f9606b943e"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226102-train3-carry-G-226101-0-DE.npz",
+      "source": "0064ed190b2861c9bb00cc0337d9ad9df957909aa47d83328a1f6f70f0922de8",
+      "ranks": [
+        93
+      ],
+      "copy": "8806ac3b457944d04fe6ed1639271becacdf0702872f301a25a5113bcd08d05d",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798659857249771845",
+      "manifest": "9bf25a441694e77d11e2a0642d01f4591c9e9e0f9e3d33d87b46cc1142d78897",
+      "result": "1b0d0f307a78deb2798a809bbcf3a401bae9191ade6e0083bc5a144e54502081",
+      "receipt": "f4eff3b44b0835915b98514efa47ac3b458e43a512141f2838ce56418c92255e"
+    }
+  ],
+  "live_jobs": {
+    "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-control120610b0": {
+      "status": "collected",
+      "ranks": [
+        36
+      ],
+      "attempt": "try-1798665306572880478",
+      "manifest": "c8205cf23fc801c1d99374d458d9155f2631524a24708513c6aea630be2f8b0d",
+      "result": "e44557908cbdb3a2e88c48b1876f5f045b7179d45b45bf610e2835fd3f1f3435",
+      "receipt": "1baac353995d4fc1431211e64629bde93157733b73e3df612c3c47ff16eb3b2e"
+    },
+    "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-control120620b0": {
+      "status": "collected",
+      "ranks": [
+        24
+      ],
+      "attempt": "try-1798660645522782497",
+      "manifest": "fc10fdca3760e0380fa6cb18ed7a3c1ad946f5356a3b5adefd7908fa3b87d7a0",
+      "result": "6589cb73388a53afb5548024541f653c19d0dc4011ae3b629a71c86f781a7a44",
+      "receipt": "9049e4b43ce2d7b15dfd32a6b23a758f50e68b045e50d4cf380b85d76a2b61fe"
+    },
+    "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-pair1017gabrupt": {
+      "status": "collected",
+      "ranks": [
+        2,
+        3,
+        71
+      ],
+      "attempt": "try-1798660224901252634",
+      "manifest": "d6422a4e9859be6b24f927cdc8474ce04644cb63a6e43f203a6a798ce90ed9b1",
+      "result": "5ddc4d5d09bca8cb9ef9b35a31a2a63105cc8dea162eae1aa91fd428681aa9f6",
+      "receipt": "2816f24788c99262a2e7aaf5cb5451b3d9b1e031bdb4a373bc793a83804126cc"
+    },
+    "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-pair1017gfloor": {
+      "status": "collected",
+      "ranks": [
+        5,
+        1
+      ],
+      "attempt": "try-1798659500367069681",
+      "manifest": "eda4017dde2e8a2c0106940993f01066733e69a6253ac18a1d66161e283e8cff",
+      "result": "45b5ec8a282845a9ac89e33308e7d0732fc43715c2ef8ff93c2f5038536bf952",
+      "receipt": "b8a3f2ceeba9653522d408669fb542c7f96972f863cfc0f8147e32f9a57e8974"
+    }
+  },
+  "live": [
+    {
+      "rank": 5,
+      "status": "collected",
+      "job": "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-pair1017gfloor",
+      "files": {
+        "P.npz": "47ca92f1484a34cf4c2172eabc3cb75943c0036744f78854f574e6785a60e395",
+        "high-replay.npz": "204b42f0f1e126c211b27c17ed72bd1e0b00d9c6a527cca7bf9aa1f11ef8e067",
+        "high.json": "9a4a41dad1bcf5820617e7c4a2e2ed3be5c3eb02e7411ff2691e8c78a5e29e4b",
+        "high.npz": "44194d46f06ce07263c0bf382d1a889aafa6b7484c1dad241bd3fcec6ad060e4",
+        "low-replay.npz": "4f9bcbcd2185a3e9201b625329fb72103e341bcc1858e2792cbf617b9d80a754",
+        "low.json": "71860da721c800e45635046b76fc2a664ef071abe7d84152873ac4bcac49d7e3",
+        "low.npz": "b4d7648675eb129c8bdaf714d6a7c39debdb00586a06d9ecc0416a7cbed20571",
+        "proof.json": "6aee06a99b9a5208d42638ba67289dcf746b5b4da7d2188034082d7a79792652"
+      },
+      "attempt": "try-1798659500367069681",
+      "manifest": "eda4017dde2e8a2c0106940993f01066733e69a6253ac18a1d66161e283e8cff",
+      "result": "45b5ec8a282845a9ac89e33308e7d0732fc43715c2ef8ff93c2f5038536bf952",
+      "receipt": "b8a3f2ceeba9653522d408669fb542c7f96972f863cfc0f8147e32f9a57e8974"
+    },
+    {
+      "rank": 2,
+      "status": "collected",
+      "job": "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-pair1017gabrupt",
+      "files": {
+        "P.npz": "e217a53228fe4a63a8c55b73550b5a99a4d6bf8551383ec63104b1a99429714c",
+        "high-replay.npz": "b0441be6bd6d66be0a9514a17082129d14dfb646d11d115b6904fbd04e7b45b8",
+        "high.json": "30dbf85527bb85967d498dde33ab2e2f3c21f11ab75c1012167515f62348ede9",
+        "high.npz": "a36ec8de33947c86b1b7208b9b77d9bf0e5e412be0227e330684dcc57ac1c590",
+        "low-replay.npz": "b0cf31dddcd8b834caccb442da59bde981f53af93dd8f2541d2aa48e6b67d0f4",
+        "low.json": "9221554cc6b7e1531d3d52b0424c81f8c4d7fff1139521c7b67db719d83b3877",
+        "low.npz": "01bd18659ac28c8b19c7395587368c4b5f6e577e2fb91ad11084e2d0b52c0a44",
+        "proof.json": "9059bc493c366e09278bae75f93599d7c215eb37fc71ca238b5c6a04f2e358c5"
+      },
+      "attempt": "try-1798660224901252634",
+      "manifest": "d6422a4e9859be6b24f927cdc8474ce04644cb63a6e43f203a6a798ce90ed9b1",
+      "result": "5ddc4d5d09bca8cb9ef9b35a31a2a63105cc8dea162eae1aa91fd428681aa9f6",
+      "receipt": "2816f24788c99262a2e7aaf5cb5451b3d9b1e031bdb4a373bc793a83804126cc"
+    },
+    {
+      "rank": 24,
+      "status": "collected",
+      "job": "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-control120620b0",
+      "files": {
+        "P.npz": "2894ac9cdbb0078cdb2213ad2ee13be7e28eff94f48b76325178c6bab23099e0",
+        "high-replay.npz": "42fc9d32bde82b87a16d1f28aaa7f4c3d23954e0e358c5849738e3480d739912",
+        "high.json": "76c04a1755ca524c874a88b6063a634b7581fd97de85f5aeca8e8786466753cc",
+        "high.npz": "a65cec3cc26bc6deeccfc97075ae237a081d3a2ddff2134761e82b2e9165ff65",
+        "low-replay.npz": "9a3594633c606b96d6302c9190cd5c2b6ca3386cf4364fa4cd82756a1a8a7862",
+        "low.json": "ec364ee947acc5f7519b1d2b34bc5e88ca8688aedf107891acd24ee46461a71e",
+        "low.npz": "059f287107fd79904de348c77360319e2809747e85916f65fec7acd1cd927716",
+        "proof.json": "f61b89a0c0c6d7ee6e2fdff13de1e64f4855ce675097eb23be87b9ba7ec1b80f"
+      },
+      "attempt": "try-1798660645522782497",
+      "manifest": "fc10fdca3760e0380fa6cb18ed7a3c1ad946f5356a3b5adefd7908fa3b87d7a0",
+      "result": "6589cb73388a53afb5548024541f653c19d0dc4011ae3b629a71c86f781a7a44",
+      "receipt": "9049e4b43ce2d7b15dfd32a6b23a758f50e68b045e50d4cf380b85d76a2b61fe"
+    },
+    {
+      "rank": 1,
+      "status": "collected",
+      "job": "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-pair1017gfloor",
+      "files": {
+        "P.npz": "c1d3df9ebe0da914703235a00de36b05708c4a182d77bfb8261500712eb0d41b",
+        "high-replay.npz": "66bd5d02af18da5983c9bd34b6140ce0cf76edaeac97285830a7f7e1fa605e30",
+        "high.json": "5fcbd62cb821176a461108dd9a8426649298af5b0e4a9728ed99d02a563c0a25",
+        "high.npz": "87b01eeb622e371651e23e78c976de9dfcb9be6370c392ced57841101c81c36b",
+        "low-replay.npz": "77406e0516d79a9ab557b6ad4df149039af257b550597027fdabc7c4b1c18e75",
+        "low.json": "a4144ae7d2c5799082863cdc6011a2c6c154b9798cb96dce1e8c78d084d4cc97",
+        "low.npz": "20a3f9d617256ebf6e1204ee2853c6f411c5ce9ad9fe1b4b20e982856d1b8864",
+        "proof.json": "51b4fd97beca240a4ab988dc1ae3f9f5e24160543f5ce8b8114c0ca6e8647f0f"
+      },
+      "attempt": "try-1798659500367069681",
+      "manifest": "eda4017dde2e8a2c0106940993f01066733e69a6253ac18a1d66161e283e8cff",
+      "result": "45b5ec8a282845a9ac89e33308e7d0732fc43715c2ef8ff93c2f5038536bf952",
+      "receipt": "b8a3f2ceeba9653522d408669fb542c7f96972f863cfc0f8147e32f9a57e8974"
+    },
+    {
+      "rank": 3,
+      "status": "collected",
+      "job": "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-pair1017gabrupt",
+      "files": {
+        "P.npz": "05c00755c106157fccd92129474dd7606fbce0b4b4331e465dc18996cae4eee1",
+        "high-replay.npz": "50ba5aab4d88e01b437cf715c3febd1772fbcdec2bfaad0f1ce4becb0840e117",
+        "high.json": "6a8fb1ac13c909889754fd85bd7e032d9c9cefa772bb4b516b815fcc0aa98aa9",
+        "high.npz": "d0ab03aabeb9bf580675844a10f13b47da7d8cc46edd5952625af7008eea4fdb",
+        "low-replay.npz": "958bba340efed12f550aa910c645a2b1985f0f20c67bf4e69d2e1013073e75fa",
+        "low.json": "d0a6b86cc1c5aa20920d203d226255d09d1e680201cee99f5b0bd3e7cba62163",
+        "low.npz": "15b6063a31986d3a46d4f3c6b84cc7b6d881721ece0505ef92fdda9c53c42ce1",
+        "proof.json": "72cb08dd32109998c2c34883202c32c83005f41314a68f66eee908c13e50d88a"
+      },
+      "attempt": "try-1798660224901252634",
+      "manifest": "d6422a4e9859be6b24f927cdc8474ce04644cb63a6e43f203a6a798ce90ed9b1",
+      "result": "5ddc4d5d09bca8cb9ef9b35a31a2a63105cc8dea162eae1aa91fd428681aa9f6",
+      "receipt": "2816f24788c99262a2e7aaf5cb5451b3d9b1e031bdb4a373bc793a83804126cc"
+    },
+    {
+      "rank": 4,
+      "status": "missing"
+    },
+    {
+      "rank": 6,
+      "status": "missing"
+    },
+    {
+      "rank": 7,
+      "status": "missing"
+    },
+    {
+      "rank": 23,
+      "status": "missing"
+    },
+    {
+      "rank": 28,
+      "status": "missing"
+    },
+    {
+      "rank": 36,
+      "status": "collected",
+      "job": "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-control120610b0",
+      "files": {
+        "P.npz": "9eb34b13390ea39cadd3e176365c993b7ae382578316287bc4d12af6f4ee73cc",
+        "high-replay.npz": "490d0efae13b23935d77e1db011d8b00de6acba320980c514d19f7faed5ecad5",
+        "high.json": "f6d9fbd1edeea6a4b7a8133dac82fe85c3a011b8ec5d23a83b3d82f676d1d1c7",
+        "high.npz": "6a6af7bda738569835ad051b74106a082e646466d2aefc666c9c42c4cd3ab359",
+        "low-replay.npz": "1ecc3a241a76fdeb7a6dd5e68bbd75b358b3fa40f174345aecf6ae58e52e5d96",
+        "low.json": "ab0ca033d7b2a843b7d31bb48298ea72b8653b6d4e98d7ad2faaaf68dc2fce0c",
+        "low.npz": "79fdc528840aab370ef1ef52e70adafbf40bb01ccab5b019e2827c104e673532",
+        "proof.json": "693ca494ae20087b212f7ecb443d3920dc72fe1565e0076e7b398e0a5194a9bd"
+      },
+      "attempt": "try-1798665306572880478",
+      "manifest": "c8205cf23fc801c1d99374d458d9155f2631524a24708513c6aea630be2f8b0d",
+      "result": "e44557908cbdb3a2e88c48b1876f5f045b7179d45b45bf610e2835fd3f1f3435",
+      "receipt": "1baac353995d4fc1431211e64629bde93157733b73e3df612c3c47ff16eb3b2e"
+    },
+    {
+      "rank": 71,
+      "status": "collected",
+      "job": "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/live-pilot-pair1017gabrupt",
+      "files": {
+        "P.npz": "2bc1d858beaef1d4c0675f9cfad800bda5eec0304af722fa85106ce918546c75",
+        "high-replay.npz": "b82c4d57671ff84ae7a9da579179ed18ae0c3c966b06b8d628bbe0ddadf8d9e0",
+        "high.json": "bd9b87c90c2a02e5ee3abe2ada1138090172e58209f54ba2c17c3823e5f5502f",
+        "high.npz": "bba07443ea79e634e8da18aa655052c4045d0913282c1c60e39f1a2b96df873a",
+        "low-replay.npz": "43f4b43343d1dabbaf8987d8770fd665ea8a0436964d1a94f9c7d92c10136ffe",
+        "low.json": "7d15e67af61cc32c30383d8af07d472c5066e754bba1a78c97afe6f5cad5ee6d",
+        "low.npz": "6dfca98c6c02ea0f2c239132b1ea98387d7790cadcf0b2aa54cecf24029f715a",
+        "proof.json": "8b02e5d0a3d64d4b8f1b86f9ff8733af13df34c624ef3a146967842c9adfed8b"
+      },
+      "attempt": "try-1798660224901252634",
+      "manifest": "d6422a4e9859be6b24f927cdc8474ce04644cb63a6e43f203a6a798ce90ed9b1",
+      "result": "5ddc4d5d09bca8cb9ef9b35a31a2a63105cc8dea162eae1aa91fd428681aa9f6",
+      "receipt": "2816f24788c99262a2e7aaf5cb5451b3d9b1e031bdb4a373bc793a83804126cc"
+    }
+  ],
+  "refinement": {
+    "high": {
+      "status": "collected",
+      "trials": "/home/user/ws/elesim/workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/refine-high/try-1798660941725862039/work/trials",
+      "files": {
+        "P.npz": "c832c9c724f0fbe604dbe10e98d42ef33695ce139645b2c9883401743e24c7ae",
+        "action-replay.npz": "bfc014323b6f125fa385075b45bee59b394aefb44281ef57a1b03654ba5dabc8",
+        "action.npz": "9b1a3754b7d7443f6f352fc2b72d0030aca0bffcc5aa9757c76e47a3d443d227",
+        "search.jsonl": "bca705ce34c47260bee2d2124cee2c305ec53313e6927392902b19056bc783ad"
+      },
+      "attempt": "try-1798660941725862039",
+      "manifest": "e04274d477240447d22547c07de422e26c5b7c4a11af0df1a02fbd3d714eed9d",
+      "result": "a49bb07eb13a04a55cfac4a1f93102a5f4c08b643f3871857521aa95a0bbf82a",
+      "receipt": "216dd82e8f719fb31bd7fd4ff7673239dfc405332bb7f245f3b75064c93793bc"
+    },
+    "low": {
+      "status": "missing"
+    },
+    "action": {
+      "status": "collected",
+      "trials": "/home/user/ws/elesim/workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1262/recovered/refine-action/try-1798662550874238165/work/trials",
+      "files": {
+        "P.npz": "d4f7e8e05fac6c5cbfa8ad69cdb0d56aaa0acc6e47ec52b81d8af105bb8937f3",
+        "action-replay.npz": "a45e364d86af9be3e84eab4d9010faaebdc9c37ef1ce4c0c087931b061e213d1",
+        "action.npz": "e4ee6a2113aa72af5f7f602377c9a58df6366e37fbc40aa8362e63a0fd82a9b7",
+        "search.jsonl": "60ee30746e31f1cb282a16acf13362925aed352bd0df9e8d6d45dc76f02d845d"
+      },
+      "attempt": "try-1798662550874238165",
+      "manifest": "0c86d19590c95ce80c71fda0b42721f025967ba7d657cc072120dd2317b23807",
+      "result": "e91c0ef31059781ff7e13ea2184bfa0231797817323543f40cbbe9ceaf8c3f8b",
+      "receipt": "0708389c6f987430fdb14dcfe5c153c1d194d4e714042cd5b8bd8d2e4c6436b8"
+    }
+  },
+  "zero": [
+    {
+      "rank": 5,
+      "status": "matched",
+      "parent": {
+        "source": "0b456e6f035fbc389f9769c134c53ef56fcdd6805ae3ab9ee16b97a4b41c415e",
+        "copy": "18aefea11b89228edae34499219eac325e33c076c35a874d6b8ce9bd05f9faa2",
+        "different": {},
+        "same": true,
+        "ranks": [
+          5
+        ]
+      },
+      "output": {
+        "source": "18aefea11b89228edae34499219eac325e33c076c35a874d6b8ce9bd05f9faa2",
+        "copy": "7875994c5a273ceddc6691c1b5e6f79592fbf0c6cc82b343f339c08a243c1ecd",
+        "different": {},
+        "same": true,
+        "ranks": [
+          5
+        ]
+      },
+      "proof": {
+        "different": {},
+        "eligible": 256,
+        "equal": true,
+        "observations": "d9b52717ffd589dcad4a9ec4762b217b8d8cb29462a5b5f74798cf0a912b6f21",
+        "parent_drift": {},
+        "rank": 5,
+        "source": "0b456e6f035fbc389f9769c134c53ef56fcdd6805ae3ab9ee16b97a4b41c415e",
+        "ticks": 807
+      },
+      "attempt": "try-1798664126514617278",
+      "manifest": "b5c3bb71749889dd5bcadd8bd49d9382914a5d41365c03a62e6bb6e063a6c7a4",
+      "result": "c1cb7ba7f9551a6d5c73ec5b8d5b58088a07c8bb0f7b585480b2f4251114ae78",
+      "receipt": "e1cdd1c54919fd41771a1d5c747a2cd168deb7bf4c1c8b726d0d2ba5e0bf7d89"
+    },
+    {
+      "rank": 2,
+      "status": "matched",
+      "parent": {
+        "source": "e5abaff71bce1041efef91b26935366ce92ceb8e0c0c79a7b7c2319a8341d5e8",
+        "copy": "c3085bb4d531f47f3ac51c7a2c3c9e4698670649e30a4b43dae3cc279f0f7bec",
+        "different": {},
+        "same": true,
+        "ranks": [
+          2
+        ]
+      },
+      "output": {
+        "source": "c3085bb4d531f47f3ac51c7a2c3c9e4698670649e30a4b43dae3cc279f0f7bec",
+        "copy": "fba2759f3f5fb2f6dcb52f470570bd6da535cdd99d89ce6103e3d4c93bb75763",
+        "different": {},
+        "same": true,
+        "ranks": [
+          2
+        ]
+      },
+      "proof": {
+        "different": {},
+        "eligible": 240,
+        "equal": true,
+        "observations": "5ecf8377cd7c63fe43c5142be9c637dfa3551d6a15c17855ad785a6b7a5356d5",
+        "parent_drift": {},
+        "rank": 2,
+        "source": "e5abaff71bce1041efef91b26935366ce92ceb8e0c0c79a7b7c2319a8341d5e8",
+        "ticks": 785
+      },
+      "attempt": "try-1798664325475438073",
+      "manifest": "f3116ef89c180c066d0c6a754e971e1d70b25a1dfe8e77b62cfec570b2bc113d",
+      "result": "0e14233775ddf0b788bc8aac014376e2ae43594adfeb24641aafaa3176ba99e5",
+      "receipt": "73de490bf1a62de1e399c32825a92198b18c169f47c2b8d06b3123e03a3ca966"
+    },
+    {
+      "rank": 24,
+      "status": "missing"
+    }
+  ],
+  "training": false,
+  "promote": false,
+  "inventory": "79c3d6e5162fb855e2349c63f903046b668bead1b2590125036c32a7dd19079e",
+  "scope": "Collection integrity only. Remote comparisons are not local physics replays.",
+  "transition_jobs": {
+    "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1264/recovered/transition-posthoc-pair1017gabrupt": {
+      "status": "collected",
+      "ranks": [
+        2,
+        3
+      ],
+      "attempt": "try-1798664909740873157",
+      "manifest": "a9ec01111cf136733e189fd92ede869553d755a623273db287e1308cddde950c",
+      "result": "6622750a12f572c40ac883732b539d8457b2bb8166260c363e52a696ea83e8c0",
+      "receipt": "5a32b72ec2d9c6e611c9ff15a9e053711e0125403c47c6c9bb29ce9a97ed1c78"
+    }
+  },
+  "transition": [
+    {
+      "rank": 2,
+      "status": "collected",
+      "job": "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1264/recovered/transition-posthoc-pair1017gabrupt",
+      "files": {
+        "P.npz": "d7e0c84adae3aca84c1e29cc6a07de28a3b40176d5a3f003d399abd38286b121",
+        "high-replay.npz": "e0814c85886f77bf9d869b27f9a3184cc4849bcfa4f8083333159f26eefc1dbb",
+        "high.json": "d64bd2111f86e5e40a9a2bae2e100082bcd0badfad71004ea74aa2c3e32e5260",
+        "high.npz": "1570fee0a2e68833624f2c32446870c2d2c0149b8edca487088ddc4801439f17",
+        "low-replay.npz": "59f03f6581889b297cee15af5709c02a7c26c07aa382fbda7a8b5497b41ea1ea",
+        "low.json": "4c28756a5ae75fdd6d43f907d4b020f51c0af628292ea45347d78d3574813e8f",
+        "low.npz": "7fcb8e130eb71156362298ea6379618d282fcb41ebc56940a74291072539d472",
+        "proof.json": "d120be9baa4bd503cdc7f593278d5667537c901a9426c23d6b0c43932dee2c92"
+      },
+      "attempt": "try-1798664909740873157",
+      "manifest": "a9ec01111cf136733e189fd92ede869553d755a623273db287e1308cddde950c",
+      "result": "6622750a12f572c40ac883732b539d8457b2bb8166260c363e52a696ea83e8c0",
+      "receipt": "5a32b72ec2d9c6e611c9ff15a9e053711e0125403c47c6c9bb29ce9a97ed1c78"
+    },
+    {
+      "rank": 3,
+      "status": "collected",
+      "job": "workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1264/recovered/transition-posthoc-pair1017gabrupt",
+      "files": {
+        "P.npz": "8f6eb86bbbe00252d80b7804e71d04ad43e5e87aa8a2a8f30981c9c201790899",
+        "high-replay.npz": "a27c74028be4c1bd7546370151719f9c89df239c621ac566c252db564249d6c8",
+        "high.json": "83946c26b8bb0f9cd61e14a50a74fc660add19c3422c84f619dbfed6a432298e",
+        "high.npz": "1c0a4676aae1e99f8e7460a07cb20703fac097c4c5c574ed70a631b121d72ab7",
+        "low-replay.npz": "d2210fa54309c57348436e486329ced054a63811b2c060bd80d6ed7e32462330",
+        "low.json": "d0b937a5de7018dd98f58c7bc1370af1931713e333d2b09bf76e40a13bdc24d4",
+        "low.npz": "f283ec26d828b25445e7dd8613e2cfc38b0ff896e35aa624959e9e993c5e525c",
+        "proof.json": "07ff87693acc876cd8f7157df6a89224abd923f99ced92cebafe89d69da2d754"
+      },
+      "attempt": "try-1798664909740873157",
+      "manifest": "a9ec01111cf136733e189fd92ede869553d755a623273db287e1308cddde950c",
+      "result": "6622750a12f572c40ac883732b539d8457b2bb8166260c363e52a696ea83e8c0",
+      "receipt": "5a32b72ec2d9c6e611c9ff15a9e053711e0125403c47c6c9bb29ce9a97ed1c78"
+    },
+    {
+      "rank": 24,
+      "status": "missing"
+    },
+    {
+      "rank": 36,
+      "status": "missing"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "job": "pair1017gabrupt",
+  "attempt": "try-1798664909740873157",
+  "ranks": "2,3",
+  "started": 1798664909.7408826,
+  "gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+  "finished": 1798665306.5716848,
+  "evidence": {
+    "accepted": true,
+    "oracle": {
+      "backend": "850d9f985ac3022a5773c0950216a7e15776f8c167ff3f828cd766b472253f84",
+      "env": {
+        "device": "cuda:0",
+        "device_kind": "NVIDIA RTX A6000",
+        "jax": "0.4.38"
+      },
+      "ready": true,
+      "solver": "b37b348d7714cf7d0bb9a1a7c9fa339800037ac6c21d077941bda46f428a60da"
+    },
+    "promote": false,
+    "records": {
+      "2": {
+        "P": {},
+        "high": {
+          "changes": 102,
+          "pre": {},
+          "queries": 54,
+          "replay": {}
+        },
+        "high_interval": [
+          241,
+          485
+        ],
+        "low": {
+          "changes": 101,
+          "pre": {},
+          "queries": 48,
+          "replay": {}
+        },
+        "low_interval": [
+          241,
+          485
+        ]
+      },
+      "3": {
+        "P": {},
+        "high": {
+          "changes": 101,
+          "pre": {},
+          "queries": 47,
+          "replay": {}
+        },
+        "high_interval": [
+          241,
+          485
+        ],
+        "low": {
+          "changes": 100,
+          "pre": {},
+          "queries": 50,
+          "replay": {}
+        },
+        "low_interval": [
+          241,
+          485
+        ]
+      }
+    },
+    "scope": "transition diagnosis",
+    "training": false
+  },
+  "manifest": "a9ec01111cf136733e189fd92ede869553d755a623273db287e1308cddde950c"
+}

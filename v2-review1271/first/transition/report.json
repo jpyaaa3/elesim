@@ -1,0 +1,2327 @@
+{
+  "summary": {
+    "ranks": 4,
+    "original_count": 4,
+    "scored_original_count": 4,
+    "originals_passed": 0,
+    "windows_passed": 0,
+    "failed_before_window": 0,
+    "status": {
+      "missing": 2,
+      "compared": 2
+    }
+  },
+  "records": [
+    {
+      "rank": 2,
+      "source_sha256": "e5abaff71bce1041efef91b26935366ce92ceb8e0c0c79a7b7c2319a8341d5e8",
+      "event": "transition_diagnostic",
+      "tick": 501,
+      "begin": 241,
+      "end_exclusive": 485,
+      "archive": {
+        "ticks": 785,
+        "balance": false,
+        "stand": true,
+        "precise_stand": true,
+        "command": true,
+        "passed": false,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 14.859173450292388,
+        "pitch_deg": 15.583368872244343,
+        "first_violation": {
+          "tick": 275,
+          "gate": "balance",
+          "reason": "tilt",
+          "limit_deg": 15,
+          "excess_deg": 0.0741914377367614,
+          "phase": "tracking",
+          "writer": "D2",
+          "servo_phase": "walk"
+        },
+        "violations": [
+          {
+            "tick": 275,
+            "gate": "balance",
+            "reason": "tilt",
+            "limit_deg": 15,
+            "excess_deg": 0.0741914377367614,
+            "phase": "tracking",
+            "writer": "D2",
+            "servo_phase": "walk"
+          }
+        ],
+        "tracking": {
+          "windows": [
+            {
+              "start": 82,
+              "end": 132,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7761844710224021,
+                0.09411925966981291,
+                -0.7742259117017543
+              ],
+              "error_pp": 3.2217610372807286,
+              "active_pct": {
+                "vx": 97.02305887780025,
+                "wz": 96.77823896271927
+              },
+              "inactive_abs": {
+                "vy": 0.09765810947313086
+              }
+            },
+            {
+              "start": 191,
+              "end": 241,
+              "command": [
+                0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                0.9123241568107053,
+                0.016876745754462158,
+                0.8545659697705652
+              ],
+              "error_pp": 14.040519601338161,
+              "active_pct": {
+                "vx": 114.04051960133816,
+                "wz": 106.82074622132065
+              },
+              "inactive_abs": {
+                "vy": 0.039362023616406734
+              }
+            },
+            {
+              "start": 435,
+              "end": 485,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7796887543220277,
+                0.04753470054517615,
+                -0.799363298949251
+              ],
+              "error_pp": 2.538905709746544,
+              "active_pct": {
+                "vx": 97.46109429025346,
+                "wz": 99.92041236865636
+              },
+              "inactive_abs": {
+                "vy": 0.05520599442201566
+              }
+            }
+          ],
+          "edges": [
+            {
+              "start": 132,
+              "end": 160,
+              "ticks": 28,
+              "short": true,
+              "responses": {
+                "vx": {
+                  "response_ms": 90,
+                  "sign5_start_ms": 170,
+                  "pulse_ratio": -0.2009381611263541,
+                  "last_100ms_ratio": 0.49889502565339
+                }
+              },
+              "next_window_end": 241,
+              "recovered": true
+            },
+            {
+              "start": 160,
+              "end": 241,
+              "ticks": 81,
+              "short": false,
+              "responses": {
+                "wz": {
+                  "response_ms": 50,
+                  "sign5_start_ms": 20,
+                  "pulse_ratio": 0.965703435417438,
+                  "last_100ms_ratio": 1.1107605639799012
+                }
+              }
+            },
+            {
+              "start": 241,
+              "end": 485,
+              "ticks": 244,
+              "short": false,
+              "responses": {
+                "vx": {
+                  "response_ms": 100,
+                  "sign5_start_ms": 230,
+                  "pulse_ratio": 0.7680536421812661,
+                  "last_100ms_ratio": 0.968921746309821
+                },
+                "wz": {
+                  "response_ms": 50,
+                  "sign5_start_ms": 60,
+                  "pulse_ratio": 0.9291720992347325,
+                  "last_100ms_ratio": 1.1015843883153353
+                }
+              }
+            }
+          ],
+          "pauses": [],
+          "max_error_pp": 14.040519601338161,
+          "body_xy_m": [
+            -1.7676118922789892,
+            0.20332011582354484
+          ],
+          "turn_deg": -138.70493885228964
+        },
+        "functional": {
+          "tail": 199,
+          "observed": 300,
+          "required": 100,
+          "margin": 99,
+          "confirmed_tick": 106,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 199,
+          "observed": 300,
+          "required": 100,
+          "margin": 99,
+          "confirmed_tick": 106,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 52,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 485,
+            "end": 785,
+            "complete": true,
+            "max_tilt_deg": 3.3996930172009483,
+            "rms_error_vx_vy_wz": [
+              0.1729048835357143,
+              0.02383952855859273,
+              0.16467184237379884
+            ],
+            "rear_both_unloaded_ticks": 2,
+            "stance_center_mm": 13.75992190681645,
+            "rolling_residual_mm": 12.357536898332263,
+            "stop_peak_mm": 150.1475574385813,
+            "end_mm": 148.9289914281811,
+            "lateral_peak_mm": 13.27061136046117,
+            "lateral_end_mm": 1.4808543789015605,
+            "yaw_deg": -5.522929228662548
+          }
+        ],
+        "local": {
+          "start": 241,
+          "end": 485,
+          "complete": true,
+          "max_tilt_deg": 15.583368872244343,
+          "rms_error_vx_vy_wz": [
+            0.4352983431969495,
+            0.07707246127957874,
+            0.24482450142038706
+          ],
+          "rear_both_unloaded_ticks": 67,
+          "stance_center_mm": 34.3868744436138,
+          "rolling_residual_mm": 35.619581878908754
+        }
+      },
+      "status": "missing"
+    },
+    {
+      "rank": 3,
+      "source_sha256": "ca6dd0347d726223f07225c947dfcdf41c43a635418cee2b42be7ef277dac2fa",
+      "event": "transition_diagnostic",
+      "tick": 299,
+      "begin": 241,
+      "end_exclusive": 485,
+      "archive": {
+        "ticks": 785,
+        "balance": false,
+        "stand": true,
+        "precise_stand": true,
+        "command": true,
+        "passed": false,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 15.064995774835928,
+        "pitch_deg": 17.228656528040652,
+        "first_violation": {
+          "tick": 271,
+          "gate": "balance",
+          "reason": "tilt",
+          "limit_deg": 15,
+          "excess_deg": 0.1352411025939304,
+          "phase": "reversal",
+          "writer": "D2",
+          "servo_phase": "walk"
+        },
+        "violations": [
+          {
+            "tick": 271,
+            "gate": "balance",
+            "reason": "tilt",
+            "limit_deg": 15,
+            "excess_deg": 0.1352411025939304,
+            "phase": "reversal",
+            "writer": "D2",
+            "servo_phase": "walk"
+          }
+        ],
+        "tracking": {
+          "windows": [
+            {
+              "start": 82,
+              "end": 132,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7774469467154016,
+                0.08721808990517373,
+                -0.7682883357071715
+              ],
+              "error_pp": 3.9639580366035716,
+              "active_pct": {
+                "vx": 97.18086833942519,
+                "wz": 96.03604196339643
+              },
+              "inactive_abs": {
+                "vy": 0.09136833201463126
+              }
+            },
+            {
+              "start": 191,
+              "end": 241,
+              "command": [
+                0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                0.9140049620903373,
+                0.022474122647356404,
+                0.85324902012653
+              ],
+              "error_pp": 14.250620261292156,
+              "active_pct": {
+                "vx": 114.25062026129216,
+                "wz": 106.65612751581624
+              },
+              "inactive_abs": {
+                "vy": 0.03903177678270248
+              }
+            },
+            {
+              "start": 435,
+              "end": 485,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.785070565047382,
+                0.04713680919920459,
+                -0.8090939862930772
+              ],
+              "error_pp": 1.8661793690772583,
+              "active_pct": {
+                "vx": 98.13382063092274,
+                "wz": 101.13674828663464
+              },
+              "inactive_abs": {
+                "vy": 0.052757989847138524
+              }
+            }
+          ],
+          "edges": [
+            {
+              "start": 132,
+              "end": 160,
+              "ticks": 28,
+              "short": true,
+              "responses": {
+                "vx": {
+                  "response_ms": 100,
+                  "sign5_start_ms": 180,
+                  "pulse_ratio": -0.21564861824523682,
+                  "last_100ms_ratio": 0.5336440434253652
+                }
+              },
+              "next_window_end": 241,
+              "recovered": true
+            },
+            {
+              "start": 160,
+              "end": 241,
+              "ticks": 81,
+              "short": false,
+              "responses": {
+                "wz": {
+                  "response_ms": 50,
+                  "sign5_start_ms": 20,
+                  "pulse_ratio": 0.9686404238309159,
+                  "last_100ms_ratio": 1.113570286704543
+                }
+              }
+            },
+            {
+              "start": 241,
+              "end": 485,
+              "ticks": 244,
+              "short": false,
+              "responses": {
+                "vx": {
+                  "response_ms": 100,
+                  "sign5_start_ms": 230,
+                  "pulse_ratio": 0.7800542512078971,
+                  "last_100ms_ratio": 0.9629791707599719
+                },
+                "wz": {
+                  "response_ms": 50,
+                  "sign5_start_ms": 60,
+                  "pulse_ratio": 0.9356399579435308,
+                  "last_100ms_ratio": 1.0893943125568906
+                }
+              }
+            }
+          ],
+          "pauses": [],
+          "max_error_pp": 14.250620261292156,
+          "body_xy_m": [
+            -1.7891118471830632,
+            0.18829719037126802
+          ],
+          "turn_deg": -138.7565475920642
+        },
+        "functional": {
+          "tail": 199,
+          "observed": 300,
+          "required": 100,
+          "margin": 99,
+          "confirmed_tick": 106,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 199,
+          "observed": 300,
+          "required": 100,
+          "margin": 99,
+          "confirmed_tick": 106,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 54,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 485,
+            "end": 785,
+            "complete": true,
+            "max_tilt_deg": 3.616016286940052,
+            "rms_error_vx_vy_wz": [
+              0.1705083060933285,
+              0.024407575639534898,
+              0.164465563805387
+            ],
+            "rear_both_unloaded_ticks": 0,
+            "stance_center_mm": 20.185819934087814,
+            "rolling_residual_mm": 16.118564824922288,
+            "stop_peak_mm": 149.0876720907922,
+            "end_mm": 147.84205409120258,
+            "lateral_peak_mm": 13.81071848079022,
+            "lateral_end_mm": 1.8132454773784934,
+            "yaw_deg": -5.477444661732278
+          }
+        ],
+        "local": {
+          "start": 241,
+          "end": 485,
+          "complete": true,
+          "max_tilt_deg": 17.228656528040652,
+          "rms_error_vx_vy_wz": [
+            0.4357581314245598,
+            0.06897042182623654,
+            0.2465414751533616
+          ],
+          "rear_both_unloaded_ticks": 70,
+          "stance_center_mm": 26.9027202616847,
+          "rolling_residual_mm": 29.213594386536364
+        }
+      },
+      "status": "missing"
+    },
+    {
+      "rank": 24,
+      "source_sha256": "b5272a5bb6cd1ce976a7a014201b9d75a4b973eaa08bbc5b9dbb795a3f42dec7",
+      "event": "transition_diagnostic",
+      "tick": 457,
+      "begin": 392,
+      "end_exclusive": 587,
+      "archive": {
+        "ticks": 887,
+        "balance": true,
+        "stand": true,
+        "precise_stand": true,
+        "command": false,
+        "passed": false,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 7.775934882767116,
+        "pitch_deg": 12.264208450965096,
+        "first_violation": {
+          "tick": 587,
+          "gate": "command",
+          "reason": "tracking",
+          "excess_pp": 1.2911645343133387,
+          "axis": "vx",
+          "phase": "restart",
+          "writer": "D2",
+          "servo_phase": "walk"
+        },
+        "violations": [
+          {
+            "tick": 587,
+            "gate": "command",
+            "reason": "tracking",
+            "excess_pp": 1.2911645343133387,
+            "axis": "vx",
+            "phase": "restart",
+            "writer": "D2",
+            "servo_phase": "walk"
+          }
+        ],
+        "tracking": {
+          "windows": [
+            {
+              "start": 122,
+              "end": 172,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7872111627676404,
+                0.06111303507213968,
+                -0.784890204630401
+              ],
+              "error_pp": 1.8887244211998677,
+              "active_pct": {
+                "vx": 98.40139534595504,
+                "wz": 98.11127557880013
+              },
+              "inactive_abs": {
+                "vy": 0.06253920186793749
+              }
+            },
+            {
+              "start": 537,
+              "end": 587,
+              "command": [
+                -0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.6696706837254933,
+                -0.06960613456646092,
+                0.7485826380227859
+              ],
+              "error_pp": 16.29116453431334,
+              "active_pct": {
+                "vx": 83.70883546568666,
+                "wz": 93.57282975284822
+              },
+              "inactive_abs": {
+                "vy": 0.09416307329239693
+              }
+            }
+          ],
+          "edges": [],
+          "pauses": [
+            {
+              "first_stand": 108,
+              "confirmed_tick": 112,
+              "final_hold": 113,
+              "stable_tick": 108,
+              "release": 172,
+              "restart": 392,
+              "ok": true,
+              "first_violation": null,
+              "reason": null,
+              "precision": {
+                "first_stand": 133,
+                "confirmed_tick": 137,
+                "final_hold": 88,
+                "stable_tick": 133,
+                "release": 172,
+                "restart": 392,
+                "ok": false,
+                "first_violation": 293,
+                "reason": "home100"
+              },
+              "first_fresh_cts": 392
+            }
+          ],
+          "max_error_pp": 16.29116453431334,
+          "body_xy_m": [
+            -2.6391689814572055,
+            0.05343097077035535
+          ],
+          "turn_deg": 1.5152917085951139
+        },
+        "functional": {
+          "tail": 196,
+          "observed": 300,
+          "required": 100,
+          "margin": 96,
+          "confirmed_tick": 109,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 181,
+          "observed": 300,
+          "required": 100,
+          "margin": 81,
+          "confirmed_tick": 124,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 12,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 172,
+            "end": 392,
+            "complete": true,
+            "max_tilt_deg": 7.775934882767116,
+            "rms_error_vx_vy_wz": [
+              0.18817294936767903,
+              0.05463359098460359,
+              0.20096810536626689
+            ],
+            "rear_both_unloaded_ticks": 7,
+            "stance_center_mm": 27.74770435858057,
+            "rolling_residual_mm": 23.79282859599444,
+            "stop_peak_mm": 138.41982374469922,
+            "end_mm": 115.84322440335751,
+            "lateral_peak_mm": 35.27397620144451,
+            "lateral_end_mm": -5.455902041280969,
+            "yaw_deg": -6.661765001912443
+          },
+          {
+            "start": 587,
+            "end": 887,
+            "complete": true,
+            "max_tilt_deg": 8.033301824481484,
+            "rms_error_vx_vy_wz": [
+              0.15058991605084815,
+              0.0296832785893206,
+              0.15333327817157544
+            ],
+            "rear_both_unloaded_ticks": 0,
+            "stance_center_mm": 18.22535368729703,
+            "rolling_residual_mm": 18.473879018969647,
+            "stop_peak_mm": 133.8199917138398,
+            "end_mm": 133.8199917138398,
+            "lateral_peak_mm": 8.99904507402573,
+            "lateral_end_mm": 5.52060923553573,
+            "yaw_deg": 5.968050891739784
+          }
+        ],
+        "local": {
+          "start": 392,
+          "end": 587,
+          "complete": true,
+          "max_tilt_deg": 12.264208450965096,
+          "rms_error_vx_vy_wz": [
+            0.21037090231266703,
+            0.09504817724359758,
+            0.14293909209848998
+          ],
+          "rear_both_unloaded_ticks": 43,
+          "stance_center_mm": 24.143509016493752,
+          "rolling_residual_mm": 21.83288092778509
+        }
+      },
+      "status": "compared",
+      "P": {
+        "ticks": 887,
+        "balance": true,
+        "stand": true,
+        "precise_stand": true,
+        "command": false,
+        "passed": false,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 7.775934882767116,
+        "pitch_deg": 12.264208450965096,
+        "first_violation": {
+          "tick": 587,
+          "gate": "command",
+          "reason": "tracking",
+          "excess_pp": 1.2911645343133387,
+          "axis": "vx",
+          "phase": "restart",
+          "writer": "D2",
+          "servo_phase": "walk"
+        },
+        "violations": [
+          {
+            "tick": 587,
+            "gate": "command",
+            "reason": "tracking",
+            "excess_pp": 1.2911645343133387,
+            "axis": "vx",
+            "phase": "restart",
+            "writer": "D2",
+            "servo_phase": "walk"
+          }
+        ],
+        "tracking": {
+          "windows": [
+            {
+              "start": 122,
+              "end": 172,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7872111627676404,
+                0.06111303507213968,
+                -0.784890204630401
+              ],
+              "error_pp": 1.8887244211998677,
+              "active_pct": {
+                "vx": 98.40139534595504,
+                "wz": 98.11127557880013
+              },
+              "inactive_abs": {
+                "vy": 0.06253920186793749
+              }
+            },
+            {
+              "start": 537,
+              "end": 587,
+              "command": [
+                -0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.6696706837254933,
+                -0.06960613456646092,
+                0.7485826380227859
+              ],
+              "error_pp": 16.29116453431334,
+              "active_pct": {
+                "vx": 83.70883546568666,
+                "wz": 93.57282975284822
+              },
+              "inactive_abs": {
+                "vy": 0.09416307329239693
+              }
+            }
+          ],
+          "edges": [],
+          "pauses": [
+            {
+              "first_stand": 108,
+              "confirmed_tick": 112,
+              "final_hold": 113,
+              "stable_tick": 108,
+              "release": 172,
+              "restart": 392,
+              "ok": true,
+              "first_violation": null,
+              "reason": null,
+              "precision": {
+                "first_stand": 133,
+                "confirmed_tick": 137,
+                "final_hold": 88,
+                "stable_tick": 133,
+                "release": 172,
+                "restart": 392,
+                "ok": false,
+                "first_violation": 293,
+                "reason": "home100"
+              },
+              "first_fresh_cts": 392
+            }
+          ],
+          "max_error_pp": 16.29116453431334,
+          "body_xy_m": [
+            -2.6391689814572055,
+            0.05343097077035535
+          ],
+          "turn_deg": 1.5152917085951139
+        },
+        "functional": {
+          "tail": 196,
+          "observed": 300,
+          "required": 100,
+          "margin": 96,
+          "confirmed_tick": 109,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 181,
+          "observed": 300,
+          "required": 100,
+          "margin": 81,
+          "confirmed_tick": 124,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 12,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 172,
+            "end": 392,
+            "complete": true,
+            "max_tilt_deg": 7.775934882767116,
+            "rms_error_vx_vy_wz": [
+              0.18817294936767903,
+              0.05463359098460359,
+              0.20096810536626689
+            ],
+            "rear_both_unloaded_ticks": 7,
+            "stance_center_mm": 27.74770435858057,
+            "rolling_residual_mm": 23.79282859599444,
+            "stop_peak_mm": 138.41982374469922,
+            "end_mm": 115.84322440335751,
+            "lateral_peak_mm": 35.27397620144451,
+            "lateral_end_mm": -5.455902041280969,
+            "yaw_deg": -6.661765001912443
+          },
+          {
+            "start": 587,
+            "end": 887,
+            "complete": true,
+            "max_tilt_deg": 8.033301824481484,
+            "rms_error_vx_vy_wz": [
+              0.15058991605084815,
+              0.0296832785893206,
+              0.15333327817157544
+            ],
+            "rear_both_unloaded_ticks": 0,
+            "stance_center_mm": 18.22535368729703,
+            "rolling_residual_mm": 18.473879018969647,
+            "stop_peak_mm": 133.8199917138398,
+            "end_mm": 133.8199917138398,
+            "lateral_peak_mm": 8.99904507402573,
+            "lateral_end_mm": 5.52060923553573,
+            "yaw_deg": 5.968050891739784
+          }
+        ],
+        "local": {
+          "start": 392,
+          "end": 587,
+          "complete": true,
+          "max_tilt_deg": 12.264208450965096,
+          "rms_error_vx_vy_wz": [
+            0.21037090231266703,
+            0.09504817724359758,
+            0.14293909209848998
+          ],
+          "rear_both_unloaded_ticks": 43,
+          "stance_center_mm": 24.143509016493752,
+          "rolling_residual_mm": 21.83288092778509
+        },
+        "prefix_equal": true,
+        "changed_from_original": [],
+        "sha256": "190818a7ac94f456f8bccb7086619cfc298ef577cb7a9a01722f8a181c92c16f"
+      },
+      "high": {
+        "ticks": 887,
+        "balance": true,
+        "stand": true,
+        "precise_stand": true,
+        "command": true,
+        "passed": true,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 7.775934882767116,
+        "pitch_deg": 11.73747115839714,
+        "first_violation": null,
+        "violations": [],
+        "tracking": {
+          "windows": [
+            {
+              "start": 122,
+              "end": 172,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7872111627676404,
+                0.06111303507213968,
+                -0.784890204630401
+              ],
+              "error_pp": 1.8887244211998677,
+              "active_pct": {
+                "vx": 98.40139534595504,
+                "wz": 98.11127557880013
+              },
+              "inactive_abs": {
+                "vy": 0.06253920186793749
+              }
+            },
+            {
+              "start": 537,
+              "end": 587,
+              "command": [
+                -0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.6845874013155431,
+                -0.07677281262334994,
+                0.7602808161176893
+              ],
+              "error_pp": 14.426574835557119,
+              "active_pct": {
+                "vx": 85.57342516444288,
+                "wz": 95.03510201471116
+              },
+              "inactive_abs": {
+                "vy": 0.08956435313541274
+              }
+            }
+          ],
+          "edges": [],
+          "pauses": [
+            {
+              "first_stand": 108,
+              "confirmed_tick": 112,
+              "final_hold": 113,
+              "stable_tick": 108,
+              "release": 172,
+              "restart": 392,
+              "ok": true,
+              "first_violation": null,
+              "reason": null,
+              "precision": {
+                "first_stand": 133,
+                "confirmed_tick": 137,
+                "final_hold": 88,
+                "stable_tick": 133,
+                "release": 172,
+                "restart": 392,
+                "ok": false,
+                "first_violation": 293,
+                "reason": "home100"
+              },
+              "first_fresh_cts": 392
+            }
+          ],
+          "max_error_pp": 14.426574835557119,
+          "body_xy_m": [
+            -2.646605689643483,
+            0.052780782009575464
+          ],
+          "turn_deg": 2.263535161301026
+        },
+        "functional": {
+          "tail": 197,
+          "observed": 300,
+          "required": 100,
+          "margin": 97,
+          "confirmed_tick": 108,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 197,
+          "observed": 300,
+          "required": 100,
+          "margin": 97,
+          "confirmed_tick": 108,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 9,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 172,
+            "end": 392,
+            "complete": true,
+            "max_tilt_deg": 7.775934882767116,
+            "rms_error_vx_vy_wz": [
+              0.18817294936767903,
+              0.05463359098460359,
+              0.20096810536626689
+            ],
+            "rear_both_unloaded_ticks": 7,
+            "stance_center_mm": 27.74770435858057,
+            "rolling_residual_mm": 23.79282859599444,
+            "stop_peak_mm": 138.41982374469922,
+            "end_mm": 115.84322440335751,
+            "lateral_peak_mm": 35.27397620144451,
+            "lateral_end_mm": -5.455902041280969,
+            "yaw_deg": -6.661765001912443
+          },
+          {
+            "start": 587,
+            "end": 887,
+            "complete": true,
+            "max_tilt_deg": 5.7960450078273125,
+            "rms_error_vx_vy_wz": [
+              0.15876756124394634,
+              0.027062675512595485,
+              0.16435956375488725
+            ],
+            "rear_both_unloaded_ticks": 0,
+            "stance_center_mm": 27.56055104714453,
+            "rolling_residual_mm": 24.14033883540295,
+            "stop_peak_mm": 159.07054559807173,
+            "end_mm": 137.577625105432,
+            "lateral_peak_mm": 16.3896249867619,
+            "lateral_end_mm": -6.082874799067109,
+            "yaw_deg": 6.2478182985210315
+          }
+        ],
+        "local": {
+          "start": 392,
+          "end": 587,
+          "complete": true,
+          "max_tilt_deg": 11.73747115839714,
+          "rms_error_vx_vy_wz": [
+            0.20827528328925626,
+            0.09152351730560067,
+            0.13899070724299023
+          ],
+          "rear_both_unloaded_ticks": 39,
+          "stance_center_mm": 25.562529804985523,
+          "rolling_residual_mm": 21.086220256589417
+        },
+        "prefix_equal": true,
+        "active_updates": 73,
+        "first_active": 432,
+        "peak_injected_rad": 0.019998152403528983,
+        "motor": {
+          "first": 432,
+          "trigger": 392,
+          "ticks": 887,
+          "mode": "torque_Nm",
+          "max_delta": 0.21597914991399847,
+          "joint": 9,
+          "phase": "walk"
+        },
+        "first_possible_response": 433,
+        "parent_preexisting": [],
+        "before_motor_violations": [],
+        "prior_violation_mismatch": false,
+        "sha256": "099bb5794d132ea7eac6ad59c4d34a5ba8040cf3089c2777df6f0de2afe5cde6",
+        "status": "compared",
+        "replay_equal": true,
+        "delta": {
+          "roll_deg": 0.0,
+          "pitch_deg": -0.5267372925679563,
+          "recovery_ticks": 0,
+          "rear_longest_unloaded_ticks": -3,
+          "max_error_pp": -1.8645896987562196,
+          "local": {
+            "max_tilt_deg": -0.5267372925679563,
+            "stance_center_mm": 1.4190207884917712,
+            "rolling_residual_mm": -0.7466606711956736
+          },
+          "functional_confirmed_tick": -1,
+          "strict_confirmed_tick": -16,
+          "stops": [
+            {
+              "start": 172,
+              "stop_peak_mm": 0.0,
+              "end_mm": 0.0,
+              "lateral_peak_mm": 0.0,
+              "yaw_deg": 0.0,
+              "stance_center_mm": 0.0,
+              "rolling_residual_mm": 0.0
+            },
+            {
+              "start": 587,
+              "stop_peak_mm": 25.25055388423192,
+              "end_mm": 3.7576333915921794,
+              "lateral_peak_mm": 7.390579912736168,
+              "yaw_deg": 0.27976740678124745,
+              "stance_center_mm": 9.335197359847498,
+              "rolling_residual_mm": 5.666459816433303
+            }
+          ]
+        },
+        "solver": {
+          "queries": 47,
+          "status": {
+            "finite": 47
+          },
+          "sha256": "b8ccbfc4ecebebf33ddcf3530541188b8648fa846e5e012163e6f1e0abe7b554"
+        },
+        "replay_sha256": "4b39b1b78172acb386dd19881d926ae13a00ceb6bb6592d45a3bf7addf6c1d0b",
+        "replay_differences": [],
+        "local_result": "recovered",
+        "archive_result": "recovered"
+      },
+      "low": {
+        "ticks": 887,
+        "balance": true,
+        "stand": true,
+        "precise_stand": true,
+        "command": false,
+        "passed": false,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 7.775934882767116,
+        "pitch_deg": 12.021374815092813,
+        "first_violation": {
+          "tick": 587,
+          "gate": "command",
+          "reason": "tracking",
+          "excess_pp": 2.593438248637298,
+          "axis": "vx",
+          "phase": "restart",
+          "writer": "D2",
+          "servo_phase": "walk"
+        },
+        "violations": [
+          {
+            "tick": 587,
+            "gate": "command",
+            "reason": "tracking",
+            "excess_pp": 2.593438248637298,
+            "axis": "vx",
+            "phase": "restart",
+            "writer": "D2",
+            "servo_phase": "walk"
+          }
+        ],
+        "tracking": {
+          "windows": [
+            {
+              "start": 122,
+              "end": 172,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7872111627676404,
+                0.06111303507213968,
+                -0.784890204630401
+              ],
+              "error_pp": 1.8887244211998677,
+              "active_pct": {
+                "vx": 98.40139534595504,
+                "wz": 98.11127557880013
+              },
+              "inactive_abs": {
+                "vy": 0.06253920186793749
+              }
+            },
+            {
+              "start": 537,
+              "end": 587,
+              "command": [
+                -0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.6592524940109017,
+                -0.06679646208161177,
+                0.7344821177721944
+              ],
+              "error_pp": 17.593438248637298,
+              "active_pct": {
+                "vx": 82.4065617513627,
+                "wz": 91.81026472152429
+              },
+              "inactive_abs": {
+                "vy": 0.09316108569373868
+              }
+            }
+          ],
+          "edges": [],
+          "pauses": [
+            {
+              "first_stand": 108,
+              "confirmed_tick": 112,
+              "final_hold": 113,
+              "stable_tick": 108,
+              "release": 172,
+              "restart": 392,
+              "ok": true,
+              "first_violation": null,
+              "reason": null,
+              "precision": {
+                "first_stand": 133,
+                "confirmed_tick": 137,
+                "final_hold": 88,
+                "stable_tick": 133,
+                "release": 172,
+                "restart": 392,
+                "ok": false,
+                "first_violation": 293,
+                "reason": "home100"
+              },
+              "first_fresh_cts": 392
+            }
+          ],
+          "max_error_pp": 17.593438248637298,
+          "body_xy_m": [
+            -2.636944284102563,
+            0.05973572626297897
+          ],
+          "turn_deg": 0.8831735259125475
+        },
+        "functional": {
+          "tail": 207,
+          "observed": 300,
+          "required": 100,
+          "margin": 107,
+          "confirmed_tick": 98,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 204,
+          "observed": 300,
+          "required": 100,
+          "margin": 104,
+          "confirmed_tick": 101,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 10,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 172,
+            "end": 392,
+            "complete": true,
+            "max_tilt_deg": 7.775934882767116,
+            "rms_error_vx_vy_wz": [
+              0.18817294936767903,
+              0.05463359098460359,
+              0.20096810536626689
+            ],
+            "rear_both_unloaded_ticks": 7,
+            "stance_center_mm": 27.74770435858057,
+            "rolling_residual_mm": 23.79282859599444,
+            "stop_peak_mm": 138.41982374469922,
+            "end_mm": 115.84322440335751,
+            "lateral_peak_mm": 35.27397620144451,
+            "lateral_end_mm": -5.455902041280969,
+            "yaw_deg": -6.661765001912443
+          },
+          {
+            "start": 587,
+            "end": 887,
+            "complete": true,
+            "max_tilt_deg": 9.45309721808251,
+            "rms_error_vx_vy_wz": [
+              0.14897449756508596,
+              0.021785714586922782,
+              0.15518907237444415
+            ],
+            "rear_both_unloaded_ticks": 0,
+            "stance_center_mm": 29.20223290649743,
+            "rolling_residual_mm": 20.409830246664086,
+            "stop_peak_mm": 128.67333203702307,
+            "end_mm": 126.92755897802984,
+            "lateral_peak_mm": 11.265870755061163,
+            "lateral_end_mm": 6.012264192979674,
+            "yaw_deg": 5.87841840602214
+          }
+        ],
+        "local": {
+          "start": 392,
+          "end": 587,
+          "complete": true,
+          "max_tilt_deg": 12.021374815092813,
+          "rms_error_vx_vy_wz": [
+            0.2112478275285647,
+            0.09540216138221379,
+            0.1411477595795655
+          ],
+          "rear_both_unloaded_ticks": 43,
+          "stance_center_mm": 31.09439637555352,
+          "rolling_residual_mm": 24.44762595700081
+        },
+        "prefix_equal": true,
+        "active_updates": 69,
+        "first_active": 432,
+        "peak_injected_rad": 0.019951075242860043,
+        "motor": {
+          "first": 432,
+          "trigger": 392,
+          "ticks": 887,
+          "mode": "torque_Nm",
+          "max_delta": 0.21597914991399847,
+          "joint": 9,
+          "phase": "walk"
+        },
+        "first_possible_response": 433,
+        "parent_preexisting": [],
+        "before_motor_violations": [],
+        "prior_violation_mismatch": false,
+        "sha256": "d567da999960ffc181ebba456ceab0e8a6fbf5e369a3d2e7e4fc48a1bdc6bcb4",
+        "status": "compared",
+        "replay_equal": true,
+        "delta": {
+          "roll_deg": 0.0,
+          "pitch_deg": -0.2428336358722838,
+          "recovery_ticks": 0,
+          "rear_longest_unloaded_ticks": -2,
+          "max_error_pp": 1.3022737143239596,
+          "local": {
+            "max_tilt_deg": -0.2428336358722838,
+            "stance_center_mm": 6.950887359059767,
+            "rolling_residual_mm": 2.614745029215719
+          },
+          "functional_confirmed_tick": -11,
+          "strict_confirmed_tick": -23,
+          "stops": [
+            {
+              "start": 172,
+              "stop_peak_mm": 0.0,
+              "end_mm": 0.0,
+              "lateral_peak_mm": 0.0,
+              "yaw_deg": 0.0,
+              "stance_center_mm": 0.0,
+              "rolling_residual_mm": 0.0
+            },
+            {
+              "start": 587,
+              "stop_peak_mm": -5.146659676816739,
+              "end_mm": -6.892432735809976,
+              "lateral_peak_mm": 2.2668256810354332,
+              "yaw_deg": -0.08963248571764382,
+              "stance_center_mm": 10.976879219200399,
+              "rolling_residual_mm": 1.9359512276944386
+            }
+          ]
+        },
+        "solver": {
+          "queries": 44,
+          "status": {
+            "finite": 44
+          },
+          "sha256": "7e41d29f2d8fa43376b6aed8d023083818a4d01a283f3901a4b3b723f1f6b22f"
+        },
+        "replay_sha256": "db5c20717ba35bff8700ec1eaf17c194e4205f96e1793513d931ef86f4dbb240",
+        "replay_differences": [],
+        "local_result": "unresolved",
+        "archive_result": "unresolved"
+      }
+    },
+    {
+      "rank": 36,
+      "source_sha256": "8ed3726dc13fd20b9f90af2092904602ba69d87070c6fc212eaf665d32d9124e",
+      "event": "transition_diagnostic",
+      "tick": 181,
+      "begin": 392,
+      "end_exclusive": 587,
+      "archive": {
+        "ticks": 887,
+        "balance": true,
+        "stand": true,
+        "precise_stand": true,
+        "command": false,
+        "passed": false,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 7.8182752263034025,
+        "pitch_deg": 12.568892214924865,
+        "first_violation": {
+          "tick": 587,
+          "gate": "command",
+          "reason": "tracking",
+          "excess_pp": 2.7071779347659657,
+          "axis": "vx",
+          "phase": "restart",
+          "writer": "D2",
+          "servo_phase": "walk"
+        },
+        "violations": [
+          {
+            "tick": 587,
+            "gate": "command",
+            "reason": "tracking",
+            "excess_pp": 2.7071779347659657,
+            "axis": "vx",
+            "phase": "restart",
+            "writer": "D2",
+            "servo_phase": "walk"
+          }
+        ],
+        "tracking": {
+          "windows": [
+            {
+              "start": 122,
+              "end": 172,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7697056738547207,
+                0.06519499486861237,
+                -0.7895589017565424
+              ],
+              "error_pp": 3.7867907681599178,
+              "active_pct": {
+                "vx": 96.21320923184008,
+                "wz": 98.69486271956781
+              },
+              "inactive_abs": {
+                "vy": 0.06810954948345344
+              }
+            },
+            {
+              "start": 537,
+              "end": 587,
+              "command": [
+                -0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.6583425765218723,
+                -0.05824969123728183,
+                0.7425146795755181
+              ],
+              "error_pp": 17.707177934765966,
+              "active_pct": {
+                "vx": 82.29282206523403,
+                "wz": 92.81433494693975
+              },
+              "inactive_abs": {
+                "vy": 0.09103724650128706
+              }
+            }
+          ],
+          "edges": [],
+          "pauses": [
+            {
+              "first_stand": 105,
+              "confirmed_tick": 109,
+              "final_hold": 116,
+              "stable_tick": 105,
+              "release": 172,
+              "restart": 392,
+              "ok": true,
+              "first_violation": null,
+              "reason": null,
+              "precision": {
+                "first_stand": 106,
+                "confirmed_tick": 110,
+                "final_hold": 115,
+                "stable_tick": 106,
+                "release": 172,
+                "restart": 392,
+                "ok": true,
+                "first_violation": null,
+                "reason": null
+              },
+              "first_fresh_cts": 392
+            }
+          ],
+          "max_error_pp": 17.707177934765966,
+          "body_xy_m": [
+            -2.6141384196392203,
+            0.0672963950651443
+          ],
+          "turn_deg": 1.5002090084646633
+        },
+        "functional": {
+          "tail": 200,
+          "observed": 300,
+          "required": 100,
+          "margin": 100,
+          "confirmed_tick": 105,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 189,
+          "observed": 300,
+          "required": 100,
+          "margin": 89,
+          "confirmed_tick": 116,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 13,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 172,
+            "end": 392,
+            "complete": true,
+            "max_tilt_deg": 7.740631286606961,
+            "rms_error_vx_vy_wz": [
+              0.18002155499669706,
+              0.05697387107331499,
+              0.19441483060488857
+            ],
+            "rear_both_unloaded_ticks": 6,
+            "stance_center_mm": 29.650921076443787,
+            "rolling_residual_mm": 25.743325526017234,
+            "stop_peak_mm": 131.23465095549108,
+            "end_mm": 109.60605857509194,
+            "lateral_peak_mm": 34.79798837900696,
+            "lateral_end_mm": -5.174883678862494,
+            "yaw_deg": -6.381136633302376
+          },
+          {
+            "start": 587,
+            "end": 887,
+            "complete": true,
+            "max_tilt_deg": 9.63544663603115,
+            "rms_error_vx_vy_wz": [
+              0.1478968901971722,
+              0.027578624347844114,
+              0.15602031578724784
+            ],
+            "rear_both_unloaded_ticks": 0,
+            "stance_center_mm": 15.694066591927644,
+            "rolling_residual_mm": 14.503125945946447,
+            "stop_peak_mm": 129.6753368076076,
+            "end_mm": 129.67282697897863,
+            "lateral_peak_mm": 14.402868290310279,
+            "lateral_end_mm": 11.623893695572404,
+            "yaw_deg": 6.019835505141642
+          }
+        ],
+        "local": {
+          "start": 392,
+          "end": 587,
+          "complete": true,
+          "max_tilt_deg": 12.568892214924865,
+          "rms_error_vx_vy_wz": [
+            0.21154607800483996,
+            0.093623345604456,
+            0.14224452783221767
+          ],
+          "rear_both_unloaded_ticks": 45,
+          "stance_center_mm": 24.9796003196883,
+          "rolling_residual_mm": 21.180307368051086
+        }
+      },
+      "status": "compared",
+      "P": {
+        "ticks": 887,
+        "balance": true,
+        "stand": true,
+        "precise_stand": true,
+        "command": false,
+        "passed": false,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 7.8182752263034025,
+        "pitch_deg": 12.568892214924865,
+        "first_violation": {
+          "tick": 587,
+          "gate": "command",
+          "reason": "tracking",
+          "excess_pp": 2.7071779347659657,
+          "axis": "vx",
+          "phase": "restart",
+          "writer": "D2",
+          "servo_phase": "walk"
+        },
+        "violations": [
+          {
+            "tick": 587,
+            "gate": "command",
+            "reason": "tracking",
+            "excess_pp": 2.7071779347659657,
+            "axis": "vx",
+            "phase": "restart",
+            "writer": "D2",
+            "servo_phase": "walk"
+          }
+        ],
+        "tracking": {
+          "windows": [
+            {
+              "start": 122,
+              "end": 172,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7697056738547207,
+                0.06519499486861237,
+                -0.7895589017565424
+              ],
+              "error_pp": 3.7867907681599178,
+              "active_pct": {
+                "vx": 96.21320923184008,
+                "wz": 98.69486271956781
+              },
+              "inactive_abs": {
+                "vy": 0.06810954948345344
+              }
+            },
+            {
+              "start": 537,
+              "end": 587,
+              "command": [
+                -0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.6583425765218723,
+                -0.05824969123728183,
+                0.7425146795755181
+              ],
+              "error_pp": 17.707177934765966,
+              "active_pct": {
+                "vx": 82.29282206523403,
+                "wz": 92.81433494693975
+              },
+              "inactive_abs": {
+                "vy": 0.09103724650128706
+              }
+            }
+          ],
+          "edges": [],
+          "pauses": [
+            {
+              "first_stand": 105,
+              "confirmed_tick": 109,
+              "final_hold": 116,
+              "stable_tick": 105,
+              "release": 172,
+              "restart": 392,
+              "ok": true,
+              "first_violation": null,
+              "reason": null,
+              "precision": {
+                "first_stand": 106,
+                "confirmed_tick": 110,
+                "final_hold": 115,
+                "stable_tick": 106,
+                "release": 172,
+                "restart": 392,
+                "ok": true,
+                "first_violation": null,
+                "reason": null
+              },
+              "first_fresh_cts": 392
+            }
+          ],
+          "max_error_pp": 17.707177934765966,
+          "body_xy_m": [
+            -2.6141384196392203,
+            0.0672963950651443
+          ],
+          "turn_deg": 1.5002090084646633
+        },
+        "functional": {
+          "tail": 200,
+          "observed": 300,
+          "required": 100,
+          "margin": 100,
+          "confirmed_tick": 105,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 189,
+          "observed": 300,
+          "required": 100,
+          "margin": 89,
+          "confirmed_tick": 116,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 13,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 172,
+            "end": 392,
+            "complete": true,
+            "max_tilt_deg": 7.740631286606961,
+            "rms_error_vx_vy_wz": [
+              0.18002155499669706,
+              0.05697387107331499,
+              0.19441483060488857
+            ],
+            "rear_both_unloaded_ticks": 6,
+            "stance_center_mm": 29.650921076443787,
+            "rolling_residual_mm": 25.743325526017234,
+            "stop_peak_mm": 131.23465095549108,
+            "end_mm": 109.60605857509194,
+            "lateral_peak_mm": 34.79798837900696,
+            "lateral_end_mm": -5.174883678862494,
+            "yaw_deg": -6.381136633302376
+          },
+          {
+            "start": 587,
+            "end": 887,
+            "complete": true,
+            "max_tilt_deg": 9.63544663603115,
+            "rms_error_vx_vy_wz": [
+              0.1478968901971722,
+              0.027578624347844114,
+              0.15602031578724784
+            ],
+            "rear_both_unloaded_ticks": 0,
+            "stance_center_mm": 15.694066591927644,
+            "rolling_residual_mm": 14.503125945946447,
+            "stop_peak_mm": 129.6753368076076,
+            "end_mm": 129.67282697897863,
+            "lateral_peak_mm": 14.402868290310279,
+            "lateral_end_mm": 11.623893695572404,
+            "yaw_deg": 6.019835505141642
+          }
+        ],
+        "local": {
+          "start": 392,
+          "end": 587,
+          "complete": true,
+          "max_tilt_deg": 12.568892214924865,
+          "rms_error_vx_vy_wz": [
+            0.21154607800483996,
+            0.093623345604456,
+            0.14224452783221767
+          ],
+          "rear_both_unloaded_ticks": 45,
+          "stance_center_mm": 24.9796003196883,
+          "rolling_residual_mm": 21.180307368051086
+        },
+        "prefix_equal": true,
+        "changed_from_original": [],
+        "sha256": "b4c6b95b0e545f01caaff76aa675a6e7308bfd14a8ad11fb35308c3b0e866aa0"
+      },
+      "high": {
+        "ticks": 887,
+        "balance": true,
+        "stand": true,
+        "precise_stand": true,
+        "command": false,
+        "passed": false,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 7.809324125315931,
+        "pitch_deg": 12.194990311008915,
+        "first_violation": {
+          "tick": 587,
+          "gate": "command",
+          "reason": "tracking",
+          "excess_pp": 1.5559846833696724,
+          "axis": "vx",
+          "phase": "restart",
+          "writer": "D2",
+          "servo_phase": "walk"
+        },
+        "violations": [
+          {
+            "tick": 587,
+            "gate": "command",
+            "reason": "tracking",
+            "excess_pp": 1.5559846833696724,
+            "axis": "vx",
+            "phase": "restart",
+            "writer": "D2",
+            "servo_phase": "walk"
+          }
+        ],
+        "tracking": {
+          "windows": [
+            {
+              "start": 122,
+              "end": 172,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7697056738547207,
+                0.06519499486861237,
+                -0.7895589017565424
+              ],
+              "error_pp": 3.7867907681599178,
+              "active_pct": {
+                "vx": 96.21320923184008,
+                "wz": 98.69486271956781
+              },
+              "inactive_abs": {
+                "vy": 0.06810954948345344
+              }
+            },
+            {
+              "start": 537,
+              "end": 587,
+              "command": [
+                -0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.6675521225330426,
+                -0.07895375480420247,
+                0.7523367828126656
+              ],
+              "error_pp": 16.555984683369672,
+              "active_pct": {
+                "vx": 83.44401531663033,
+                "wz": 94.0420978515832
+              },
+              "inactive_abs": {
+                "vy": 0.09161141568375498
+              }
+            }
+          ],
+          "edges": [],
+          "pauses": [
+            {
+              "first_stand": 105,
+              "confirmed_tick": 109,
+              "final_hold": 116,
+              "stable_tick": 105,
+              "release": 172,
+              "restart": 392,
+              "ok": true,
+              "first_violation": null,
+              "reason": null,
+              "precision": {
+                "first_stand": 106,
+                "confirmed_tick": 110,
+                "final_hold": 115,
+                "stable_tick": 106,
+                "release": 172,
+                "restart": 392,
+                "ok": true,
+                "first_violation": null,
+                "reason": null
+              },
+              "first_fresh_cts": 392
+            }
+          ],
+          "max_error_pp": 16.555984683369672,
+          "body_xy_m": [
+            -2.616836110558629,
+            0.05772290754203651
+          ],
+          "turn_deg": 1.9865539440407518
+        },
+        "functional": {
+          "tail": 197,
+          "observed": 300,
+          "required": 100,
+          "margin": 97,
+          "confirmed_tick": 108,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 187,
+          "observed": 300,
+          "required": 100,
+          "margin": 87,
+          "confirmed_tick": 118,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 11,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 172,
+            "end": 392,
+            "complete": true,
+            "max_tilt_deg": 7.740631286606961,
+            "rms_error_vx_vy_wz": [
+              0.18002155499669706,
+              0.05697387107331499,
+              0.19441483060488857
+            ],
+            "rear_both_unloaded_ticks": 6,
+            "stance_center_mm": 29.650921076443787,
+            "rolling_residual_mm": 25.743325526017234,
+            "stop_peak_mm": 131.23465095549108,
+            "end_mm": 109.60605857509194,
+            "lateral_peak_mm": 34.79798837900696,
+            "lateral_end_mm": -5.174883678862494,
+            "yaw_deg": -6.381136633302376
+          },
+          {
+            "start": 587,
+            "end": 887,
+            "complete": true,
+            "max_tilt_deg": 6.478339270388191,
+            "rms_error_vx_vy_wz": [
+              0.16274261809593213,
+              0.023813705508326788,
+              0.16199257656313168
+            ],
+            "rear_both_unloaded_ticks": 1,
+            "stance_center_mm": 37.785017154998435,
+            "rolling_residual_mm": 34.80204253974443,
+            "stop_peak_mm": 164.124758371767,
+            "end_mm": 144.73493729895839,
+            "lateral_peak_mm": 9.874810174672364,
+            "lateral_end_mm": -1.9712417207322586,
+            "yaw_deg": 6.001548830706941
+          }
+        ],
+        "local": {
+          "start": 392,
+          "end": 587,
+          "complete": true,
+          "max_tilt_deg": 12.194990311008915,
+          "rms_error_vx_vy_wz": [
+            0.21072831510180773,
+            0.09198260719962788,
+            0.14020578535252903
+          ],
+          "rear_both_unloaded_ticks": 43,
+          "stance_center_mm": 41.935367568923915,
+          "rolling_residual_mm": 23.57695381163696
+        },
+        "prefix_equal": true,
+        "active_updates": 67,
+        "first_active": 434,
+        "peak_injected_rad": 0.019974312273936205,
+        "motor": {
+          "first": 434,
+          "trigger": 392,
+          "ticks": 887,
+          "mode": "torque_Nm",
+          "max_delta": 0.20892998865534018,
+          "joint": 1,
+          "phase": "walk"
+        },
+        "first_possible_response": 435,
+        "parent_preexisting": [],
+        "before_motor_violations": [],
+        "prior_violation_mismatch": false,
+        "sha256": "793baf15cf60c1115e89b294102fa858e38baa6892655ed52cf57948af5e4143",
+        "status": "compared",
+        "replay_equal": true,
+        "delta": {
+          "roll_deg": -0.008951100987471428,
+          "pitch_deg": -0.37390190391595013,
+          "recovery_ticks": 0,
+          "rear_longest_unloaded_ticks": -2,
+          "max_error_pp": -1.1511932513962932,
+          "local": {
+            "max_tilt_deg": -0.37390190391595013,
+            "stance_center_mm": 16.955767249235617,
+            "rolling_residual_mm": 2.396646443585876
+          },
+          "functional_confirmed_tick": 3,
+          "strict_confirmed_tick": 2,
+          "stops": [
+            {
+              "start": 172,
+              "stop_peak_mm": 0.0,
+              "end_mm": 0.0,
+              "lateral_peak_mm": 0.0,
+              "yaw_deg": 0.0,
+              "stance_center_mm": 0.0,
+              "rolling_residual_mm": 0.0
+            },
+            {
+              "start": 587,
+              "stop_peak_mm": 34.449421564159394,
+              "end_mm": 15.062110319979752,
+              "lateral_peak_mm": -4.528058115637915,
+              "yaw_deg": -0.018286674434700778,
+              "stance_center_mm": 22.09095056307079,
+              "rolling_residual_mm": 20.29891659379798
+            }
+          ]
+        },
+        "solver": {
+          "queries": 47,
+          "status": {
+            "finite": 47
+          },
+          "sha256": "5786be6ce4a280568114447fea7b379d7c54c2961b2a97806550b4fa1269d4f2"
+        },
+        "replay_sha256": "e747780db6137a7329e2f270892ccfed1f1e03a9f53e291a89e9768ca244ef77",
+        "replay_differences": [],
+        "local_result": "unresolved",
+        "archive_result": "unresolved"
+      },
+      "low": {
+        "ticks": 887,
+        "balance": true,
+        "stand": true,
+        "precise_stand": true,
+        "command": false,
+        "passed": false,
+        "observed": true,
+        "fault": "",
+        "roll_deg": 7.809324125315931,
+        "pitch_deg": 12.259587794855902,
+        "first_violation": {
+          "tick": 587,
+          "gate": "command",
+          "reason": "tracking",
+          "excess_pp": 3.4018576670733154,
+          "axis": "vx",
+          "phase": "restart",
+          "writer": "D2",
+          "servo_phase": "walk"
+        },
+        "violations": [
+          {
+            "tick": 587,
+            "gate": "command",
+            "reason": "tracking",
+            "excess_pp": 3.4018576670733154,
+            "axis": "vx",
+            "phase": "restart",
+            "writer": "D2",
+            "servo_phase": "walk"
+          }
+        ],
+        "tracking": {
+          "windows": [
+            {
+              "start": 122,
+              "end": 172,
+              "command": [
+                -0.8,
+                0.0,
+                -0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.7697056738547207,
+                0.06519499486861237,
+                -0.7895589017565424
+              ],
+              "error_pp": 3.7867907681599178,
+              "active_pct": {
+                "vx": 96.21320923184008,
+                "wz": 98.69486271956781
+              },
+              "inactive_abs": {
+                "vy": 0.06810954948345344
+              }
+            },
+            {
+              "start": 537,
+              "end": 587,
+              "command": [
+                -0.8,
+                0.0,
+                0.8
+              ],
+              "measured": true,
+              "means": [
+                -0.6527851386634136,
+                -0.07169629401066895,
+                0.7320628394111977
+              ],
+              "error_pp": 18.401857667073315,
+              "active_pct": {
+                "vx": 81.59814233292668,
+                "wz": 91.5078549263997
+              },
+              "inactive_abs": {
+                "vy": 0.09153907112912202
+              }
+            }
+          ],
+          "edges": [],
+          "pauses": [
+            {
+              "first_stand": 105,
+              "confirmed_tick": 109,
+              "final_hold": 116,
+              "stable_tick": 105,
+              "release": 172,
+              "restart": 392,
+              "ok": true,
+              "first_violation": null,
+              "reason": null,
+              "precision": {
+                "first_stand": 106,
+                "confirmed_tick": 110,
+                "final_hold": 115,
+                "stable_tick": 106,
+                "release": 172,
+                "restart": 392,
+                "ok": true,
+                "first_violation": null,
+                "reason": null
+              },
+              "first_fresh_cts": 392
+            }
+          ],
+          "max_error_pp": 18.401857667073315,
+          "body_xy_m": [
+            -2.6127877409769615,
+            0.061251995223156996
+          ],
+          "turn_deg": 1.1895412750874192
+        },
+        "functional": {
+          "tail": 211,
+          "observed": 300,
+          "required": 100,
+          "margin": 111,
+          "confirmed_tick": 94,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "strict": {
+          "tail": 211,
+          "observed": 300,
+          "required": 100,
+          "margin": 111,
+          "confirmed_tick": 94,
+          "revoked_tick": null,
+          "relapse": false,
+          "first_violation": null,
+          "ok": true
+        },
+        "recovery_ticks": 0,
+        "reposition_ticks": 0,
+        "rear_longest_unloaded_ticks": 12,
+        "preexisting_violations": [],
+        "stops": [
+          {
+            "start": 172,
+            "end": 392,
+            "complete": true,
+            "max_tilt_deg": 7.740631286606961,
+            "rms_error_vx_vy_wz": [
+              0.18002155499669706,
+              0.05697387107331499,
+              0.19441483060488857
+            ],
+            "rear_both_unloaded_ticks": 6,
+            "stance_center_mm": 29.650921076443787,
+            "rolling_residual_mm": 25.743325526017234,
+            "stop_peak_mm": 131.23465095549108,
+            "end_mm": 109.60605857509194,
+            "lateral_peak_mm": 34.79798837900696,
+            "lateral_end_mm": -5.174883678862494,
+            "yaw_deg": -6.381136633302376
+          },
+          {
+            "start": 587,
+            "end": 887,
+            "complete": true,
+            "max_tilt_deg": 8.419301117834813,
+            "rms_error_vx_vy_wz": [
+              0.14406433006633715,
+              0.022621221753928753,
+              0.14900466474922008
+            ],
+            "rear_both_unloaded_ticks": 0,
+            "stance_center_mm": 15.963117973186588,
+            "rolling_residual_mm": 16.026653771794233,
+            "stop_peak_mm": 129.49878505223015,
+            "end_mm": 128.15744440005693,
+            "lateral_peak_mm": 7.6889253284512495,
+            "lateral_end_mm": 3.151808632107591,
+            "yaw_deg": 5.9225559319760235
+          }
+        ],
+        "local": {
+          "start": 392,
+          "end": 587,
+          "complete": true,
+          "max_tilt_deg": 12.259587794855902,
+          "rms_error_vx_vy_wz": [
+            0.21204531089617212,
+            0.09237119954459387,
+            0.14267371675128898
+          ],
+          "rear_both_unloaded_ticks": 45,
+          "stance_center_mm": 23.71937111320372,
+          "rolling_residual_mm": 21.180307368051086
+        },
+        "prefix_equal": true,
+        "active_updates": 69,
+        "first_active": 434,
+        "peak_injected_rad": 0.019928164731564918,
+        "motor": {
+          "first": 434,
+          "trigger": 392,
+          "ticks": 887,
+          "mode": "torque_Nm",
+          "max_delta": 0.20892998865534018,
+          "joint": 1,
+          "phase": "walk"
+        },
+        "first_possible_response": 435,
+        "parent_preexisting": [],
+        "before_motor_violations": [],
+        "prior_violation_mismatch": false,
+        "sha256": "eab9431f1e4483cc7d8b5a459125ea29e58efbd0ae93558a78872068fdb833c6",
+        "status": "compared",
+        "replay_equal": true,
+        "delta": {
+          "roll_deg": -0.008951100987471428,
+          "pitch_deg": -0.30930442006896364,
+          "recovery_ticks": 0,
+          "rear_longest_unloaded_ticks": -1,
+          "max_error_pp": 0.6946797323073497,
+          "local": {
+            "max_tilt_deg": -0.30930442006896364,
+            "stance_center_mm": -1.2602292064845777,
+            "rolling_residual_mm": 0.0
+          },
+          "functional_confirmed_tick": -11,
+          "strict_confirmed_tick": -22,
+          "stops": [
+            {
+              "start": 172,
+              "stop_peak_mm": 0.0,
+              "end_mm": 0.0,
+              "lateral_peak_mm": 0.0,
+              "yaw_deg": 0.0,
+              "stance_center_mm": 0.0,
+              "rolling_residual_mm": 0.0
+            },
+            {
+              "start": 587,
+              "stop_peak_mm": -0.17655175537746004,
+              "end_mm": -1.5153825789217024,
+              "lateral_peak_mm": -6.713942961859029,
+              "yaw_deg": -0.09727957316561842,
+              "stance_center_mm": 0.2690513812589437,
+              "rolling_residual_mm": 1.5235278258477862
+            }
+          ]
+        },
+        "solver": {
+          "queries": 42,
+          "status": {
+            "finite": 42
+          },
+          "sha256": "33cb8e83e1c38025bd5c1483a9cb85395ed95fc5385feb3761264406c8a4cfd2"
+        },
+        "replay_sha256": "3210b213140b64d14e8542a4dd3fd7608dff1645b37a16576b137a07bba7812f",
+        "replay_differences": [],
+        "local_result": "unresolved",
+        "archive_result": "unresolved"
+      }
+    }
+  ],
+  "train": false,
+  "promote": false,
+  "teacher_certified": false,
+  "inventory_sha256": "79c3d6e5162fb855e2349c63f903046b668bead1b2590125036c32a7dd19079e",
+  "gates": "public-100hz-1",
+  "study": "transition_diagnostic",
+  "scope": "Open six-axis diagnostic. No teacher acceptance or 10% cost verdict."
+}

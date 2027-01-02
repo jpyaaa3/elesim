@@ -1,0 +1,297 @@
+{
+  "summary": {
+    "ticks": 32309,
+    "even": 16167,
+    "mask_ticks": 10558,
+    "nonzero": 0,
+    "episodes": 40,
+    "max_abs": 2.60770320892334e-08,
+    "parameters": 34958,
+    "features": 119,
+    "train": false,
+    "actuate": false,
+    "torch": "2.12.1+cu130"
+  },
+  "episodes": {
+    "ddadc90569f697bb518cd7bcb1a051905755e5fea6cb213151e50bd62ec5760c": {
+      "ticks": 787,
+      "even": 394,
+      "mask_ticks": 271,
+      "nonzero": 0,
+      "max_abs": 2.2351741790771484e-08
+    },
+    "e5abaff71bce1041efef91b26935366ce92ceb8e0c0c79a7b7c2319a8341d5e8": {
+      "ticks": 785,
+      "even": 393,
+      "mask_ticks": 240,
+      "nonzero": 0,
+      "max_abs": 1.862645149230957e-08
+    },
+    "ca6dd0347d726223f07225c947dfcdf41c43a635418cee2b42be7ef277dac2fa": {
+      "ticks": 785,
+      "even": 393,
+      "mask_ticks": 242,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "ef1c05c6daed559c47c66af9240543fefa9ac4ce725dc0080120186e22d51c43": {
+      "ticks": 781,
+      "even": 391,
+      "mask_ticks": 262,
+      "nonzero": 0,
+      "max_abs": 2.2351741790771484e-08
+    },
+    "0b456e6f035fbc389f9769c134c53ef56fcdd6805ae3ab9ee16b97a4b41c415e": {
+      "ticks": 807,
+      "even": 404,
+      "mask_ticks": 256,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "5a673576939257c924df1e92a4a619d1617121a3a10af134d5be84a067ef8ae6": {
+      "ticks": 796,
+      "even": 398,
+      "mask_ticks": 262,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "0400562590d65ea83dc1b24e79aeb1fd00bba76c638be0e3cde1a3d8fac90830": {
+      "ticks": 860,
+      "even": 430,
+      "mask_ticks": 268,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "c5849e81bd6bf7bc2570f6f4844d9f375cb90727e4961ee9089659e85af12eb6": {
+      "ticks": 807,
+      "even": 404,
+      "mask_ticks": 257,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "12fe2231674c3ffd4526f2fc9885c912877dd8f127ec3499c715fdc95cd7ff7c": {
+      "ticks": 778,
+      "even": 389,
+      "mask_ticks": 269,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "3e37d6eadd34058e9d12f0ae690da6b98867d9b5098de630822fc61d7571f241": {
+      "ticks": 792,
+      "even": 396,
+      "mask_ticks": 258,
+      "nonzero": 0,
+      "max_abs": 2.2351741790771484e-08
+    },
+    "ff44e681ed67607e15c95cd1cca578bcbcb6c8168883c1b26f327be93e18edf8": {
+      "ticks": 792,
+      "even": 396,
+      "mask_ticks": 259,
+      "nonzero": 0,
+      "max_abs": 1.862645149230957e-08
+    },
+    "8ed3726dc13fd20b9f90af2092904602ba69d87070c6fc212eaf665d32d9124e": {
+      "ticks": 887,
+      "even": 444,
+      "mask_ticks": 244,
+      "nonzero": 0,
+      "max_abs": 1.862645149230957e-08
+    },
+    "22cb20ab3c97a148314efcf49c0338aeb37142dea01b8db909074fb788743e20": {
+      "ticks": 796,
+      "even": 398,
+      "mask_ticks": 277,
+      "nonzero": 0,
+      "max_abs": 2.60770320892334e-08
+    },
+    "eabf418e76cb2204f03cb5b343c3a27c9e136c2aaa5eacbcceac20bd90a5505b": {
+      "ticks": 778,
+      "even": 389,
+      "mask_ticks": 280,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "0ca5d456c33cf436a1bfdeb6ab8cd912e2cd18c011882a4d223109842eddb97e": {
+      "ticks": 798,
+      "even": 399,
+      "mask_ticks": 279,
+      "nonzero": 0,
+      "max_abs": 2.2351741790771484e-08
+    },
+    "927e4210135203dfa1e4396789cf595459dfcbb0c3603228387795c44d80cc0c": {
+      "ticks": 807,
+      "even": 404,
+      "mask_ticks": 258,
+      "nonzero": 0,
+      "max_abs": 2.2351741790771484e-08
+    },
+    "31ffd09c9e2530d9d8ffb2e6176fe19ebefa695aa44042d7cadbaaebdf49fe42": {
+      "ticks": 809,
+      "even": 405,
+      "mask_ticks": 263,
+      "nonzero": 0,
+      "max_abs": 1.862645149230957e-08
+    },
+    "01e773ffd61a7a1da54142a444e78141f2b3d302c7dac02946c1c789a6dbb68a": {
+      "ticks": 796,
+      "even": 398,
+      "mask_ticks": 273,
+      "nonzero": 0,
+      "max_abs": 1.1175870895385742e-08
+    },
+    "d99950ebd8646878bd117341356a2de959fe27060abc4e0874937fa144f35f83": {
+      "ticks": 875,
+      "even": 438,
+      "mask_ticks": 260,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "661655753f7c9544e94b6b6149bbc602c46b1b6a59705baf2f4f66be640829a7": {
+      "ticks": 809,
+      "even": 405,
+      "mask_ticks": 271,
+      "nonzero": 0,
+      "max_abs": 1.862645149230957e-08
+    },
+    "8360f993a08c97077d6cd2f9e5e30686712dc688460b8f9dc578f178321c459b": {
+      "ticks": 807,
+      "even": 404,
+      "mask_ticks": 253,
+      "nonzero": 0,
+      "max_abs": 1.6763806343078613e-08
+    },
+    "42354987e9d72a805a701c4ab7d3136d3ae94c58b17887b065ba0fbd42322c9d": {
+      "ticks": 809,
+      "even": 405,
+      "mask_ticks": 269,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "b5272a5bb6cd1ce976a7a014201b9d75a4b973eaa08bbc5b9dbb795a3f42dec7": {
+      "ticks": 887,
+      "even": 444,
+      "mask_ticks": 254,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "ee1def644f5a470df57c2f8fb43878ace5d4073071c306fa80ddf06466b12393": {
+      "ticks": 785,
+      "even": 393,
+      "mask_ticks": 268,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "2b1b6943779ccf7715543f3da03bd12f13679b8de03f24ef31542327b7f09618": {
+      "ticks": 809,
+      "even": 405,
+      "mask_ticks": 265,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "f2d992a193ae3361f892d64cddc65c5079d1039ce7adfe06b467dab677881a74": {
+      "ticks": 861,
+      "even": 431,
+      "mask_ticks": 261,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "36820085e0540ba9a19fc41a0d009a8b40ed5eafa1025637f17a679570ec851e": {
+      "ticks": 785,
+      "even": 393,
+      "mask_ticks": 271,
+      "nonzero": 0,
+      "max_abs": 1.862645149230957e-08
+    },
+    "5329fe51430bafa020152d385fe5ec0694d130c19615bdeddcd568d0f49a9fd7": {
+      "ticks": 786,
+      "even": 393,
+      "mask_ticks": 264,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "4f05d15a7763e1e6628bedbddad7161c6166f6d026d6f1bd43d85b5c73a35756": {
+      "ticks": 786,
+      "even": 393,
+      "mask_ticks": 250,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "dd98acc7eb6c90f6b8c5ddc787f846eff6d3822ef8db8ee62209b67c46d79649": {
+      "ticks": 778,
+      "even": 389,
+      "mask_ticks": 277,
+      "nonzero": 0,
+      "max_abs": 2.2351741790771484e-08
+    },
+    "76d31edffc032d4da112c560e473509aa08bc083a015a2da59a1fd9057c9abc5": {
+      "ticks": 805,
+      "even": 403,
+      "mask_ticks": 286,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "ba0b759cf5be961e45017260751d3d3982a004b624b555b68ca601805f470f72": {
+      "ticks": 785,
+      "even": 393,
+      "mask_ticks": 264,
+      "nonzero": 0,
+      "max_abs": 1.6763806343078613e-08
+    },
+    "86f3516009ec8b6bcada779d36d81b9d258aaf5a75ef70b3f284ac572ab20656": {
+      "ticks": 814,
+      "even": 407,
+      "mask_ticks": 268,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "d5b445ef77d7a71b606f0e9550b1dbbf755bb632196592aa464b07efcdd348b8": {
+      "ticks": 796,
+      "even": 398,
+      "mask_ticks": 271,
+      "nonzero": 0,
+      "max_abs": 2.2351741790771484e-08
+    },
+    "74243922b357d8d6e1a5522a39039975b606fda439af89a2638d0463abb73f2f": {
+      "ticks": 785,
+      "even": 393,
+      "mask_ticks": 258,
+      "nonzero": 0,
+      "max_abs": 2.2351741790771484e-08
+    },
+    "6de84d4e062c765ab50d2344f291d2d64a980539e082b3af7f9bcc58caee148d": {
+      "ticks": 875,
+      "even": 438,
+      "mask_ticks": 259,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "3844b9cd337a9a887ed759f48492f5e7cd548b03b5533c9de0f17c7c28b98d3b": {
+      "ticks": 805,
+      "even": 403,
+      "mask_ticks": 281,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "bd4da58798a44524a4e8718d7debec738700bb5030d08b600d2214fc07d429fb": {
+      "ticks": 779,
+      "even": 390,
+      "mask_ticks": 248,
+      "nonzero": 0,
+      "max_abs": 2.2351741790771484e-08
+    },
+    "7474c091e108d84c64bab46f3586472bf977d499e7551b86cfd6c3f790699aa3": {
+      "ticks": 860,
+      "even": 430,
+      "mask_ticks": 268,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    },
+    "0064ed190b2861c9bb00cc0337d9ad9df957909aa47d83328a1f6f70f0922de8": {
+      "ticks": 787,
+      "even": 394,
+      "mask_ticks": 274,
+      "nonzero": 0,
+      "max_abs": 1.4901161193847656e-08
+    }
+  }
+}

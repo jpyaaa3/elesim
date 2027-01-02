@@ -1,0 +1,50 @@
+{
+  "job": "control120610b0",
+  "attempt": "try-1798667993484660038",
+  "ranks": "36",
+  "started": 1798667993.484669,
+  "gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+  "finished": 1798668306.430918,
+  "evidence": {
+    "accepted": true,
+    "oracle": {
+      "backend": "850d9f985ac3022a5773c0950216a7e15776f8c167ff3f828cd766b472253f84",
+      "env": {
+        "device": "cuda:0",
+        "device_kind": "NVIDIA RTX A6000",
+        "jax": "0.4.38"
+      },
+      "ready": true,
+      "solver": "b37b348d7714cf7d0bb9a1a7c9fa339800037ac6c21d077941bda46f428a60da"
+    },
+    "promote": false,
+    "records": {
+      "36": {
+        "P": {},
+        "high": {
+          "changes": 86,
+          "pre": {},
+          "queries": 44,
+          "replay": {}
+        },
+        "high_interval": [
+          392,
+          587
+        ],
+        "low": {
+          "changes": 92,
+          "pre": {},
+          "queries": 51,
+          "replay": {}
+        },
+        "low_interval": [
+          392,
+          587
+        ]
+      }
+    },
+    "scope": "transition diagnosis",
+    "training": false
+  },
+  "manifest": "1f6008470c91d2b8a0ade408888925aa926397c863ee432aec94b0d06e3ea4c9"
+}

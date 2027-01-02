@@ -1,0 +1,17 @@
+time="2026-12-31T03:32:29+09:00" level=warning msg="No services to build"
+time="2026-12-31T03:32:29+09:00" level=warning msg="No services to build"
+ Container elesim-bench-16ffaed46a04415f-probe Creating 
+ Container elesim-bench-16ffaed46a04415f-probe Created 
+teacher96 on cuda:0, XLA ((4096, 2), (32768, 8))
+rank-005.npz queries=24/24 valid=[21, 21]
+rank-002.npz queries=23/23 valid=[21, 21]
+rank-024.npz queries=14/14 valid=[13, 13]
+rank-001.npz queries=20/20 valid=[20, 20]
+rank-003.npz queries=16/16 valid=[12, 12]
+rank-004.npz queries=17/17 valid=[17, 17]
+rank-006.npz queries=18/18 valid=[15, 15]
+rank-007.npz queries=28/28 valid=[26, 26]
+rank-023.npz queries=20/20 valid=[19, 19]
+rank-028.npz queries=23/23 valid=[20, 20]
+rank-036.npz queries=18/18 valid=[16, 16]
+rank-071.npz queries=19/19 valid=[17, 17]

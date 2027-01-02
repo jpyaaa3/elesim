@@ -1,0 +1,4 @@
+teacher96: PASS
+complete=True accepted=True
+scope={"task": "control120610b0", "training": false, "promote": false, "scope": "diagnostic collection"}
+timings={"preflight_s": 1.3453823393210769, "run_s": 320.6054905792698, "input_recheck_s": 0.7109231678768992, "cleanup_s": 0.15250379499047995, "collect_s": 0.04352470627054572, "total_wall_s": 322.8582037962042}

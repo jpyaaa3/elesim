@@ -1,0 +1,42 @@
+{
+  "job": "control120610b0",
+  "attempt": "try-1798665306572880478",
+  "ranks": "36",
+  "started": 1798665306.5728898,
+  "gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+  "finished": 1798665591.3470542,
+  "evidence": {
+    "accepted": true,
+    "oracle": {
+      "backend": "850d9f985ac3022a5773c0950216a7e15776f8c167ff3f828cd766b472253f84",
+      "env": {
+        "device": "cuda:0",
+        "device_kind": "NVIDIA RTX A6000",
+        "jax": "0.4.38"
+      },
+      "ready": true,
+      "solver": "b37b348d7714cf7d0bb9a1a7c9fa339800037ac6c21d077941bda46f428a60da"
+    },
+    "promote": false,
+    "records": {
+      "36": {
+        "P": {},
+        "high": {
+          "changes": 34,
+          "pre": {},
+          "queries": 15,
+          "replay": {}
+        },
+        "low": {
+          "changes": 36,
+          "pre": {},
+          "queries": 15,
+          "replay": {}
+        }
+      }
+    },
+    "scope": "diagnostic collection only",
+    "training": false
+  },
+  "manifest": "c8205cf23fc801c1d99374d458d9155f2631524a24708513c6aea630be2f8b0d"
+}

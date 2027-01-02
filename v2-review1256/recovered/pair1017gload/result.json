@@ -1,0 +1,65 @@
+{
+  "job": "pair1017gload",
+  "attempt": "try-1798659857249771845",
+  "ranks": null,
+  "started": 1798659857.2497807,
+  "gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+  "finished": 1798660224.899898,
+  "evidence": {
+    "original_gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+    "original_sim": "sha256:1cc64bc8bea928d5e8738a943cf2329f0aabdd3f0439027f32e7e464e76a8a7e",
+    "engine": "5ab8fcd196b83ff89b84fdc62349d4d656442f8ea986aa57858658e2c1b0d03e",
+    "checks": [
+      {
+        "source": "c5849e81bd6bf7bc2570f6f4844d9f375cb90727e4961ee9089659e85af12eb6",
+        "copy": "2360f2a7d04f8844a629153751827257477880ed9d56736078d170dd581cb122",
+        "different": {},
+        "same": true,
+        "ranks": [
+          8
+        ]
+      },
+      {
+        "source": "01e773ffd61a7a1da54142a444e78141f2b3d302c7dac02946c1c789a6dbb68a",
+        "copy": "9d5d35b47a2e3f880c33bde76a76588fc8ac38f09fb87ada05ee325d2ea446c6",
+        "different": {},
+        "same": true,
+        "ranks": [
+          19,
+          68
+        ]
+      },
+      {
+        "source": "8360f993a08c97077d6cd2f9e5e30686712dc688460b8f9dc578f178321c459b",
+        "copy": "f246d4349a17b2c62aa0623d1174730018574be4cfb0666a47e0806ac366bf97",
+        "different": {},
+        "same": true,
+        "ranks": [
+          22
+        ]
+      },
+      {
+        "source": "86f3516009ec8b6bcada779d36d81b9d258aaf5a75ef70b3f284ac572ab20656",
+        "copy": "5e0e28608e2f58b07354f8307f2e4d809da1119a4412ddab74801caf0b5d0b0e",
+        "different": {},
+        "same": true,
+        "ranks": [
+          49,
+          90
+        ]
+      },
+      {
+        "source": "0064ed190b2861c9bb00cc0337d9ad9df957909aa47d83328a1f6f70f0922de8",
+        "copy": "8806ac3b457944d04fe6ed1639271becacdf0702872f301a25a5113bcd08d05d",
+        "different": {},
+        "same": true,
+        "ranks": [
+          93
+        ]
+      }
+    ],
+    "training": false,
+    "promote": false
+  },
+  "manifest": "9bf25a441694e77d11e2a0642d01f4591c9e9e0f9e3d33d87b46cc1142d78897"
+}

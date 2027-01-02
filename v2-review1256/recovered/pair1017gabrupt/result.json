@@ -1,0 +1,95 @@
+{
+  "job": "pair1017gabrupt",
+  "attempt": "try-1798657534511281880",
+  "ranks": null,
+  "started": 1798657534.5112865,
+  "gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+  "finished": 1798657910.5046117,
+  "evidence": {
+    "original_gpu": "GPU-a40782b2-881c-e285-2a8e-66cae9162a01",
+    "original_sim": "sha256:1cc64bc8bea928d5e8738a943cf2329f0aabdd3f0439027f32e7e464e76a8a7e",
+    "engine": "5ab8fcd196b83ff89b84fdc62349d4d656442f8ea986aa57858658e2c1b0d03e",
+    "checks": [
+      {
+        "source": "e5abaff71bce1041efef91b26935366ce92ceb8e0c0c79a7b7c2319a8341d5e8",
+        "copy": "d2a1a37e3a09ce7a6919e8936f90e795db4435a3c7c1771cfab7f7b3b5f82d62",
+        "different": {},
+        "same": true,
+        "ranks": [
+          2,
+          41,
+          43,
+          51,
+          67
+        ]
+      },
+      {
+        "source": "ca6dd0347d726223f07225c947dfcdf41c43a635418cee2b42be7ef277dac2fa",
+        "copy": "3505ec9cfde4232182dd7b450e0589cfd69d611e1665f539e1b956ff7c12786d",
+        "different": {},
+        "same": true,
+        "ranks": [
+          3,
+          55,
+          56,
+          81
+        ]
+      },
+      {
+        "source": "0ca5d456c33cf436a1bfdeb6ab8cd912e2cd18c011882a4d223109842eddb97e",
+        "copy": "7d7c208133c5e60b2d52a464e25810c60012384c0c206a57ab750a405a9500bb",
+        "different": {},
+        "same": true,
+        "ranks": [
+          16
+        ]
+      },
+      {
+        "source": "31ffd09c9e2530d9d8ffb2e6176fe19ebefa695aa44042d7cadbaaebdf49fe42",
+        "copy": "58de76c8b9a7adb67e24559de57cbf55fca2db8e3b8a682c146cf8fc7b86f301",
+        "different": {},
+        "same": true,
+        "ranks": [
+          18,
+          29,
+          32,
+          46
+        ]
+      },
+      {
+        "source": "2b1b6943779ccf7715543f3da03bd12f13679b8de03f24ef31542327b7f09618",
+        "copy": "07a10d69962bb38b43b9d804a3c24c512ccea95365f373808dc7597492dc3495",
+        "different": {},
+        "same": true,
+        "ranks": [
+          27,
+          58,
+          65,
+          71,
+          79
+        ]
+      },
+      {
+        "source": "76d31edffc032d4da112c560e473509aa08bc083a015a2da59a1fd9057c9abc5",
+        "copy": "6c1fb1739721426474bf40be448fd38e05e5bdfbb19fb97adec2c3f9e2752953",
+        "different": {},
+        "same": true,
+        "ranks": [
+          44
+        ]
+      },
+      {
+        "source": "3844b9cd337a9a887ed759f48492f5e7cd548b03b5533c9de0f17c7c28b98d3b",
+        "copy": "a87309f4f8382ba60eb5304d948ef68f90a69aba4feb0bd6bd2926caed2c6e51",
+        "different": {},
+        "same": true,
+        "ranks": [
+          70
+        ]
+      }
+    ],
+    "training": false,
+    "promote": false
+  },
+  "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c"
+}

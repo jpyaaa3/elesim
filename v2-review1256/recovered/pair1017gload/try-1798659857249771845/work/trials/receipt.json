@@ -1,0 +1,22 @@
+{
+  "accepted": true,
+  "scope": "collection only, no motion verdict",
+  "files": {
+    "gload-dr226101-train3-carry-G-226101-0-AQ.npz": "7d36a34514ca56bcfcec312582e4fc18dba270f6beb2e1293016a8c390ec2ff5",
+    "gload-dr226102-train3-carry-G-226101-0-AQ.npz": "9d5d35b47a2e3f880c33bde76a76588fc8ac38f09fb87ada05ee325d2ea446c6",
+    "gload-dr226101-train3-carry-G-226101-0-SE.npz": "f246d4349a17b2c62aa0623d1174730018574be4cfb0666a47e0806ac366bf97",
+    "gload-dr226102-train3-carry-G-226101-0-SE.npz": "2360f2a7d04f8844a629153751827257477880ed9d56736078d170dd581cb122",
+    "gload-dr226101-train3-carry-G-226101-0-WQ.npz": "ca47cdfb009c74157a9c80e4cf250b1bab9b673ea1ec7e58b5a7d0a1e9970b21",
+    "gload-dr226102-train3-carry-G-226101-0-WQ.npz": "5e0e28608e2f58b07354f8307f2e4d809da1119a4412ddab74801caf0b5d0b0e",
+    "gload-dr226101-train3-carry-G-226101-0-DE.npz": "03fb528bb409919a50d2c69c8d9ef9d99206473a3d8a006b27ecd80ffb377578",
+    "gload-dr226102-train3-carry-G-226101-0-DE.npz": "8806ac3b457944d04fe6ed1639271becacdf0702872f301a25a5113bcd08d05d",
+    "gload-dr226101-train3-carry-G-226102-0-WE.npz": "da5161af92bddb02695bec5d49191343abf8da87be5dcc212ca9ca3c7d679803",
+    "gload-dr226102-train3-carry-G-226102-0-WE.npz": "dc825dd2fe0c9d37507b2e68f9e0056da004b8d9f76d1a3af0e073ee1bf27037",
+    "gload-dr226101-train3-carry-G-226102-0-DQ.npz": "28e5ab484487a3061aada6dde881a2dd2ca1d5328406affa6bac65155333516d",
+    "gload-dr226102-train3-carry-G-226102-0-DQ.npz": "bc7660879cce9ba6ff6ee472cbfb90d730a8b3afd4d4c978769d7c72d3c64f8e",
+    "gload-dr226101-train3-carry-G-226102-0-SQ.npz": "3b51f9fe66469a29c09a34693749e8eda730531acb62f6b3a69498fd0a9051e9",
+    "gload-dr226102-train3-carry-G-226102-0-SQ.npz": "f77c8e59d95ad18144b559aa84285a4db87bd63c3fe2f8b3dbb12de31f31b191",
+    "gload-dr226101-train3-carry-G-226102-0-AE.npz": "66279eed066281424364123b622cdb8b93613e78fd810c6496319c7f8cb508f5",
+    "gload-dr226102-train3-carry-G-226102-0-AE.npz": "066983dbfc9c2a2f7c19a71ca9c92e2fa8c9f6b898c67eb4d8230e05e46124aa"
+  }
+}

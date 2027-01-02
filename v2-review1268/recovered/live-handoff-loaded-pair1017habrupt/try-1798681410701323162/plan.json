@@ -1,0 +1,87 @@
+{
+  "name": "teacher96",
+  "family": "walking",
+  "scope": {
+    "task": "pair1017habrupt",
+    "training": false,
+    "promote": false,
+    "scope": "diagnostic collection"
+  },
+  "inputs": {
+    "sim_source": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/runtime/docker/sim/app",
+    "protocol_source": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/runtime/common/protocol",
+    "model": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/data/models/assemblies/zed-mini",
+    "arm_camera": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/data/calibration/cameras/zed_mini.hand_eye.json",
+    "sim_yaml": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/config/sim/config.yaml",
+    "research": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1268/compat/pair1017habrupt",
+    "engine": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/engine-input",
+    "cases": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/plans/d2.json",
+    "dr226101": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/jobs-brake780-dr226101/optimized/work/trials/results/dr226101-v10.npz",
+    "dr226102": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/jobs-brake780-dr226102/optimized/work/trials/results/dr226102-v10.npz",
+    "solver_source": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1268/payload/runtime/docker/sim/app",
+    "tapes": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1268/public",
+    "catalog": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1268/workbench/evidence/curated/planning/go2_wrench_map/teacher96_inventory.csv"
+  },
+  "parameters": {},
+  "stages": [
+    {
+      "name": "probe",
+      "module": "workbench.research.experiments.go2_teacher96_live",
+      "args": [
+        "--model",
+        "{model}",
+        "--source",
+        "{research}",
+        "--config",
+        "{sim_yaml}",
+        "--plan",
+        "{cases}",
+        "--output",
+        "{run}/trials",
+        "--engine",
+        "{engine}",
+        "--base",
+        "{tapes}",
+        "--inventory",
+        "{catalog}",
+        "--solver-source",
+        "{solver_source}",
+        "--ranks",
+        "7,28",
+        "--handoff",
+        "--loaded-restart"
+      ],
+      "role": "sim",
+      "inputs": [
+        "sim_source",
+        "protocol_source",
+        "model",
+        "arm_camera",
+        "sim_yaml",
+        "research",
+        "engine",
+        "cases",
+        "dr226101",
+        "dr226102",
+        "solver_source",
+        "tapes",
+        "catalog"
+      ],
+      "group": "",
+      "phase": "run",
+      "gpu": true,
+      "timeout_s": 3600,
+      "reads": [],
+      "writes": [
+        "trials"
+      ],
+      "runtime_sources": [
+        "sim_source",
+        "protocol_source"
+      ]
+    }
+  ],
+  "result": "trials/receipt.json",
+  "gate": "accepted",
+  "schema_version": 1
+}

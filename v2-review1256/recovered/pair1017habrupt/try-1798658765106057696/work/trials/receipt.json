@@ -1,0 +1,22 @@
+{
+  "accepted": true,
+  "scope": "collection only, no motion verdict",
+  "files": {
+    "habrupt-dr226101-surface3-carry-3-WQ.npz": "46aca02a7d62cf37b83ea4d853dc97130a9fe633474c20bd6477c2f7b4d5bf26",
+    "habrupt-dr226102-surface3-carry-3-WQ.npz": "7577f65770cd92403d958210e9e3c8177c8db7427cfa0972a432cd4e619a13a7",
+    "habrupt-dr226101-surface3-carry-3-WE.npz": "83a366ff97ee5a9cbbeae0cad9f62fbc84e8cf007c15e5ee4b11637542fa0c1d",
+    "habrupt-dr226102-surface3-carry-3-WE.npz": "eb92d8a8559d1e091f9b5094abddeb38c2756924a5264c53da2d2563de44e423",
+    "habrupt-dr226101-surface3-carry-3-SQ.npz": "14d3bea16cd1163699c40e969d051413aa898d15446d6d15a9ab73b271886502",
+    "habrupt-dr226102-surface3-carry-3-SQ.npz": "d4b8821265497c07d8ce7ff3d92a48d323722bb5d4f0010805a1916590227179",
+    "habrupt-dr226101-surface3-carry-3-SE.npz": "504dfd0a164310359865a5ee9b80b56e4f45be739536de38aaf108c98c6370fc",
+    "habrupt-dr226102-surface3-carry-3-SE.npz": "5365757816e950fd70cf98a70fea4c8f428100d5b081d8437c4f1ed8114598f1",
+    "habrupt-dr226101-surface3-carry-3-AQ.npz": "f4175a10d37f3a02b3cf3870390d7890f244eac11a3a9f251a7f83d64123565d",
+    "habrupt-dr226102-surface3-carry-3-AQ.npz": "c03a819165a473af1163fab9a28af46178bf7df8188c4d267a7f9a30f74e227f",
+    "habrupt-dr226101-surface3-carry-3-AE.npz": "f44085b635a6048a0c66c531ef002bf76361c16c84926655203ca83a656da884",
+    "habrupt-dr226102-surface3-carry-3-AE.npz": "e7c26e0b08b6d1e15243006b00dc840da1488e0c0e9918294cdc4d23991864ad",
+    "habrupt-dr226101-surface3-carry-3-DQ.npz": "9b5868e4e45b774192529f9d74c2298e0cc0d691b59557636ee0961c00985424",
+    "habrupt-dr226102-surface3-carry-3-DQ.npz": "25dcd7955b2ab9a70bf4c943ad667df96b63f682942bc20886e90e4c0c71d26b",
+    "habrupt-dr226101-surface3-carry-3-DE.npz": "22235e73e51136070376be513413755945540275057ddfcb88e13af175c1c1f7",
+    "habrupt-dr226102-surface3-carry-3-DE.npz": "53fdc8184e42378575b278bdcbf6ec79ec023e601996b2e0a340b17af9c31062"
+  }
+}

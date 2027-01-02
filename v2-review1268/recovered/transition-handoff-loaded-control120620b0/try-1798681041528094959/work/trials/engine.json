@@ -1,0 +1,19 @@
+{
+  "genesis/engine/simulator.py": "d89de31b72707a04a73908c5751bd639dd0096bb95f31d2b2e699ead73d83b1f",
+  "genesis/engine/solvers/rigid/abd/accessor.py": "9e30cff1d2e4c314b7f086043ef53d92eb540a648d4cb1491b617eae0618f96f",
+  "genesis/engine/solvers/rigid/collider/collider.py": "61eb7bc9e41891ef6f9e8102ae9b23bf7bcdb4e2809434b82eaeb0e25edab810",
+  "genesis/engine/solvers/rigid/constraint/solver.py": "cf5b03a0b75700c443e730107c0cf71ab1b1662bc0b5aabdb9b3384daf2245c1",
+  "genesis/engine/solvers/rigid/constraint/solver_breakdown.py": "a4d8d8317c0402d33226ded13567b592efdae97abc263d37271c6ac6153be86e",
+  "genesis/engine/solvers/rigid/rigid_solver.py": "fb6dbdb2bf2519224e4992def59deb4f8fc087aa6a7a142c01f97b11f000ec81",
+  "genesis/ext/pyrender/font.py": "237ea246cbff9934db400d22d9dbb4649cf30f2abfe8a29e95b58df5a6a64ecd",
+  "genesis/ext/pyrender/jit_render.py": "94006282cd948dc93042a214f3d3feb6065b03357d982497f056cf331452ba8d",
+  "genesis/ext/pyrender/renderer.py": "614cfa529c45222a81667bf462c277dcdb127347cdd5cace4678ba02b41849f1",
+  "genesis/ext/pyrender/utils.py": "2fac2a3aa0a6abac11477d81d5946532fa94b4aeba24bf97afbf849f443676b0",
+  "genesis/vis/rasterizer.py": "8e430dafe398c48d7470dd63e50f1b33390cda9679801757dd8fb5c5ed7aa2e2",
+  "genesis/vis/rasterizer_context.py": "63b3f9ead17e2b3cf4ea0aec386bfac0ff41e972b312a0df3077b6809211947f",
+  "genesis/vis/visualizer.py": "dfa68d033145deb4597be517c3da888c8f87ea54811497062a21fe8c04e8e41d",
+  "quadrants/_lib/core/quadrants_python.cpython-310-x86_64-linux-gnu.so": "a659690b7de906e93daabad92237c68b75c716040136fc09cd01cdc47f2d36cf",
+  "quadrants/lang/_rigid_replay.py": "bc8fb014bdda3ea898332ae5d441b28dca149997b471b16056d0622482050dda",
+  "quadrants/lang/kernel.py": "e3b375c5cb93ddef273b593dcbf6992ec5b03587dab72638e634589cff20a011",
+  "quadrants/lang/kernel_impl.py": "50b54b052084d6121915197fe283a0ed9921e2ed1f5adb3117077828f5b1b7bc"
+}

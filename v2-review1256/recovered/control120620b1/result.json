@@ -1,0 +1,55 @@
+{
+  "job": "control120620b1",
+  "attempt": "try-1798658395776478272",
+  "ranks": null,
+  "started": 1798658395.776483,
+  "gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+  "finished": 1798658765.104713,
+  "evidence": {
+    "original_gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+    "original_sim": "sha256:158b50f53ca8199ec83421f78dd807add41f97a531c3125c72f65bffdaf94d7d",
+    "engine": "5ab8fcd196b83ff89b84fdc62349d4d656442f8ea986aa57858658e2c1b0d03e",
+    "checks": [
+      {
+        "source": "5a673576939257c924df1e92a4a619d1617121a3a10af134d5be84a067ef8ae6",
+        "copy": "a824e6e91608b1bb10e608d51deaab33c8296568e9e474dcb14e85fa734f41b4",
+        "different": {},
+        "same": true,
+        "ranks": [
+          6,
+          12,
+          40,
+          73,
+          74,
+          78,
+          82
+        ]
+      },
+      {
+        "source": "ff44e681ed67607e15c95cd1cca578bcbcb6c8168883c1b26f327be93e18edf8",
+        "copy": "94fe37bd82438c0eed85371fc73cea264039871d29c9306c80ea279dc3525024",
+        "different": {},
+        "same": true,
+        "ranks": [
+          11,
+          25,
+          42
+        ]
+      },
+      {
+        "source": "661655753f7c9544e94b6b6149bbc602c46b1b6a59705baf2f4f66be640829a7",
+        "copy": "bb2a1605be3b975010285a1f3faedf19fbafb7d7a6a95993266c112485d024d6",
+        "different": {},
+        "same": true,
+        "ranks": [
+          21,
+          80,
+          94
+        ]
+      }
+    ],
+    "training": false,
+    "promote": false
+  },
+  "manifest": "021eb33f02779c421eb9b010ee5d6bf4731011565e4751fba0ea820a38e64139"
+}

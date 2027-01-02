@@ -1,0 +1,645 @@
+{
+  "summary": {
+    "originals": {
+      "matched": 15,
+      "partial": 5,
+      "missing": 20
+    },
+    "live_jobs": {},
+    "live": {
+      "missing": 12
+    },
+    "refinement": {
+      "missing": 3
+    }
+  },
+  "originals": [
+    {
+      "panel": "pair1017gfloor",
+      "filename": "gfloor-dr226102-train3-carry-G-226101-0-DE.npz",
+      "source": "ddadc90569f697bb518cd7bcb1a051905755e5fea6cb213151e50bd62ec5760c",
+      "ranks": [
+        1,
+        60,
+        64
+      ],
+      "copy": "92c3bc566a9f2db4ab3cba1e89b635e09dd6564e4eaeb777746ee92b12927be7",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657161835386366",
+      "manifest": "f449c7a84b0e03c360e21fa0ff9b168ecd51719d3893930bb7ec951cd9342f1c",
+      "result": "8fe988b24dac56740bfd8a5b0c0a85804cbe8a89dff74a39cbc1feee468bd647",
+      "receipt": "96c2156759dec907cc39ad9414c16327cdf39f559d0739876a40c331b6850dc8"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226102-train3-carry-G-226102-0-SE.npz",
+      "source": "e5abaff71bce1041efef91b26935366ce92ceb8e0c0c79a7b7c2319a8341d5e8",
+      "ranks": [
+        2,
+        41,
+        43,
+        51,
+        67
+      ],
+      "copy": "d2a1a37e3a09ce7a6919e8936f90e795db4435a3c7c1771cfab7f7b3b5f82d62",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226101-train3-carry-G-226102-0-SE.npz",
+      "source": "ca6dd0347d726223f07225c947dfcdf41c43a635418cee2b42be7ef277dac2fa",
+      "ranks": [
+        3,
+        55,
+        56,
+        81
+      ],
+      "copy": "3505ec9cfde4232182dd7b450e0589cfd69d611e1665f539e1b956ff7c12786d",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226102-surface3-carry-3-2703892-DE.npz",
+      "source": "ef1c05c6daed559c47c66af9240543fefa9ac4ce725dc0080120186e22d51c43",
+      "ranks": [
+        4
+      ],
+      "status": "partial",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hfloor/result.json"
+    },
+    {
+      "panel": "pair1017gfloor",
+      "filename": "gfloor-dr226102-train3-carry-G-226101-0-SE.npz",
+      "source": "0b456e6f035fbc389f9769c134c53ef56fcdd6805ae3ab9ee16b97a4b41c415e",
+      "ranks": [
+        5,
+        96
+      ],
+      "copy": "809aa9cf5411a2f59e5e936ba784fd881812f54e41fb2d633685882245f3a2c0",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657161835386366",
+      "manifest": "f449c7a84b0e03c360e21fa0ff9b168ecd51719d3893930bb7ec951cd9342f1c",
+      "result": "8fe988b24dac56740bfd8a5b0c0a85804cbe8a89dff74a39cbc1feee468bd647",
+      "receipt": "96c2156759dec907cc39ad9414c16327cdf39f559d0739876a40c331b6850dc8"
+    },
+    {
+      "panel": "control120620b1",
+      "filename": "actor-qualification-1182-m2-new-WQ.npz",
+      "source": "5a673576939257c924df1e92a4a619d1617121a3a10af134d5be84a067ef8ae6",
+      "ranks": [
+        6,
+        12,
+        40,
+        73,
+        74,
+        78,
+        82
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/control120620b1/result.json"
+    },
+    {
+      "panel": "pair1017habrupt",
+      "filename": "habrupt-dr226101-surface3-carry-3-AQ.npz",
+      "source": "0400562590d65ea83dc1b24e79aeb1fd00bba76c638be0e3cde1a3d8fac90830",
+      "ranks": [
+        7,
+        54,
+        72
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017habrupt/result.json"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226102-train3-carry-G-226101-0-SE.npz",
+      "source": "c5849e81bd6bf7bc2570f6f4844d9f375cb90727e4961ee9089659e85af12eb6",
+      "ranks": [
+        8
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017gload/result.json"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226101-surface3-carry-3-2703892-AQ.npz",
+      "source": "12fe2231674c3ffd4526f2fc9885c912877dd8f127ec3499c715fdc95cd7ff7c",
+      "ranks": [
+        9
+      ],
+      "status": "partial",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hfloor/result.json"
+    },
+    {
+      "panel": "control120610b1",
+      "filename": "actor-qualification-1182-m2-new-AQ.npz",
+      "source": "3e37d6eadd34058e9d12f0ae690da6b98867d9b5098de630822fc61d7571f241",
+      "ranks": [
+        10,
+        31
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/control120610b1/result.json"
+    },
+    {
+      "panel": "control120620b1",
+      "filename": "actor-qualification-1182-m2-new-AQ.npz",
+      "source": "ff44e681ed67607e15c95cd1cca578bcbcb6c8168883c1b26f327be93e18edf8",
+      "ranks": [
+        11,
+        25,
+        42
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/control120620b1/result.json"
+    },
+    {
+      "panel": "control120610b0",
+      "filename": "actor-qualification-1182-m2-weak-SE.npz",
+      "source": "8ed3726dc13fd20b9f90af2092904602ba69d87070c6fc212eaf665d32d9124e",
+      "ranks": [
+        13,
+        36,
+        75,
+        83
+      ],
+      "copy": "cbce84ecf934e759a913fdcf0bf8ab4ec517bb96c8e0c7c584f2b18902b388ec",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798656807298856281",
+      "manifest": "d75c33d5be403daece96f28c1907c8932524739d4732836f5660d0f4dd61140c",
+      "result": "a554104f75b71d8cc4725dfc98596f1e24ce256a3289b277fd43d8aa11c10834",
+      "receipt": "1ed21d412440a8b2b138011ce0ad092803f15c3fa1e3d2288fd79c0e556a214a"
+    },
+    {
+      "panel": "pair1017gfloor",
+      "filename": "gfloor-dr226101-train3-carry-G-226101-0-AQ.npz",
+      "source": "22cb20ab3c97a148314efcf49c0338aeb37142dea01b8db909074fb788743e20",
+      "ranks": [
+        14
+      ],
+      "copy": "436111ccfd6da22e1db33707d4b52e5bcb08d7b07c2b900fce9bac3ea3d463c7",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657161835386366",
+      "manifest": "f449c7a84b0e03c360e21fa0ff9b168ecd51719d3893930bb7ec951cd9342f1c",
+      "result": "8fe988b24dac56740bfd8a5b0c0a85804cbe8a89dff74a39cbc1feee468bd647",
+      "receipt": "96c2156759dec907cc39ad9414c16327cdf39f559d0739876a40c331b6850dc8"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226102-surface3-carry-3-2703892-AQ.npz",
+      "source": "eabf418e76cb2204f03cb5b343c3a27c9e136c2aaa5eacbcceac20bd90a5505b",
+      "ranks": [
+        15,
+        91
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hload/result.json"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226101-train3-carry-G-226102-0-DE.npz",
+      "source": "0ca5d456c33cf436a1bfdeb6ab8cd912e2cd18c011882a4d223109842eddb97e",
+      "ranks": [
+        16
+      ],
+      "copy": "7d7c208133c5e60b2d52a464e25810c60012384c0c206a57ab750a405a9500bb",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017gfloor",
+      "filename": "gfloor-dr226101-train3-carry-G-226101-0-SE.npz",
+      "source": "927e4210135203dfa1e4396789cf595459dfcbb0c3603228387795c44d80cc0c",
+      "ranks": [
+        17,
+        59,
+        61,
+        69,
+        85
+      ],
+      "copy": "6945bac5ac08cc10343c547de067d9463530469141158860c6560a38d9a9bb07",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657161835386366",
+      "manifest": "f449c7a84b0e03c360e21fa0ff9b168ecd51719d3893930bb7ec951cd9342f1c",
+      "result": "8fe988b24dac56740bfd8a5b0c0a85804cbe8a89dff74a39cbc1feee468bd647",
+      "receipt": "96c2156759dec907cc39ad9414c16327cdf39f559d0739876a40c331b6850dc8"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226101-train3-carry-G-226102-0-WQ.npz",
+      "source": "31ffd09c9e2530d9d8ffb2e6176fe19ebefa695aa44042d7cadbaaebdf49fe42",
+      "ranks": [
+        18,
+        29,
+        32,
+        46
+      ],
+      "copy": "58de76c8b9a7adb67e24559de57cbf55fca2db8e3b8a682c146cf8fc7b86f301",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226102-train3-carry-G-226101-0-AQ.npz",
+      "source": "01e773ffd61a7a1da54142a444e78141f2b3d302c7dac02946c1c789a6dbb68a",
+      "ranks": [
+        19,
+        68
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017gload/result.json"
+    },
+    {
+      "panel": "control120620b0",
+      "filename": "actor-qualification-1182-m2-weak-DE.npz",
+      "source": "d99950ebd8646878bd117341356a2de959fe27060abc4e0874937fa144f35f83",
+      "ranks": [
+        20,
+        45,
+        47,
+        89,
+        92
+      ],
+      "copy": "5b58f7d40e40ed9aff33f3619cce05a7e6d1d25b508c17744b467a2e1c05268b",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798655707371681837",
+      "manifest": "ef402b878654565ebaf89fa034e91394d9a4f7b650758da348c72a7a87bd1d87",
+      "result": "94a3d102ff4bdca8af1212686c787574c0c685f9e6c4f99fa9f0ebc203a508d8",
+      "receipt": "80b2f4baef6f5ac599268e221fd02ca58836a260061ef1c4502b113abd8ddd0b"
+    },
+    {
+      "panel": "control120620b1",
+      "filename": "actor-qualification-1182-m2-new-SE.npz",
+      "source": "661655753f7c9544e94b6b6149bbc602c46b1b6a59705baf2f4f66be640829a7",
+      "ranks": [
+        21,
+        80,
+        94
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/control120620b1/result.json"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226101-train3-carry-G-226101-0-SE.npz",
+      "source": "8360f993a08c97077d6cd2f9e5e30686712dc688460b8f9dc578f178321c459b",
+      "ranks": [
+        22
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017gload/result.json"
+    },
+    {
+      "panel": "control120610b1",
+      "filename": "actor-qualification-1182-m2-new-SE.npz",
+      "source": "42354987e9d72a805a701c4ab7d3136d3ae94c58b17887b065ba0fbd42322c9d",
+      "ranks": [
+        23,
+        33,
+        35,
+        37,
+        76,
+        86
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/control120610b1/result.json"
+    },
+    {
+      "panel": "control120620b0",
+      "filename": "actor-qualification-1182-m2-weak-SE.npz",
+      "source": "b5272a5bb6cd1ce976a7a014201b9d75a4b973eaa08bbc5b9dbb795a3f42dec7",
+      "ranks": [
+        24,
+        52,
+        88
+      ],
+      "copy": "dd92cf941ab7fdc21b86b066169c66c34b1d5953c41ba8cc4f662f99c9009795",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798655707371681837",
+      "manifest": "ef402b878654565ebaf89fa034e91394d9a4f7b650758da348c72a7a87bd1d87",
+      "result": "94a3d102ff4bdca8af1212686c787574c0c685f9e6c4f99fa9f0ebc203a508d8",
+      "receipt": "80b2f4baef6f5ac599268e221fd02ca58836a260061ef1c4502b113abd8ddd0b"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226101-surface3-carry-3-2703892-WQ.npz",
+      "source": "ee1def644f5a470df57c2f8fb43878ace5d4073071c306fa80ddf06466b12393",
+      "ranks": [
+        26
+      ],
+      "status": "partial",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hfloor/result.json"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226102-train3-carry-G-226102-0-WQ.npz",
+      "source": "2b1b6943779ccf7715543f3da03bd12f13679b8de03f24ef31542327b7f09618",
+      "ranks": [
+        27,
+        58,
+        65,
+        71,
+        79
+      ],
+      "copy": "07a10d69962bb38b43b9d804a3c24c512ccea95365f373808dc7597492dc3495",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017habrupt",
+      "filename": "habrupt-dr226101-surface3-carry-3-DE.npz",
+      "source": "f2d992a193ae3361f892d64cddc65c5079d1039ce7adfe06b467dab677881a74",
+      "ranks": [
+        28,
+        87
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017habrupt/result.json"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226101-surface3-carry-3-2703892-WQ.npz",
+      "source": "36820085e0540ba9a19fc41a0d009a8b40ed5eafa1025637f17a679570ec851e",
+      "ranks": [
+        30,
+        63
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hload/result.json"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226102-surface3-carry-3-2703892-SE.npz",
+      "source": "5329fe51430bafa020152d385fe5ec0694d130c19615bdeddcd568d0f49a9fd7",
+      "ranks": [
+        34
+      ],
+      "status": "partial",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hfloor/result.json"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226102-surface3-carry-3-2703892-SE.npz",
+      "source": "4f05d15a7763e1e6628bedbddad7161c6166f6d026d6f1bd43d85b5c73a35756",
+      "ranks": [
+        38
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hload/result.json"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226101-surface3-carry-3-2703892-AQ.npz",
+      "source": "dd98acc7eb6c90f6b8c5ddc787f846eff6d3822ef8db8ee62209b67c46d79649",
+      "ranks": [
+        39
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hload/result.json"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226102-train3-carry-G-226102-0-AQ.npz",
+      "source": "76d31edffc032d4da112c560e473509aa08bc083a015a2da59a1fd9057c9abc5",
+      "ranks": [
+        44
+      ],
+      "copy": "6c1fb1739721426474bf40be448fd38e05e5bdfbb19fb97adec2c3f9e2752953",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "pair1017hload",
+      "filename": "hload-dr226102-surface3-carry-3-2703892-WQ.npz",
+      "source": "ba0b759cf5be961e45017260751d3d3982a004b624b555b68ca601805f470f72",
+      "ranks": [
+        48
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hload/result.json"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226102-train3-carry-G-226101-0-WQ.npz",
+      "source": "86f3516009ec8b6bcada779d36d81b9d258aaf5a75ef70b3f284ac572ab20656",
+      "ranks": [
+        49,
+        90
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017gload/result.json"
+    },
+    {
+      "panel": "control120610b1",
+      "filename": "actor-qualification-1182-m2-new-WQ.npz",
+      "source": "d5b445ef77d7a71b606f0e9550b1dbbf755bb632196592aa464b07efcdd348b8",
+      "ranks": [
+        50
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/control120610b1/result.json"
+    },
+    {
+      "panel": "pair1017hfloor",
+      "filename": "hfloor-dr226102-surface3-carry-3-2703892-WQ.npz",
+      "source": "74243922b357d8d6e1a5522a39039975b606fda439af89a2638d0463abb73f2f",
+      "ranks": [
+        53
+      ],
+      "status": "partial",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017hfloor/result.json"
+    },
+    {
+      "panel": "control120610b0",
+      "filename": "actor-qualification-1182-m2-weak-DE.npz",
+      "source": "6de84d4e062c765ab50d2344f291d2d64a980539e082b3af7f9bcc58caee148d",
+      "ranks": [
+        57,
+        62,
+        66,
+        95
+      ],
+      "copy": "2c94c20eba2aca70b2fa04c659649e0bd3fbf185b428a39eca21933fcab6eb84",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798656807298856281",
+      "manifest": "d75c33d5be403daece96f28c1907c8932524739d4732836f5660d0f4dd61140c",
+      "result": "a554104f75b71d8cc4725dfc98596f1e24ce256a3289b277fd43d8aa11c10834",
+      "receipt": "1ed21d412440a8b2b138011ce0ad092803f15c3fa1e3d2288fd79c0e556a214a"
+    },
+    {
+      "panel": "pair1017gabrupt",
+      "filename": "gabrupt-dr226101-train3-carry-G-226102-0-AQ.npz",
+      "source": "3844b9cd337a9a887ed759f48492f5e7cd548b03b5533c9de0f17c7c28b98d3b",
+      "ranks": [
+        70
+      ],
+      "copy": "a87309f4f8382ba60eb5304d948ef68f90a69aba4feb0bd6bd2926caed2c6e51",
+      "status": "matched",
+      "fields": 15,
+      "differences": {},
+      "local_recheck": false,
+      "attempt": "try-1798657534511281880",
+      "manifest": "2b5aac2753b9444adabb7f08c1e3d0b6d2f362598d91da8f0a9e9c1d0ad9c69c",
+      "result": "99264e179ed63989d8187109023a6ee182359bf529845b91d6b8bb8c59257161",
+      "receipt": "91ef5215c5b7ef1dc1a23f89268ef85ee33da42d71ba441467a473d7f6df6850"
+    },
+    {
+      "panel": "control120610b1",
+      "filename": "actor-qualification-1182-m2-new-DE.npz",
+      "source": "bd4da58798a44524a4e8718d7debec738700bb5030d08b600d2214fc07d429fb",
+      "ranks": [
+        77
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/control120610b1/result.json"
+    },
+    {
+      "panel": "pair1017habrupt",
+      "filename": "habrupt-dr226102-surface3-carry-3-AQ.npz",
+      "source": "7474c091e108d84c64bab46f3586472bf977d499e7551b86cfd6c3f790699aa3",
+      "ranks": [
+        84
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017habrupt/result.json"
+    },
+    {
+      "panel": "pair1017gload",
+      "filename": "gload-dr226102-train3-carry-G-226101-0-DE.npz",
+      "source": "0064ed190b2861c9bb00cc0337d9ad9df957909aa47d83328a1f6f70f0922de8",
+      "ranks": [
+        93
+      ],
+      "status": "missing",
+      "error": "FileNotFoundError workbench/evidence/generated/go2-gen2-1222g1/inc235/bound320/v2-review1256/recovered/pair1017gload/result.json"
+    }
+  ],
+  "live_jobs": {},
+  "live": [
+    {
+      "rank": 5,
+      "status": "missing"
+    },
+    {
+      "rank": 2,
+      "status": "missing"
+    },
+    {
+      "rank": 24,
+      "status": "missing"
+    },
+    {
+      "rank": 1,
+      "status": "missing"
+    },
+    {
+      "rank": 3,
+      "status": "missing"
+    },
+    {
+      "rank": 4,
+      "status": "missing"
+    },
+    {
+      "rank": 6,
+      "status": "missing"
+    },
+    {
+      "rank": 7,
+      "status": "missing"
+    },
+    {
+      "rank": 23,
+      "status": "missing"
+    },
+    {
+      "rank": 28,
+      "status": "missing"
+    },
+    {
+      "rank": 36,
+      "status": "missing"
+    },
+    {
+      "rank": 71,
+      "status": "missing"
+    }
+  ],
+  "refinement": {
+    "high": {
+      "status": "missing"
+    },
+    "low": {
+      "status": "missing"
+    },
+    "action": {
+      "status": "missing"
+    }
+  },
+  "training": false,
+  "promote": false,
+  "inventory": "79c3d6e5162fb855e2349c63f903046b668bead1b2590125036c32a7dd19079e",
+  "scope": "Collection integrity only. Remote comparisons are not local physics replays."
+}

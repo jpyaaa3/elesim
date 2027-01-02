@@ -1,0 +1,63 @@
+{
+  "job": "pair1017hfloor",
+  "attempt": "try-1798658029566562446",
+  "ranks": null,
+  "started": 1798658029.5665689,
+  "gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+  "finished": 1798658395.775352,
+  "evidence": {
+    "original_gpu": "GPU-a40782b2-881c-e285-2a8e-66cae9162a01",
+    "original_sim": "sha256:1cc64bc8bea928d5e8738a943cf2329f0aabdd3f0439027f32e7e464e76a8a7e",
+    "engine": "5ab8fcd196b83ff89b84fdc62349d4d656442f8ea986aa57858658e2c1b0d03e",
+    "checks": [
+      {
+        "source": "ef1c05c6daed559c47c66af9240543fefa9ac4ce725dc0080120186e22d51c43",
+        "copy": "42d807e8234e7afbcbd982261918c04a14578253a9aced535c9cc3c22464875a",
+        "different": {},
+        "same": true,
+        "ranks": [
+          4
+        ]
+      },
+      {
+        "source": "12fe2231674c3ffd4526f2fc9885c912877dd8f127ec3499c715fdc95cd7ff7c",
+        "copy": "dc14de51b28d08125a6057d00745ac1eab43cd5f5ad22a7d5cdc0e534fafbe21",
+        "different": {},
+        "same": true,
+        "ranks": [
+          9
+        ]
+      },
+      {
+        "source": "ee1def644f5a470df57c2f8fb43878ace5d4073071c306fa80ddf06466b12393",
+        "copy": "a81878e40dd4fe66708eff81e1dc2ac4af02f6107b5d3709e362a545efce8f16",
+        "different": {},
+        "same": true,
+        "ranks": [
+          26
+        ]
+      },
+      {
+        "source": "5329fe51430bafa020152d385fe5ec0694d130c19615bdeddcd568d0f49a9fd7",
+        "copy": "bb52e7272cb6f3306694204a3bd7f193b64be00cfdc8b1a825e361f9e12aaed8",
+        "different": {},
+        "same": true,
+        "ranks": [
+          34
+        ]
+      },
+      {
+        "source": "74243922b357d8d6e1a5522a39039975b606fda439af89a2638d0463abb73f2f",
+        "copy": "33ca4793855ac2943a205201ace2ce68f7187f48802d108c94810a0bc7438467",
+        "different": {},
+        "same": true,
+        "ranks": [
+          53
+        ]
+      }
+    ],
+    "training": false,
+    "promote": false
+  },
+  "manifest": "c53fb035e359ea8fa176cabaa3ec2e59a057063755903ec684a65e0e4d67c08e"
+}

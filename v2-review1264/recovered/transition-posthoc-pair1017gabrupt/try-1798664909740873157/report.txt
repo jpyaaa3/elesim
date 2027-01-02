@@ -1,0 +1,4 @@
+teacher96: PASS
+complete=True accepted=True
+scope={"task": "pair1017gabrupt", "training": false, "promote": false, "scope": "diagnostic collection"}
+timings={"preflight_s": 1.26709163794294, "run_s": 392.6392108760774, "input_recheck_s": 0.7472572913393378, "cleanup_s": 0.14682433987036347, "collect_s": 0.07097358908504248, "total_wall_s": 394.8716751378961}

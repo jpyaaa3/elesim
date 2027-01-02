@@ -1,0 +1,72 @@
+{
+  "name": "teacher96",
+  "family": "walking",
+  "scope": {
+    "task": "pair1017habrupt",
+    "training": false,
+    "promote": false,
+    "scope": "diagnostic collection"
+  },
+  "inputs": {
+    "sim_source": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/runtime/docker/sim/app",
+    "protocol_source": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/runtime/common/protocol",
+    "model": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/data/models/assemblies/zed-mini",
+    "arm_camera": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/data/calibration/cameras/zed_mini.hand_eye.json",
+    "sim_yaml": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/payload/config/sim/config.yaml",
+    "research": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1256/compat/pair1017habrupt",
+    "engine": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/engine-input",
+    "cases": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/pair1017habrupt/plans/d2.json",
+    "dr226101": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/jobs-brake780-dr226101/optimized/work/trials/results/dr226101-v10.npz",
+    "dr226102": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/jobs-brake780-dr226102/optimized/work/trials/results/dr226102-v10.npz"
+  },
+  "parameters": {},
+  "stages": [
+    {
+      "name": "probe",
+      "module": "workbench.research.experiments.go2_teacher96_worker",
+      "args": [
+        "replay",
+        "--model",
+        "{model}",
+        "--source",
+        "{research}",
+        "--config",
+        "{sim_yaml}",
+        "--plan",
+        "{cases}",
+        "--output",
+        "{run}/trials",
+        "--engine",
+        "{engine}"
+      ],
+      "role": "sim",
+      "inputs": [
+        "sim_source",
+        "protocol_source",
+        "model",
+        "arm_camera",
+        "sim_yaml",
+        "research",
+        "engine",
+        "cases",
+        "dr226101",
+        "dr226102"
+      ],
+      "group": "",
+      "phase": "run",
+      "gpu": true,
+      "timeout_s": 2400,
+      "reads": [],
+      "writes": [
+        "trials"
+      ],
+      "runtime_sources": [
+        "sim_source",
+        "protocol_source"
+      ]
+    }
+  ],
+  "result": "trials/receipt.json",
+  "gate": "accepted",
+  "schema_version": 1
+}

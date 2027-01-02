@@ -1,0 +1,7 @@
+study,rank,mode,queries,changed,landing,release,stale,written
+live,24,high,19,19,19,18,2,35
+live,24,low,19,19,19,18,2,36
+transition,24,high,47,46,44,45,3,73
+transition,24,low,44,43,41,42,3,69
+transition,36,high,47,46,43,45,5,67
+transition,36,low,42,41,38,41,4,69

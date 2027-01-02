@@ -1,0 +1,1256 @@
+{
+  "adapter_sha256": "fd2c274878fb819baf36a980a1da8cb04a840bc304d8e90269dfb3994dcd0fee",
+  "analysis_sha256": "e3688c073236b1c956a4dcea8b931aa2e4395c1b2b66369df5d4b05a9e6c9ea7",
+  "applied": false,
+  "body_response_verified": false,
+  "files": 12,
+  "force_resolution_Nm": 3e-06,
+  "full_ranks": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    23,
+    24,
+    28,
+    36,
+    71
+  ],
+  "limits_SI": [
+    4.0,
+    4.0,
+    6.0,
+    0.8,
+    0.8,
+    0.6
+  ],
+  "max_nominal_force_error_Nm": 1.6411145509209746e-06,
+  "min_equivalent_rad": 0.0001,
+  "phase": {
+    "decel": {
+      "applicable": 17,
+      "cost_drop_pct_median": 25.741513950276403,
+      "high": {
+        "all_axes_clipped": 7,
+        "axes": {
+          "Fx": {
+            "clipped": 14,
+            "limit": 4.0,
+            "median_abs_raw": 12.948046517347844
+          },
+          "Fy": {
+            "clipped": 14,
+            "limit": 4.0,
+            "median_abs_raw": 13.244332433566612
+          },
+          "Fz": {
+            "clipped": 16,
+            "limit": 6.0,
+            "median_abs_raw": 66.50311081863548
+          },
+          "Mx": {
+            "clipped": 14,
+            "limit": 0.8,
+            "median_abs_raw": 1.8944144125727371
+          },
+          "My": {
+            "clipped": 15,
+            "limit": 0.8,
+            "median_abs_raw": 4.376218568523772
+          },
+          "Mz": {
+            "clipped": 15,
+            "limit": 0.6,
+            "median_abs_raw": 3.1454512089366062
+          }
+        },
+        "changed": 17,
+        "clip_share_median": 0.09554010696987093,
+        "clipped": 17,
+        "clipped_cosine_median": 0.8587078346961128,
+        "clipped_norm_median": 2.3156046563791044,
+        "clipped_share_median": 0.4375171868775336,
+        "meaningful": 17,
+        "meaningful_joints": 134,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.0100901352077567,
+        "raw_cosine_median": 0.7413058536645938,
+        "raw_norm_median": 18.49764716413143,
+        "raw_share_defined": 17,
+        "raw_share_median": 0.05029937827622326,
+        "realized_norm_median": 1.180231903351674,
+        "reasons": {
+          "projected": 17
+        }
+      },
+      "higher_budget_lower_cost": 17,
+      "identical_request": 2,
+      "ineligible": {},
+      "low": {
+        "all_axes_clipped": 5,
+        "axes": {
+          "Fx": {
+            "clipped": 13,
+            "limit": 4.0,
+            "median_abs_raw": 16.099443642453565
+          },
+          "Fy": {
+            "clipped": 13,
+            "limit": 4.0,
+            "median_abs_raw": 15.265422299788847
+          },
+          "Fz": {
+            "clipped": 16,
+            "limit": 6.0,
+            "median_abs_raw": 45.687903725531086
+          },
+          "Mx": {
+            "clipped": 15,
+            "limit": 0.8,
+            "median_abs_raw": 2.2681489179413266
+          },
+          "My": {
+            "clipped": 16,
+            "limit": 0.8,
+            "median_abs_raw": 6.7895448255873045
+          },
+          "Mz": {
+            "clipped": 14,
+            "limit": 0.6,
+            "median_abs_raw": 2.0465920430030593
+          }
+        },
+        "changed": 17,
+        "clip_share_median": 0.10060418250732193,
+        "clipped": 17,
+        "clipped_cosine_median": 0.9260236689551142,
+        "clipped_norm_median": 2.2569540285776006,
+        "clipped_share_median": 0.4597125125783776,
+        "meaningful": 17,
+        "meaningful_joints": 135,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.010167629873369055,
+        "raw_cosine_median": 0.7653261317550685,
+        "raw_norm_median": 16.618629098057795,
+        "raw_share_defined": 17,
+        "raw_share_median": 0.05111523818432031,
+        "realized_norm_median": 1.244157080830558,
+        "reasons": {
+          "projected": 17
+        }
+      },
+      "pair_changed": 15,
+      "pair_meaningful": 15,
+      "pair_meaningful_joints": 66,
+      "pair_peak_equivalent_rad_median": 0.019999999999999973,
+      "pair_raw_share_median": 0.04454568967885133,
+      "paired": 17
+    },
+    "hold": {
+      "applicable": 0,
+      "cost_drop_pct_median": null,
+      "high": {
+        "all_axes_clipped": 0,
+        "axes": {
+          "Fx": {
+            "clipped": 0,
+            "limit": 4.0,
+            "median_abs_raw": null
+          },
+          "Fy": {
+            "clipped": 0,
+            "limit": 4.0,
+            "median_abs_raw": null
+          },
+          "Fz": {
+            "clipped": 0,
+            "limit": 6.0,
+            "median_abs_raw": null
+          },
+          "Mx": {
+            "clipped": 0,
+            "limit": 0.8,
+            "median_abs_raw": null
+          },
+          "My": {
+            "clipped": 0,
+            "limit": 0.8,
+            "median_abs_raw": null
+          },
+          "Mz": {
+            "clipped": 0,
+            "limit": 0.6,
+            "median_abs_raw": null
+          }
+        },
+        "changed": 0,
+        "clip_share_median": null,
+        "clipped": 0,
+        "clipped_cosine_median": null,
+        "clipped_norm_median": null,
+        "clipped_share_median": null,
+        "meaningful": 0,
+        "meaningful_joints": 0,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": null,
+        "raw_cosine_median": null,
+        "raw_norm_median": null,
+        "raw_share_defined": 0,
+        "raw_share_median": null,
+        "realized_norm_median": null,
+        "reasons": {}
+      },
+      "higher_budget_lower_cost": 0,
+      "identical_request": 0,
+      "ineligible": {
+        "hold": 5
+      },
+      "low": {
+        "all_axes_clipped": 0,
+        "axes": {
+          "Fx": {
+            "clipped": 0,
+            "limit": 4.0,
+            "median_abs_raw": null
+          },
+          "Fy": {
+            "clipped": 0,
+            "limit": 4.0,
+            "median_abs_raw": null
+          },
+          "Fz": {
+            "clipped": 0,
+            "limit": 6.0,
+            "median_abs_raw": null
+          },
+          "Mx": {
+            "clipped": 0,
+            "limit": 0.8,
+            "median_abs_raw": null
+          },
+          "My": {
+            "clipped": 0,
+            "limit": 0.8,
+            "median_abs_raw": null
+          },
+          "Mz": {
+            "clipped": 0,
+            "limit": 0.6,
+            "median_abs_raw": null
+          }
+        },
+        "changed": 0,
+        "clip_share_median": null,
+        "clipped": 0,
+        "clipped_cosine_median": null,
+        "clipped_norm_median": null,
+        "clipped_share_median": null,
+        "meaningful": 0,
+        "meaningful_joints": 0,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": null,
+        "raw_cosine_median": null,
+        "raw_norm_median": null,
+        "raw_share_defined": 0,
+        "raw_share_median": null,
+        "realized_norm_median": null,
+        "reasons": {}
+      },
+      "pair_changed": 0,
+      "pair_meaningful": 0,
+      "pair_meaningful_joints": 0,
+      "pair_peak_equivalent_rad_median": null,
+      "pair_raw_share_median": null,
+      "paired": 5
+    },
+    "place_FL": {
+      "applicable": 23,
+      "cost_drop_pct_median": 32.281417068071406,
+      "high": {
+        "all_axes_clipped": 18,
+        "axes": {
+          "Fx": {
+            "clipped": 23,
+            "limit": 4.0,
+            "median_abs_raw": 35.85486088665661
+          },
+          "Fy": {
+            "clipped": 23,
+            "limit": 4.0,
+            "median_abs_raw": 20.930934846565535
+          },
+          "Fz": {
+            "clipped": 22,
+            "limit": 6.0,
+            "median_abs_raw": 70.53021531452285
+          },
+          "Mx": {
+            "clipped": 23,
+            "limit": 0.8,
+            "median_abs_raw": 6.189912579434725
+          },
+          "My": {
+            "clipped": 20,
+            "limit": 0.8,
+            "median_abs_raw": 5.2291390071136
+          },
+          "Mz": {
+            "clipped": 21,
+            "limit": 0.6,
+            "median_abs_raw": 3.720108680639288
+          }
+        },
+        "changed": 23,
+        "clip_share_median": 0.10251994962929731,
+        "clipped": 23,
+        "clipped_cosine_median": 0.9987575962902628,
+        "clipped_norm_median": 2.449489742783178,
+        "clipped_share_median": 0.9834077436830649,
+        "meaningful": 23,
+        "meaningful_joints": 150,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.009999995882103319,
+        "raw_cosine_median": 0.8949244661849215,
+        "raw_norm_median": 21.738677420998183,
+        "raw_share_defined": 23,
+        "raw_share_median": 0.10084970041800638,
+        "realized_norm_median": 2.35929415991059,
+        "reasons": {
+          "projected": 23
+        }
+      },
+      "higher_budget_lower_cost": 23,
+      "identical_request": 3,
+      "ineligible": {},
+      "low": {
+        "all_axes_clipped": 8,
+        "axes": {
+          "Fx": {
+            "clipped": 21,
+            "limit": 4.0,
+            "median_abs_raw": 21.172374265833017
+          },
+          "Fy": {
+            "clipped": 19,
+            "limit": 4.0,
+            "median_abs_raw": 18.75831878069808
+          },
+          "Fz": {
+            "clipped": 21,
+            "limit": 6.0,
+            "median_abs_raw": 56.90320849081601
+          },
+          "Mx": {
+            "clipped": 15,
+            "limit": 0.8,
+            "median_abs_raw": 3.974344496286921
+          },
+          "My": {
+            "clipped": 20,
+            "limit": 0.8,
+            "median_abs_raw": 2.8877010901302267
+          },
+          "Mz": {
+            "clipped": 22,
+            "limit": 0.6,
+            "median_abs_raw": 4.111835320654889
+          }
+        },
+        "changed": 23,
+        "clip_share_median": 0.10831830112873672,
+        "clipped": 23,
+        "clipped_cosine_median": 0.9923754738538337,
+        "clipped_norm_median": 2.31446833254473,
+        "clipped_share_median": 0.9569142459299501,
+        "meaningful": 23,
+        "meaningful_joints": 155,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.009999999999999998,
+        "raw_cosine_median": 0.8809712083951577,
+        "raw_norm_median": 18.677434892473485,
+        "raw_share_defined": 23,
+        "raw_share_median": 0.10043969512430696,
+        "realized_norm_median": 2.1711694180296717,
+        "reasons": {
+          "projected": 23
+        }
+      },
+      "pair_changed": 20,
+      "pair_meaningful": 20,
+      "pair_meaningful_joints": 124,
+      "pair_peak_equivalent_rad_median": 0.008497212337873705,
+      "pair_raw_share_median": 0.07701263196876196,
+      "paired": 23
+    },
+    "place_FR": {
+      "applicable": 19,
+      "cost_drop_pct_median": 33.64463082674785,
+      "high": {
+        "all_axes_clipped": 12,
+        "axes": {
+          "Fx": {
+            "clipped": 18,
+            "limit": 4.0,
+            "median_abs_raw": 29.71314654464154
+          },
+          "Fy": {
+            "clipped": 16,
+            "limit": 4.0,
+            "median_abs_raw": 20.495506767802425
+          },
+          "Fz": {
+            "clipped": 19,
+            "limit": 6.0,
+            "median_abs_raw": 95.95211356954795
+          },
+          "Mx": {
+            "clipped": 18,
+            "limit": 0.8,
+            "median_abs_raw": 3.7119712480129223
+          },
+          "My": {
+            "clipped": 18,
+            "limit": 0.8,
+            "median_abs_raw": 3.602001724414487
+          },
+          "Mz": {
+            "clipped": 16,
+            "limit": 0.6,
+            "median_abs_raw": 2.7542340780104033
+          }
+        },
+        "changed": 19,
+        "clip_share_median": 0.08411827566056583,
+        "clipped": 19,
+        "clipped_cosine_median": 0.9996760498027115,
+        "clipped_norm_median": 2.449489742783178,
+        "clipped_share_median": 0.9836918582436258,
+        "meaningful": 19,
+        "meaningful_joints": 135,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.009974886597717392,
+        "raw_cosine_median": 0.8504660515544611,
+        "raw_norm_median": 25.001263627818954,
+        "raw_share_defined": 19,
+        "raw_share_median": 0.08352465654187366,
+        "realized_norm_median": 2.4029194720110127,
+        "reasons": {
+          "projected": 19
+        }
+      },
+      "higher_budget_lower_cost": 19,
+      "identical_request": 1,
+      "ineligible": {},
+      "low": {
+        "all_axes_clipped": 6,
+        "axes": {
+          "Fx": {
+            "clipped": 15,
+            "limit": 4.0,
+            "median_abs_raw": 16.192941415765326
+          },
+          "Fy": {
+            "clipped": 15,
+            "limit": 4.0,
+            "median_abs_raw": 8.833777292432291
+          },
+          "Fz": {
+            "clipped": 19,
+            "limit": 6.0,
+            "median_abs_raw": 84.46962488451007
+          },
+          "Mx": {
+            "clipped": 16,
+            "limit": 0.8,
+            "median_abs_raw": 3.288195900639046
+          },
+          "My": {
+            "clipped": 18,
+            "limit": 0.8,
+            "median_abs_raw": 5.031649690322839
+          },
+          "Mz": {
+            "clipped": 18,
+            "limit": 0.6,
+            "median_abs_raw": 5.29088993562417
+          }
+        },
+        "changed": 19,
+        "clip_share_median": 0.08420595690331917,
+        "clipped": 19,
+        "clipped_cosine_median": 0.9947016097149642,
+        "clipped_norm_median": 2.348361783347028,
+        "clipped_share_median": 0.9765669892923093,
+        "meaningful": 19,
+        "meaningful_joints": 137,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.00998282824748406,
+        "raw_cosine_median": 0.8377125418466969,
+        "raw_norm_median": 22.403521856657807,
+        "raw_share_defined": 19,
+        "raw_share_median": 0.08131217773698667,
+        "realized_norm_median": 2.2248648198574537,
+        "reasons": {
+          "projected": 19
+        }
+      },
+      "pair_changed": 18,
+      "pair_meaningful": 18,
+      "pair_meaningful_joints": 124,
+      "pair_peak_equivalent_rad_median": 0.009805546868857484,
+      "pair_raw_share_median": 0.08623963029046923,
+      "paired": 19
+    },
+    "place_RL": {
+      "applicable": 28,
+      "cost_drop_pct_median": 19.146739580784228,
+      "high": {
+        "all_axes_clipped": 14,
+        "axes": {
+          "Fx": {
+            "clipped": 24,
+            "limit": 4.0,
+            "median_abs_raw": 9.532217056173774
+          },
+          "Fy": {
+            "clipped": 25,
+            "limit": 4.0,
+            "median_abs_raw": 20.513051179235873
+          },
+          "Fz": {
+            "clipped": 24,
+            "limit": 6.0,
+            "median_abs_raw": 38.63874980918078
+          },
+          "Mx": {
+            "clipped": 25,
+            "limit": 0.8,
+            "median_abs_raw": 3.470073508157857
+          },
+          "My": {
+            "clipped": 25,
+            "limit": 0.8,
+            "median_abs_raw": 3.304526953393615
+          },
+          "Mz": {
+            "clipped": 27,
+            "limit": 0.6,
+            "median_abs_raw": 2.807798393305328
+          }
+        },
+        "changed": 28,
+        "clip_share_median": 0.12762639062568487,
+        "clipped": 28,
+        "clipped_cosine_median": 0.9989700999920081,
+        "clipped_norm_median": 2.4435181387113594,
+        "clipped_share_median": 0.9712552740396776,
+        "meaningful": 28,
+        "meaningful_joints": 220,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.009964946127966334,
+        "raw_cosine_median": 0.8635039728915906,
+        "raw_norm_median": 16.506741820697478,
+        "raw_share_defined": 28,
+        "raw_share_median": 0.11916876101822285,
+        "realized_norm_median": 2.174323271228295,
+        "reasons": {
+          "projected": 28
+        }
+      },
+      "higher_budget_lower_cost": 28,
+      "identical_request": 5,
+      "ineligible": {},
+      "low": {
+        "all_axes_clipped": 15,
+        "axes": {
+          "Fx": {
+            "clipped": 24,
+            "limit": 4.0,
+            "median_abs_raw": 13.516459660297485
+          },
+          "Fy": {
+            "clipped": 25,
+            "limit": 4.0,
+            "median_abs_raw": 21.147470779797096
+          },
+          "Fz": {
+            "clipped": 25,
+            "limit": 6.0,
+            "median_abs_raw": 49.64347880713283
+          },
+          "Mx": {
+            "clipped": 27,
+            "limit": 0.8,
+            "median_abs_raw": 4.054914022556758
+          },
+          "My": {
+            "clipped": 25,
+            "limit": 0.8,
+            "median_abs_raw": 3.474311306013887
+          },
+          "Mz": {
+            "clipped": 24,
+            "limit": 0.6,
+            "median_abs_raw": 2.5916360847622832
+          }
+        },
+        "changed": 28,
+        "clip_share_median": 0.10849647316207388,
+        "clipped": 28,
+        "clipped_cosine_median": 0.999369369347729,
+        "clipped_norm_median": 2.449489742783178,
+        "clipped_share_median": 0.9684113306830331,
+        "meaningful": 28,
+        "meaningful_joints": 221,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.009977276087526077,
+        "raw_cosine_median": 0.8608220593239608,
+        "raw_norm_median": 18.42405113534488,
+        "raw_share_defined": 28,
+        "raw_share_median": 0.10236458708294086,
+        "realized_norm_median": 2.221709122483457,
+        "reasons": {
+          "projected": 28
+        }
+      },
+      "pair_changed": 23,
+      "pair_meaningful": 23,
+      "pair_meaningful_joints": 173,
+      "pair_peak_equivalent_rad_median": 0.006626607547185581,
+      "pair_raw_share_median": 0.12711634251812665,
+      "paired": 28
+    },
+    "place_RR": {
+      "applicable": 21,
+      "cost_drop_pct_median": 25.002522312194216,
+      "high": {
+        "all_axes_clipped": 13,
+        "axes": {
+          "Fx": {
+            "clipped": 18,
+            "limit": 4.0,
+            "median_abs_raw": 15.315449839175242
+          },
+          "Fy": {
+            "clipped": 19,
+            "limit": 4.0,
+            "median_abs_raw": 15.99683486077122
+          },
+          "Fz": {
+            "clipped": 19,
+            "limit": 6.0,
+            "median_abs_raw": 38.25387600400474
+          },
+          "Mx": {
+            "clipped": 20,
+            "limit": 0.8,
+            "median_abs_raw": 2.885986546112905
+          },
+          "My": {
+            "clipped": 21,
+            "limit": 0.8,
+            "median_abs_raw": 4.195107146653577
+          },
+          "Mz": {
+            "clipped": 16,
+            "limit": 0.6,
+            "median_abs_raw": 3.5093233243207003
+          }
+        },
+        "changed": 21,
+        "clip_share_median": 0.10888047202415395,
+        "clipped": 21,
+        "clipped_cosine_median": 0.9998060484843965,
+        "clipped_norm_median": 2.449489742783178,
+        "clipped_share_median": 0.9811888144471324,
+        "meaningful": 21,
+        "meaningful_joints": 169,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.008923405007780216,
+        "raw_cosine_median": 0.8785015684614771,
+        "raw_norm_median": 15.665218006371141,
+        "raw_share_defined": 21,
+        "raw_share_median": 0.1064985050822488,
+        "realized_norm_median": 2.2852104353550318,
+        "reasons": {
+          "projected": 21
+        }
+      },
+      "higher_budget_lower_cost": 21,
+      "identical_request": 5,
+      "ineligible": {},
+      "low": {
+        "all_axes_clipped": 7,
+        "axes": {
+          "Fx": {
+            "clipped": 16,
+            "limit": 4.0,
+            "median_abs_raw": 11.642967634401035
+          },
+          "Fy": {
+            "clipped": 17,
+            "limit": 4.0,
+            "median_abs_raw": 25.809686634502377
+          },
+          "Fz": {
+            "clipped": 19,
+            "limit": 6.0,
+            "median_abs_raw": 24.476438724223378
+          },
+          "Mx": {
+            "clipped": 19,
+            "limit": 0.8,
+            "median_abs_raw": 4.903427489694312
+          },
+          "My": {
+            "clipped": 16,
+            "limit": 0.8,
+            "median_abs_raw": 4.147666972313603
+          },
+          "Mz": {
+            "clipped": 18,
+            "limit": 0.6,
+            "median_abs_raw": 3.9846593612459427
+          }
+        },
+        "changed": 21,
+        "clip_share_median": 0.10962197766101914,
+        "clipped": 21,
+        "clipped_cosine_median": 0.9996663320990783,
+        "clipped_norm_median": 2.3677046797899344,
+        "clipped_share_median": 0.9695371052624807,
+        "meaningful": 21,
+        "meaningful_joints": 166,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.009579655637609763,
+        "raw_cosine_median": 0.8785001428202526,
+        "raw_norm_median": 19.226979680264638,
+        "raw_share_defined": 21,
+        "raw_share_median": 0.09683075547116972,
+        "realized_norm_median": 2.1994620577855604,
+        "reasons": {
+          "projected": 21
+        }
+      },
+      "pair_changed": 16,
+      "pair_meaningful": 16,
+      "pair_meaningful_joints": 128,
+      "pair_peak_equivalent_rad_median": 0.004227552476255392,
+      "pair_raw_share_median": 0.04152709518891465,
+      "paired": 21
+    },
+    "settle": {
+      "applicable": 28,
+      "cost_drop_pct_median": 24.74138863320783,
+      "high": {
+        "all_axes_clipped": 17,
+        "axes": {
+          "Fx": {
+            "clipped": 26,
+            "limit": 4.0,
+            "median_abs_raw": 17.515697678579713
+          },
+          "Fy": {
+            "clipped": 24,
+            "limit": 4.0,
+            "median_abs_raw": 30.49433022925638
+          },
+          "Fz": {
+            "clipped": 25,
+            "limit": 6.0,
+            "median_abs_raw": 20.12299800863623
+          },
+          "Mx": {
+            "clipped": 24,
+            "limit": 0.8,
+            "median_abs_raw": 3.577110645334434
+          },
+          "My": {
+            "clipped": 26,
+            "limit": 0.8,
+            "median_abs_raw": 2.818959490688914
+          },
+          "Mz": {
+            "clipped": 27,
+            "limit": 0.6,
+            "median_abs_raw": 7.196644831130779
+          }
+        },
+        "changed": 28,
+        "clip_share_median": 0.09746260993516027,
+        "clipped": 28,
+        "clipped_cosine_median": 0.9990037218972307,
+        "clipped_norm_median": 2.449489742783178,
+        "clipped_share_median": 0.9660294150994977,
+        "meaningful": 28,
+        "meaningful_joints": 243,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.009727702309426878,
+        "raw_cosine_median": 0.8349085402314964,
+        "raw_norm_median": 21.677763627556942,
+        "raw_share_defined": 28,
+        "raw_share_median": 0.09158323777634197,
+        "realized_norm_median": 2.2570735273864697,
+        "reasons": {
+          "projected": 28
+        }
+      },
+      "higher_budget_lower_cost": 28,
+      "identical_request": 5,
+      "ineligible": {},
+      "low": {
+        "all_axes_clipped": 15,
+        "axes": {
+          "Fx": {
+            "clipped": 26,
+            "limit": 4.0,
+            "median_abs_raw": 17.7861115191585
+          },
+          "Fy": {
+            "clipped": 27,
+            "limit": 4.0,
+            "median_abs_raw": 33.07610106949217
+          },
+          "Fz": {
+            "clipped": 23,
+            "limit": 6.0,
+            "median_abs_raw": 21.697604885965845
+          },
+          "Mx": {
+            "clipped": 23,
+            "limit": 0.8,
+            "median_abs_raw": 3.342865606598101
+          },
+          "My": {
+            "clipped": 24,
+            "limit": 0.8,
+            "median_abs_raw": 3.7435424558978765
+          },
+          "Mz": {
+            "clipped": 27,
+            "limit": 0.6,
+            "median_abs_raw": 5.494964343052332
+          }
+        },
+        "changed": 28,
+        "clip_share_median": 0.09387958744809312,
+        "clipped": 28,
+        "clipped_cosine_median": 0.9995166325098355,
+        "clipped_norm_median": 2.449489742783178,
+        "clipped_share_median": 0.9735104134410446,
+        "meaningful": 28,
+        "meaningful_joints": 243,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.00895069595379927,
+        "raw_cosine_median": 0.8613586620573813,
+        "raw_norm_median": 20.811655148493145,
+        "raw_share_defined": 28,
+        "raw_share_median": 0.08808355741573903,
+        "realized_norm_median": 2.229541080716633,
+        "reasons": {
+          "projected": 28
+        }
+      },
+      "pair_changed": 23,
+      "pair_meaningful": 23,
+      "pair_meaningful_joints": 184,
+      "pair_peak_equivalent_rad_median": 0.005798831788433587,
+      "pair_raw_share_median": 0.08164981224718978,
+      "paired": 28
+    },
+    "transfer": {
+      "applicable": 6,
+      "cost_drop_pct_median": 25.198641286615782,
+      "high": {
+        "all_axes_clipped": 1,
+        "axes": {
+          "Fx": {
+            "clipped": 6,
+            "limit": 4.0,
+            "median_abs_raw": 17.03047856334268
+          },
+          "Fy": {
+            "clipped": 6,
+            "limit": 4.0,
+            "median_abs_raw": 7.652146432977798
+          },
+          "Fz": {
+            "clipped": 5,
+            "limit": 6.0,
+            "median_abs_raw": 48.2619931407727
+          },
+          "Mx": {
+            "clipped": 4,
+            "limit": 0.8,
+            "median_abs_raw": 2.187858740456048
+          },
+          "My": {
+            "clipped": 5,
+            "limit": 0.8,
+            "median_abs_raw": 3.063841188003859
+          },
+          "Mz": {
+            "clipped": 4,
+            "limit": 0.6,
+            "median_abs_raw": 1.1328249794391607
+          }
+        },
+        "changed": 6,
+        "clip_share_median": 0.19978924741216092,
+        "clipped": 6,
+        "clipped_cosine_median": 0.9995693806366635,
+        "clipped_norm_median": 2.273059862269264,
+        "clipped_share_median": 0.9776503230127107,
+        "meaningful": 6,
+        "meaningful_joints": 57,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.009844107687720018,
+        "raw_cosine_median": 0.8881148208876279,
+        "raw_norm_median": 9.619490445740961,
+        "raw_share_defined": 6,
+        "raw_share_median": 0.1938131597751137,
+        "realized_norm_median": 2.224849387046052,
+        "reasons": {
+          "projected": 6
+        }
+      },
+      "higher_budget_lower_cost": 6,
+      "identical_request": 1,
+      "ineligible": {},
+      "low": {
+        "all_axes_clipped": 3,
+        "axes": {
+          "Fx": {
+            "clipped": 6,
+            "limit": 4.0,
+            "median_abs_raw": 22.530470710655937
+          },
+          "Fy": {
+            "clipped": 4,
+            "limit": 4.0,
+            "median_abs_raw": 10.428151601112994
+          },
+          "Fz": {
+            "clipped": 4,
+            "limit": 6.0,
+            "median_abs_raw": 37.69116553297777
+          },
+          "Mx": {
+            "clipped": 4,
+            "limit": 0.8,
+            "median_abs_raw": 2.1082912653236443
+          },
+          "My": {
+            "clipped": 5,
+            "limit": 0.8,
+            "median_abs_raw": 2.711256600892428
+          },
+          "Mz": {
+            "clipped": 6,
+            "limit": 0.6,
+            "median_abs_raw": 2.140078515255197
+          }
+        },
+        "changed": 6,
+        "clip_share_median": 0.1540945612476376,
+        "clipped": 6,
+        "clipped_cosine_median": 0.9994120169196268,
+        "clipped_norm_median": 2.3857787777308044,
+        "clipped_share_median": 0.9789774295555129,
+        "meaningful": 6,
+        "meaningful_joints": 59,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.009836020905613287,
+        "raw_cosine_median": 0.8505453548030435,
+        "raw_norm_median": 12.903891267369929,
+        "raw_share_defined": 6,
+        "raw_share_median": 0.15162836629909238,
+        "realized_norm_median": 2.3076895077268498,
+        "reasons": {
+          "projected": 6
+        }
+      },
+      "pair_changed": 5,
+      "pair_meaningful": 5,
+      "pair_meaningful_joints": 46,
+      "pair_peak_equivalent_rad_median": 0.002614292947421548,
+      "pair_raw_share_median": 0.07307745561069881,
+      "paired": 6
+    },
+    "walk": {
+      "applicable": 70,
+      "cost_drop_pct_median": 43.80743224677571,
+      "high": {
+        "all_axes_clipped": 39,
+        "axes": {
+          "Fx": {
+            "clipped": 65,
+            "limit": 4.0,
+            "median_abs_raw": 26.688612890407516
+          },
+          "Fy": {
+            "clipped": 60,
+            "limit": 4.0,
+            "median_abs_raw": 19.66276966467195
+          },
+          "Fz": {
+            "clipped": 66,
+            "limit": 6.0,
+            "median_abs_raw": 65.70965747637703
+          },
+          "Mx": {
+            "clipped": 64,
+            "limit": 0.8,
+            "median_abs_raw": 4.2242339546699785
+          },
+          "My": {
+            "clipped": 63,
+            "limit": 0.8,
+            "median_abs_raw": 6.035347070335121
+          },
+          "Mz": {
+            "clipped": 63,
+            "limit": 0.6,
+            "median_abs_raw": 3.04667849663181
+          }
+        },
+        "changed": 70,
+        "clip_share_median": 0.07979461086605434,
+        "clipped": 70,
+        "clipped_cosine_median": 0.9044867568081066,
+        "clipped_norm_median": 2.449489742783178,
+        "clipped_share_median": 0.3572704597694201,
+        "meaningful": 70,
+        "meaningful_joints": 471,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.0101676126661562,
+        "raw_cosine_median": 0.8225616508326664,
+        "raw_norm_median": 25.167944728551035,
+        "raw_share_defined": 70,
+        "raw_share_median": 0.03142755117216213,
+        "realized_norm_median": 1.030132076675517,
+        "reasons": {
+          "projected": 70
+        }
+      },
+      "higher_budget_lower_cost": 70,
+      "identical_request": 8,
+      "ineligible": {},
+      "low": {
+        "all_axes_clipped": 41,
+        "axes": {
+          "Fx": {
+            "clipped": 66,
+            "limit": 4.0,
+            "median_abs_raw": 25.97703737264893
+          },
+          "Fy": {
+            "clipped": 66,
+            "limit": 4.0,
+            "median_abs_raw": 20.075812603927652
+          },
+          "Fz": {
+            "clipped": 66,
+            "limit": 6.0,
+            "median_abs_raw": 57.86367329204123
+          },
+          "Mx": {
+            "clipped": 63,
+            "limit": 0.8,
+            "median_abs_raw": 3.5203428810284585
+          },
+          "My": {
+            "clipped": 67,
+            "limit": 0.8,
+            "median_abs_raw": 8.697927605698855
+          },
+          "Mz": {
+            "clipped": 56,
+            "limit": 0.6,
+            "median_abs_raw": 2.563115398471895
+          }
+        },
+        "changed": 70,
+        "clip_share_median": 0.09266990726320377,
+        "clipped": 70,
+        "clipped_cosine_median": 0.8924933625193077,
+        "clipped_norm_median": 2.449489742783178,
+        "clipped_share_median": 0.3694693724297581,
+        "meaningful": 70,
+        "meaningful_joints": 478,
+        "negative_raw_share": 0,
+        "peak_equivalent_rad_median": 0.010148824263972477,
+        "raw_cosine_median": 0.8243302833431194,
+        "raw_norm_median": 21.942645985213403,
+        "raw_share_defined": 70,
+        "raw_share_median": 0.03475744962348774,
+        "realized_norm_median": 1.0204936372208055,
+        "reasons": {
+          "projected": 70
+        }
+      },
+      "pair_changed": 60,
+      "pair_meaningful": 60,
+      "pair_meaningful_joints": 246,
+      "pair_peak_equivalent_rad_median": 0.019524607508098014,
+      "pair_raw_share_median": 0.0337620298370975,
+      "paired": 70
+    }
+  },
+  "position_resolution_rad": 1e-07,
+  "prefix_ranks": [],
+  "profile": {
+    "backend": "gpu",
+    "budgets": [
+      [
+        4096,
+        2
+      ],
+      [
+        32768,
+        8
+      ]
+    ],
+    "device_kind": "NVIDIA RTX A6000",
+    "force": "world requested GRF N before loads",
+    "jax": "0.4.38",
+    "model": "composite at measured poses, backward COM difference, initial COM height",
+    "motors": "measured -J.T, 0.9 effort speed-derated, gain 1, -0.5dq, no auxiliary",
+    "optimizer_sha256": "c39eded4e969fe9394e7ce701b095fdcd3e4f487f733b0963882c93817c84508",
+    "runner_sha256": "b37b348d7714cf7d0bb9a1a7c9fa339800037ac6c21d077941bda46f428a60da",
+    "scorer": "xla",
+    "solver_sha256": "850d9f985ac3022a5773c0950216a7e15776f8c167ff3f828cd766b472253f84",
+    "support": "two delivered ticks >5N, z<=30mm, exclude place leg, frozen measured stance"
+  },
+  "queries": 240,
+  "repeated": 0,
+  "schema": "teacher96.isolated_authority.v1",
+  "source_inventory_sha256": "79c3d6e5162fb855e2349c63f903046b668bead1b2590125036c32a7dd19079e",
+  "sources": 12,
+  "total": {
+    "applicable": 212,
+    "cost_drop_pct_median": 30.355092551637497,
+    "high": {
+      "all_axes_clipped": 121,
+      "axes": {
+        "Fx": {
+          "clipped": 194,
+          "limit": 4.0,
+          "median_abs_raw": 21.969509595077348
+        },
+        "Fy": {
+          "clipped": 187,
+          "limit": 4.0,
+          "median_abs_raw": 20.632037911499477
+        },
+        "Fz": {
+          "clipped": 196,
+          "limit": 6.0,
+          "median_abs_raw": 52.71246646566797
+        },
+        "Mx": {
+          "clipped": 192,
+          "limit": 0.8,
+          "median_abs_raw": 3.6888903840037144
+        },
+        "My": {
+          "clipped": 193,
+          "limit": 0.8,
+          "median_abs_raw": 4.378318140368204
+        },
+        "Mz": {
+          "clipped": 189,
+          "limit": 0.6,
+          "median_abs_raw": 3.291171029864969
+        }
+      },
+      "changed": 212,
+      "clip_share_median": 0.09180725999307057,
+      "clipped": 212,
+      "clipped_cosine_median": 0.9623899935885399,
+      "clipped_norm_median": 2.449489742783178,
+      "clipped_share_median": 0.8023206373207495,
+      "meaningful": 212,
+      "meaningful_joints": 1579,
+      "negative_raw_share": 0,
+      "peak_equivalent_rad_median": 0.010001981035816463,
+      "raw_cosine_median": 0.8450121374972333,
+      "raw_norm_median": 21.242102589664064,
+      "raw_share_defined": 212,
+      "raw_share_median": 0.06488340527759756,
+      "realized_norm_median": 1.9667043694673922,
+      "reasons": {
+        "projected": 212
+      }
+    },
+    "higher_budget_lower_cost": 212,
+    "identical_request": 30,
+    "ineligible": {
+      "hold": 5
+    },
+    "low": {
+      "all_axes_clipped": 100,
+      "axes": {
+        "Fx": {
+          "clipped": 187,
+          "limit": 4.0,
+          "median_abs_raw": 18.598718316389494
+        },
+        "Fy": {
+          "clipped": 186,
+          "limit": 4.0,
+          "median_abs_raw": 21.1200810160723
+        },
+        "Fz": {
+          "clipped": 193,
+          "limit": 6.0,
+          "median_abs_raw": 51.137206060798164
+        },
+        "Mx": {
+          "clipped": 182,
+          "limit": 0.8,
+          "median_abs_raw": 3.5203428810284585
+        },
+        "My": {
+          "clipped": 191,
+          "limit": 0.8,
+          "median_abs_raw": 5.480638885153313
+        },
+        "Mz": {
+          "clipped": 185,
+          "limit": 0.6,
+          "median_abs_raw": 3.2520286921095845
+        }
+      },
+      "changed": 212,
+      "clip_share_median": 0.10226885256133497,
+      "clipped": 212,
+      "clipped_cosine_median": 0.9579071000503812,
+      "clipped_norm_median": 2.4069079365749575,
+      "clipped_share_median": 0.8636961153048188,
+      "meaningful": 212,
+      "meaningful_joints": 1594,
+      "negative_raw_share": 0,
+      "peak_equivalent_rad_median": 0.010008581640864489,
+      "raw_cosine_median": 0.847349944519149,
+      "raw_norm_median": 19.647862767336925,
+      "raw_share_defined": 212,
+      "raw_share_median": 0.077187952774033,
+      "realized_norm_median": 1.9997377799149474,
+      "reasons": {
+        "projected": 212
+      }
+    },
+    "pair_changed": 180,
+    "pair_meaningful": 180,
+    "pair_meaningful_joints": 1091,
+    "pair_peak_equivalent_rad_median": 0.00957832835333311,
+    "pair_raw_share_median": 0.051347149110707785,
+    "paired": 217
+  },
+  "training_labels": 0,
+  "unpaired": 23
+}

@@ -1,0 +1,233 @@
+time="2026-12-31T04:38:24+09:00" level=warning msg="No services to build"
+time="2026-12-31T04:38:24+09:00" level=warning msg="No services to build"
+ Container elesim-bench-c66d429319144c45-probe Creating 
+ Container elesim-bench-c66d429319144c45-probe Created 
+teacher96 on cuda:0, XLA ((4096, 2), (32768, 8))
+checking file genesis/constants.py
+checking file genesis/engine/solvers/rigid/abd/forward_dynamics.py
+checking file genesis/engine/entities/rigid_entity/rigid_entity.py
+checking file genesis/engine/simulator.py
+checking file genesis/engine/solvers/rigid/collider/collider.py
+checking file genesis/engine/solvers/rigid/rigid_solver.py
+checking file genesis/engine/solvers/rigid/constraint/solver.py
+checking file genesis/engine/solvers/rigid/constraint/solver_breakdown.py
+checking file genesis/engine/solvers/rigid/abd/accessor.py
+checking file genesis/vis/visualizer.py
+checking file genesis/ext/pyrender/font.py
+checking file genesis/vis/rasterizer_context.py
+checking file genesis/ext/pyrender/renderer.py
+checking file genesis/vis/rasterizer.py
+checking file genesis/ext/pyrender/jit_render.py
+checking file genesis/ext/pyrender/utils.py
+checking file quadrants/lang/kernel_impl.py
+checking file quadrants/lang/kernel.py
+checking file quadrants/lang/_rigid_replay.py
+BOOT_GUARD PyMpcForceSolver JaxMppiSolver constructors and dispatch blocked
+[38;5;226m[Genesis] [19:38:51] [WARNING] Link 'FL_hip' has dubious center of mass [x=-0.005, y=0.002, z=-0.000] compared to the bounding box from geometry [x=(-0.046, 0.046), y=(0.060, 0.100), z=(-0.046, 0.046)].[0m
+[38;5;226m[Genesis] [19:38:51] [WARNING] Link 'FL_thigh' has dubious center of mass [x=-0.004, y=-0.022, z=-0.033] compared to the bounding box from geometry [x=(-0.017, 0.017), y=(-0.012, 0.012), z=(-0.162, -0.051)].[0m
+[38;5;226m[Genesis] [19:38:51] [WARNING] Link 'FR_hip' has dubious center of mass [x=-0.005, y=-0.002, z=-0.000] compared to the bounding box from geometry [x=(-0.046, 0.046), y=(-0.100, -0.060), z=(-0.046, 0.046)].[0m
+[38;5;226m[Genesis] [19:38:51] [WARNING] Link 'FR_thigh' has dubious center of mass [x=-0.004, y=0.022, z=-0.033] compared to the bounding box from geometry [x=(-0.017, 0.017), y=(-0.012, 0.012), z=(-0.162, -0.051)].[0m
+[38;5;226m[Genesis] [19:38:51] [WARNING] Link 'RL_hip' has dubious center of mass [x=0.005, y=0.002, z=-0.000] compared to the bounding box from geometry [x=(-0.046, 0.046), y=(0.060, 0.100), z=(-0.046, 0.046)].[0m
+[38;5;226m[Genesis] [19:38:51] [WARNING] Link 'RL_thigh' has dubious center of mass [x=-0.004, y=-0.022, z=-0.033] compared to the bounding box from geometry [x=(-0.017, 0.017), y=(-0.012, 0.012), z=(-0.162, -0.051)].[0m
+[38;5;226m[Genesis] [19:38:51] [WARNING] Link 'RR_hip' has dubious center of mass [x=0.005, y=-0.002, z=-0.000] compared to the bounding box from geometry [x=(-0.046, 0.046), y=(-0.100, -0.060), z=(-0.046, 0.046)].[0m
+[38;5;226m[Genesis] [19:38:51] [WARNING] Link 'RR_thigh' has dubious center of mass [x=-0.004, y=0.022, z=-0.033] compared to the bounding box from geometry [x=(-0.017, 0.017), y=(-0.012, 0.012), z=(-0.162, -0.051)].[0m
+[2026-12-30 19:38:51.288] [CoACD] [info] threshold               0.1
+[2026-12-30 19:38:51.288] [CoACD] [info] max # convex hull       -1
+[2026-12-30 19:38:51.288] [CoACD] [info] preprocess mode         auto
+[2026-12-30 19:38:51.288] [CoACD] [info] preprocess resolution   30
+[2026-12-30 19:38:51.288] [CoACD] [info] pca                     false
+[2026-12-30 19:38:51.288] [CoACD] [info] mcts max depth          3
+[2026-12-30 19:38:51.288] [CoACD] [info] mcts nodes              20
+[2026-12-30 19:38:51.288] [CoACD] [info] mcts iterations         100
+[2026-12-30 19:38:51.288] [CoACD] [info] merge                   true
+[2026-12-30 19:38:51.288] [CoACD] [info] decimate                false
+[2026-12-30 19:38:51.288] [CoACD] [info] max_ch_vertex           256
+[2026-12-30 19:38:51.288] [CoACD] [info] extrude                 false
+[2026-12-30 19:38:51.288] [CoACD] [info] extrude margin          0.1
+[2026-12-30 19:38:51.288] [CoACD] [info] approximate mode        ch
+[2026-12-30 19:38:51.288] [CoACD] [info] seed                    0
+[2026-12-30 19:38:51.288] [CoACD] [info]  - Manifold Check
+[2026-12-30 19:38:51.290] [CoACD] [info] [1/3] Edge check finish
+[2026-12-30 19:38:51.291] [CoACD] [info] 	Triangle self-intersection
+[2026-12-30 19:38:51.291] [CoACD] [info] Manifold Check Time: 0.002865s
+[2026-12-30 19:38:51.291] [CoACD] [info] Mesh Manifoldness: false
+[2026-12-30 19:38:51.291] [CoACD] [info]  - Preprocess
+[2026-12-30 19:38:51.291] [CoACD] [info] Preprocess resolution: 30
+[2026-12-30 19:38:51.355] [CoACD] [info] Preprocess Time: 1.879386s
+[2026-12-30 19:38:51.355] [CoACD] [info] # Points: 3996
+[2026-12-30 19:38:51.356] [CoACD] [info] # Triangles: 7988
+[2026-12-30 19:38:51.356] [CoACD] [info]  - Decomposition (MCTS)
+[2026-12-30 19:38:51.356] [CoACD] [info] iter 0 ---- waiting pool: 1
+[2026-12-30 19:38:51.356] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:38:53.075] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:38:53.075] [CoACD] [info] iter 1 ---- waiting pool: 2
+[2026-12-30 19:38:53.075] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:38:53.075] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:38:54.318] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:38:54.318] [CoACD] [info] iter 2 ---- waiting pool: 2
+[2026-12-30 19:38:54.318] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:38:54.318] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:38:55.001] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:38:55.001] [CoACD] [info] iter 3 ---- waiting pool: 2
+[2026-12-30 19:38:55.001] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:38:55.001] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:38:55.008] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:38:55.008] [CoACD] [info]  - Merge Convex Hulls
+[2026-12-30 19:38:55.042] [CoACD] [info] Compute Time: 3.68683641590178s
+[2026-12-30 19:38:55.042] [CoACD] [info] # Convex Hulls: 4
+[2026-12-30 19:38:55.122] [CoACD] [info] threshold               0.1
+[2026-12-30 19:38:55.122] [CoACD] [info] max # convex hull       -1
+[2026-12-30 19:38:55.122] [CoACD] [info] preprocess mode         auto
+[2026-12-30 19:38:55.122] [CoACD] [info] preprocess resolution   30
+[2026-12-30 19:38:55.122] [CoACD] [info] pca                     false
+[2026-12-30 19:38:55.122] [CoACD] [info] mcts max depth          3
+[2026-12-30 19:38:55.122] [CoACD] [info] mcts nodes              20
+[2026-12-30 19:38:55.122] [CoACD] [info] mcts iterations         100
+[2026-12-30 19:38:55.122] [CoACD] [info] merge                   true
+[2026-12-30 19:38:55.122] [CoACD] [info] decimate                false
+[2026-12-30 19:38:55.122] [CoACD] [info] max_ch_vertex           256
+[2026-12-30 19:38:55.122] [CoACD] [info] extrude                 false
+[2026-12-30 19:38:55.122] [CoACD] [info] extrude margin          0.1
+[2026-12-30 19:38:55.122] [CoACD] [info] approximate mode        ch
+[2026-12-30 19:38:55.122] [CoACD] [info] seed                    0
+[2026-12-30 19:38:55.122] [CoACD] [info]  - Manifold Check
+[2026-12-30 19:38:55.122] [CoACD] [info] 	Unclosed mesh
+[2026-12-30 19:38:55.122] [CoACD] [info] Manifold Check Time: 5.4e-05s
+[2026-12-30 19:38:55.122] [CoACD] [info] Mesh Manifoldness: false
+[2026-12-30 19:38:55.122] [CoACD] [info]  - Preprocess
+[2026-12-30 19:38:55.122] [CoACD] [info] Preprocess resolution: 30
+[2026-12-30 19:38:55.181] [CoACD] [info] Preprocess Time: 3.594661s
+[2026-12-30 19:38:55.181] [CoACD] [info] # Points: 8294
+[2026-12-30 19:38:55.181] [CoACD] [info] # Triangles: 16584
+[2026-12-30 19:38:55.181] [CoACD] [info]  - Decomposition (MCTS)
+[2026-12-30 19:38:55.181] [CoACD] [info] iter 0 ---- waiting pool: 1
+[2026-12-30 19:38:55.181] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:38:57.503] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:38:57.503] [CoACD] [info] iter 1 ---- waiting pool: 2
+[2026-12-30 19:38:57.503] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:38:57.503] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:38:59.408] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:38:59.408] [CoACD] [info] iter 2 ---- waiting pool: 4
+[2026-12-30 19:38:59.408] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:38:59.408] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:39:00.676] [CoACD] [info] Processing [25.0%]
+[2026-12-30 19:39:01.165] [CoACD] [info] Processing [75.0%]
+[2026-12-30 19:39:02.365] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:39:02.365] [CoACD] [info] iter 3 ---- waiting pool: 6
+[2026-12-30 19:39:02.365] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:39:02.365] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:39:02.374] [CoACD] [info] Processing [16.7%]
+[2026-12-30 19:39:02.379] [CoACD] [info] Processing [66.7%]
+[2026-12-30 19:39:02.384] [CoACD] [info] Processing [33.3%]
+[2026-12-30 19:39:02.386] [CoACD] [info] Processing [83.3%]
+[2026-12-30 19:39:02.397] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:39:02.397] [CoACD] [info]  - Merge Convex Hulls
+[2026-12-30 19:39:02.523] [CoACD] [info] Compute Time: 7.341653469949961s
+[2026-12-30 19:39:02.523] [CoACD] [info] # Convex Hulls: 6
+[38;5;226m[Genesis] [19:39:02] [WARNING] Link 'gripper_base' has dubious center of mass [x=0.019, y=0.000, z=-0.065] compared to the bounding box from geometry [x=(-0.026, 0.036), y=(-0.051, 0.051), z=(-0.034, 0.001)].[0m
+[2026-12-30 19:39:02.572] [CoACD] [info] threshold               0.1
+[2026-12-30 19:39:02.572] [CoACD] [info] max # convex hull       -1
+[2026-12-30 19:39:02.572] [CoACD] [info] preprocess mode         auto
+[2026-12-30 19:39:02.572] [CoACD] [info] preprocess resolution   30
+[2026-12-30 19:39:02.572] [CoACD] [info] pca                     false
+[2026-12-30 19:39:02.572] [CoACD] [info] mcts max depth          3
+[2026-12-30 19:39:02.572] [CoACD] [info] mcts nodes              20
+[2026-12-30 19:39:02.572] [CoACD] [info] mcts iterations         100
+[2026-12-30 19:39:02.572] [CoACD] [info] merge                   true
+[2026-12-30 19:39:02.572] [CoACD] [info] decimate                false
+[2026-12-30 19:39:02.572] [CoACD] [info] max_ch_vertex           256
+[2026-12-30 19:39:02.572] [CoACD] [info] extrude                 false
+[2026-12-30 19:39:02.572] [CoACD] [info] extrude margin          0.1
+[2026-12-30 19:39:02.572] [CoACD] [info] approximate mode        ch
+[2026-12-30 19:39:02.572] [CoACD] [info] seed                    0
+[2026-12-30 19:39:02.572] [CoACD] [info]  - Manifold Check
+[2026-12-30 19:39:02.572] [CoACD] [info] 	Unclosed mesh
+[2026-12-30 19:39:02.572] [CoACD] [info] Manifold Check Time: 7.8e-05s
+[2026-12-30 19:39:02.572] [CoACD] [info] Mesh Manifoldness: false
+[2026-12-30 19:39:02.572] [CoACD] [info]  - Preprocess
+[2026-12-30 19:39:02.572] [CoACD] [info] Preprocess resolution: 30
+[2026-12-30 19:39:02.646] [CoACD] [info] Preprocess Time: 4.473353s
+[2026-12-30 19:39:02.646] [CoACD] [info] # Points: 7260
+[2026-12-30 19:39:02.646] [CoACD] [info] # Triangles: 14520
+[2026-12-30 19:39:02.646] [CoACD] [info]  - Decomposition (MCTS)
+[2026-12-30 19:39:02.646] [CoACD] [info] iter 0 ---- waiting pool: 1
+[2026-12-30 19:39:02.646] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:39:05.174] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:39:05.174] [CoACD] [info] iter 1 ---- waiting pool: 2
+[2026-12-30 19:39:05.174] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:39:05.174] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:39:06.727] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:39:06.727] [CoACD] [info] iter 2 ---- waiting pool: 2
+[2026-12-30 19:39:06.727] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:39:06.727] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:39:07.683] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:39:07.684] [CoACD] [info] iter 3 ---- waiting pool: 2
+[2026-12-30 19:39:07.684] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:39:07.684] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:39:07.692] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:39:07.692] [CoACD] [info]  - Merge Convex Hulls
+[2026-12-30 19:39:07.765] [CoACD] [info] Compute Time: 5.118736314121634s
+[2026-12-30 19:39:07.765] [CoACD] [info] # Convex Hulls: 4
+[2026-12-30 19:39:07.838] [CoACD] [info] threshold               0.1
+[2026-12-30 19:39:07.838] [CoACD] [info] max # convex hull       -1
+[2026-12-30 19:39:07.838] [CoACD] [info] preprocess mode         auto
+[2026-12-30 19:39:07.838] [CoACD] [info] preprocess resolution   30
+[2026-12-30 19:39:07.838] [CoACD] [info] pca                     false
+[2026-12-30 19:39:07.838] [CoACD] [info] mcts max depth          3
+[2026-12-30 19:39:07.838] [CoACD] [info] mcts nodes              20
+[2026-12-30 19:39:07.838] [CoACD] [info] mcts iterations         100
+[2026-12-30 19:39:07.838] [CoACD] [info] merge                   true
+[2026-12-30 19:39:07.838] [CoACD] [info] decimate                false
+[2026-12-30 19:39:07.838] [CoACD] [info] max_ch_vertex           256
+[2026-12-30 19:39:07.838] [CoACD] [info] extrude                 false
+[2026-12-30 19:39:07.838] [CoACD] [info] extrude margin          0.1
+[2026-12-30 19:39:07.838] [CoACD] [info] approximate mode        ch
+[2026-12-30 19:39:07.838] [CoACD] [info] seed                    0
+[2026-12-30 19:39:07.838] [CoACD] [info]  - Manifold Check
+[2026-12-30 19:39:07.840] [CoACD] [info] [1/3] Edge check finish
+[2026-12-30 19:39:07.960] [CoACD] [info] [2/3] Self-intersection check finish
+[2026-12-30 19:39:07.960] [CoACD] [info] [3/3] Triangle orientation check finish. Reversed: false
+[2026-12-30 19:39:07.960] [CoACD] [info] Manifold Check Time: 0.1219s
+[2026-12-30 19:39:07.960] [CoACD] [info] Mesh Manifoldness: true
+[2026-12-30 19:39:07.960] [CoACD] [info] # Points: 1090
+[2026-12-30 19:39:07.960] [CoACD] [info] # Triangles: 2176
+[2026-12-30 19:39:07.960] [CoACD] [info]  - Decomposition (MCTS)
+[2026-12-30 19:39:07.960] [CoACD] [info] iter 0 ---- waiting pool: 1
+[2026-12-30 19:39:07.960] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:39:09.031] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:39:09.031] [CoACD] [info] iter 1 ---- waiting pool: 2
+[2026-12-30 19:39:09.031] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:39:09.031] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:39:09.646] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:39:09.646] [CoACD] [info] iter 2 ---- waiting pool: 2
+[2026-12-30 19:39:09.646] [CoACD] [info] Processing [50.0%]
+[2026-12-30 19:39:09.646] [CoACD] [info] Processing [0.0%]
+[2026-12-30 19:39:09.657] [CoACD] [info] Processing [100.0%]
+[2026-12-30 19:39:09.657] [CoACD] [info]  - Merge Convex Hulls
+[2026-12-30 19:39:09.698] [CoACD] [info] Compute Time: 1.7378211268223822s
+[2026-12-30 19:39:09.698] [CoACD] [info] # Convex Hulls: 3
+[38;5;226m[Genesis] [19:39:15] [WARNING] Neutral robot position (qpos0) exceeds joint limits.[0m
+[38;5;226m[Genesis] [19:39:20] [WARNING] Filtered out geometry pairs causing self-collision for the neutral configuration (qpos0): (2, 30), (2, 31), (8, 9), (14, 15), (20, 21), (26, 27). Consider tuning Morph option 'decompose_robot_error_threshold' or specify dedicated collision meshes. This behavior can be disabled by setting Morph option 'enable_neutral_collision=True'.[0m
+/bench/run/trials/engine-u9jzr93_/quadrants/lang/ast/ast_transformer.py:125: UserWarning: [PURE.VIOLATION] WARNING: Accessing global variable N <class 'int'> N is in global vars, therefore violates pure
+  warnings.warn(message)
+BOOT_READY 9ccb811788507ae25597df7cffa02a976ebc492bad3943da6d3c12537c0722ac legs [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] guard_attempts []
+P 5
+RESULT gfloor-dr226102-train3-carry-G-226101-0-SE 807 24.26  tilt [11.03  8.36] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+high 5
+RESULT gfloor-dr226102-train3-carry-G-226101-0-SE 807 32.28  tilt [11.02  8.36] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+RESULT gfloor-dr226102-train3-carry-G-226101-0-SE 807 11.08  tilt [11.02  8.36] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+MEASURED 5 high {'queries': 18, 'changes': 32, 'pre': {}, 'replay': {}}
+low 5
+RESULT gfloor-dr226102-train3-carry-G-226101-0-SE 807 32.95  tilt [10.99  8.36] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+RESULT gfloor-dr226102-train3-carry-G-226101-0-SE 807 11.01  tilt [10.99  8.36] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+MEASURED 5 low {'queries': 17, 'changes': 31, 'pre': {}, 'replay': {}}
+P 1
+RESULT gfloor-dr226102-train3-carry-G-226101-0-DE 787 10.72  tilt [5.72 3.1 ] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+high 1
+RESULT gfloor-dr226102-train3-carry-G-226101-0-DE 787 17.92  tilt [5.72 2.96] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+RESULT gfloor-dr226102-train3-carry-G-226101-0-DE 787 11.25  tilt [5.72 2.96] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+MEASURED 1 high {'queries': 21, 'changes': 37, 'pre': {}, 'replay': {}}
+low 1
+RESULT gfloor-dr226102-train3-carry-G-226101-0-DE 787 17.05  tilt [5.72 3.24] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+RESULT gfloor-dr226102-train3-carry-G-226101-0-DE 787 11.68  tilt [5.72 3.24] stand 50.0 solve {'solve': 0, 'dispatch_measured': 0, 'prepare_prediction': 0, 'submit': 0, 'receive': 0} writes [1.]
+MEASURED 1 low {'queries': 21, 'changes': 37, 'pre': {}, 'replay': {}}

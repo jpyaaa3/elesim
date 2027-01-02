@@ -1,0 +1,22 @@
+{
+  "accepted": true,
+  "scope": "collection only, no motion verdict",
+  "files": {
+    "hload-dr226101-surface3-carry-3-2703892-WQ.npz": "70868718593723a6c88fa9a9d51458cefc880e78bced06714eaba4f2504cffff",
+    "hload-dr226102-surface3-carry-3-2703892-WQ.npz": "45abf85c8b409011b18bf728f744c86caaf889dbff5c9e910f3921011dbb2c14",
+    "hload-dr226101-surface3-carry-3-2703892-WE.npz": "c04aeaf6adbe46fb26e82ad73ad0e63d21f130670e777b76020c5767f30c9e72",
+    "hload-dr226102-surface3-carry-3-2703892-WE.npz": "0afb34fe970c83b1563565d7f9d4a84e2faa759989e9c2b42a9fdd235e274095",
+    "hload-dr226101-surface3-carry-3-2703892-SQ.npz": "a63762f346e99055c38e295d7ec07cf399c9f64d68c20aa2304823d615deed1b",
+    "hload-dr226102-surface3-carry-3-2703892-SQ.npz": "a5149b3fb0fd5dcbc47e00e5a8ef1ae2ecadab141e5515fb39354b8937a87104",
+    "hload-dr226101-surface3-carry-3-2703892-SE.npz": "742d9b7e119df68f8487e20bd9ab9ae6f2e1e0c3ea2343bd9192fa199151c6d6",
+    "hload-dr226102-surface3-carry-3-2703892-SE.npz": "8414d8456187198e028b4abddbb5ea43b8370b9fd1e5492a459545aafe8582b4",
+    "hload-dr226101-surface3-carry-3-2703892-AQ.npz": "9680d26525adf45e378a8540253ddfd874ac3e035ea643496276bbfd40c6c8f2",
+    "hload-dr226102-surface3-carry-3-2703892-AQ.npz": "71d83a46bd0ee1724b8c6292f3931dcd5037da8bc11a55c5a9901eeb6ea4afe0",
+    "hload-dr226101-surface3-carry-3-2703892-AE.npz": "86027588bc444ddc49c85af688a1e26b71a56dec76c6c47182e5d1313cca7f87",
+    "hload-dr226102-surface3-carry-3-2703892-AE.npz": "993746989c07308132590fb3ac5d01edef791a454a5d4580a23ee3f29ec74e3d",
+    "hload-dr226101-surface3-carry-3-2703892-DQ.npz": "8f40d269c1156f2c5c13e2e85c6dd92f688d04fe4804f0bdc97e8716d5e0a029",
+    "hload-dr226102-surface3-carry-3-2703892-DQ.npz": "31783d8f1bb21c93a3e2c6afd14b96d0bce98f02dec662d414313b825410bc33",
+    "hload-dr226101-surface3-carry-3-2703892-DE.npz": "46d40c947a426742d48f00ca37d6a6c9c200a444235a1cbe8dd4efc7083e3297",
+    "hload-dr226102-surface3-carry-3-2703892-DE.npz": "e3b6c337e4614a30ed2a035b20f14c4210fc78a0bcae1b7e39077fb3d224e64c"
+  }
+}

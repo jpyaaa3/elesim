@@ -1,0 +1,56 @@
+{
+  "name": "teacher96",
+  "family": "walking",
+  "scope": {
+    "task": "force",
+    "training": false,
+    "promote": false,
+    "scope": "diagnostic collection"
+  },
+  "inputs": {
+    "sim_source": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1256/payload/runtime/docker/sim/app",
+    "protocol_source": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1256/payload/runtime/common/protocol",
+    "tapes": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1256/public",
+    "catalog": "/home/hckang/ws/newsim/diagnostics/go2-gen2-v2-field413/wrench96-1256/workbench/evidence/curated/planning/go2_wrench_map/teacher96_inventory.csv"
+  },
+  "parameters": {},
+  "stages": [
+    {
+      "name": "probe",
+      "module": "workbench.research.experiments.go2_teacher96_worker",
+      "args": [
+        "force",
+        "--base",
+        "{tapes}",
+        "--inventory",
+        "{catalog}",
+        "--out",
+        "{run}/trials",
+        "--ranks",
+        "8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,25,26,27,29,30,31,32,33,34,35,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96"
+      ],
+      "role": "sim",
+      "inputs": [
+        "sim_source",
+        "protocol_source",
+        "tapes",
+        "catalog"
+      ],
+      "group": "",
+      "phase": "run",
+      "gpu": true,
+      "timeout_s": 2400,
+      "reads": [],
+      "writes": [
+        "trials"
+      ],
+      "runtime_sources": [
+        "sim_source",
+        "protocol_source"
+      ]
+    }
+  ],
+  "result": "trials/receipt.json",
+  "gate": "accepted",
+  "schema_version": 1
+}

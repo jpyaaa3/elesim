@@ -1,0 +1,48 @@
+{
+  "job": "pair1017habrupt",
+  "attempt": "try-1798658765106057696",
+  "ranks": null,
+  "started": 1798658765.1060624,
+  "gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+  "finished": 1798659130.9464633,
+  "evidence": {
+    "original_gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+    "original_sim": "sha256:1cc64bc8bea928d5e8738a943cf2329f0aabdd3f0439027f32e7e464e76a8a7e",
+    "engine": "5ab8fcd196b83ff89b84fdc62349d4d656442f8ea986aa57858658e2c1b0d03e",
+    "checks": [
+      {
+        "source": "0400562590d65ea83dc1b24e79aeb1fd00bba76c638be0e3cde1a3d8fac90830",
+        "copy": "f4175a10d37f3a02b3cf3870390d7890f244eac11a3a9f251a7f83d64123565d",
+        "different": {},
+        "same": true,
+        "ranks": [
+          7,
+          54,
+          72
+        ]
+      },
+      {
+        "source": "f2d992a193ae3361f892d64cddc65c5079d1039ce7adfe06b467dab677881a74",
+        "copy": "22235e73e51136070376be513413755945540275057ddfcb88e13af175c1c1f7",
+        "different": {},
+        "same": true,
+        "ranks": [
+          28,
+          87
+        ]
+      },
+      {
+        "source": "7474c091e108d84c64bab46f3586472bf977d499e7551b86cfd6c3f790699aa3",
+        "copy": "c03a819165a473af1163fab9a28af46178bf7df8188c4d267a7f9a30f74e227f",
+        "different": {},
+        "same": true,
+        "ranks": [
+          84
+        ]
+      }
+    ],
+    "training": false,
+    "promote": false
+  },
+  "manifest": "1444000379152ad3bb71b4fee37fa030ea54b309b7ecf563fd42b0f366f531d4"
+}

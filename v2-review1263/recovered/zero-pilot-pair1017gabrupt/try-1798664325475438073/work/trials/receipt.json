@@ -1,0 +1,1 @@
+{"accepted": true, "promote": false, "scope": "zero controller collection", "training": false, "zero": {"different": {}, "eligible": 240, "equal": true, "observations": "5ecf8377cd7c63fe43c5142be9c637dfa3551d6a15c17855ad785a6b7a5356d5", "parent_drift": {}, "rank": 2, "source": "e5abaff71bce1041efef91b26935366ce92ceb8e0c0c79a7b7c2319a8341d5e8", "ticks": 785}}

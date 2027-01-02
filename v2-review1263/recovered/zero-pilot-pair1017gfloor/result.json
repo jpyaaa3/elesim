@@ -1,0 +1,25 @@
+{
+  "job": "pair1017gfloor",
+  "attempt": "try-1798664126514617278",
+  "ranks": "5",
+  "started": 1798664126.5146315,
+  "gpu": "GPU-bad354e5-f275-d990-caab-8aa0025827d1",
+  "finished": 1798664325.474313,
+  "evidence": {
+    "accepted": true,
+    "promote": false,
+    "scope": "zero controller collection",
+    "training": false,
+    "zero": {
+      "different": {},
+      "eligible": 256,
+      "equal": true,
+      "observations": "d9b52717ffd589dcad4a9ec4762b217b8d8cb29462a5b5f74798cf0a912b6f21",
+      "parent_drift": {},
+      "rank": 5,
+      "source": "0b456e6f035fbc389f9769c134c53ef56fcdd6805ae3ab9ee16b97a4b41c415e",
+      "ticks": 807
+    }
+  },
+  "manifest": "b5c3bb71749889dd5bcadd8bd49d9382914a5d41365c03a62e6bb6e063a6c7a4"
+}
