@@ -1,0 +1,1921 @@
+{
+  "scope": "Static, sampled geometry. Endpoint screens and reset probes alone do not certify motion or lift.",
+  "kernel_sha256": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+  "vertices_sha256": "3bb80731ef037f545dd2c9051803c4d4314c2a752d771397e1daece6c622c9ce",
+  "anchors": [
+    {
+      "diameter_mm": 150,
+      "vertices": [
+        [
+          -98.5,
+          -133.5
+        ],
+        [
+          -44.5,
+          -147.5
+        ],
+        [
+          -23.5,
+          -137.5
+        ]
+      ]
+    },
+    {
+      "diameter_mm": 200,
+      "vertices": [
+        [
+          -70.5,
+          -116.5
+        ],
+        [
+          -36.5,
+          -134.5
+        ],
+        [
+          -13.5,
+          -135.5
+        ]
+      ]
+    }
+  ],
+  "endpoint_screen": [
+    {
+      "diameter_mm": 150,
+      "screen_sha256": "4e816a5b9d5806db4daf45a794cb8f93888ce4a34a559d832819ab6ec4fc4d06",
+      "probe_sha256": "c99793c2794456ebaef8c673c2727d06b38d2971a9d8e31c80c2eb11d4e51aeb",
+      "criterion": "Home safe with <=1mm drift; 1s goal settling and final 0.2s proper two-segment Wrap admission",
+      "candidates": 1205,
+      "static_ready": 544,
+      "extra_preference_8mm_85ticks": 113,
+      "probe_margin_mm": 8.0,
+      "probe_good_ticks": 85,
+      "probed": 113,
+      "passed_reset": 98,
+      "post_restore_ticks": 20,
+      "selected": [
+        {
+          "q_deg": [
+            -98.5,
+            -133.5
+          ],
+          "xy_mm": [
+            -134.09610713517375,
+            152.01468475484694
+          ],
+          "feature": "side",
+          "root": -1,
+          "preparation_margin_mm": 8.385977079884345,
+          "mu_min": 0.18608917362136507,
+          "wrap_good_ticks": 88,
+          "preparation_gap_mm": 9.427167772569433
+        },
+        {
+          "q_deg": [
+            -44.5,
+            -147.5
+          ],
+          "xy_mm": [
+            -128.79645229714805,
+            206.6078513206937
+          ],
+          "feature": "side",
+          "root": -1,
+          "preparation_margin_mm": 8.755261604462962,
+          "mu_min": 0.10822492270006026,
+          "wrap_good_ticks": 99,
+          "preparation_gap_mm": 9.79645229714805
+        },
+        {
+          "q_deg": [
+            -23.5,
+            -137.5
+          ],
+          "xy_mm": [
+            -143.31837006941726,
+            298.8157264357455
+          ],
+          "feature": "side",
+          "root": -1,
+          "preparation_margin_mm": 23.277179376732168,
+          "mu_min": 0.3644841676777907,
+          "wrap_good_ticks": 88,
+          "preparation_gap_mm": 24.318370069417256
+        }
+      ]
+    },
+    {
+      "diameter_mm": 200,
+      "screen_sha256": "5bf55b1fea409d954c11ca2baa941b6489296895ef985d72fdfebb356fea77e4",
+      "probe_sha256": "b2bddd3bcc6666a619ba2764916802b275e5937ebf89971ea65a23a181863838",
+      "criterion": "Home safe with <=1mm drift; 1s goal settling and final 0.2s proper two-segment Wrap admission",
+      "candidates": 419,
+      "static_ready": 149,
+      "extra_preference_8mm_85ticks": 0,
+      "probe_margin_mm": 0.0,
+      "probe_good_ticks": 20,
+      "probed": 149,
+      "passed_reset": 117,
+      "post_restore_ticks": 20,
+      "selected": [
+        {
+          "q_deg": [
+            -70.5,
+            -116.5
+          ],
+          "xy_mm": [
+            -157.64338840403246,
+            169.78209234865835
+          ],
+          "feature": "side",
+          "root": -1,
+          "preparation_margin_mm": 12.602197711347376,
+          "mu_min": 0.3787329594824707,
+          "wrap_good_ticks": 75,
+          "preparation_gap_mm": 13.643388404032464
+        },
+        {
+          "q_deg": [
+            -36.5,
+            -134.5
+          ],
+          "xy_mm": [
+            -145.27176024467408,
+            191.41829496691793
+          ],
+          "feature": "side",
+          "root": -1,
+          "preparation_margin_mm": 0.2305695519889961,
+          "mu_min": 0.22404552773308845,
+          "wrap_good_ticks": 29,
+          "preparation_gap_mm": 1.271760244674084
+        },
+        {
+          "q_deg": [
+            -13.5,
+            -135.5
+          ],
+          "xy_mm": [
+            -145.1736434949192,
+            256.3749791806124
+          ],
+          "feature": "side",
+          "root": -1,
+          "preparation_margin_mm": 0.13245280223410227,
+          "mu_min": 0.35905371089914184,
+          "wrap_good_ticks": 71,
+          "preparation_gap_mm": 1.1736434949191903
+        }
+      ]
+    }
+  ],
+  "same_q_intersection_deg2": 0.0,
+  "slices": [
+    {
+      "diameter_mm": 150,
+      "vertices": [
+        [
+          -98.5,
+          -133.5
+        ],
+        [
+          -44.5,
+          -147.5
+        ],
+        [
+          -23.5,
+          -137.5
+        ]
+      ],
+      "signed_area_deg2": 417.0,
+      "condition_number": 4.138460154736342,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 3.0212279004483134e-11,
+        "min_weight": -7.609468610780823e-13
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 8.385977079884345,
+      "max_mu_min": 0.3644841676777907,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -98.5,
+            -133.5
+          ],
+          [
+            -44.5,
+            -147.5
+          ],
+          [
+            -23.5,
+            -137.5
+          ]
+        ],
+        "signed_area_deg2": 417.0,
+        "condition_number": 4.138460154736342,
+        "inversion": {
+          "total": 45,
+          "recovered": 45,
+          "failures": [],
+          "max_q_error_deg": 3.0212279004483134e-11,
+          "min_weight": -7.609468610780823e-13
+        },
+        "branches": {
+          "side:-1": 45
+        },
+        "min_preparation_margin_mm": 8.385977079884345,
+        "max_mu_min": 0.3644841676777907,
+        "missing_points": [],
+        "rank0_xy_orientation": {
+          "positive": 64
+        },
+        "total": 45,
+        "valid": 45,
+        "roots": 45,
+        "failures": {}
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 6484.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 2199.0,
+          "linear": 2199.0,
+          "d100": 0.0,
+          "d150": 2199.0,
+          "d200": 38.0
+        },
+        "fraction": {
+          "study": 0.3391425046267736,
+          "linear": 0.3391425046267736,
+          "d100": 0.0,
+          "d150": 0.3391425046267736,
+          "d200": 0.005860579888957434
+        },
+        "raster_sha256": "d459bb4d317669890dc2b62e8d3d9fa75e68d4179cbb7c5eae42378bf65c5e94"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 420,
+          "valid": 420,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 420,
+          "valid": 420,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 420,
+          "unsupported": 0
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 11,
+          "unsupported": 191
+        }
+      }
+    },
+    {
+      "diameter_mm": 155,
+      "vertices": [
+        [
+          -95.7,
+          -131.0396646421262
+        ],
+        [
+          -43.7,
+          -146.192049568712
+        ],
+        [
+          -22.500000000000004,
+          -138.28503550845133
+        ]
+      ],
+      "signed_area_deg2": 366.1976457885871,
+      "condition_number": 4.481355973290591,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.557512270005644e-11,
+        "min_weight": -5.887895882562995e-13
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 6.585122655107828,
+      "max_mu_min": 0.348133973346643,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -95.7,
+            -131.8
+          ],
+          [
+            -43.7,
+            -146.2
+          ],
+          [
+            -22.500000000000004,
+            -137.3
+          ]
+        ],
+        "signed_area_deg2": 384.03999999999917,
+        "condition_number": 4.243032669257875,
+        "inversion": {
+          "total": 44,
+          "recovered": 44,
+          "failures": [],
+          "max_q_error_deg": 2.6489033189136535e-11,
+          "min_weight": -3.6936626262763553e-14
+        },
+        "branches": {
+          "side:-1": 44
+        },
+        "min_preparation_margin_mm": 6.548132718803007,
+        "max_mu_min": 0.36091315415409436,
+        "missing_points": [
+          45
+        ],
+        "rank0_xy_orientation": {
+          "positive": 63,
+          "missing": 1
+        },
+        "total": 45,
+        "valid": 44,
+        "roots": 44,
+        "failures": {
+          "final_clear": 1
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 5635.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1864.0,
+          "linear": 1983.0,
+          "d100": 0.0,
+          "d150": 2075.0,
+          "d200": 104.0
+        },
+        "fraction": {
+          "study": 0.3307897071872227,
+          "linear": 0.35190771960958295,
+          "d100": 0.0,
+          "d150": 0.3682342502218279,
+          "d200": 0.018456078083407275
+        },
+        "raster_sha256": "f0ba4a856a6b96e457a40afbc6fa20d2f552b5fdd4e6611ddd1444ab8f0419ba"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 367,
+          "valid": 367,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 385,
+          "valid": 385,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 363,
+          "unsupported": 57
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 25,
+          "unsupported": 177
+        }
+      }
+    },
+    {
+      "diameter_mm": 160,
+      "vertices": [
+        [
+          -92.9,
+          -128.75679235586267
+        ],
+        [
+          -42.900000000000006,
+          -144.8853852536841
+        ],
+        [
+          -21.5,
+          -138.92665947292252
+        ]
+      ],
+      "signed_area_deg2": 321.5440885257284,
+      "condition_number": 4.8532881938874395,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.6427754197335823e-11,
+        "min_weight": -2.7977620220553945e-14
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 4.9265400270474835,
+      "max_mu_min": 0.33422846829352765,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -92.9,
+            -130.10000000000002
+          ],
+          [
+            -42.900000000000006,
+            -144.9
+          ],
+          [
+            -21.5,
+            -137.1
+          ]
+        ],
+        "signed_area_deg2": 353.3600000000001,
+        "condition_number": 4.35170847802979,
+        "inversion": {
+          "total": 44,
+          "recovered": 44,
+          "failures": [],
+          "max_q_error_deg": 1.605826740017539e-11,
+          "min_weight": -5.3734794391857577e-14
+        },
+        "branches": {
+          "side:-1": 44
+        },
+        "min_preparation_margin_mm": 4.8640611415693265,
+        "max_mu_min": 0.3580260952486644,
+        "missing_points": [
+          45
+        ],
+        "rank0_xy_orientation": {
+          "positive": 63,
+          "missing": 1
+        },
+        "total": 45,
+        "valid": 44,
+        "roots": 44,
+        "failures": {
+          "final_clear": 1
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 5032.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1582.0,
+          "linear": 1762.0,
+          "d100": 0.0,
+          "d150": 1543.0,
+          "d200": 178.0
+        },
+        "fraction": {
+          "study": 0.3143879173290938,
+          "linear": 0.3501589825119237,
+          "d100": 0.0,
+          "d150": 0.306637519872814,
+          "d200": 0.035373608903020666
+        },
+        "raster_sha256": "86b7e329ee789fafb06c0f44e1fe4a710b50891fa923ce9fdaf4cd2978d1e019"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 316,
+          "valid": 316,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 353,
+          "valid": 352,
+          "unsupported": 1
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 278,
+          "unsupported": 142
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 42,
+          "unsupported": 160
+        }
+      }
+    },
+    {
+      "diameter_mm": 162.5,
+      "vertices": [
+        [
+          -91.5,
+          -127.68129768448209
+        ],
+        [
+          -42.5,
+          -144.2325987201278
+        ],
+        [
+          -21.0,
+          -139.1869227086024
+        ]
+      ],
+      "signed_area_deg2": 301.5455484155642,
+      "condition_number": 5.045893148912338,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 6.068051603713539e-12,
+        "min_weight": -4.926262493889825e-13
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 4.2535945729839035,
+      "max_mu_min": 0.3283021305831948,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -91.5,
+            -129.25
+          ],
+          [
+            -42.5,
+            -144.25
+          ],
+          [
+            -21.0,
+            -137.0
+          ]
+        ],
+        "signed_area_deg2": 338.875,
+        "condition_number": 4.407278171478785,
+        "inversion": {
+          "total": 44,
+          "recovered": 44,
+          "failures": [],
+          "max_q_error_deg": 1.7678312190331424e-11,
+          "min_weight": -5.606626274357041e-13
+        },
+        "branches": {
+          "side:-1": 44
+        },
+        "min_preparation_margin_mm": 4.182650194229982,
+        "max_mu_min": 0.35683981207989157,
+        "missing_points": [
+          45
+        ],
+        "rank0_xy_orientation": {
+          "positive": 63,
+          "missing": 1
+        },
+        "total": 45,
+        "valid": 44,
+        "roots": 44,
+        "failures": {
+          "final_clear": 1
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 4747.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1461.0,
+          "linear": 1663.0,
+          "d100": 0.0,
+          "d150": 1301.0,
+          "d200": 218.0
+        },
+        "fraction": {
+          "study": 0.3077733305245418,
+          "linear": 0.3503265220139035,
+          "d100": 0.0,
+          "d150": 0.2740678323151464,
+          "d200": 0.04592374131030124
+        },
+        "raster_sha256": "7f0c5fed1fb6a6e904e240e89799aecf52dd74e1f2e3774b9efecc5a1e63a2bb"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 302,
+          "valid": 302,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 340,
+          "valid": 339,
+          "unsupported": 1
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 243,
+          "unsupported": 177
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 52,
+          "unsupported": 150
+        }
+      }
+    },
+    {
+      "diameter_mm": 165,
+      "vertices": [
+        [
+          -90.1,
+          -126.6492481038263
+        ],
+        [
+          -42.099999999999994,
+          -143.58021065589992
+        ],
+        [
+          -20.5,
+          -139.4029591500831
+        ]
+      ],
+      "signed_area_deg2": 283.10843170199894,
+      "condition_number": 5.239328996777507,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 5.940205265085457e-12,
+        "min_weight": -2.2715163083830703e-13
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 3.6676522696730594,
+      "max_mu_min": 0.32312289032074565,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -90.1,
+            -128.39999999999998
+          ],
+          [
+            -42.099999999999994,
+            -143.6
+          ],
+          [
+            -20.5,
+            -136.9
+          ]
+        ],
+        "signed_area_deg2": 324.9599999999999,
+        "condition_number": 4.463442285617094,
+        "inversion": {
+          "total": 44,
+          "recovered": 44,
+          "failures": [],
+          "max_q_error_deg": 8.526619409865441e-12,
+          "min_weight": -6.312823233137445e-13
+        },
+        "branches": {
+          "side:-1": 44
+        },
+        "min_preparation_margin_mm": 3.590878357813242,
+        "max_mu_min": 0.35582500006672135,
+        "missing_points": [
+          45
+        ],
+        "rank0_xy_orientation": {
+          "positive": 63,
+          "missing": 1
+        },
+        "total": 45,
+        "valid": 44,
+        "roots": 44,
+        "failures": {
+          "final_clear": 1
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 4327.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1336.0,
+          "linear": 1550.0,
+          "d100": 0.0,
+          "d150": 1087.0,
+          "d200": 259.0
+        },
+        "fraction": {
+          "study": 0.3087589553963485,
+          "linear": 0.3582158539403744,
+          "d100": 0.0,
+          "d150": 0.25121331176334644,
+          "d200": 0.05985671365842385
+        },
+        "raster_sha256": "a09b2aa5de9b5e0d829838bebd61fb212c997de2312dc5c750d3dcc050bba386"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 284,
+          "valid": 284,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 324,
+          "valid": 322,
+          "unsupported": 2
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 213,
+          "unsupported": 207
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 61,
+          "unsupported": 141
+        }
+      }
+    },
+    {
+      "diameter_mm": 170,
+      "vertices": [
+        [
+          -87.3,
+          -124.71362298797774
+        ],
+        [
+          -41.3,
+          -142.27673244046588
+        ],
+        [
+          -19.5,
+          -139.6897858204651
+        ]
+      ],
+      "signed_area_deg2": 250.93766529213883,
+      "condition_number": 5.612909140206662,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.4466651845023314e-11,
+        "min_weight": -1.0020124826489197e-14
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 2.7124567994054054,
+      "max_mu_min": 0.3152052148977446,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -87.3,
+            -126.69999999999999
+          ],
+          [
+            -41.3,
+            -142.3
+          ],
+          [
+            -19.5,
+            -136.7
+          ]
+        ],
+        "signed_area_deg2": 298.8400000000007,
+        "condition_number": 4.576640318952929,
+        "inversion": {
+          "total": 43,
+          "recovered": 43,
+          "failures": [],
+          "max_q_error_deg": 5.343286097267161e-12,
+          "min_weight": -1.0103029524088925e-13
+        },
+        "branches": {
+          "side:-1": 43
+        },
+        "min_preparation_margin_mm": 2.631004307195557,
+        "max_mu_min": 0.3543083692931264,
+        "missing_points": [
+          44,
+          45
+        ],
+        "rank0_xy_orientation": {
+          "positive": 61,
+          "missing": 3
+        },
+        "total": 45,
+        "valid": 43,
+        "roots": 43,
+        "failures": {
+          "final_clear": 2
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 3838.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1142.0,
+          "linear": 1356.0,
+          "d100": 0.0,
+          "d150": 761.0,
+          "d200": 340.0
+        },
+        "fraction": {
+          "study": 0.2975508077123502,
+          "linear": 0.3533090151120375,
+          "d100": 0.0,
+          "d150": 0.1982803543512246,
+          "d200": 0.08858780614903596
+        },
+        "raster_sha256": "ea9cff3ca2a5667fbadd6124e240e58f1dc2a07150f55b1456deda39312698ca"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 251,
+          "valid": 251,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 298,
+          "valid": 297,
+          "unsupported": 1
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 157,
+          "unsupported": 263
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 80,
+          "unsupported": 122
+        }
+      }
+    },
+    {
+      "diameter_mm": 175,
+      "vertices": [
+        [
+          -84.5,
+          -122.94598091847307
+        ],
+        [
+          -40.5,
+          -140.97514587562608
+        ],
+        [
+          -18.5,
+          -139.75988729989223
+        ]
+      ],
+      "signed_area_deg2": 225.056503194828,
+      "condition_number": 5.933322803987298,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.7000717451187176e-12,
+        "min_weight": -6.782050665180482e-15
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 1.985156273647821,
+      "max_mu_min": 0.31783218325016843,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -84.5,
+            -125.0
+          ],
+          [
+            -40.5,
+            -141.0
+          ],
+          [
+            -18.5,
+            -136.5
+          ]
+        ],
+        "signed_area_deg2": 275.0,
+        "condition_number": 4.689008002748067,
+        "inversion": {
+          "total": 44,
+          "recovered": 44,
+          "failures": [],
+          "max_q_error_deg": 2.333422452418678e-11,
+          "min_weight": -2.4202861936828413e-14
+        },
+        "branches": {
+          "side:-1": 44
+        },
+        "min_preparation_margin_mm": 1.9067092802605752,
+        "max_mu_min": 0.35347110082646,
+        "missing_points": [
+          45
+        ],
+        "rank0_xy_orientation": {
+          "positive": 63,
+          "missing": 1
+        },
+        "total": 45,
+        "valid": 44,
+        "roots": 44,
+        "failures": {
+          "final_clear": 1
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 3251.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 969.0,
+          "linear": 1193.0,
+          "d100": 0.0,
+          "d150": 496.0,
+          "d200": 424.0
+        },
+        "fraction": {
+          "study": 0.2980621347277761,
+          "linear": 0.36696401107351584,
+          "d100": 0.0,
+          "d150": 0.15256844047985235,
+          "d200": 0.13042140879729314
+        },
+        "raster_sha256": "b08a3462a60508c335ad4344fe664a1bc77da90c87e560f3742e3179ed9519c6"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 227,
+          "valid": 227,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 278,
+          "valid": 277,
+          "unsupported": 1
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 113,
+          "unsupported": 307
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 102,
+          "unsupported": 100
+        }
+      }
+    },
+    {
+      "diameter_mm": 180,
+      "vertices": [
+        [
+          -81.7,
+          -121.34234039279941
+        ],
+        [
+          -39.7,
+          -139.67562138930248
+        ],
+        [
+          -17.5,
+          -139.5817563706347
+        ]
+      ],
+      "signed_area_deg2": 205.4705844532072,
+      "condition_number": 6.147125790122893,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.1457157353758233e-13,
+        "min_weight": -7.976159415485589e-15
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 1.4287898943116526,
+      "max_mu_min": 0.3338538504882708,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -81.7,
+            -123.3
+          ],
+          [
+            -39.7,
+            -139.7
+          ],
+          [
+            -17.5,
+            -136.3
+          ]
+        ],
+        "signed_area_deg2": 253.43999999999943,
+        "condition_number": 4.797393105170766,
+        "inversion": {
+          "total": 44,
+          "recovered": 44,
+          "failures": [],
+          "max_q_error_deg": 1.9127831562333324e-11,
+          "min_weight": -8.379963389870682e-13
+        },
+        "branches": {
+          "side:-1": 44
+        },
+        "min_preparation_margin_mm": 1.359254099894944,
+        "max_mu_min": 0.35330449710916345,
+        "missing_points": [
+          45
+        ],
+        "rank0_xy_orientation": {
+          "positive": 63,
+          "missing": 1
+        },
+        "total": 45,
+        "valid": 44,
+        "roots": 44,
+        "failures": {
+          "final_clear": 1
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 2845.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 840.0,
+          "linear": 1038.0,
+          "d100": 0.0,
+          "d150": 323.0,
+          "d200": 499.0
+        },
+        "fraction": {
+          "study": 0.29525483304042177,
+          "linear": 0.3648506151142355,
+          "d100": 0.0,
+          "d150": 0.11353251318101933,
+          "d200": 0.17539543057996484
+        },
+        "raster_sha256": "39715c33c88f03a9d67c56138245452391adc7d7f80a5b7603dbaa5c9e66d825"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 213,
+          "valid": 213,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 255,
+          "valid": 255,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 79,
+          "unsupported": 341
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 127,
+          "unsupported": 75
+        }
+      }
+    },
+    {
+      "diameter_mm": 185,
+      "vertices": [
+        [
+          -78.9,
+          -119.89897009939855
+        ],
+        [
+          -38.9,
+          -138.3782920220079
+        ],
+        [
+          -16.5,
+          -139.11806405586245
+        ]
+      ],
+      "signed_area_deg2": 192.17296485613412,
+      "condition_number": 6.1969454654449905,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.6587787186393757e-13,
+        "min_weight": -5.8326597175671684e-15
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 1.0016041288402315,
+      "max_mu_min": 0.3477058504591496,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -78.9,
+            -121.6
+          ],
+          [
+            -38.9,
+            -138.4
+          ],
+          [
+            -16.5,
+            -136.1
+          ]
+        ],
+        "signed_area_deg2": 234.16000000000037,
+        "condition_number": 4.8976526349778124,
+        "inversion": {
+          "total": 44,
+          "recovered": 44,
+          "failures": [],
+          "max_q_error_deg": 3.7801474560650134e-12,
+          "min_weight": -1.8141044222375058e-13
+        },
+        "branches": {
+          "side:-1": 44
+        },
+        "min_preparation_margin_mm": 0.9454227997845559,
+        "max_mu_min": 0.3537963750881134,
+        "missing_points": [
+          45
+        ],
+        "rank0_xy_orientation": {
+          "positive": 63,
+          "missing": 1
+        },
+        "total": 45,
+        "valid": 44,
+        "roots": 44,
+        "failures": {
+          "final_clear": 1
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 2369.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 741.0,
+          "linear": 912.0,
+          "d100": 0.0,
+          "d150": 170.0,
+          "d200": 577.0
+        },
+        "fraction": {
+          "study": 0.3127902068383284,
+          "linear": 0.38497256226255805,
+          "d100": 0.0,
+          "d150": 0.07176023638666104,
+          "d200": 0.24356268467707895
+        },
+        "raster_sha256": "bae3ae85d2ca1dc5d805ac5aea38a8ee4bd95cb47edd934fad2b27bc13a622a3"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 194,
+          "valid": 194,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 233,
+          "valid": 233,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 49,
+          "unsupported": 371
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 150,
+          "unsupported": 52
+        }
+      }
+    },
+    {
+      "diameter_mm": 187.5,
+      "vertices": [
+        [
+          -77.5,
+          -119.23633257734174
+        ],
+        [
+          -38.5,
+          -137.73047893622027
+        ],
+        [
+          -16.0,
+          -138.76535485237687
+        ]
+      ],
+      "signed_area_deg2": 187.87906617232954,
+      "condition_number": 6.145470456795621,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 4.093225727849794e-12,
+        "min_weight": -2.4424906541753444e-13
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 0.8266169298370338,
+      "max_mu_min": 0.353908224993646,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -77.5,
+            -120.75
+          ],
+          [
+            -38.5,
+            -137.75
+          ],
+          [
+            -16.0,
+            -136.0
+          ]
+        ],
+        "signed_area_deg2": 225.375,
+        "condition_number": 4.943151951534354,
+        "inversion": {
+          "total": 45,
+          "recovered": 45,
+          "failures": [],
+          "max_q_error_deg": 3.43714720612747e-13,
+          "min_weight": -4.358625988633782e-15
+        },
+        "branches": {
+          "side:-1": 45
+        },
+        "min_preparation_margin_mm": 0.7784063112065704,
+        "max_mu_min": 0.3542845335461201,
+        "missing_points": [],
+        "rank0_xy_orientation": {
+          "positive": 64
+        },
+        "total": 45,
+        "valid": 45,
+        "roots": 45,
+        "failures": {}
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 2207.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 709.0,
+          "linear": 857.0,
+          "d100": 0.0,
+          "d150": 118.0,
+          "d200": 600.0
+        },
+        "fraction": {
+          "study": 0.32125056637970095,
+          "linear": 0.38830992297236067,
+          "d100": 0.0,
+          "d150": 0.05346624376982329,
+          "d200": 0.27186225645672857
+        },
+        "raster_sha256": "0863026858dec57d53a8ab2d180bd7d5e0c5863871d68d645b04b9dbeb285de4"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 189,
+          "valid": 189,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 229,
+          "valid": 229,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 34,
+          "unsupported": 386
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 161,
+          "unsupported": 41
+        }
+      }
+    },
+    {
+      "diameter_mm": 190,
+      "vertices": [
+        [
+          -76.1,
+          -118.61256017133665
+        ],
+        [
+          -38.1,
+          -137.08324160001266
+        ],
+        [
+          -15.5,
+          -138.3234746836233
+        ]
+      ],
+      "signed_area_deg2": 185.15427155543682,
+      "condition_number": 6.038587523633642,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.7621603100852013e-12,
+        "min_weight": -1.0835776720341528e-13
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 0.673252734306008,
+      "max_mu_min": 0.35966759770102674,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -76.1,
+            -119.9
+          ],
+          [
+            -38.1,
+            -137.1
+          ],
+          [
+            -15.5,
+            -135.9
+          ]
+        ],
+        "signed_area_deg2": 217.15999999999968,
+        "condition_number": 4.984590788562349,
+        "inversion": {
+          "total": 45,
+          "recovered": 45,
+          "failures": [],
+          "max_q_error_deg": 1.9326762412674725e-12,
+          "min_weight": -5.456048825727997e-15
+        },
+        "branches": {
+          "side:-1": 45
+        },
+        "min_preparation_margin_mm": 0.6337079670746883,
+        "max_mu_min": 0.3549312731128034,
+        "missing_points": [],
+        "rank0_xy_orientation": {
+          "positive": 64
+        },
+        "total": 45,
+        "valid": 45,
+        "roots": 45,
+        "failures": {}
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 2054.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 683.0,
+          "linear": 813.0,
+          "d100": 0.0,
+          "d150": 82.0,
+          "d200": 631.0
+        },
+        "fraction": {
+          "study": 0.33252190847127555,
+          "linear": 0.3958130477117819,
+          "d100": 0.0,
+          "d150": 0.03992210321324245,
+          "d200": 0.30720545277507305
+        },
+        "raster_sha256": "49d1a46657189e18b318e3f667347cc145b202a79bc523850fd20249d65305a6"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 186,
+          "valid": 186,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 217,
+          "valid": 217,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 25,
+          "unsupported": 395
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 172,
+          "unsupported": 30
+        }
+      }
+    },
+    {
+      "diameter_mm": 195,
+      "vertices": [
+        [
+          -73.3,
+          -117.48031496770251
+        ],
+        [
+          -37.3,
+          -135.79049351191483
+        ],
+        [
+          -14.5,
+          -137.14151957932185
+        ]
+      ],
+      "signed_area_deg2": 184.41756619069406,
+      "condition_number": 5.660436140017749,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 4.3486144232632605e-12,
+        "min_weight": -9.709312030850384e-15
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 0.4216434330846861,
+      "max_mu_min": 0.36995467990696235,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -73.3,
+            -118.2
+          ],
+          [
+            -37.3,
+            -135.79999999999998
+          ],
+          [
+            -14.5,
+            -135.7
+          ]
+        ],
+        "signed_area_deg2": 202.4399999999996,
+        "condition_number": 5.052035274036393,
+        "inversion": {
+          "total": 45,
+          "recovered": 45,
+          "failures": [],
+          "max_q_error_deg": 8.556067554929069e-14,
+          "min_weight": -5.052131552613698e-15
+        },
+        "branches": {
+          "side:-1": 45
+        },
+        "min_preparation_margin_mm": 0.4010851809164573,
+        "max_mu_min": 0.3566907430271054,
+        "missing_points": [],
+        "rank0_xy_orientation": {
+          "positive": 64
+        },
+        "total": 45,
+        "valid": 45,
+        "roots": 45,
+        "failures": {}
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 1667.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 649.0,
+          "linear": 712.0,
+          "d100": 0.0,
+          "d150": 22.0,
+          "d200": 666.0
+        },
+        "fraction": {
+          "study": 0.3893221355728854,
+          "linear": 0.42711457708458306,
+          "d100": 0.0,
+          "d150": 0.013197360527894421,
+          "d200": 0.39952009598080385
+        },
+        "raster_sha256": "b0922a57cbb173b038c5df8128fbe2e7443c81402b3f47fa5b7b271c7a494102"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 191,
+          "valid": 191,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 208,
+          "valid": 208,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 11,
+          "unsupported": 409
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 193,
+          "unsupported": 9
+        }
+      }
+    },
+    {
+      "diameter_mm": 200,
+      "vertices": [
+        [
+          -70.5,
+          -116.5
+        ],
+        [
+          -36.5,
+          -134.5
+        ],
+        [
+          -13.5,
+          -135.5
+        ]
+      ],
+      "signed_area_deg2": 190.0,
+      "condition_number": 5.093130798148472,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 5.329113150594368e-12,
+        "min_weight": -4.778088743375825e-13
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 0.13245280223410227,
+      "max_mu_min": 0.3787329594824707,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -70.5,
+            -116.5
+          ],
+          [
+            -36.5,
+            -134.5
+          ],
+          [
+            -13.5,
+            -135.5
+          ]
+        ],
+        "signed_area_deg2": 190.0,
+        "condition_number": 5.093130798148472,
+        "inversion": {
+          "total": 45,
+          "recovered": 45,
+          "failures": [],
+          "max_q_error_deg": 5.329113150594368e-12,
+          "min_weight": -4.778088743375825e-13
+        },
+        "branches": {
+          "side:-1": 45
+        },
+        "min_preparation_margin_mm": 0.13245280223410227,
+        "max_mu_min": 0.3787329594824707,
+        "missing_points": [],
+        "rank0_xy_orientation": {
+          "positive": 64
+        },
+        "total": 45,
+        "valid": 45,
+        "roots": 45,
+        "failures": {}
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 1425.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 649.0,
+          "linear": 649.0,
+          "d100": 0.0,
+          "d150": 0.0,
+          "d200": 649.0
+        },
+        "fraction": {
+          "study": 0.4554385964912281,
+          "linear": 0.4554385964912281,
+          "d100": 0.0,
+          "d150": 0.0,
+          "d200": 0.4554385964912281
+        },
+        "raster_sha256": "cd5e676f80644677774b42de18745f4f3cb46c3de399b0de6cabdd60641eca37"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 202,
+          "valid": 202,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 202,
+          "valid": 202,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 1,
+          "unsupported": 419
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 202,
+          "unsupported": 0
+        }
+      }
+    }
+  ],
+  "rank0_minimax_adjacent_xy_jump_mm_by_point": [
+    7.521337849091852,
+    7.306073168345381,
+    7.107288762407708,
+    6.886533461590033,
+    6.635779524690775,
+    6.33980443974024,
+    5.965392822742422,
+    5.4208640263091015,
+    4.289299899516861,
+    6.102152186919313,
+    5.8927055481084,
+    5.661928963264347,
+    5.401851735690609,
+    5.09695417983661,
+    4.712239119569609,
+    4.146622276408473,
+    2.9111535578368692,
+    4.769519747119346,
+    4.520308433759665,
+    4.242605829909044,
+    3.921428982521956,
+    3.522549417183575,
+    2.946909313754618,
+    2.074900614635968,
+    3.4888025545451273,
+    3.180598504113209,
+    2.830437988110155,
+    2.408652731010743,
+    2.0971865288919553,
+    1.976566979298538,
+    2.7022657128304313,
+    2.489960116507831,
+    2.2861571877624343,
+    2.096369032050548,
+    1.93074105063325,
+    2.635677615781682,
+    2.4056004230370442,
+    2.1813417325578772,
+    2.1601467184311236,
+    2.615958062890033,
+    2.3649129971203373,
+    2.6123197352613525,
+    2.6455456534123836,
+    3.010222113840515,
+    3.367457232641327
+  ],
+  "minimax_root_switches_by_point": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}

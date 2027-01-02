@@ -1,0 +1,265 @@
+{
+  "physical_reset_pool_validated": true,
+  "source_sha256": "f6ede8b98d05ee15ef7947646003ee3e7cb12ffc18f9caab90478de0792290e2",
+  "reference_path_sha256": "15f75e1fda981b1162d50257a49174898e579a1dbb85b17e7b256f2ab132779a",
+  "num_envs": 512,
+  "bins": 21,
+  "nominal_home_checked": true,
+  "subset_restore_checked": true,
+  "prefix_checks": [
+    {
+      "bin": 0,
+      "tick": 0,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 1,
+      "tick": 25,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 2,
+      "tick": 50,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 3,
+      "tick": 75,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 4,
+      "tick": 100,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 5,
+      "tick": 125,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 6,
+      "tick": 150,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 7,
+      "tick": 175,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 8,
+      "tick": 200,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 9,
+      "tick": 225,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 10,
+      "tick": 250,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 11,
+      "tick": 275,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 12,
+      "tick": 300,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 13,
+      "tick": 325,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 14,
+      "tick": 350,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 15,
+      "tick": 375,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 16,
+      "tick": 400,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 17,
+      "tick": 425,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 18,
+      "tick": 450,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 19,
+      "tick": 475,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    },
+    {
+      "bin": 20,
+      "tick": 490,
+      "replay_errors": {
+        "joint_q": 0.0,
+        "joint_qd": 0.0,
+        "object_pos": 0.0,
+        "object_quat": 0.0,
+        "object_vel": 0.0,
+        "object_ang": 0.0
+      }
+    }
+  ],
+  "forward_grasp_or_lift_verified": false,
+  "note": "One-tick reset safety probes; successful PPO lift remains required"
+}

@@ -1,0 +1,10 @@
+{
+  "status": "reverse_path_verified",
+  "replays": [
+    true,
+    true,
+    true
+  ],
+  "generation_reused": true,
+  "candidate": 67
+}

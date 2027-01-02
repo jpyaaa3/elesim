@@ -1,0 +1,16 @@
+{
+  "schema": "hug-reverse-selection",
+  "version": 1,
+  "mode": "ga",
+  "producer": "ga",
+  "attempts": [
+    {
+      "producer": "ga",
+      "elapsed_s": 183.2806806010194,
+      "status": "reverse_path_verified"
+    }
+  ],
+  "elapsed_s": 183.28548608487472,
+  "status": "reverse_path_verified",
+  "accepted": true
+}

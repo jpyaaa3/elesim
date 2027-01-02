@@ -1,0 +1,19 @@
+{
+  "status": "reverse_path_verified",
+  "generations_evaluated": 1,
+  "replays": [
+    true,
+    true,
+    true
+  ],
+  "accepted": true,
+  "reverse_producer": "ga",
+  "reverse_attempts": [
+    {
+      "producer": "ga",
+      "elapsed_s": 201.41514615900815,
+      "status": "reverse_path_verified"
+    }
+  ],
+  "reverse_elapsed_s": 201.4200702731032
+}

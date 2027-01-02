@@ -1,0 +1,1907 @@
+{
+  "scope": "Static geometry only. No physical or training admission.",
+  "kernel_sha256": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+  "vertices_sha256": "cb8590b6ac6aa8e91b8195493d5390c460e382dfe5da6a98dd889293714eb829",
+  "anchors": [
+    {
+      "diameter_mm": 100,
+      "vertices": [
+        [
+          -91.5,
+          -157.5
+        ],
+        [
+          -64.5,
+          -166.5
+        ],
+        [
+          -10.5,
+          -169.5
+        ]
+      ]
+    },
+    {
+      "diameter_mm": 150,
+      "vertices": [
+        [
+          -98.5,
+          -133.5
+        ],
+        [
+          -44.5,
+          -147.5
+        ],
+        [
+          -23.5,
+          -137.5
+        ]
+      ]
+    }
+  ],
+  "same_q_intersection_deg2": 0.0,
+  "slices": [
+    {
+      "diameter_mm": 100,
+      "vertices": [
+        [
+          -91.5,
+          -157.5
+        ],
+        [
+          -64.5,
+          -166.5
+        ],
+        [
+          -10.5,
+          -169.5
+        ]
+      ],
+      "signed_area_deg2": 202.5,
+      "condition_number": 9.112482644212143,
+      "inversion": {
+        "total": 64,
+        "recovered": 64,
+        "failures": [],
+        "max_q_error_deg": 1.193902104853957e-12,
+        "min_weight": -2.7977620220553945e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 64,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9255.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 2734.0,
+          "d100": 2734.0
+        },
+        "fraction": {
+          "study": 0.295407887628309,
+          "d100": 0.295407887628309
+        },
+        "raster_sha256": "95e6515617792a0ab38e8d2a96718cdb7a668f1d5210850814251b2a4b7799a8"
+      }
+    },
+    {
+      "diameter_mm": 101,
+      "vertices": [
+        [
+          -91.64,
+          -157.29680147974167
+        ],
+        [
+          -64.1,
+          -165.91797914712575
+        ],
+        [
+          -10.76,
+          -168.86807011556672
+        ]
+      ],
+      "signed_area_deg2": 189.304055753701,
+      "condition_number": 9.633533371967271,
+      "inversion": {
+        "total": 66,
+        "recovered": 66,
+        "failures": [],
+        "max_q_error_deg": 2.850153339314201e-13,
+        "min_weight": -6.018360182843116e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 66,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 102,
+      "vertices": [
+        [
+          -91.78,
+          -157.0927009480913
+        ],
+        [
+          -63.699999999999996,
+          -165.3505433965932
+        ],
+        [
+          -11.02,
+          -168.2298734713126
+        ]
+      ],
+      "signed_area_deg2": 177.08577584447931,
+      "condition_number": 10.179697761731886,
+      "inversion": {
+        "total": 66,
+        "recovered": 66,
+        "failures": [],
+        "max_q_error_deg": 2.8137851193779138e-12,
+        "min_weight": -1.9544037170530993e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 66,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 103,
+      "vertices": [
+        [
+          -91.91999999999999,
+          -156.8878098914048
+        ],
+        [
+          -63.3,
+          -164.79706143862296
+        ],
+        [
+          -11.28,
+          -167.5852560174289
+        ]
+      ],
+      "signed_area_deg2": 165.82056832043153,
+      "condition_number": 10.748547717993247,
+      "inversion": {
+        "total": 68,
+        "recovered": 68,
+        "failures": [],
+        "max_q_error_deg": 5.115907697472721e-13,
+        "min_weight": -1.7334064923399792e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 68,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 104,
+      "vertices": [
+        [
+          -92.06,
+          -156.68224234125185
+        ],
+        [
+          -62.900000000000006,
+          -164.2569557518163
+        ],
+        [
+          -11.540000000000001,
+          -166.93411449368926
+        ]
+      ],
+      "signed_area_deg2": 155.48566592678694,
+      "condition_number": 11.336309355166817,
+      "inversion": {
+        "total": 67,
+        "recovered": 67,
+        "failures": [],
+        "max_q_error_deg": 1.0970877056125504e-11,
+        "min_weight": -2.8452652518763863e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 67,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 105,
+      "vertices": [
+        [
+          -92.20000000000002,
+          -156.47611504502348
+        ],
+        [
+          -62.50000000000001,
+          -163.70959775219217
+        ],
+        [
+          -11.8,
+          -166.2763880394901
+        ]
+      ],
+      "signed_area_deg2": 145.25195086035222,
+      "condition_number": 12.004285130101037,
+      "inversion": {
+        "total": 69,
+        "recovered": 69,
+        "failures": [],
+        "max_q_error_deg": 4.1782087936900154e-12,
+        "min_weight": -1.154864656418717e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 69,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9223.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1986.0,
+          "d100": 3827.0
+        },
+        "fraction": {
+          "study": 0.21533123712457986,
+          "d100": 0.41494090859807004
+        },
+        "raster_sha256": "bc0ade5f02c7ebfb6df9fce799e631ef88709d266f23d50e41787b72261ac9d0"
+      }
+    },
+    {
+      "diameter_mm": 106,
+      "vertices": [
+        [
+          -92.34,
+          -156.26954767651986
+        ],
+        [
+          -62.099999999999994,
+          -163.15968377747834
+        ],
+        [
+          -12.06,
+          -165.61205133969412
+        ]
+      ],
+      "signed_area_deg2": 135.31140770527827,
+      "condition_number": 12.751045020332956,
+      "inversion": {
+        "total": 71,
+        "recovered": 71,
+        "failures": [],
+        "max_q_error_deg": 1.9945885082418896e-13,
+        "min_weight": -1.9095836023552692e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 71,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 107,
+      "vertices": [
+        [
+          -92.48,
+          -156.0626629975086
+        ],
+        [
+          -61.7,
+          -162.621458900057
+        ],
+        [
+          -12.32,
+          -164.94110892340393
+        ]
+      ],
+      "signed_area_deg2": 126.23725697461111,
+      "condition_number": 13.528211266840867,
+      "inversion": {
+        "total": 72,
+        "recovered": 72,
+        "failures": [],
+        "max_q_error_deg": 3.0132374105729857e-12,
+        "min_weight": -1.3415591646750559e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 72,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 107.5,
+      "vertices": [
+        [
+          -92.54999999999998,
+          -155.95914091831895
+        ],
+        [
+          -61.49999999999999,
+          -162.35660063279747
+        ],
+        [
+          -12.45,
+          -164.60316896967134
+        ]
+      ],
+      "signed_area_deg2": 122.01972606761859,
+      "condition_number": 13.925844029328687,
+      "inversion": {
+        "total": 73,
+        "recovered": 73,
+        "failures": [],
+        "max_q_error_deg": 8.668667969114285e-12,
+        "min_weight": -6.028797071514827e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 73,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9286.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1642.0,
+          "d100": 1707.0
+        },
+        "fraction": {
+          "study": 0.17682532845143226,
+          "d100": 0.1838251130734439
+        },
+        "raster_sha256": "4979cde3d45a09c162e7fa5ea8d0f926f7ed212cca4a570b265e6a5c051a8a19"
+      }
+    },
+    {
+      "diameter_mm": 108,
+      "vertices": [
+        [
+          -92.62,
+          -155.85558705464584
+        ],
+        [
+          -61.3,
+          -162.09451345197434
+        ],
+        [
+          -12.58,
+          -164.26359045317645
+        ]
+      ],
+      "signed_area_deg2": 118.01250120009715,
+      "condition_number": 14.327875138507343,
+      "inversion": {
+        "total": 73,
+        "recovered": 73,
+        "failures": [],
+        "max_q_error_deg": 8.100199653317581e-12,
+        "min_weight": -1.229544775912753e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 73,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 109,
+      "vertices": [
+        [
+          -92.76,
+          -155.6484494155868
+        ],
+        [
+          -60.9,
+          -161.57846790574368
+        ],
+        [
+          -12.84,
+          -163.57954680354706
+        ]
+      ],
+      "signed_area_deg2": 110.62115747646166,
+      "condition_number": 15.138959895823174,
+      "inversion": {
+        "total": 72,
+        "recovered": 72,
+        "failures": [],
+        "max_q_error_deg": 1.5404573066099864e-11,
+        "min_weight": -2.3282206183200137e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 72,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 110,
+      "vertices": [
+        [
+          -92.9,
+          -155.44138333063395
+        ],
+        [
+          -60.5,
+          -161.0729698809053
+        ],
+        [
+          -13.100000000000001,
+          -162.88904674642149
+        ]
+      ],
+      "signed_area_deg2": 104.0481560200689,
+      "condition_number": 15.946863801396477,
+      "inversion": {
+        "total": 72,
+        "recovered": 72,
+        "failures": [],
+        "max_q_error_deg": 1.6399326341343112e-11,
+        "min_weight": -6.293802242063054e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 72,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9357.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1372.0,
+          "d100": 359.0
+        },
+        "fraction": {
+          "study": 0.1466281927968366,
+          "d100": 0.03836699796943465
+        },
+        "raster_sha256": "e2d52546334cc477dc2936f4a00d22f7318a0d4fd6aefbf04d051b3f2086cc27"
+      }
+    },
+    {
+      "diameter_mm": 111,
+      "vertices": [
+        [
+          -93.04,
+          -155.11433602774858
+        ],
+        [
+          -60.1,
+          -160.57769151541177
+        ],
+        [
+          -13.36,
+          -162.19217418118777
+        ]
+      ],
+      "signed_area_deg2": 101.0880882413582,
+      "condition_number": 16.27145621137616,
+      "inversion": {
+        "total": 71,
+        "recovered": 71,
+        "failures": [],
+        "max_q_error_deg": 1.12550059059356e-11,
+        "min_weight": -2.1915950805472426e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 71,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 112,
+      "vertices": [
+        [
+          -93.18,
+          -154.71416648966155
+        ],
+        [
+          -59.7,
+          -160.09232718880043
+        ],
+        [
+          -13.620000000000001,
+          -161.4890258021318
+        ]
+      ],
+      "signed_area_deg2": 100.53208772099235,
+      "condition_number": 16.2274647363102,
+      "inversion": {
+        "total": 71,
+        "recovered": 71,
+        "failures": [],
+        "max_q_error_deg": 5.997250083853826e-12,
+        "min_weight": -2.3766702133479194e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 71,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 113,
+      "vertices": [
+        [
+          -93.32,
+          -154.18427267939168
+        ],
+        [
+          -59.3,
+          -159.61659147037992
+        ],
+        [
+          -13.879999999999999,
+          -160.77970909138133
+        ]
+      ],
+      "signed_area_deg2": 103.58332901010864,
+      "condition_number": 15.629662853970652,
+      "inversion": {
+        "total": 69,
+        "recovered": 69,
+        "failures": [],
+        "max_q_error_deg": 1.145395771611612e-11,
+        "min_weight": -2.2496864910511403e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 69,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 114,
+      "vertices": [
+        [
+          -93.46,
+          -153.51573797120668
+        ],
+        [
+          -58.9,
+          -159.15021733309408
+        ],
+        [
+          -14.14,
+          -160.06434063727394
+        ]
+      ],
+      "signed_area_deg2": 110.3035974228119,
+      "condition_number": 14.574764604747958,
+      "inversion": {
+        "total": 67,
+        "recovered": 67,
+        "failures": [],
+        "max_q_error_deg": 1.170975290841473e-11,
+        "min_weight": -1.1484637738210665e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 67,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 115,
+      "vertices": [
+        [
+          -93.6,
+          -152.85769217182124
+        ],
+        [
+          -58.5,
+          -158.6929545638106
+        ],
+        [
+          -14.399999999999999,
+          -159.343044683528
+        ]
+      ],
+      "signed_area_deg2": 117.25845414232435,
+      "condition_number": 13.619802980268346,
+      "inversion": {
+        "total": 66,
+        "recovered": 66,
+        "failures": [],
+        "max_q_error_deg": 2.6147972675971687e-12,
+        "min_weight": -4.4823910332102623e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 66,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9248.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1280.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.1384083044982699,
+          "d100": 0.0
+        },
+        "raster_sha256": "95aff7cc2b2e259e2176d1d743d9f79a60a3ca692f27d3dc783339cec75442ac"
+      }
+    },
+    {
+      "diameter_mm": 116,
+      "vertices": [
+        [
+          -93.74,
+          -152.20983183993107
+        ],
+        [
+          -58.1,
+          -158.2445683297157
+        ],
+        [
+          -14.66,
+          -158.61595189362822
+        ]
+      ],
+      "signed_area_deg2": 124.45642144920068,
+      "condition_number": 12.752578390754659,
+      "inversion": {
+        "total": 65,
+        "recovered": 65,
+        "failures": [],
+        "max_q_error_deg": 8.533911106286719e-14,
+        "min_weight": -1.3100631690576847e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 65,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 117,
+      "vertices": [
+        [
+          -93.88,
+          -151.57185392925322
+        ],
+        [
+          -57.699999999999996,
+          -157.8048379291734
+        ],
+        [
+          -14.919999999999998,
+          -157.88319830647714
+        ]
+      ],
+      "signed_area_deg2": 131.90598853286798,
+      "condition_number": 11.962778683982195,
+      "inversion": {
+        "total": 64,
+        "recovered": 64,
+        "failures": [],
+        "max_q_error_deg": 8.644125458514252e-14,
+        "min_weight": -2.1135356839160385e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 64,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 118,
+      "vertices": [
+        [
+          -94.02000000000001,
+          -150.94345598904894
+        ],
+        [
+          -57.3,
+          -157.37355562397084
+        ],
+        [
+          -15.18,
+          -157.14492438707515
+        ]
+      ],
+      "signed_area_deg2": 139.61556782086018,
+      "condition_number": 11.241626810963341,
+      "inversion": {
+        "total": 61,
+        "recovered": 61,
+        "failures": [],
+        "max_q_error_deg": 2.1003657991912714e-11,
+        "min_weight": -5.930926168969193e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 61,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 119,
+      "vertices": [
+        [
+          -94.16,
+          -150.324336299927
+        ],
+        [
+          -56.900000000000006,
+          -156.950525638865
+        ],
+        [
+          -15.44,
+          -156.40127428778115
+        ]
+      ],
+      "signed_area_deg2": 147.59345766687676,
+      "condition_number": 10.581603941311425,
+      "inversion": {
+        "total": 59,
+        "recovered": 59,
+        "failures": [],
+        "max_q_error_deg": 1.1198158587662914e-11,
+        "min_weight": -2.9864954071515015e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 59,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 120,
+      "vertices": [
+        [
+          -94.30000000000001,
+          -149.7141940332795
+        ],
+        [
+          -56.5,
+          -156.5355632478573
+        ],
+        [
+          -15.7,
+          -155.65239512743418
+        ]
+      ],
+      "signed_area_deg2": 155.84780945338434,
+      "condition_number": 9.976230165973123,
+      "inversion": {
+        "total": 57,
+        "recovered": 57,
+        "failures": [],
+        "max_q_error_deg": 4.945382545361339e-12,
+        "min_weight": -2.5530107128886246e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 57,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9315.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1364.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.14643048845947396,
+          "d100": 0.0
+        },
+        "raster_sha256": "43f5b04f1ddb592c0c15f136a8f2af311aca4857eebc5098cd2291fbf28c9712"
+      }
+    },
+    {
+      "diameter_mm": 121,
+      "vertices": [
+        [
+          -94.44,
+          -149.11272934834656
+        ],
+        [
+          -56.1,
+          -156.1284939293127
+        ],
+        [
+          -15.96,
+          -154.89843643377114
+        ]
+      ],
+      "signed_area_deg2": 164.38659732952198,
+      "condition_number": 9.419889522805196,
+      "inversion": {
+        "total": 56,
+        "recovered": 56,
+        "failures": [],
+        "max_q_error_deg": 7.73070496506989e-12,
+        "min_weight": -2.0453122763516966e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 56,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 122,
+      "vertices": [
+        [
+          -94.58000000000001,
+          -148.5196434607364
+        ],
+        [
+          -55.7,
+          -155.72915261576358
+        ],
+        [
+          -16.22,
+          -154.1395496080355
+        ]
+      ],
+      "signed_area_deg2": 173.21759319047024,
+      "condition_number": 8.907689172503842,
+      "inversion": {
+        "total": 53,
+        "recovered": 53,
+        "failures": [],
+        "max_q_error_deg": 9.664426065637203e-13,
+        "min_weight": -1.3324732264065998e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 53,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 122.5,
+      "vertices": [
+        [
+          -94.65,
+          -148.2261495147518
+        ],
+        [
+          -55.5,
+          -155.53233079427093
+        ],
+        [
+          -16.35,
+          -153.75830587191552
+        ]
+      ],
+      "signed_area_deg2": 177.74503640169425,
+      "condition_number": 8.666781845159518,
+      "inversion": {
+        "total": 52,
+        "recovered": 52,
+        "failures": [],
+        "max_q_error_deg": 2.330623498666991e-12,
+        "min_weight": -8.982172179304523e-15
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 52,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9330.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1418.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.1519828510182208,
+          "d100": 0.0
+        },
+        "raster_sha256": "be94fb376e7fa97f2708e848cdb24622c6d0f92527f208c61908aa37ec8b12f4"
+      }
+    },
+    {
+      "diameter_mm": 123,
+      "vertices": [
+        [
+          -94.72,
+          -147.93463874632204
+        ],
+        [
+          -55.30000000000001,
+          -155.33738302068173
+        ],
+        [
+          -16.48,
+          -153.37588751622215
+        ]
+      ],
+      "signed_area_deg2": 182.34834275821987,
+      "condition_number": 8.435345476867333,
+      "inversion": {
+        "total": 52,
+        "recovered": 52,
+        "failures": [],
+        "max_q_error_deg": 5.96857589804505e-12,
+        "min_weight": -1.1982846210249698e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 52,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 124,
+      "vertices": [
+        [
+          -94.86,
+          -147.35741876836227
+        ],
+        [
+          -54.9,
+          -154.95303703220486
+        ],
+        [
+          -16.74,
+          -152.60760408962906
+        ]
+      ],
+      "signed_area_deg2": 191.78614666678118,
+      "condition_number": 7.999091020746106,
+      "inversion": {
+        "total": 52,
+        "recovered": 52,
+        "failures": [],
+        "max_q_error_deg": 5.6274984672199935e-12,
+        "min_weight": -1.0419279918610311e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 52,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 125,
+      "vertices": [
+        [
+          -95.0,
+          -146.7876883234343
+        ],
+        [
+          -54.5,
+          -154.5759741236571
+        ],
+        [
+          -17.0,
+          -151.83485399363764
+        ]
+      ],
+      "signed_area_deg2": 201.5380413870711,
+      "condition_number": 7.595598463085576,
+      "inversion": {
+        "total": 51,
+        "recovered": 51,
+        "failures": [],
+        "max_q_error_deg": 3.7248724713262884e-12,
+        "min_weight": -7.186788886911804e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 51,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9154.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1469.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.16047629451605855,
+          "d100": 0.0
+        },
+        "raster_sha256": "e9cc61d882eda14c9055b777cad9a3d4622cca2b33a0150858f0e4ffaaf2f4a8"
+      }
+    },
+    {
+      "diameter_mm": 126,
+      "vertices": [
+        [
+          -95.14,
+          -146.22515347266992
+        ],
+        [
+          -54.099999999999994,
+          -154.20606085569594
+        ],
+        [
+          -17.26,
+          -151.05779233706474
+        ]
+      ],
+      "signed_area_deg2": 211.61078399765148,
+      "condition_number": 7.221917613355478,
+      "inversion": {
+        "total": 50,
+        "recovered": 50,
+        "failures": [],
+        "max_q_error_deg": 5.002220859751105e-12,
+        "min_weight": -1.0622429785342546e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 50,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 127,
+      "vertices": [
+        [
+          -95.28,
+          -145.66952154255588
+        ],
+        [
+          -53.7,
+          -153.84317041261255
+        ],
+        [
+          -17.520000000000003,
+          -150.27657443746884
+        ]
+      ],
+      "signed_area_deg2": 222.01083838256287,
+      "condition_number": 6.87542322110415,
+      "inversion": {
+        "total": 50,
+        "recovered": 50,
+        "failures": [],
+        "max_q_error_deg": 3.0411229090532288e-12,
+        "min_weight": -1.2561380507187485e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 50,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 128,
+      "vertices": [
+        [
+          -95.42,
+          -145.12050113609928
+        ],
+        [
+          -53.3,
+          -153.48718217549876
+        ],
+        [
+          -17.78,
+          -149.4913555978649
+        ]
+      ],
+      "signed_area_deg2": 232.74436298470394,
+      "condition_number": 6.55377139373748,
+      "inversion": {
+        "total": 48,
+        "recovered": 48,
+        "failures": [],
+        "max_q_error_deg": 3.495899143671418e-12,
+        "min_weight": -1.2558193379362078e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 48,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 129,
+      "vertices": [
+        [
+          -95.56,
+          -144.57780211554513
+        ],
+        [
+          -52.900000000000006,
+          -153.13798132168154
+        ],
+        [
+          -18.04,
+          -148.7022909045113
+        ]
+      ],
+      "signed_area_deg2": 243.8172001611988,
+      "condition_number": 6.254863010809862,
+      "inversion": {
+        "total": 48,
+        "recovered": 48,
+        "failures": [],
+        "max_q_error_deg": 6.2812018030248765e-12,
+        "min_weight": -9.994936586456505e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 48,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 130,
+      "vertices": [
+        [
+          -95.69999999999999,
+          -144.041135594483
+        ],
+        [
+          -52.5,
+          -152.7954584560524
+        ],
+        [
+          -18.3,
+          -147.909535101144
+        ]
+      ],
+      "signed_area_deg2": 255.2348653988577,
+      "condition_number": 5.976812886382375,
+      "inversion": {
+        "total": 46,
+        "recovered": 46,
+        "failures": [],
+        "max_q_error_deg": 1.2050804798491299e-11,
+        "min_weight": -8.047446454074038e-15
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 46,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9157.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1654.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.1806268428524626,
+          "d100": 0.0
+        },
+        "raster_sha256": "09ccf62b7971d88dfa7c27d179d6d5069ca6fc3caf11fd6f8ee507c3c03b68e6"
+      }
+    },
+    {
+      "diameter_mm": 131,
+      "vertices": [
+        [
+          -95.84,
+          -143.51021390873757
+        ],
+        [
+          -52.1,
+          -152.45950931945382
+        ],
+        [
+          -18.560000000000002,
+          -147.11324240550138
+        ]
+      ],
+      "signed_area_deg2": 267.0025414458512,
+      "condition_number": 5.717923519948279,
+      "inversion": {
+        "total": 46,
+        "recovered": 46,
+        "failures": [],
+        "max_q_error_deg": 6.707523425575346e-12,
+        "min_weight": -8.919764281962548e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 46,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 132,
+      "vertices": [
+        [
+          -95.97999999999999,
+          -142.9847505854248
+        ],
+        [
+          -51.7,
+          -152.13003443289745
+        ],
+        [
+          -18.82,
+          -146.31356642448876
+        ]
+      ],
+      "signed_area_deg2": 279.1250681586189,
+      "condition_number": 5.476662845521778,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.1486817028741634e-11,
+        "min_weight": -1.1522951618275285e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 133,
+      "vertices": [
+        [
+          -96.12,
+          -142.4644602943032
+        ],
+        [
+          -51.3,
+          -151.80693886882793
+        ],
+        [
+          -19.080000000000002,
+          -145.51066002784725
+        ]
+      ],
+      "signed_area_deg2": 291.6069386619704,
+      "condition_number": 5.251645052621479,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 4.831774195708599e-12,
+        "min_weight": -6.383936266746397e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 134,
+      "vertices": [
+        [
+          -96.25999999999999,
+          -141.9490588083824
+        ],
+        [
+          -50.9,
+          -151.49013194573214
+        ],
+        [
+          -19.34,
+          -144.70467527921372
+        ]
+      ],
+      "signed_area_deg2": 304.45229130401685,
+      "condition_number": 5.041614181420022,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.4523495257054583e-11,
+        "min_weight": -1.670862497938698e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 135,
+      "vertices": [
+        [
+          -96.39999999999999,
+          -141.43826294540008
+        ],
+        [
+          -50.5,
+          -151.17952702572273
+        ],
+        [
+          -19.6,
+          -143.89576334067405
+        ]
+      ],
+      "signed_area_deg2": 317.6649066128522,
+      "condition_number": 4.845429860287521,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 8.41282899200182e-12,
+        "min_weight": -6.704334497393066e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 8929.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1895.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.2122298129689775,
+          "d100": 0.0
+        },
+        "raster_sha256": "94c398b963ff4596971b693ac4e6b80d40a37df00beed868a5a26132a29ab056"
+      }
+    },
+    {
+      "diameter_mm": 136,
+      "vertices": [
+        [
+          -96.54,
+          -140.9554371365659
+        ],
+        [
+          -50.1,
+          -150.88924263906972
+        ],
+        [
+          -19.86,
+          -143.2636968319556
+        ]
+      ],
+      "signed_area_deg2": 327.26431283904765,
+      "condition_number": 4.7198627660213575,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.7678304693650818e-11,
+        "min_weight": -2.069483449570296e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 137,
+      "vertices": [
+        [
+          -96.68,
+          -140.49716971798495
+        ],
+        [
+          -49.7,
+          -150.62044160784276
+        ],
+        [
+          -20.12,
+          -142.82607203688355
+        ]
+      ],
+      "signed_area_deg2": 332.8129324728292,
+      "condition_number": 4.66106291651928,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.3703706729919052e-11,
+        "min_weight": -2.726211102096125e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 138,
+      "vertices": [
+        [
+          -96.82,
+          -140.03646759582813
+        ],
+        [
+          -49.3,
+          -150.3579691263847
+        ],
+        [
+          -20.38,
+          -142.39271983542548
+        ]
+      ],
+      "signed_area_deg2": 338.5032352850386,
+      "condition_number": 4.604790836625158,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.5778499266611727e-11,
+        "min_weight": -2.9096618492823233e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 139,
+      "vertices": [
+        [
+          -96.96,
+          -139.57329954861717
+        ],
+        [
+          -48.9,
+          -150.10175387230782
+        ],
+        [
+          -20.64,
+          -141.96356430158326
+        ]
+      ],
+      "signed_area_deg2": 344.32775497826015,
+      "condition_number": 4.551120309808233,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.2623683217156028e-11,
+        "min_weight": -2.50614824588076e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 140,
+      "vertices": [
+        [
+          -97.10000000000001,
+          -139.10279499536696
+        ],
+        [
+          -48.5,
+          -149.8517277041214
+        ],
+        [
+          -20.9,
+          -141.53853154660254
+        ]
+      ],
+      "signed_area_deg2": 350.3459380085196,
+      "condition_number": 4.499318460222269,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.5181635557796642e-11,
+        "min_weight": -1.5885811185019825e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 8210.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 2026.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.24677222898903775,
+          "d100": 0.0
+        },
+        "raster_sha256": "5244c4e45df5e67dc2922268ef19fc7e150a0517c1f551b749542c4bd6d04dfb"
+      }
+    },
+    {
+      "diameter_mm": 141,
+      "vertices": [
+        [
+          -97.24000000000001,
+          -138.61870646821765
+        ],
+        [
+          -48.099999999999994,
+          -149.60782547060535
+        ],
+        [
+          -21.16,
+          -141.1175496089009
+        ]
+      ],
+      "signed_area_deg2": 356.6295108842405,
+      "condition_number": 4.448616638986431,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.6034289716758166e-11,
+        "min_weight": -1.40645998894688e-12
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 142,
+      "vertices": [
+        [
+          -97.38,
+          -138.12018546029233
+        ],
+        [
+          -47.699999999999996,
+          -149.36945621025333
+        ],
+        [
+          -21.419999999999998,
+          -140.70054841666553
+        ]
+      ],
+      "signed_area_deg2": 363.1510872472086,
+      "condition_number": 4.399475321641896,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.9956481739645824e-11,
+        "min_weight": -1.4432899320127035e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 142.5,
+      "vertices": [
+        [
+          -97.44999999999999,
+          -137.8652416530129
+        ],
+        [
+          -47.5,
+          -149.25098398272803
+        ],
+        [
+          -21.549999999999997,
+          -140.49351918847088
+        ]
+      ],
+      "signed_area_deg2": 366.447689964626,
+      "condition_number": 4.376147522606689,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.6261660474925342e-11,
+        "min_weight": -5.639932965095795e-14
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 7804.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 2104.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.26960533059969244,
+          "d100": 0.0
+        },
+        "raster_sha256": "bbc58976201809b1dad8c2cc09414ebb96352bc0fa98015fe88f7c17b6e487ed"
+      }
+    },
+    {
+      "diameter_mm": 143,
+      "vertices": [
+        [
+          -97.52,
+          -137.60636011363982
+        ],
+        [
+          -47.3,
+          -149.13272916578157
+        ],
+        [
+          -21.68,
+          -140.28745967280034
+        ]
+      ],
+      "signed_area_deg2": 369.7575045266945,
+      "condition_number": 4.353761824924787,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.7507774450976893e-11,
+        "min_weight": -1.5054624213917123e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 144,
+      "vertices": [
+        [
+          -97.66000000000001,
+          -137.07632391194005
+        ],
+        [
+          -46.900000000000006,
+          -148.8968725714674
+        ],
+        [
+          -21.94,
+          -139.87821683064976
+        ]
+      ],
+      "signed_area_deg2": 376.4139299728535,
+      "condition_number": 4.31180061200121,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.62003806081601e-11,
+        "min_weight": -5.369038547087257e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 145,
+      "vertices": [
+        [
+          -97.80000000000001,
+          -136.52913363221703
+        ],
+        [
+          -46.5,
+          -148.66188746154643
+        ],
+        [
+          -22.200000000000003,
+          -139.472755000276
+        ]
+      ],
+      "signed_area_deg2": 383.1142066579385,
+      "condition_number": 4.273567817699045,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.2505560223724427e-11,
+        "min_weight": -8.370381433463161e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 7217.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 2143.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.29693778578356655,
+          "d100": 0.0
+        },
+        "raster_sha256": "3f5c16f28948a4f9a00b516477f9a5dc0a7936faa11031cad15c20cdcb8dca76"
+      }
+    },
+    {
+      "diameter_mm": 146,
+      "vertices": [
+        [
+          -97.94,
+          -135.96380719825717
+        ],
+        [
+          -46.1,
+          -148.42777388606729
+        ],
+        [
+          -22.46,
+          -139.07101091117795
+        ]
+      ],
+      "signed_area_deg2": 389.85138255904707,
+      "condition_number": 4.23905312288288,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.8758333606965387e-11,
+        "min_weight": -2.878546948449845e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 147,
+      "vertices": [
+        [
+          -98.08,
+          -135.3793213213568
+        ],
+        [
+          -45.7,
+          -148.19453088613778
+        ],
+        [
+          -22.72,
+          -138.67292284645708
+        ]
+      ],
+      "signed_area_deg2": 396.61767245857106,
+      "condition_number": 4.208259988613393,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.318767317570746e-11,
+        "min_weight": -1.056932319443149e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 148,
+      "vertices": [
+        [
+          -98.22,
+          -134.77460891638913
+        ],
+        [
+          -45.300000000000004,
+          -147.96215645566485
+        ],
+        [
+          -22.98,
+          -138.27843059813387
+        ]
+      ],
+      "signed_area_deg2": 403.404416728587,
+      "condition_number": 4.181206034663108,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 2.2623690748817676e-11,
+        "min_weight": -3.675538061882005e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 149,
+      "vertices": [
+        [
+          -98.36,
+          -134.14855628844086
+        ],
+        [
+          -44.9,
+          -147.73064754411232
+        ],
+        [
+          -23.240000000000002,
+          -137.88747542638632
+        ]
+      ],
+      "signed_area_deg2": 410.20203900573784,
+      "condition_number": 4.157923547230478,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 3.055334094253406e-11,
+        "min_weight": -8.634076123180254e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {}
+    },
+    {
+      "diameter_mm": 150,
+      "vertices": [
+        [
+          -98.5,
+          -133.5
+        ],
+        [
+          -44.5,
+          -147.5
+        ],
+        [
+          -23.5,
+          -137.5
+        ]
+      ],
+      "signed_area_deg2": 417.0,
+      "condition_number": 4.138460154736342,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 3.0212279004483134e-11,
+        "min_weight": -7.609468610780823e-13
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 6484.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 2199.0,
+          "d100": 0.0
+        },
+        "fraction": {
+          "study": 0.3391425046267736,
+          "d100": 0.0
+        },
+        "raster_sha256": "d459bb4d317669890dc2b62e8d3d9fa75e68d4179cbb7c5eae42378bf65c5e94"
+      }
+    }
+  ],
+  "rank0_minimax_adjacent_xy_jump_mm_by_point": [
+    1.264774960769346,
+    1.090327906442569,
+    0.9344849450655329,
+    0.8016812132414571,
+    0.6998153369834338,
+    0.6323023860004294,
+    34.35926740527995,
+    1.0535499160398467,
+    21.875427276862478,
+    1.453231103031255,
+    1.4234491232869317,
+    1.4215158782522406,
+    1.4428953645422566,
+    1.4780963186751426,
+    1.5148163737422782,
+    1.5415869758008132,
+    35.15780095347937,
+    2.004989116135689,
+    1.9379035630222872,
+    1.8708890126293474,
+    79.27767217269597,
+    66.09372298414169,
+    1.651090118083275,
+    1.6641710238615417,
+    2.2241696479695334,
+    2.0892079500344582,
+    81.68394204432641,
+    1.8191204629265574,
+    1.7141866472421696,
+    40.21038704745657,
+    2.2190608847189703,
+    79.27673995737115,
+    65.00317523413905,
+    52.54132721298667,
+    41.526244331714715,
+    76.55195440824458,
+    63.478688759154416,
+    52.30404366784916,
+    42.35641572947854,
+    61.941224490118664,
+    51.88427556310485,
+    42.77261114741206,
+    51.11634613570551,
+    42.813201449545,
+    42.50193576977062
+  ]
+}

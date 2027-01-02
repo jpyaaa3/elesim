@@ -1,0 +1,13 @@
+{
+  "source_plan": "/out/plans/study150/stages/c-95916baa6623bf2c470d/reverse/attempt-001/plan",
+  "study_sha256": "c2e78a36f80cf3f010be1a8a14e62d5d6c24815f58113680939d702e66811b57",
+  "case_sha256": "8a0c0e900acf53f40ccac2dce3b1a7412d5c8537317fda0699efed0820656c6f",
+  "previous_candidate": 89,
+  "previous_path_sha256": "792327989a226517fa2241a72bfb65bea2ac1b2c0e512ff8ad2969e096cb0bcd",
+  "generation": 0,
+  "candidate": 67,
+  "peak_xy_m": 0.003440950289886724,
+  "population": 128,
+  "seed": 42,
+  "generation_redecoded": true
+}

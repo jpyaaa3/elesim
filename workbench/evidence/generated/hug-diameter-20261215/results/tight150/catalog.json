@@ -1,0 +1,116 @@
+{
+  "schema": "elesim-c-hug-catalog",
+  "schema_version": 1,
+  "source": {
+    "kind": "mapper-function",
+    "path": "./workbench/evidence/generated/hug-diameter-20261215/plans/tight150/mapper.html",
+    "html_sha256": "6c898521c3d196049600d56f0d6d5901d562179e73b88a746e07d10a59417227",
+    "kernel_sha256": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+    "point_data_used": false,
+    "collision_tolerance_mm": 1.0,
+    "preparation": {
+      "schema": "elesim-mapper-preparation-envelope",
+      "schema_version": 1,
+      "model_sha256": "91e032d075fc05edb71c72bfb940997d60aa5abd7d0d2ad76e59b4ba0901b0d5",
+      "home_command": [
+        -0.12000000000000001,
+        0.0,
+        -0.593411945678072,
+        0.593411945678072
+      ],
+      "extend_command": [
+        -0.01,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "command_units": [
+        "linear_m",
+        "roll_rad",
+        "q3_per_node_rad",
+        "q4_per_node_rad"
+      ],
+      "home_total_deg": [
+        -170.0,
+        170.0
+      ],
+      "frame": "map x=-world Y, y=world X; node0 at (0, 144.5) mm",
+      "body_center_world_m": [
+        0.2115,
+        0.0,
+        0.16505
+      ],
+      "leg_pose_rad": [
+        0.0,
+        0.9,
+        -1.8
+      ],
+      "housing_center_world_m": [
+        0.2145,
+        0.0,
+        0.16505
+      ],
+      "solver_origin_offset_mm": 144.5,
+      "clearance_mm": 1.0,
+      "sampling_padding_mm": 0.04119069268508799,
+      "intervals": 340,
+      "chain_radius_bound_m": 1.0817422776131131,
+      "total_joint_delta_rad": 5.93411945678072,
+      "construction": "Per-part convex XY hull over linear interpolation Home\u2192Extend Arm; curvature-bound padding; circumscribed URDF primitives",
+      "scope": "Stationary tall vertical cylinder; fixed Go2 and legs. Subsequent roll, closing and lift untested. Envelope rejection is conservative, not global impossibility."
+    }
+  },
+  "diameter_mm": 150.0,
+  "step_deg": 1.0,
+  "mu_max": 0.4,
+  "rows": [
+    {
+      "q_deg": [
+        -98.5,
+        -133.5
+      ],
+      "xy_mm": [
+        -134.09610713517375,
+        152.01468475484694
+      ],
+      "mu_min": 0.18608917362136507,
+      "feature": "side",
+      "root": -1,
+      "preparation_passed": true,
+      "preparation_gap_mm": 9.427167772569433,
+      "preparation_margin_mm": 8.385977079884345
+    },
+    {
+      "q_deg": [
+        -44.5,
+        -147.5
+      ],
+      "xy_mm": [
+        -128.79645229714805,
+        206.6078513206937
+      ],
+      "mu_min": 0.10822492270006026,
+      "feature": "side",
+      "root": -1,
+      "preparation_passed": true,
+      "preparation_gap_mm": 9.79645229714805,
+      "preparation_margin_mm": 8.755261604462962
+    },
+    {
+      "q_deg": [
+        -23.5,
+        -137.5
+      ],
+      "xy_mm": [
+        -143.31837006941726,
+        298.8157264357455
+      ],
+      "mu_min": 0.3644841676777907,
+      "feature": "side",
+      "root": -1,
+      "preparation_passed": true,
+      "preparation_gap_mm": 24.318370069417256,
+      "preparation_margin_mm": 23.277179376732168
+    }
+  ]
+}

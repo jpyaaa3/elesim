@@ -1,0 +1,90 @@
+{
+  "study": "hug-linear200-d100-fixed-20261113-v1",
+  "status": "execution_error",
+  "error": "ValueError('Incompatible event ordering')",
+  "all_anchor_policies_passed": true,
+  "all_anchor_replays_passed": true,
+  "interpolation_evaluated": false,
+  "linear_limit_motor_deg": 200,
+  "cases": [
+    {
+      "case": 1,
+      "case_id": "c-0eb2a987a2aa202bbd65",
+      "training_elapsed_s": 9155.831375167705,
+      "policy_successes": 3,
+      "command_replay_successes": 3,
+      "linear": {
+        "spent_motor_deg": 180.0,
+        "remaining_motor_deg": 20.0,
+        "budget_exceeded": false,
+        "actual_motor_deg": 3.125942384940572e-05,
+        "command_motor_deg": 0.0,
+        "at_target": true
+      },
+      "events": [
+        0,
+        416,
+        407,
+        492,
+        1000
+      ],
+      "video": "workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-0eb2a987a2aa202bbd65/policy/attempt-001/replay-1.mp4",
+      "video_duration_s": 10.04,
+      "policy_npz": "workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-0eb2a987a2aa202bbd65/train/attempt-001/training/policy.npz",
+      "policy_sha256": "fd47b009c7a16d11ea7cf9fd7747bd6747867eeef038af76889236c31b690f2a"
+    },
+    {
+      "case": 2,
+      "case_id": "c-38c46eda13c96c8e5134",
+      "training_elapsed_s": 9246.093504256569,
+      "policy_successes": 3,
+      "command_replay_successes": 3,
+      "linear": {
+        "spent_motor_deg": 180.0,
+        "remaining_motor_deg": 20.0,
+        "budget_exceeded": false,
+        "actual_motor_deg": 7.330914377234876e-05,
+        "command_motor_deg": 0.0,
+        "at_target": true
+      },
+      "events": [
+        0,
+        415,
+        403,
+        479,
+        980
+      ],
+      "video": "workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-38c46eda13c96c8e5134/policy/attempt-001/replay-1.mp4",
+      "video_duration_s": 9.84,
+      "policy_npz": "workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-38c46eda13c96c8e5134/train/attempt-001/training/policy.npz",
+      "policy_sha256": "bcf1da0f64445c74c6b1ec5f823f77be73f81316c8db12a733374894b9bd5069"
+    },
+    {
+      "case": 3,
+      "case_id": "c-d21a7e45a0721a29777f",
+      "training_elapsed_s": 9036.779397654347,
+      "policy_successes": 3,
+      "command_replay_successes": 3,
+      "linear": {
+        "spent_motor_deg": 180.0,
+        "remaining_motor_deg": 20.0,
+        "budget_exceeded": false,
+        "actual_motor_deg": 0.00021824237774126232,
+        "command_motor_deg": 0.0,
+        "at_target": true
+      },
+      "events": [
+        0,
+        421,
+        408,
+        519,
+        1020
+      ],
+      "video": "workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-d21a7e45a0721a29777f/policy/attempt-001/replay-1.mp4",
+      "video_duration_s": 10.24,
+      "policy_npz": "workbench/evidence/generated/hug-linear200-d100-fixed-20261113-v1/stages/c-d21a7e45a0721a29777f/train/attempt-001/training/policy.npz",
+      "policy_sha256": "1294c28784a8124a6da2562aa56ec3436fa9ef7b80197aa86b49ecf8ed7c28bd"
+    }
+  ],
+  "total_training_s": 27438.70427707862
+}

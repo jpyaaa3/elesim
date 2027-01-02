@@ -1,0 +1,52 @@
+{
+  "root": "/out/plans/tight200",
+  "kind": "check",
+  "case": {
+    "q_deg": [
+      -36.5,
+      -134.5
+    ],
+    "xy_mm": [
+      -145.27176024467408,
+      191.41829496691793
+    ],
+    "mu_min": 0.22404552773308845,
+    "feature": "side",
+    "root": -1,
+    "preparation_passed": true,
+    "preparation_gap_mm": 1.271760244674084,
+    "preparation_margin_mm": 0.2305695519889961,
+    "case_id": "c-fe629ec539d73cc72b7e",
+    "split": "train",
+    "diameter_mm": 200.0,
+    "branch": "c-function",
+    "band": 1,
+    "roll_deg": -90,
+    "start_command": [
+      -0.12000000000000001,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "home_command": [
+      -0.12000000000000001,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "goal_command": [
+      0.0,
+      -1.5707963267948966,
+      -0.12740903539558607,
+      -0.46949356878647464
+    ],
+    "object_xyz_m": [
+      0.4029182949669179,
+      0.1452717602446741,
+      0.55
+    ]
+  },
+  "plan": "/out/plans/tight200/stages/c-fe629ec539d73cc72b7e/ppo-plan/attempt-001",
+  "output": "/out/plans/tight200/stages/c-fe629ec539d73cc72b7e/check/attempt-001",
+  "result": "/out/plans/tight200/stages/c-fe629ec539d73cc72b7e/check/result-001.json"
+}

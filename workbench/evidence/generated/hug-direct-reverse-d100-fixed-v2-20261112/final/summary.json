@@ -1,0 +1,369 @@
+{
+  "study": "workbench/evidence/generated/hug-direct-reverse-d100-fixed-v2-20261112",
+  "status": "execution_error",
+  "cases": [
+    {
+      "case": 1,
+      "case_id": "c-0eb2a987a2aa202bbd65",
+      "training_s": 9002.261319160461,
+      "policy": {
+        "accepted": true,
+        "repetitions": 3,
+        "results": [
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1020,
+            "events": [
+              0,
+              419,
+              411,
+              518,
+              1020
+            ],
+            "case_id": "c-0eb2a987a2aa202bbd65",
+            "policy_execution": true,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1020,
+            "events": [
+              0,
+              419,
+              411,
+              518,
+              1020
+            ],
+            "case_id": "c-0eb2a987a2aa202bbd65",
+            "policy_execution": true,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1020,
+            "events": [
+              0,
+              419,
+              411,
+              518,
+              1020
+            ],
+            "case_id": "c-0eb2a987a2aa202bbd65",
+            "policy_execution": true,
+            "scripted_prefix": false
+          }
+        ],
+        "case_sha256": "43eebdbff7b03c982888a86de6b1f69a982f462afef79ed231a87b46684e9b42",
+        "nominal_home": true
+      },
+      "replay": {
+        "accepted": true,
+        "repetitions": 3,
+        "results": [
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1020,
+            "events": [
+              0,
+              419,
+              411,
+              518,
+              1020
+            ],
+            "case_id": "c-0eb2a987a2aa202bbd65",
+            "policy_execution": false,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1020,
+            "events": [
+              0,
+              419,
+              411,
+              518,
+              1020
+            ],
+            "case_id": "c-0eb2a987a2aa202bbd65",
+            "policy_execution": false,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1020,
+            "events": [
+              0,
+              419,
+              411,
+              518,
+              1020
+            ],
+            "case_id": "c-0eb2a987a2aa202bbd65",
+            "policy_execution": false,
+            "scripted_prefix": false
+          }
+        ],
+        "case_sha256": "43eebdbff7b03c982888a86de6b1f69a982f462afef79ed231a87b46684e9b42",
+        "nominal_home": true
+      },
+      "nominal_recent_successes": 512,
+      "nominal_recent_count": 512
+    },
+    {
+      "case": 2,
+      "case_id": "c-38c46eda13c96c8e5134",
+      "training_s": 8765.319889307022,
+      "policy": {
+        "accepted": true,
+        "repetitions": 3,
+        "results": [
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1000,
+            "events": [
+              0,
+              417,
+              407,
+              496,
+              1000
+            ],
+            "case_id": "c-38c46eda13c96c8e5134",
+            "policy_execution": true,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1000,
+            "events": [
+              0,
+              417,
+              407,
+              496,
+              1000
+            ],
+            "case_id": "c-38c46eda13c96c8e5134",
+            "policy_execution": true,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1000,
+            "events": [
+              0,
+              417,
+              407,
+              496,
+              1000
+            ],
+            "case_id": "c-38c46eda13c96c8e5134",
+            "policy_execution": true,
+            "scripted_prefix": false
+          }
+        ],
+        "case_sha256": "6d8ac6f9fa2765a8649b2864edf10034436655be7ff205d30ab63946eb673745",
+        "nominal_home": true
+      },
+      "replay": {
+        "accepted": true,
+        "repetitions": 3,
+        "results": [
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1000,
+            "events": [
+              0,
+              417,
+              407,
+              496,
+              1000
+            ],
+            "case_id": "c-38c46eda13c96c8e5134",
+            "policy_execution": false,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1000,
+            "events": [
+              0,
+              417,
+              407,
+              496,
+              1000
+            ],
+            "case_id": "c-38c46eda13c96c8e5134",
+            "policy_execution": false,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1000,
+            "events": [
+              0,
+              417,
+              407,
+              496,
+              1000
+            ],
+            "case_id": "c-38c46eda13c96c8e5134",
+            "policy_execution": false,
+            "scripted_prefix": false
+          }
+        ],
+        "case_sha256": "6d8ac6f9fa2765a8649b2864edf10034436655be7ff205d30ab63946eb673745",
+        "nominal_home": true
+      },
+      "nominal_recent_successes": 512,
+      "nominal_recent_count": 512
+    },
+    {
+      "case": 3,
+      "case_id": "c-d21a7e45a0721a29777f",
+      "training_s": 9046.191237926483,
+      "policy": {
+        "accepted": true,
+        "repetitions": 3,
+        "results": [
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1030,
+            "events": [
+              0,
+              420,
+              410,
+              528,
+              1030
+            ],
+            "case_id": "c-d21a7e45a0721a29777f",
+            "policy_execution": true,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1030,
+            "events": [
+              0,
+              420,
+              410,
+              528,
+              1030
+            ],
+            "case_id": "c-d21a7e45a0721a29777f",
+            "policy_execution": true,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1030,
+            "events": [
+              0,
+              420,
+              410,
+              528,
+              1030
+            ],
+            "case_id": "c-d21a7e45a0721a29777f",
+            "policy_execution": true,
+            "scripted_prefix": false
+          }
+        ],
+        "case_sha256": "dabca21f687d15eb1fcce06ef5cb3c3783be0b3ee17c28a498178eb1d4be20eb",
+        "nominal_home": true
+      },
+      "replay": {
+        "accepted": true,
+        "repetitions": 3,
+        "results": [
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1030,
+            "events": [
+              0,
+              420,
+              410,
+              528,
+              1030
+            ],
+            "case_id": "c-d21a7e45a0721a29777f",
+            "policy_execution": false,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1030,
+            "events": [
+              0,
+              420,
+              410,
+              528,
+              1030
+            ],
+            "case_id": "c-d21a7e45a0721a29777f",
+            "policy_execution": false,
+            "scripted_prefix": false
+          },
+          {
+            "accepted": true,
+            "fault": false,
+            "wrong_face": false,
+            "ticks": 1030,
+            "events": [
+              0,
+              420,
+              410,
+              528,
+              1030
+            ],
+            "case_id": "c-d21a7e45a0721a29777f",
+            "policy_execution": false,
+            "scripted_prefix": false
+          }
+        ],
+        "case_sha256": "dabca21f687d15eb1fcce06ef5cb3c3783be0b3ee17c28a498178eb1d4be20eb",
+        "nominal_home": true
+      },
+      "nominal_recent_successes": 511,
+      "nominal_recent_count": 512
+    }
+  ],
+  "interpolation_verified": false,
+  "error": "Incompatible event ordering",
+  "new_training_updates": 0,
+  "started": "2026-11-12 18:24:15",
+  "finished": "2026-11-13 02:03:16",
+  "elapsed_s": 27541.49552488327
+}

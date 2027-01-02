@@ -1,0 +1,1537 @@
+{
+  "schema": "hug-pipeline-state",
+  "version": 1,
+  "plan_sha256": "85948e85d5533f745e6e875fda62c6d209cbbd0488520e3291fae90ddeaaef14",
+  "stages": {
+    "catalog-screen": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "5c1ecc9c6fa6b087f84bd37e85d6f5b2ac97c1563baaeabfc2b44f0cfb7a3786",
+      "output": "/out/plans/tight200/stages/catalog-screen/attempt-001",
+      "started_unix": 1797347343.1217957,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 7,
+      "elapsed_s": 35.829381465911865,
+      "result": {
+        "accepted": true,
+        "criterion": "Home checked and sustained Wrap admission screened"
+      },
+      "artifacts": {
+        "progress.json": "98bded7f7cd1face60bccf0d206045e4d57ef95fc08af98e25acde685c9a63b2",
+        "report.json": "87350435c132c0e83bdf26c991b3fe629895232dc20fe28a68fb3c6f25d62ad9"
+      }
+    },
+    "c-871d8a752a4c8a8e2bb8/reverse": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "6cb6f16ca3d5c9deb5951cfb87acac20d68db0978ca4955d2d94b09dbbeb952a",
+      "output": "/out/plans/tight200/stages/c-871d8a752a4c8a8e2bb8/reverse/attempt-001",
+      "started_unix": 1797347379.5168526,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 80,
+      "elapsed_s": 140.03243780136108,
+      "result": {
+        "status": "reverse_path_verified",
+        "generations_evaluated": 1,
+        "replays": [
+          true,
+          true,
+          true
+        ],
+        "accepted": true,
+        "reverse_producer": "ga",
+        "reverse_attempts": [
+          {
+            "producer": "ga",
+            "elapsed_s": 137.32311665290035,
+            "status": "reverse_path_verified"
+          }
+        ],
+        "reverse_elapsed_s": 137.32792134489864
+      },
+      "artifacts": {
+        "plan/mapper-kernel.js": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+        "plan/plan.json": "a02ea7d187a10de757eff84902c18c20cff7446f64b7b30ce430555746447a8d",
+        "plan/run/admission/report.json": "dbc5c8dac787bbbc43a6a90af3e542302ebb322dbae43fc3d7396218b1645f39",
+        "plan/run/admission/states.npz": "80ca1d981680a448b0caa279f1e759402904eade222b942860be669038f0e7d8",
+        "plan/run/completion.json": "603098f1080d23879a90f03bb33114c2364c19669026e610e6435e399ef99f3c",
+        "plan/run/curriculum.json": "f378fa315b47926db904270eb19b60b6534d188f3cdcad5634b20c3214eaa91d",
+        "plan/run/generation-0000/candidates.npz": "e00431f3992450d09b0c8d11c25128127f86ff0526f5994c492e18d4bd354a1a",
+        "plan/run/generation-0000/report.json": "ea717f1a25c47fe8ae7bacbaf56a7384333a7cbf20fe0137ae8214cf2af8ab2d",
+        "plan/run/generation-0000/states.npz": "6eb2c39bd22963634e93a6670ac7175335b878d0ea95be5e8efc52752fd04864",
+        "plan/run/progress.json": "04f39f94366ee483ca28762b2a3f331df467e09b3a581639e0bf93bcabe71df6",
+        "plan/run/provenance.json": "4e3857d503084c2f0bf745ff680f9e60ad1cfe0efa1a73bfa988bed38c1864ec",
+        "plan/run/verification-1/admission/report.json": "dbc5c8dac787bbbc43a6a90af3e542302ebb322dbae43fc3d7396218b1645f39",
+        "plan/run/verification-1/admission/states.npz": "80ca1d981680a448b0caa279f1e759402904eade222b942860be669038f0e7d8",
+        "plan/run/verification-1/report.json": "6ab7dd5ffa62744428edcf97eb3a156fb3700e6b2c5514932861142db494ecb9",
+        "plan/run/verification-1/states.npz": "a1e31de61d2c4f01f8e3052d0d4f606b8f687deac9b0119c5f896a416c7bb986",
+        "plan/run/verification-2/admission/report.json": "dbc5c8dac787bbbc43a6a90af3e542302ebb322dbae43fc3d7396218b1645f39",
+        "plan/run/verification-2/admission/states.npz": "80ca1d981680a448b0caa279f1e759402904eade222b942860be669038f0e7d8",
+        "plan/run/verification-2/report.json": "6ab7dd5ffa62744428edcf97eb3a156fb3700e6b2c5514932861142db494ecb9",
+        "plan/run/verification-2/states.npz": "a1e31de61d2c4f01f8e3052d0d4f606b8f687deac9b0119c5f896a416c7bb986",
+        "plan/run/verification-3/admission/report.json": "dbc5c8dac787bbbc43a6a90af3e542302ebb322dbae43fc3d7396218b1645f39",
+        "plan/run/verification-3/admission/states.npz": "80ca1d981680a448b0caa279f1e759402904eade222b942860be669038f0e7d8",
+        "plan/run/verification-3/report.json": "6ab7dd5ffa62744428edcf97eb3a156fb3700e6b2c5514932861142db494ecb9",
+        "plan/run/verification-3/states.npz": "a1e31de61d2c4f01f8e3052d0d4f606b8f687deac9b0119c5f896a416c7bb986",
+        "reverse-selection.json": "cfc83af5969a586719f355a2438b434d88d03879dc983094b39b6980769d772f"
+      }
+    },
+    "c-871d8a752a4c8a8e2bb8/ppo-plan": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "e3e0ab74fe3220044ddc7cebf172af5fa594cecd0c2e0249b286932a83305b47",
+      "output": "/out/plans/tight200/stages/c-871d8a752a4c8a8e2bb8/ppo-plan/attempt-001",
+      "started_unix": 1797347519.7128,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 146,
+      "elapsed_s": 1.072549819946289,
+      "result": {
+        "accepted": true,
+        "initial_policy_required": false
+      },
+      "artifacts": {
+        "plan/plan.json": "b43529f38e969c92172554eb9e6585b0d5ca475ddd2546910cad26b38395edd1",
+        "plan/reference-path.npz": "1d6ecd44f8b77633a3a84e64261518676aa0b695e190a8df08b31e926f5a2681"
+      }
+    },
+    "c-871d8a752a4c8a8e2bb8/check": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "85f543aac397af25a90878ef97aed0b36c780ba7be6614cfe924c74ad2dd391f",
+      "output": "/out/plans/tight200/stages/c-871d8a752a4c8a8e2bb8/check/attempt-001",
+      "started_unix": 1797347520.790817,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 147,
+      "elapsed_s": 36.58471441268921,
+      "result": {
+        "accepted": true,
+        "physical_reset_pool_validated": true,
+        "source_sha256": "45a2f3d7f12b30055faccdcd4b4fe6e4180b709ef898b9a437b30384a9d6f178",
+        "reference_path_sha256": "1d6ecd44f8b77633a3a84e64261518676aa0b695e190a8df08b31e926f5a2681",
+        "num_envs": 512,
+        "bins": 32,
+        "nominal_home_checked": true,
+        "subset_restore_checked": true,
+        "prefix_checks": [
+          {
+            "bin": 0,
+            "tick": 0,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 1,
+            "tick": 22,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 2,
+            "tick": 43,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 3,
+            "tick": 65,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 4,
+            "tick": 87,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 5,
+            "tick": 109,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 6,
+            "tick": 130,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 7,
+            "tick": 152,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 8,
+            "tick": 174,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 9,
+            "tick": 196,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 10,
+            "tick": 217,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 11,
+            "tick": 239,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 12,
+            "tick": 261,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 13,
+            "tick": 283,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 14,
+            "tick": 304,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 15,
+            "tick": 326,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 16,
+            "tick": 348,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 17,
+            "tick": 370,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 18,
+            "tick": 391,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 19,
+            "tick": 413,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 20,
+            "tick": 435,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 21,
+            "tick": 457,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 22,
+            "tick": 478,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 23,
+            "tick": 500,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 24,
+            "tick": 522,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 25,
+            "tick": 544,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 26,
+            "tick": 565,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 27,
+            "tick": 587,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 28,
+            "tick": 609,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 29,
+            "tick": 631,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 30,
+            "tick": 652,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 31,
+            "tick": 674,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          }
+        ],
+        "forward_grasp_or_lift_verified": false,
+        "note": "One-tick reset safety probes; successful PPO lift remains required",
+        "linear_motion_contract": {
+          "version": 1,
+          "limit_motor_deg": 266.6666666666667,
+          "home_motor_deg": 240.0,
+          "target_motor_deg": 0.0,
+          "tolerance_motor_deg": 4.0,
+          "numerical_epsilon_motor_deg": 0.0001,
+          "accounting": "sum(abs(delta applied linear command)) at every physics tick",
+          "reset_debit": "abs(reset command motor position - Home motor position)",
+          "hold": "command and actual linear position within target tolerance for entire hold",
+          "over_budget": "latched fault; terminal fault penalty; no positive reward",
+          "observation": "linear_remaining_fraction"
+        }
+      },
+      "artifacts": {
+        "reset-bank/admission/report.json": "0f39f8ec395b5199665ebe5b7bf83c5a009a4d76d624b8b87bc639a819208284",
+        "reset-bank/admission/states.npz": "1b26d0241fb104177f4adc9555dc26bfd30dcfee27880502415fea89626babe1",
+        "reset-bank/validation.json": "ad898e0ded21a8197d5a681e1335b134bebd742411159b5ccb6a04d24aa6ea8f"
+      }
+    },
+    "c-fe629ec539d73cc72b7e/reverse": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "b7ccab9f26b7a082519b45ef4abbcc150cfc01e58cbf281f7a9a9118054d2d13",
+      "output": "/out/plans/tight200/stages/c-fe629ec539d73cc72b7e/reverse/attempt-001",
+      "started_unix": 1797347557.3846247,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 206,
+      "elapsed_s": 151.70836925506592,
+      "result": {
+        "status": "reverse_path_verified",
+        "generations_evaluated": 1,
+        "replays": [
+          true,
+          true,
+          true
+        ],
+        "accepted": true,
+        "reverse_producer": "ga",
+        "reverse_attempts": [
+          {
+            "producer": "ga",
+            "elapsed_s": 148.83697369601578,
+            "status": "reverse_path_verified"
+          }
+        ],
+        "reverse_elapsed_s": 148.84187740599737
+      },
+      "artifacts": {
+        "plan/mapper-kernel.js": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+        "plan/plan.json": "f001feb5fadb0fbc2a0c849ff6556d2dccff0fc3f178968e8d9bace6ee28e11c",
+        "plan/run/admission/report.json": "6f5030a1d4e5faa4f38a0e54ca099ffe6305a57215fb9656af3de1d9622222a5",
+        "plan/run/admission/states.npz": "83d41c83a1dd05492aa4cd92fdb752e3c73198ab14e295a7238a92003bbcca3a",
+        "plan/run/completion.json": "603098f1080d23879a90f03bb33114c2364c19669026e610e6435e399ef99f3c",
+        "plan/run/curriculum.json": "97175963c3c2270f51c78d5c57fb147e001516f2c104869146c146a65096be65",
+        "plan/run/generation-0000/candidates.npz": "36c382ffe30765c10476403c0c8fdc9f6a016289284a0a1379ffb3007a5f0e69",
+        "plan/run/generation-0000/report.json": "339b5b39b9d8e32c16484a4f97f75c561a70df1501f6356dbc172b1dcf7130bc",
+        "plan/run/generation-0000/states.npz": "c09f21493da23e6a0a256920cd09c25449f96714a330cccfe4c5582d59b4e20d",
+        "plan/run/progress.json": "b0dd96a64ff6d2cadfb359e924b8fde1c7b860385ce0453e069e5545de7a2a7b",
+        "plan/run/provenance.json": "bde18fad7ae3682fc0266a7999c48238dd90e7688e16cdafde0757b7fc039dde",
+        "plan/run/verification-1/admission/report.json": "6f5030a1d4e5faa4f38a0e54ca099ffe6305a57215fb9656af3de1d9622222a5",
+        "plan/run/verification-1/admission/states.npz": "83d41c83a1dd05492aa4cd92fdb752e3c73198ab14e295a7238a92003bbcca3a",
+        "plan/run/verification-1/report.json": "6e54ef19a7c1d1d091cd691d4f9953312c336afa8dfb86989e62e60d55c4caaa",
+        "plan/run/verification-1/states.npz": "f888ff07bf9588f1e8af05d0d491edddae3dbb76085b88d9177486334f39c127",
+        "plan/run/verification-2/admission/report.json": "6f5030a1d4e5faa4f38a0e54ca099ffe6305a57215fb9656af3de1d9622222a5",
+        "plan/run/verification-2/admission/states.npz": "83d41c83a1dd05492aa4cd92fdb752e3c73198ab14e295a7238a92003bbcca3a",
+        "plan/run/verification-2/report.json": "6e54ef19a7c1d1d091cd691d4f9953312c336afa8dfb86989e62e60d55c4caaa",
+        "plan/run/verification-2/states.npz": "f888ff07bf9588f1e8af05d0d491edddae3dbb76085b88d9177486334f39c127",
+        "plan/run/verification-3/admission/report.json": "6f5030a1d4e5faa4f38a0e54ca099ffe6305a57215fb9656af3de1d9622222a5",
+        "plan/run/verification-3/admission/states.npz": "83d41c83a1dd05492aa4cd92fdb752e3c73198ab14e295a7238a92003bbcca3a",
+        "plan/run/verification-3/report.json": "6e54ef19a7c1d1d091cd691d4f9953312c336afa8dfb86989e62e60d55c4caaa",
+        "plan/run/verification-3/states.npz": "f888ff07bf9588f1e8af05d0d491edddae3dbb76085b88d9177486334f39c127",
+        "reverse-selection.json": "2bcabbec9b9b3216e0ea0efa5f82049e67f41933ec03237d91ee5e76040a41c8"
+      }
+    },
+    "c-fe629ec539d73cc72b7e/ppo-plan": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "2e1ddd0266b1162c777f6d96e117e8e6a345cdd7755f8bd3f99bd34a35566014",
+      "output": "/out/plans/tight200/stages/c-fe629ec539d73cc72b7e/ppo-plan/attempt-001",
+      "started_unix": 1797347709.2406638,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 272,
+      "elapsed_s": 1.1153054237365723,
+      "result": {
+        "accepted": true,
+        "initial_policy_required": false
+      },
+      "artifacts": {
+        "plan/plan.json": "5516e1294629915466cd60b6b5cda0ae5110232bbe01f97a93f0decebbcac846",
+        "plan/reference-path.npz": "dcd6dfaab61d8522130b243c38c7fcd8b374dc861e9aa5dfb8db3bf3104da528"
+      }
+    },
+    "c-fe629ec539d73cc72b7e/check": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "ffd8be4972f1f066cc74da98ce95c7c9a4b1d0c769141f12c81b00459676ecb2",
+      "output": "/out/plans/tight200/stages/c-fe629ec539d73cc72b7e/check/attempt-001",
+      "started_unix": 1797347710.3598158,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 273,
+      "elapsed_s": 44.467753648757935,
+      "result": {
+        "accepted": true,
+        "physical_reset_pool_validated": true,
+        "source_sha256": "45a2f3d7f12b30055faccdcd4b4fe6e4180b709ef898b9a437b30384a9d6f178",
+        "reference_path_sha256": "dcd6dfaab61d8522130b243c38c7fcd8b374dc861e9aa5dfb8db3bf3104da528",
+        "num_envs": 512,
+        "bins": 32,
+        "nominal_home_checked": true,
+        "subset_restore_checked": true,
+        "prefix_checks": [
+          {
+            "bin": 0,
+            "tick": 0,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 1,
+            "tick": 22,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 2,
+            "tick": 43,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 3,
+            "tick": 65,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 4,
+            "tick": 87,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 5,
+            "tick": 109,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 6,
+            "tick": 130,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 7,
+            "tick": 152,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 8,
+            "tick": 174,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 9,
+            "tick": 195,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 10,
+            "tick": 217,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 11,
+            "tick": 239,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 12,
+            "tick": 261,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 13,
+            "tick": 282,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 14,
+            "tick": 304,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 15,
+            "tick": 326,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 16,
+            "tick": 347,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 17,
+            "tick": 369,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 18,
+            "tick": 391,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 19,
+            "tick": 412,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 20,
+            "tick": 434,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 21,
+            "tick": 456,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 22,
+            "tick": 478,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 23,
+            "tick": 499,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 24,
+            "tick": 521,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 25,
+            "tick": 543,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 26,
+            "tick": 564,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 27,
+            "tick": 586,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 28,
+            "tick": 608,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 29,
+            "tick": 630,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 30,
+            "tick": 651,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 31,
+            "tick": 673,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          }
+        ],
+        "forward_grasp_or_lift_verified": false,
+        "note": "One-tick reset safety probes; successful PPO lift remains required",
+        "linear_motion_contract": {
+          "version": 1,
+          "limit_motor_deg": 266.6666666666667,
+          "home_motor_deg": 240.0,
+          "target_motor_deg": 0.0,
+          "tolerance_motor_deg": 4.0,
+          "numerical_epsilon_motor_deg": 0.0001,
+          "accounting": "sum(abs(delta applied linear command)) at every physics tick",
+          "reset_debit": "abs(reset command motor position - Home motor position)",
+          "hold": "command and actual linear position within target tolerance for entire hold",
+          "over_budget": "latched fault; terminal fault penalty; no positive reward",
+          "observation": "linear_remaining_fraction"
+        }
+      },
+      "artifacts": {
+        "reset-bank/admission/report.json": "3469b7530ce4d91e4348e34f09f48a1e43834459b997f17ba95091ef90290f85",
+        "reset-bank/admission/states.npz": "00267436c16948f61112e59af6eb2764a8c2d0df880a6c4d3c7b7254a6cb9ab7",
+        "reset-bank/validation.json": "1016a1542aec03eaf3ffbdb8743e7dd4ff51f53b29cd9c0eab3f63f045bfd8e8"
+      }
+    },
+    "c-075e655eed2d79c6c993/reverse": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "7a8d737668dcf63f0fd83be7583589d5199d358b2a8186aac52c273ba4fefeec",
+      "output": "/out/plans/tight200/stages/c-075e655eed2d79c6c993/reverse/attempt-001",
+      "started_unix": 1797347754.839734,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 332,
+      "elapsed_s": 204.24650526046753,
+      "result": {
+        "status": "reverse_path_verified",
+        "generations_evaluated": 1,
+        "replays": [
+          true,
+          true,
+          true
+        ],
+        "accepted": true,
+        "reverse_producer": "ga",
+        "reverse_attempts": [
+          {
+            "producer": "ga",
+            "elapsed_s": 201.41514615900815,
+            "status": "reverse_path_verified"
+          }
+        ],
+        "reverse_elapsed_s": 201.4200702731032
+      },
+      "artifacts": {
+        "plan/mapper-kernel.js": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+        "plan/plan.json": "a7dd648853425a523fc04f35baf8fb904a6be9bc947686b409cbf61cda071e0b",
+        "plan/run/admission/report.json": "ef58e75aa34d851abca117413fc0711be083629c54226d7f2f7db2f9b78546da",
+        "plan/run/admission/states.npz": "57fb80bd403ac1b13a2c78f2a3ed3500b4f28addb6bde4afd7fb2529f1751419",
+        "plan/run/completion.json": "603098f1080d23879a90f03bb33114c2364c19669026e610e6435e399ef99f3c",
+        "plan/run/curriculum.json": "97175963c3c2270f51c78d5c57fb147e001516f2c104869146c146a65096be65",
+        "plan/run/generation-0000/candidates.npz": "40f3f54aa58a9509aa45dc8589150aee39fb4c9150a33d5fcdbc497ef944ca9a",
+        "plan/run/generation-0000/report.json": "941421ac8dbfd6a5a49e506c303d37023bc3868fa573f4042adf79de5a529eb5",
+        "plan/run/generation-0000/states.npz": "c6e1eb287c2925b40e0fafa07c6b78a955bad61a48f8d838c229ba63d3235f4f",
+        "plan/run/progress.json": "1784ae61523a0c8447e5408faded199682d6d7b0985e3aabe9130fc73e3c5004",
+        "plan/run/provenance.json": "db23cc076acf606c8a6ecfc4e8f5d692bc5796ea9f5658d98185e56bb85a6273",
+        "plan/run/verification-1/admission/report.json": "ef58e75aa34d851abca117413fc0711be083629c54226d7f2f7db2f9b78546da",
+        "plan/run/verification-1/admission/states.npz": "57fb80bd403ac1b13a2c78f2a3ed3500b4f28addb6bde4afd7fb2529f1751419",
+        "plan/run/verification-1/report.json": "c91729db083da0a4556d740a4bc3c8a8db02c295fa8254220d54b89804dec73f",
+        "plan/run/verification-1/states.npz": "bccd42a73249d637d25a125ad19617db0891b407ab7f3c1a387ac3c9db6f7d1e",
+        "plan/run/verification-2/admission/report.json": "ef58e75aa34d851abca117413fc0711be083629c54226d7f2f7db2f9b78546da",
+        "plan/run/verification-2/admission/states.npz": "57fb80bd403ac1b13a2c78f2a3ed3500b4f28addb6bde4afd7fb2529f1751419",
+        "plan/run/verification-2/report.json": "c91729db083da0a4556d740a4bc3c8a8db02c295fa8254220d54b89804dec73f",
+        "plan/run/verification-2/states.npz": "bccd42a73249d637d25a125ad19617db0891b407ab7f3c1a387ac3c9db6f7d1e",
+        "plan/run/verification-3/admission/report.json": "ef58e75aa34d851abca117413fc0711be083629c54226d7f2f7db2f9b78546da",
+        "plan/run/verification-3/admission/states.npz": "57fb80bd403ac1b13a2c78f2a3ed3500b4f28addb6bde4afd7fb2529f1751419",
+        "plan/run/verification-3/report.json": "c91729db083da0a4556d740a4bc3c8a8db02c295fa8254220d54b89804dec73f",
+        "plan/run/verification-3/states.npz": "bccd42a73249d637d25a125ad19617db0891b407ab7f3c1a387ac3c9db6f7d1e",
+        "reverse-selection.json": "7cb708b16987f128477a6b5b81a5ae774a8a7e9ae291f4360ce9333370327d59"
+      }
+    },
+    "c-075e655eed2d79c6c993/ppo-plan": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "2f71b458e73d65ddaa281ae337d8f34ffe2243fa5413057cce997e2f38738b8d",
+      "output": "/out/plans/tight200/stages/c-075e655eed2d79c6c993/ppo-plan/attempt-001",
+      "started_unix": 1797347959.2293677,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 398,
+      "elapsed_s": 1.08986496925354,
+      "result": {
+        "accepted": true,
+        "initial_policy_required": false
+      },
+      "artifacts": {
+        "plan/plan.json": "f0252fee9117b7b250a4b63885529f2172d29f6907e70364dc1bf0e25c227f95",
+        "plan/reference-path.npz": "801f06f8653f28e9d617e395d3099ccfff690e39baa64392a5a37c4f2fe9626a"
+      }
+    },
+    "c-075e655eed2d79c6c993/check": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "87ff210a4e716e80d306de9106120e115574cc9d71c217ddce7e32f977b7e631",
+      "output": "/out/plans/tight200/stages/c-075e655eed2d79c6c993/check/attempt-001",
+      "started_unix": 1797347960.3302333,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 399,
+      "elapsed_s": 54.49863409996033,
+      "result": {
+        "accepted": true,
+        "physical_reset_pool_validated": true,
+        "source_sha256": "45a2f3d7f12b30055faccdcd4b4fe6e4180b709ef898b9a437b30384a9d6f178",
+        "reference_path_sha256": "801f06f8653f28e9d617e395d3099ccfff690e39baa64392a5a37c4f2fe9626a",
+        "num_envs": 512,
+        "bins": 32,
+        "nominal_home_checked": true,
+        "subset_restore_checked": true,
+        "prefix_checks": [
+          {
+            "bin": 0,
+            "tick": 0,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 1,
+            "tick": 22,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 2,
+            "tick": 43,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 3,
+            "tick": 65,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 4,
+            "tick": 87,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 5,
+            "tick": 109,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 6,
+            "tick": 130,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 7,
+            "tick": 152,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 8,
+            "tick": 174,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 9,
+            "tick": 196,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 10,
+            "tick": 217,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 11,
+            "tick": 239,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 12,
+            "tick": 261,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 13,
+            "tick": 283,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 14,
+            "tick": 304,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 15,
+            "tick": 326,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 16,
+            "tick": 348,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 17,
+            "tick": 370,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 18,
+            "tick": 391,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 19,
+            "tick": 413,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 20,
+            "tick": 435,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 21,
+            "tick": 457,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 22,
+            "tick": 478,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 23,
+            "tick": 500,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 24,
+            "tick": 522,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 25,
+            "tick": 544,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 26,
+            "tick": 565,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 27,
+            "tick": 587,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 28,
+            "tick": 609,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 29,
+            "tick": 631,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 30,
+            "tick": 652,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 31,
+            "tick": 674,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          }
+        ],
+        "forward_grasp_or_lift_verified": false,
+        "note": "One-tick reset safety probes; successful PPO lift remains required",
+        "linear_motion_contract": {
+          "version": 1,
+          "limit_motor_deg": 266.6666666666667,
+          "home_motor_deg": 240.0,
+          "target_motor_deg": 0.0,
+          "tolerance_motor_deg": 4.0,
+          "numerical_epsilon_motor_deg": 0.0001,
+          "accounting": "sum(abs(delta applied linear command)) at every physics tick",
+          "reset_debit": "abs(reset command motor position - Home motor position)",
+          "hold": "command and actual linear position within target tolerance for entire hold",
+          "over_budget": "latched fault; terminal fault penalty; no positive reward",
+          "observation": "linear_remaining_fraction"
+        }
+      },
+      "artifacts": {
+        "reset-bank/admission/report.json": "617386e2f0ba7efdcc4f652573729e0f4bfc94ceb2e7bd26b94e4c793fc8aab4",
+        "reset-bank/admission/states.npz": "5f75e579dbe76a557ebe1934ecbeeb4f3e3cb8d73c06c7d0114262bb67c55951",
+        "reset-bank/validation.json": "c0f96100bda28d5a0568f3d2176b83c5dbaf20c6919bd2e2d72647af4d146632"
+      }
+    }
+  },
+  "excluded": [],
+  "status": "diagnostic_stop",
+  "current_stage": "c-075e655eed2d79c6c993/check",
+  "selection": 0,
+  "stopped_after": "teachers"
+}

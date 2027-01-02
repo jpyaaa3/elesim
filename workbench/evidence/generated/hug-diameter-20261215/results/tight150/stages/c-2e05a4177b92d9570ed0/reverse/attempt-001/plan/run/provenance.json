@@ -1,0 +1,396 @@
+{
+  "plan": {
+    "schema": "hug-reverse-ga-plan",
+    "version": 1,
+    "motion_budget": {
+      "basis": "sum(abs(delta motor-position command)); no net subtraction",
+      "groups": [
+        "linear",
+        "roll",
+        "seg1_plus_seg2"
+      ],
+      "limits_motor_deg": [
+        266.6666666666667,
+        220.0,
+        600.0
+      ],
+      "initial_roll_one_direction_motor_deg": 180.0,
+      "sim_to_motor_abs_scale": [
+        2000.0,
+        114.59155902616465,
+        286.4788975654116,
+        286.4788975654116
+      ]
+    },
+    "source": {
+      "kind": "mapper-function",
+      "path": "/out/plans/tight150/mapper.html",
+      "html_sha256": "6c898521c3d196049600d56f0d6d5901d562179e73b88a746e07d10a59417227",
+      "kernel_sha256": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+      "point_data_used": false,
+      "collision_tolerance_mm": 1.0,
+      "preparation": {
+        "schema": "elesim-mapper-preparation-envelope",
+        "schema_version": 1,
+        "model_sha256": "91e032d075fc05edb71c72bfb940997d60aa5abd7d0d2ad76e59b4ba0901b0d5",
+        "home_command": [
+          -0.12000000000000001,
+          0.0,
+          -0.593411945678072,
+          0.593411945678072
+        ],
+        "extend_command": [
+          -0.01,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "command_units": [
+          "linear_m",
+          "roll_rad",
+          "q3_per_node_rad",
+          "q4_per_node_rad"
+        ],
+        "home_total_deg": [
+          -170.0,
+          170.0
+        ],
+        "frame": "map x=-world Y, y=world X; node0 at (0, 144.5) mm",
+        "body_center_world_m": [
+          0.2115,
+          0.0,
+          0.16505
+        ],
+        "leg_pose_rad": [
+          0.0,
+          0.9,
+          -1.8
+        ],
+        "housing_center_world_m": [
+          0.2145,
+          0.0,
+          0.16505
+        ],
+        "solver_origin_offset_mm": 144.5,
+        "clearance_mm": 1.0,
+        "sampling_padding_mm": 0.04119069268508799,
+        "intervals": 340,
+        "chain_radius_bound_m": 1.0817422776131131,
+        "total_joint_delta_rad": 5.93411945678072,
+        "construction": "Per-part convex XY hull over linear interpolation Home\u2192Extend Arm; curvature-bound padding; circumscribed URDF primitives",
+        "scope": "Stationary tall vertical cylinder; fixed Go2 and legs. Subsequent roll, closing and lift untested. Envelope rejection is conservative, not global impossibility."
+      }
+    },
+    "simulation_context": {
+      "model_sha256": "91e032d075fc05edb71c72bfb940997d60aa5abd7d0d2ad76e59b4ba0901b0d5",
+      "code_sha256": "23850bd99e8c3e416b22d0decade05639c51127543e5f5b0283450111a150dc4",
+      "versions": {
+        "torch": "2.12.1",
+        "genesis-world": "1.4.5",
+        "tensordict": "0.14.2",
+        "rsl-rl-lib": "5.4.0"
+      },
+      "settings": {
+        "dt": 0.01,
+        "solver_substeps": 4,
+        "max_collision_pairs": 256,
+        "max_contacts": 512,
+        "action_ticks": 10,
+        "episode_steps": 200,
+        "hold_duration_s": 5.0,
+        "action_delta_linear_m": 0.005000000000000001,
+        "action_delta_roll_rad": 0.1,
+        "action_delta_bend_total_rad": 0.14388494353441256,
+        "friction": 0.5,
+        "floor_friction": 0.01,
+        "mass_kg": 0.3,
+        "height_m": 1.1,
+        "spawn_height_m": 0.32,
+        "lift_clearance_m": 0.02,
+        "hold_slip_m": 0.01,
+        "hold_contact_fraction": 0.8,
+        "lift_roll_target_rad": 0.0,
+        "lift_roll_tolerance_rad": 0.08726646259971647,
+        "max_penetration_m": 0.005,
+        "max_joint_spread_rad": 0.05,
+        "kp": 200.0,
+        "kv": 20.0,
+        "torque_limit": 100.0,
+        "linear_min_m": -0.13,
+        "linear_max_m": 0.0,
+        "roll_min_rad": -1.5707963267948966,
+        "roll_max_rad": 1.5707963267948966,
+        "bend_per_node_rad": 0.6283185307179586,
+        "seed": 42,
+        "reward_gamma": 0.995,
+        "reward_q_hint": 1.0,
+        "reward_grasp": 3.0,
+        "reward_lift": 5.0,
+        "reward_hold": 10.0,
+        "reward_success": 30.0,
+        "penalty_wrong_face_per_s": 1.0,
+        "penalty_drop": 3.0,
+        "penalty_fault": 30.0,
+        "penalty_timeout": 5.0,
+        "penalty_action": 0.001,
+        "penalty_time_per_s": 0.3,
+        "grasp_confirm_s": 0.2,
+        "penalty_workspace_per_s": 0.2,
+        "workspace_margin_m": 0.05,
+        "workspace_scale_m": 0.1,
+        "face_margin_m": 0.001,
+        "face_normal_tolerance": 0.15,
+        "face_force_min_n": 0.01
+      },
+      "control_mode": "pipeline-linear-budget-four-dof-v2",
+      "reset_contract": "reverse-full-state-home-debited-v3",
+      "reward_contract": "bounded-milestones-lift90-v5+bounded-command-variation-v1+linear133mm-end0-v2",
+      "linear_motion_contract": {
+        "version": 1,
+        "limit_motor_deg": 266.6666666666667,
+        "home_motor_deg": 240.0,
+        "target_motor_deg": 0.0,
+        "tolerance_motor_deg": 4.0,
+        "numerical_epsilon_motor_deg": 0.0001,
+        "accounting": "sum(abs(delta applied linear command)) at every physics tick",
+        "reset_debit": "abs(reset command motor position - Home motor position)",
+        "hold": "command and actual linear position within target tolerance for entire hold",
+        "over_budget": "latched fault; terminal fault penalty; no positive reward",
+        "observation": "linear_remaining_fraction"
+      },
+      "observation_names": [
+        "linear_m",
+        "roll_rad",
+        "q3_total_rad",
+        "q4_total_rad",
+        "command_linear_m",
+        "command_roll_rad",
+        "command_q3_total_rad",
+        "command_q4_total_rad",
+        "goal_q3_total_rad",
+        "goal_q4_total_rad",
+        "object_gripper_dx_m",
+        "object_gripper_dy_m",
+        "object_gripper_dz_m",
+        "object_vx_m_s",
+        "object_vy_m_s",
+        "object_vz_m_s",
+        "diameter_m",
+        "grasp_seen",
+        "hold_fraction",
+        "episode_fraction",
+        "linear_remaining_fraction"
+      ],
+      "command_convention": "linear m, roll rad, bends per-node rad; public q3/q4 = 5*bend",
+      "fixture": {
+        "schema_version": 1,
+        "arm_control_mode": "position",
+        "dt_s": 0.01,
+        "substeps": 4,
+        "body_mode": "fixed",
+        "genesis_version": "1.4.5",
+        "model_sha256": "a1b5b53574e06034dc9086625b021114a4e16df46218bffd98de5b5198d5b157",
+        "gains": {
+          "kp": 200.0,
+          "kv": 20.0,
+          "linear_kp": 2000.0,
+          "linear_kv": 200.0,
+          "force_limit": 100.0
+        },
+        "friction": {
+          "arm": 0.5,
+          "floor": 0.01,
+          "feet": 0.8
+        },
+        "urdf_options": {
+          "default_armature": 0.0,
+          "decompose_robot_error_threshold": 0.15
+        },
+        "rigid_options": {
+          "constraint_solver": "Newton",
+          "iterations": 50,
+          "noslip_iterations": 0,
+          "max_collision_pairs": 256,
+          "max_contacts": 512
+        },
+        "command_slew_per_s": [
+          0.05,
+          1.0,
+          0.2877698870688251,
+          0.2877698870688251
+        ],
+        "fixture": "d100-grid-v1",
+        "stand_q": {
+          "FL_hip_joint": 0.1,
+          "FL_thigh_joint": 0.8,
+          "FL_calf_joint": -1.5,
+          "FR_hip_joint": -0.1,
+          "FR_thigh_joint": 0.8,
+          "FR_calf_joint": -1.5,
+          "RL_hip_joint": 0.1,
+          "RL_thigh_joint": 1.0,
+          "RL_calf_joint": -1.5,
+          "RR_hip_joint": -0.1,
+          "RR_thigh_joint": 1.0,
+          "RR_calf_joint": -1.5
+        },
+        "stand_kp": 90.0,
+        "stand_kv": 6.0,
+        "claw_target_m": 0.0,
+        "urdf": "robot.physics.urdf",
+        "upper_mass_kg": 4.499999999899997,
+        "planning_urdf_sha256": "6a705a33508296c05c5544bfa18c32a3fecacfbf55a4b7885bd1d10e97d807fd"
+      },
+      "direction": "grasp-to-home"
+    },
+    "settings": {
+      "dt": 0.01,
+      "solver_substeps": 4,
+      "max_collision_pairs": 256,
+      "max_contacts": 512,
+      "action_ticks": 10,
+      "episode_steps": 200,
+      "hold_duration_s": 5.0,
+      "action_delta_linear_m": 0.005000000000000001,
+      "action_delta_roll_rad": 0.1,
+      "action_delta_bend_total_rad": 0.14388494353441256,
+      "friction": 0.5,
+      "floor_friction": 0.01,
+      "mass_kg": 0.3,
+      "height_m": 1.1,
+      "spawn_height_m": 0.32,
+      "lift_clearance_m": 0.02,
+      "hold_slip_m": 0.01,
+      "hold_contact_fraction": 0.8,
+      "lift_roll_target_rad": 0.0,
+      "lift_roll_tolerance_rad": 0.08726646259971647,
+      "max_penetration_m": 0.005,
+      "max_joint_spread_rad": 0.05,
+      "kp": 200.0,
+      "kv": 20.0,
+      "torque_limit": 100.0,
+      "linear_min_m": -0.13,
+      "linear_max_m": 0.0,
+      "roll_min_rad": -1.5707963267948966,
+      "roll_max_rad": 1.5707963267948966,
+      "bend_per_node_rad": 0.6283185307179586,
+      "seed": 42,
+      "reward_gamma": 0.995,
+      "reward_q_hint": 1.0,
+      "reward_grasp": 3.0,
+      "reward_lift": 5.0,
+      "reward_hold": 10.0,
+      "reward_success": 30.0,
+      "penalty_wrong_face_per_s": 1.0,
+      "penalty_drop": 3.0,
+      "penalty_fault": 30.0,
+      "penalty_timeout": 5.0,
+      "penalty_action": 0.001,
+      "penalty_time_per_s": 0.3,
+      "grasp_confirm_s": 0.2,
+      "penalty_workspace_per_s": 0.2,
+      "workspace_margin_m": 0.05,
+      "workspace_scale_m": 0.1,
+      "face_margin_m": 0.001,
+      "face_normal_tolerance": 0.15,
+      "face_force_min_n": 0.01
+    },
+    "cases": [
+      {
+        "q_deg": [
+          -23.5,
+          -137.5
+        ],
+        "xy_mm": [
+          -143.31837006941726,
+          298.8157264357455
+        ],
+        "mu_min": 0.3644841676777907,
+        "feature": "side",
+        "root": -1,
+        "preparation_passed": true,
+        "preparation_gap_mm": 24.318370069417256,
+        "preparation_margin_mm": 23.277179376732168,
+        "case_id": "c-2e05a4177b92d9570ed0",
+        "split": "train",
+        "diameter_mm": 150.0,
+        "branch": "c-function",
+        "band": 1,
+        "roll_deg": -90,
+        "start_command": [
+          0.0,
+          -1.5707963267948966,
+          -0.08203047484373349,
+          -0.4799655442984406
+        ],
+        "home_command": [
+          -0.12000000000000001,
+          0.0,
+          -0.593411945678072,
+          0.593411945678072
+        ],
+        "goal_command": [
+          0.0,
+          -1.5707963267948966,
+          -0.08203047484373349,
+          -0.4799655442984406
+        ],
+        "object_xyz_m": [
+          0.5103157264357454,
+          0.14331837006941725,
+          0.55
+        ]
+      }
+    ],
+    "solutions": [
+      {
+        "q_deg": [
+          -23.5,
+          -137.5
+        ],
+        "xy_mm": [
+          -143.31837006941726,
+          298.8157264357455
+        ],
+        "mu_min": 0.3644841676777907,
+        "feature": "side",
+        "root": -1,
+        "preparation_passed": true,
+        "preparation_gap_mm": 24.318370069417256,
+        "preparation_margin_mm": 23.277179376732168
+      }
+    ],
+    "selection": "exact pipeline anchor; no XY re-solve",
+    "input_xyD_mm": [
+      -143.31837006941726,
+      298.8157264357455,
+      150.0
+    ],
+    "home": [
+      -0.12000000000000001,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "population": 128,
+    "knots": 6,
+    "generations": 100,
+    "seed": 42,
+    "parade_every": 10,
+    "source_sha256": "23850bd99e8c3e416b22d0decade05639c51127543e5f5b0283450111a150dc4",
+    "compact": true,
+    "guided_ga": true
+  },
+  "violation_columns": [
+    "physical_fault",
+    "wrong_face",
+    "xy_limit",
+    "tilt_limit",
+    "command_bounds",
+    "command_slew",
+    "initial_roll_reversal",
+    "linear_travel",
+    "roll_travel",
+    "bend_travel"
+  ]
+}

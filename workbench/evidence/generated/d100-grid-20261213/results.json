@@ -1,0 +1,3394 @@
+[
+  {
+    "q_deg": [
+      -10.5,
+      -169.5
+    ],
+    "xy_mm": [
+      -100.06183079523038,
+      315.2096922748759
+    ],
+    "mu_min": 0.07696006580029721,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "point": 1,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1455,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "0",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.007904410362243652,
+        0.033938586711883545
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5919321844932424,
+      "slip_m": 0.000404507911298424,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.526709692274876,
+      0.10006183079523037,
+      0.55
+    ],
+    "placement_error_m": 2.0573774287141823e-08,
+    "actual": [
+      -6.158526502986206e-06,
+      0.034105926752090454,
+      -0.2486225664615631,
+      -0.5874016284942627
+    ]
+  },
+  {
+    "q_deg": [
+      -17.25,
+      -169.125
+    ],
+    "xy_mm": [
+      -108.61403188738652,
+      305.59965169421673
+    ],
+    "mu_min": 0.07069974858930952,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.0,
+      0.125,
+      0.875
+    ],
+    "point": 2,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1454,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "1",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.007854297757148743,
+        0.03343003988265991
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5967634694787931,
+      "slip_m": 0.008098423480987549,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.5170996516942167,
+      0.10861403188738651,
+      0.55
+    ],
+    "placement_error_m": 2.9511379332961896e-08,
+    "actual": [
+      -2.092764225380961e-05,
+      0.025859374552965164,
+      -0.254492849111557,
+      -0.5874381065368652
+    ]
+  },
+  {
+    "q_deg": [
+      -24,
+      -168.75
+    ],
+    "xy_mm": [
+      -116.26704938889371,
+      295.5892760798118
+    ],
+    "mu_min": 0.064556739796911,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.0,
+      0.25,
+      0.75
+    ],
+    "point": 3,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1454,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "2",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.013003408908843994,
+        0.03003847599029541
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5044132841886545,
+      "slip_m": 0.001569147570990026,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.5070892760798118,
+      0.1162670493888937,
+      0.55
+    ],
+    "placement_error_m": 2.2349263749828245e-08,
+    "actual": [
+      -2.386385494901333e-05,
+      0.01775546371936798,
+      -0.25810176134109497,
+      -0.5831637382507324
+    ]
+  },
+  {
+    "q_deg": [
+      -30.75,
+      -168.375
+    ],
+    "xy_mm": [
+      -123.02880587194888,
+      285.2829824549341
+    ],
+    "mu_min": 0.05865811301279726,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.0,
+      0.375,
+      0.625
+    ],
+    "point": 4,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1453,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "3",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.013708382844924927,
+        0.029902637004852295
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.4862806202676604,
+      "slip_m": 0.0016987172421067953,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4967829824549341,
+      0.12302880587194888,
+      0.55
+    ],
+    "placement_error_m": 1.3362256954249707e-08,
+    "actual": [
+      -2.667648732312955e-05,
+      0.009545515291392803,
+      -0.2638860046863556,
+      -0.5827776193618774
+    ]
+  },
+  {
+    "q_deg": [
+      -37.5,
+      -168
+    ],
+    "xy_mm": [
+      -128.92845729755228,
+      274.7848675100033
+    ],
+    "mu_min": 0.05320675711015803,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.0,
+      0.5,
+      0.5
+    ],
+    "point": 5,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1451,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "4",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014429837465286255,
+        0.02992069721221924
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5136341936052728,
+      "slip_m": 0.0024081373121589422,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4862848675100033,
+      0.12892845729755228,
+      0.55
+    ],
+    "placement_error_m": 1.9184314470648403e-08,
+    "actual": [
+      -2.8178914362797514e-05,
+      0.0012760973768308759,
+      -0.26965346932411194,
+      -0.5822583436965942
+    ]
+  },
+  {
+    "q_deg": [
+      -37.5,
+      -168
+    ],
+    "xy_mm": [
+      -101.84524834163518,
+      218.00373913070777
+    ],
+    "mu_min": 0.05320675711015803,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.0,
+      0.5,
+      0.5
+    ],
+    "point": 5,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1514,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "5",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.016491085290908813,
+        0.028503000736236572
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5620678664633502,
+      "slip_m": 0.006715365685522556,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4295037391307078,
+      0.10184524834163518,
+      0.55
+    ],
+    "placement_error_m": 1.1982997482014363e-08,
+    "actual": [
+      -2.026452057179995e-05,
+      0.005233451258391142,
+      -0.26853257417678833,
+      -0.5820119976997375
+    ]
+  },
+  {
+    "q_deg": [
+      -44.25,
+      -167.625
+    ],
+    "xy_mm": [
+      -134.01872016947218,
+      264.1930136327838
+    ],
+    "mu_min": 0.04851833689836968,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.0,
+      0.625,
+      0.375
+    ],
+    "point": 6,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1450,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "6",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014875054359436035,
+        0.02985835075378418
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5156883581145754,
+      "slip_m": 0.0023856519255787134,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.47569301363278377,
+      0.13401872016947217,
+      0.55
+    ],
+    "placement_error_m": 1.249395466486653e-08,
+    "actual": [
+      -2.809616671584081e-05,
+      -0.006875398103147745,
+      -0.27541279792785645,
+      -0.5819571614265442
+    ]
+  },
+  {
+    "q_deg": [
+      -44.25,
+      -167.625
+    ],
+    "xy_mm": [
+      -109.678586313934,
+      225.05089440830312
+    ],
+    "mu_min": 0.04851833689836968,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.0,
+      0.625,
+      0.375
+    ],
+    "point": 6,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1501,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "7",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01625874638557434,
+        0.028922617435455322
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5502797511095625,
+      "slip_m": 0.007801197003573179,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4365508944083031,
+      0.109678586313934,
+      0.55
+    ],
+    "placement_error_m": 1.5125365459795496e-08,
+    "actual": [
+      -2.1906000256421976e-05,
+      -0.0030698790214955807,
+      -0.27482134103775024,
+      -0.5815609693527222
+    ]
+  },
+  {
+    "q_deg": [
+      -51,
+      -167.25
+    ],
+    "xy_mm": [
+      -116.64705352129567,
+      226.02877067342135
+    ],
+    "mu_min": 0.04505334924406594,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.0,
+      0.75,
+      0.25
+    ],
+    "point": 7,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1448,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "8",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01538074016571045,
+        0.029748082160949707
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.542699038452184,
+      "slip_m": 0.004064694978296757,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.43752877067342133,
+      0.11664705352129567,
+      0.55
+    ],
+    "placement_error_m": 1.6929259055225452e-08,
+    "actual": [
+      -2.6390958737465553e-05,
+      -0.015089682303369045,
+      -0.2811262905597687,
+      -0.581430971622467
+    ]
+  },
+  {
+    "q_deg": [
+      -51,
+      -167.25
+    ],
+    "xy_mm": [
+      -138.37224854657632,
+      253.58704918520266
+    ],
+    "mu_min": 0.04505334924406656,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.0,
+      0.75,
+      0.25
+    ],
+    "point": 7,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1448,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "9",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015171974897384644,
+        0.03018629550933838
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.4581993402945773,
+      "slip_m": 0.0011158003471791744,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.46508704918520266,
+      0.13837224854657632,
+      0.55
+    ],
+    "placement_error_m": 1.5096870715423216e-08,
+    "actual": [
+      -2.6618978154147044e-05,
+      -0.015113175846636295,
+      -0.2811867296695709,
+      -0.5817338228225708
+    ]
+  },
+  {
+    "q_deg": [
+      -57.75,
+      -166.875
+    ],
+    "xy_mm": [
+      -142.06135338250303,
+      243.00678260292565
+    ],
+    "mu_min": 0.043396958798558545,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.0,
+      0.875,
+      0.125
+    ],
+    "point": 8,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1445,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "10",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015464842319488525,
+        0.03072512149810791
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5126024018918585,
+      "slip_m": 0.004196861758828163,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.45450678260292565,
+      0.14206135338250303,
+      0.55
+    ],
+    "placement_error_m": 1.2117691706717976e-08,
+    "actual": [
+      -2.4332863176823594e-05,
+      -0.023347023874521255,
+      -0.28687191009521484,
+      -0.5812690854072571
+    ]
+  },
+  {
+    "q_deg": [
+      -57.75,
+      -166.875
+    ],
+    "xy_mm": [
+      -122.32083400126128,
+      223.00615430426743
+    ],
+    "mu_min": 0.043396958798558545,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.0,
+      0.875,
+      0.125
+    ],
+    "point": 8,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1445,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "11",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015423566102981567,
+        0.030708730220794678
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.508082720661008,
+      "slip_m": 0.0035127352457493544,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4345061543042674,
+      0.12232083400126127,
+      0.55
+    ],
+    "placement_error_m": 1.3809796872686866e-08,
+    "actual": [
+      -2.4163742637028918e-05,
+      -0.023315712809562683,
+      -0.2868804335594177,
+      -0.5813358426094055
+    ]
+  },
+  {
+    "q_deg": [
+      -64.5,
+      -166.5
+    ],
+    "xy_mm": [
+      -126.47896612967975,
+      217.34274205800017
+    ],
+    "mu_min": 0.04411928659156723,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "point": 9,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1443,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "12",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015557289123535156,
+        0.031210720539093018
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5194715402119686,
+      "slip_m": 0.0051078046672046185,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.42884274205800016,
+      0.12647896612967974,
+      0.55
+    ],
+    "placement_error_m": 1.676314570644646e-08,
+    "actual": [
+      -2.2050251573091373e-05,
+      -0.03145713359117508,
+      -0.2925646901130676,
+      -0.581034779548645
+    ]
+  },
+  {
+    "q_deg": [
+      -64.5,
+      -166.5
+    ],
+    "xy_mm": [
+      -145.11378259753246,
+      232.43291889518667
+    ],
+    "mu_min": 0.044119286591568496,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "point": 9,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1443,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "13",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015720874071121216,
+        0.03109985589981079
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5100962977643,
+      "slip_m": 0.004780394025146961,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.44393291889518666,
+      0.14511378259753246,
+      0.55
+    ],
+    "placement_error_m": 1.2149258913902185e-08,
+    "actual": [
+      -2.1998495867592283e-05,
+      -0.03148544207215309,
+      -0.2925352454185486,
+      -0.5809773802757263
+    ]
+  },
+  {
+    "q_deg": [
+      -20.625,
+      -168
+    ],
+    "xy_mm": [
+      -115.51704687308342,
+      309.89519800457856
+    ],
+    "mu_min": 0.08385927214576218,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.125,
+      0.0,
+      0.875
+    ],
+    "point": 10,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1455,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "14",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.00785847008228302,
+        0.03343963623046875
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.594955187716374,
+      "slip_m": 0.00682236859574914,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.5213951980045786,
+      0.11551704687308341,
+      0.55
+    ],
+    "placement_error_m": 1.4946910857156916e-08,
+    "actual": [
+      -6.8891135924786795e-06,
+      0.028654078021645546,
+      -0.2540969252586365,
+      -0.5874436497688293
+    ]
+  },
+  {
+    "q_deg": [
+      -27.375,
+      -167.625
+    ],
+    "xy_mm": [
+      -123.80457237392865,
+      299.70943409183684
+    ],
+    "mu_min": 0.0813711449518073,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.125,
+      0.125,
+      0.75
+    ],
+    "point": 11,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1454,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "15",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.011735618114471436,
+        0.03093433380126953
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5391684871064066,
+      "slip_m": 0.00220055622048676,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.5112094340918368,
+      0.12380457237392865,
+      0.55
+    ],
+    "placement_error_m": 1.3613510530465168e-08,
+    "actual": [
+      -2.0848941858275793e-05,
+      0.02043626829981804,
+      -0.2579863667488098,
+      -0.5833823084831238
+    ]
+  },
+  {
+    "q_deg": [
+      -34.125,
+      -167.25
+    ],
+    "xy_mm": [
+      -131.22248463255835,
+      289.09798591205856
+    ],
+    "mu_min": 0.07971524892822289,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.125,
+      0.25,
+      0.625
+    ],
+    "point": 12,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1453,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "16",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01371300220489502,
+        0.029909610748291016
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5244599751609244,
+      "slip_m": 0.0023520991671830416,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.5005979859120585,
+      0.13122248463255834,
+      0.55
+    ],
+    "placement_error_m": 3.0020401250436586e-08,
+    "actual": [
+      -2.4263570594484918e-05,
+      0.01228113193064928,
+      -0.2635367810726166,
+      -0.5827630162239075
+    ]
+  },
+  {
+    "q_deg": [
+      -40.875,
+      -166.875
+    ],
+    "xy_mm": [
+      -137.75228252514503,
+      278.11536980523385
+    ],
+    "mu_min": 0.07907205102443123,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.125,
+      0.375,
+      0.5
+    ],
+    "point": 13,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1452,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "17",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01427033543586731,
+        0.030056118965148926
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5199975613240326,
+      "slip_m": 0.002650017151609063,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.48961536980523385,
+      0.13775228252514504,
+      0.55
+    ],
+    "placement_error_m": 1.6447847638683747e-08,
+    "actual": [
+      -2.7105599656351842e-05,
+      0.004125208128243685,
+      -0.2693135142326355,
+      -0.5823167562484741
+    ]
+  },
+  {
+    "q_deg": [
+      -40.875,
+      -166.875
+    ],
+    "xy_mm": [
+      -98.99233237791707,
+      204.44482214913964
+    ],
+    "mu_min": 0.07907205102443157,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.125,
+      0.375,
+      0.5
+    ],
+    "point": 13,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1512,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "18",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.016520053148269653,
+        0.02850162982940674
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5636636807603285,
+      "slip_m": 0.006306500174105167,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.41594482214913964,
+      0.09899233237791706,
+      0.55
+    ],
+    "placement_error_m": 1.4073330936526745e-08,
+    "actual": [
+      -1.9954186427639797e-05,
+      0.007560570724308491,
+      -0.2681722044944763,
+      -0.5819721817970276
+    ]
+  },
+  {
+    "q_deg": [
+      -47.625,
+      -166.5
+    ],
+    "xy_mm": [
+      -143.36849711478573,
+      266.8092208553806
+    ],
+    "mu_min": 0.07962395390389282,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.125,
+      0.5,
+      0.375
+    ],
+    "point": 14,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1450,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "19",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014631479978561401,
+        0.03023618459701538
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5167726223064718,
+      "slip_m": 0.002833493985235691,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4783092208553806,
+      0.14336849711478572,
+      0.55
+    ],
+    "placement_error_m": 1.3699664236049457e-08,
+    "actual": [
+      -2.860636595869437e-05,
+      -0.0041227941401302814,
+      -0.2751120626926422,
+      -0.5820697546005249
+    ]
+  },
+  {
+    "q_deg": [
+      -47.625,
+      -166.5
+    ],
+    "xy_mm": [
+      -105.18229731134704,
+      210.4614152271838
+    ],
+    "mu_min": 0.07962395390389282,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.125,
+      0.5,
+      0.375
+    ],
+    "point": 14,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1502,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "20",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.016254663467407227,
+        0.028866171836853027
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5530523282510447,
+      "slip_m": 0.0075910515151917934,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4219614152271838,
+      0.10518229731134704,
+      0.55
+    ],
+    "placement_error_m": 1.6570560822571154e-08,
+    "actual": [
+      -2.190259147027973e-05,
+      -0.0007045565289445221,
+      -0.2744554579257965,
+      -0.5815789103507996
+    ]
+  },
+  {
+    "q_deg": [
+      -54.375,
+      -166.125
+    ],
+    "xy_mm": [
+      -148.0349371821394,
+      255.22523537350514
+    ],
+    "mu_min": 0.08154013160928737,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.125,
+      0.625,
+      0.25
+    ],
+    "point": 15,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1449,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "21",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014822304248809814,
+        0.03058326244354248
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.4972680601062082,
+      "slip_m": 0.002494764979928732,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.46672523537350513,
+      0.1480349371821394,
+      0.55
+    ],
+    "placement_error_m": 1.4732340090259603e-08,
+    "actual": [
+      -2.771821164060384e-05,
+      -0.012223449535667896,
+      -0.2808995544910431,
+      -0.5816909074783325
+    ]
+  },
+  {
+    "q_deg": [
+      -54.375,
+      -166.125
+    ],
+    "xy_mm": [
+      -110.65551379511444,
+      211.45955371927008
+    ],
+    "mu_min": 0.08154013160928737,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.125,
+      0.625,
+      0.25
+    ],
+    "point": 15,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1496,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "22",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015741169452667236,
+        0.02936786413192749
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5524109681837739,
+      "slip_m": 0.00879015401005745,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4229595537192701,
+      0.11065551379511444,
+      0.55
+    ],
+    "placement_error_m": 1.7392773492269313e-08,
+    "actual": [
+      -2.217217843281105e-05,
+      -0.008904448710381985,
+      -0.2806822657585144,
+      -0.5813705921173096
+    ]
+  },
+  {
+    "q_deg": [
+      -61.125,
+      -165.75
+    ],
+    "xy_mm": [
+      -151.70440093805354,
+      243.41492242924227
+    ],
+    "mu_min": 0.08496440359216319,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.125,
+      0.75,
+      0.125
+    ],
+    "point": 16,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1447,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "23",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015411376953125,
+        0.030589640140533447
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.4725397602482014,
+      "slip_m": 0.001944966148585081,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.45491492242924225,
+      0.15170440093805354,
+      0.55
+    ],
+    "placement_error_m": 1.294877201817228e-08,
+    "actual": [
+      -2.599369327072054e-05,
+      -0.020394621416926384,
+      -0.2865733504295349,
+      -0.5814579725265503
+    ]
+  },
+  {
+    "q_deg": [
+      -61.125,
+      -165.75
+    ],
+    "xy_mm": [
+      -115.14559676510835,
+      209.1738657193124
+    ],
+    "mu_min": 0.08496440359216319,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.125,
+      0.75,
+      0.125
+    ],
+    "point": 16,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1447,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "24",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015322774648666382,
+        0.030819058418273926
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.509832929307379,
+      "slip_m": 0.003682248294353485,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.42067386571931237,
+      0.11514559676510835,
+      0.55
+    ],
+    "placement_error_m": 1.666419172022585e-08,
+    "actual": [
+      -2.6056701244669966e-05,
+      -0.020365413278341293,
+      -0.2865819036960602,
+      -0.581375241279602
+    ]
+  },
+  {
+    "q_deg": [
+      -67.875,
+      -165.375
+    ],
+    "xy_mm": [
+      -118.53817424740868,
+      204.72220032750002
+    ],
+    "mu_min": 0.09001253543076812,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.125,
+      0.875,
+      0.0
+    ],
+    "point": 17,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1444,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "25",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015657126903533936,
+        0.03120213747024536
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5146054652826674,
+      "slip_m": 0.004886902868747711,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4162222003275,
+      0.11853817424740867,
+      0.55
+    ],
+    "placement_error_m": 1.8943263754706552e-08,
+    "actual": [
+      -2.4036324248299934e-05,
+      -0.02857472561299801,
+      -0.292231947183609,
+      -0.5809934735298157
+    ]
+  },
+  {
+    "q_deg": [
+      -67.875,
+      -165.375
+    ],
+    "xy_mm": [
+      -154.3229658944211,
+      231.44397166833525
+    ],
+    "mu_min": 0.09001253543076844,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.125,
+      0.875,
+      0.0
+    ],
+    "point": 17,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1444,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "26",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015638500452041626,
+        0.031176328659057617
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.512913283450372,
+      "slip_m": 0.004768609534949064,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4429439716683352,
+      0.1543229658944211,
+      0.55
+    ],
+    "placement_error_m": 1.641729270374099e-08,
+    "actual": [
+      -2.3964745196281e-05,
+      -0.028571177273988724,
+      -0.2922350764274597,
+      -0.5810247659683228
+    ]
+  },
+  {
+    "q_deg": [
+      -30.75,
+      -166.5
+    ],
+    "xy_mm": [
+      -131.01730768625114,
+      300.85545172546074
+    ],
+    "mu_min": 0.0982763858909284,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.25,
+      0.0,
+      0.75
+    ],
+    "point": 18,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1949,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "27",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.00783318281173706,
+        0.033063411712646484
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5958960187450332,
+      "slip_m": 0.004479206167161465,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.5123554517254607,
+      0.13101730768625114,
+      0.55
+    ],
+    "placement_error_m": 1.3729766263624618e-08,
+    "actual": [
+      -5.700190968127572e-07,
+      0.026206303387880325,
+      -0.2584673762321472,
+      -0.5873461961746216
+    ]
+  },
+  {
+    "q_deg": [
+      -37.5,
+      -166.125
+    ],
+    "xy_mm": [
+      -138.5791608802404,
+      289.481815256558
+    ],
+    "mu_min": 0.09950701005318381,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.25,
+      0.125,
+      0.625
+    ],
+    "point": 19,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1453,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "28",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.013594627380371094,
+        0.03000694513320923
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5057006672984661,
+      "slip_m": 0.0022191861644387245,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.5009818152565579,
+      0.13857916088024042,
+      0.55
+    ],
+    "placement_error_m": 1.4138509980654634e-08,
+    "actual": [
+      -2.0428156858542934e-05,
+      0.014959468506276608,
+      -0.2632075846195221,
+      -0.5827933549880981
+    ]
+  },
+  {
+    "q_deg": [
+      -44.25,
+      -165.75
+    ],
+    "xy_mm": [
+      -145.1149386357124,
+      277.6399814319577
+    ],
+    "mu_min": 0.10181744261141212,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.25,
+      0.25,
+      0.5
+    ],
+    "point": 20,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1452,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "29",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014137506484985352,
+        0.030174076557159424
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5211497220995739,
+      "slip_m": 0.002490741666406393,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4891399814319577,
+      0.1451149386357124,
+      0.55
+    ],
+    "placement_error_m": 1.4770578263312928e-08,
+    "actual": [
+      -2.4389641112065874e-05,
+      0.006817683577537537,
+      -0.26899629831314087,
+      -0.5823830366134644
+    ]
+  },
+  {
+    "q_deg": [
+      -44.25,
+      -165.75
+    ],
+    "xy_mm": [
+      -97.1347894318618,
+      194.53592525615306
+    ],
+    "mu_min": 0.10181744261141212,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.25,
+      0.25,
+      0.5
+    ],
+    "point": 20,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1519,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "30",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.0165041983127594,
+        0.028476953506469727
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5650130594163838,
+      "slip_m": 0.004329615738242865,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.40603592525615306,
+      0.09713478943186181,
+      0.55
+    ],
+    "placement_error_m": 1.2937881184787419e-08,
+    "actual": [
+      -1.8075486877933145e-05,
+      0.009897150099277496,
+      -0.26780155301094055,
+      -0.5820134878158569
+    ]
+  },
+  {
+    "q_deg": [
+      -51,
+      -165.375
+    ],
+    "xy_mm": [
+      -102.35922503348783,
+      199.95436082447048
+    ],
+    "mu_min": 0.10531138066088946,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.25,
+      0.375,
+      0.375
+    ],
+    "point": 21,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1499,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "31",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01624852418899536,
+        0.028808295726776123
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5560926516997255,
+      "slip_m": 0.006907604169100523,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.41145436082447046,
+      0.10235922503348784,
+      0.55
+    ],
+    "placement_error_m": 1.6506637071078628e-08,
+    "actual": [
+      -2.149229658243712e-05,
+      0.0016511983703821898,
+      -0.27409157156944275,
+      -0.5815981030464172
+    ]
+  },
+  {
+    "q_deg": [
+      -51,
+      -165.375
+    ],
+    "xy_mm": [
+      -150.57067398516602,
+      265.4065519734119
+    ],
+    "mu_min": 0.10531138066089,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.25,
+      0.375,
+      0.375
+    ],
+    "point": 21,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1451,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "32",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014338642358779907,
+        0.030518531799316406
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5107476656412865,
+      "slip_m": 0.0028072188142687082,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4769065519734119,
+      0.15057067398516602,
+      0.55
+    ],
+    "placement_error_m": 1.844294662610457e-08,
+    "actual": [
+      -2.757669244601857e-05,
+      -0.0012900230940431356,
+      -0.2748134136199951,
+      -0.5820377469062805
+    ]
+  },
+  {
+    "q_deg": [
+      -57.75,
+      -165
+    ],
+    "xy_mm": [
+      -106.99301793072036,
+      201.05085336682885
+    ],
+    "mu_min": 0.1100877097438586,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.25,
+      0.5,
+      0.25
+    ],
+    "point": 22,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1496,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "33",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01563236117362976,
+        0.0293881893157959
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5570870567618671,
+      "slip_m": 0.007431194186210632,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.41255085336682884,
+      0.10699301793072036,
+      0.55
+    ],
+    "placement_error_m": 1.7889947135935308e-08,
+    "actual": [
+      -2.236928412457928e-05,
+      -0.006527652498334646,
+      -0.2803357243537903,
+      -0.5814188718795776
+    ]
+  },
+  {
+    "q_deg": [
+      -57.75,
+      -165
+    ],
+    "xy_mm": [
+      -154.8937320886651,
+      252.86955400276747
+    ],
+    "mu_min": 0.1100877097438591,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.25,
+      0.5,
+      0.25
+    ],
+    "point": 22,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1449,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "34",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014879316091537476,
+        0.030531644821166992
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.4716395641925359,
+      "slip_m": 0.0020497681107372046,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.46436955400276747,
+      0.1548937320886651,
+      0.55
+    ],
+    "placement_error_m": 1.7444591228291295e-08,
+    "actual": [
+      -2.8124281016062014e-05,
+      -0.009511711075901985,
+      -0.28054776787757874,
+      -0.5818784236907959
+    ]
+  },
+  {
+    "q_deg": [
+      -64.5,
+      -164.625
+    ],
+    "xy_mm": [
+      -158.03672457526005,
+      240.13062859527906
+    ],
+    "mu_min": 0.11624565167145674,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.25,
+      0.625,
+      0.125
+    ],
+    "point": 23,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1447,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "35",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015253037214279175,
+        0.03076481819152832
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.4658191487911275,
+      "slip_m": 0.002196161076426506,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.451630628595279,
+      0.15803672457526005,
+      0.55
+    ],
+    "placement_error_m": 1.3578616171781945e-08,
+    "actual": [
+      -2.7083713575848378e-05,
+      -0.017644820734858513,
+      -0.286263644695282,
+      -0.5815635323524475
+    ]
+  },
+  {
+    "q_deg": [
+      -64.5,
+      -164.625
+    ],
+    "xy_mm": [
+      -110.81002045528922,
+      199.25762921740298
+    ],
+    "mu_min": 0.11624565167145699,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.25,
+      0.625,
+      0.125
+    ],
+    "point": 23,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1447,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "36",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015566319227218628,
+        0.03022599220275879
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5539439646270803,
+      "slip_m": 0.006880984175950289,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.41075762921740294,
+      0.11081002045528922,
+      0.55
+    ],
+    "placement_error_m": 1.2141633890453773e-08,
+    "actual": [
+      -2.6249932489008643e-05,
+      -0.01761557348072529,
+      -0.28618893027305603,
+      -0.5812296271324158
+    ]
+  },
+  {
+    "q_deg": [
+      -71.25,
+      -164.25
+    ],
+    "xy_mm": [
+      -159.96206419906753,
+      227.30553424537956
+    ],
+    "mu_min": 0.12389439905399671,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.25,
+      0.75,
+      0.0
+    ],
+    "point": 24,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1445,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "37",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015480577945709229,
+        0.031085193157196045
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5021770045674111,
+      "slip_m": 0.003900957526639104,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.43880553424537955,
+      0.15996206419906753,
+      0.55
+    ],
+    "placement_error_m": 1.917536566069552e-08,
+    "actual": [
+      -2.5196130081894808e-05,
+      -0.025718707591295242,
+      -0.29195234179496765,
+      -0.5812444686889648
+    ]
+  },
+  {
+    "q_deg": [
+      -71.25,
+      -164.25
+    ],
+    "xy_mm": [
+      -113.70380616831903,
+      195.51311432276597
+    ],
+    "mu_min": 0.12389439905399695,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.25,
+      0.75,
+      0.0
+    ],
+    "point": 24,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1445,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "38",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01557081937789917,
+        0.031163811683654785
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.4760014495977962,
+      "slip_m": 0.003010351210832596,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.40701311432276593,
+      0.11370380616831903,
+      0.55
+    ],
+    "placement_error_m": 1.3037935026509638e-08,
+    "actual": [
+      -2.5404549887753092e-05,
+      -0.025681085884571075,
+      -0.2919350862503052,
+      -0.5812245607376099
+    ]
+  },
+  {
+    "q_deg": [
+      -40.875,
+      -165
+    ],
+    "xy_mm": [
+      -145.28998909416373,
+      287.72396175679955
+    ],
+    "mu_min": 0.11888404341573917,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.375,
+      0.0,
+      0.625
+    ],
+    "point": 25,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1453,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "39",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.013215184211730957,
+        0.030256927013397217
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5158917808337065,
+      "slip_m": 0.0022027480881661177,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4992239617567995,
+      0.14528998909416374,
+      0.55
+    ],
+    "placement_error_m": 1.8648848338573358e-08,
+    "actual": [
+      -4.6032946556806564e-06,
+      0.017645668238401413,
+      -0.26293033361434937,
+      -0.5828670263290405
+    ]
+  },
+  {
+    "q_deg": [
+      -47.625,
+      -164.625
+    ],
+    "xy_mm": [
+      -151.545532001013,
+      275.0502708367817
+    ],
+    "mu_min": 0.12343284987258367,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.375,
+      0.125,
+      0.5
+    ],
+    "point": 26,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1453,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "40",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.013949781656265259,
+        0.030262351036071777
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.503425501458021,
+      "slip_m": 0.00237404671497643,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4865502708367817,
+      0.15154553200101298,
+      0.55
+    ],
+    "placement_error_m": 1.4049204331415753e-08,
+    "actual": [
+      -1.8705743059399538e-05,
+      0.009610028006136417,
+      -0.2686540484428406,
+      -0.5825194120407104
+    ]
+  },
+  {
+    "q_deg": [
+      -47.625,
+      -164.625
+    ],
+    "xy_mm": [
+      -95.73246428167317,
+      186.59191227076684
+    ],
+    "mu_min": 0.1234328498725839,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.375,
+      0.125,
+      0.5
+    ],
+    "point": 26,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1524,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "41",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.016594648361206055,
+        0.028394460678100586
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5700207496003555,
+      "slip_m": 0.003778266254812479,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.39809191227076685,
+      0.09573246428167317,
+      0.55
+    ],
+    "placement_error_m": 1.197200685991901e-08,
+    "actual": [
+      -1.548026739328634e-05,
+      0.012301769107580185,
+      -0.2674284279346466,
+      -0.5819262862205505
+    ]
+  },
+  {
+    "q_deg": [
+      -54.375,
+      -164.25
+    ],
+    "xy_mm": [
+      -100.24027292648766,
+      191.48766129387414
+    ],
+    "mu_min": 0.12915141385494225,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.375,
+      0.25,
+      0.375
+    ],
+    "point": 27,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1508,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "42",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01614069938659668,
+        0.028775513172149658
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5597504639078178,
+      "slip_m": 0.005150173790752888,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.40298766129387414,
+      0.10024027292648766,
+      0.55
+    ],
+    "placement_error_m": 1.23667724451382e-08,
+    "actual": [
+      -1.9242621419834904e-05,
+      0.004065924324095249,
+      -0.2737411856651306,
+      -0.5816296339035034
+    ]
+  },
+  {
+    "q_deg": [
+      -54.375,
+      -164.25
+    ],
+    "xy_mm": [
+      -156.5842700092242,
+      262.00543876701425
+    ],
+    "mu_min": 0.12915141385494247,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.375,
+      0.25,
+      0.375
+    ],
+    "point": 27,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1451,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "43",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014406442642211914,
+        0.030437171459197998
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.49027910108075806,
+      "slip_m": 0.002369019202888012,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.47350543876701423,
+      0.1565842700092242,
+      0.55
+    ],
+    "placement_error_m": 1.3976168041477269e-08,
+    "actual": [
+      -2.4267816115752794e-05,
+      0.001398949301801622,
+      -0.27445316314697266,
+      -0.5822192430496216
+    ]
+  },
+  {
+    "q_deg": [
+      -61.125,
+      -163.875
+    ],
+    "xy_mm": [
+      -160.35948313635564,
+      248.70916240488043
+    ],
+    "mu_min": 0.13613477080427108,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.375,
+      0.375,
+      0.25
+    ],
+    "point": 28,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1450,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "44",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014708876609802246,
+        0.030738472938537598
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.48301395322142393,
+      "slip_m": 0.0025940665509551764,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4602091624048804,
+      0.16035948313635565,
+      0.55
+    ],
+    "placement_error_m": 1.2586170251532102e-08,
+    "actual": [
+      -2.7236894311499782e-05,
+      -0.006655292119830847,
+      -0.2802276015281677,
+      -0.5819238424301147
+    ]
+  },
+  {
+    "q_deg": [
+      -61.125,
+      -163.875
+    ],
+    "xy_mm": [
+      -104.23970173784303,
+      192.58938100636783
+    ],
+    "mu_min": 0.13613477080427108,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.375,
+      0.375,
+      0.25
+    ],
+    "point": 28,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1450,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "45",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01575416326522827,
+        0.02929854393005371
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5606914905505308,
+      "slip_m": 0.009822645224630833,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4040893810063678,
+      0.10423970173784304,
+      0.55
+    ],
+    "placement_error_m": 1.5713041984500243e-08,
+    "actual": [
+      -2.674334609764628e-05,
+      -0.006701651960611343,
+      -0.2800304889678955,
+      -0.5814100503921509
+    ]
+  },
+  {
+    "q_deg": [
+      -67.875,
+      -163.5
+    ],
+    "xy_mm": [
+      -162.837334274728,
+      235.29227991712338
+    ],
+    "mu_min": 0.14449586793973715,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.375,
+      0.5,
+      0.125
+    ],
+    "point": 29,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1448,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "46",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014743983745574951,
+        0.031196236610412598
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.46861028698787877,
+      "slip_m": 0.0030871506314724684,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.44679227991712334,
+      0.162837334274728,
+      0.55
+    ],
+    "placement_error_m": 1.4844276863770973e-08,
+    "actual": [
+      -2.7051439246861264e-05,
+      -0.014774561859667301,
+      -0.28602221608161926,
+      -0.5816870331764221
+    ]
+  },
+  {
+    "q_deg": [
+      -67.875,
+      -163.5
+    ],
+    "xy_mm": [
+      -107.52778389684305,
+      191.09971944787117
+    ],
+    "mu_min": 0.14449586793973715,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.375,
+      0.5,
+      0.125
+    ],
+    "point": 29,
+    "rank": 1,
+    "reason": "success",
+    "tick": 1448,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "47",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015533626079559326,
+        0.03035646677017212
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5585942727166519,
+      "slip_m": 0.006477772258222103,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.40259971944787115,
+      0.10752778389684305,
+      0.55
+    ],
+    "placement_error_m": 1.2272643175666666e-08,
+    "actual": [
+      -2.6475137929082848e-05,
+      -0.014789482578635216,
+      -0.2858647108078003,
+      -0.5812805891036987
+    ]
+  },
+  {
+    "q_deg": [
+      -74.625,
+      -163.125
+    ],
+    "xy_mm": [
+      -110.00221727327396,
+      187.82504126847533
+    ],
+    "mu_min": 0.1543772410588019,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.375,
+      0.625,
+      0.0
+    ],
+    "point": 30,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1446,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "48",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015169858932495117,
+        0.031430184841156006
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.460420977591958,
+      "slip_m": 0.003179327817633748,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.39932504126847534,
+      0.11000221727327396,
+      0.55
+    ],
+    "placement_error_m": 1.2278347453986713e-08,
+    "actual": [
+      -2.581405351520516e-05,
+      -0.022842908278107643,
+      -0.2916935086250305,
+      -0.5813692212104797
+    ]
+  },
+  {
+    "q_deg": [
+      -51,
+      -163.5
+    ],
+    "xy_mm": [
+      -157.23224477716346,
+      271.0597005504362
+    ],
+    "mu_min": 0.1446746197008001,
+    "feature": "side",
+    "root": -1,
+    "weights": [
+      0.5,
+      0.0,
+      0.5
+    ],
+    "point": 31,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1453,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "49",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.013572663068771362,
+        0.030524015426635742
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5128994975795433,
+      "slip_m": 0.0024804205168038607,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.4825597005504362,
+      0.15723224477716347,
+      0.55
+    ],
+    "placement_error_m": 1.644106928419389e-08,
+    "actual": [
+      -2.8912413654325064e-06,
+      0.012288067489862442,
+      -0.2683769166469574,
+      -0.5826091170310974
+    ]
+  },
+  {
+    "q_deg": [
+      -57.75,
+      -163.125
+    ],
+    "xy_mm": [
+      -98.51487436463322,
+      184.31812060587265
+    ],
+    "mu_min": 0.1523036781466163,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.5,
+      0.125,
+      0.375
+    ],
+    "point": 32,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1512,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "50",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.016152262687683105,
+        0.028701603412628174
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.563341917427393,
+      "slip_m": 0.005439437925815582,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.3958181206058726,
+      0.09851487436463321,
+      0.55
+    ],
+    "placement_error_m": 1.3802099081916237e-08,
+    "actual": [
+      -1.5215608982543927e-05,
+      0.006461767479777336,
+      -0.27337124943733215,
+      -0.5816484689712524
+    ]
+  },
+  {
+    "q_deg": [
+      -64.5,
+      -162.75
+    ],
+    "xy_mm": [
+      -101.98989765637171,
+      185.35800245400253
+    ],
+    "mu_min": 0.16123698092628405,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.5,
+      0.25,
+      0.25
+    ],
+    "point": 33,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1451,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "51",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01563882827758789,
+        0.02935051918029785
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5661417327753517,
+      "slip_m": 0.008802582509815693,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.3968580024540025,
+      0.1019898976563717,
+      0.55
+    ],
+    "placement_error_m": 1.2914290452335505e-08,
+    "actual": [
+      -2.520535053918138e-05,
+      -0.0039026206359267235,
+      -0.2797078788280487,
+      -0.5814734697341919
+    ]
+  },
+  {
+    "q_deg": [
+      -71.25,
+      -162.375
+    ],
+    "xy_mm": [
+      -104.8278710334049,
+      184.05450608301987
+    ],
+    "mu_min": 0.17161934902337347,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.5,
+      0.375,
+      0.125
+    ],
+    "point": 34,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1449,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "52",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015501827001571655,
+        0.03046095371246338
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5623118475105283,
+      "slip_m": 0.0058690765872597694,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.39555450608301984,
+      0.1048278710334049,
+      0.55
+    ],
+    "placement_error_m": 1.3858409346943993e-08,
+    "actual": [
+      -2.5018602173076943e-05,
+      -0.011998392641544342,
+      -0.2855393886566162,
+      -0.5813298225402832
+    ]
+  },
+  {
+    "q_deg": [
+      -78,
+      -162
+    ],
+    "xy_mm": [
+      -106.931226366821,
+      181.11011016440986
+    ],
+    "mu_min": 0.1836407689622451,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.5,
+      0.5,
+      0.0
+    ],
+    "point": 35,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1447,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "53",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015132993459701538,
+        0.03146076202392578
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.47553299324224957,
+      "slip_m": 0.003402634058147669,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.39261011016440983,
+      0.106931226366821,
+      0.55
+    ],
+    "placement_error_m": 1.4093017441197452e-08,
+    "actual": [
+      -2.5493356588413008e-05,
+      -0.020047318190336227,
+      -0.29137903451919556,
+      -0.5813771486282349
+    ]
+  },
+  {
+    "q_deg": [
+      -61.125,
+      -162
+    ],
+    "xy_mm": [
+      -97.04004822808409,
+      178.06364235625028
+    ],
+    "mu_min": 0.1753370880667082,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.625,
+      0.0,
+      0.375
+    ],
+    "point": 36,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1525,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "54",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01594942808151245,
+        0.02864736318588257
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.56933545713286,
+      "slip_m": 0.004955210257321596,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.3895636423562503,
+      0.09704004822808408,
+      0.55
+    ],
+    "placement_error_m": 1.4183412440770097e-08,
+    "actual": [
+      -1.4266978496380034e-06,
+      0.008851062506437302,
+      -0.27304133772850037,
+      -0.5816954970359802
+    ]
+  },
+  {
+    "q_deg": [
+      -67.875,
+      -161.625
+    ],
+    "xy_mm": [
+      -100.06275333335915,
+      178.99948852375135
+    ],
+    "mu_min": 0.1861263204972437,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.625,
+      0.125,
+      0.25
+    ],
+    "point": 37,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1900,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "55",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014935404062271118,
+        0.0306817889213562
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5638067831064862,
+      "slip_m": 0.0020808603148907423,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.3904994885237513,
+      0.10006275333335915,
+      0.55
+    ],
+    "placement_error_m": 1.8562049692351533e-08,
+    "actual": [
+      -2.5591541543690255e-06,
+      0.0007153360638767481,
+      -0.279360830783844,
+      -0.5817623138427734
+    ]
+  },
+  {
+    "q_deg": [
+      -74.625,
+      -161.25
+    ],
+    "xy_mm": [
+      -102.50419218423582,
+      177.80572617250533
+    ],
+    "mu_min": 0.19849527931044925,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.625,
+      0.25,
+      0.125
+    ],
+    "point": 38,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1450,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "56",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015534311532974243,
+        0.030579328536987305
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5676014464514726,
+      "slip_m": 0.005727740004658699,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.3893057261725053,
+      0.10250419218423582,
+      0.55
+    ],
+    "placement_error_m": 1.8779467541880185e-08,
+    "actual": [
+      -2.336997386009898e-05,
+      -0.009194542653858662,
+      -0.28519874811172485,
+      -0.5813676714897156
+    ]
+  },
+  {
+    "q_deg": [
+      -81.375,
+      -160.875
+    ],
+    "xy_mm": [
+      -104.27229517975009,
+      175.10014941598703
+    ],
+    "mu_min": 0.2126934335770519,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.625,
+      0.375,
+      0.0
+    ],
+    "point": 39,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1448,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "57",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.01478046178817749,
+        0.031740784645080566
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.48067508948754356,
+      "slip_m": 0.003890949534252286,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.386600149415987,
+      0.10427229517975009,
+      0.55
+    ],
+    "placement_error_m": 1.7705478014309036e-08,
+    "actual": [
+      -2.486939774826169e-05,
+      -0.017250651493668556,
+      -0.2911217510700226,
+      -0.58147132396698
+    ]
+  },
+  {
+    "q_deg": [
+      -71.25,
+      -160.5
+    ],
+    "xy_mm": [
+      -98.36090700927409,
+      173.3006242198806
+    ],
+    "mu_min": 0.2112480116868332,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.75,
+      0.0,
+      0.25
+    ],
+    "point": 40,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1765,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "58",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015159934759140015,
+        0.030464589595794678
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5763574778620975,
+      "slip_m": 0.003853889647871256,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.3848006242198806,
+      0.09836090700927409,
+      0.55
+    ],
+    "placement_error_m": 1.677912903344043e-08,
+    "actual": [
+      -2.4446811153211456e-07,
+      0.0030846837908029556,
+      -0.2789488434791565,
+      -0.5817581415176392
+    ]
+  },
+  {
+    "q_deg": [
+      -78,
+      -160.125
+    ],
+    "xy_mm": [
+      -100.44640303305856,
+      172.16492877057385
+    ],
+    "mu_min": 0.22565883548826918,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.75,
+      0.125,
+      0.125
+    ],
+    "point": 41,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1450,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "59",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015578359365463257,
+        0.03065866231918335
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5723249949399981,
+      "slip_m": 0.005871822126209736,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.38366492877057384,
+      0.10044640303305856,
+      0.55
+    ],
+    "placement_error_m": 1.3852990309625304e-08,
+    "actual": [
+      -2.016088728851173e-05,
+      -0.006463223602622747,
+      -0.28484922647476196,
+      -0.5814087390899658
+    ]
+  },
+  {
+    "q_deg": [
+      -84.75,
+      -159.75
+    ],
+    "xy_mm": [
+      -101.90841274320525,
+      169.63432795265322
+    ],
+    "mu_min": 0.24216000782852815,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.75,
+      0.25,
+      0.0
+    ],
+    "point": 42,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1449,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "60",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014440387487411499,
+        0.0319979190826416
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.4882028953495248,
+      "slip_m": 0.004377782344818115,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.38113432795265323,
+      0.10190841274320525,
+      0.55
+    ],
+    "placement_error_m": 1.2678216936828217e-08,
+    "actual": [
+      -2.2609961888520047e-05,
+      -0.014484947547316551,
+      -0.2908611595630646,
+      -0.5815658569335938
+    ]
+  },
+  {
+    "q_deg": [
+      -81.375,
+      -159
+    ],
+    "xy_mm": [
+      -98.58853397519411,
+      167.00690128954042
+    ],
+    "mu_min": 0.25350751520229964,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.875,
+      0.0,
+      0.125
+    ],
+    "point": 43,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1451,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "61",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.015620440244674683,
+        0.030675768852233887
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5771345412294647,
+      "slip_m": 0.0060527087189257145,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.3785069012895404,
+      0.09858853397519411,
+      0.55
+    ],
+    "placement_error_m": 1.2165130819487593e-08,
+    "actual": [
+      -2.4656528694322333e-06,
+      -0.003684789640828967,
+      -0.28450527787208557,
+      -0.5814380645751953
+    ]
+  },
+  {
+    "q_deg": [
+      -88.125,
+      -158.625
+    ],
+    "xy_mm": [
+      -99.76953360924875,
+      164.60471483684552
+    ],
+    "mu_min": 0.2725182654772621,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      0.875,
+      0.125,
+      0.0
+    ],
+    "point": 44,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1449,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "62",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014574676752090454,
+        0.03182685375213623
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5098254014506545,
+      "slip_m": 0.0044869533739984035,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.3761047148368455,
+      0.09976953360924876,
+      0.55
+    ],
+    "placement_error_m": 1.2185906525131644e-08,
+    "actual": [
+      -1.8688124328036793e-05,
+      -0.011754294857382774,
+      -0.2904948592185974,
+      -0.5815075635910034
+    ]
+  },
+  {
+    "q_deg": [
+      -91.5,
+      -157.5
+    ],
+    "xy_mm": [
+      -97.81093980306434,
+      159.93343672457203
+    ],
+    "mu_min": 0.30419889511408393,
+    "feature": "side",
+    "root": 1,
+    "weights": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "point": 45,
+    "rank": 0,
+    "reason": "success",
+    "tick": 1450,
+    "grasp": true,
+    "best_hold_s": 5.0,
+    "evaluation": {
+      "id": "63",
+      "scope": "Sim contact evaluation; unavailable on Robot",
+      "success": true,
+      "joint_spread_rad": [
+        0.014086008071899414,
+        0.03216296434402466
+      ],
+      "joint_bounds_fault": false,
+      "hold_s": 5.0,
+      "contact_fraction": 1.0,
+      "clearance_m": 0.5173551646852566,
+      "slip_m": 0.004791987594217062,
+      "forbidden": false,
+      "wrong_face": false,
+      "physical_fault": false
+    },
+    "xyz_m": [
+      0.371433436724572,
+      0.09781093980306434,
+      0.55
+    ],
+    "placement_error_m": 1.1951994533052306e-08,
+    "actual": [
+      -2.836578971709969e-07,
+      -0.009022136218845844,
+      -0.2902606129646301,
+      -0.5816524028778076
+    ]
+  }
+]

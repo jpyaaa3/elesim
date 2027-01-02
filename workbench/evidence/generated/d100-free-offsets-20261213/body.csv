@@ -1,0 +1,8 @@
+radius_mm,n,clear_success,clear_physical_fault,clear_tracking_error,clear_timeout,stop_success,stop_physical_fault,stop_tracking_error,stop_timeout,translation_mm,rotation_deg,drift_mm
+0,45,0,0,0,0,45,0,0,0,0,45,0
+2,720,0,0,0,0,720,0,0,0,0,720,0
+5,720,0,0,0,0,713,7,0,0,0,720,0
+10,720,0,0,0,0,716,3,0,1,0,720,0
+15,720,0,0,0,0,719,1,0,0,0,720,0
+20,720,0,1,0,0,717,2,0,0,0,719,0
+30,720,0,14,0,0,699,6,0,1,0,706,0

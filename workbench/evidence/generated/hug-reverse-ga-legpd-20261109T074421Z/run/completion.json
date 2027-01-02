@@ -1,0 +1,11 @@
+{
+  "status": "reverse_path_verified",
+  "generations_evaluated": 3,
+  "replays": [
+    true,
+    true,
+    true
+  ],
+  "elapsed_s": 239.6591843124479,
+  "automatic_ppo_launch": false
+}

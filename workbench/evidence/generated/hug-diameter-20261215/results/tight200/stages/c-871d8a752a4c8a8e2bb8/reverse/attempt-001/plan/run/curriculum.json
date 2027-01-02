@@ -1,0 +1,16 @@
+{
+  "status": "reverse_path_verified",
+  "generation": 0,
+  "candidate": 74,
+  "replays": [
+    true,
+    true,
+    true
+  ],
+  "states": "generation-0000/states.npz",
+  "lane": 74,
+  "reset": "Replay admitted reverse prefix preserving object pose and velocities",
+  "forward_success": false,
+  "lift_success": false,
+  "reset_pool_validated": false
+}

@@ -1,0 +1,16 @@
+{
+  "schema": "elesim-offline-hug-v1",
+  "banks": [
+    {
+      "name": "d100.npz",
+      "sha256": "e393151772247cb7ef4427e9114449eb9f2749cd894e01a9f4f3222bf288681f"
+    },
+    {
+      "name": "d150.npz",
+      "sha256": "e1e86f830506f5d6aad06022d558c7e3ddd8dd70e9d982816874d8e078e7dad7"
+    }
+  ],
+  "kernel_sha256": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+  "dt_s": 0.01,
+  "coordinates": "solver x,y,D mm; q3,q4 total deg; commands linear m, roll rad, bends rad/node"
+}

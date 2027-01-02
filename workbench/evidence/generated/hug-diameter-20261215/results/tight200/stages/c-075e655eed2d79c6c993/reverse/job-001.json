@@ -1,0 +1,51 @@
+{
+  "root": "/out/plans/tight200",
+  "kind": "reverse",
+  "case": {
+    "q_deg": [
+      -13.5,
+      -135.5
+    ],
+    "xy_mm": [
+      -145.1736434949192,
+      256.3749791806124
+    ],
+    "mu_min": 0.35905371089914184,
+    "feature": "side",
+    "root": -1,
+    "preparation_passed": true,
+    "preparation_gap_mm": 1.1736434949191903,
+    "preparation_margin_mm": 0.13245280223410227,
+    "case_id": "c-075e655eed2d79c6c993",
+    "split": "train",
+    "diameter_mm": 200.0,
+    "branch": "c-function",
+    "band": 1,
+    "roll_deg": -90,
+    "start_command": [
+      -0.12000000000000001,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "home_command": [
+      -0.12000000000000001,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "goal_command": [
+      0.0,
+      -1.5707963267948966,
+      -0.0471238898038469,
+      -0.47298422729046335
+    ],
+    "object_xyz_m": [
+      0.4678749791806124,
+      0.14517364349491918,
+      0.55
+    ]
+  },
+  "output": "/out/plans/tight200/stages/c-075e655eed2d79c6c993/reverse/attempt-001",
+  "result": "/out/plans/tight200/stages/c-075e655eed2d79c6c993/reverse/result-001.json"
+}

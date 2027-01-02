@@ -1,0 +1,57 @@
+{
+  "timed_arm": {
+    "id": "a3fdd6c025ae4f259572fb50681d5e5b",
+    "state": "completed",
+    "tick": 2205,
+    "duration_s": 22.05,
+    "stand_rms_50ms": [
+      5.582856873258827e-06,
+      4.457660659298729e-05
+    ]
+  },
+  "evaluation": {
+    "id": "a3fdd6c025ae4f259572fb50681d5e5b",
+    "scope": "Sim contact evaluation; unavailable on Robot",
+    "success": true,
+    "joint_spread_rad": [
+      7.152557373046875e-07,
+      2.9802322387695312e-06
+    ],
+    "joint_bounds_fault": false,
+    "hold_s": 6.47,
+    "contact_fraction": 1.0,
+    "clearance_m": 0.5335763052346657,
+    "slip_m": 0.0010220323456451297,
+    "forbidden": false,
+    "wrong_face": false,
+    "physical_fault": false,
+    "tick": 2205
+  },
+  "target_xyz": [
+    0.401,
+    0.102,
+    0.55
+  ],
+  "count": 2206,
+  "first_motion": {
+    "operation": "start_hug",
+    "id": "a3fdd6c025ae4f259572fb50681d5e5b"
+  },
+  "physics_sha256": "94b98818d73b95ad528122d8e9a74bad7c743bf1c13335d6d2fc45b90f181f5b",
+  "plan_sha256": "3cfb5d4397b623d1830dc62712c42cb044571f6ac75b6f8c4c8690f48e6e061b",
+  "ticks_sha256": "5c396d6db061439207eab9d1f4c12a4d5c9322a12d23231909f44dff341356bc",
+  "peak_body_speed": [
+    0.007460800652866787,
+    0.057841121838863
+  ],
+  "peak_stand_rms": [
+    0.00610880026888307,
+    0.04451678903898261
+  ],
+  "max_error": [
+    0.0002443939447402954,
+    0.023765401044164136,
+    0.009562747795834103,
+    0.035095182657241875
+  ]
+}

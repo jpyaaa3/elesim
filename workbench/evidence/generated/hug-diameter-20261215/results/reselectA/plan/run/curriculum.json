@@ -1,0 +1,17 @@
+{
+  "status": "reverse_path_verified",
+  "replays": [
+    true,
+    true,
+    true
+  ],
+  "generation_reused": true,
+  "candidate": 67,
+  "generation": 0,
+  "lane": 67,
+  "states": "generation-0000/states.npz",
+  "reset": "Full admitted Genesis reverse snapshots",
+  "forward_success": false,
+  "lift_success": false,
+  "reset_pool_validated": false
+}

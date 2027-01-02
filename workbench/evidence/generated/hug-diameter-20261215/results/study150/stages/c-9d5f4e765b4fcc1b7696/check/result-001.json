@@ -1,0 +1,5 @@
+{
+  "accepted": false,
+  "status": "execution_error",
+  "error": "RuntimeError('Restored grasp does not retain proper loaded contact')"
+}

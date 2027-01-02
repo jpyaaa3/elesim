@@ -1,0 +1,39 @@
+{
+  "schema": "hug-reverse-ppo-checkpoint",
+  "version": 1,
+  "reference_path_sha256": "15f75e1fda981b1162d50257a49174898e579a1dbb85b17e7b256f2ab132779a",
+  "source_sha256": "f6ede8b98d05ee15ef7947646003ee3e7cb12ffc18f9caab90478de0792290e2",
+  "checkpoint_sha256": "69135776875fc56d3e20784ca45fb9e2f8ff209c6525749443808cb57690f9b4",
+  "curriculum": {
+    "stages": 21,
+    "options": {
+      "advance_at": 0.7,
+      "retreat_at": 0.2,
+      "window": 512,
+      "cooldown_steps": 80,
+      "retention_fraction": 0.2,
+      "nominal_fraction": 0.5,
+      "seed": 42
+    },
+    "frontier": 15,
+    "epoch": 123,
+    "steps": 32000,
+    "last_move": 31921,
+    "outcomes": [
+      false,
+      false,
+      false
+    ],
+    "nominal_outcomes": [],
+    "nominal_ready": false,
+    "rng": {
+      "bit_generator": "PCG64",
+      "state": {
+        "state": 29725630154584696557433173312370235780,
+        "inc": 332724090758049132448979897138935081983
+      },
+      "has_uint32": 0,
+      "uinteger": 2844976520
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "generation": 1,
+  "generations": 3,
+  "best": {
+    "candidate": 32,
+    "success": true,
+    "rejected": false,
+    "completed": true,
+    "hard_stopped": false,
+    "evaluation_policy": "reverse-completion-before-budget-ranking-v2",
+    "evaluation_status": "success",
+    "first_violation_tick": -1,
+    "reasons": [],
+    "first_hard_violation_tick": -1,
+    "last_safe_error": 0.1541608437356228,
+    "last_valid_error": 0.1541608437356228,
+    "valid_ticks": 772,
+    "duration_s": 7.72,
+    "home_window_s": 1.0,
+    "motion_motor_deg": [
+      240.00000000000017,
+      179.99999999999983,
+      250.43263044415815,
+      304.4999999999982
+    ],
+    "motion_group_motor_deg": [
+      240.00000000000017,
+      179.99999999999983,
+      554.9326304441563
+    ],
+    "motion_budget": {
+      "basis": "sum(abs(delta motor-position command)); no net subtraction",
+      "groups": [
+        "linear",
+        "roll",
+        "seg1_plus_seg2"
+      ],
+      "limits_motor_deg": [
+        266.6666666666667,
+        220.0,
+        600.0
+      ],
+      "initial_roll_one_direction_motor_deg": 180.0,
+      "sim_to_motor_abs_scale": [
+        2000.0,
+        114.59155902616465,
+        286.4788975654116,
+        286.4788975654116
+      ]
+    },
+    "motion_excess_motor_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "motion_excess_ratio": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "motion_excess_max_ratio": 0.0,
+    "motion_excess_sum_ratio": 0.0,
+    "home_error": 0.1541608437356228,
+    "path_length": 2.9645564520884835,
+    "peak_xy_m": 0.01950235045345922,
+    "peak_tilt_rad": 0.0006146790261353803,
+    "object_contact_force_n": 0.0
+  },
+  "successes": 11,
+  "clean": 12,
+  "completed": 11,
+  "completed_over_budget": 0,
+  "hard_stopped": 116,
+  "evaluation_policy": "reverse-completion-before-budget-ranking-v2",
+  "direction": "grasp-to-home"
+}

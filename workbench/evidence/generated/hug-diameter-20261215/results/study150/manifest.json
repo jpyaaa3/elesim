@@ -1,0 +1,704 @@
+{
+  "schema": "hug-pipeline-state",
+  "version": 1,
+  "plan_sha256": "c4ded90c2015a1d6e736416ae1f5ec010681230a02774b241fada4a161606e5b",
+  "stages": {
+    "catalog-screen": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "a34bbda540e0c01943939a5eb60694375b17e2530d9cafca4a9ce7d79951793a",
+      "output": "/out/plans/study150/stages/catalog-screen/attempt-001",
+      "started_unix": 1797337466.931331,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 7,
+      "elapsed_s": 34.120482206344604,
+      "result": {
+        "accepted": true,
+        "criterion": "Home checked and sustained Wrap admission screened"
+      },
+      "artifacts": {
+        "progress.json": "98bded7f7cd1face60bccf0d206045e4d57ef95fc08af98e25acde685c9a63b2",
+        "report.json": "e73765ec2c0dc11ad716d04a2a53426be388bbf883199ba4c44cd8d143d53e59"
+      }
+    },
+    "c-95916baa6623bf2c470d/reverse": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "e09826d1d5f5a69d6cbd4706eeaad00da453bf4b4952cdeee4f583e76f3c36cc",
+      "output": "/out/plans/study150/stages/c-95916baa6623bf2c470d/reverse/attempt-001",
+      "started_unix": 1797337501.6473913,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 80,
+      "elapsed_s": 108.96485233306885,
+      "result": {
+        "status": "reverse_path_verified",
+        "generations_evaluated": 1,
+        "replays": [
+          true,
+          true,
+          true
+        ],
+        "accepted": true,
+        "reverse_producer": "ga",
+        "reverse_attempts": [
+          {
+            "producer": "ga",
+            "elapsed_s": 106.21763402689248,
+            "status": "reverse_path_verified"
+          }
+        ],
+        "reverse_elapsed_s": 106.2215172140859
+      },
+      "artifacts": {
+        "plan/mapper-kernel.js": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+        "plan/plan.json": "f609e98457b24c80559d23f90f736a8d8e8c29fd3fa20e9d0bbe11f170e3aa97",
+        "plan/run/admission/report.json": "1f669d7f5dc79dcd50e68256aabe7213a8ba423dae75156a6f76798753cd5350",
+        "plan/run/admission/states.npz": "428a6c0c07c20d00a33195410de4aa2b94ea599815e95e92a180120b14f879c9",
+        "plan/run/completion.json": "603098f1080d23879a90f03bb33114c2364c19669026e610e6435e399ef99f3c",
+        "plan/run/curriculum.json": "892850462683efa35c099deedab58f5279c028ec9ec8e13f29a7dca590812c08",
+        "plan/run/generation-0000/candidates.npz": "1529be22de5aef581a3f38bac06630d04a4623760e1710629ddcf9b3fec9ad41",
+        "plan/run/generation-0000/report.json": "082ef154d3620a071c07f4916117acf3a0ab26693590264d2c6060d07083dac6",
+        "plan/run/generation-0000/states.npz": "8cbf7e266891437ac22a9da9971c08eeaac7c29476e0d7bcad411332e78ed396",
+        "plan/run/progress.json": "8c29bb8a501a8a2186a4e046f9a001b8fe0a35ee20022f5a3eb7bf6c63d8250c",
+        "plan/run/provenance.json": "2f60bfd033f4288b02cb91c4f4838e286bfb9a15f2c9a9447d034bd464d279a1",
+        "plan/run/verification-1/admission/report.json": "1f669d7f5dc79dcd50e68256aabe7213a8ba423dae75156a6f76798753cd5350",
+        "plan/run/verification-1/admission/states.npz": "428a6c0c07c20d00a33195410de4aa2b94ea599815e95e92a180120b14f879c9",
+        "plan/run/verification-1/report.json": "59f1dfc43f9181cdaa2470971050dc058af43d20e42177cd08ebf78cc824bd1d",
+        "plan/run/verification-1/states.npz": "4bfd137fa0b0a51b15d6178a91872d0bf01a5b98b8ec304b7dac20e4e7a90a6f",
+        "plan/run/verification-2/admission/report.json": "1f669d7f5dc79dcd50e68256aabe7213a8ba423dae75156a6f76798753cd5350",
+        "plan/run/verification-2/admission/states.npz": "428a6c0c07c20d00a33195410de4aa2b94ea599815e95e92a180120b14f879c9",
+        "plan/run/verification-2/report.json": "59f1dfc43f9181cdaa2470971050dc058af43d20e42177cd08ebf78cc824bd1d",
+        "plan/run/verification-2/states.npz": "4bfd137fa0b0a51b15d6178a91872d0bf01a5b98b8ec304b7dac20e4e7a90a6f",
+        "plan/run/verification-3/admission/report.json": "1f669d7f5dc79dcd50e68256aabe7213a8ba423dae75156a6f76798753cd5350",
+        "plan/run/verification-3/admission/states.npz": "428a6c0c07c20d00a33195410de4aa2b94ea599815e95e92a180120b14f879c9",
+        "plan/run/verification-3/report.json": "59f1dfc43f9181cdaa2470971050dc058af43d20e42177cd08ebf78cc824bd1d",
+        "plan/run/verification-3/states.npz": "4bfd137fa0b0a51b15d6178a91872d0bf01a5b98b8ec304b7dac20e4e7a90a6f",
+        "reverse-selection.json": "c61de14492ca06a3c199ece9d0fc3950e88ad29034c290b7387b5edcb71909df"
+      }
+    },
+    "c-95916baa6623bf2c470d/ppo-plan": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "fc0b2b92ce291915a0f89215816f83f9191cf4cf144c7e144c3027923c4b14ff",
+      "output": "/out/plans/study150/stages/c-95916baa6623bf2c470d/ppo-plan/attempt-001",
+      "started_unix": 1797337610.767712,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 146,
+      "elapsed_s": 1.0541205406188965,
+      "result": {
+        "accepted": true,
+        "initial_policy_required": false
+      },
+      "artifacts": {
+        "plan/plan.json": "d4a68a975a4e54b2c25de203bf7c92f28acd23781921cf05d5636ebd98b5bdf6",
+        "plan/reference-path.npz": "792327989a226517fa2241a72bfb65bea2ac1b2c0e512ff8ad2969e096cb0bcd"
+      }
+    },
+    "c-95916baa6623bf2c470d/check": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "ac09996e691f6ab2b0dcd4c1e319a3181f924a9b7acc449377addb9253cd28f2",
+      "output": "/out/plans/study150/stages/c-95916baa6623bf2c470d/check/attempt-001",
+      "started_unix": 1797337611.8272486,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 147,
+      "elapsed_s": 35.84457349777222,
+      "result": {
+        "accepted": true,
+        "physical_reset_pool_validated": true,
+        "source_sha256": "45a2f3d7f12b30055faccdcd4b4fe6e4180b709ef898b9a437b30384a9d6f178",
+        "reference_path_sha256": "792327989a226517fa2241a72bfb65bea2ac1b2c0e512ff8ad2969e096cb0bcd",
+        "num_envs": 512,
+        "bins": 32,
+        "nominal_home_checked": true,
+        "subset_restore_checked": true,
+        "prefix_checks": [
+          {
+            "bin": 0,
+            "tick": 0,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 1,
+            "tick": 21,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 2,
+            "tick": 42,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 3,
+            "tick": 63,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 4,
+            "tick": 84,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 5,
+            "tick": 105,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 6,
+            "tick": 125,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 7,
+            "tick": 146,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 8,
+            "tick": 167,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 9,
+            "tick": 188,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 10,
+            "tick": 209,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 11,
+            "tick": 230,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 12,
+            "tick": 251,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 13,
+            "tick": 272,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 14,
+            "tick": 293,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 15,
+            "tick": 314,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 16,
+            "tick": 334,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 17,
+            "tick": 355,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 18,
+            "tick": 376,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 19,
+            "tick": 397,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 20,
+            "tick": 418,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 21,
+            "tick": 439,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 22,
+            "tick": 460,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 23,
+            "tick": 481,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 24,
+            "tick": 502,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 25,
+            "tick": 523,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 26,
+            "tick": 543,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 27,
+            "tick": 564,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 28,
+            "tick": 585,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 29,
+            "tick": 606,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 30,
+            "tick": 627,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          },
+          {
+            "bin": 31,
+            "tick": 648,
+            "replay_errors": {
+              "joint_q": 0.0,
+              "joint_qd": 0.0,
+              "object_pos": 0.0,
+              "object_quat": 0.0,
+              "object_vel": 0.0,
+              "object_ang": 0.0
+            }
+          }
+        ],
+        "forward_grasp_or_lift_verified": false,
+        "note": "One-tick reset safety probes; successful PPO lift remains required",
+        "linear_motion_contract": {
+          "version": 1,
+          "limit_motor_deg": 266.6666666666667,
+          "home_motor_deg": 240.0,
+          "target_motor_deg": 0.0,
+          "tolerance_motor_deg": 4.0,
+          "numerical_epsilon_motor_deg": 0.0001,
+          "accounting": "sum(abs(delta applied linear command)) at every physics tick",
+          "reset_debit": "abs(reset command motor position - Home motor position)",
+          "hold": "command and actual linear position within target tolerance for entire hold",
+          "over_budget": "latched fault; terminal fault penalty; no positive reward",
+          "observation": "linear_remaining_fraction"
+        }
+      },
+      "artifacts": {
+        "reset-bank/admission/report.json": "5d15493074da67c7e5a4866801403585b4648bda5090fbbba5f7c1b495fa6ad9",
+        "reset-bank/admission/states.npz": "41106827ae31b168cfe0b20405a50beadc2f4562e7084d7e95a1b99ccabe5199",
+        "reset-bank/validation.json": "449a07f59265df3b2864d3ede725853d1af7bc40bf3f097f3d1410774c863870"
+      }
+    },
+    "c-9d5f4e765b4fcc1b7696/reverse": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "c8bf7fd30797298f0d6459c5fa266d7e15de1f4f5111f22484d19f1c1b668edc",
+      "output": "/out/plans/study150/stages/c-9d5f4e765b4fcc1b7696/reverse/attempt-001",
+      "started_unix": 1797337647.6811154,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 206,
+      "elapsed_s": 106.21952676773071,
+      "result": {
+        "status": "reverse_path_verified",
+        "generations_evaluated": 1,
+        "replays": [
+          true,
+          true,
+          true
+        ],
+        "accepted": true,
+        "reverse_producer": "ga",
+        "reverse_attempts": [
+          {
+            "producer": "ga",
+            "elapsed_s": 103.54235554905608,
+            "status": "reverse_path_verified"
+          }
+        ],
+        "reverse_elapsed_s": 103.54612506506965
+      },
+      "artifacts": {
+        "plan/mapper-kernel.js": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+        "plan/plan.json": "b1c96d3a1b80938070cabb6350062b287a9638fb56957f267ecbd7b7fe9aa97c",
+        "plan/run/admission/report.json": "f3f722d0922a319236e4aea85cd6051bd60a4bd57ef07de087c46f550b6d6209",
+        "plan/run/admission/states.npz": "1754b5fd683248c4ef8a7731e28fdefd91a0981567be60146d443150eb652411",
+        "plan/run/completion.json": "603098f1080d23879a90f03bb33114c2364c19669026e610e6435e399ef99f3c",
+        "plan/run/curriculum.json": "892850462683efa35c099deedab58f5279c028ec9ec8e13f29a7dca590812c08",
+        "plan/run/generation-0000/candidates.npz": "058fdc3c3e496b9158dcb9ee8aff2d9df79360b218d4b3564a940302fd6c78c7",
+        "plan/run/generation-0000/report.json": "e44b6064dad3b9895e00cbf568ccc58a9e45f88a7e558d5f16370b17f0981241",
+        "plan/run/generation-0000/states.npz": "d112da20b4b7826725e3d29d249043d8c214645c6de471ec533ecebc08a5ca9c",
+        "plan/run/progress.json": "c97f29bf44dbc120068d212136f0e0fe4e68a4b2323496b2728cf03f2b8f3381",
+        "plan/run/provenance.json": "2e384a62689a286a24f43734ee18220d5290bbe932f927dea844fe3ef45cc590",
+        "plan/run/verification-1/admission/report.json": "f3f722d0922a319236e4aea85cd6051bd60a4bd57ef07de087c46f550b6d6209",
+        "plan/run/verification-1/admission/states.npz": "1754b5fd683248c4ef8a7731e28fdefd91a0981567be60146d443150eb652411",
+        "plan/run/verification-1/report.json": "5adb8ee1dfe16b5b3b97eb5d97e215f8cf136750307e0fd562db3f1a51cadd0c",
+        "plan/run/verification-1/states.npz": "fab0d5d3ba193e3317d56bc2ca09a56995698512b92fd32ce139a34b383c8652",
+        "plan/run/verification-2/admission/report.json": "f3f722d0922a319236e4aea85cd6051bd60a4bd57ef07de087c46f550b6d6209",
+        "plan/run/verification-2/admission/states.npz": "1754b5fd683248c4ef8a7731e28fdefd91a0981567be60146d443150eb652411",
+        "plan/run/verification-2/report.json": "5adb8ee1dfe16b5b3b97eb5d97e215f8cf136750307e0fd562db3f1a51cadd0c",
+        "plan/run/verification-2/states.npz": "fab0d5d3ba193e3317d56bc2ca09a56995698512b92fd32ce139a34b383c8652",
+        "plan/run/verification-3/admission/report.json": "f3f722d0922a319236e4aea85cd6051bd60a4bd57ef07de087c46f550b6d6209",
+        "plan/run/verification-3/admission/states.npz": "1754b5fd683248c4ef8a7731e28fdefd91a0981567be60146d443150eb652411",
+        "plan/run/verification-3/report.json": "5adb8ee1dfe16b5b3b97eb5d97e215f8cf136750307e0fd562db3f1a51cadd0c",
+        "plan/run/verification-3/states.npz": "fab0d5d3ba193e3317d56bc2ca09a56995698512b92fd32ce139a34b383c8652",
+        "reverse-selection.json": "809c09c371215cdd1153984ca4f98236af576dec4d772ae93c1f36fbc28e7d76"
+      }
+    },
+    "c-9d5f4e765b4fcc1b7696/ppo-plan": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "f5b5f7ee3a8c93c302d50dd6528fc5881b316a52480527166ebcf71dce4c78bf",
+      "output": "/out/plans/study150/stages/c-9d5f4e765b4fcc1b7696/ppo-plan/attempt-001",
+      "started_unix": 1797337754.048048,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 272,
+      "elapsed_s": 1.0414001941680908,
+      "result": {
+        "accepted": true,
+        "initial_policy_required": false
+      },
+      "artifacts": {
+        "plan/plan.json": "4e43d066c96abf6e3ebde728182d77652ca3abbdb78fa0b1d1e9657d37804211",
+        "plan/reference-path.npz": "b365db0ad96f06248858d38507d174a2fd8a46940bf6182a3046db8d00fc56bd"
+      }
+    },
+    "c-9d5f4e765b4fcc1b7696/check": {
+      "status": "interrupted",
+      "attempt": 1,
+      "input_sha256": "343b2fa4d0ab1e1aedb22bdfa4f6cb20ef3c087be2d230499493eb7db7a98981",
+      "output": "/out/plans/study150/stages/c-9d5f4e765b4fcc1b7696/check/attempt-001",
+      "started_unix": 1797337755.0977883,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 273,
+      "elapsed_s": 34.41245150566101,
+      "result": {
+        "accepted": false,
+        "status": "execution_error",
+        "error": "RuntimeError('Restored grasp does not retain proper loaded contact')"
+      }
+    },
+    "c-95916baa6623bf2c470d/train": {
+      "status": "complete",
+      "attempt": 1,
+      "input_sha256": "c5d2b11874520318b057c71e8985451ce15174eea7a722331bb4263a50d9225d",
+      "output": "/out/plans/study150/stages/c-95916baa6623bf2c470d/train/attempt-001",
+      "started_unix": 1797337891.2126305,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 21,
+      "elapsed_s": 8295.627292871475,
+      "result": {
+        "accepted": true,
+        "home_verified": false,
+        "training_budget_finished": true,
+        "updates": 2000
+      },
+      "artifacts": {
+        "training/completion.json": "056ca405da00fad3d454f8c6903de3da8d064d7bce74eb59d1d32ba0e8bf9c70",
+        "training/model_0.pt": "fe3d51195789ae4b15f9b6fd3305b44c0ccd382131b4c544f7ab92fba01c9852",
+        "training/model_0.pt.curriculum.json": "b042b0baa73b6521b2b163005909250f105a96cf40a1b44b74ab0af83255f568",
+        "training/model_100.pt": "c95f387edd7e0a61257cf46c609996ae9fe2caeaa9b837e46e067bb7cd664d9c",
+        "training/model_100.pt.curriculum.json": "55e10864ead789b2b7490ce356b9b5a2fb485f78a12f5bb60402a7c1e12392e8",
+        "training/model_1000.pt": "ffecccbaaf2366193170f0bb609eb83faa74ace94a71891dfd4f68c3d2bddd9b",
+        "training/model_1000.pt.curriculum.json": "18027bab2c071b8d7376a5fd3c427ff61d33b8bc44195055921407145b1a7871",
+        "training/model_1100.pt": "bbcff5b6d85c8ea6d75e46e82a3405071c0e01e364ab6f0e6d72b06601116d6e",
+        "training/model_1100.pt.curriculum.json": "8fb4b641ec5401c8b70fb799bdd8bf6e344044525943dc9bc4075b6b47a0a318",
+        "training/model_1200.pt": "ac49add6606241c1ec94bf79183ffe8acedb6086151aa74c8ceec53f89cab908",
+        "training/model_1200.pt.curriculum.json": "b7bcf0ee4d4dfafcb37b7253d7de03665423c5853db34e01b2d75a3243816014",
+        "training/model_1300.pt": "d9dd87a04bd19cb9399c48c80003336f5af931380b6bcb212e82b398d3cc4cf2",
+        "training/model_1300.pt.curriculum.json": "e80887447047b4096bf534262084b617724914693f187da5eaac8e22d22e48cf",
+        "training/model_1400.pt": "5de9515daf017c506a8e1825ba687991f48566a92f6f2d53104ccabfcbb44b0d",
+        "training/model_1400.pt.curriculum.json": "a6885b8630b54e89517634fc14d32755fcd8fc4ef53330508113f4ee899a56e1",
+        "training/model_1500.pt": "2a526998cb809669f7f697e88725e0139632a630c55bb3c6320bc71e67fd8c8a",
+        "training/model_1500.pt.curriculum.json": "4c4be928b2dbdef2a7bee7c3cd2791c8a198372b0b45fe68a1d59eace4c75cd4",
+        "training/model_1600.pt": "40972ba0b358718c9d6bb22f541621e5ec34384385e0c4b77af546e154bd14ee",
+        "training/model_1600.pt.curriculum.json": "a0643ce8f7b32dd55dd11a3143585330db8b4e308057704ed681462d7871e066",
+        "training/model_1700.pt": "a660654720bd53ed12410c8f8d1c25f31b603b39267c45099e4c94ea84368970",
+        "training/model_1700.pt.curriculum.json": "4193e4efedd79ec79a62040461d11560dfc539c3e6446fba85756b4ea9382e19",
+        "training/model_1800.pt": "2862d80485c931f7d6dd79a30098d6d9fe527a66e7462065eb436672f0f36ca4",
+        "training/model_1800.pt.curriculum.json": "4acb533404dc02a9192a805d3faaf97f36e9b1f3d1658efa67735b066f2f4cfe",
+        "training/model_1900.pt": "5a5291dc31fb4d906318afedbf07314e8e8be458ad5d10eb3be12719715ee9cd",
+        "training/model_1900.pt.curriculum.json": "a60d742ddc2babb307e12ebdd9e222fec556a836d4392cd3d50262719d4053f7",
+        "training/model_1999.pt": "034f69944f1f9747fe9fac3f74bd803eccf859108ec3908202d637b086b495a5",
+        "training/model_1999.pt.curriculum.json": "e3798bc455aee972ddc001a0f20b80268a58866c2d43d38e9de0ec66f321917d",
+        "training/model_200.pt": "e29795d1451bca981124b33d91270487d4d0dc62046605858fa93f1ed8b10975",
+        "training/model_200.pt.curriculum.json": "4d9464ae94c041ad3d06dd4854afef6024f5d77e328149390499cd62b196d6ae",
+        "training/model_300.pt": "ac435a4d1458f0533db7e45e81b51c77c933842f020985b270c313c0624a9b5d",
+        "training/model_300.pt.curriculum.json": "de9cf9b8f23588ca590b1ed90590eda5c493471551358e7c3c97e3c725a0f723",
+        "training/model_400.pt": "526ea52635305ef37bc68e1aa2727bd8b7906d56623504a80dd5f462c569b6d8",
+        "training/model_400.pt.curriculum.json": "9f41dfd90cc3bb4323ecac77e8f3fd9d22029802221500665c3dad966744889c",
+        "training/model_500.pt": "0a66004bb9d80bfb47a8b172f52c6bd8da6e79625afddcb5aada1a76e9037bd1",
+        "training/model_500.pt.curriculum.json": "eba788bb8a076e9544446be9654a3fd5bb4011b8d7eb8fca1bf4408ab42d092a",
+        "training/model_600.pt": "5dace82549b77249b8f057377abbc2e910e213dd3528f4a212342491ad2e083a",
+        "training/model_600.pt.curriculum.json": "ae0ec0611ec1dbe4f9a0429238694aee987ac8128fc349086081ba1be0e04f17",
+        "training/model_700.pt": "3a1c8ebdb4e8b6a04c3b1e6b12a90d6b2543117e0acd6763dca81976a07efc37",
+        "training/model_700.pt.curriculum.json": "0308c76e3ee62720e9ecb1f40a8824a3e258eedd79bd0b5a942efb0bd9904f34",
+        "training/model_800.pt": "1fef72c7e14895b1a1ef443abd89587f836634f1e08f2a13d5972d9f6ab8e3ee",
+        "training/model_800.pt.curriculum.json": "69790570246a0d2fda91ba884ff786f3576b11aec9bd4ff49c89a654b65dbbe0",
+        "training/model_900.pt": "4369b99e48b17abc6af35d9be82486c7dbacb18d88d68d71a3e4a7d179dc36c0",
+        "training/model_900.pt.curriculum.json": "ae0048ad3e30f3fe006208df0d4dd527858d0f18e5d27115cb209377fa2cd5a2",
+        "training/model_final.pt": "c12545ccdf62508d1fe8f9ff805e096da22d18970893e88cb16c031b90afdd59",
+        "training/model_final.pt.curriculum.json": "b26860b9a926186b493b9eab5e9427be934cecd210af1807e4f110aa1b451f0d",
+        "training/model_initial.pt": "5f4752b2154a2606ed40eaaf9d2bc1bcbaad7a8919a2739530cc0ed4deef9c1d",
+        "training/model_initial.pt.curriculum.json": "9b129b2b08cf13b05a7430739c1eea0a6213ea6946c8cc30cef2e4b40aaf3fd0",
+        "training/policy.npz": "a0576a1edd30951a7b26ea2a73dc57c797906d5b87807c273c9ecc8927639981",
+        "training/reset-bank/admission/report.json": "5d15493074da67c7e5a4866801403585b4648bda5090fbbba5f7c1b495fa6ad9",
+        "training/reset-bank/admission/states.npz": "41106827ae31b168cfe0b20405a50beadc2f4562e7084d7e95a1b99ccabe5199",
+        "training/reset-bank/validation.json": "449a07f59265df3b2864d3ede725853d1af7bc40bf3f097f3d1410774c863870",
+        "training/run.json": "358f88655e348e47f076252290247cb6ceccda6300a59eb25961179a6f0f3dc3"
+      }
+    },
+    "c-95916baa6623bf2c470d/policy": {
+      "status": "running",
+      "attempt": 1,
+      "input_sha256": "07f2cb48e54a77b86bcbb5d2fa028d6fcbf8a0749805c6dff59e7e05087278aa",
+      "output": "/out/plans/study150/stages/c-95916baa6623bf2c470d/policy/attempt-001",
+      "started_unix": 1797346186.9365852,
+      "gpu": null,
+      "coordinator_pid": 1,
+      "pid": 87
+    }
+  },
+  "excluded": [],
+  "status": "running",
+  "current_stage": "c-95916baa6623bf2c470d/policy",
+  "selection": 0
+}

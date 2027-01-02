@@ -1,0 +1,9 @@
+{
+  "status": "reverse_path_verified",
+  "generations_evaluated": 1,
+  "replays": [
+    true,
+    true,
+    true
+  ]
+}

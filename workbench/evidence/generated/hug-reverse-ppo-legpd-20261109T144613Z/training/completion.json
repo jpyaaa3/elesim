@@ -1,0 +1,37 @@
+{
+  "status": "training_budget_finished",
+  "curriculum": {
+    "stages": 21,
+    "options": {
+      "advance_at": 0.7,
+      "retreat_at": 0.2,
+      "window": 512,
+      "cooldown_steps": 80,
+      "retention_fraction": 0.2,
+      "nominal_fraction": 0.5,
+      "seed": 42
+    },
+    "frontier": 15,
+    "epoch": 123,
+    "steps": 32000,
+    "last_move": 31921,
+    "outcomes": [
+      false,
+      false,
+      false
+    ],
+    "nominal_outcomes": [],
+    "nominal_ready": false,
+    "rng": {
+      "bit_generator": "PCG64",
+      "state": {
+        "state": 29725630154584696557433173312370235780,
+        "inc": 332724090758049132448979897138935081983
+      },
+      "has_uint32": 0,
+      "uinteger": 2844976520
+    }
+  },
+  "nominal_home_policy_verified": false,
+  "elapsed_s": 8943.305043116212
+}

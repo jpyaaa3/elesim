@@ -1,0 +1,4 @@
+{
+  "physical_reset_pool_validated": false,
+  "error": "RuntimeError('Restored grasp does not retain proper loaded contact')"
+}

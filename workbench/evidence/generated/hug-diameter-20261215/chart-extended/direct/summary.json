@@ -1,0 +1,919 @@
+{
+  "scope": "Static, sampled geometry. Endpoint screens and reset probes alone do not certify motion or lift.",
+  "kernel_sha256": "23c8c5437b8ab79634aa25720dedba0e65b499c0da7a83576be0a09488d6ca5b",
+  "vertices_sha256": "3bb80731ef037f545dd2c9051803c4d4314c2a752d771397e1daece6c622c9ce",
+  "anchors": [
+    {
+      "diameter_mm": 100,
+      "vertices": [
+        [
+          -91.5,
+          -157.5
+        ],
+        [
+          -64.5,
+          -166.5
+        ],
+        [
+          -10.5,
+          -169.5
+        ]
+      ]
+    },
+    {
+      "diameter_mm": 200,
+      "vertices": [
+        [
+          -70.5,
+          -116.5
+        ],
+        [
+          -36.5,
+          -134.5
+        ],
+        [
+          -13.5,
+          -135.5
+        ]
+      ]
+    }
+  ],
+  "endpoint_screen": [
+    {
+      "diameter_mm": 200,
+      "screen_sha256": "5bf55b1fea409d954c11ca2baa941b6489296895ef985d72fdfebb356fea77e4",
+      "probe_sha256": "b2bddd3bcc6666a619ba2764916802b275e5937ebf89971ea65a23a181863838",
+      "criterion": "Home safe with <=1mm drift; 1s goal settling and final 0.2s proper two-segment Wrap admission",
+      "candidates": 419,
+      "static_ready": 149,
+      "extra_preference_8mm_85ticks": 0,
+      "probe_margin_mm": 0.0,
+      "probe_good_ticks": 20,
+      "probed": 149,
+      "passed_reset": 117,
+      "post_restore_ticks": 20,
+      "selected": [
+        {
+          "q_deg": [
+            -70.5,
+            -116.5
+          ],
+          "xy_mm": [
+            -157.64338840403246,
+            169.78209234865835
+          ],
+          "feature": "side",
+          "root": -1,
+          "preparation_margin_mm": 12.602197711347376,
+          "mu_min": 0.3787329594824707,
+          "wrap_good_ticks": 75,
+          "preparation_gap_mm": 13.643388404032464
+        },
+        {
+          "q_deg": [
+            -36.5,
+            -134.5
+          ],
+          "xy_mm": [
+            -145.27176024467408,
+            191.41829496691793
+          ],
+          "feature": "side",
+          "root": -1,
+          "preparation_margin_mm": 0.2305695519889961,
+          "mu_min": 0.22404552773308845,
+          "wrap_good_ticks": 29,
+          "preparation_gap_mm": 1.271760244674084
+        },
+        {
+          "q_deg": [
+            -13.5,
+            -135.5
+          ],
+          "xy_mm": [
+            -145.1736434949192,
+            256.3749791806124
+          ],
+          "feature": "side",
+          "root": -1,
+          "preparation_margin_mm": 0.13245280223410227,
+          "mu_min": 0.35905371089914184,
+          "wrap_good_ticks": 71,
+          "preparation_gap_mm": 1.1736434949191903
+        }
+      ]
+    }
+  ],
+  "same_q_intersection_deg2": 0.0,
+  "slices": [
+    {
+      "diameter_mm": 100,
+      "vertices": [
+        [
+          -91.5,
+          -157.5
+        ],
+        [
+          -64.5,
+          -166.5
+        ],
+        [
+          -10.5,
+          -169.5
+        ]
+      ],
+      "signed_area_deg2": 202.5,
+      "condition_number": 9.112482644212143,
+      "inversion": {
+        "total": 64,
+        "recovered": 64,
+        "failures": [],
+        "max_q_error_deg": 1.193902104853957e-12,
+        "min_weight": -2.7977620220553945e-14
+      },
+      "branches": {
+        "side:-1": 30,
+        "side:+1": 34
+      },
+      "min_preparation_margin_mm": 0.6912735889880859,
+      "max_mu_min": 0.30419889511408393,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 35,
+        "negative": 29
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 64,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -91.5,
+            -157.5
+          ],
+          [
+            -64.5,
+            -166.5
+          ],
+          [
+            -10.5,
+            -169.5
+          ]
+        ],
+        "signed_area_deg2": 202.5,
+        "condition_number": 9.112482644212143,
+        "inversion": {
+          "total": 64,
+          "recovered": 64,
+          "failures": [],
+          "max_q_error_deg": 1.193902104853957e-12,
+          "min_weight": -2.7977620220553945e-14
+        },
+        "branches": {
+          "side:-1": 30,
+          "side:+1": 34
+        },
+        "min_preparation_margin_mm": 0.6912735889880859,
+        "max_mu_min": 0.30419889511408393,
+        "missing_points": [],
+        "rank0_xy_orientation": {
+          "positive": 35,
+          "negative": 29
+        },
+        "total": 45,
+        "valid": 45,
+        "roots": 64,
+        "failures": {}
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9255.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 2734.0,
+          "linear": 2734.0,
+          "d100": 2734.0,
+          "d150": 0.0,
+          "d200": 0.0,
+          "piecewise": 2734.0
+        },
+        "fraction": {
+          "study": 0.295407887628309,
+          "linear": 0.295407887628309,
+          "d100": 0.295407887628309,
+          "d150": 0.0,
+          "d200": 0.0,
+          "piecewise": 0.295407887628309
+        },
+        "raster_sha256": "95e6515617792a0ab38e8d2a96718cdb7a668f1d5210850814251b2a4b7799a8"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 211,
+          "valid": 211,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 211,
+          "valid": 211,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 211,
+          "unsupported": 0
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 0,
+          "unsupported": 420
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 0,
+          "unsupported": 202
+        },
+        "piecewise": {
+          "inside": 211,
+          "valid": 211,
+          "unsupported": 0
+        }
+      }
+    },
+    {
+      "diameter_mm": 125,
+      "vertices": [
+        [
+          -86.25,
+          -145.13701658150723
+        ],
+        [
+          -57.5,
+          -154.35836479327713
+        ],
+        [
+          -11.25,
+          -157.57895024185112
+        ]
+      ],
+      "signed_area_deg2": 166.94776157392803,
+      "condition_number": 9.057220306200028,
+      "inversion": {
+        "total": 47,
+        "recovered": 47,
+        "failures": [],
+        "max_q_error_deg": 1.8246737454319373e-11,
+        "min_weight": -1.1669892105799036e-14
+      },
+      "branches": {
+        "side:-1": 45,
+        "side:+1": 2
+      },
+      "min_preparation_margin_mm": 1.4124672386188488,
+      "max_mu_min": 0.28224002438290724,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 47,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -86.25,
+            -147.25
+          ],
+          [
+            -57.5,
+            -158.5
+          ],
+          [
+            -11.25,
+            -161.0
+          ]
+        ],
+        "signed_area_deg2": 224.21875,
+        "condition_number": 6.761511745534306,
+        "inversion": {
+          "total": 38,
+          "recovered": 38,
+          "failures": [],
+          "max_q_error_deg": 6.3096354967441646e-12,
+          "min_weight": -7.026401141135976e-13
+        },
+        "branches": {
+          "side:-1": 30,
+          "side:+1": 8
+        },
+        "min_preparation_margin_mm": 0.5224100621643155,
+        "max_mu_min": 0.2134888859478557,
+        "missing_points": [
+          5,
+          6,
+          7,
+          8,
+          9,
+          14,
+          15,
+          16,
+          17,
+          22,
+          23,
+          24,
+          29,
+          30,
+          35
+        ],
+        "rank0_xy_orientation": {
+          "positive": 36,
+          "missing": 25,
+          "negative": 3
+        },
+        "total": 45,
+        "valid": 30,
+        "roots": 38,
+        "failures": {
+          "preparation_clear": 1,
+          "final_clear": 1,
+          "contact": 13
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 9154.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1292.0,
+          "linear": 2382.0,
+          "d100": 0.0,
+          "d150": 228.0,
+          "d200": 0.0,
+          "piecewise": 1469.0
+        },
+        "fraction": {
+          "study": 0.14114048503386498,
+          "linear": 0.26021411404850336,
+          "d100": 0.0,
+          "d150": 0.02490714441774088,
+          "d200": 0.0,
+          "piecewise": 0.16047629451605855
+        },
+        "raster_sha256": "e9cc61d882eda14c9055b777cad9a3d4622cca2b33a0150858f0e4ffaaf2f4a8"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 165,
+          "valid": 165,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 228,
+          "valid": 150,
+          "unsupported": 78
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 61,
+          "unsupported": 359
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 0,
+          "unsupported": 202
+        },
+        "piecewise": {
+          "inside": 199,
+          "valid": 199,
+          "unsupported": 0
+        }
+      }
+    },
+    {
+      "diameter_mm": 150,
+      "vertices": [
+        [
+          -81.0,
+          -132.86648350496176
+        ],
+        [
+          -50.5,
+          -146.62689051926282
+        ],
+        [
+          -12.0,
+          -149.43041674405222
+        ]
+      ],
+      "signed_area_deg2": 222.1340600972568,
+      "condition_number": 5.698695978097532,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.566036350809158e-11,
+        "min_weight": -9.360872532658905e-14
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 2.2050131894808978,
+      "max_mu_min": 0.33973193876149077,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -81.0,
+            -137.0
+          ],
+          [
+            -50.5,
+            -150.5
+          ],
+          [
+            -12.0,
+            -152.5
+          ]
+        ],
+        "signed_area_deg2": 229.375,
+        "condition_number": 5.48244992960968,
+        "inversion": {
+          "total": 31,
+          "recovered": 31,
+          "failures": [],
+          "max_q_error_deg": 2.985211931861853e-12,
+          "min_weight": -4.539174136746132e-15
+        },
+        "branches": {
+          "side:-1": 31
+        },
+        "min_preparation_margin_mm": 0.6356680246898387,
+        "max_mu_min": 0.19556438341117127,
+        "missing_points": [
+          1,
+          6,
+          7,
+          8,
+          9,
+          15,
+          16,
+          17,
+          23,
+          24,
+          29,
+          30,
+          35,
+          39
+        ],
+        "rank0_xy_orientation": {
+          "missing": 23,
+          "positive": 41
+        },
+        "total": 45,
+        "valid": 31,
+        "roots": 31,
+        "failures": {
+          "preparation_clear": 2,
+          "final_clear": 2,
+          "contact": 10
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 6484.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 1268.0,
+          "linear": 1309.0,
+          "d100": 0.0,
+          "d150": 2199.0,
+          "d200": 38.0,
+          "piecewise": 2199.0
+        },
+        "fraction": {
+          "study": 0.19555829734731647,
+          "linear": 0.20188155459592844,
+          "d100": 0.0,
+          "d150": 0.3391425046267736,
+          "d200": 0.005860579888957434,
+          "piecewise": 0.3391425046267736
+        },
+        "raster_sha256": "d459bb4d317669890dc2b62e8d3d9fa75e68d4179cbb7c5eae42378bf65c5e94"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 223,
+          "valid": 223,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 231,
+          "valid": 168,
+          "unsupported": 63
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 420,
+          "unsupported": 0
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 11,
+          "unsupported": 191
+        },
+        "piecewise": {
+          "inside": 420,
+          "valid": 420,
+          "unsupported": 0
+        }
+      }
+    },
+    {
+      "diameter_mm": 175,
+      "vertices": [
+        [
+          -75.75,
+          -124.12060552877821
+        ],
+        [
+          -43.5,
+          -140.38404712423787
+        ],
+        [
+          -12.75,
+          -142.52516138574433
+        ]
+      ],
+      "signed_area_deg2": 215.52494706340053,
+      "condition_number": 5.032009883177789,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 1.836048693532305e-11,
+        "min_weight": -1.3096190798478347e-12
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 0.7598421332728302,
+      "max_mu_min": 0.35132632739326797,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -75.75,
+            -126.75
+          ],
+          [
+            -43.5,
+            -142.5
+          ],
+          [
+            -12.75,
+            -144.0
+          ]
+        ],
+        "signed_area_deg2": 217.96875,
+        "condition_number": 4.9260289865171805,
+        "inversion": {
+          "total": 38,
+          "recovered": 38,
+          "failures": [],
+          "max_q_error_deg": 1.3796244387938543e-13,
+          "min_weight": -8.454907747222897e-15
+        },
+        "branches": {
+          "side:-1": 38
+        },
+        "min_preparation_margin_mm": 0.12598359197926734,
+        "max_mu_min": 0.27347017252739175,
+        "missing_points": [
+          1,
+          8,
+          9,
+          16,
+          17,
+          24,
+          30
+        ],
+        "rank0_xy_orientation": {
+          "missing": 11,
+          "positive": 53
+        },
+        "total": 45,
+        "valid": 38,
+        "roots": 38,
+        "failures": {
+          "preparation_clear": 2,
+          "final_clear": 5
+        }
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 3251.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 929.0,
+          "linear": 889.0,
+          "d100": 0.0,
+          "d150": 496.0,
+          "d200": 424.0,
+          "piecewise": 969.0
+        },
+        "fraction": {
+          "study": 0.2857582282374654,
+          "linear": 0.2734543217471547,
+          "d100": 0.0,
+          "d150": 0.15256844047985235,
+          "d200": 0.13042140879729314,
+          "piecewise": 0.2980621347277761
+        },
+        "raster_sha256": "b08a3462a60508c335ad4344fe664a1bc77da90c87e560f3742e3179ed9519c6"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 213,
+          "valid": 213,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 223,
+          "valid": 201,
+          "unsupported": 22
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 113,
+          "unsupported": 307
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 102,
+          "unsupported": 100
+        },
+        "piecewise": {
+          "inside": 227,
+          "valid": 227,
+          "unsupported": 0
+        }
+      }
+    },
+    {
+      "diameter_mm": 200,
+      "vertices": [
+        [
+          -70.5,
+          -116.5
+        ],
+        [
+          -36.5,
+          -134.5
+        ],
+        [
+          -13.5,
+          -135.5
+        ]
+      ],
+      "signed_area_deg2": 190.0,
+      "condition_number": 5.093130798148472,
+      "inversion": {
+        "total": 45,
+        "recovered": 45,
+        "failures": [],
+        "max_q_error_deg": 5.329113150594368e-12,
+        "min_weight": -4.778088743375825e-13
+      },
+      "branches": {
+        "side:-1": 45
+      },
+      "min_preparation_margin_mm": 0.13245280223410227,
+      "max_mu_min": 0.3787329594824707,
+      "missing_points": [],
+      "rank0_xy_orientation": {
+        "positive": 64
+      },
+      "total": 45,
+      "valid": 45,
+      "roots": 45,
+      "failures": {},
+      "linear": {
+        "vertices": [
+          [
+            -70.5,
+            -116.5
+          ],
+          [
+            -36.5,
+            -134.5
+          ],
+          [
+            -13.5,
+            -135.5
+          ]
+        ],
+        "signed_area_deg2": 190.0,
+        "condition_number": 5.093130798148472,
+        "inversion": {
+          "total": 45,
+          "recovered": 45,
+          "failures": [],
+          "max_q_error_deg": 5.329113150594368e-12,
+          "min_weight": -4.778088743375825e-13
+        },
+        "branches": {
+          "side:-1": 45
+        },
+        "min_preparation_margin_mm": 0.13245280223410227,
+        "max_mu_min": 0.3787329594824707,
+        "missing_points": [],
+        "rank0_xy_orientation": {
+          "positive": 64
+        },
+        "total": 45,
+        "valid": 45,
+        "roots": 45,
+        "failures": {}
+      },
+      "xy": {
+        "step_mm": 1.0,
+        "valid_mm2": 1425.0,
+        "extra_solutions": 0,
+        "covered_mm2": {
+          "study": 649.0,
+          "linear": 649.0,
+          "d100": 0.0,
+          "d150": 0.0,
+          "d200": 649.0,
+          "piecewise": 649.0
+        },
+        "fraction": {
+          "study": 0.4554385964912281,
+          "linear": 0.4554385964912281,
+          "d100": 0.0,
+          "d150": 0.0,
+          "d200": 0.4554385964912281,
+          "piecewise": 0.4554385964912281
+        },
+        "raster_sha256": "cd5e676f80644677774b42de18745f4f3cb46c3de399b0de6cabdd60641eca37"
+      },
+      "q_cells_1deg": {
+        "study": {
+          "inside": 202,
+          "valid": 202,
+          "unsupported": 0
+        },
+        "linear": {
+          "inside": 202,
+          "valid": 202,
+          "unsupported": 0
+        },
+        "d100": {
+          "inside": 211,
+          "valid": 0,
+          "unsupported": 211
+        },
+        "d150": {
+          "inside": 420,
+          "valid": 1,
+          "unsupported": 419
+        },
+        "d200": {
+          "inside": 202,
+          "valid": 202,
+          "unsupported": 0
+        },
+        "piecewise": {
+          "inside": 202,
+          "valid": 202,
+          "unsupported": 0
+        }
+      }
+    }
+  ],
+  "rank0_minimax_adjacent_xy_jump_mm_by_point": [
+    21.849032874246443,
+    20.5460771466313,
+    19.413362383525282,
+    18.487398698784446,
+    17.823141258946123,
+    17.51207635705824,
+    20.35543813360206,
+    18.918802525523084,
+    22.97531890953978,
+    21.181162984552838,
+    20.464731286246515,
+    20.035975281366493,
+    19.926870247535827,
+    20.16241425521124,
+    20.765148440515297,
+    21.77654875094378,
+    21.612624240220203,
+    23.263487495057053,
+    22.586735398686162,
+    22.09971751276861,
+    60.01306339813362,
+    49.144886092291685,
+    21.779152073302217,
+    22.072650020639163,
+    23.875905487121283,
+    22.976985529280434,
+    68.35932010859551,
+    21.55718278449516,
+    21.035357756749022,
+    43.22826290373919,
+    23.149931638781005,
+    74.74282887643731,
+    64.64739357893961,
+    56.652530305560965,
+    50.16373135550792,
+    79.62291561870401,
+    69.82235057109472,
+    61.93735833046211,
+    55.450149435849795,
+    73.74650524072325,
+    65.94594826408746,
+    59.434731008448466,
+    68.89688478826454,
+    62.347463288314046,
+    64.34909519309544
+  ],
+  "minimax_root_switches_by_point": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}

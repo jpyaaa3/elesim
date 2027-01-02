@@ -1,0 +1,52 @@
+{
+  "root": "/out/plans/study150",
+  "kind": "check",
+  "case": {
+    "q_deg": [
+      -37.5,
+      -148.5
+    ],
+    "xy_mm": [
+      -129.64725023917725,
+      220.88809657445438
+    ],
+    "mu_min": 0.13995350519511685,
+    "feature": "side",
+    "root": -1,
+    "preparation_passed": true,
+    "preparation_gap_mm": 10.647250239177254,
+    "preparation_margin_mm": 9.606059546492165,
+    "case_id": "c-9d5f4e765b4fcc1b7696",
+    "split": "train",
+    "diameter_mm": 150.0,
+    "branch": "c-function",
+    "band": 1,
+    "roll_deg": -90,
+    "start_command": [
+      -0.12000000000000001,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "home_command": [
+      -0.12000000000000001,
+      0.0,
+      -0.593411945678072,
+      0.593411945678072
+    ],
+    "goal_command": [
+      0.0,
+      -1.5707963267948966,
+      -0.1308996938995747,
+      -0.5183627878423158
+    ],
+    "object_xyz_m": [
+      0.4323880965744544,
+      0.12964725023917725,
+      0.55
+    ]
+  },
+  "plan": "/out/plans/study150/stages/c-9d5f4e765b4fcc1b7696/ppo-plan/attempt-001",
+  "output": "/out/plans/study150/stages/c-9d5f4e765b4fcc1b7696/check/attempt-001",
+  "result": "/out/plans/study150/stages/c-9d5f4e765b4fcc1b7696/check/result-001.json"
+}

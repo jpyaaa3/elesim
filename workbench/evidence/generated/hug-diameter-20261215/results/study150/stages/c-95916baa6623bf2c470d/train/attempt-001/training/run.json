@@ -1,0 +1,8 @@
+{
+  "initialization": "cold",
+  "num_envs": 512,
+  "iterations": 2000,
+  "resume": null,
+  "scripted_episode_actions": false,
+  "verified_stop": true
+}
