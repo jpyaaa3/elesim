@@ -47,6 +47,42 @@ cat "$D/limited_restart.csv"
 
 **결론은 추가 보정 미채택이다.** #36의 1268 후반 564~571틱 두 앞발 후진 추진력 합계는 1.43N, #24는 25.86N이었다. 1271에서 첫 20ms의 힘 변화 방향은 맞았지만 이후 속도는 다르게 움직였다. 접촉 위상과 기존 정책 반응이 바뀌었다. 원인을 단일 관절이나 마찰로 확정하지 않았다. 현재 추가 예측은 CPU에서 10개 제한 통과 동작, 512경로 × 3회, 최대 80ms, 지지 변경 시 종료한다. 원래 GPU JAX의 240ms 전체에 관절 동역학을 넣은 것은 아니다. 실시간 10ms를 검증하지 않았다.
 
+## GitHub에서 핵심 실험 원본 복구
+
+2027년 1월 2일에 이전 노트북의 자료를 [보행 전용 보관 브랜치](https://github.com/jpyaaa3/elesim/tree/archive/go2-walking-2027Jan)에 백업했다. 현재 main 작업을 유지한 채 필요한 때만 추출한다. 이 브랜치는 독립된 자료 보관용이다. main에 병합하거나 체크아웃하지 않는다. 서버 SSH나 GPU 없이 복원할 수 있다.
+
+- **범위**는 대표점 96개의 바탕이 된 실제 주행 40개와 v2-review1256·1262·1263·1264·1267·1268·1269·1270·1271의 전체 로컬 파일이다. [대표점 대장](../workbench/evidence/curated/planning/go2_wrench_map/teacher96_inventory.csv)의 relative_to_bound320와 sha256으로 40개 원본을 대조했다. 목적은 당시 궤적, 명령, 후보 평가와 실패 원인의 재분석이다.
+- **용량**은 내용 기준 1,353종 1,128,535,706바이트다. 하드링크가 일반 파일로 풀리므로 2,782개를 복원하면 3,137,483,281바이트에 안내서와 해시 목록이 추가된다. Git 객체까지 감안해 여유 공간 5GB 이상을 권장한다. 과거 generated 전체, 설치 환경, 서버 디스크, 학습 옵티마이저 전체를 백업한 것은 아니다.
+- 새 컴퓨터의 Linux 또는 WSL에서 main 저장소 루트로 이동한다. origin이 jpyaaa3/elesim인지 확인한다. 아래 블록은 보관 커밋과 목록 해시, 파일별 SHA-256을 차례로 확인한다. 기존 bound320이 있으면 덮어쓰지 않고 별도 경로에 둔다.
+
+```bash
+(
+  set -euo pipefail
+  REV=4e3cc4c7bb13c4315a15f9aba92314d6d8b80790
+  git fetch origin refs/heads/archive/go2-walking-2027Jan
+  test "$(git rev-parse FETCH_HEAD)" = "$REV"
+  BASE=workbench/evidence/generated/go2-gen2-1222g1/inc235
+  mkdir -p "$BASE"
+  R=$(mktemp -d "$BASE/restore-go2.XXXXXXXX")
+  echo "검증용 경로 $R"
+  git archive "$REV" | tar -xf - -C "$R"
+  (
+    cd "$R"
+    echo '3409cfd3814fc2791063b62ee25f8759f98078ea499f3d0d60d46698a4364d9e  SHA256SUMS' | sha256sum -c -
+    test "$(wc -l < SHA256SUMS)" -eq 2782
+    sha256sum --quiet -c SHA256SUMS
+  )
+  if [[ ! -e "$BASE/bound320" && ! -L "$BASE/bound320" ]]; then
+    mv -Tn "$R" "$BASE/bound320"
+    test ! -d "$R"
+    R="$BASE/bound320"
+  fi
+  echo "2,782개 검증 완료. 복원 경로 $R"
+)
+```
+
+마지막에 검증 완료가 나와야 한다. 실패하면 출력된 임시 경로와 오류를 보존하고 분석을 중지한다. 기존 bound320이 있을 때는 출력된 restore-go2 경로를 분석 입력으로 쓴다. 원본 로그 속 옛 절대경로는 실행 이력이다. 당시 서버의 접근 권한이나 설치 구성을 복제하지 않는다. [오프라인 수치 검산](../workbench/evidence/curated/planning/go2_wrench_map/resume/README.md)은 main에 포함된 자료만 쓴다. 원본 복구가 Goal 재개나 교사 승인으로 이어지지 않는다.
+
 ## 새 기기에서 보존 자료 찾기
 
 - [보관 폴더](../workbench/evidence/curated/planning/go2_wrench_map/resume)에는 #24의 dr226102-v10.npz, #36의 dr226101-v10.npz, steps-1270.csv와 steps-1271.csv가 있다. 두 파일 모두 기준 1268이 들어 있어 중복 집계하지 않는다. 이 NPZ는 보정기 가중치이고 전체 로봇 모델이나 학습 재시작용 옵티마이저 스냅샷이 아니다. [조건별 결과](../workbench/evidence/curated/planning/go2_wrench_map/limited12.csv)와 [재출발 표](../workbench/evidence/curated/planning/go2_wrench_map/limited_restart.csv)는 Git에서 직접 읽힌다.
