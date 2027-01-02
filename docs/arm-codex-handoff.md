@@ -163,3 +163,64 @@ UI는 두 번 모두 `Hug 100 mm | completed | Sim hold passed (6.47 s)`를 표�
 - 사용자는 코드에서 원인을 먼저 찾아 한 번에 설명하는 방식을 선호한다. 같은 실험을 근거 없이 반복하지 않는다.
   변경 전후 조건·시드·지문, 실행한 범위, 실패와 미실행, 실제 시간과 시뮬레이션 시간을 구별한다.
   긴 작업은 재개 지점, 증거 경로, 다음 판정 한 가지를 남기고 현황은 status.md에 반영한다.
+
+## 8. 폐기 직전 추가 보존한 자료와 실제 복원법
+
+**새 PC에서는 이 절을 먼저 본다.** 7절의 로컬 생성물 중 선별한 779개를
+[별도 보관 브랜치](https://github.com/jpyaaa3/elesim/tree/archive/arm-resume-2027Jan)에 추가로 보존했다.
+이 브랜치는 부모 없는 데이터 스냅샷이다. main으로 병합하거나 설치기에 넣지 않는다.
+기준 데이터는 222,388,549바이트이며 332개 NPZ와 1개 PT를 포함한다. 전체 clone은 다른 브랜치 객체도 받을 수 있다.
+현재 정책만 필요하면 main 단일 브랜치로 충분하다. 아래 명령은 **저장소 루트에서** 실행하며 체크아웃을 전환하지 않는다.
+
+```bash
+set -e
+git fetch origin refs/heads/archive/arm-resume-2027Jan
+REV=28116faa6698823d36960629f9b59be46e57c47d
+test "$(git rev-parse FETCH_HEAD)" = "$REV"
+R=$(mktemp -d "$HOME/elesim-arm-recovery.XXXXXXXX")
+mkdir "$R/data" "$R/ppo" "$R/wide"
+git archive "$REV" | tar -xC "$R/data"
+(cd "$R/data" && sha256sum -c --quiet SHA256SUMS)
+gzip -dc "$R/data/hugmap/map.json.gz" > "$R/data/hugmap/map.json"
+(cd "$R/data" && awk -F '\t' '$1=="hugmap/map.json.gz"{print $2 "  hugmap/map.json"}' SOURCE.tsv | sha256sum -c -)
+echo "$R"
+```
+
+이후 같은 셸에서 진행한다. 과거 커밋이 없는 shallow clone이면 먼저 main의 해당 이력을 가져온다.
+보존한 자료는 `$R/data/workbench/evidence/generated/` 아래에 있다. 원본과 비교할 때는 SOURCE.tsv를 쓴다.
+현재 경로와 사용자 이름을 남기지 않도록 과거의 절대경로를 상대경로로 바꾼 JSON 11건과 gzip 처리한 map.json만 원본 해시와 다르다.
+복사본의 과거 manifest가 가리키는 원격 절대경로를 그대로 재사용하지 않는다. 나머지 767건은 원본과 동일하다.
+
+| 자료 | 의미와 한계 |
+| --- | --- |
+| `$R/data/hugmap/` | 당시 별도 ws/hugmap에 있던 map.json, mapper.html, reader.html이다. 구형 PPO가 참조한 이전 mapper는 generated/mapper-collision-20261107 아래 별도 보존했다. |
+| `hug-reverse-ppo-legpd-20261109T144613Z` | 역PPO의 model_final.pt, 커리큘럼, 계획, 17개 배열이 있는 reference-path.npz, reset 검증, policy.npz다. PT 내부의 actor·critic·optimizer 키와 ZIP CRC를 검사했다. 당시 512환경, 21단계, frontier 15, 32,000 steps, 학습 예산 종료, Home 성공 미검증이다. |
+| `hug-linear200-d100-fixed-20261113-v1`, `hug-linear200-interpolation-v2-20261114` | D100 세 신경망의 정책 NPZ와 경로 정렬·보간 자료다. 이전 direct-reverse와 pipeline 실험도 별도 폴더에 보존했다. 이 세 정책에 대응하는 마지막 optimizer PT는 이 PC에서 발견하지 못했다. |
+| `d100-grid-20261213`, `d100-offsets-20261213`, `d100-free-offsets-20261213`, `hugcapture` | 명목 격자·위치 외란·자유 몸체 결과와 포획표 생성 근거다. 새 장착의 허용오차로 사용하지 않는다. |
+| `hug-diameter-20261215` | D100·D150 명령 은행, D150 학습 정책·BC·교보재, D200 계획 등이다. 일부 curriculum JSON에 해당 PT가 없다. 가중치 재개로 간주하지 않는다. |
+| `hug-wide-20261216/library` | 검증된 직경별 명령·메타데이터·reference와 signed 증거다. 새 모델에서 그대로 로드하면 준비 형상 또는 물리 지문 검사에 걸린다. |
+| `gripper-assembly-180/wide/ui{1,2}/sim.json` | 4절에 인용한 두 번의 Sim 판정 원본이다. 현재 상부 D100 정책 자체는 main에 있다. |
+
+### 독립 재현 확인
+
+아래는 읽기 전용 연구 재현이다. 모델 해시 검사를 유지하려고 git archive로 과거 파일을 새 경로에 추출한다.
+Python에 NumPy와 SciPy 등 연구 의존성, PATH에 Node.js가 있는 환경에서 실행한다.
+이관 검사에는 NumPy 2.2.6, SciPy 1.15.3, Node.js 24.17.0을 썼다. SciPy가 없는 환경에서는 지도 조회기가 로드되지 않는다.
+첫 명령은 과거 PPO 계획·체크포인트·교보재·커리큘럼의 일치를 검증한다. 두 번째는 지도 전체와 D100 #21을 조회한다.
+
+```bash
+git archive f8982d70 workbench/research/experiments payload/data/models/assemblies/zed-mini payload/config/sim/config.yaml payload/runtime/docker/sim/app/elesim_sim/rl payload/runtime/common/protocol payload/runtime/docker/pilot/app/elesim_pilot/pick/actions.py | tar -xC "$R/ppo"
+(cd "$R/ppo" && PYTHONPATH=.:payload/runtime/docker/sim/app:payload/runtime/common/protocol python3 "$R/data/check_ppo.py" "$R/data")
+
+git archive c4f24e75 workbench/research/experiments workbench/research/analysis workbench/research/support payload/runtime/docker/sim/app payload/runtime/common/protocol payload/runtime/docker/pilot/app model | tar -xC "$R/wide"
+git archive 9925a464 payload/data/policies/hug-d100 payload/data/models/assemblies/zed-mini payload/config/sim/config.yaml | tar -xC "$R/wide"
+(cd "$R/wide" && PYTHONPATH=.:payload/runtime/docker/sim/app:payload/runtime/common/protocol:payload/runtime/docker/pilot/app:model OPENBLAS_NUM_THREADS=1 python3 "$R/data/check_library.py" "$R/data")
+```
+
+보관 커밋을 별도 경로에 풀어 검사한 출력은 `PPO 17 15 32000`, `bank [100. 150.]`, `105 3797`, `True (2001, 4)`였다.
+105층 3,797행은 실패와 별도 검증점도 포함하는 조회 자료다. 성공 건수를 뜻하지 않는다.
+실제 구형 학습을 이어가야 할 때는 f8982d70의 전체 연구 환경에서
+`workbench/research/experiments/hug_reverse_rl/README.md`를 보고 train에 보존 폴더의
+`--plan …/plan --resume …/training/model_final.pt`와 새로운 출력 폴더를 준다. 짝이 되는 curriculum JSON을 옮기지 않는다.
+실행 중이던 물리 상태 전체는 이어지지 않는다. 이번 이관에서 Torch 역직렬화·optimizer 업데이트·Genesis 재학습은 실행하지 않았다.
+당시 설치용 elesim-dev가 이미 사라졌고 호스트에 Torch가 없었다. 새 형상에서 옛 정책을 승인하는 절차와도 별개다.
